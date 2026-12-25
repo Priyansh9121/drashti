@@ -1,36 +1,29 @@
-import { useEffect, useState } from 'react';
-import type { BackupSchedule, ScheduledBackupsView } from '../../../shared/backups';
-import { BACKUP_KEEP_MAX, SCHEDULED_FOLDER } from '../../../shared/backups';
-import { formatBytes } from '../../../shared/format';
-import { useNow } from '../render/useNow';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { DaysPicker } from '../ui/DaysPicker';
-import { Dialog } from '../ui/Dialog';
-import { Field, NumberInput, TextInput } from '../ui/Field';
-import { AlertTriangle, FolderOpen, HardDrive } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { Progress } from '../ui/Progress';
-import { Checkbox, Toggle } from '../ui/Toggle';
-import { closeBackups, connectBackups, useBackups } from './backups-store';
+import { HumanDate30 } from '../ui/numbers/HumanDate';
+import { useState } from 'react';
+import type { BackupSchedule, ScheduledBackupsView } from '../../../shared/library/backups';
+import { BACKUP_KEEP_MAX, SCHEDULED_FOLDER } from '../../../shared/library/backups';
+import { formatBytes } from '../../../shared/words/format';
+import { useTimeOfDay } from '../render/timer/useNow';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { DaysPicker } from '../ui/dialogs/DaysPicker';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, NumberInput, TextInput } from '../ui/panels/Field';
+import { AlertTriangle, FolderOpen } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { Progress } from '../ui/numbers/Progress';
+import { TimeLeft } from '../ui/numbers/TimeLeft';
+import { Waiting } from '../ui/numbers/Waiting';
+import { Checkbox, Toggle } from '../ui/buttons/Toggle';
+import { closeBackups } from './backups-store';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { TimeInput } from '../ui/numbers/TimeInput';
 
 /*
  * File > Scheduled Backups… (Session 14): where they go, on which days and
  * when, how many are kept and whether the media goes too; how the last one
  * went and when the next is. Anyone in Pro Mode can look and change them.
  */
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** "Today 23:00", "Tue 23:00", or a date. */
-function whenText(at: number, now: number): string {
-  const d = new Date(at);
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (d.toDateString() === new Date(now).toDateString()) return `Today ${time}`;
-  const days = (at - now) / 864e5;
-  if (days > -6.5 && days < 6.5) return `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${time}`;
-  return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${time}`;
-}
 
 function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
   const last = view.last;
@@ -42,13 +35,25 @@ function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
       {view.state === 'running' && (
         <div className="space-y-1" role="status">
           <p>
+            <Waiting
+              kind="long"
+              className="mr-1.5"
+              done={
+                view.progress && view.progress.total > 0
+                  ? view.progress.done / view.progress.total
+                  : undefined
+              }
+            />
             Backing up now
             {view.progress && view.progress.total > 0
               ? `: ${formatBytes(view.progress.done)} of ${formatBytes(view.progress.total)} of media`
               : '…'}
           </p>
           {view.progress && view.progress.total > 0 && (
-            <Progress value={view.progress.done / view.progress.total} label="Backing up" />
+            <>
+              <Progress value={view.progress.done / view.progress.total} label="Backing up" />
+              <TimeLeft done={view.progress.done / view.progress.total} />
+            </>
           )}
         </div>
       )}
@@ -58,7 +63,7 @@ function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
       {last && (
         <p data-testid="backups-last" className={warn ? 'text-warning-fg' : 'text-muted'}>
           {warn && <AlertTriangle size={14} aria-hidden="true" className="mr-1 inline" />}
-          Last: {whenText(last.at, now)},{' '}
+          Last: <HumanDate30 value={last.at} now={now} showTime />,{' '}
           {last.outcome === 'done' ? 'backed up' : last.outcome === 'skipped' ? 'skipped' : 'stopped'}{' '}
           {last.message}
           {last.outcome === 'done' && last.files !== undefined
@@ -69,28 +74,18 @@ function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
       )}
       {view.nextAt !== null && (
         <p data-testid="backups-next" className="text-muted">
-          Next: {whenText(view.nextAt, now)}
+          Next: <HumanDate30 value={view.nextAt} now={now} showTime />
         </p>
       )}
     </div>
   );
 }
 
-export function BackupsDialog() {
-  const open = useBackups((s) => s.open);
-  const view = useBackups((s) => s.view);
-  useEffect(() => {
-    connectBackups();
-  }, []);
-  if (!open || !view) return null;
-  return <BackupsForm view={view} />;
-}
-
-function BackupsForm({ view }: { view: ScheduledBackupsView }) {
+export function BackupsForm({ view }: { view: ScheduledBackupsView }) {
   const [f, setF] = useState<BackupSchedule>(view.schedule);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const now = useNow(30_000) + view.offsetMs;
+  const now = useTimeOfDay(30_000) + view.offsetMs;
   const set = (patch: Partial<BackupSchedule>) => {
     setF((was) => ({ ...was, ...patch }));
     setProblem(null);
@@ -104,7 +99,9 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
   return (
     <Dialog
       title="Scheduled backups"
+      subtitle="A copy of the whole library, made by itself on the days you choose."
       size="md"
+      note={view.schedule.folder === null && 'Choose a folder and press Save first.'}
       onClose={closeBackups}
       closeLabel="Close scheduled backups"
       testId="backups-dialog"
@@ -113,7 +110,8 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
           <Button
             className="mr-auto"
             data-testid="backups-run-now"
-            disabled={view.schedule.folder === null || view.state !== 'idle'}
+            busy={view.state !== 'idle'}
+            disabled={view.schedule.folder === null}
             onClick={() => {
               void window.drashti.backups.runNow().then((r) => {
                 if (!r.ok) setProblem(r.message);
@@ -147,7 +145,7 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
           {view.schedule.enabled ? <Badge tone="success">On</Badge> : <Badge>Off</Badge>}
         </div>
         <Field
-          label="Into this folder (a USB drive or another disk is best)"
+          label="Into this folder (a USB stick or another drive is best)"
           hint={`Drashti makes a folder “${SCHEDULED_FOLDER}” there, and only ever removes backups it made in it.`}
         >
           <div className="flex gap-2">
@@ -173,17 +171,12 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
           </div>
         </Field>
         <fieldset className="space-y-2">
-          <legend className="text-xs font-medium text-muted">Every week on</legend>
+          <legend className="d-label">Every week on</legend>
           <DaysPicker days={f.days} onChange={(days) => set({ days })} />
         </fieldset>
         <div className="flex flex-wrap gap-4">
           <Field label="At (this computer’s clock)">
-            <TextInput
-              type="time"
-              data-testid="backups-time"
-              value={f.time}
-              onChange={(e) => set({ time: e.target.value })}
-            />
+            <TimeInput data-testid="backups-time" value={f.time} onChange={(time) => set({ time })} />
           </Field>
           <Field label="Keep the last">
             <NumberInput
@@ -197,17 +190,17 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
           </Field>
         </div>
         <Checkbox
-          label="With the media (pictures, videos and sounds: each copied once, then only what is new)"
+          label="Pictures, videos and sounds too (each is copied once, then only what is new)"
           checked={f.media}
           onChange={(e) => set({ media: e.target.checked })}
         />
-        <p className="flex items-start gap-2 text-xs text-muted">
-          <HardDrive size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
-          It runs in the background at a gentle speed and waits while the stream is on air or recording. If
-          the drive is not connected at the time, that backup is skipped and a status card says so. A time
-          while Drashti is closed is not made up later. Restore one with File, Restore Library…
-        </p>
         <Status view={view} now={now} />
+        <MoreAbout label="When it runs, and how to bring one back">
+          <p>It runs in the background, gently, and waits while the stream is on air or recording.</p>
+          <p>If the drive is not plugged in at the time, that backup is skipped and a card says so.</p>
+          <p>A backup missed while Drashti was closed is not made later: press Back up now.</p>
+          <p>To bring one back, choose File › Restore Library…</p>
+        </MoreAbout>
         {problem && (
           <p role="alert" className="text-sm text-danger-fg" data-testid="backups-problem">
             {problem}
@@ -216,47 +209,5 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
         {saved && <Notice tone="success">Saved.</Notice>}
       </form>
     </Dialog>
-  );
-}
-
-/**
- * The status bar's warning: a scheduled backup skipped or stopped (both modes), or (alpha.15) one that finished
- * without some original documents, until read.
- */
-export function BackupWarning() {
-  const warning = useBackups((s) => s.view?.warning ?? null);
-  // Backing up again would not bring back an original left out of a finished backup: only OK, then.
-  const finished = useBackups((s) => s.view?.last?.outcome === 'done');
-  useEffect(() => {
-    connectBackups();
-  }, []);
-  if (!warning) return null;
-  return (
-    <span
-      data-testid="backup-warning"
-      className="flex min-w-0 items-center gap-1.5 rounded-sm bg-warning-bg px-1.5 py-0.5 text-warning-fg"
-    >
-      <AlertTriangle size={13} aria-hidden="true" className="shrink-0" />
-      <span className="truncate">{warning}</span>
-      {/* Its next step, the one primary of the warning (Session 26g). */}
-      {!finished && (
-        <Button
-          variant="primary"
-          size="sm"
-          data-testid="backup-now"
-          onClick={() => void window.drashti.backups.runNow()}
-        >
-          Back up now
-        </Button>
-      )}
-      <button
-        type="button"
-        aria-label="Dismiss the backup warning"
-        className="shrink-0 rounded-sm underline"
-        onClick={() => void window.drashti.backups.dismiss()}
-      >
-        OK
-      </button>
-    </span>
   );
 }

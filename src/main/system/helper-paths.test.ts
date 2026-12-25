@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { join, relative, win32 } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computerId, type RunFile } from '../access/identity';
-import { deckOnWindows, findConverters } from '../import/deck-converters';
+import { deckOnWindows, findConverters } from '../import/decks/deck-converters';
 import { killTree, toolEnv, toolFolders } from '../links/youtube-tools';
-import { localName } from '../network/local-name';
+import { localName } from '../network/server/local-name';
 import { ffmpegCpuSeconds } from '../stream/perf-stream';
 import { signedWithDeveloperId, windowsSignatures } from '../update/installer';
 import { processFacts, processFactsNow, showsWindowNow, stopProcess } from './leftovers';
@@ -131,7 +131,7 @@ describe('every helper by its full path, and Windows’ own folder only when it 
       writeFileSync(join(work, 'placeholder.pptx'), 'placeholder deck');
       await deckOnWindows({ input: join(work, 'placeholder.pptx') }, work);
     } finally {
-      rmSync(work, { recursive: true, force: true });
+      rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
     return {
       reg,

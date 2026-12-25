@@ -116,7 +116,8 @@ afterEach(() => {
   fixture.afterUnlinkBytes = '';
   fixture.beforeUnlink = undefined;
   fixture.afterUnlink = undefined;
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('Windows publication lifetime and mark authority', () => {

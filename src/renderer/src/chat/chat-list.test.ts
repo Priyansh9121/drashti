@@ -1,10 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio } from '../../../shared/contrast';
-import { BUILT_IN } from '../../../shared/appearance/appearances';
-import { inZone } from '../../../shared/appearance/rules';
-import { ZONES } from '../../../shared/appearance/zones';
+import { contrastRatio } from '../../../shared/words/contrast';
+import { BUILT_IN } from '../../../shared/appearance/colours/appearances';
+import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/colours/approved-appearance';
+import { OWN_SAMPLES } from '../../../shared/appearance/colours/own-samples.fixture';
+import { inZone } from '../../../shared/appearance/colours/rules';
+import { ZONES } from '../../../shared/appearance/colours/zones';
 import { ChatList } from './ChatList';
 import type { ChatRow } from './chat-view';
 
@@ -69,7 +71,7 @@ describe('the operator’s chat list', () => {
  * A message's Delete (the bin beside its time) always there, faint, and fully shown under the pointer and with the
  * focus in its message (alpha.28, a28-ui-hidden item 3, option B). It was see-through until then: NVDA's and JAWS's
  * browse mode, which move no focus, read out a button nobody could see. Faint is a colour, never a fade: the quietest
- * words' colour (faint), which every appearance keeps at 4.5:1 on every surface (appearance/rules.ts), above the 3:1 a
+ * words' colour (faint), which every appearance keeps at 4.5:1 on every surface (appearance/colours/rules.ts), above the 3:1 a
  * control needs (WCAG 1.4.11); in a contrast theme (forced colours) the system's own colour draws it whole.
  */
 describe('a message’s Delete: always there, faint, fully shown under the pointer or with the focus', () => {
@@ -101,9 +103,10 @@ describe('a message’s Delete: always there, faint, fully shown under the point
     expect(classes.filter((c) => c.includes('forced-color-adjust'))).toEqual([]);
   });
 
-  it('keeps 3:1 or more at rest on a message, in every built-in appearance and every zone, light and dark', () => {
+  it('keeps 3:1 or more at rest on a message, in every appearance and every zone, light and dark', () => {
     const short: string[] = [];
-    for (const a of BUILT_IN) {
+    const every = [...BUILT_IN, ...OWN_SAMPLES, ...APPROVED_APPEARANCES_30];
+    for (const a of every) {
       for (const drawn of [a, ...ZONES.map((z) => inZone(a, z))]) {
         // A message is panel-2; Follow the computer's Depth draws its cards on the zone's panel or panel-3.
         for (const surface of ['panel', 'panel-2', 'panel-3'] as const) {
@@ -112,7 +115,7 @@ describe('a message’s Delete: always there, faint, fully shown under the point
         }
       }
     }
-    expect(BUILT_IN.some((a) => a.base === 'light')).toBe(true);
+    expect(every.some((a) => a.base === 'light')).toBe(true);
     expect(short).toEqual([]);
   });
 });

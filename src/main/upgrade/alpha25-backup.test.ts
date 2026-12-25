@@ -3,13 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SCHEDULED_FOLDER } from '../../shared/backups';
+import { SCHEDULED_FOLDER } from '../../shared/library/backups';
 import type { PooledHooks } from '../backup/pooled';
 import { pooledBackup } from '../backup/pooled';
-import { LATEST_VERSION, openDatabase } from '../db/database';
-import { DeviceRepo } from '../db/devices';
-import { schemaVersion } from '../db/migrate';
-import { UPGRADE_RECORD_KEY } from '../db/upgrade-record';
+import { LATEST_VERSION, openDatabase } from '../db/base/database';
+import { DeviceRepo } from '../db/show/devices';
+import { schemaVersion } from '../db/base/migrate';
+import { UPGRADE_RECORD_KEY } from '../db/base/upgrade-record';
 import {
   applyPendingRestore,
   checkBackup,
@@ -17,9 +17,9 @@ import {
   MEDIA,
   readNote,
   requestRestore,
-} from '../library/backup';
-import { keepAccessAfterRestore } from '../library/restore-access';
-import { hashToken } from '../network/tokens';
+} from '../library/backup/backup';
+import { keepAccessAfterRestore } from '../library/backup/restore-access';
+import { hashToken } from '../network/server/tokens';
 import {
   ALPHA25,
   ALPHA25_MEDIA_FILES,
@@ -41,7 +41,7 @@ beforeEach(() => {
   base = mkdtempSync(join(tmpdir(), 'drashti-a25-backup-'));
 });
 afterEach(() => {
-  rmSync(base, { recursive: true, force: true });
+  rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const hooks: PooledHooks = {
@@ -128,7 +128,7 @@ describe('a scheduled backup alpha.25 made', () => {
     // Everything alpha.25 kept is back as it was, but announcements' queue (gone) and the phones (today's).
     const { gone, changed } = changedSince(db, before);
     expect(gone).toEqual(['announcements']);
-    // And the upgrade's own note: one row added to app_meta, none lost (OLDBAK, db/upgrade-record.ts).
+    // And the upgrade's own note: one row added to app_meta, none lost (OLDBAK, db/base/upgrade-record.ts).
     expect(Object.keys(changed).sort()).toEqual(['app_meta', 'network_devices']);
     expect(changed['app_meta']?.lost).toEqual([]);
     const noted = changed['app_meta']?.added.map((row) => (JSON.parse(row) as unknown[])[0]);

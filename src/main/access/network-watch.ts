@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { networkInterfaces } from 'node:os';
-import { plainAddress } from '../network/addresses';
+import { plainAddress } from '../network/server/addresses';
 
 /*
  * When the computer's network comes back (Session 55, the owner's decision of 29 Oct 2026: after he joined a hotspot,

@@ -3,7 +3,7 @@
  * with no Google service in it, so the same file runs in the owner's Google account (Apps Script, beside
  * Code.js, which hands it the Sheet, the mail and the rest through `env`) and in Node, for the unit tests
  * and the stand-in list the end-to-end tests use (tests/access-standin.ts). PROTOCOL.md says in words what
- * it answers; src/shared/access-protocol.ts is Drashti's copy of the numbers (a unit test checks they agree).
+ * it answers; src/shared/access/access-protocol.ts is Drashti's copy of the numbers (a unit test checks they agree).
  *
  * In Apps Script every file shares one global scope, and a web page the script serves can call any of its
  * global functions by name (google.script.run). So this file makes one global name, DrashtiAccess, an
@@ -37,7 +37,7 @@ var DrashtiAccess = (function () {
   var HOUR = 60 * MINUTE;
   var DAY = 24 * HOUR;
 
-  /** The numbers both sides keep to (src/shared/access-protocol.ts; list-core.test.ts checks they agree). */
+  /** The numbers both sides keep to (src/shared/access/access-protocol.ts; list-core.test.ts checks they agree). */
   var PROTOCOL = {
     version: 1,
     checkEveryMs: 15 * 1000,
@@ -90,7 +90,7 @@ var DrashtiAccess = (function () {
     // How a Gmail may use Drashti (the owner's decision of 29 Oct 2026): Pro Mode and Simple Mode, or Simple Mode only.
     modes: ['pro', 'simple'],
     // Help › Report a Problem… (x49, the owner's Q60-38 and his "Yes, all A" to Q60-42 on 20 Nov 2026): what one report
-    // may hold, and how many the list takes. Drashti's copy: src/shared/access-protocol.ts's ACCESS_REPORT.
+    // may hold, and how many the list takes. Drashti's copy: src/shared/access/access-protocol.ts's ACCESS_REPORT.
     report: {
       // A day by the list's clock, in UTC: from one computer, and in all.
       perComputerPerDay: 5,
@@ -239,7 +239,7 @@ var DrashtiAccess = (function () {
     return d === 0;
   }
 
-  /** Every UTF-16 unit past ASCII as \uXXXX (src/shared/access-protocol.ts's asciiOnly). */
+  /** Every UTF-16 unit past ASCII as \uXXXX (src/shared/access/access-protocol.ts's asciiOnly). */
   function asciiOnly(text) {
     return text.replace(/[\u007f-\uffff]/g, function (c) {
       return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4);
@@ -285,12 +285,12 @@ var DrashtiAccess = (function () {
     }
   }
 
-  /** src/shared/access-protocol.ts's canonicalJson: what a signed call's mac is made over. */
+  /** src/shared/access/access-protocol.ts's canonicalJson: what a signed call's mac is made over. */
   function canonicalJson(value) {
     return asciiOnly(canonical(value));
   }
 
-  /** src/shared/access-protocol.ts's gmailKey: the one form of an address the list matches on. */
+  /** src/shared/access/access-protocol.ts's gmailKey: the one form of an address the list matches on. */
   function gmailKey(address) {
     var a = String(address === null || address === undefined ? '' : address)
       .trim()
@@ -311,7 +311,7 @@ var DrashtiAccess = (function () {
     return a.length <= 254 && GMAIL_SHAPE.test(a) && gmailKey(a) !== '';
   }
 
-  /** A token as typed, in the one form the list hashes (src/shared/access-protocol.ts's normaliseToken). */
+  /** A token as typed, in the one form the list hashes (src/shared/access/access-protocol.ts's normaliseToken). */
   function normaliseToken(typed) {
     var t = String(typed).toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
     if (t.length !== PROTOCOL.tokenLength) return null;
@@ -2129,7 +2129,7 @@ var DrashtiAccess = (function () {
   }
 
   /**
-   * A report's email text, from its parts. Drashti's Review shows the same text before Send (src/shared/report.ts;
+   * A report's email text, from its parts. Drashti's Review shows the same text before Send (src/shared/help/report.ts;
    * src/main/access/list-report.test.ts keeps the two equal), with "when it arrives" for the time received.
    */
   function reportMailText(parts) {

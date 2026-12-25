@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { compoundFile } from '../testing/compound-file';
 import { makeZip } from '../testing/zip-writer';
-import { readZipEntries } from '../zip';
+import { readZipEntries } from '../files/zip';
 import { deadLinks, isRemoteTarget, NO_FILE, withoutOutsideLinks, withoutRemoteLinks } from './links';
 
 /*
@@ -17,7 +17,7 @@ import { deadLinks, isRemoteTarget, NO_FILE, withoutOutsideLinks, withoutRemoteL
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-links-reach-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const HOST = ['placeholder', 'host'].join('-');

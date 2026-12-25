@@ -1,11 +1,14 @@
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
+import { createCombinationProvider } from '../../shared/appearance/combinations/combination-provider.fixture';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DRAFT_ARRANGEMENTS } from '../../shared/appearance/combination-manifest';
+import { DRAFT_ARRANGEMENTS } from '../../shared/appearance/combinations/combination-manifest';
 import { APPEARANCE_FILE } from './appearance-file';
-import { createMountedAppearanceService, type ComputerTheme } from './appearance-service';
+import type { ComputerTheme } from './appearance-service';
+import { createMountedAppearanceService } from './combination-mount.fixture';
 import { BUNDLED_CATALOGUES } from './bundled-catalogues';
 
 interface Entry {
@@ -60,11 +63,15 @@ describe('the bundled catalogues Main starts with (alpha.29)', () => {
       ]);
       for (const dark of [false, true]) {
         const service = start(id, dark);
-        expect(service.list().map((entry) => entry.id)).toEqual(own.map((entry) => entry.id));
+        expect(service.list().map((entry) => entry.id)).toEqual(
+          APPROVED_APPEARANCES_30.map((entry) => entry.id),
+        );
         const expected = own.find((entry) => entry.id === (dark ? 'black' : 'white'));
         if (!expected) throw new Error('The default is missing.');
-        expect(service.shown()).toMatchObject({ id: expected.id, base: expected.base });
-        expect(service.now().vars).toMatchObject(expected.tokens);
+        expect(service.shown().base).toBe(expected.base);
+        const provider = createCombinationProvider(BUNDLED_CATALOGUES);
+        expect(provider.resolve(id, { mode: 'system' }, dark).vars).toMatchObject(expected.tokens);
+        expect(service.now().arrangement).toBe('console');
       }
     },
   );

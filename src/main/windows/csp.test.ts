@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CHAT_PAGE } from '../../shared/chat';
-import { pageOf } from '../../shared/bridge-page';
-import { WEB_PAGES } from '../network/web-files';
+import { CHAT_PAGE } from '../../shared/phones/chat';
+import { pageOf } from '../../shared/bridge/bridge-page';
+import { WEB_PAGES } from '../network/server/web-files';
 
 /*
  * Every page's Content Security Policy: scripts only from the app, nothing

@@ -1,4 +1,4 @@
-import type { VideoProxy } from '../../../shared/video-copies';
+import type { VideoProxy } from '../../../shared/video-and-sound/video-copies';
 
 /**
  * The lighter-copy panel's buttons (ProxyInfo.tsx): Stop while a copy is checked or prepared, and (N34 S2, alpha.27)

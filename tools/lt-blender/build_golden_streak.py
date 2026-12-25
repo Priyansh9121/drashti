@@ -6,7 +6,7 @@ loop (5 s, 30 fps): a slow shimmer runs along the top edge, once; black at both 
 
 Run (README.md): Blender -b --factory-startup -P tools/lt-blender/build_golden_streak.py -- --out DIR
 Writes DIR/in/*.png, DIR/out/*.png, DIR/loop/*.png and DIR/timing.json (the head's place across the band per frame,
-which src/shared/lower-third-max.test.ts holds the choreography lt28-golden-streak to).
+which the choreography lt28-golden-streak follows).
 """
 
 import os

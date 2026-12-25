@@ -1,8 +1,10 @@
 import { useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent, RefObject } from 'react';
-import type { CropRect, CropShape, PercentBox, PixelSize } from '../../../shared/picture-look';
-import { CROP_SHAPES, dragCrop, FULL_CROP, shapedCrop } from '../../../shared/picture-look';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import type { CropRect, CropShape, PercentBox, PixelSize } from '../../../shared/slides/picture-look';
+import { CROP_SHAPES, dragCrop, FULL_CROP, shapedCrop } from '../../../shared/slides/picture-look';
+import { placed } from '../render/slide/picture-looks';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
+import { stillHeld } from '../ui/lists/still-held';
 
 /*
  * The crop's box (the Picture editor's, Session 55, Part 5): a frame dragged over the whole picture, its sides and
@@ -27,15 +29,6 @@ const HANDLES: { edge: Edge; style: CSSProperties; cursor: string }[] = [
   { edge: 'sw', style: { left: 0, top: '100%' }, cursor: 'nesw-resize' },
   { edge: 'w', style: { left: 0, top: '50%' }, cursor: 'ew-resize' },
 ];
-
-/** A part of the frame, in percent, as a style. */
-const placed = (b: PercentBox): CSSProperties => ({
-  position: 'absolute',
-  left: `${String(b.left)}%`,
-  top: `${String(b.top)}%`,
-  width: `${String(b.width)}%`,
-  height: `${String(b.height)}%`,
-});
 
 /** A change to the crop, from what it was (the arrows may come faster than the window draws). */
 export type CropChange = (update: (was: CropRect) => CropRect) => void;
@@ -71,6 +64,9 @@ export function CropBox({
     width: crop.w * picture.width,
     height: crop.h * picture.height,
   };
+  const end = () => {
+    drag.current = null;
+  };
   // A side, a corner or the whole of it dragged: by fractions of the picture as it is drawn.
   const start = (e: PointerEvent<HTMLElement>) => {
     e.stopPropagation();
@@ -80,15 +76,14 @@ export function CropBox({
     drag.current = { x: e.clientX, y: e.clientY, edge, from: crop };
   };
   const move = (e: PointerEvent<HTMLElement>) => {
+    // Let go where this never heard it: the crop stays as it was left.
+    if (!stillHeld(e, end)) return;
     const d = drag.current;
     const b = frame.current?.getBoundingClientRect();
     if (!d || !b || b.width === 0 || picture.width <= 0 || picture.height <= 0) return;
     const dx = (e.clientX - d.x) / ((b.width * picture.width) / 100);
     const dy = (e.clientY - d.y) / ((b.height * picture.height) / 100);
     change(() => dragCrop(d.from, d.edge, dx, dy, shape, turned));
-  };
-  const end = () => {
-    drag.current = null;
   };
   /** The arrows move the crop by a hundredth; with Shift they change its size (its right side, or its bottom). */
   const keys = (e: KeyboardEvent<HTMLElement>) => {
@@ -136,6 +131,8 @@ export function CropBox({
         onPointerDown={start}
         onPointerMove={move}
         onPointerUp={end}
+        onPointerCancel={end}
+        onLostPointerCapture={end}
         onKeyDown={keys}
       >
         {HANDLES.map((h) => (
@@ -148,6 +145,8 @@ export function CropBox({
             onPointerDown={start}
             onPointerMove={move}
             onPointerUp={end}
+            onPointerCancel={end}
+            onLostPointerCapture={end}
           />
         ))}
       </div>
@@ -174,6 +173,7 @@ export function CropShapes({
     <div
       role="radiogroup"
       aria-label="The crop’s shape"
+      data-keys31=""
       className="inline-flex rounded-md border border-line"
       data-testid={testId}
       onKeyDown={radioKeys(CROP_SHAPES, shape, choose)}
@@ -186,6 +186,7 @@ export function CropShapes({
           aria-checked={shape === s}
           tabIndex={radioTabIndex(shape === s, i, true)}
           data-testid={`${idPrefix}-${s}`}
+          data-key31=""
           className={`px-2.5 py-1 text-sm ${shape === s ? 'bg-primary text-on-primary' : 'text-fg hover:bg-panel-3'}`}
           onClick={() => {
             choose(s);

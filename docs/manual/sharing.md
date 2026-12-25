@@ -15,7 +15,7 @@ Files come into Drashti by **Import…**, **Add files…**, a drop, **From a Lin
 3. Anything that did not come in has a notice in the bottom-right corner saying why.
 4. **Undo** takes what came in out of the playlist again.
 
-![Skip for now's three steps: Import… what you show first](../screenshots/start-here.png)
+![Today in a new library: Import… is the first step](../screenshots/start-here.png)
 
 ## From a Link…
 
@@ -52,7 +52,7 @@ If Drashti asks for a fresh download after an interrupted conversion, try downlo
 2. Change the **Captions for learning** folder with **Choose…**, if wanted.
 3. Press **Download**. A caption that fails keeps the downloaded file, with a notice.
 
-![A placeholder YouTube video saved, with its captions](../screenshots/import-link-youtube-saved.png)
+![From a Link…: Download its captions ticked, and how many languages the video has](../screenshots/import-link-youtube.png)
 
 ## PowerPoint and Keynote decks
 
@@ -66,13 +66,13 @@ If Drashti asks for a fresh download after an interrupted conversion, try downlo
 2. Click its first slide's row: each **Next** plays its next click.
 3. A notice names any slide that uses the closest effects Drashti can play: check its clicks before going live.
 
-PowerPoint table styles and first-line spacing come across more closely in alpha.20. A deck's own Wipe also sweeps on a computer without a graphics chip. Wheel and Random Bars look closer too; where PowerPoint's own video can be made, a slide using those effects keeps it. Check words, tables and clicks before the sabha, on the screens you use. The original deck stays unchanged. For editing its copy, see **Editing slides**; the admin's guide, **Decks with their animations**, has the effect list.
+Check the words, the tables and the clicks before the sabha, on the screens you use. The original deck stays unchanged. To change Drashti's copy of it, see **Editing slides**; the admin's guide, **Decks with their animations**, has the list of effects.
 
-![A deck's slide up at its first click, with its slides as rows](../screenshots/deck-live-click.png)
+![A deck's slide up at its second click, with its slides as rows](../screenshots/deck-live-click.png)
 
 ## Files Drashti converts
 
-**What it is.** A file the screens can't play as it is (some AVI, WMA or HEVC files, say) is converted by itself: Drashti makes a copy that plays and keeps the original. An H.264 video above 4K gets a 4K copy; an interlaced video, such as 1080i, gets a smooth picture. The file says **Converting…** until its copy is ready.
+**What it is.** A file the screens can't play as it is (some AVI, WMA or HEVC files, say) is converted by itself: Drashti makes a copy that plays and keeps the original. A video larger than 4K gets a 4K copy; an older camera's or television's video, such as 1080i, gets a smooth picture. The file says **Converting…** until its copy is ready.
 
 **When you would use it.** It happens by itself: bring such files in before the sabha.
 
@@ -98,6 +98,8 @@ PowerPoint table styles and first-line spacing come across more closely in alpha
 2. Tick the kirtans to share, and **Include media files** if needed.
 3. Press **Save bundle…** and choose where to save it.
 4. Send the file privately.
+
+A computer with an older Drashti refuses the whole bundle when a slide in it uses **Whirlwind**, **Through the universes**, **Curved reveal** or one of **Water, glass and light**. Ask that mandir to update Drashti first, or choose another transition for that slide.
 
 ![Export kirtan bundle…: placeholder kirtans ticked](../screenshots/manual-kirtan-bundle.png)
 

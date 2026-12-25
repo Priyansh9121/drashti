@@ -1,10 +1,11 @@
 import { BrowserWindow, type Input, type Rectangle, type WebContents } from 'electron';
-import { ACCESS_LIST_TITLE, type AccessListView } from '../../shared/access-list';
-import { IPC } from '../../shared/ipc';
-import { isShownMenuKey } from '../shown-keys';
+import { ACCESS_LIST_TITLE, type AccessListView } from '../../shared/access/access-list';
+import { IPC } from '../../shared/bridge/ipc';
+import { isShownMenuKey } from '../menu/shown-keys';
+import type { RendererWatchdog } from '../app/selftest/watchdog';
 import { windowIcon } from '../windows/app-icon';
 import { loadPage } from '../windows/renderer';
-import { pageAlive, sendToPage } from '../windows/send';
+import { pageAlive, sendToPage, stillOpen } from '../windows/send';
 import { secureWebPreferences } from '../windows/web-preferences';
 
 /*
@@ -61,6 +62,8 @@ export interface AccessListWindowDeps {
   opened(): void;
   closed(): void;
   log(line: string): void;
+  /** Loads its page again when that went down, as every window of Drashti's (alpha.31). */
+  watchdog: Pick<RendererWatchdog, 'watch'>;
 }
 
 export class AccessListWindow {
@@ -71,7 +74,7 @@ export class AccessListWindow {
   /** Open it, or bring it forward when it is open. */
   open(): void {
     const open = this.win;
-    if (open && !open.isDestroyed()) {
+    if (stillOpen(open)) {
       if (open.isMinimized()) open.restore();
       open.focus();
       return;
@@ -97,6 +100,8 @@ export class AccessListWindow {
       else if (own === 'close') win.close();
     });
     this.win = win;
+    // One that only hangs is left, as a tool window is (operator-tool-windows.ts).
+    this.deps.watchdog.watch(win.webContents, 'Access List window', { hangMs: null });
     this.deps.track(win);
     this.deps.log('The Access List opens');
     win.once('ready-to-show', () => {

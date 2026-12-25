@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { STOPPED_REFUSAL } from '../../../shared/access';
+import { STOPPED_REFUSAL } from '../../../shared/access/access';
 
 /*
  * Drashti has stopped (Session 54, access by Gmail), as a phone's page hears it: its feed's goodbye, or a request

@@ -11,9 +11,9 @@ import {
   type CameraServerMessage,
   type CameraSignal,
   type WirelessCameraView,
-} from '../../shared/wireless-camera';
-import { videoInputNameSchema, sameInputName } from '../../shared/video-inputs';
-import { RateLimiter } from '../network/limits';
+} from '../../shared/phones/wireless-camera';
+import { videoInputNameSchema, sameInputName } from '../../shared/video-and-sound/video-inputs';
+import { RateLimiter } from '../network/server/limits';
 
 export interface CameraPhoneConnection {
   /** False means the bounded transport cannot accept this message. */

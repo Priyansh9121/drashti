@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { create } from 'zustand';
-import { NAME_MAX } from '../../../shared/media-removal';
-import type { RowTrimView } from '../../../shared/trim';
-import { openPlaylistTrim } from '../markers/MarkersDialog';
+import { NAME_MAX } from '../../../shared/video-and-sound/media-removal';
+import type { RowTrimView } from '../../../shared/video-and-sound/trim';
+import { openPlaylistTrim } from '../markers/markers-dialog';
 import { useNotice } from '../operator/actions';
-import { useMode } from '../operator/mode-store';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, TextInput } from '../ui/Field';
-import type { MenuPlace } from '../ui/Menu';
-import { isMenuKey, Menu, menuBelow, menuPlace } from '../ui/Menu';
+import { useMode } from '../operator/top-bar/mode-store';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, TextInput } from '../ui/panels/Field';
+import type { MenuPlace } from '../ui/dialogs/Menu';
+import { isMenuKey, Menu, menuBelow, menuPlace } from '../ui/dialogs/Menu';
+import { Captions } from '../ui/drawing/icons';
 import type { FileTarget } from './file-menu';
 import { fileMenuEntries } from './file-menu';
 import { VideoCaptionMenu } from '../video-captions/VideoCaptionControl';
@@ -128,6 +129,7 @@ function RenameDialog() {
       size="sm"
       onClose={close}
       testId="rename-dialog"
+      note={trimmed === '' ? 'Type a name first.' : trimmed === renaming.name && 'Type the new name.'}
       footer={
         <>
           <Button onClick={close}>Cancel</Button>
@@ -136,7 +138,8 @@ function RenameDialog() {
             type="submit"
             form="rename-form"
             data-testid="rename-save"
-            disabled={saving || trimmed === '' || trimmed === renaming.name}
+            busy={saving}
+            disabled={trimmed === '' || trimmed === renaming.name}
           >
             Rename
           </Button>
@@ -216,7 +219,11 @@ export function FileMenu({ platform }: { platform: string }) {
       0,
       entries.findIndex((entry) => entry.onSelect === openTrim || entry.onSelect === target.trim) + 1,
     );
-    entries.splice(afterTrim, 0, { label: 'Captions…', onSelect: () => setCaptionMenu({ mediaId, at }) });
+    entries.splice(afterTrim, 0, {
+      label: 'Captions…',
+      icon: Captions,
+      onSelect: () => setCaptionMenu({ mediaId, at }),
+    });
   }
   if (trim?.canReset && trim.mediaId === target?.mediaId) {
     const afterTrim = entries.findIndex((entry) => entry.onSelect === openTrim) + 1;

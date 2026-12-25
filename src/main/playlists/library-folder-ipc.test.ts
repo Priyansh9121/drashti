@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IPC } from '../../shared/ipc';
-import { type Db, openDatabase } from '../db/database';
-import { PlaylistRepo } from '../db/playlists';
+import { IPC } from '../../shared/bridge/ipc';
+import { type Db, openDatabase } from '../db/base/database';
+import { PlaylistRepo } from '../db/playlists/playlists';
 import { startupReads } from '../ipc/startup-reads';
 import { registerPlaylistIpc } from './playlist-ipc';
 

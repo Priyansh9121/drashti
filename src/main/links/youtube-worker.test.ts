@@ -8,29 +8,31 @@ import type { FromWorker } from './protocol';
 import type { YtDlpLaunch } from './youtube-run';
 import { toolEnv, toolFolders } from './youtube-tools';
 import { youtubeWorker } from './youtube-worker';
-import { readInfo } from '../convert/read-info';
-import { openDatabase } from '../db/database';
-import { MediaRepo } from '../db/media';
-import { MediaStore } from '../import/media-store';
-import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
+import { readInfo } from '../convert/plan/read-info';
+import { openDatabase } from '../db/base/database';
+import { MediaRepo } from '../db/media/media';
+import { MediaStore } from '../import/media/media-store';
+import { ffmpegHere, testFfmpeg } from '../testing/processes/ffmpeg-here';
 
 /*
  * yt-dlp in the download process (Session 25c), run for real against the
- * fake yt-dlp (tests/e2e/fake-yt-dlp.cjs, run by Electron as Node): the
+ * fake yt-dlp (tests/e2e/helpers/shows/fake-yt-dlp.cjs, run by Electron as Node): the
  * details, a download with its progress, a hold that stops it (and the child
  * it started) and carries on from its part-file, a stop, and a failure in
  * plain words. A made-up video and FFmpeg-made placeholders only.
  */
 
 const app = join(__dirname, '..', '..', '..');
-const fake = join(app, 'tests', 'e2e', 'fake-yt-dlp.cjs');
+const fake = join(app, 'tests', 'e2e', 'helpers', 'shows', 'fake-yt-dlp.cjs');
 // The bundled FFmpeg, and on CI's Ubuntu its pinned Linux build (Session 58 CI-1, X15's CI-2).
 const ffmpeg = testFfmpeg({ linux: true }, app);
 const LINK = 'https://www.youtube.com/watch?v=AAAAAAAAAAA';
 
 let root: string | null = null;
 afterEach(() => {
-  if (root) rmSync(root, { recursive: true, force: true });
+  // Windows may hold a file of the fake's (or its child's) for a moment after both have ended: EPERM on GA29k's
+  // Windows (job 154031163995). Retry, as the other tests that run children do (pipeline.test.ts, read-info.test.ts).
+  if (root) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   root = null;
 });
 

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
+import { ffmpegHere, testFfmpeg } from '../testing/processes/ffmpeg-here';
 import { edgePoints, findEdges, parseEdges, parseLength, parseLoudness, readSound } from './read-sound';
 
 /*
@@ -123,7 +123,7 @@ describe('a video’s points past the black and silence at its start and end', (
 const ffmpeg = testFfmpeg({ linux: true });
 const dir = mkdtempSync(join(tmpdir(), 'drashti-read-sound-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const make = (args: string[]) => {

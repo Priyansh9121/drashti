@@ -1,16 +1,21 @@
 import type { BrowserWindow } from 'electron';
-import { animationById, animationLength, cutIntoUnits } from '../../shared/lower-third-animations';
-import { lowerThirdLengthAnimation29 } from '../../shared/lower-third-template-length-29';
-import { isTemplateStyle29 } from '../../shared/lower-third-template-registration-29';
-import type { LowerThirdLook } from '../../shared/lower-thirds';
-import { DEFAULT_LOWER_THIRD_LOOK, type LowerThird, shownLines } from '../../shared/lower-thirds';
-import type { ScenarioDeps, ScenarioRun } from '../perf-scenarios';
+import {
+  animationById,
+  animationLength,
+  cutIntoUnits,
+} from '../../shared/lower-thirds/designs/lower-third-animations';
+import { lowerThirdLengthAnimation29 } from '../../shared/lower-thirds/templates/lower-third-template-length';
+import { isTemplateStyle29 } from '../../shared/lower-thirds/templates/lower-third-template-registration';
+import type { LowerThirdLook } from '../../shared/lower-thirds/lower-thirds';
+import { DEFAULT_LOWER_THIRD_LOOK, type LowerThird } from '../../shared/lower-thirds/lower-thirds';
+import { shownLines } from '../../shared/lower-thirds/lower-third-words';
+import type { ScenarioDeps, ScenarioRun } from '../performance/perf-scenarios';
 import { PROGRAM_FPS } from '../stream/program-window';
-import { plural } from '../../shared/text';
+import { plural } from '../../shared/words/text';
 
 /*
  * The Performance check's lower-thirds scenarios (Session 55, Part 16; DRASHTI_PERF_SCENARIO=lower-thirds, the
- * Performance workflow's "scenario"): every row of the Lower Thirds studio's offered set (shared/lower-third-studio.ts,
+ * Performance workflow's "scenario"): every row of the Lower Thirds studio's offered set (shared/lower-thirds/templates/lower-third-studio.ts,
  * OFFERED) played in turn on every screen, and how many of its frames each screen drew. Run with the workflow's
  * handicap on Windows (two cores, no graphics chip), it says which are smooth there: one that is not is left out by
  * deleting its row, and nothing else need change (the owner's answer E3, 30 Oct 2026: one run decides; since Q57-18, a
@@ -48,15 +53,17 @@ import { plural } from '../../shared/text';
  * ruling of 15 Dec 2026 a hall screen draws a lower third in the room's Movement (Scene.tsx), Calm in a show, where
  * every Pro and Max in and out is a 250/180 fade; Bold is their full motion, and how every hall screen drew a lower
  * third before that ruling (the stream's page draws Bold still). Each phase is timed as the screens draw it there: the
- * tier policy's live lengths (shared/lower-third-live.ts), a reviewed motion's own in, out and takeover.
+ * tier policy's live lengths (shared/lower-thirds/lifecycle/lower-third-live.ts), a reviewed motion's own in, out and takeover.
  */
 
-/** The six scenarios, each with its own rows. */
+/** The eight scenarios, each with its own rows. */
 export type LowerThirdsSet =
   | 'lower-thirds'
   | 'lower-thirds-more'
   | 'lower-thirds-29'
   | 'lower-thirds-29-more'
+  | 'lower-thirds-30'
+  | 'lower-thirds-30-more'
   | 'lower-thirds-29-pro'
   | 'lower-thirds-29-max';
 
@@ -135,18 +142,20 @@ async function everyRow(): Promise<Played[]> {
     { resolveLowerThirdTier },
     { ltMotion29 },
     { REVIEWED_LOWER_THIRD_TIERS_29 },
+    clock30,
   ] = await Promise.all([
-    import('../../shared/lower-third-studio'),
-    import('../../shared/lower-third-templates'),
-    import('../../shared/lower-third-designs'),
-    import('../../shared/lower-third-designs-more'),
-    import('../../shared/lower-third-designs-28'),
-    import('../../shared/lower-third-designs-29'),
+    import('../../shared/lower-thirds/templates/lower-third-studio'),
+    import('../../shared/lower-thirds/templates/lower-third-templates'),
+    import('../../shared/lower-thirds/designs/lower-third-designs'),
+    import('../../shared/lower-thirds/designs/lower-third-designs-more'),
+    import('../../shared/lower-thirds/designs/lower-third-designs-28'),
+    import('../../shared/lower-thirds/designs/lower-third-designs-29'),
     // The tier policy and the 48 motions, only once a scenario plays (never at Drashti's start).
-    import('../../shared/lower-third-live'),
-    import('../../shared/lower-third-tier-29'),
-    import('../../shared/lt-motion-29'),
-    import('../../shared/lower-third-tier-data-29'),
+    import('../../shared/lower-thirds/lifecycle/lower-third-live'),
+    import('../../shared/lower-thirds/lifecycle/lower-third-tier'),
+    import('../../shared/lower-thirds/motion/kit'),
+    import('../../shared/lower-thirds/lifecycle/lower-third-tier-data'),
+    import('../../shared/lower-thirds/lifecycle/lower-third-clock'),
   ]);
   /**
    * A lower third's phases as a screen moving Bold draws them (LowerThirdView.tsx's liveLength29 and takeoverLength29):
@@ -154,6 +163,13 @@ async function everyRow(): Promise<Played[]> {
    * are its own plan's, whatever it is saved with: it never draws a reviewed motion.
    */
   const liveLengths = (lt: LowerThird): PhaseLengths => {
+    const authored = clock30.designForStyle30(lt.look.style);
+    if (authored)
+      return {
+        in: authored.inMs,
+        out: authored.outMs ?? authored.inMs,
+        takeover: authored.nextMs ?? clock30.fallbackNameChangeClock30(authored, 0).durationMs,
+      };
     const { tier, drawing } = resolveLowerThirdTier(lt);
     const options = { movement: 'bold' as const, tier, reduced: false, drawing };
     const reviewed = animationById(lt.animation).reviewed?.id;
@@ -288,11 +304,15 @@ async function everyRow(): Promise<Played[]> {
     ...LOWER_THIRD_DESIGNS.flatMap((d) => template(d.id, 'lower-thirds')),
     ...more.MORE_LOWER_THIRD_DESIGNS.flatMap((d) => template(d.id, 'lower-thirds-more')),
     // alpha.28's templates (their choreographies' own in, idle and out). A Max one plays its Blender light where the
-    // computer has a graphics chip, and its Pro version where it has none (render/max-light-allowed.ts).
+    // computer has a graphics chip, and its Pro version where it has none (render/lower-third/max/max-light-allowed.ts).
     ...alpha28.ALPHA28_DESIGNS.flatMap((d) => template(d.id, 'lower-thirds-more')),
     // alpha.29's 200 templates in sets of their own: the first half in lower-thirds-29, the rest after.
     ...alpha29.NEW_LOWER_THIRD_TEMPLATES_29.flatMap((d, i, all) =>
       template(d.id, i < Math.ceil(all.length / 2) ? 'lower-thirds-29' : 'lower-thirds-29-more'),
+    ),
+    // All 94 alpha.30 designs once, with their actual authored clocks, in two bounded sets; alpha.31's own after them.
+    ...clock30.LOWER_THIRD_DESIGNS_30.flatMap((d, i) =>
+      template(`lt30-${d.id}`, i < 47 ? 'lower-thirds-30' : 'lower-thirds-30-more'),
     ),
     // alpha.29's Pro motion: the 48 reviewed motions in their approved order, each as Pro draws it; a Pro takeover.
     ...reviewed48.map(([id]) => lifecycle(`motion ${id} (Pro)`, motion(id, 'pro'), 'lower-thirds-29-pro')),
@@ -378,7 +398,7 @@ const READ_DRAWN = `(() => ({
   chip: document.documentElement.dataset.chip ?? null,
 }))()`;
 /**
- * lower-thirds-29-pro: the screen told it has no graphics chip (render/lower-third-29-environment.ts reads <html
+ * lower-thirds-29-pro: the screen told it has no graphics chip (render/lower-third/lower-third-environment.ts reads <html
  * data-chip>, as a computer without one gives it), so each Max motion draws its automatic Pro version; then as it was.
  */
 const NO_CHIP = `(() => {

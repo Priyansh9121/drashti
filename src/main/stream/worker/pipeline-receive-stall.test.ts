@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type * as ChildProcess from 'node:child_process';
 import type * as Fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
 import { AUDIO_TRACK, MkvWriter, VIDEO_TRACK } from './mkv';
 import { StreamPipeline } from './pipeline';
 
@@ -26,7 +26,7 @@ import { StreamPipeline } from './pipeline';
  * share, every other spread of a recording's pictures at zero here: from 44 ms it uses a second frame, which leaves
  * 16.7 ms of the tolerance for the rest (mount's R4). Longer stalls were tried on 2 Dec too: from 64 ms, a picture can
  * be three frames (100 ms) from the median (reports/n-avfade27.md). The PCM control's receiver verdict is held at 60 ms
- * by this test (tests/e2e/video-cue-audio-queue.spec.ts).
+ * by this test (tests/e2e/video-cue/video-cue-audio-queue.spec.ts).
  *
  * The recording is on only so that the encoder starts: its file is opened nowhere and written to nothing. A file the
  * pipeline ends closes only once the event loop turns, which it does not while these thousands of runs go on, and
@@ -68,7 +68,7 @@ vi.mock('node:child_process', async (importOriginal) => {
   };
 });
 
-/** The recording's tolerance for its sound against its picture (tests/e2e/stream-lip-sync.spec.ts LIMIT), in ms. */
+/** The recording's tolerance for its sound against its picture (tests/e2e/stream/stream-lip-sync.spec.ts LIMIT), in ms. */
 const LIMIT_MS = (0.05 + 1 / 30) * 1000;
 const SIDE = 16;
 /** One 'balanced' render of the sound page (10 ms at 48 kHz). */
@@ -207,7 +207,9 @@ const furthest = (xs: number[]) => {
 
 describe("a stall of the stream worker's own process (the PCM control's 26-44 ms, 56.3 ms the longest kept from CI's Mac)", () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    vi.useFakeTimers({
+      toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
     vi.setSystemTime(new Date('2026-12-02T11:00:00Z'));
   });
   afterEach(() => {

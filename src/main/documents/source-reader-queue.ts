@@ -1,4 +1,4 @@
-import { EDITABLE_SOURCE_LIMITS, type PreparedSource } from '../../shared/editable-source';
+import { EDITABLE_SOURCE_LIMITS, type PreparedSource } from '../../shared/decks/editable-source';
 import { sourceCheckpoint, type SourceRead, type SourceReader } from './source-reader';
 
 const refused = (): PreparedSource => ({

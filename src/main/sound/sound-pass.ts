@@ -1,14 +1,14 @@
 import type { ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
-import { readInfo } from '../convert/read-info';
-import type { SoundFile, SoundRepo } from '../db/sound';
+import { readInfo } from '../convert/plan/read-info';
+import type { SoundFile, SoundRepo } from '../db/media/sound';
 import { findEdges, readSound } from './read-sound';
 
 /*
  * The sound pass (Session 55, Part 7): Drashti reads each video's and sound's sound once, one file at a time, in the
  * background, with FFmpeg at the lowest priority on one core (read-sound.ts), and never changes a file.
  *
- * - Its loudness (even loudness: shared/sound.ts) and its length (P3: a stage layout's time left and the last 10
+ * - Its loudness (even loudness: shared/video-and-sound/sound.ts) and its length (P3: a stage layout's time left and the last 10
  *   seconds work before a file has played): the files an import brought in first, a moment after it ends; and, once,
  *   a while after Drashti starts, every file the library had already that is not measured yet, oldest first. Bytes
  *   that change (a file found again, a conversion's copy) are new bytes, read in turn. It only decodes sound, so it
@@ -17,7 +17,7 @@ import { findEdges, readSound } from './read-sound';
  *   and end (when it has no points of its own yet). That reads its pictures, so it waits while the stream is on air or
  *   recording, as conversions do. Any video's menu (Trim black and silence) asks for it at once.
  *
- * What it found is written as the show's own later writes are (db/later-writes.ts): an import holding the library never
+ * What it found is written as the show's own later writes are (db/base/later-writes.ts): an import holding the library never
  * keeps the main process waiting.
  */
 
@@ -43,7 +43,7 @@ export interface SoundPassDeps {
   ffmpegPath(): string | null;
   /** Why reading pictures waits now (the stream on air or recording), or null. */
   busy(): string | null;
-  /** A write the show makes by itself, made when the library is free (db/later-writes.ts). */
+  /** A write the show makes by itself, made when the library is free (db/base/later-writes.ts). */
   write(key: string, run: () => void): void;
   /** A file is measured: what plays it follows its gain; `lengthMs` when its length was kept just now. */
   measured(mediaId: string, lengthMs: number | null): void;

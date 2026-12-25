@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
-import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
+import { type ExitFirstChild, exitFirstChild } from '../../testing/processes/exit-first-child';
 import { MkvWriter } from './mkv';
 import { partFile, STOP_EXIT_MS, STOP_KILL_MS, STOP_TERM_MS, StreamPipeline } from './pipeline';
 import { DRAIN_MS, type WorkerStatus } from './protocol';
@@ -16,7 +16,7 @@ import { DRAIN_MS, type WorkerStatus } from './protocol';
  * option B as ruled): through the usual reconnect, its waits and its count, with a reason; an encoder started again
  * keeps the place's clock (B), a try counts as working only after 30 s on air (B1), and a place on air whose encoder
  * starts again says so until its new try is on air (B2). The other places, the recording and a try that cannot start
- * are as they were. Every FFmpeg is a stand-in (testing/exit-first-child.ts) on a made-up clock: nothing is started
+ * are as they were. Every FFmpeg is a stand-in (testing/processes/exit-first-child.ts) on a made-up clock: nothing is started
  * and nothing goes anywhere. The key and the addresses are put together from words when the test runs.
  */
 
@@ -119,7 +119,7 @@ afterEach(async () => {
           }),
       ),
   );
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   dir = '';
 });
 
@@ -151,7 +151,9 @@ interface Run {
 async function goLive(
   o: { places?: number; picture?: boolean; record?: boolean; partBytes?: number } = {},
 ): Promise<Run> {
-  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  vi.useFakeTimers({
+    toFake: ['Date', 'hrtime', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
   vi.setSystemTime(new Date(2026, 11, 3, 2, 0, 0));
   const started: { child: ExitFirstChild; args: readonly string[] }[] = [];
   const bytes = new Map<ExitFirstChild, number>();
@@ -287,6 +289,16 @@ describe('a place not on air 30 s after its try started (S02)', () => {
       expect(run.retries()).toHaveLength(1);
       expect(run.logs.join('\n')).not.toContain(KEY);
     });
+
+  it('connects again too when the computer’s clock is set back an hour meanwhile (alpha.31)', async () => {
+    const run = await goLive();
+    await noPicture(run.encoders()[0]);
+    await run.wait(5000);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    await run.wait(BOUND);
+    expect(run.live().message, 'on air again, not an hour later').not.toBe('Connecting to YouTube…');
+    expect(run.retries().length).toBeGreaterThan(0);
+  });
 
   it('an encoder that keeps stopping keeps the place’s clock: each new try it brings does not start it again (T2, P8)', async () => {
     const run = await goLive();

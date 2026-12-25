@@ -2,13 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IpcMainInvokeEvent } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { IPC } from '../../shared/ipc';
-import {
-  STUDIO_CLOSED_SIMPLE,
-  STUDIO_KEPT_SIMPLE,
-  type StudioCloseReason,
-  type StudioClosing,
-} from '../../shared/lower-thirds';
+import { IPC } from '../../shared/bridge/ipc';
+import type { StudioCloseReason, StudioClosing } from '../../shared/lower-thirds/lower-thirds';
+import { STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../../shared/lower-thirds/lower-third-words';
 import { handleStudio, type LowerThirdsStudio, studioLetsSimpleMode } from './studio-window';
 
 const handlers = new Map<string, (...args: unknown[]) => unknown>();

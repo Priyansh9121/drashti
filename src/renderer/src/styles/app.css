@@ -1,15 +1,8 @@
 @import 'tailwindcss';
-/* The Layouts (alpha.28 UI pass): the tokens and hooks every Layout shares (styles/layouts.css). */
+@import './console-look.css';
+@import './console-header.css';
+/* The window's own tokens and hooks (styles/layouts.css). */
 @import './layouts.css';
-
-/*
- * The Layout as a variant (alpha.28 UI pass): `ek:rounded-full`, `rekha:border-b`. Zero specificity of its own
- * (:where), so it simply follows the utility it changes. Said on the root alone: other parts of Drashti name a
- * data-layout of their own (the stage's, the phones' remote, the timer slides). reports/ui29/build/P0-contract.md has the rules.
- */
-@custom-variant saral (&:where(:root[data-layout='saral'] *));
-@custom-variant ek (&:where(:root[data-layout='ek'] *));
-@custom-variant rekha (&:where(:root[data-layout='rekha'] *));
 
 /* Titles (h1, h2, a dialog's or sheet's title, the open playlist's name): the Layout's title face and its spacing. */
 @utility font-display {
@@ -18,16 +11,32 @@
 }
 
 /*
+ * The name above a field or a group of choices (ui/panels/Field.tsx): as large as what is typed under it, and in the words' full
+ * colour. Beside LIVE and in the slide editor's column, where every row counts, it is small and quiet.
+ */
+@utility d-label {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 500;
+  color: var(--color-fg);
+  :is([data-zone='right'], body.editor) & {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    color: var(--color-muted);
+  }
+}
+
+/*
  * Drashti's design tokens. The rules for using them are in docs/design.md.
  *
  * The look of Drashti's own windows is an appearance (Sessions 39–40), chosen in the app (View › Appearance):
  * each is a complete set of these colours, kept in src/shared/appearance/, and the preload sets the chosen
  * one's colours and its shadows' tints on each window's <html> before the page draws (src/preload/index.ts).
- * The values here are Black's, so nothing draws differently before that (src/main/contrast.test.ts keeps them
+ * The values here are Black's, so nothing draws differently before that (tests/rules/look/colours-and-movement/contrast.test.ts keeps them
  * so). Colours are named for their job, not their hue. In every appearance every pair used for text meets
  * 4.5:1 and every control boundary 3:1 (in Follow the computer's Depth, styles/look-depth.css, a button in the
  * columns is known by its words and fill instead), and the primary stays apart from LIVE, ON AIR and a warning
- * (src/shared/appearance/rules.ts).
+ * (src/shared/appearance/colours/rules.ts).
  *
  * The audience screens and the phone pages never take an appearance: body.output (outputs, the stream, the
  * stage display) and body.web (Black, fixed, since Session 41) set every colour of their own, below.
@@ -85,13 +94,13 @@
   --color-onair: #7c3aed;
   --color-rec: #ff5a5a;
   /* The slide editor: lines things snap to, and what is chosen (seen against any slide). */
-  --color-guide: #ff4fd8;
+  --color-guide: #17409f;
   --color-selection: #2563eb;
 
   /*
    * The decoration (Session 42): places that mark and decorate, never act or tell a state. Black's (its panel
    * for a header, the focus ring's colour to mark, secondary words for headings) is exactly what it drew
-   * before; every other appearance has colours of its own here (src/shared/appearance/appearances.ts). Only
+   * before; every other appearance has colours of its own here (src/shared/appearance/colours/appearances.ts). Only
    * Drashti's own windows draw these: the audience screens and the phone pages never do.
    */
   --color-header: #190f12; /* the top bar */
@@ -137,6 +146,9 @@
     inset 0 1px 0 var(--depth-light), 0 12px 28px calc(-18px - var(--d-corner-grow, 0px)) var(--depth-card);
   --shadow-overlay:
     0 0 0 1px var(--depth-ring), 0 24px 52px calc(-18px - var(--d-corner-grow, 0px)) var(--depth-overlay);
+  /* A drawer stands the window's full height: its shadow falls to its open side, in the same blur and spread. */
+  --shadow-drawer:
+    0 0 0 1px var(--depth-ring), -18px 0 52px calc(-18px - var(--d-corner-grow, 0px)) var(--depth-overlay);
   --shadow-live:
     inset 0 1px 0 var(--depth-light), 0 18px 44px calc(-14px - var(--d-corner-grow, 0px)) var(--depth-live);
   /* A slide's thumbnail is redrawn as the live slide moves: a crisp edge, no blur. */
@@ -169,7 +181,7 @@
 }
 
 /*
- * The shadows' tints (src/shared/appearance/vars.ts sets them with the appearance): Black's here. Dark
+ * The shadows' tints (src/shared/appearance/colours/vars.ts sets them with the appearance): Black's here. Dark
  * appearances' shadows are black, light ones' a soft grey; the glows take the live colour and the primary.
  */
 :root {
@@ -196,24 +208,7 @@
   --type-body-lh: 1.45;
 
   /*
-   * The band under the header (Session 42): up to five flat blocks side by side, each --band-N wide (1 is a
-   * share of the width, 0 is none) in --color-band-N, in a strip --band-height tall. Black has none, so the strip
-   * is 0 px and nothing is drawn or moved; vars.ts sets the appearance's.
-   */
-  --band-height: 0px;
-  --band-1: 0;
-  --band-2: 0;
-  --band-3: 0;
-  --band-4: 0;
-  --band-5: 0;
-  --color-band-1: transparent;
-  --color-band-2: transparent;
-  --color-band-3: transparent;
-  --color-band-4: transparent;
-  --color-band-5: transparent;
-
-  /*
-   * The window's zones (Session 44, src/shared/appearance/zones.ts): the left column, the middle, the right
+   * The window's zones (Session 44, src/shared/appearance/colours/zones.ts): the left column, the middle, the right
    * column and the layer bar each set the window's surfaces, dividers and controls' edges over its own
    * ([data-zone], below), in a colour of their own. Black's are its own, so nothing is drawn differently; and the
    * header's and the title strips' gradients are none.
@@ -262,7 +257,7 @@
   /*
    * Motion (Session 26g, "Rising", from the design lab's table): every duration, delay,
    * easing and distance in the interface is one of these, and nothing uses a number of its own
-   * (src/main/motion.test.ts). Show controls and the live state never move. With reduced motion
+   * (tests/rules/look/colours-and-movement/motion.test.ts). Show controls and the live state never move. With reduced motion
    * nothing moves at all.
    */
   --dur-instant: 0ms; /* show controls, the live state, black-out, the Wallpaper: never animated */
@@ -279,10 +274,9 @@
   --dur-empty: 520ms; /* an empty place settling 14 px */
   --dur-light: 1400ms; /* the first start: the lamp lighting, once */
   --dur-breath: 2600ms; /* the lit lamp's one breath, then still for good */
-  --dur-spin: 1000ms; /* the Loading spinner turning */
+  --dur-spin: 1000ms; /* the sign of a short wait turning (ui/numbers/Waiting.tsx) */
   --delay-dialog: 40ms; /* the dialog after its dim */
   --delay-empty: 80ms;
-  --stagger: 45ms; /* between things arriving together, one-off arrivals only */
   --stagger-notice: 90ms;
   --stagger-empty: 70ms;
   --lively-time: 1.25; /* the first start only: Lively's longer moves */
@@ -312,7 +306,7 @@
   --dur-crossfade: 200ms; /* one appearance to the next */
   --ease-glide: cubic-bezier(0.2, 0, 0, 1);
   --rise-arrive: 6px;
-  /* alpha.24 (uimotion, ui/motion.css): Lively lifts a button pointed at that is not a show control. */
+  /* alpha.24 (uimotion, ui/movement/motion.css): Lively lifts a button pointed at that is not a show control. */
   --lift: 1px;
   /*
    * The Sutra (alpha.28 UI pass, a28-design-motion's motion.md): states drawn, not faded. A pointed-at edge leaves in
@@ -328,37 +322,15 @@
   --rail-hover: 2px;
   --dur-thread: 180ms;
   --thread: 2px;
-  /*
-   * Lively (Session 42): the band sweeps in once as the appearance changes, a block every --stagger-sweep, all
-   * of it in under 500 ms (the motion skills' tables); then it is still.
-   */
-  --dur-sweep: 320ms;
-  --stagger-sweep: 40ms;
-  /*
-   * Live appearances (Session 60, the owner's Q60-36 (3)): slow, gentle loops in the header and the band only, on
-   * a sine curve (the motion skills' table: subtle loops, sine in and out), the drift a full turn in 40 s.
-   */
-  --dur-look-fade: 1200ms; /* a touch fading in as it starts */
-  --dur-look-drift: 40000ms; /* the header's colours, one turn */
-  --dur-look-shimmer: 9600ms; /* the band's light: a quarter sweeping, the rest resting */
-  --dur-look-glint: 14000ms;
-  --dur-look-sparkle: 2400ms;
-  --dur-look-glow: 4800ms; /* a breath */
-  --dur-look-petal: 12000ms;
-  --dur-look-puff: 16000ms;
-  --dur-look-rain: 1600ms;
-  --dur-look-kite: 30000ms;
-  --dur-look-cloud: 72000ms;
-  --stagger-look: 2400ms; /* between one touch and the next */
+  /* The light that passes over a shiny top bar (Session 60; appearance/LookMotion.tsx): on a sine curve. */
   --ease-look: cubic-bezier(0.37, 0, 0.63, 1);
-  --ease-look-steady: linear;
 }
 
 /*
  * Interface motion (Session 40), chosen in the Appearance window, set on <html> as data-interface-motion: Calm is
  * Rising (above); Lively moves further and more (below); Off, like reduced motion, moves nothing. Whichever is
  * chosen, the show controls, the thumbnails and the live picture never move (data-show-control), only opacity
- * and transform move, and nothing starts while the show is changing (ui/motion.ts, showIsQuiet). Since alpha.24 every
+ * and transform move, and nothing starts while the show is changing (ui/movement/motion.ts, showIsQuiet). Since alpha.24 every
  * Lively rule also names data-chip='yes' (the release lead's review of uimotion, MUST-1): without a graphics chip known
  * to be there, Lively looks and moves as Calm does.
  */
@@ -380,7 +352,7 @@
  * The audience screens keep what they always had (Session 26g): the outputs, the stream's picture and the
  * stage display draw a few words and frames with these tokens (the display numbers while setting up, the stage
  * display's Full screen button), and none of them changes with the operator's appearance: every colour and
- * shadow is set here. tests/e2e/audience-pixels.spec.ts compares them, picture for picture, with an earlier
+ * shadow is set here. tests/e2e/pictures/audience-pixels.spec.ts compares them, picture for picture, with an earlier
  * build.
  */
 body.output {
@@ -417,7 +389,7 @@ body.output {
   --color-danger-fg: #ffb4b4;
   --color-onair: #7c3aed;
   --color-rec: #ff5a5a;
-  --color-guide: #ff4fd8;
+  --color-guide: #17409f;
   --color-selection: #2563eb;
   --depth-light: #ffffff08;
   --depth-light-thumb: #ffffff0a;
@@ -443,8 +415,8 @@ body.output {
 
 /*
  * The phone and tablet pages are Black, fixed (Session 41): Black's colours and its shadows' tints
- * (src/shared/appearance/appearances.ts, vars.ts), the same on every phone. They are not Drashti's windows on
- * this computer, so they never follow Main's appearance; src/main/contrast.test.ts keeps these Black's.
+ * (src/shared/appearance/colours/appearances.ts, vars.ts), the same on every phone. They are not Drashti's windows on
+ * this computer, so they never follow Main's appearance; tests/rules/look/colours-and-movement/contrast.test.ts keeps these Black's.
  */
 body.web {
   --color-ink: #110a0c;
@@ -480,7 +452,7 @@ body.web {
   --color-danger-fg: #ffb4b4;
   --color-onair: #7c3aed;
   --color-rec: #ff5a5a;
-  --color-guide: #ff4fd8;
+  --color-guide: #17409f;
   --color-selection: #2563eb;
   --depth-light: #ffffff08;
   --depth-light-thumb: #ffffff0a;
@@ -498,6 +470,12 @@ body.web {
   --depth-primary-hover: #ededf0cc;
   color-scheme: dark;
 }
+/* What worked is said in the page's own blue, as the approved colours say it in theirs: never in Black's green. */
+body.web {
+  --color-success: var(--color-accent);
+  --color-success-bg: var(--color-panel);
+  --color-success-fg: var(--color-fg);
+}
 
 @layer base {
   html,
@@ -511,7 +489,7 @@ body.web {
     background: var(--color-ink);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    /* 14 px, the Layout's own in Ek and Rekha (styles/layouts.css). */
+    /* 14 px. */
     font-size: var(--type-body-size);
     /* Room for Gujarati and Devanagari above and below the line, even in one-line rows. */
     line-height: var(--type-body-lh);
@@ -535,9 +513,23 @@ body.web {
     outline-offset: -2px;
   }
 
-  /* Inside a primary/live fill, its word colour stays legible where the surface's accent ring may not. */
+  /* Any other scroller whose things stand at its own edge has room round them for the whole ring, the things where they
+     were: in the media picker and the lists of layouts its edge cut the ring on two or three sides. */
+  .ring-room {
+    box-sizing: content-box;
+    margin: -4px;
+    padding: 4px;
+  }
+
+  /* Inside a primary/live fill, or an open or pressed key's, its word colour stays legible where the surface's accent
+     ring may not. */
   :is([data-testid='live-scroll'], .arrangement-tool-body)
-    :is([data-variant='primary'], [data-variant='live']):focus-visible {
+    :is(
+      [data-variant='primary'],
+      [data-variant='live'],
+      [aria-expanded='true'],
+      [aria-pressed='true']
+    ):focus-visible {
     outline-color: currentColor;
   }
 
@@ -550,11 +542,26 @@ body.web {
     scrollbar-color: var(--color-line-strong) transparent;
   }
 
+  /* A tick or a round choice in the colour's own accent, never the computer's (alpha.31): 4.5:1 or more on its panel in
+     all 55 colours, where the main button's colour is as little as 1.2. In the operator's windows alone. */
+  body:is(.operator, .editor, [data-console-private]) input:is([type='checkbox'], [type='radio']) {
+    accent-color: var(--color-accent);
+  }
+
   kbd {
     font-family: inherit;
   }
 
-  /* A row's rail is drawn in its own box (ui/motion.css, the d-row hook): a row placed otherwise keeps its place. */
+  /* A name or a slide's words on one line go the way they are written, Hebrew and Arabic from the right (alpha.31), and
+     stand where the row's other names stand. */
+  .truncate,
+  .arrangement-queue-name,
+  [data-testid='live-text'] {
+    unicode-bidi: plaintext;
+    text-align: -webkit-match-parent;
+  }
+
+  /* A row's rail is drawn in its own box (ui/movement/motion.css, the d-row hook): a row placed otherwise keeps its place. */
   .d-row {
     position: relative;
   }
@@ -567,9 +574,32 @@ body.web {
   outline-offset: -2px;
 }
 
+/* In a contrast theme an edge is as strong as the ring, and a ring lying on that edge only gave it another colour (in a
+   light theme 1.1:1). So one that lies inside its control is twice as thick there: a whole line of it stands within the
+   edge. Important: the rings inside are set in many places, each its own way. A dialog that holds the keyboard keeps its
+   2 px (focus-review.spec.ts). */
+@media (forced-colors: active) {
+  :is(
+    :is([data-testid='live-scroll'], .arrangement-tool-body) *,
+    .arrangement-playlist-queue *,
+    :is([data-testid='playlist-tree'], [data-testid='playlist-folders'], [data-testid='presentation-list']) *,
+    [data-testid='slide-thumb'],
+    [class*=':-outline-offset-2'],
+    [class*='outline-offset-[-2px]']
+  ):focus-visible {
+    outline-width: 4px !important;
+    outline-offset: -4px !important;
+  }
+
+  /* A colour's own button keeps its colours in a contrast theme, and so did its ring: gold on white. */
+  input[type='color']:focus-visible {
+    outline-color: CanvasText;
+  }
+}
+
 /*
  * What moves (Session 26g): things arriving and leaving, each with its token. `data-motion` on an
- * element says how it arrives; ui/motion.ts plays a copy's exit (`data-leaving`) as it goes.
+ * element says how it arrives; ui/movement/motion.ts plays a copy's exit (`data-leaving`) as it goes.
  */
 @layer components {
   [data-motion='scrim'] {
@@ -658,7 +688,7 @@ body.web {
     animation: lively-arrive var(--dur-arrive) var(--ease-out)
       calc(min(var(--i, 0), var(--arrive-most)) * var(--stagger-arrive)) both;
   }
-  /* A folded panel's insides as it opens: they unroll from the top, as what is under it glides down (ui/fold.ts). */
+  /* A folded panel's insides as it opens: they unroll from the top, as what is under it glides down (ui/panels/fold.ts). */
   :root[data-interface-motion='lively'][data-chip='yes'] [data-lively='open'] {
     animation: lively-open calc(var(--dur-open) * var(--lively-time)) var(--ease-out) both;
   }
@@ -669,7 +699,7 @@ body.web {
    * They change in the same frame as the screens.
    */
   [data-show-control],
-  [data-show-control] *,
+  [data-show-control] *:not([data-console-motion-paint]),
   [data-show-control]::before,
   [data-show-control]::after {
     transition: none !important;
@@ -679,9 +709,9 @@ body.web {
 
 /*
  * Lively's two rules that must beat the utilities' own (unlayered, so they do: Tailwind's utilities are in a
- * layer): a chosen row's own highlight waits while the highlight glides to it (ui/motion.ts, glideHighlight),
+ * layer): a chosen row's own highlight waits while the highlight glides to it (ui/movement/motion.ts, glideHighlight),
  * and a button's transitions (never a show control's: those change at once, and keep their size). Since the alpha.28
- * UI pass a press sinks a pixel in Calm and Lively alike (ui/motion.css), where Lively scaled it to 97 %.
+ * UI pass a press sinks a pixel in Calm and Lively alike (ui/movement/motion.css), where Lively scaled it to 97 %.
  */
 [data-gliding] {
   isolation: isolate;
@@ -697,8 +727,8 @@ body.web {
 /*
  * The header (Session 42), in the appearance's header colour (Black's and White's are their panel, as before): its
  * buttons' words in on-header-muted, its controls' edges in header-field and the keyboard's ring in header-ring,
- * all measured on the header (src/shared/appearance/rules.ts). LIVE, ON AIR and the network sit on a panel of their
- * own there (ui/Decoration.tsx, HeaderStates), so their ring is the window's own. Unlayered: they beat the
+ * all measured on the header (src/shared/appearance/colours/rules.ts). LIVE, ON AIR and the network sit on a panel of their
+ * own there (ui/drawing/Decoration.tsx, HeaderStates), so their ring is the window's own. Unlayered: they beat the
  * buttons' utilities, but never a button being pointed at, which has a surface of its own then.
  */
 [data-header] [data-variant='ghost']:not(:hover) {
@@ -754,8 +784,8 @@ body.web {
  * left's words on its own surface: under 4.5:1 in 1,016 of the 2,000 sets, and 1.00:1 where a light middle meets a
  * dark list. So in a set the middle's words are its own. They reach 4.5:1 on its surface in all 2,000 sets. Its title
  * strips were the left's band too (a set's --strip-image), which the middle's words fall short on in 1,024, so the strips
- * are its own band; the words drawn straight on that band are the band's own (playlists/layout-middle.css, with its
- * rows' fills; src/main/middle-words-contrast.test.ts measures each). These are said here on the root, where the
+ * are its own band; the words drawn straight on that band are the band's own (playlists/panel/layout-middle.css, with its
+ * rows' fills; tests/rules/look/lists-and-live/middle-words-contrast.test.ts measures each). These are said here on the root, where the
  * appearance writes its colours, because a zone cannot name the value it inherits. With no set drawn, the set's roles
  * are reset (combination-provider.ts): the middle keeps the window's words and strips, as every look measured them
  * (the strip's gradient has no colour then, so it falls back). The window's words are named too, for what the middle
@@ -798,12 +828,12 @@ body.web {
  * zone's, and on the other zones' surfaces they fell under 4.5:1 too: the right column's in 974 of the 2,000 sets, the
  * desk's in 900, the top's in 817, the bar's in 376, the side's in 363. So in a set each zone draws its own words,
  * secondary words and headings, its own title strips, and danger's red readable on its grounds (--danger-words-<zone>,
- * shared/appearance/set-words.ts). The top, the desk and the side take their own surfaces, lines and edges too (the
+ * shared/appearance/colours/set-words.ts). The top, the desk and the side take their own surfaces, lines and edges too (the
  * left, middle, right and bar have theirs from the appearance's zones). On a control or row in a state (pointed at,
  * pressed, chosen, current, open) the secondary words are the zone's words: a zone's secondary words read on its
  * surface but not on every fill. Whatever is drawn on one of the window's washes (NEXT's, a warning's, a danger's, a
  * success's: the left zone's surface) keeps the window's words, as the middle's NEXT row does.
- * src/main/zone-words-contrast.test.ts measures each in all 2,000 sets. With no set, each falls back to the window's
+ * tests/rules/look/colours-and-movement/zone-words-contrast.test.ts measures each in all 2,000 sets. With no set, each falls back to the window's
  * own (named below, since a zone cannot name the value it inherits).
  */
 :root {
@@ -822,7 +852,7 @@ body.web {
 /*
  * Outside the columns (a dialog, a menu, Simple Mode), in a colour set, the window draws in the left zone's colours: its
  * headings readable on them (the left band's words fell under 4.5:1 on the left's surface in 8 of the 2,000 sets), and
- * the left zone's LIVE mark, accent, warning and presses (shared/appearance/set-words.ts).
+ * the left zone's LIVE mark, accent, warning and presses (shared/appearance/colours/set-words.ts).
  */
 body {
   --color-heading: var(--set-heading-window, var(--window-heading));
@@ -830,7 +860,6 @@ body {
   --set-accent-now: var(--set-accent-left);
   --set-warning-now: var(--set-warning-left);
   --set-press-depth-now: var(--set-press-depth-left);
-  --set-press-rekha-now: var(--set-press-rekha-left);
 }
 body [data-strip] {
   --color-heading: var(--window-heading);
@@ -844,7 +873,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-left);
   --set-warning-now: var(--set-warning-left);
   --set-press-depth-now: var(--set-press-depth-left);
-  --set-press-rekha-now: var(--set-press-rekha-left);
 }
 [data-zone='middle'] {
   --zone-words-now: var(--zone-middle-text);
@@ -855,7 +883,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-middle);
   --set-warning-now: var(--set-warning-middle);
   --set-press-depth-now: var(--set-press-depth-middle);
-  --set-press-rekha-now: var(--set-press-rekha-middle);
 }
 [data-zone='right'] {
   --zone-words-now: var(--zone-right-text);
@@ -868,7 +895,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-right);
   --set-warning-now: var(--set-warning-right);
   --set-press-depth-now: var(--set-press-depth-right);
-  --set-press-rekha-now: var(--set-press-rekha-right);
 }
 [data-zone='bar'] {
   --zone-words-now: var(--zone-bar-text);
@@ -881,7 +907,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-bar);
   --set-warning-now: var(--set-warning-bar);
   --set-press-depth-now: var(--set-press-depth-bar);
-  --set-press-rekha-now: var(--set-press-rekha-bar);
 }
 [data-zone='top'] {
   --zone-words-now: var(--zone-top-text);
@@ -897,23 +922,21 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-top);
   --set-warning-now: var(--set-warning-top);
   --set-press-depth-now: var(--set-press-depth-top);
-  --set-press-rekha-now: var(--set-press-rekha-top);
 }
 [data-zone='desk'] {
-  --zone-words-now: var(--zone-desk-text);
-  --zone-muted-now: var(--zone-desk-muted);
-  --zone-on-band-now: var(--zone-desk-on-band);
-  --zone-strip-now: linear-gradient(90deg, var(--zone-desk-band), var(--zone-desk-band));
-  --zone-surface-now: var(--zone-desk-surface);
-  --zone-line-now: var(--zone-desk-line);
-  --zone-edge-now: var(--zone-desk-edge);
+  --zone-words-now: var(--window-words);
+  --zone-muted-now: var(--window-words-muted);
+  --zone-on-band-now: var(--window-words);
+  --zone-strip-now: linear-gradient(90deg, var(--window-panel-2), var(--window-panel-2));
+  --zone-surface-now: var(--window-panel);
+  --zone-line-now: var(--window-line);
+  --zone-edge-now: var(--window-line-strong);
   --color-danger: var(--danger-words-desk, var(--window-danger));
   --color-live-edge: var(--set-live-edge-desk, var(--window-live-edge));
   --state-live-ring: var(--set-live-ring-desk, var(--window-live-ring));
   --set-accent-now: var(--set-accent-desk);
   --set-warning-now: var(--set-warning-desk);
   --set-press-depth-now: var(--set-press-depth-desk);
-  --set-press-rekha-now: var(--set-press-rekha-desk);
 }
 [data-zone='side'] {
   --zone-words-now: var(--zone-side-text);
@@ -929,7 +952,6 @@ body [data-strip] {
   --set-accent-now: var(--set-accent-side);
   --set-warning-now: var(--set-warning-side);
   --set-press-depth-now: var(--set-press-depth-side);
-  --set-press-rekha-now: var(--set-press-rekha-side);
 }
 :is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side']) {
   --color-fg: var(--zone-words-now, var(--window-words));
@@ -948,7 +970,7 @@ body [data-strip] {
   --color-line-strong: var(--zone-edge-now, var(--window-line-strong));
   --color-field: var(--zone-edge-now, var(--window-field));
 }
-/* Words straight on a title strip: the band's own (the middle's are said in playlists/layout-middle.css). */
+/* Words straight on a title strip: the band's own (the middle's are said in playlists/panel/layout-middle.css). */
 :is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side'])
   [data-strip] {
   --color-muted: var(--zone-on-band-now, var(--window-words-muted));
@@ -1090,11 +1112,11 @@ body
  * 2,000 sets on LIVE's column (White's #14171c on its #000000 LIVE, 1.16:1: operator-ui:175, fonts-missing:53,
  * missing-background-file:57, skips:124 and simple-sabha:55 on Windows and GitHub's Macs), in 1,016 on the middle, 900
  * on the desk, 817 on the top, 376 on the bar, 363 on the side. So there each is the zone's own words, as in the left it
- * is the left's: 4.5:1 or more on every ground of its zone (shared/appearance/set-words.ts setGrounds) in all 2,000
+ * is the left's: 4.5:1 or more on every ground of its zone (shared/appearance/colours/set-words.ts setGrounds) in all 2,000
  * sets, and on a title strip the band's own words. On one of the window's washes, in any zone, each is the window's,
  * the words the set made for it; a wash shown only as the pointer is on it (a danger button's) counts too. With no set,
- * each falls back to the window's, as before. src/main/zone-status-words.test.ts measures each;
- * tests/e2e/ui29-zone-status-words.spec.ts reads them as the window draws them, in Pro and Simple Mode.
+ * each falls back to the window's, as before. tests/rules/look/top-bar-and-tools/zone-status-words.test.ts measures each;
+ * tests/e2e/keys-and-words/zone-status-words.spec.ts reads them as the window draws them, in Pro and Simple Mode.
  */
 :root {
   --window-warning-fg: var(--color-warning-fg);
@@ -1140,21 +1162,11 @@ body
 /*
  * A press in a colour set (the lead's batch 4): where a zone's words would fall under 4.5:1 on its press (a light base
  * lifting a dark zone toward its white words: three sets), the press takes less of them, still more than its hover's,
- * so it still reads as pressed (--set-press-depth-<zone>, --set-press-rekha-<zone>, shared/appearance/set-words.ts). Every
- * other press is the Layouts' own, as these fall back to (styles/look-depth.css, styles/layouts.css); the selector is
- * doubled to win over theirs.
+ * so it still reads as pressed (--set-press-depth-<zone>, shared/appearance/colours/set-words.ts). Every other press is the window's
+ * own, as this falls back to (styles/look-depth.css); the selector is doubled to win over it.
  */
 :root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]):is(body, [data-zone]) {
-  --state-press: var(
-    --set-press-depth-now,
-    var(--depth-current-press, color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2)))
-  );
-}
-:root[data-layout='rekha'] :is(body, [data-zone]):is(body, [data-zone]) {
-  --d-hover-strong: var(
-    --set-press-rekha-now,
-    color-mix(in oklab, var(--d-hover-base) 88%, var(--color-fg) 12%)
-  );
+  --state-press: var(--set-press-depth-now, color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2)));
 }
 /*
  * The accent and a warning drawn as words or marks (.text-accent, .text-warning) in a colour set: each zone's, readable
@@ -1162,9 +1174,9 @@ body
  * a state's own colour (hover:text-fg) still comes after them.
  */
 /*
- * The lines between the columns (operator/ArrangementGrid.tsx, `list` and `live`), in a colour set: a column boundary
+ * The lines between the columns (operator/layout/ArrangementGrid.tsx, `list` and `live`), in a colour set: a column boundary
  * shows at 3:1, so each line stands 3:1 off both columns wherever they are closer than that to each other, and off
- * every column it runs beside where one colour can (--set-divider-<column>, shared/appearance/set-words.ts; White's
+ * every column it runs beside where one colour can (--set-divider-<column>, shared/appearance/colours/set-words.ts; White's
  * LIVE line was 2.14:1 on its black LIVE column); its zone's own edge elsewhere.
  */
 .arrangement-divider {
@@ -1176,7 +1188,7 @@ body
 [data-arrangement-divider='live'] > * {
   --color-field: var(--set-divider-live, var(--divider-own-field));
 }
-/* Simple Mode's and Practice's two splitters (operator/Layout.tsx), drawn in the window's field: the same rule. */
+/* Simple Mode's and Practice's two splitters (operator/layout/Layout.tsx), drawn in the window's field: the same rule. */
 :is([data-testid='column-left'], [data-testid='column-middle']) + [role='separator'] {
   --divider-own-field: var(--color-field);
 }
@@ -1188,11 +1200,18 @@ body
 }
 /*
  * ON AIR's words (stream/OnAirBadges.tsx: white on --color-onair): in a colour set, white where they read on the set's
- * colour for it, else taken toward black (--set-onair-words, shared/appearance/set-words.ts; Black's #d095f6 gave white
+ * colour for it, else taken toward black (--set-onair-words, shared/appearance/colours/set-words.ts; Black's #d095f6 gave white
  * 2.25:1 in Simple Mode). The set's colour itself is kept, as the appearance service keeps every colour it supplies.
  */
 .bg-onair.text-white {
-  color: var(--set-onair-words, #fff);
+  color: var(--console-onair-words, var(--set-onair-words, #fff));
+}
+/* On one's own light colour the bar is a deep shade of ON AIR's own paint: the bar's words edge it, as they do REC. */
+:root[data-base='light'][data-appearance^='own-'] .border-onair {
+  border-color: var(--console-hdt);
+}
+.bg-live.text-white {
+  color: var(--console-live-words, #fff);
 }
 @layer utilities {
   .text-accent {
@@ -1219,8 +1238,8 @@ body
 
 /*
  * A live appearance's moving touch (Session 60, appearance/LookMotion.tsx): decoration only, behind the header's
- * words and controls, or over the band; transform and opacity are all that move. Each touch starts unseen and the
- * layer is only there while the look moves.
+ * words and controls; transform and opacity are all that move. Each touch starts unseen and the layer is only there
+ * while the look moves.
  */
 .look-layer {
   position: absolute;
@@ -1229,98 +1248,9 @@ body
   overflow: hidden;
   pointer-events: none;
 }
-.look-band-place {
-  position: relative;
-  height: 0;
-}
-.look-band-place > .look-layer {
-  inset: auto 0 0 0;
-  height: var(--band-height);
-  z-index: 1;
-}
 .look-layer > * {
   position: absolute;
   opacity: 0;
-}
-.look-drift {
-  inset-block: 0;
-  left: 0;
-  width: 300%;
-  background-image: linear-gradient(
-    90deg,
-    var(--color-header) 0%,
-    var(--look-touch) 16.667%,
-    var(--color-header) 33.333%,
-    var(--look-touch) 50%,
-    var(--color-header) 66.667%,
-    var(--look-touch) 83.333%,
-    var(--color-header) 100%
-  );
-}
-.look-shimmer,
-.look-glint {
-  inset-block: 0;
-  left: 0;
-  width: 14%;
-  background-image: linear-gradient(90deg, transparent, var(--look-light) 50%, transparent);
-}
-.look-glint {
-  width: 6%;
-}
-.look-sparkle {
-  top: 50%;
-  left: calc(18% + var(--n) * 30%);
-  width: 10px;
-  height: 10px;
-  margin-top: -5px;
-  background-image: radial-gradient(circle, var(--look-light) 0 30%, transparent 70%);
-}
-.look-glow {
-  top: 50%;
-  right: 18%;
-  width: 180px;
-  height: 180px;
-  margin-top: -90px;
-  background-image: radial-gradient(circle, var(--look-touch) 0%, transparent 65%);
-}
-.look-petals {
-  top: 0;
-  left: calc(8% + var(--n) * 19%);
-  width: 9px;
-  height: 13px;
-  border-radius: 60% 0;
-  background-color: var(--look-touch);
-}
-.look-puffs {
-  top: calc(var(--n) * 7px - 8px);
-  left: calc(var(--n) * 24%);
-  width: 64px;
-  height: 64px;
-  background-image: radial-gradient(circle, var(--look-touch) 0%, transparent 70%);
-}
-.look-rain {
-  top: 0;
-  left: calc(4% + var(--n) * 8%);
-  width: 1px;
-  height: 14px;
-  background-color: var(--look-touch);
-  rotate: 12deg;
-}
-.look-kites {
-  top: calc(8px + var(--n) * 9px);
-  left: 0;
-  width: 11px;
-  height: 11px;
-  background-color: var(--look-touch);
-  rotate: 45deg;
-  opacity: 0.9;
-}
-.look-clouds {
-  top: calc(var(--n) * 10px - 6px);
-  left: 0;
-  width: 120px;
-  height: 36px;
-  background-image: radial-gradient(ellipse, var(--look-touch) 0%, transparent 70%);
 }
 @media (forced-colors: active), (prefers-reduced-motion: reduce) {
   .look-layer {
@@ -1337,77 +1267,7 @@ body
   }
 }
 
-/*
- * The band under the header (Session 42): flat blocks side by side, each its share of the width (--band-N), over
- * the header's own edge line. Flat colours only: no gradient, blur or layer, so it asks the graphics chip for
- * nothing new. 0 px tall in an appearance without one. Forced colours take it away, with the rest of the
- * decoration (the system paints the header and the panels its own).
- */
-[data-band] {
-  display: flex;
-  flex-shrink: 0;
-  height: var(--band-height);
-  margin-top: calc(-1 * min(1px, var(--band-height)));
-}
-[data-band] > * {
-  transform-origin: left center;
-}
-[data-band] > :nth-child(1) {
-  flex: var(--band-1) 1 0px;
-  background-color: var(--color-band-1);
-  --sweep-i: 0;
-}
-[data-band] > :nth-child(2) {
-  flex: var(--band-2) 1 0px;
-  background-color: var(--color-band-2);
-  --sweep-i: 1;
-}
-[data-band] > :nth-child(3) {
-  flex: var(--band-3) 1 0px;
-  background-color: var(--color-band-3);
-  --sweep-i: 2;
-}
-[data-band] > :nth-child(4) {
-  flex: var(--band-4) 1 0px;
-  background-color: var(--color-band-4);
-  --sweep-i: 3;
-}
-[data-band] > :nth-child(5) {
-  flex: var(--band-5) 1 0px;
-  background-color: var(--color-band-5);
-  --sweep-i: 4;
-}
-/*
- * Lively only (Session 42): as the appearance changes, the band's blocks sweep in from the left one after another,
- * once. The preload sets data-band-sweep, a and b in turn, so each change plays it again; never as the window
- * opens, never in Calm, and Off and reduced motion stop it with every other animation. Only transform moves, and
- * nothing stays: once played, the blocks are as they were.
- */
-:root[data-interface-motion='lively'][data-chip='yes'][data-band-sweep='a'] [data-band] > * {
-  animation: band-sweep-a var(--dur-sweep) var(--ease-glide) calc(var(--sweep-i) * var(--stagger-sweep))
-    backwards;
-}
-:root[data-interface-motion='lively'][data-chip='yes'][data-band-sweep='b'] [data-band] > * {
-  animation: band-sweep-b var(--dur-sweep) var(--ease-glide) calc(var(--sweep-i) * var(--stagger-sweep))
-    backwards;
-}
-@keyframes band-sweep-a {
-  from {
-    transform: scaleX(0);
-  }
-}
-@keyframes band-sweep-b {
-  from {
-    transform: scaleX(0);
-  }
-}
-@media (forced-colors: active) {
-  [data-band] {
-    display: none;
-  }
-}
-
-/* A row's rail drawn from its centre (ui/motion.css, the d-row hook): pointed at, and chosen under the operator's hand. */
+/* A row's rail drawn from its centre (ui/movement/motion.css, the d-row hook): pointed at, and chosen under the operator's hand. */
 @keyframes d-rail-draw {
   from {
     scale: 1 0;
@@ -1567,9 +1427,22 @@ body
 }
 
 body.output {
+  /* The slide as it was made, on the hall's screens, the Stage and the stream, whatever contrast theme this computer has. */
+  forced-color-adjust: none;
   background: #000;
   overflow: hidden;
   cursor: none;
+}
+/*
+ * The same wherever a window draws a slide, or what the hall sees: the box marked as a picture (data-a11y-picture) with
+ * the hall's black under it. Its frame alone is the theme's.
+ */
+@media (forced-colors: active) {
+  [data-a11y-picture].bg-black {
+    border-color: CanvasText;
+    box-shadow: none;
+    forced-color-adjust: none;
+  }
 }
 
 /* Pages for phones and tablets on the network: they scroll as a page does, clear of notches. */
@@ -1624,6 +1497,23 @@ body.web [data-notice] {
   }
 }
 
+/* Room past the open playlist's last row, always there: the tallest chat popup (chat/ChatPop.tsx, 102 px) and 16 px, so
+   the row can be scrolled clear of it and nothing moves as one comes or goes. None where every row fits (the last row's
+   end within the list's own 8 px): a short list gets no scroll bar for it. */
+[data-testid='playlist-items'] > :last-child:not([aria-hidden]) {
+  anchor-name: --playlist-end;
+}
+[data-testid='playlist-items']::after {
+  position: absolute;
+  top: anchor(--playlist-end bottom);
+  bottom: calc(
+    anchor(--playlist-end bottom) - clamp(0px, (0.5rem - anchor(--playlist-end bottom)) * 999, 7.375rem)
+  );
+  width: 1px;
+  pointer-events: none;
+  content: '';
+}
+
 /* Alternate playlist layouts reuse the same rows, still pictures and event handlers. */
 [data-playlist-layout='grid']
   :is([data-testid='playlist-items'], [data-testid='slide-rows'], [data-testid='slide-list']) {
@@ -1662,9 +1552,10 @@ body.web [data-notice] {
   width: 100%;
   flex-basis: 100%;
 }
-[data-playlist-layout='grid'] [data-testid='group-color'] {
-  height: 0.375rem;
-  flex: 1;
+/* A list's numbers end in one column 33 px wide; over a picture a number starts where its picture does. */
+[data-playlist-layout='grid'] [data-testid='slide-thumb'] > [data-testid='row-number'] {
+  width: auto;
+  text-align: start;
 }
 [data-playlist-layout='cards'] :is([data-slide-preview], [data-item-preview]) {
   width: min(var(--playlist-preview-width), 40%);

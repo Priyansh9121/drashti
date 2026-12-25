@@ -1,8 +1,15 @@
-import { useEffect, useState } from 'react';
-import { BYE_TEXT, type ByeReason, DEVICE_KIND_LABEL, type DeviceKind } from '../../../../shared/network';
-import { Mark } from '../../ui/Mark';
-import { Button } from '../../ui/Button';
-import { Notice } from '../../ui/Notice';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  BYE_TEXT,
+  type ByeReason,
+  DEVICE_KIND_LABEL,
+  type DeviceKind,
+} from '../../../../shared/phones/network';
+import { Mark } from '../../ui/drawing/Mark';
+import { Button } from '../../ui/buttons/Button';
+import { asFigure, readTyped } from '../../ui/numbers/code-figures';
+import { CodeBoxes } from '../../ui/numbers/CodeBoxes';
+import { Notice } from '../../ui/dialogs/Notice';
 import { api, current, keepPairing, PAGE_OF } from '../device';
 import { PhoneProblem } from '../PhoneStates';
 import { byeReason } from './bye-reason';
@@ -78,27 +85,45 @@ export function PairPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState<{ name: string; kind: DeviceKind } | null>(null);
   const reason = why();
+  const input = useRef<HTMLInputElement>(null),
+    pairing = useRef(false);
+  const [retry, setRetry] = useState(0);
+  useLayoutEffect(() => {
+    if (retry > 0) {
+      input.current?.focus();
+      input.current?.closest('form')?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [retry]);
 
-  const pair = async (typed: string) => {
-    const digits = typed.replace(/\D/gu, '');
+  const pair = async (digits: string) => {
+    if (pairing.current || done) return;
     if (digits.length !== 6) {
       setProblem('Type the six numbers Drashti shows.');
+      setRetry((n) => n + 1);
       return;
     }
+    pairing.current = true;
     setBusy(true);
     setProblem(null);
-    const r = await api<{ token: string; device: { name: string; kind: DeviceKind } }>('/api/v1/pair', {
-      method: 'POST',
-      body: { code: digits },
-    });
-    setBusy(false);
-    if (!r.ok) {
-      setProblem(r.message);
-      return;
+    try {
+      const r = await api<{ token: string; device: { name: string; kind: DeviceKind } }>('/api/v1/pair', {
+        method: 'POST',
+        body: { code: digits },
+      });
+      if (!r.ok) {
+        setProblem(r.message);
+        if (r.status === 400 || r.status === 403) setCode('');
+        setRetry((n) => n + 1);
+        return;
+      }
+      keepPairing({ token: r.token, name: r.device.name, kind: r.device.kind });
+      setDone(r.device);
+      // Scanned, nothing was typed: on at once. Typed, once its boxes have run together into the tick.
+      if (FROM_QR) location.replace(PAGE_OF[r.device.kind]);
+    } finally {
+      pairing.current = false;
+      setBusy(false);
     }
-    keepPairing({ token: r.token, name: r.device.name, kind: r.device.kind });
-    setDone(r.device);
-    location.replace(PAGE_OF[r.device.kind]);
   };
 
   useEffect(() => {
@@ -131,7 +156,7 @@ export function PairPage() {
         <h1 className="text-2xl font-bold text-fg">Pair this device</h1>
       </header>
       {reason && <Notice tone="warning">{BYE_TEXT[reason]}</Notice>}
-      {done ? (
+      {done && FROM_QR ? (
         <PairDone done={done} />
       ) : (
         <>
@@ -145,22 +170,35 @@ export function PairPage() {
           >
             <label className="block space-y-2">
               <span className="block text-base text-fg">The code Drashti shows</span>
-              <input
+              <CodeBoxes
+                ref={input}
+                boxes={6}
+                reads={asFigure}
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
-                inputMode="numeric"
+                onChange={(typed) => {
+                  const digits = readTyped(typed, asFigure);
+                  setCode(digits);
+                  if (digits.length === 6 && digits !== code) void pair(digits);
+                }}
+                state={done ? 'taken' : busy ? 'waiting' : 'typing'}
+                onTaken={() => {
+                  if (done) location.replace(PAGE_OF[done.kind]);
+                }}
+                invalid={problem !== null}
+                refused={retry}
                 autoComplete="one-time-code"
-                maxLength={7}
-                placeholder="123 456"
-                aria-invalid={problem ? true : undefined}
                 data-testid="pair-code"
-                className="h-16 w-full rounded-md border border-field bg-panel-2 px-4 text-center font-mono text-3xl tracking-widest text-fg placeholder:text-faint aria-invalid:border-danger"
+                className="h-16 text-3xl"
               />
             </label>
             {problem && <PairProblem problem={problem} />}
-            <Button type="submit" variant="primary" size="xl" disabled={busy} className="w-full">
-              {busy ? 'Pairing…' : 'Pair'}
-            </Button>
+            {done ? (
+              <PairDone done={done} />
+            ) : (
+              <Button type="submit" variant="primary" size="xl" busy={busy} className="w-full">
+                {busy ? 'Pairing…' : 'Pair'}
+              </Button>
+            )}
           </form>
         </>
       )}

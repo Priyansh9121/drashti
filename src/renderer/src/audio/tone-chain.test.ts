@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TONE_EASE_S, toneFilters } from '../../../shared/playback-settings';
+import { TONE_EASE_S, toneFilters } from '../../../shared/playlists/playback-settings';
 import { bandDb, METER_BANDS, toneThrough } from './tone-chain';
 
 /*

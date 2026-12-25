@@ -1,9 +1,11 @@
+import { ConsoleBrandTile, ConsoleModeGroup } from '../ui/buttons/ConsoleHeaderParts';
+import { LivePreviewSlot } from '../operator/live/PersistentLive';
 import { ChatPopup } from '../chat/ChatPop';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AppInfo } from '../../../shared/app-info';
-import type { OperatorAction } from '../../../shared/keymap';
-import { shortcutText, SIMPLE_KEYMAP } from '../../../shared/keymap';
-import type { PlaylistItemInfo } from '../../../shared/playlists';
+import type { AppInfo } from '../../../shared/help/app-info';
+import type { OperatorAction } from '../../../shared/controls/keymap';
+import { shortcutText, SIMPLE_KEYMAP } from '../../../shared/controls/keymap';
+import type { PlaylistItemInfo } from '../../../shared/playlists/playlists';
 import { AccessEndsNotice } from '../access/AccessEndsNotice';
 import { useAccess } from '../access/access-store';
 import { FileMenu } from '../files/FileMenu';
@@ -11,13 +13,12 @@ import { GuidesDialog } from '../help/GuidesDialog';
 import { ManualDialog } from '../help/ManualDialog';
 import { AboutDialog } from '../help/AboutDialog';
 import { ReportDialog } from '../help/LazyReportDialog';
-import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
-import { useLibrary } from '../library/library-store';
-import { RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/RemoveConfirm';
-import { UndoBar } from '../library/UndoBar';
+import { askWhereFilesGo, DropNewDialog } from '../playlists/add/DropNewDialog';
+import { useLibrary } from '../library/list/library-store';
+import { RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/list/RemoveConfirm';
+import { UndoBar } from '../library/undo/UndoBar';
 import { LinkDialog } from '../links/LinkDialog';
-import { MarkersDialog } from '../markers/MarkersDialog';
-import { MediaInfoDialog } from '../library/MediaInfoDialog';
+import { MediaInfoDialog } from '../library/list/MediaInfoDialog';
 import { ResumeOffers } from '../markers/ResumeOffers';
 import { PlayingBars } from '../markers/PlayingBars';
 import { setMidiHandler } from '../midi/midi-store';
@@ -25,32 +26,31 @@ import { AudioGroup } from '../music/AudioGroup';
 import { SoundLevels } from '../sound/SoundLevels';
 import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
-import { ScreensDashboard } from '../nodes/ScreensDashboard';
 import { useNodes } from '../nodes/nodes-store';
 import { playItem, runSimpleAction, useNotice } from '../operator/actions';
-import { EngineUnread } from '../operator/EngineUnread';
-import { JumpBox } from '../operator/JumpBox';
-import { KeysSheet } from '../operator/KeysSheet';
-import { LayerBar } from '../operator/LayerBar';
-import { Columns, LeftColumn } from '../operator/Layout';
-import { SpaceButtons } from '../operator/LibrarySheet';
-import { LiveColumn } from '../operator/LiveColumn';
-import { ToolDock } from '../operator/ToolDock';
-import { LiveLines, LivePreview } from '../operator/LivePreview';
-import { LiveZoomControls } from '../operator/LiveZoom';
-import { leaveSimpleMode } from '../operator/mode-store';
-import { useDoubleClickSwitch } from '../operator/mode-switch';
-import { NextBack } from '../operator/NextBack';
-import { RecoveryBanner } from '../operator/RecoveryBanner';
-import { AppInfoMark, NoticeArea, TodayCalendar } from '../operator/StatusBar';
+import { EngineUnread } from '../operator/start/EngineUnread';
+import { JumpBox } from '../operator/keys/JumpBox';
+import { LayerBar } from '../operator/live/LayerBar';
+import { KeysSheet, MarkersDialog, ScreensDashboard } from '../operator/LazyDialogs';
+import { Columns, LeftColumn } from '../operator/layout/Layout';
+import { SpaceButtons } from '../operator/layout/LibrarySheet';
+import { LiveColumn } from '../operator/live/LiveColumn';
+import { ToolDock } from '../operator/tools/ToolDock';
+import { LiveLines } from '../operator/live/LivePreview';
+import { leaveSimpleMode } from '../operator/top-bar/mode-store';
+import { useDoubleClickSwitch } from '../operator/top-bar/mode-switch';
+import { NextBack } from '../operator/keys/NextBack';
+import { RecoveryBanner } from '../operator/start/RecoveryBanner';
+import { AppInfoMark, NoticeArea, TodayCalendar } from '../operator/notices/StatusBar';
 import { AccessOfflineNotice } from '../access/AccessOfflineNotice';
 import { openDashboard } from '../nodes/nodes-store';
-import { ScreensSummary } from '../operator/StatusLine';
-import { LiveStatus } from '../operator/StatusLine';
-import { useKeymap } from '../operator/useKeymap';
-import { OpenPlaylist } from '../playlists/OpenPlaylist';
-import { PlaylistFolders, usePlaylistFolders } from '../playlists/PlaylistFolders';
-import { PlaylistPanel } from '../playlists/PlaylistPanel';
+import { TopPip } from '../operator/top-bar/Header';
+import { ScreensSummary } from '../operator/notices/StatusLine';
+import { LiveStatus } from '../operator/notices/StatusLine';
+import { useKeymap } from '../operator/keys/useKeymap';
+import { OpenPlaylist } from '../playlists/panel/OpenPlaylist';
+import { PlaylistFolders, usePlaylistFolders } from '../playlists/panel/PlaylistFolders';
+import { PlaylistPanel } from '../playlists/panel/PlaylistPanel';
 import {
   closePlaylist,
   dropFolders,
@@ -59,28 +59,28 @@ import {
   openPlaylist,
   playlistsUnread,
   usePlaylists,
-} from '../playlists/playlist-store';
-import { PlaylistsUnread } from '../playlists/PlaylistsUnread';
-import { startRepeat } from '../playlists/repeat-actions';
+} from '../playlists/panel/playlist-store';
+import { PlaylistsUnread } from '../playlists/panel/PlaylistsUnread';
+import { startRepeat } from '../playlists/rows/repeat-actions';
 import { StoppedScreens } from '../screens/StoppedScreens';
 import { NoSoundNotice } from '../stream/NoSoundNotice';
 import { OnAirBadges } from '../stream/OnAirBadges';
 import { RecordButton } from '../stream/RecordButton';
 import { StreamPageStopped } from '../stream/StreamPageStopped';
-import { SoundPlayerStopped } from '../operator/SoundPlayerStopped';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
+import { SoundPlayerStopped } from '../operator/notices/SoundPlayerStopped';
+import { Button } from '../ui/buttons/Button';
 import { LookMotion } from '../appearance/LookMotion';
-import { Band, HeaderStates } from '../ui/Decoration';
-import { ListMusic } from '../ui/icons';
-import { CentredPlace, EmptyState, Loading } from '../ui/States';
-import { Tooltip } from '../ui/Tooltip';
-import { GujaratiName } from '../ui/Mark';
-import { wordmarkClass } from '../operator/top-bar';
+import { MovingLight31 } from '../appearance/MovingLight';
+import { HeaderStates } from '../ui/drawing/Decoration';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { CentredPlace, EmptyState, Loading } from '../ui/panels/States';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { GujaratiName } from '../ui/drawing/Mark';
+import { wordmarkClass } from '../operator/top-bar/top-bar';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { WallpapersPanel } from '../wallpapers/WallpapersPanel';
 import { SimpleFirstRun } from './SimpleFirstRun';
-import { SimpleFeatureDialogs, SimpleFeatureSections } from './SimpleFeatureSections';
+import { SimpleFeatureSections } from './SimpleFeatureSections';
 import { OperateOnly, useSimpleFeatures } from './simple-features-store';
 import { SabhaFlowPanel } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
@@ -90,7 +90,7 @@ import { useFlowPanel } from '../sabha-flow/flow-store';
  * Pro Mode's window with everything taken out but what such a sabha needs, so a volunteer who has seen Pro Mode finds
  * everything where it was.
  * - The middle: the open playlist (as it comes, the one open when Drashti switched to Simple Mode, or the day's new
- *   one when there was none: the main process says which, main/simple-playlist.ts), as Pro Mode's middle shows it:
+ *   one when there was none: the main process says which, main/playlists/simple-playlist.ts), as Pro Mode's middle shows it:
  *   PDFs and decks as rows, pictures, videos and sounds; one click puts a row up; rows dragged about, with Undo; Add
  *   files… and From a Link… above it, and files dropped on it (or anywhere on the window: at its end) bring things
  *   in; a folder dropped becomes a smart playlist (Session 56); a row's right-click menu has Rename and Delete, and
@@ -105,19 +105,17 @@ import { useFlowPanel } from '../sabha-flow/flow-store';
  * - Along the bottom: Clear all (and Put it back after it), Slide, Background and Audio (Session 56), the Wallpaper
  *   and Black-out.
  * - Nothing else: no stream, no stage controls, no messages, timers or lower thirds, no screen setup (the screens set
- *   themselves, Part 1). The main process refuses the rest too (main/simple-mode.ts): of the playlists, Simple Mode
+ *   themselves, Part 1). The main process refuses the rest too (main/modes/simple-mode.ts): of the playlists, Simple Mode
  *   changes what Pro Mode's left column and a row's menu do, never a template, a slot or a share.
  * - Since alpha.22 (Pro Mode's Edit › Simple Mode Features…, the owner's "only 1-2 and max 3"): up to three of Pro
  *   Mode's tools under LIVE, each Pro Mode's own section under Audio, folded to begin with, with only what runs the
- *   show (simple/SimpleFeatureSections.tsx); none until an admin chooses. The Sabha flow (alpha.23), when chosen, is
- *   at the top of the left column, as in Pro Mode, without what sets it up.
+ *   show (simple/SimpleFeatureSections.tsx). The Sabha flow (alpha.23), when chosen, is at the top of the left column,
+ *   as in Pro Mode, without what sets it up. Picture in Picture, chosen until an admin changes it (alpha.31), is the
+ *   button at the top of the window alone, which opens its own window.
  * Back to Pro Mode: a double-click on Pro Mode at the top right, nothing typed (the owner's answer to question 12,
  * changed on 29 Oct 2026); from the keyboard, Enter twice. With Simple access (Part 19) there is no way to Pro Mode:
  * one line says so in its place, and the main process refuses it whatever asks.
  */
-
-/** The header's Simple Mode badge's line: the header's states' (stream/OnAirBadges.tsx, network/NetworkBadge.tsx). */
-const HEADER_BADGE_LINE = 'leading-5!';
 
 /** What Next says when it has nothing to start because the playlist could not be read (Session 39). */
 const NEXT_UNREAD =
@@ -135,7 +133,7 @@ const useSimpleAccess = (): boolean => useAccess((s) => s.view?.mode === 'simple
 
 /**
  * The playlist Simple Mode opens as it comes (Session 56, the owner's item 14): what Pro Mode had open, else the day's
- * "Sabha, <date>" playlist, as the main process says (main/simple-playlist.ts), opened in the middle once. After that
+ * "Sabha, <date>" playlist, as the main process says (main/playlists/simple-playlist.ts), opened in the middle once. After that
  * the volunteer opens any playlist on the left, as in Pro Mode, and none is forced back (until Session 56 the one
  * playlist was kept open there). True while that first answer is still to come.
  */
@@ -207,9 +205,11 @@ function useDropsIntoPlaylist(): void {
         return undefined;
       });
     };
+    window.addEventListener('dragenter', over);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
     return () => {
+      window.removeEventListener('dragenter', over);
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };
@@ -228,17 +228,24 @@ function ProModeButton() {
     });
   });
   return (
-    <Tooltip content="Double-click (or press Enter twice) to switch to Pro Mode" side="bottom">
-      <Button
-        className="shrink-0"
-        data-testid="simple-leave"
-        onClick={toPro.onClick}
-        onDoubleClick={toPro.onDoubleClick}
-        data-space-next=""
-      >
-        Pro Mode
-      </Button>
-    </Tooltip>
+    <ConsoleModeGroup mode="simple" toggle={toPro}>
+      <Tooltip content="Double-click (or press Enter twice) to switch to Pro Mode" side="bottom">
+        <Button
+          className="shrink-0"
+          data-testid="simple-leave"
+          aria-label="Pro Mode"
+          data-console-mode-action=""
+          onClick={toPro.onClick}
+          onDoubleClick={toPro.onDoubleClick}
+          data-space-next=""
+        >
+          <span className="console-mode-label-full">Pro Mode</span>
+          <span className="console-mode-label-short" aria-hidden="true">
+            Pro
+          </span>
+        </Button>
+      </Tooltip>
+    </ConsoleModeGroup>
   );
 }
 
@@ -254,6 +261,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
   // column, its space over the playlists (alpha.27 flowspace27).
   const flowChosen = useSimpleFeatures((s) => s.chosen.includes('sabha-flow'));
   const flowOpen = useFlowPanel((s) => s.open);
+  const pipHere = useSimpleFeatures((s) => s.chosen.includes('picture-in-picture'));
   const items = usePlaylists((s) => s.items);
   const openId = usePlaylists((s) => s.openId);
   const treeUnread = usePlaylists((s) => s.unread.playlists);
@@ -296,27 +304,27 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
     };
   }, [run]);
   return (
-    // As Pro Mode's (Session 15): never narrower or shorter than the columns need.
-    <div className="flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink" data-testid="simple-mode">
+    // As Pro Mode's (Session 15): never narrower or shorter than the columns need (arrangement-grid.css).
+    <div
+      className="relative flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink [@media(min-height:480px)]:min-h-[480px]"
+      data-testid="simple-mode"
+      data-light-ground=""
+    >
+      <MovingLight31 />
       <header
         className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-header px-4 text-on-header"
         data-header=""
       >
-        <LookMotion where="header" />
+        <LookMotion />
         {/* As Pro Mode's top bar: the name, no diya before it (the owner, 11 Dec 2026: "Both of those"), and its Gujarati
             name after it as there, where the bar has room (alpha.28 UI pass, P1: audit topbar T8; "Drashti" alone until
             then, in a bar with far more room than Pro Mode's). */}
         <div className="flex shrink-0 items-center gap-2.5">
+          <ConsoleBrandTile />
           <h1 className="shrink-0 font-display text-base font-bold tracking-wide">Drashti</h1>
           <GujaratiName className={wordmarkClass(false)} />
         </div>
         <HeaderStates>
-          {/* As tall as the states beside it (ON AIR, REC, No sound and the network's badge: 20 px lines, 22 px with
-              their border), not a row's 18 px badge (alpha.27, ui-top11's pass 2, ui-live11's finding). Important, as
-              it is the same property as the badge's own. */}
-          <Badge tone="info" className={HEADER_BADGE_LINE}>
-            Simple Mode
-          </Badge>
           <OnAirBadges />
           <NetworkBadge />
           <OscBadge />
@@ -331,6 +339,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
         {/* The way back to Pro Mode (Session 20: small, at the top, far from the show's controls; Windows hides the
             menu bar). With Simple access (Session 55) there is none: one line says so in its place. */}
         {/* How many screens show, opening the screens dashboard (alpha.28.1: in the status bar until then). */}
+        {pipHere && <TopPip />}
         <ScreensSummary onOpen={openDashboard} />
         {/* Today's date and festivals (alpha.28.1: in the status bar until then): Pro Mode has it at the end of the left
             column's space buttons, which Simple Mode shows only with the Sabha flow chosen; here it is always in sight. */}
@@ -347,24 +356,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
           <ProModeButton />
         )}
       </header>
-      <Band />
-      <LookMotion where="band" />
-      {/* When access ends (Session 54): in the flow, never over the show's controls. No internet is said in the status
-          bar, in place of the version, as in Pro Mode (alpha.24). */}
-      <AccessEndsNotice />
-      <RecoveryBanner />
-      {/* A hall screen that stopped (Session 26h), or no sound on the stream (Session 31): in the flow, so
-          they never cover the show's controls. */}
-      <EngineUnread />
-      <StoppedScreens />
-      {/* A display plugged in, given its job by itself (Session 55), and Stage on with no Stage screen: said in the
-          status bar, as in Pro Mode (alpha.24), with no Change… (Simple Mode changes no screen). */}
-      <NoSoundNotice />
-      <StreamPageStopped />
-      {/* Drashti's sound stopped: its sound player kept failing (x53): said here too. */}
-      <SoundPlayerStopped />
-      <VideoInputNotice platform={platform} />
-      <SimpleFirstRun platform={platform} />
       <KeysSheet platform={platform} simple />
       <Columns
         left={
@@ -395,6 +386,27 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
             foot={<UndoBar platform={platform} />}
           />
         }
+        alerts={
+          // When access ends (Session 54): in the flow, never over the show's controls. No internet is said in the top
+          // bar, as in Pro Mode (alpha.24).
+          <>
+            <AccessEndsNotice />
+            <RecoveryBanner />
+            {/* A hall screen that stopped (Session 26h), or no sound on the stream (Session 31): in the flow, so
+                they never cover the show's controls. */}
+            <EngineUnread />
+            <StoppedScreens />
+            {/* A display plugged in, given its job by itself (Session 55), and Stage on with no Stage screen: said in the
+                status bar, as in Pro Mode (alpha.24), with no Change… (Simple Mode changes no screen). */}
+            <NoSoundNotice />
+            <StreamPageStopped />
+            {/* Drashti's sound stopped: its sound player kept failing (x53): said here too. */}
+            <SoundPlayerStopped />
+            <VideoInputNotice platform={platform} />
+            {/* Here too (alpha.31): they go as the first slide goes live, and LIVE, Back and Next stay where they are. */}
+            <SimpleFirstRun platform={platform} />
+          </>
+        }
         middle={
           <main aria-label="Playlist" className="flex min-h-0 flex-1 flex-col">
             <div className="flex min-h-0 flex-1 flex-col bg-panel" data-testid="centre-playlist">
@@ -409,7 +421,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
               ) : (
                 // None open (Session 56: its open one deleted, or the last one): empty, never a stale one.
                 <CentredPlace data-testid="no-playlist-open">
-                  <EmptyState icon={ListMusic} title="No playlist open">
+                  <EmptyState figure={<LineFigure name="shelf" />} title="No playlist open">
                     Open one on the left, or drop files here to start one.
                   </EmptyState>
                 </CentredPlace>
@@ -423,7 +435,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
           <LiveColumn
             still={
               <>
-                <LivePreview />
+                <LivePreviewSlot />
                 {/* Oops's key (F9) still acts here; its button is Pro Mode's. */}
                 {/* What Next puts up, in words under them (Session 54: a file it misses named before it goes up). */}
                 <NextBack
@@ -434,13 +446,10 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                   caption
                 />
                 {/* The time bar for what plays (Session 54), under Next and Back: Play while paused (question 14).
-                Under it (`under`) the live zoom's buttons while a picture is up (alpha.24, lead 2's cuestill): under
-                Next, Back and the time bars, as in Pro Mode until alpha.27, so they never move them as they come and
-                go. One wrapped bar's room is kept while bars or zoom controls are up (alpha.25, liverows2), so a first,
-                growing or extra bar never moves + and −. Simple Mode has no Oops line to hold them (Pro Mode's since
-                alpha.27, item 1): a line of their own above the bars moved a playing sound's Pause 30 px as each
-                picture came and went (rc1 review), so they stay here. No bars and no zoom leave no kept room. */}
-                <PlayingBars className="px-3 pt-2" under={<LiveZoomControls />} />
+                One wrapped bar's room is kept while bars are up (alpha.25, liverows2), so an extra bar moves nothing;
+                with none up, no room is. The live zoom's buttons were under it, and kept that room open with no bar in
+                it, until alpha.31 (operator/live/PersistentLive.tsx). */}
+                <PlayingBars className="px-3 pt-2" under={null} />
                 {/* LIVE's own rows and lines (alpha.24, liverows), as in Pro Mode: under Next, Back and the bars. */}
                 <LiveLines />
                 {/* Resume where it stopped (alpha.20; the owner's "Yes, all A" to Q60-39: Simple Mode has it too). */}
@@ -450,18 +459,19 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 Pro Mode: the block's last, 6 px over its line (alpha.27, item 1). Below 700 px tall the two share one row
                 under the line, Record its icon alone (alpha.28, ui29 P4e, the owner's "Compact LIVE block", as the mutes
                 are): LIVE's whole picture still leaves the sections their room in Windows' 1008 × 681 and stands in CI's
-                1024 × 645 (video-cue-still.spec.ts, a28-ui-live-size.spec.ts). Record's cell keeps no room after it there
+                1024 × 645 (video-cue-still.spec.ts, ui-live-size.spec.ts). Record's cell keeps no room after it there
                 (pr-0, in the Depth look too: look-depth.css), and the strip is the container its levels measure
                 ("strip"): where a scrollbar's room leaves it less than they need side by side, they go one under the
-                other (SoundLevels.tsx; ui29-simple-sound-strip.spec.ts). */}
+                other (SoundLevels.tsx; simple-sound-strip.spec.ts). */}
                 <div className="[@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:flex [@media(max-height:699px)]:items-center [@media(max-height:699px)]:border-t [@media(max-height:699px)]:border-line">
                   <div
                     className="px-3 pt-[calc(0.5rem_-_var(--live-give-row,0px))] [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:empty:hidden [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
                     data-live-give="row"
+                    data-simple-record=""
                   >
                     <RecordButton compact />
                   </div>
-                  <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0 [@media(max-height:699px)]:@container/strip">
+                  <div className="@container/strip mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">
                     <SoundLevels />
                   </div>
                 </div>
@@ -489,7 +499,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <ChatPopup />
       <LayerBar platform={platform} run={run} simple />
       {/* No status bar since alpha.28.1 (the owner: "also remove this line from bottom"): its parts are in the top bar,
-          LIVE's Audio row, the left column and the notices' cards (operator/StatusBar.tsx). */}
+          LIVE's Audio row, the left column and the notices' cards (operator/notices/StatusBar.tsx). */}
       <AppInfoMark info={info} />
       {/* A row's right-click menu, its Delete's question when it is up, and From a Link…. */}
       <FileMenu platform={platform} />
@@ -508,8 +518,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <AboutDialog />
       {/* Jump by number (Session 55, Part 4): a row's number and Enter, as in Pro Mode. */}
       <JumpBox />
-      {/* What a chosen tool opens from its section (alpha.22): Picture in Picture…. */}
-      <SimpleFeatureDialogs />
       {dashboardOpen && <ScreensDashboard simple onSetUp={null} />}
     </div>
   );

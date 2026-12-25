@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OPENING_MS } from '../../../shared/opening';
+import { OPENING_MS } from '../../../shared/wallpapers/opening';
 import { type OpeningFrame, openingFigures } from './opening-figures';
 
 /*

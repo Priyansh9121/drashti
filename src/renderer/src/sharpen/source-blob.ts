@@ -1,5 +1,5 @@
-import { MEDIA_ID_PATTERN, MEDIA_SCHEME } from '../../../shared/media';
-import { MAX_DISPLAY_SOURCE_BYTES } from '../../../shared/pictures';
+import { MEDIA_ID_PATTERN, MEDIA_SCHEME } from '../../../shared/video-and-sound/media';
+import { MAX_DISPLAY_SOURCE_BYTES } from '../../../shared/slides/pictures';
 
 /** Stream a private source into the below-normal worker, never a whole-source reply on Main. */
 export async function readDisplaySource(

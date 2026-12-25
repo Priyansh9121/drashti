@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { forkUtility } from '../utility-fork';
+import { forkUtility } from '../app/utility-fork';
 import type { FromCameraWorker, ToCameraWorker } from './worker-protocol';
 
 export interface CameraWorkerProcess {

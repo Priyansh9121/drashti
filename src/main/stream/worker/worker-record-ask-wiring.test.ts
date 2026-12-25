@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StreamProfile } from '../../../shared/stream';
+import type { StreamProfile } from '../../../shared/stream/stream';
 import { type SecureStorage, StreamKeyStore } from '../key-store';
 import { StreamService, type StreamServiceDeps } from '../stream-service';
 import type { FromStreamWorker, ToStreamWorker, WorkerStatus } from './protocol';
@@ -37,7 +37,7 @@ vi.mock('electron', () => ({
 
 const GB = 1024 ** 3;
 const FULL =
-  'The recording stopped: only 1.5 GB is free on that disk, and Drashti keeps 2 GB free. The stream goes on.';
+  'The recording stopped: only 1.5 GB is free on that drive, and Drashti keeps 2 GB free. The stream goes on.';
 
 /** The worker's port to the main process: what it posts reaches the service a moment later. */
 let toService: ((message: FromStreamWorker) => void) | null = null;
@@ -70,7 +70,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   toService = null;
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const profile: StreamProfile = {

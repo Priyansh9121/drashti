@@ -4,16 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { core, linkParams, PEOPLE, placeholderComputer, TestList } from '../../../tests/access-core';
-import { ACCESS_CHECK_EVERY_MS } from '../../shared/access-protocol';
-import { flushesLeftOut } from '../testing/unit-no-flush';
+import { ACCESS_CHECK_EVERY_MS } from '../../shared/access/access-protocol';
+import { flushesLeftOut } from '../testing/processes/unit-no-flush';
 import { AccessClient, bodyText, type AccessReply, type AccessTransport } from './client';
 import { accessState, setAccessState } from './gate';
 import { AccessService, keptAt } from './service';
 import { AccessStore } from './store';
 
-// Access logic here, not durability: a save writes without waiting for the disk (testing/unit-no-flush.ts).
+// Access logic here, not durability: a save writes without waiting for the disk (testing/processes/unit-no-flush.ts).
 vi.mock('node:fs', async (importOriginal) =>
-  (await import('../testing/unit-no-flush')).withoutFlush(importOriginal),
+  (await import('../testing/processes/unit-no-flush')).withoutFlush(importOriginal),
 );
 
 /*
@@ -157,7 +157,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const s of running) s.dispose();
   setAccessState({ ...START_STATE });
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const file = (): string => join(dir, 'access.json');
@@ -236,7 +236,7 @@ describe('this file’s saves: access logic, not durability (state-file-flush.te
     await letIn(PERSON);
     expect(
       [...new Set(flushesLeftOut().slice(before))],
-      'asked to flush, written without it (testing/unit-no-flush.ts)',
+      'asked to flush, written without it (testing/processes/unit-no-flush.ts)',
     ).toEqual([`${file()}.writing`]);
   });
 });

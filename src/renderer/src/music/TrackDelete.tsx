@@ -1,5 +1,5 @@
-import { IconButton } from '../ui/Button';
-import { Trash2 } from '../ui/icons';
+import { IconButton } from '../ui/buttons/Button';
+import { Trash2 } from '../ui/drawing/icons';
 
 /**
  * A track's trash in an audio playlist, always shown at the end of its row: it takes the track out of this audio

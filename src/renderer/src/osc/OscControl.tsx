@@ -1,15 +1,18 @@
-import { useState } from 'react';
-import type { OscStatus } from '../../../shared/osc';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Textarea, TextInput } from '../ui/Field';
-import { Notice } from '../ui/Notice';
-import { Loading } from '../ui/States';
-import { Toggle } from '../ui/Toggle';
-import { Tooltip } from '../ui/Tooltip';
-import { cx } from '../ui/cx';
-import { useMode } from '../operator/mode-store';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Words31 } from '../ui/movement/Answers31';
+import type { OscStatus } from '../../../shared/controls/osc';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Textarea, TextInput } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
+import { Loading } from '../ui/panels/States';
+import { Toggle } from '../ui/buttons/Toggle';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { cx } from '../ui/drawing/cx';
+import { useMode } from '../operator/top-bar/mode-store';
 import { closeOsc, openOsc, saveOsc, useOsc } from './osc-store';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { Waiting } from '../ui/numbers/Waiting';
 
 /**
  * Keep the enabled door visible even with OSC control's section folded away, in either mode. Drawn as the states
@@ -26,7 +29,7 @@ export function OscBadge() {
       <button
         type="button"
         data-testid="osc-badge"
-        // It answers the pointer and a press on its badge (operator/layout-topbar.css).
+        // It answers the pointer and a press on its badge (operator/top-bar/layout-topbar.css).
         data-bar-answer={listening ? 'badge' : 'badge-warning'}
         onClick={openOsc}
         className="inline-flex min-h-6 shrink-0 items-center rounded-sm"
@@ -65,7 +68,14 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
   const [port, setPort] = useState(String(status.settings.port));
   const [senders, setSenders] = useState(status.settings.senders.join('\n'));
   const [busy, setBusy] = useState(false);
+  const onSwitch = useRef<HTMLButtonElement>(null);
+  const turnsOff = useRef(false);
+  // Turned off, the key that did it goes: the keyboard to the switch that turns it on again.
+  useLayoutEffect(() => {
+    if (!busy && turnsOff.current && !status.settings.enabled) onSwitch.current?.focus();
+  }, [busy, status.settings.enabled]);
   const save = async (off = false) => {
+    turnsOff.current = off;
     setBusy(true);
     await saveOsc(
       off
@@ -101,7 +111,8 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
               onClick={() => {
                 void save(true);
               }}
-              disabled={!pro || busy}
+              busy={busy}
+              disabled={!pro}
               data-testid="osc-off"
             >
               Turn OSC off
@@ -112,7 +123,8 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
             onClick={() => {
               void save();
             }}
-            disabled={!pro || busy}
+            busy={busy}
+            disabled={!pro}
             data-testid="osc-save"
           >
             Save OSC settings
@@ -120,23 +132,23 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
         </>
       }
     >
-      <p className="text-sm text-muted">
-        OSC has no password. Use a trusted private network and list only the senders you trust. Nothing
-        listens until you enable it and save.
-      </p>
       {!pro && <Notice tone="warning">Set up OSC in Pro Mode on this computer.</Notice>}
       {error && <Notice tone="danger">{error}</Notice>}
       {status.message && <Notice tone="warning">{status.message}</Notice>}
       <p role="status" className="text-sm" data-testid="osc-state">
-        {status.state === 'listening'
-          ? 'Listening for listed senders'
-          : status.state === 'failed'
-            ? 'Could not listen'
-            : status.state === 'starting'
-              ? 'Starting…'
-              : 'OSC is off'}
+        {status.state === 'starting' && <Waiting kind="joining" className="mr-1.5" />}
+        <Words31>
+          {status.state === 'listening'
+            ? 'Listening for listed senders'
+            : status.state === 'failed'
+              ? 'Could not listen'
+              : status.state === 'starting'
+                ? 'Starting…'
+                : 'OSC is off'}
+        </Words31>
       </p>
       <Toggle
+        ref={onSwitch}
         label="Enable OSC control"
         checked={enabled}
         onChange={setEnabled}
@@ -164,10 +176,12 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
           data-testid="osc-senders"
         />
       </Field>
-      <p className="text-xs text-muted">
-        The API guide lists the /drashti/ addresses. Drashti sends no OSC replies. Simple Mode keeps its usual
-        limits.
-      </p>
+      <MoreAbout label="Keeping it safe">
+        <p>OSC has no password: use the mandir’s own network, and list only the senders you trust.</p>
+        <p>Nothing listens until it is turned on here and saved.</p>
+        <p>The API guide lists the /drashti/ addresses. Drashti sends no replies.</p>
+        <p>In Simple Mode a sender can do only what Simple Mode does.</p>
+      </MoreAbout>
       <p className="text-xs text-muted" data-testid="osc-counts">
         {status.actions} actions run · {status.dropped} packets or actions refused · {status.pending} waiting
       </p>

@@ -8,8 +8,11 @@ import {
   type OpeningEnd,
   type OpeningFigures,
   type OpeningPlan,
-} from '../../../shared/opening';
-import { motionOff } from '../ui/motion';
+} from '../../../shared/wallpapers/opening';
+import { subscribeReducedMotion } from '../motion/policy';
+import { BUILD31, buildWindow31, endBuild31 } from '../motion/showpieces/window-build';
+import { cx } from '../ui/drawing/cx';
+import { motionOff } from '../ui/movement/motion';
 import { type OpeningFrame, openingFigures } from './opening-figures';
 import {
   afterCoverFrame,
@@ -22,12 +25,13 @@ import {
   waitToBeSeen,
   watchFrame,
   windowMayStart,
+  windowWarms,
 } from './opening-order';
 import { OpeningPlayer } from './OpeningPlayer';
 import './opening-start.css';
 
 /*
- * The opening as Drashti starts (Session 55, shared/opening.ts): asked for once as the operator window opens (the main
+ * The opening as Drashti starts (Session 55, shared/wallpapers/opening.ts): asked for once as the operator window opens (the main
  * process decides whether it plays), over the whole window while the window finishes starting underneath it, in Pro
  * and Simple Mode alike. Any key ends it at once: the main process keeps that key from the show and says so here. A
  * click or a tap ends it at once too, and lands on nothing beneath: the opening stays, unseen, until the button or the
@@ -37,11 +41,15 @@ import './opening-start.css';
  *
  * The window starts underneath as soon as the opening's field covers it (Session 57, item 6; opening-order.ts), and
  * the opening holds, still, until the window has opened (its controls drawn with their first data, the page then
- * idle: ui/motion.ts), so its two seconds run with nothing starting under them: on CI's Mac the window's start had
+ * idle: ui/movement/motion.ts), so its two seconds run with nothing starting under them: on CI's Mac the window's start had
  * taken the main thread for a second at a time while it moved. And until the window's own GPU warm-up is over
- * (Session 58: its LIVE picture's, render/WarmUp.tsx), so its two seconds never share the GPU with it: on CI's Mac
+ * (Session 58: its LIVE picture's, render/warm-up/WarmUp.tsx), so its two seconds never share the GPU with it: on CI's Mac
  * the GPU was still making that warm-up's pipelines, every window waiting, as the opening moved. That hold is
  * OPENING_START_HOLD_MS at most, and then it moves as it would.
+ *
+ * As its photo clears, the window underneath builds itself (alpha.31, motion/showpieces/window-build.ts: with nothing live, in
+ * Lively, on a computer that draws fast enough). From the moment that begins, half the photo gone and the window's keys
+ * in sight, a press is the window's own: it lands on what is under the pointer, and takes the rest of the photo away.
  *
  * On a Mac with one display, a show screen restored over the whole window before the window was ever on screen
  * (alpha.28, a-openshown): the main process says so with its plan (`unseen`), and it holds, still, preparing neither
@@ -72,14 +80,19 @@ function startMarkOff(): void {
 /** Asked once a page (StrictMode's second effect, or a window loaded again, is told no by the main process anyway). */
 let asked: Promise<OpeningPlan | null> | null = null;
 
-/** Whether the window underneath has opened: its controls drawn with their first data, the page then idle (ui/motion.ts). */
+/** Whether the window underneath has opened: its controls drawn with their first data, the page then idle (ui/movement/motion.ts). */
 const windowOpen = () => document.documentElement.hasAttribute('data-opened');
 
 /**
- * Whether the window's own GPU warm-up still draws: its LIVE picture's (render/WarmUp.tsx, there from when the window
- * starts until it is over; read as the Performance check's cold start reads it, main/perftest.ts).
+ * Whether the window's own GPU warm-up still draws: its LIVE picture's (render/warm-up/WarmUp.tsx, there from when the window
+ * starts until it is over), but for one that waits for a hall screen's and for this opening's end (opening-order.ts).
  */
-const windowWarming = () => document.querySelector('[data-testid="live-preview"] [data-warm-up]') !== null;
+const windowWarming = () =>
+  windowWarms(
+    Array.from(document.querySelectorAll('[data-testid="live-preview"] [data-warm-up]'), (el) =>
+      el.getAttribute('data-warm-up'),
+    ),
+  );
 
 // Allow regular frames on slow displays and reject the long gaps caused by loading the operator window.
 const OPENING_FRAME_BUDGET_MS = 50;
@@ -109,6 +122,9 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
   const warming = useRef(false);
   const playing = useRef(false);
   const dismissed = useRef(false);
+  /** The window builds itself as the photo clears: not asked yet, or whether it does; and since it began, it takes the presses. */
+  const builds = useRef<boolean | null>(null);
+  const [handed, setHanded] = useState(false);
   const end = useRef<(how: OpeningEnd) => void>(() => undefined);
   /**
    * Its figures for the log (Session 58, opening-figures.ts): when the main process said it plays, when it might move
@@ -172,9 +188,21 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
               end: OPENING_TIMES.end,
             }),
       );
-      setState(how === 'click' ? 'shield' : 'over');
+      if (how === 'key') endBuild31();
+      // The window has that press itself by then: nothing is left for the cover to take.
+      setState(how === 'click' && !handed ? 'shield' : 'over');
     };
   });
+  useEffect(() => {
+    if (!handed) return;
+    const press = () => {
+      end.current('click');
+    };
+    window.addEventListener('pointerdown', press, true);
+    return () => {
+      window.removeEventListener('pointerdown', press, true);
+    };
+  }, [handed]);
   // A key, from the main process (which kept it from the show).
   useEffect(
     () =>
@@ -301,15 +329,14 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
     const check = () => {
       if (motionOff()) setStill(true);
     };
-    const media = matchMedia('(prefers-reduced-motion: reduce)');
-    media.addEventListener('change', check);
+    const leave = subscribeReducedMotion(check);
     const chosen = new MutationObserver(check);
     chosen.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['data-interface-motion'],
     });
     return () => {
-      media.removeEventListener('change', check);
+      leave();
       chosen.disconnect();
     };
   }, [plan]);
@@ -348,7 +375,7 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
     <div
       data-testid="opening-start"
       data-state={state}
-      className="fixed inset-0 z-[1000]"
+      className={cx('fixed inset-0 z-[1000]', handed && 'pointer-events-none')}
       onPointerDown={(e) => {
         e.preventDefault();
         end.current('click');
@@ -375,11 +402,17 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
           still={still}
           held={held}
           prepare={openingPrepares({ windowUnseen })}
-          className="absolute inset-0"
+          // A press lands on the cover, which stays, never on the picture, which that press takes away: Chromium gives no
+          // click for that, so the cover stayed, unseen, 400 ms more over the window and took the next press (alpha.31).
+          className="pointer-events-none absolute inset-0"
           // The window starts under its warm field, which stays until the photo is ready.
           coverWhilePreparing
           onFrame={(frame) => {
             figures.current.frames.push(frame);
+            const clearing = (frame.progress ?? 0) - OPENING_TIMES.fadeOut.start;
+            if (held || still || clearing <= 0) return;
+            builds.current ??= buildWindow31(Math.max(0, BUILD31.into - clearing));
+            if (builds.current && clearing >= BUILD31.into) setHanded(true);
           }}
           onDone={() => {
             end.current('itself');

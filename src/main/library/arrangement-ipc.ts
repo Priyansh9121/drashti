@@ -1,6 +1,6 @@
 import type { IpcMainInvokeEvent } from 'electron';
-import { IPC } from '../../shared/ipc';
-import { idSchema } from '../../shared/model-schema';
+import { IPC } from '../../shared/bridge/ipc';
+import { idSchema } from '../../shared/slides/model-schema';
 import { handle } from '../ipc/handle';
 
 /*
@@ -15,7 +15,7 @@ export interface ArrangementIpcDeps {
     setSelectedArrangement: (presentationId: string, arrangementId: string | null) => boolean;
   };
   slides: { invalidate: (presentationId: string) => void };
-  engine: { reorderLive: (presentationId: string) => unknown; refreshNext: () => unknown };
+  engine: { reorderLive: (presentationId: string) => unknown; refreshNext: (changed: string) => unknown };
   /** A library change naming these presentations, sent at once (index.ts's libraryChanged). */
   changed: (presentationIds: readonly string[]) => void;
 }
@@ -37,7 +37,7 @@ export function registerArrangementIpc({
     slides.invalidate(pid.data);
     // If it is live, Next follows the new order from the slide on screen.
     engine.reorderLive(pid.data);
-    engine.refreshNext();
+    engine.refreshNext(pid.data);
     // Its first slide and its order are new: a playlist's card shows the new first slide, and the lists that show it
     // read it again (F5's NIT 1, alpha.27; it used to tell no one).
     changed([pid.data]);

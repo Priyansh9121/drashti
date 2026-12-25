@@ -1,86 +1,131 @@
-import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { useEffect } from 'react';
 import { useAppearance } from '../appearance/appearance-store';
-import { connectCaptions, useCaptions } from '../captions/captions-store';
+import { connectBackups, useBackups } from '../backups/backups-store';
 import { connectEventsOut, useEventsOut } from '../events/events-store';
-import { addCombineToMenu, useCombineVideos } from '../library/combine-videos';
-import { addEditVideoToMenu, useEditVideo } from '../library/edit-video';
-import { addSoundPictureToMenu, useSoundPicture } from '../library/sound-picture';
-import { connectModelPacks, useModelPacks } from '../model-packs/model-packs-store';
-import { loadNetworkPanel } from '../network/LazyNetworkPanel';
+import { reportDialog } from '../help/LazyReportDialog';
+import { addCombineToMenu, followCombines, useCombineVideos } from '../library/videos/combine-videos';
+import { addEditVideoToMenu, useEditVideo } from '../library/videos/edit-video';
+import { addSoundPictureToMenu, useSoundPicture } from '../library/videos/sound-picture';
+import { useMarkersDialog } from '../markers/markers-dialog';
+import { networkPanel } from '../network/LazyNetworkPanel';
 import { connectOpening, useOpening } from '../opening/opening-store';
-import { loadTemplateDialogs } from '../playlists/LazyTemplateDialogs';
-import { loadLowerThirdDrawing } from '../render/lower-third-drawing-load';
-import { onceDrawnAndIdle } from '../render/once-drawn-idle';
-import { refreshStill } from '../render/stills';
+import { addSavePictureToMenu, usePictureEditor } from '../pictures/picture-editor';
+import { openPipLayouts, usePipLayouts } from '../pip-layouts/pip-layouts-store';
+import { templateDialogs } from '../playlists/add/LazyTemplateDialogs';
+import { loadLowerThirdDrawing } from '../render/lower-third/lower-third-drawing-load';
+import { onceDrawnAndIdle } from '../render/warm-up/once-drawn-idle';
+import { refreshStill } from '../render/video/stills';
+import { useSetup } from '../setup/setup-store';
+import { stageLayoutEditor } from '../stage/LazyStageLayoutEditor';
 import { useStream } from '../stream/stream-store';
+import { chunk31 } from '../ui/chunk';
 import { useVideoInputs } from '../video-inputs/video-inputs-store';
-import { loadNewTimerSlide } from './LazyNewTimerSlide';
+import { toolPanel } from './tools/AllTools';
+import { useKeysSheet } from './keys/keys-sheet-store';
+import { newTimerSlide } from './tools/LazyNewTimerSlide';
+import { slideChanges } from './tools/LazySlideChanges';
+import { messagesPanel } from './messages/MessagesSection';
+import { usePipUi } from './pip/pip-store';
+import { readAhead31 } from './read-ahead';
+import { stageScreen } from './tools/StageControls';
+import { timeField, timerLook } from './timers/TimersPanel';
 
 /*
- * The operator window's rare dialogs and two of its panels, each a chunk of its own (sc-pstart, for the owner's older
- * Intel Macs: the window's start, tests/e2e/page-weight.spec.ts), as the Report a Problem dialog and the stage layout
- * editor already were. What each does while closed stays here, from the window's start (a store's connection, a
- * right-click menu's item, Edit Video's stills); what it shows when open is a chunk, asked for once the window has
- * drawn and is idle, so it is there before it is first opened. Opened sooner, it shows once its chunk is there. The
- * playlists' template dialogs, the Network panel and the library's New timer slide likewise (LazyTemplateDialogs.tsx,
- * LazyNetworkPanel.tsx, LazyNewTimerSlide.tsx).
+ * The operator window's rare dialogs and three of its panels, each a chunk of its own (ui/chunk.ts; sc-pstart, for the
+ * owner's older Intel Macs: the window's start, tests/e2e/start-and-quit/page-weight.spec.ts). What each does while closed stays here,
+ * from the window's start (a store's connection, a right-click menu's item, Edit Video's stills); what it shows when
+ * open is a chunk, asked for once the window has drawn and is idle, so it is there before it is first opened. The
+ * playlists' template dialogs, the Network panel, the library's New timer slide and Slide changes, Report a Problem, the stage layout
+ * editor, the messages, a timer's look, the field for a time and the stage's small picture likewise, each from its own
+ * file.
  */
-const loadAppearance = () => import('../appearance/AppearanceDialog');
-const loadStreamSettings = () => import('../stream/StreamSettings');
-const loadCaptions = () => import('../captions/CaptionsDialog');
-const loadEditVideo = () => import('../library/EditVideoDialog');
-const loadStreamPanel = () => import('../stream/StreamPanel');
-const loadVideoInput = () => import('../video-inputs/VideoInputDialog');
-const loadCombine = () => import('../library/CombineVideosDialog');
-const loadOpening = () => import('../opening/OpeningDialog');
-const loadEventsOut = () => import('../events/EventsOutDialog');
-const loadModelPacks = () => import('../model-packs/ModelPacksDialog');
-const loadSoundPicture = () => import('../library/SoundPictureDialog');
+const appearance = chunk31(() => import('../appearance/AppearanceDialog'));
+const streamSettings = chunk31(() => import('../stream/StreamSettings'));
+const editVideo = chunk31(() => import('../library/videos/EditVideoDialog'));
+const streamPanel = chunk31(() => import('../stream/StreamPanel'));
+const videoInput = chunk31(() => import('../video-inputs/VideoInputDialog'));
+const combine = chunk31(() => import('../library/videos/CombineVideosDialog'));
+const opening = chunk31(() => import('../opening/OpeningDialog'));
+const eventsOut = chunk31(() => import('../events/EventsOutDialog'));
+const soundPicture = chunk31(() => import('../library/videos/SoundPictureDialog'));
+const screens = chunk31(() => import('../screens/ScreensPanel'));
+const dashboard = chunk31(() => import('../nodes/ScreensDashboard'));
+const setup = chunk31(() => import('../setup/SetupWizard'));
+const pipLayouts = chunk31(() => import('../pip-layouts/PipLayoutEditor'));
+const markers = chunk31(() => import('../markers/MarkersDialog'));
+const keysSheet = chunk31(() => import('./keys/KeysSheet'));
+const pictureEditor = chunk31(() => import('../pictures/PictureEditor'));
+const backups = chunk31(() => import('../backups/BackupsDialog'));
+const pip = chunk31(() => import('./pip/PipDialog'));
 
-const AppearanceSheet = lazy(() => loadAppearance().then((m) => ({ default: m.AppearanceSheet })));
-const SettingsDialog = lazy(() => loadStreamSettings().then((m) => ({ default: m.SettingsDialog })));
-const CaptionsForm = lazy(() => loadCaptions().then((m) => ({ default: m.CaptionsForm })));
-const LoadEditor = lazy(() => loadEditVideo().then((m) => ({ default: m.LoadEditor })));
-const StreamPanelNow = lazy(() => loadStreamPanel().then((m) => ({ default: m.StreamPanel })));
-const InputChooser = lazy(() => loadVideoInput().then((m) => ({ default: m.InputChooser })));
-const Combine = lazy(() => loadCombine().then((m) => ({ default: m.Combine })));
-const OpeningForm = lazy(() => loadOpening().then((m) => ({ default: m.OpeningForm })));
-const EventsOutForm = lazy(() => loadEventsOut().then((m) => ({ default: m.EventsOutForm })));
-const PacksForm = lazy(() => loadModelPacks().then((m) => ({ default: m.PacksForm })));
-const SoundPictureWindow = lazy(() => loadSoundPicture().then((m) => ({ default: m.SoundPictureWindow })));
+const AppearanceSheet = appearance.part((m) => m.AppearanceSheet);
+const SettingsDialog = streamSettings.part((m) => m.SettingsDialog);
+const LoadEditor = editVideo.part((m) => m.LoadEditor);
+const StreamPanelNow = streamPanel.part((m) => m.StreamPanel);
+const InputChooser = videoInput.part((m) => m.InputChooser);
+const Combine = combine.part((m) => m.Combine);
+const OpeningForm = opening.part((m) => m.OpeningForm);
+const EventsOutForm = eventsOut.part((m) => m.EventsOutForm);
+const SoundPictureWindow = soundPicture.part((m) => m.SoundPictureWindow);
+const Setup = setup.part((m) => m.SetupWizard);
+const PipLayouts = pipLayouts.part((m) => m.PipLayoutEditor);
+const Markers = markers.part((m) => m.MarkersDialog);
+const Keys = keysSheet.part((m) => m.KeysSheet);
+const PictureEditorNow = pictureEditor.part((m) => m.PictureEditor);
+const Backups = backups.part((m) => m.BackupsForm);
+const Pip = pip.part((m) => m.PipDialog);
 
+/**
+ * The window's own until 25 Dec 2026, and small: all read at its first idle moment, before the others, so that a press
+ * as soon as the window stands there finds them (tests/e2e/start-and-quit/late-dialogs.spec.ts).
+ */
+const FIRST = [markers, timerLook, timeField, pictureEditor, pip, backups];
+
+/** In the order they are read ahead: first the one opened when a screen in the hall is wrong. */
 const WARM = [
-  loadAppearance,
-  loadStreamSettings,
-  loadCaptions,
-  loadEditVideo,
-  loadStreamPanel,
-  loadNetworkPanel,
-  loadVideoInput,
-  loadCombine,
-  loadOpening,
-  loadEventsOut,
-  loadModelPacks,
-  loadSoundPicture,
-  loadTemplateDialogs,
-  loadNewTimerSlide,
+  screens,
+  toolPanel,
+  appearance,
+  streamSettings,
+  editVideo,
+  streamPanel,
+  networkPanel,
+  videoInput,
+  combine,
+  opening,
+  eventsOut,
+  soundPicture,
+  dashboard,
+  setup,
+  pipLayouts,
+  templateDialogs,
+  newTimerSlide,
+  slideChanges,
+  reportDialog,
+  stageLayoutEditor,
+  messagesPanel,
+  stageScreen,
 ];
 
 /**
- * Their chunks, asked for once the operator window has drawn and is idle, after the lower third's drawing (which the
- * first Take needs, render/lower-third-drawing-load.ts) has loaded: at the next idle moment then.
+ * Their chunks, asked for once the operator window has drawn and is idle, after FIRST and the lower third's drawing (which
+ * the first Take needs, render/lower-third/lower-third-drawing-load.ts) have loaded: the first at the next idle moment then, the others
+ * one by one, giving way to somebody at work in the window (read-ahead.ts).
  */
 export function useDialogsWarm(): void {
   useEffect(() => {
     if (typeof requestAnimationFrame !== 'function') return;
     let gone = false;
+    // The keys' sheet alone is one press away from the start (?): asked for at once, not at the first idle moment.
+    keysSheet.load().catch(() => undefined);
     let cancel = onceDrawnAndIdle(() => {
-      void loadLowerThirdDrawing()
+      void Promise.allSettled(FIRST.map((chunk) => chunk.load()))
+        .then(loadLowerThirdDrawing)
         .catch(() => undefined)
         .then(() => {
           if (gone) return;
           cancel = onceDrawnAndIdle(() => {
-            for (const load of WARM) void load().catch(() => undefined);
+            void readAhead31(WARM, () => gone);
           });
         });
     });
@@ -91,50 +136,21 @@ export function useDialogsWarm(): void {
   }, []);
 }
 
-/** Drawn once its chunk is there: nothing until then. */
-const Later = ({ children }: { children: ReactNode }) => <Suspense fallback={null}>{children}</Suspense>;
-
 export function AppearanceDialog() {
   const open = useAppearance((s) => s.open);
   const view = useAppearance((s) => s.view);
   if (!open) return null;
-  return (
-    <Later>
-      <AppearanceSheet view={view} />
-    </Later>
-  );
+  return <AppearanceSheet view={view} />;
 }
 
 export function StreamSettings() {
   const open = useStream((s) => s.settingsOpen);
   if (!open) return null;
-  return (
-    <Later>
-      <SettingsDialog />
-    </Later>
-  );
+  return <SettingsDialog />;
 }
 
 export function StreamPanel() {
-  return (
-    <Later>
-      <StreamPanelNow />
-    </Later>
-  );
-}
-
-export function CaptionsDialog() {
-  const open = useCaptions((s) => s.open);
-  const view = useCaptions((s) => s.view);
-  useEffect(() => {
-    connectCaptions();
-  }, []);
-  if (!open || !view) return null;
-  return (
-    <Later>
-      <CaptionsForm view={view} />
-    </Later>
-  );
+  return <StreamPanelNow />;
 }
 
 export function EditVideoDialog() {
@@ -142,34 +158,26 @@ export function EditVideoDialog() {
   useEffect(() => addEditVideoToMenu(), []);
   useEffect(() => window.drashti.media.onVideoEdit((edit) => refreshStill(edit.mediaId)), []);
   if (!file) return null;
-  return (
-    <Later>
-      <LoadEditor key={file.id} mediaId={file.id} name={file.name} />
-    </Later>
-  );
+  return <LoadEditor key={file.id} mediaId={file.id} name={file.name} />;
 }
 
 export function VideoInputDialog({ platform }: { platform: string }) {
   const dialog = useVideoInputs((s) => s.dialog);
   if (!dialog) return null;
-  return (
-    <Later>
-      <InputChooser key={dialog.editing?.id ?? 'new'} editing={dialog.editing} platform={platform} />
-    </Later>
-  );
+  return <InputChooser key={dialog.editing?.id ?? 'new'} editing={dialog.editing} platform={platform} />;
 }
 
 export function CombineVideosDialog() {
   const videos = useCombineVideos((s) => s.videos);
   const left = useCombineVideos((s) => s.left);
   const into = useCombineVideos((s) => s.into);
-  useEffect(() => addCombineToMenu(), []);
+  useEffect(() => {
+    // One still going as this page opened is followed to its end.
+    void followCombines();
+    return addCombineToMenu();
+  }, []);
   if (!videos) return null;
-  return (
-    <Later>
-      <Combine key={videos.map((v) => v.id).join(' ')} initial={videos} left={left} into={into} />
-    </Later>
-  );
+  return <Combine key={videos.map((v) => v.id).join(' ')} initial={videos} left={left} into={into} />;
 }
 
 export function OpeningDialog() {
@@ -179,11 +187,7 @@ export function OpeningDialog() {
     connectOpening();
   }, []);
   if (!open || !view) return null;
-  return (
-    <Later>
-      <OpeningForm view={view} />
-    </Later>
-  );
+  return <OpeningForm view={view} />;
 }
 
 export function EventsOutDialog() {
@@ -193,25 +197,7 @@ export function EventsOutDialog() {
     connectEventsOut();
   }, []);
   if (!open || !view) return null;
-  return (
-    <Later>
-      <EventsOutForm view={view} />
-    </Later>
-  );
-}
-
-export function ModelPacksDialog() {
-  const open = useModelPacks((s) => s.open);
-  const status = useModelPacks((s) => s.status);
-  useEffect(() => {
-    connectModelPacks();
-  }, []);
-  if (!open || !status) return null;
-  return (
-    <Later>
-      <PacksForm status={status} />
-    </Later>
-  );
+  return <EventsOutForm view={view} />;
 }
 
 export function SoundPictureDialog() {
@@ -220,9 +206,58 @@ export function SoundPictureDialog() {
     addSoundPictureToMenu();
   }, []);
   if (!file) return null;
-  return (
-    <Later>
-      <SoundPictureWindow key={file.id} id={file.id} name={file.name} video={file.kind === 'video'} />
-    </Later>
-  );
+  return <SoundPictureWindow key={file.id} id={file.id} name={file.name} video={file.kind === 'video'} />;
+}
+
+export const ScreensPanel = screens.part((m) => m.ScreensPanel);
+export const ScreensDashboard = dashboard.part((m) => m.ScreensDashboard);
+
+export function SetupWizard({ platform }: { platform: string }) {
+  const open = useSetup((s) => s.open);
+  if (!open) return null;
+  return <Setup platform={platform} />;
+}
+
+export function PipLayoutEditor({ platform }: { platform: string }) {
+  const open = usePipLayouts((s) => s.open);
+  // Edit layouts… in any window (the Picture in Picture window's, when it joins): Main asks this window to open it.
+  useEffect(() => window.drashti.pip.onEditLayouts(({ layoutId }) => openPipLayouts(layoutId)), []);
+  if (!open) return null;
+  return <PipLayouts platform={platform} />;
+}
+
+export function MarkersDialog({ copies = true }: { copies?: boolean }) {
+  const media = useMarkersDialog((s) => s.media);
+  const trim = useMarkersDialog((s) => s.trim);
+  if (!media) return null;
+  return <Markers media={media} trim={trim} copies={copies} />;
+}
+
+export function KeysSheet({ platform, simple = false }: { platform: string; simple?: boolean }) {
+  const open = useKeysSheet((s) => s.open);
+  if (!open) return null;
+  return <Keys platform={platform} simple={simple} />;
+}
+
+export function PictureEditor() {
+  const media = usePictureEditor((s) => s.media);
+  useEffect(() => addSavePictureToMenu(), []);
+  if (!media) return null;
+  return <PictureEditorNow media={media} />;
+}
+
+export function BackupsDialog() {
+  const open = useBackups((s) => s.open);
+  const view = useBackups((s) => s.view);
+  useEffect(() => {
+    connectBackups();
+  }, []);
+  if (!open || !view) return null;
+  return <Backups view={view} />;
+}
+
+export function PipDialog() {
+  const open = usePipUi((s) => s.open);
+  if (!open) return null;
+  return <Pip />;
 }

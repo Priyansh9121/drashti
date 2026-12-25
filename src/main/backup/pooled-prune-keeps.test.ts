@@ -4,8 +4,8 @@ import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SCHEDULED_FOLDER } from '../../shared/backups';
-import { applyPendingRestore, checkBackup, requestRestore } from '../library/backup';
+import { SCHEDULED_FOLDER } from '../../shared/library/backups';
+import { applyPendingRestore, checkBackup, requestRestore } from '../library/backup/backup';
 import type { PooledHooks } from './pooled';
 import { pooledBackup } from './pooled';
 
@@ -88,7 +88,7 @@ function world() {
       .map((name) => ({ name, rows: rows(join(scheduled, name, 'drashti.sqlite')) }));
   const close = () => {
     if (db.open) db.close();
-    rmSync(base, { recursive: true, force: true });
+    rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { base, userData, mediaDir, drive, scheduled, db, add, media, run, restorable, close };
 }

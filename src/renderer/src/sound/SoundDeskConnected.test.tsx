@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState, type AudioLayer } from '../../../shared/engine/state';
 import { useEngine } from '../engine/engine-store';
 import type * as EngineStore from '../engine/engine-store';
-import { useMode } from '../operator/mode-store';
-import type * as ModeStore from '../operator/mode-store';
+import { useMode } from '../operator/top-bar/mode-store';
+import type * as ModeStore from '../operator/top-bar/mode-store';
 import { usePractice } from '../practice/practice-store';
 import type * as PracticeStore from '../practice/practice-store';
 import { useSound } from '../screens/sound-store';
 import type * as SoundStore from '../screens/sound-store';
-import { holdClock } from '../render/clock';
+import { holdClock } from '../render/timer/clock';
 import { SoundDeskConnected } from './SoundDeskConnected';
 
 // SSR reads the current real stores; components, selectors and original row/controls are not replaced.
@@ -25,7 +25,7 @@ vi.mock('../engine/engine-store', async (original) => {
     ),
   };
 });
-vi.mock('../operator/mode-store', async (original) => {
+vi.mock('../operator/top-bar/mode-store', async (original) => {
   const actual = await original<typeof ModeStore>();
   return {
     ...actual,
@@ -119,14 +119,16 @@ describe('the connected native Sound desk', () => {
     ])
       expect(html).not.toContain(`data-testid="${id}"`);
   });
-  it('places the single original Screens opener in the output slot, with both native levels and mutes below', () => {
+  it('keeps the single original Screens opener beside Audio, with both native levels and mutes', () => {
     const html = draw();
-    const output = html.indexOf('data-testid="sound-desk-output"');
-    expect(output).toBeGreaterThan(-1);
-    expect(output).toBeLessThan(html.indexOf('data-testid="sound-status"'));
-    expect(html.indexOf('data-testid="sound-status"')).toBeLessThan(
-      html.indexOf('data-testid="sound-levels"'),
-    );
+    const levels = html.indexOf('data-testid="sound-levels"'),
+      audio = html.indexOf('data-testid="sound-level-audio"'),
+      video = html.indexOf('data-testid="sound-level-video"'),
+      output = html.indexOf('data-testid="sound-status"');
+    expect(levels).toBeGreaterThan(-1);
+    expect(audio).toBeGreaterThan(levels);
+    expect(output).toBeGreaterThan(audio);
+    expect(output).toBeLessThan(video);
     expect(html.match(/data-testid="sound-status"/gu)).toHaveLength(1);
     expect(html).toContain('Choose the sound output in Screens');
     for (const id of [

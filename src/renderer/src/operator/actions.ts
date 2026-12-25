@@ -1,63 +1,27 @@
 import { create } from 'zustand';
-import type { TaskProgress } from '../../../shared/app-info';
+import type { TaskProgress } from '../../../shared/help/app-info';
 import type { CommandResult, EngineCommand } from '../../../shared/engine/commands';
-import type { PlaylistCursor } from '../../../shared/engine/state';
-import { getCurrentEngineState, useEngine } from '../engine/engine-store';
-import { requestRemoval } from '../library/import-store';
-import { undoRemoval } from '../library/undo';
-import { openLibrary, selectPresentation, useLibrary } from '../library/library-store';
-import { playOrder } from '../../../shared/order';
-import type { OperatorAction } from '../../../shared/keymap';
-import { SIMPLE_IDLE } from '../../../shared/keymap';
-import { videoCueReady } from '../../../shared/video-cue';
+import type { LiveCursor, PlaylistCursor } from '../../../shared/engine/state';
+import { getCurrentEngineState } from '../engine/engine-store';
+import { seen, within } from '../engine/in-turn';
+import { requestRemoval } from '../library/import/import-store';
+import { undoRemoval } from '../library/undo/undo';
+import { openLibrary, selectPresentation, useLibrary } from '../library/list/library-store';
+import { playOrder } from '../../../shared/playlists/order';
+import type { OperatorAction } from '../../../shared/controls/keymap';
+import { SIMPLE_IDLE } from '../../../shared/controls/keymap';
+import { videoCueReady } from '../../../shared/video-and-sound/video-cue';
 import { usePractice } from '../practice/practice-store';
-import { useMode } from './mode-store';
-import { showKeysSheet } from './keys-sheet-store';
+import { useMode } from './top-bar/mode-store';
+import { showKeysSheet } from './keys/keys-sheet-store';
+import { useNotice } from './notices/notice-store';
 // logo-store uses dispatch from here; both only call each other when an action runs.
-import { toggleSwitch, turnOnIfOff } from './screen-switches-store';
+import { toggleSwitch, turnOnIfOff } from './top-bar/screen-switches-store';
 
-/**
- * The last problem to show the operator (for example "Slide 4 of 3 does not exist"). `media`: a notice of a new video
- * in Media (alpha.22: a row's trimmed video), offering Show in Media while that same notice is up.
- */
-export const useNotice = create<{ text: string | null; media?: { text: string; mediaId: string } | null }>(
-  () => ({ text: null }),
-);
+export { useNotice };
 
 /** A long task's progress (a backup copying the media), or null. */
 export const useTaskProgress = create<{ progress: TaskProgress | null }>(() => ({ progress: null }));
-
-/** Wait until this window's copy of the engine state has reached `rev` (a second at most). */
-function seen(rev: number, ms = 1000): Promise<void> {
-  return new Promise((resolve) => {
-    if (useEngine.getState().rev >= rev) {
-      resolve();
-      return;
-    }
-    const stop = useEngine.subscribe((s) => {
-      if (s.rev < rev) return;
-      stop();
-      clearTimeout(timer);
-      resolve();
-    });
-    const timer = setTimeout(() => {
-      stop();
-      resolve();
-    }, ms);
-  });
-}
-
-/** Settled when `promise` is, or after `ms`, whichever comes first. */
-function within(promise: Promise<unknown>, ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    const done = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-    promise.then(done, done);
-  });
-}
 
 /** Every command sent from this window, settled once answered and seen in its copy of the state. */
 let sent: Promise<void> = Promise.resolve();
@@ -69,17 +33,52 @@ export function setToolCommandSender(sender: (command: EngineCommand) => Promise
   toolCommandSender = sender;
 }
 
+type OpenView = Pick<ReturnType<typeof useLibrary.getState>, 'selectedId' | 'doc' | 'item'>;
+/** Something asked to go live: a playlist's row, or a presentation. */
+type Asked = Pick<LiveCursor, 'presentationId' | 'playlist'>;
+
+/**
+ * The last go this window sent, until it is answered: what it asked for, and what the middle showed as it was sent. A
+ * click on another row opens it at once, before the engine has it live, and for that moment Up next holds what it
+ * showed (next-puts.ts), never flashing the row's first slide.
+ */
+export const useGoing31 = create<{ going: { asked: Asked; open: OpenView } | null }>(() => ({ going: null }));
+
+function askedOf(command: EngineCommand): Asked | null {
+  if (command.type === 'goLive')
+    return { presentationId: command.presentationId, playlist: command.playlist ?? null };
+  if (command.type === 'playItem')
+    return { presentationId: null, playlist: { playlistId: command.playlistId, itemId: command.itemId } };
+  return null;
+}
+
+/** Is this what is live: the playlist's row, or with none the presentation, whatever it plays from? */
+export function isUp31(live: LiveCursor | null | undefined, asked: Asked): boolean {
+  return asked.playlist
+    ? live?.playlist?.playlistId === asked.playlist.playlistId &&
+        live.playlist.itemId === asked.playlist.itemId
+    : asked.presentationId !== null && live?.presentationId === asked.presentationId;
+}
+
 export function dispatch(command: EngineCommand): Promise<void> {
   // The strip's pointer/Enter handlers use this path too. Even a retained control cannot change the hall's cue
   // during practice; ordinary and automatic cue controls outside practice keep the engine's existing rules.
   if (usePractice.getState().on && (command.type === 'goVideoCue' || command.type === 'cancelVideoCue'))
     return Promise.resolve();
+  const asked = askedOf(command);
+  const { selectedId, doc, item } = useLibrary.getState();
+  const going = asked && { asked, open: { selectedId, doc, item } };
+  if (going) useGoing31.setState({ going });
   const done = (async () => {
-    const result = await (toolCommandSender
-      ? toolCommandSender(command)
-      : window.drashti.engine.dispatch(command));
-    useNotice.setState({ text: result.ok ? null : result.message });
-    if (result.ok) await seen(result.rev);
+    try {
+      const result = await (toolCommandSender
+        ? toolCommandSender(command)
+        : window.drashti.engine.dispatch(command));
+      useNotice.setState({ text: result.ok ? null : result.message });
+      if (result.ok) await seen(result.rev);
+    } finally {
+      if (going && useGoing31.getState().going === going) useGoing31.setState({ going: null });
+    }
   })();
   sent = Promise.allSettled([sent, done]).then(() => undefined);
   return done;
@@ -119,8 +118,10 @@ export function goLive(
   slideIndex: number,
   arrangementId: string | null,
   playlist: PlaylistCursor | null = null,
+  /** The slide meant there: it goes up though another helper has just changed the order (alpha.31). */
+  slideId?: string,
 ): Promise<void> {
-  return dispatch({ type: 'goLive', presentationId, slideIndex, arrangementId, playlist });
+  return dispatch({ type: 'goLive', presentationId, slideIndex, slideId, arrangementId, playlist });
 }
 
 /** Start a playlist item: a presentation at its first slide, or a picture, video or sound. */
@@ -149,12 +150,7 @@ export async function chooseArrangement(presentationId: string, arrangementId: s
  * heading, a placeholder, a passage, an empty presentation). Up next says "Next starts what is open" only then
  * (NextBack.tsx: the LIVE column audit's L7, the UI pass review's #10).
  */
-export function nextStarts({
-  selectedId,
-  doc,
-  item,
-}: Pick<ReturnType<typeof useLibrary.getState>, 'selectedId' | 'doc' | 'item'>):
-  'item' | 'presentation' | null {
+export function nextStarts({ selectedId, doc, item }: OpenView): 'item' | 'presentation' | null {
   if (item)
     return item.kind === 'media' ||
       item.kind === 'input' ||
@@ -164,6 +160,20 @@ export function nextStarts({
   return selectedId !== null && doc?.id === selectedId && doc.groups.some((g) => g.slides.length > 0)
     ? 'presentation'
     : null;
+}
+
+/**
+ * What Next starts now: what is open in the middle (nextStarts), unless that is what is live, which Next goes along; null
+ * where it goes on from what is live, or does nothing. Up next asks the same (next-puts.ts), so that what it shows is
+ * what Next puts up.
+ */
+export function nextOpens(
+  live: LiveCursor | null | undefined,
+  open: OpenView,
+): ReturnType<typeof nextStarts> {
+  const { item, selectedId } = open;
+  const playlist = item && { playlistId: item.playlistId, itemId: item.id };
+  return isUp31(live, { presentationId: selectedId, playlist }) ? null : nextStarts(open);
 }
 
 /** What a key opens in the operator window: Screens, and the keys sheet. */
@@ -177,8 +187,9 @@ export function runAction(action: OperatorAction, ui: OperatorUi): Promise<void>
 }
 
 async function perform(action: OperatorAction, ui: OperatorUi): Promise<void> {
-  // The quick bar's keys (Session 55, Part 8) are its own (quick-bar-store.ts): Pro Mode's window sends them there.
-  if (action === 'quickBar') return;
+  // The quick bar's keys (Session 55, Part 8) are its own (quick-bar-store.ts), and so are the playlists' column's
+  // (left-fold.ts) and the tools' panel's (tool-panel-store.ts): Pro Mode's window sends them there.
+  if (action === 'quickBar' || action === 'foldPlaylists' || action === 'allTools') return;
   if (action === 'goVideoCue') {
     // Recheck in this action's turn: a queued key never starts a stale cue or the hall's cue during practice.
     if (useMode.getState().mode !== 'pro' || usePractice.getState().on) return;
@@ -194,8 +205,7 @@ async function perform(action: OperatorAction, ui: OperatorUi): Promise<void> {
   const selectedIsLive = item === null && live?.presentationId != null && live.presentationId === selectedId;
   switch (action) {
     case 'next': {
-      if (itemIsLive || selectedIsLive) return dispatch({ type: 'next' });
-      const starts = nextStarts({ selectedId, doc, item });
+      const starts = nextOpens(live, { selectedId, doc, item });
       if (starts === 'item' && item) return playItem(item.playlistId, item.id);
       if (starts === 'presentation' && doc)
         return goLive(doc.id, 0, playOrder(doc, doc.selectedArrangementId).arrangementId);

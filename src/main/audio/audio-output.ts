@@ -1,5 +1,5 @@
-import type { AudioDevice, AudioOutputState, AudioOutputStatus } from '../../shared/audio';
-import { audioDeviceSchema, audioDevicesSchema, resolveOutput } from '../../shared/audio';
+import type { AudioDevice, AudioOutputState, AudioOutputStatus } from '../../shared/video-and-sound/audio';
+import { audioDeviceSchema, audioDevicesSchema, resolveOutput } from '../../shared/video-and-sound/audio';
 
 export interface AudioOutputDeps {
   /** The remembered choice (null: the system default). */

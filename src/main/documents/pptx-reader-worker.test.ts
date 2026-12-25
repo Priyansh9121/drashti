@@ -3,8 +3,8 @@ import type * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { EDITABLE_SOURCE_LIMITS } from '../../shared/editable-source';
-import type { ShapeElement, SlideElement } from '../../shared/model';
+import { EDITABLE_SOURCE_LIMITS } from '../../shared/decks/editable-source';
+import type { ShapeElement, SlideElement } from '../../shared/slides/model';
 import type { FromPptxReader } from './pptx-reader-protocol';
 import { readEditableWithTiming } from './pptx-source-timing';
 
@@ -107,6 +107,62 @@ it('keeps valid siblings when PowerPoint pages exceed their individual editing l
       6: [beyond(7)],
     });
   } finally {
+    if (parent) Object.defineProperty(process, 'parentPort', parent);
+    else Reflect.deleteProperty(process, 'parentPort');
+  }
+});
+
+it('gives way between two pages without a clock, so a Cancel is heard and 200 pages wait for nothing', async () => {
+  vi.resetModules();
+  const jobId = 'placeholder-long-job';
+  const port = new EventEmitter();
+  const message = new Promise<FromPptxReader>((resolve) => {
+    Object.assign(port, { postMessage: resolve });
+  });
+  let read = 0;
+  vi.mocked(readEditableWithTiming).mockResolvedValueOnce({
+    editable: {
+      sourceCount: 200,
+      width: 1280,
+      height: 720,
+      media: [],
+      slides: Array.from({ length: 200 }, (_, sourceIndex) => ({
+        sourceIndex,
+        hidden: false,
+        background: null,
+        elements: [],
+        get issues() {
+          read += 1;
+          if (sourceIndex === 100)
+            setImmediate(() => port.emit('message', { data: { type: 'cancel', jobId } }));
+          return [];
+        },
+      })),
+    },
+    decks: new Map(),
+    sourceVideoShapeIds: new Map(),
+  });
+  const parent = Object.getOwnPropertyDescriptor(process, 'parentPort');
+  Object.defineProperty(process, 'parentPort', { configurable: true, value: port });
+  const clock = vi.spyOn(globalThis, 'setTimeout');
+  try {
+    await import('./pptx-reader-worker');
+    const waits = clock.mock.calls.length;
+    port.emit('message', {
+      data: {
+        type: 'read',
+        jobId,
+        file: join(os.tmpdir(), 'Placeholder.pptx'),
+        outDir: join(os.tmpdir(), 'placeholder-output'),
+        sourcePages: Array.from({ length: 200 }, (_, index) => index),
+      },
+    });
+    expect(await message).toEqual({ type: 'failed', jobId });
+    expect(read).toBeGreaterThan(100);
+    expect(read).toBeLessThan(110);
+    expect(clock.mock.calls.length - waits).toBe(0);
+  } finally {
+    clock.mockRestore();
     if (parent) Object.defineProperty(process, 'parentPort', parent);
     else Reflect.deleteProperty(process, 'parentPort');
   }

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { placeholderComputer } from '../../../tests/access-core';
 import { accessStandIn, type AccessStandIn } from '../../../tests/access-standin';
-import { endsBarShown, offlineLine } from '../../shared/access';
+import { endsBarShown, offlineLine } from '../../shared/access/access';
 import {
   ACCESS_CHECK_EVERY_MS,
   ACCESS_STOP_AFTER_MS,
@@ -15,8 +15,9 @@ import {
   type AccessRequestStatus,
   NO_ACTIVITY,
   NO_CONTACT,
-} from '../../shared/access-protocol';
-import { flushesLeftOut } from '../testing/unit-no-flush';
+} from '../../shared/access/access-protocol';
+import { ClockSetInAll, ClockSteps } from '../engine/timers/clock-step';
+import { flushesLeftOut } from '../testing/processes/unit-no-flush';
 import { AccessClient, type AccessResult, type KeptCheck, nodeTransport, type SignedAnswer } from './client';
 import { accessState, isLetIn, isOwner, setAccessState } from './gate';
 import type { ComputerIdResult } from './identity';
@@ -34,9 +35,9 @@ import {
 } from './service';
 import { ACCESS_FILE, AccessStore, storedAccess } from './store';
 
-// Access logic here, not durability: a save writes without waiting for the disk (testing/unit-no-flush.ts).
+// Access logic here, not durability: a save writes without waiting for the disk (testing/processes/unit-no-flush.ts).
 vi.mock('node:fs', async (importOriginal) =>
-  (await import('../testing/unit-no-flush')).withoutFlush(importOriginal),
+  (await import('../testing/processes/unit-no-flush')).withoutFlush(importOriginal),
 );
 
 /**
@@ -44,7 +45,7 @@ vi.mock('node:fs', async (importOriginal) =>
  * every other write, and every write once these are used, is the real one.
  */
 const refusing = vi.hoisted(() => ({ file: '', writes: 0 }));
-vi.mock('../state-file', async (importOriginal) => {
+vi.mock('../files/state-file', async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>();
   const write = real['writePrivateState'] as (file: string, ...rest: unknown[]) => void;
   return {
@@ -343,7 +344,7 @@ afterEach(() => {
   service?.dispose();
   service = null;
   setAccessState(START_STATE);
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const store = () => new AccessStore(dir);
@@ -361,6 +362,8 @@ function make(
     asked?: AccessAsked;
     counts?: boolean;
     checkEveryMs?: number;
+    /** How far this computer's clock was set while awake (behind-the-lock.ts). */
+    clockSet?: () => number;
     /** The time without an answer: an hour unless a test says (`days`: the real 15 days). */
     stopAfterMs?: number | 'days';
   } = {},
@@ -377,6 +380,7 @@ function make(
     version: '1.0.0-alpha.13',
     monotonic: () => clock.t,
     now: () => clock.wall,
+    ...(o.clockSet ? { clockSet: o.clockSet } : {}),
     setTimer: clock.setTimer,
     log: (level, message) => logs.push(`${level}: ${message}`),
   });
@@ -413,7 +417,7 @@ describe('this file’s saves: access logic, not durability (state-file-flush.te
     const file = join(dir, ACCESS_FILE);
     expect(
       flushesLeftOut().slice(before),
-      'asked to flush, written without it (testing/unit-no-flush.ts)',
+      'asked to flush, written without it (testing/processes/unit-no-flush.ts)',
     ).toEqual([`${file}.writing`]);
     expect(store().read(0).status).toBe('ok');
   });
@@ -1627,6 +1631,122 @@ describe('15 days without the internet (Session 55, the owner’s decision of 29
     await pass(20 * MINUTE);
     expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact', owner: false });
     expect(logs.join('\n')).toContain('Access: no answer from the access list for 15 days');
+  });
+
+  /** Let in, and then this computer's clock is set `by` while it is awake, with nothing heard from the list after. */
+  async function setWhileOpen(by: number) {
+    let set = 0;
+    const put = (by: number) => {
+      clock.wall += by;
+      set += by;
+    };
+    keep();
+    const s = make({ ...DAYS, clockSet: () => set });
+    s.start();
+    await clock.move(0);
+    await pass(EVERY);
+    put(by);
+    list.check_ = 'silent';
+    return { s, put };
+  }
+  const left = (s: AccessService) => Math.floor((s.view().stopsInMs ?? 0) / HOUR);
+
+  it('goes on when this computer’s clock is set on by weeks while it is open: they are no weeks without an answer (alpha.31)', async () => {
+    const { s } = await setWhileOpen(400 * DAY);
+    await pass(3 * EVERY);
+    expect(accessState().phase).toBe('warning');
+    expect(left(s)).toBe(15 * 24 - 1);
+    await pass(14 * DAY);
+    expect(isLetIn()).toBe(true);
+    await pass(DAY);
+    expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact' });
+  });
+
+  for (const [how, back] of [
+    ['', 0],
+    [' and back again', -20 * DAY],
+  ] as const)
+    it(`gains no one a day by a clock set on${how}: a sleep after it counts (alpha.31)`, async () => {
+      const { s, put } = await setWhileOpen(20 * DAY);
+      await pass(EVERY);
+      put(back);
+      clock.macSleep(10 * DAY);
+      await pass(3 * EVERY);
+      expect(accessState().phase).toBe('warning');
+      expect(left(s)).toBe(5 * 24 - 1);
+      clock.macSleep(5 * DAY);
+      await pass(EVERY);
+      expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact' });
+    });
+
+  // How a clock put right by the network as the computer sleeps, or just before, came to add its 20 days to the 15.
+  for (const [when, putRight] of [
+    ['during a sleep', ['sleeps', 'back', 'wakes']],
+    ['during a sleep, and looked at before Drashti hears it woke', ['sleeps', 'back', 'look', 'wakes']],
+    ['in the seconds before a sleep', ['back', 'sleeps', 'wakes']],
+  ] as const)
+    it(`stops after 15 days when the clock was set on by weeks and put right ${when} (alpha.31)`, async () => {
+      const steps = new ClockSteps(
+        () => clock.wall,
+        () => clock.t,
+      );
+      const set = new ClockSetInAll(steps);
+      keep();
+      const s = make({ ...DAYS, clockSet: () => set.now() });
+      s.start();
+      await clock.move(0);
+      list.check_ = 'silent';
+      clock.wall += 20 * DAY;
+      await pass(EVERY);
+      expect(accessState().phase).not.toBe('stopped');
+      for (const step of putRight)
+        if (step === 'back') clock.wall -= 20 * DAY;
+        else if (step === 'look') set.now();
+        else set[step]();
+      // Then a Mac asleep a day at a time, awake for one check between.
+      let days = 0;
+      while (isLetIn() && days < 60) {
+        set.sleeps();
+        clock.macSleep(DAY);
+        set.wakes();
+        days++;
+        await pass(EVERY);
+      }
+      expect(days).toBe(15);
+      expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact' });
+    });
+
+  it('a clock found set back by weeks on waking, and then put right, makes no day free (alpha.31)', async () => {
+    const steps = new ClockSteps(
+      () => clock.wall,
+      () => clock.t,
+    );
+    const set = new ClockSetInAll(steps);
+    keep();
+    const s = make({ ...DAYS, clockSet: () => set.now() });
+    s.start();
+    await clock.move(0);
+    list.check_ = 'silent';
+    await pass(EVERY);
+    set.sleeps();
+    clock.wall -= 20 * DAY;
+    set.wakes();
+    await pass(EVERY);
+    clock.wall += 20 * DAY;
+    await pass(EVERY);
+    set.sleeps();
+    clock.macSleep(15 * DAY);
+    set.wakes();
+    await pass(EVERY);
+    expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'no-contact' });
+  });
+
+  it('a start with the clock still set on by weeks says to ask for access again, as before (alpha.31)', async () => {
+    await setWhileOpen(20 * DAY);
+    service?.dispose();
+    const s = startAgain(DAYS);
+    await clock.move(0);
+    expect(s.view()).toMatchObject({ phase: 'locked', reason: 'no-contact' });
   });
 
   it('started again within the 15 days with no internet: it opens at once, for what is left of them', async () => {

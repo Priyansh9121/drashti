@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCESS_STOP_AFTER_MS } from '../../shared/access-protocol';
+import { ACCESS_STOP_AFTER_MS } from '../../shared/access/access-protocol';
 import { MainAccess, NODE_HEARD_MAIN_WITHIN_MS } from './main-access';
 
 /** The node's own 2 minutes, about the local network to its Main (never Main's hour without the internet). */

@@ -1,25 +1,25 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { formatClock, type ClockStyle } from '../../../../shared/format';
-import { cutText } from '../../../../shared/text';
-import { ClockStyleContext } from '../../render/clock-style';
-import { textLang } from '../../render/lang';
-import { Button } from '../../ui/Button';
-import { cx } from '../../ui/cx';
-import { ArrowDown, MessageCircle, MessagesSquare, Send, Trash2, X } from '../../ui/icons';
+import { formatClock, type ClockStyle } from '../../../../shared/words/format';
+import { cutText } from '../../../../shared/words/text';
+import { ClockStyleContext } from '../../render/timer/clock-style';
+import { textLang } from '../../render/letters/lang';
+import { Button } from '../../ui/buttons/Button';
+import { cx } from '../../ui/drawing/cx';
+import { ArrowDown, MessageCircle, MessagesSquare, Send, Trash2, X } from '../../ui/drawing/icons';
 import {
   CHAT_NAME_MAX,
   CHAT_OPERATOR_ID,
   CHAT_TEXT_MAX,
   type ChatMessage,
   type ChatPhoneView,
-} from '../../../../shared/chat';
-import { BYE_TEXT } from '../../../../shared/network';
-import { Notice } from '../../ui/Notice';
-import { useScrolls } from '../../ui/scrolls';
-import { Loading } from '../../ui/States';
+} from '../../../../shared/phones/chat';
+import { BYE_TEXT } from '../../../../shared/phones/network';
+import { Notice } from '../../ui/dialogs/Notice';
+import { useScrolls } from '../../ui/lists/scrolls';
+import { Loading } from '../../ui/panels/States';
 import { PhoneEmpty } from '../PhoneStates';
 import { useFeed } from '../feed';
-import { Badge } from '../../ui/Badge';
+import { Badge } from '../../ui/drawing/Badge';
 import { chatInView, deleteChat, dismissBanner, sendChat, setChatName, useChat } from './chat-store';
 
 /*
@@ -172,6 +172,7 @@ function Bubble({
         )}
         <p
           data-testid="chat-text"
+          dir="auto"
           lang={textLang(message.text)}
           className="text-lg break-words whitespace-pre-wrap text-fg"
         >
@@ -287,7 +288,7 @@ export function ChatNameForm({
           variant="primary"
           size="lg"
           className="min-h-12"
-          disabled={busy}
+          busy={busy}
           data-testid="chat-name-save"
         >
           {onCancel ? 'Save name' : 'Join the chat'}
@@ -360,6 +361,7 @@ export function Composer() {
           rows={1}
           value={text}
           maxLength={CHAT_TEXT_MAX}
+          dir="auto"
           lang={textLang(text)}
           aria-describedby="chat-mic-hint"
           placeholder="Message"
@@ -375,7 +377,7 @@ export function Composer() {
           size="lg"
           className="min-h-12"
           icon={Send}
-          disabled={sending}
+          busy={sending}
           data-testid="chat-send"
         >
           Send
@@ -577,7 +579,7 @@ export function ChatBannerView({
           </span>
           {fromOperator(message) && <OperatorMark />}
         </span>
-        <span className="block truncate text-base text-muted" lang={textLang(message.text)}>
+        <span className="block truncate text-base text-muted" dir="auto" lang={textLang(message.text)}>
           {words}
         </span>
       </button>

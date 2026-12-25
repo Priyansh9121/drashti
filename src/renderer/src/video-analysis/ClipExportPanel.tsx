@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { ClipExportJob, ClipExportRequest } from '../../../shared/video-copies';
-import { JOINED_PARTS_ORIGINAL, clipPartsSummary, type ClipPart } from '../../../shared/clip-parts';
-import { Button } from '../ui/Button';
-import { Field, Select } from '../ui/Field';
-import { Checkbox } from '../ui/Toggle';
+import type { ClipExportJob, ClipExportRequest } from '../../../shared/video-and-sound/video-copies';
+import { JOINED_PARTS_ORIGINAL, clipPartsSummary, type ClipPart } from '../../../shared/playlists/clip-parts';
+import { Button } from '../ui/buttons/Button';
+import { Field, Select } from '../ui/panels/Field';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { Waiting } from '../ui/numbers/Waiting';
 
 /**
  * One range supplied by the editor in source time, or (alpha.24) two or more parts joined into one clip, in time
@@ -25,7 +26,7 @@ export function ClipExportPanel({
   revision: number;
   dirty?: boolean;
   ready?: boolean;
-  /** Two or more parts, checked and in time order (shared/clip-parts.ts): one clip of them all. */
+  /** Two or more parts, checked and in time order (shared/playlists/clip-parts.ts): one clip of them all. */
   parts?: readonly ClipPart[];
   /** Why the editor's times cannot be exported now, in its words (a time not typed, an overlap). */
   problem?: string | null;
@@ -59,9 +60,24 @@ export function ClipExportPanel({
   const joined = parts !== undefined && parts.length >= 2 ? parts : null;
   // Saved edits cover Start and End only: joined parts come from the original.
   const joinedEdited = joined !== null && frame === 'edited';
-  const needsSave = !joined && frame === 'edited' && (dirty || !ready);
+  /** Why Export clip… waits, in words under it; null: it can go. */
+  const waits =
+    problem ??
+    (joinedEdited
+      ? JOINED_PARTS_ORIGINAL
+      : endMs === null
+        ? 'Wait for the video’s length, or type an End in Trim.'
+        : endMs <= startMs
+          ? 'Choose an End after the Start in Trim.'
+          : joined || frame === 'original'
+            ? null
+            : dirty
+              ? 'Press Save first: the clip is made from your saved edits.'
+              : ready
+                ? null
+                : 'Wait until your saved edits are prepared.');
   const exportClip = async () => {
-    if (endMs === null || endMs <= startMs || needsSave || joinedEdited || problem !== null) return;
+    if (endMs === null || waits !== null) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -138,27 +154,26 @@ export function ClipExportPanel({
           {clipPartsSummary(joined)}
         </p>
       )}
-      {joinedEdited && <p className="text-xs text-muted">{JOINED_PARTS_ORIGINAL}</p>}
-      {problem && <p className="text-xs text-danger-fg">{problem}</p>}
-      {needsSave && (
-        <p className="text-xs text-muted">
-          Save the edits and wait for preparation before exporting the edited clip.
+      <div className="space-y-1">
+        <Button
+          type="button"
+          aria-describedby="clip-export-waits"
+          onClick={() => {
+            void exportClip();
+          }}
+          busy={busy}
+          disabled={waits !== null}
+        >
+          Export clip…
+        </Button>
+        <p
+          id="clip-export-waits"
+          role="status"
+          className={problem ? 'text-xs text-danger-fg' : 'text-xs text-muted'}
+        >
+          {waits}
         </p>
-      )}
-      {endMs === null && (
-        <p className="text-xs text-muted">
-          Wait for the video’s length or choose an end time before exporting.
-        </p>
-      )}
-      <Button
-        type="button"
-        onClick={() => {
-          void exportClip();
-        }}
-        disabled={busy || needsSave || joinedEdited || problem !== null || endMs === null || endMs <= startMs}
-      >
-        Export clip…
-      </Button>
+      </div>
       {message && (
         <p role="alert" className="text-sm text-danger-fg">
           {message}
@@ -173,6 +188,7 @@ export function ClipExportPanel({
             data-state={job.state}
           >
             <p role="status">
+              {job.state === 'preparing' && <Waiting kind="making" className="mr-1.5" />}
               {job.state === 'done'
                 ? `Saved “${job.name}”${job.added ? ' and added to Media' : ''}.`
                 : job.state === 'waiting'

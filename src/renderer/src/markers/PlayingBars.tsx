@@ -1,27 +1,35 @@
-export { AudioTimeOptions } from './AudioTimeOptions';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useEngine } from '../engine/engine-store';
-import { useMedia } from '../library/library-store';
-import { openMediaInfo } from '../library/media-info';
-import { pushRemoval } from '../library/undo';
+import { useMedia } from '../library/list/library-store';
+import { openMediaInfo } from '../library/list/media-info';
+import { pushRemoval } from '../library/undo/undo';
 import { dispatch, useNotice } from '../operator/actions';
-import { useMode } from '../operator/mode-store';
+import { useMode } from '../operator/top-bar/mode-store';
 import { usePractice } from '../practice/practice-store';
-import { engineNow } from '../render/clock';
-import { useNow } from '../render/useNow';
-import { Badge } from '../ui/Badge';
-import { IconButton } from '../ui/Button';
-import { Camera, Info, MoreHorizontal, Pause, Play, Repeat, StepBack, StepForward } from '../ui/icons';
-import { MenuButton, type MenuEntry } from '../ui/Menu';
-import { cx } from '../ui/cx';
-import { TimeBar } from '../ui/TimeBar';
+import { engineNow } from '../render/timer/clock';
+import { useNow } from '../render/timer/useNow';
+import { Badge } from '../ui/drawing/Badge';
+import { IconButton } from '../ui/buttons/Button';
+import {
+  Camera,
+  Info,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Repeat,
+  StepBack,
+  StepForward,
+} from '../ui/drawing/icons';
+import { MenuButton, type MenuEntry } from '../ui/dialogs/Menu';
+import { cx } from '../ui/drawing/cx';
+import { TimeBar } from '../ui/numbers/TimeBar';
 import { VideoCaptionButton } from '../video-captions/VideoCaptionControl';
 import type { PlayingRef } from '../../../shared/engine/playing';
 import type { EngineState } from '../../../shared/engine/state';
-import { playbackAtMs, playbackLeftMs } from '../../../shared/media';
-import { inLastSeconds } from '../../../shared/wallpapers';
+import { playbackAtMs, playbackLeftMs } from '../../../shared/video-and-sound/media';
+import { inLastSeconds } from '../../../shared/wallpapers/wallpapers';
 import { showFocusedRow } from './bar-room';
-import { barNow, moveCommand, pauseCommand, playCommand, type PlayingRow, playingRows } from './playing-rows';
+import { barNow, pauseCommand, playCommand, type PlayingRow, playingRows } from './playing-rows';
 import { Scrub } from './scrub';
 import { useFrameMs } from './frame-length';
 
@@ -102,7 +110,7 @@ export function PlayingBars({
           className="h-17 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"
           data-testid="time-bar-room"
           // Its kept room's own height (h-17), for the arranged LIVE's split, which gives it less at a squeeze, where it
-          // scrolls in that (operator/use-live-tool-split.ts; the lead's B, 16 Dec).
+          // scrolls in that (operator/live/use-live-tool-split.ts; the lead's B, 16 Dec).
           data-live-lower={BAR_ROOM_PX}
           // Tab to any control of a row brings the whole row in, not only that control (Y02, bar-room.ts).
           onFocus={(event) => {
@@ -151,9 +159,7 @@ async function snapshot(ref: PlayingRef): Promise<void> {
   }
   pushRemoval({
     text: `Snapshot “${made.name}” in Media`,
-    restore: async () => {
-      await window.drashti.media.remove([made.mediaId]);
-    },
+    restore: () => window.drashti.media.remove([made.mediaId]),
   });
 }
 
@@ -424,31 +430,5 @@ function Row({
       />
       {!fixed && moreMenu}
     </div>
-  );
-}
-
-/**
- * The audio playlist's track's bar in Music (Session 54), under what plays, in Pro Mode: a click or a drag moves it
- * (at its end, on to the next track, as Forward 15 s does); Play and Pause are the row's own, beside it.
- */
-export function TrackBar() {
-  const state = useEngine((s) => s.state);
-  // The track as its row under LIVE has it, keyed alike: the next track is a bar drawn anew (Session 54's review).
-  const track = useMemo(() => playingRows(state).find((r) => r.playing.track) ?? null, [state]);
-  const now = useNow(250);
-  if (!track) return null;
-  const bar = barNow(track.playing, now);
-  return (
-    <TimeBar
-      key={track.key}
-      label="Time of the track playing"
-      testId="music-time-bar"
-      atMs={bar.atMs}
-      durationMs={bar.durationMs}
-      startMs={bar.startMs}
-      endMs={bar.endMs}
-      markers={track.playing.marks}
-      onMove={(ms) => void dispatch(moveCommand(track.playing.ref, ms))}
-    />
   );
 }

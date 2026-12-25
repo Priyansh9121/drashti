@@ -2,10 +2,10 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { deckSlideAt } from '../../../shared/deck-show';
-import { readPptxDeck } from '../pictures';
+import { deckSlideAt } from '../../../shared/decks/deck-show';
+import { readPptxDeck } from '../pictures/pictures';
 import { makeTestDeck, placeholderDeckMedia } from '../testing/make-deck';
-import { nativePresentation, prepareNativePptx } from './native-deck-import';
+import { nativePresentation, prepareNativePptx } from './powerpoint/native-deck-import';
 
 it('shows each paragraph of a paragraph build from its own click, never before, until its exit', async () => {
   const root = await mkdtemp(join(tmpdir(), 'drashti-paragraph-build-'));
@@ -78,6 +78,6 @@ it('shows each paragraph of a paragraph build from its own click, never before, 
     expect(drawn(3)).toEqual(['Placeholder first point: hidden', 'Placeholder second point: shown']);
     expect(drawn(4)).toBe('');
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

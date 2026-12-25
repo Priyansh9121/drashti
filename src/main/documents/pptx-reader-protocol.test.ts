@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { EDITABLE_SOURCE_LIMITS } from '../../shared/editable-source';
+import { EDITABLE_SOURCE_LIMITS } from '../../shared/decks/editable-source';
 import { pptxFramesWithinLimit, pptxPageSchema } from './pptx-reader-protocol';
 
 const page = {

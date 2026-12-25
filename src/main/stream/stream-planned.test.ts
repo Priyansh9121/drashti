@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StreamProfile, StreamStatus } from '../../shared/stream';
+import type { StreamProfile, StreamStatus } from '../../shared/stream/stream';
 import { type SecureStorage, StreamKeyStore } from './key-store';
 import { StreamService, type StreamServiceDeps } from './stream-service';
 import type { FromStreamWorker, WorkerLive, WorkerStatus } from './worker/protocol';
@@ -34,7 +34,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-stream-planned-'));
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const profile: StreamProfile = {

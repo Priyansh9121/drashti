@@ -1,8 +1,8 @@
 /**
  * The twenty bundled colour catalogues, one per approved arrangement (alpha.29). These are app data shipped inside
- * Drashti, never read from the user's folders: createMountedAppearanceService's strict provider refuses to start
- * unless all twenty are present with at least 100 combinations each. Main itself starts from the same files' texts,
- * checked by the build (bundled-catalogue-texts.ts, sc-pstart); these are them as data.
+ * Drashti, never read from the user's folders: the strict provider (combination-provider.ts) refuses them unless
+ * all twenty are present with at least 100 combinations each. Main no longer reads them (alpha.31): only the
+ * tests do, which hold what Main has instead (earlier-colours.ts) to them.
  */
 import consoleCatalogue from '../../shared/appearance/catalogues/console.json';
 import nightCatalogue from '../../shared/appearance/catalogues/night.json';
@@ -24,7 +24,7 @@ import crossDeskCatalogue from '../../shared/appearance/catalogues/cross-desk.js
 import innerSpineCatalogue from '../../shared/appearance/catalogues/inner-spine.json';
 import broadcastBridgeCatalogue from '../../shared/appearance/catalogues/broadcast-bridge.json';
 import pairedBaysCatalogue from '../../shared/appearance/catalogues/paired-bays.json';
-import type { DraftArrangement } from '../../shared/appearance/combination-manifest';
+import type { DraftArrangement } from '../../shared/appearance/combinations/combination-manifest';
 
 export const BUNDLED_CATALOGUES: Readonly<Record<DraftArrangement, unknown>> = Object.freeze({
   console: consoleCatalogue,

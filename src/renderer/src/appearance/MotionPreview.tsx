@@ -1,4 +1,4 @@
-import type { InterfaceMotion } from '../../../shared/appearance/appearances';
+import type { InterfaceMotion } from '../../../shared/appearance/colours/appearances';
 
 /** Decoration only: a fixed miniature, sampled once on hover or keyboard focus, never a show/output renderer. */
 export function MotionPreview({ motion }: { motion: InterfaceMotion }) {

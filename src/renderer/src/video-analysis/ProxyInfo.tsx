@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { VideoProxyResult } from '../../../shared/video-copies';
-import { Button } from '../ui/Button';
+import type { VideoProxyResult } from '../../../shared/video-and-sound/video-copies';
+import { Button } from '../ui/buttons/Button';
 import { proxyButtons } from './proxy-buttons';
 
 export function ProxyInfo({ mediaId, controls = true }: { mediaId: string; controls?: boolean }) {

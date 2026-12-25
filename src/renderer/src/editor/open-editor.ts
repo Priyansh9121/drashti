@@ -1,6 +1,5 @@
-import { pushRemoval } from '../library/undo';
-import { revisionBack } from '../library/undo-revision';
-import { loadLibrary, selectPresentation, useLibrary } from '../library/library-store';
+import { inParts, pushRemoval } from '../library/undo/undo';
+import { loadLibrary, selectPresentation, useLibrary } from '../library/list/library-store';
 import { useNotice } from '../operator/actions';
 
 /*
@@ -27,9 +26,10 @@ export function connectSlideEditorSaves(): () => void {
       text: `Edited the slides of “${name}”`,
       again: true,
       restore: async () => {
-        if (!revisionBack(await window.drashti.library.restoreRevision(revisionId))) return false;
-        if (useLibrary.getState().selectedId === presentationId) await selectPresentation(presentationId);
-        return true;
+        const back = await window.drashti.library.restoreRevision(revisionId);
+        if (back.ok && useLibrary.getState().selectedId === presentationId)
+          await selectPresentation(presentationId);
+        return back;
       },
     });
     if (useLibrary.getState().selectedId === presentationId) void selectPresentation(presentationId);
@@ -47,12 +47,17 @@ export function connectSlideEditorSaves(): () => void {
  */
 function connectMadeSlides(): () => void {
   return window.drashti.slideEditor.onSlideMade(({ presentationId, name, itemId }) => {
+    const { library, playlists } = window.drashti;
+    const takeOut = inParts([
+      ...(itemId === null ? [] : [() => playlists.removeItems([itemId])]),
+      () => library.removePresentations([presentationId]),
+    ]);
     pushRemoval({
       text: `Made the slide “${name}”`,
       restore: async () => {
-        if (itemId !== null) await window.drashti.playlists.removeItems([itemId]);
-        await window.drashti.library.removePresentations([presentationId]);
+        const back = await takeOut();
         await loadLibrary();
+        return back;
       },
     });
     void loadLibrary();

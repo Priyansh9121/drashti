@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { readPptxDeck } from '../pictures';
+import { readPptxDeck } from '../pictures/pictures';
 import { makeTestDeck, placeholderDeckMedia, TRIAL_SLIDES } from '../testing/make-deck';
-import type { BakedDeck } from './bake';
+import type { BakedDeck } from './keynote/bake';
 import type { CutFiles, CutPlan } from './cut';
 import { bakedPresentation } from './deck-import';
 import { plannedLength, powerPointPlan } from './plan';
@@ -18,7 +18,7 @@ import { plannedLength, powerPointPlan } from './plan';
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-off-slides-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('a deck decided slide by slide', () => {

@@ -13,8 +13,8 @@ beforeEach(() => {
 });
 
 async function undoList() {
-  const undo = await import('./undo');
-  const { useMode } = await import('../operator/mode-store');
+  const undo = await import('./undo/undo');
+  const { useMode } = await import('../operator/top-bar/mode-store');
   useMode.setState({ mode: 'pro' });
   const texts = () => undo.useUndo.getState().stack.map((s) => s.text);
   const said = () => undo.useUndo.getState().said;
@@ -28,7 +28,7 @@ async function undoList() {
         tries += 1;
         return tries <= (o.refusals ?? 0)
           ? Promise.reject(Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' }))
-          : Promise.resolve();
+          : Promise.resolve({ ok: true });
       },
     });
     return { tries: () => tries };
@@ -60,7 +60,7 @@ describe('Undo of a kept change that the library refuses (pairsafe27 PS7)', () =
       text: 'Edited the words of “Placeholder B”',
       again: true,
       restore: () =>
-        new Promise<void>((_resolve, reject) => {
+        new Promise<never>((_resolve, reject) => {
           refuse = reject;
         }),
     });
@@ -95,7 +95,7 @@ describe('Undo of a kept change that the library refuses (pairsafe27 PS7)', () =
 });
 
 describe('the steps that Undo a kept change (pairsafe27 PS7)', () => {
-  it('every one is marked to be tried again: words, slides, a timer slide', () => {
+  it('every one is marked to be tried again: words, slides, a timer slide, how slides come in', () => {
     // The renderer's own code, tests left out, as text.
     const files = import.meta.glob<string>(
       ['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx'],
@@ -105,7 +105,7 @@ describe('the steps that Undo a kept change (pairsafe27 PS7)', () => {
         eager: true,
       },
     );
-    expect(Object.keys(files)).toContain('./undo.ts');
+    expect(Object.keys(files)).toContain('./undo/undo.ts');
     const marked: string[] = [];
     for (const [file, text] of Object.entries(files)) {
       for (
@@ -123,8 +123,8 @@ describe('the steps that Undo a kept change (pairsafe27 PS7)', () => {
     }
     expect(marked.map((f) => f.split(/[/\\]/u).at(-1)).sort()).toEqual([
       'NewTimerSlide.tsx',
+      'SlideChangesInLibrary.tsx',
       'open-editor.ts',
-      'words-store.ts',
     ]);
   });
 });

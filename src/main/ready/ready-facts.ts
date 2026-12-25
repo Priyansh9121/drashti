@@ -1,5 +1,5 @@
-import type { PlaylistItemInfo } from '../../shared/playlists';
-import { type ReadyFacts, type ReadyReport, readyLines } from '../../shared/ready';
+import type { PlaylistItemInfo } from '../../shared/playlists/playlists';
+import { type ReadyFacts, type ReadyReport, readyLines } from '../../shared/help/ready';
 import { type FocusDeps, readFocus } from './focus';
 
 /*

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { NodesResult, NodesStatus, ScreenThumb } from '../../../shared/nodes';
+import type { NodesResult, NodesStatus, ScreenThumb } from '../../../shared/nodes/nodes';
 
 /*
  * Output nodes, as the operator window sees them (Session 13): their state

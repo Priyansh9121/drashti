@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { MidiAction, MidiInput, MidiSettings } from '../../../shared/midi';
-import { inputOf, NO_MIDI, sameInput } from '../../../shared/midi';
+import type { MidiAction, MidiInput, MidiSettings } from '../../../shared/controls/midi';
+import { inputOf, NO_MIDI, sameInput } from '../../../shared/controls/midi';
 
 /*
  * MIDI in the operator window (Web MIDI; only this page is allowed it, and

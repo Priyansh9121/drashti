@@ -1,6 +1,6 @@
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import type { Corners, Point, ScreenBlend, ScreenGeometry } from '../../../shared/screen-geometry';
+import type { Corners, Point, ScreenBlend, ScreenGeometry } from '../../../shared/screens/screen-geometry';
 import {
   applyMatrix,
   cornersProblem,
@@ -12,19 +12,21 @@ import {
   nothingSet,
   pinnedCorners,
   warpMatrix,
-} from '../../../shared/screen-geometry';
-import type { NodeDisplays, ScalingMode, ScreenConfig } from '../../../shared/screens';
-import { SCALING_MODES, SCALING_WORDS } from '../../../shared/screens';
-import { connectDrawingMode, useDrawingMode } from '../operator/drawing-mode';
-import { isTyping, shortcutKey } from '../operator/useKeymap';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Select, TextInput } from '../ui/Field';
-import { Redo2, RotateCcw, Undo2 } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { Checkbox } from '../ui/Toggle';
+} from '../../../shared/screens/screen-geometry';
+import type { NodeDisplays, ScalingMode, ScreenConfig } from '../../../shared/screens/screens';
+import { SCALING_MODES, SCALING_WORDS } from '../../../shared/screens/screens';
+import { connectDrawingMode, useDrawingMode } from '../operator/layout/drawing-mode';
+import { isTyping, shortcutKey } from '../operator/keys/useKeymap';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { ownUndo } from '../ui/panels/edit-undo';
+import { Select, TextInput } from '../ui/panels/Field';
+import { Redo2, RotateCcw, Undo2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { screensAction, useScreens } from './screens-store';
 import './adjust-picture-forced-colors.css';
+import { stillHeld } from '../ui/lists/still-held';
 
 /*
  * Adjust the picture… (x27, the owner's Q-x27-3 A): one screen's output scaling and corner-pin, and its ramps when it
@@ -178,7 +180,7 @@ function NumberBox({
 }
 
 /** The picture of the display: the display's edge, the picture as it is warped (its grid), and the four corners. */
-function Preview({
+export function Preview({
   g,
   pixels,
   onCorners,
@@ -194,6 +196,9 @@ function Preview({
   const pad = { x: box.width * MARGIN, y: box.height * MARGIN };
   const svg = useRef<SVGSVGElement>(null);
   const dragging = useRef<number | null>(null);
+  const letGo = () => {
+    dragging.current = null;
+  };
   const m = warpMatrix(g, box);
   const warp = (p: Point) => (m ? applyMatrix(m, p) : p);
   const handles = pinnedCorners(g, box);
@@ -261,6 +266,9 @@ function Preview({
       viewBox={`${String(-pad.x)} ${String(-pad.y)} ${String(box.width + 2 * pad.x)} ${String(box.height + 2 * pad.y)}`}
       onPointerMove={(e) => {
         if (dragging.current === null) return;
+        // Let go where this never heard it (a system box took the mouse): the corner stays, and the hall's picture with
+        // it, however the mouse goes on over this.
+        if (!stillHeld(e, letGo)) return;
         moveCorner(dragging.current, local(e), false);
       }}
       onPointerUp={(e) => {
@@ -268,6 +276,8 @@ function Preview({
         dragging.current = null;
         e.currentTarget.releasePointerCapture(e.pointerId);
       }}
+      onPointerCancel={letGo}
+      onLostPointerCapture={letGo}
     >
       <title>The display, with the picture’s corners</title>
       <rect
@@ -393,8 +403,8 @@ export function AdjustPicture({
     setG(next);
     send(next);
   };
-  // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z while this is open (typing in a field undoes the typing): taken here, so the Edit
-  // menu's own Undo never acts on something else meanwhile.
+  // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z while this is open (typing in a field undoes the typing): taken here, and
+  // from the Edit menu too (ui/panels/edit-undo.ts), so it never acts on something else meanwhile.
   const steps = useRef({ undo, redo });
   useEffect(() => {
     steps.current = { undo, redo };
@@ -408,8 +418,10 @@ export function AdjustPicture({
       else steps.current.undo();
     };
     window.addEventListener('keydown', onKey);
+    const off = ownUndo({ undo: () => steps.current.undo(), redo: () => steps.current.redo() });
     return () => {
       window.removeEventListener('keydown', onKey);
+      off();
     };
   }, []);
   const px = (share: number, of: 'width' | 'height') => share * pixels[of];
@@ -507,8 +519,7 @@ export function AdjustPicture({
               }}
             />
             <p className="text-xs text-muted">
-              The grid goes over the show, which goes on under it: line the grid up with the wall, then close
-              this.
+              Line the grid up with the wall, then close this. The show goes on under it.
             </p>
             <label className="flex items-center gap-1.5 text-xs text-muted">
               Scaling

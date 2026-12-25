@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
-import type { PicturesResult } from '../../shared/pictures';
+import type { PicturesResult } from '../../shared/slides/pictures';
 import {
   nowWithin,
   SABHA_FLOW_LIMITS,
@@ -18,8 +18,8 @@ import {
   type SabhaFlowItem,
   type SabhaFlowNowResult,
   type SabhaFlowSnapshot,
-} from '../../shared/sabha-flow';
-import { cutText } from '../../shared/text';
+} from '../../shared/sabha-flow/sabha-flow';
+import { cutText } from '../../shared/words/text';
 
 /*
  * Sabha flow (alpha.23): Main's store. One current flow: the PDF the operator chose, as Drashti's own copy in the
@@ -108,7 +108,8 @@ const EDIT_MOVED = 'The Sabha flow’s list has changed since: nothing was chang
 const EDIT_NOT_LIST = 'This Sabha flow has no read list to change: its page is shown instead.';
 const EDIT_BAD = 'That item can’t be kept: give it a number, and keep each part shorter.';
 const EDIT_FULL = `The Sabha flow holds at most ${String(SABHA_FLOW_LIMITS.maxItems)} items.`;
-const EDIT_NOT_KEPT = 'Drashti couldn’t keep that change to the Sabha flow: check there is room on the disk.';
+const EDIT_NOT_KEPT =
+  'Drashti couldn’t keep that change to the Sabha flow: check there is room on the drive.';
 const CANCELLED = 'Cancelled.';
 
 /**
@@ -216,7 +217,7 @@ export class SabhaFlowStore {
       await drop();
       return {
         ok: false,
-        message: 'Drashti could not keep a copy of the PDF: check there is room on the disk.',
+        message: 'Drashti could not keep a copy of the PDF: check there is room on the drive.',
       };
     }
     if (stopped()) {
@@ -273,7 +274,7 @@ export class SabhaFlowStore {
         await drop();
         return {
           ok: false,
-          message: 'Drashti could not keep the Sabha flow: check there is room on the disk.',
+          message: 'Drashti could not keep the Sabha flow: check there is room on the drive.',
         };
       }
       this.current = next;
@@ -354,7 +355,7 @@ export class SabhaFlowStore {
         await this.write(next);
       } catch {
         // Nothing changed: the list and Now stay as the record has them.
-        return { ok: false, message: EDIT_NOT_KEPT };
+        return { ok: false, message: EDIT_NOT_KEPT, again: true };
       }
       this.current = next;
       this.deps.log(

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { FromNetworkWorker, ToNetworkWorker } from './worker/protocol';
 import { runNetworkWorker } from './worker/run';
-import { forkUtility } from '../utility-fork';
+import { forkUtility } from '../app/utility-fork';
 
 /** The built worker sits next to the main bundle (see electron.vite.config.ts). */
 export const networkWorkerPath = (): string => join(__dirname, 'network-worker.js');

@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EngineState } from '../../shared/engine/state';
 import { initialEngineState } from '../../shared/engine/state';
-import { RECOVERY_MAX_AGE_MS } from '../../shared/recovery';
-import { textSlide } from '../engine/testing';
-import { StopList, stopAtSessionEnd } from '../lifecycle';
+import { RECOVERY_MAX_AGE_MS } from '../../shared/library/recovery';
+import { textSlide } from '../engine/show/testing';
+import { StopList, stopAtSessionEnd } from '../app/lifecycle';
 import type { RecoveryFiles } from './live-state';
 import { LiveStateWriter, startupRecovery } from './live-state';
 
@@ -58,7 +58,7 @@ beforeEach(() => {
   clock = new Date(2026, 11, 17, 12, 0).getTime();
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('Windows ends the session with Drashti open (bh-review S3)', () => {
@@ -261,7 +261,7 @@ describe('Windows only asks Drashti to close (close-app, K21 final review)', () 
     const at = body.indexOf('stopAtSessionEnd(');
     const call = at < 0 ? '' : body.slice(at, body.indexOf('\n    );', at));
     const wired =
-      /^import \{[^}]*\bflushLog\b[^}]*\} from '\.\/log';$/mu.test(main) &&
+      /^import \{[^}]*\bflushLog\b[^}]*\} from '\.\/logs\/log';$/mu.test(main) &&
       /markClean: \(\) => \{\s*liveWriter\.markClean\(\);\s*\},\s*flushLog,\s*\},\s*stops,/u.test(call);
     expect(wired, evidence('flush-not-wired', { mentioned: at >= 0 })).toBe(true);
   });

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
 import type { EngineState } from '../../../../shared/engine/state';
-import type { OnSlide } from '../../../../shared/picture-on-slide';
+import type { OnSlide } from '../../../../shared/slides/picture-on-slide';
 import { useEngine } from '../../engine/engine-store';
 import type { Framing, ZoomFrame } from './live-zoom';
 import type { Size } from './zoom-math';
@@ -42,8 +42,6 @@ export interface ViewerPage {
   size: Size;
   /** What it draws, at its size, inside the zoom. */
   draw: () => ReactNode;
-  /** Under it, outside the zoom: a video's time bar. */
-  below?: () => ReactNode;
   /** Names what the screens show, where the page follows them: the zoom starts again when it changes. */
   showing?: (state: EngineState | null) => string;
   /** Whether the screens show this page now (LIVE at the top), with a picture to zoom or not. */

@@ -1,6 +1,6 @@
 import { dispatch } from '../operator/actions';
-import { Button, IconButton } from '../ui/Button';
-import { type Icon, RotateCcw, RotateCw } from '../ui/icons';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { type Icon, RotateCcw, RotateCw } from '../ui/drawing/icons';
 import type { SkipsShown } from './skips';
 
 /*
@@ -10,8 +10,7 @@ import type { SkipsShown } from './skips';
  * row with its Play and Pause (Session 51). Each is a jump, as to a marker, in step on every screen, the nodes
  * and the stream (the engine's skip, which keeps to the file's start and end points). Dimmed until Drashti
  * knows how long the file is, a moment after it starts. Simple Mode has the track's, in its Audio (Session 56), and
- * none under its live picture; the keys have none (not asked); the phone remote has them under its live picture
- * since Session 54 (D5: web/remote/Playing.tsx).
+ * none under its live picture; the keys have none (not asked), nor has the phone remote (since alpha.23).
  */
 
 const SKIPS: { jump: 'back' | 'forward'; label: string; icon: Icon }[] = [

@@ -1,15 +1,22 @@
+import '../../ui/buttons/hit-areas';
+import { ConsoleChoicePill } from '../../ui/buttons/ConsoleChoicePill';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-thirds';
+import { isLowerThirdStyle30 } from '../../../../shared/lower-thirds/templates/lower-third-identity';
+import { resolveLowerThirdTier } from '../../../../shared/lower-thirds/lifecycle/lower-third-tier';
+import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-thirds/lower-third-words';
 import { connectEngine, useEngine } from '../../engine/engine-store';
-import { Button } from '../../ui/Button';
-import { choiceCard } from '../../ui/choice';
-import { cx } from '../../ui/cx';
-import { Captions, Play, Plus, Trash2 } from '../../ui/icons';
-import { KeepChangesDialog, settingsChanged } from '../../ui/KeepChanges';
-import { Notice } from '../../ui/Notice';
-import { radioKeys, radioTabIndex } from '../../ui/radio';
-import { Truncate } from '../../ui/Truncate';
+import { Button } from '../../ui/buttons/Button';
+import { answerUndo } from '../../ui/panels/edit-undo';
+import { choiceCard } from '../../ui/buttons/choice';
+import { chunk31 } from '../../ui/chunk';
+import { cx } from '../../ui/drawing/cx';
+import { Captions, Play, Plus, Trash2 } from '../../ui/drawing/icons';
+import { Notice } from '../../ui/dialogs/Notice';
+import { radioKeys, radioTabIndex } from '../../ui/buttons/radio';
+import { LineFigure } from '../../ui/drawing/LineFigure';
+import { CentredPlace, EmptyState } from '../../ui/panels/States';
+import { Truncate } from '../../ui/lists/Truncate';
 import {
   BACKDROP_NAMES,
   BACKDROPS,
@@ -20,26 +27,24 @@ import {
   watchesLive,
 } from './backdrop';
 import { StudioPreview } from './StudioPreview';
-import { AnimationTab, BackgroundTab, StyleTab, TimingTab, WordsTab } from './StudioTabs';
 import { TemplatePicker } from './LazyTemplatePicker';
 import {
   askedToClose,
-  askWords,
   choose,
   connectStudio,
+  couldNotAsk,
   isDirty,
-  keepEditing,
   makeNew,
   playAgain,
   remove,
   save,
-  saveThenGo,
   showOrHide,
   type StudioTab,
-  throwAway,
+  tabNotOpened,
   undoDelete,
   useStudio,
 } from './studio-store';
+import { WordsTab } from './WordsTab';
 
 /*
  * The Lower Thirds studio (Session 55, Part 16): a window of its own. On the left, the library's lower thirds (one
@@ -56,6 +61,10 @@ const TABS: readonly { id: StudioTab; name: string }[] = [
   { id: 'background', name: 'Background' },
   { id: 'timing', name: 'Timing' },
 ];
+
+const changesQuestion = chunk31(() => import('./StudioQuestion'));
+/** The tabs after Words, which the window opens on, with the lists and the search they have. */
+const laterTabs = chunk31(() => import('./StudioTabs'));
 
 /**
  * Closing the window with changes not saved: the main process keeps it open and says so (it knows from here whether
@@ -76,6 +85,16 @@ function useCloseGuard(): void {
   );
 }
 
+/** New, at the top and in the list while it is empty: a blank one, and the keyboard in its first line to type it. */
+function startNew(): void {
+  makeNew(null, () => {
+    // Once the Words tab is drawn, and the question about changes, when it was asked, has given the keyboard back.
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-testid="lower-third-line"]')?.focus();
+    });
+  });
+}
+
 function StudioList({ upId }: { upId: string | null }) {
   const list = useStudio((s) => s.list);
   const id = useStudio((s) => s.id);
@@ -83,14 +102,38 @@ function StudioList({ upId }: { upId: string | null }) {
   return (
     // Wider from xl (alpha.27, ui-editor12): a name such as "Placeholder Speaker Name" was cut at every size, at
     // 1920 × 1080 too, with the room there; below xl the preview keeps its width, a long name its … and tooltip.
-    <aside aria-label="Lower thirds" className="flex w-52 shrink-0 flex-col border-r border-line xl:w-64">
-      <ul data-testid="studio-list" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
-        {list === null ? null : list.length === 0 ? (
-          <li className="px-2 py-1.5 text-xs text-muted">
-            None yet: New makes one, or start from one of the Templates.
-          </li>
-        ) : (
-          list.map((lt) => {
+    <aside
+      aria-label="Lower thirds"
+      data-window-side=""
+      className="flex w-52 shrink-0 flex-col border-r border-line xl:w-64"
+    >
+      {list?.length === 0 ? (
+        <CentredPlace data-testid="studio-list">
+          <EmptyState
+            figure={<LineFigure name="microphone" />}
+            title="No lower thirds yet"
+            compact
+            first
+            data-testid="studio-empty"
+            // New's own action, named apart from it, so the window never has two buttons of one name. The one lit key
+            // while nothing is typed; then Save is the next thing to do, and this one gives it the light.
+            action={
+              <Button
+                variant={dirty ? 'secondary' : 'primary'}
+                icon={Plus}
+                data-testid="studio-empty-new"
+                onClick={startNew}
+              >
+                New lower third
+              </Button>
+            }
+          >
+            Make your first one, or start from Templates.
+          </EmptyState>
+        </CentredPlace>
+      ) : (
+        <ul data-testid="studio-list" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
+          {list?.map((lt) => {
             const open = lt.id === id;
             const rest = [WHERE_NAMES[lt.where], lt.seconds === undefined ? null : `${String(lt.seconds)} s`]
               .filter((x) => x !== null)
@@ -131,12 +174,15 @@ function StudioList({ upId }: { upId: string | null }) {
                 </button>
               </li>
             );
-          })
-        )}
-      </ul>
+          })}
+        </ul>
+      )}
     </aside>
   );
 }
+
+/** Why Save and Show cannot be pressed while no line has words. */
+const SAVE_WAITS = 'Type a first line to save it.';
 
 /** No picture looks yet (the engine's state not read). */
 const NO_LOOKS = {};
@@ -160,17 +206,18 @@ function useBackdrop(): [Backdrop, (b: Backdrop) => void] {
 }
 
 function TabPanel({ tab }: { tab: StudioTab }): ReactNode {
+  const later = laterTabs.useCode(tab !== 'words', tabNotOpened);
+  if (tab === 'words') return <WordsTab />;
+  if (!later) return null;
   switch (tab) {
-    case 'words':
-      return <WordsTab />;
     case 'style':
-      return <StyleTab />;
+      return <later.StyleTab />;
     case 'animation':
-      return <AnimationTab />;
+      return <later.AnimationTab />;
     case 'background':
-      return <BackgroundTab />;
+      return <later.BackgroundTab />;
     case 'timing':
-      return <TimingTab />;
+      return <later.TimingTab />;
   }
 }
 
@@ -178,6 +225,7 @@ export function StudioApp() {
   useEffect(() => {
     connectStudio();
     connectEngine();
+    return answerUndo({ undo: () => void undoDelete() });
   }, []);
   useCloseGuard();
   const draft = useStudio((s) => s.draft);
@@ -187,7 +235,8 @@ export function StudioApp() {
   const play = useStudio((s) => s.play);
   const saving = useStudio((s) => s.saving);
   const problem = useStudio((s) => s.problem);
-  const asking = useStudio((s) => s.asking);
+  const asking = useStudio((s) => s.asking !== null);
+  const question = changesQuestion.useCode(asking, couldNotAsk);
   const deleted = useStudio((s) => s.deleted);
   const upId = useEngine((s) => s.state?.layers.lowerThird?.id ?? null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -200,26 +249,23 @@ export function StudioApp() {
   const behindWords = behind.kind === 'wallpaper' ? undefined : behind.words;
   const dirty = isDirty({ draft, saved });
   const hasWords = shownLines(draft.lines).length > 0;
+  // Every screen moves calmly: Pro and Max play in full only here, except alpha.30's own (authored-lower-third.tsx).
+  const { tier, drawing } = resolveLowerThirdTier(draft);
+  const fadesOnScreens =
+    tier !== 'standard' && drawing === 'tiered' && !isLowerThirdStyle30(draft.look.style);
+  const saveWaits = hasWords ? {} : { title: SAVE_WAITS, 'aria-describedby': 'studio-save-waits' };
   const up = id !== null && id === upId;
   const tabIds = TABS.map((t) => t.id);
   return (
     <div data-testid="lt-studio" className="flex h-full min-h-0 min-w-0 flex-col bg-ink text-fg">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4">
+      <header data-window-bar="" className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4">
         <Captions size={18} aria-hidden="true" className="text-muted" />
         <h1 className="text-sm font-semibold">Lower Thirds</h1>
         <span className="truncate text-xs text-muted">
           {id === null ? 'A new lower third' : lowerThirdName(draft.lines)}
         </span>
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={Plus}
-            data-testid="studio-new"
-            onClick={() => {
-              makeNew();
-            }}
-          >
+          <Button variant="ghost" size="sm" icon={Plus} data-testid="studio-new" onClick={startNew}>
             New
           </Button>
           <TemplatePicker open={templatesOpen} onOpenChange={setTemplatesOpen} />
@@ -228,12 +274,13 @@ export function StudioApp() {
       <div className="flex min-h-0 flex-1">
         <StudioList upId={upId} />
         <main className="flex min-w-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 gap-4 p-4">
+          {/* In the smallest window the 16 px the settings took come from the space around, never from the preview. */}
+          <div className="flex min-h-0 flex-1 gap-4 p-4 max-[1100px]:gap-3 max-[1100px]:px-2.5">
             {/* The preview the screens' shape at any size of the window (alpha.27, ui-editor12: in a wide, short window
                 its height ran out first and it was squeezed, 2.15:1 at 1920 × 800, the lower third drawn too high).
                 The section is the size it is given; the preview with its row and words under it is as wide as the
                 section, or as wide as 16:9 allows in its height less theirs, in the middle (4.75rem: two 0.5rem
-                gaps, the 1.75rem row, two 1rem lines of words; it is three lines only where the width rules). */}
+                gaps, the 1.75rem row, two 1rem lines of words; it is one line where there is the width for it). */}
             <section aria-label="Preview" className="min-w-0 flex-1 [container-type:size]">
               <div className="mx-auto flex w-[min(100%,calc((100cqh-4.75rem)*16/9))] flex-col gap-2">
                 <StudioPreview
@@ -244,7 +291,7 @@ export function StudioApp() {
                   paused={templatesOpen}
                 />
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="secondary" size="sm" icon={Play} onClick={playAgain}>
+                  <Button variant="ghost" size="sm" icon={Play} onClick={playAgain}>
                     Play again
                   </Button>
                   {behindWords !== undefined && (
@@ -256,6 +303,7 @@ export function StudioApp() {
                     role="radiogroup"
                     aria-label="Behind the preview"
                     aria-describedby={behindWords === undefined ? undefined : 'studio-backdrop-said'}
+                    data-targets=""
                     className="ml-auto flex gap-1"
                     onKeyDown={radioKeys(BACKDROPS, backdrop, setBackdrop)}
                   >
@@ -281,18 +329,24 @@ export function StudioApp() {
                     ))}
                   </div>
                 </div>
-                {/* text-pretty: "up." was alone on the last line at 1410 x 900 (alpha.27 A, ui-editor12). */}
+                {/* text-pretty: never one word alone on the last line (alpha.27 A, ui-editor12). */}
                 <p className="text-xs text-pretty text-muted">
-                  The preview plays it as the screens will: in, held, then out. Changes show at once; Save
-                  keeps them, and changes it on the screens at once if it is up.
+                  {fadesOnScreens
+                    ? 'On the screens this one just fades in and out.'
+                    : 'This is how it plays on the screens.'}{' '}
+                  If it is up, Save changes it there too.
                 </p>
               </div>
             </section>
-            <section aria-label="Its settings" className="flex w-84 shrink-0 flex-col">
+            {/* Wide enough for its five words whole in one row: one groove, the chosen one its key, as the Library and Sabha
+                flow in the main window. */}
+            <section aria-label="Its settings" className="flex w-88 shrink-0 flex-col">
               <div
                 role="tablist"
+                data-console-choice-group=""
+                data-choice-groove=""
                 aria-label="Settings"
-                className="flex shrink-0 flex-wrap gap-0.5 border-b border-line pb-2"
+                className="flex shrink-0 flex-wrap gap-0.5 rounded-[12px] bg-panel-2 p-[3px] ring-1 ring-line ring-inset"
                 onKeyDown={radioKeys(tabIds, tab, (next) => {
                   useStudio.setState({ tab: next });
                   requestAnimationFrame(() => {
@@ -300,6 +354,7 @@ export function StudioApp() {
                   });
                 })}
               >
+                <ConsoleChoicePill group="studio-settings" value={tab} />
                 {TABS.map((t) => (
                   <button
                     key={t.id}
@@ -310,8 +365,8 @@ export function StudioApp() {
                     aria-controls="studio-tab-panel"
                     tabIndex={t.id === tab ? 0 : -1}
                     className={cx(
-                      'h-7 rounded-md px-1.5 text-sm',
-                      t.id === tab ? 'bg-panel-3 font-medium text-fg' : 'text-muted hover:text-fg',
+                      'h-8 flex-auto rounded-[9px] px-1 text-sm font-medium text-fg',
+                      t.id === tab && 'bg-panel-3',
                     )}
                     onClick={() => {
                       useStudio.setState({ tab: t.id });
@@ -335,7 +390,10 @@ export function StudioApp() {
               </div>
             </section>
           </div>
-          <footer className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2">
+          <footer
+            data-window-side=""
+            className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2 max-[1100px]:px-2.5"
+          >
             <Button
               variant="ghost"
               size="sm"
@@ -353,7 +411,7 @@ export function StudioApp() {
                 </Notice>
               ) : deleted ? (
                 <Notice
-                  tone="info"
+                  tone={deleted.why ? 'danger' : 'info'}
                   compact
                   data-testid="studio-deleted"
                   actions={
@@ -367,16 +425,31 @@ export function StudioApp() {
                     </Button>
                   }
                 >
-                  <span className="block truncate">Deleted “{deleted.name}”</span>
+                  <span className={cx('block', !deleted.why && 'truncate')}>
+                    {deleted.why ?? `Deleted “${deleted.name}”`}
+                  </span>
                 </Notice>
               ) : null}
+              {/* Beside the keys it speaks for, in the room that is always there, so nothing moves as it comes and
+                  goes. Under a notice, which has that room, the keys' own tips say it. */}
+              {!hasWords && (
+                <p
+                  id="studio-save-waits"
+                  data-testid="studio-save-waits"
+                  className={problem || deleted ? 'sr-only' : 'text-right text-xs text-muted'}
+                >
+                  {SAVE_WAITS}
+                </p>
+              )}
             </div>
             <Button
               variant={up ? 'live' : 'secondary'}
               size="sm"
               instant
               data-testid="studio-show"
-              disabled={!hasWords || saving}
+              // Hide needs no words: what is up comes off, whatever has been erased here since.
+              disabled={(!up && !hasWords) || saving}
+              {...(up ? {} : saveWaits)}
               onClick={() => void showOrHide(up)}
             >
               {up ? 'Hide' : dirty || id === null ? 'Save and show' : 'Show'}
@@ -385,7 +458,9 @@ export function StudioApp() {
               variant="primary"
               size="sm"
               data-testid="lower-third-save"
-              disabled={!hasWords || saving || (!dirty && id !== null)}
+              busy={saving}
+              disabled={!hasWords || (!dirty && id !== null)}
+              {...saveWaits}
               onClick={() => void save()}
             >
               Save
@@ -393,22 +468,7 @@ export function StudioApp() {
           </footer>
         </main>
       </div>
-      {asking && (
-        <KeepChangesDialog
-          name={id === null ? 'the new lower third' : `“${lowerThirdName(draft.lines)}”`}
-          lost={
-            saved === null
-              ? 'This new lower third is not saved yet.'
-              : `You changed ${String(Math.max(1, settingsChanged(saved, draft)))} setting${settingsChanged(saved, draft) === 1 ? '' : 's'}.`
-          }
-          {...(up ? { live: 'Saving changes it at once on the screens.' } : {})}
-          {...askWords(asking.why)}
-          onKeepEditing={keepEditing}
-          onSave={saveThenGo}
-          onThrowAway={throwAway}
-          saving={saving}
-        />
-      )}
+      {asking && question && <question.StudioQuestion up={up} />}
     </div>
   );
 }

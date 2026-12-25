@@ -1,14 +1,14 @@
 import { useId } from 'react';
-import type { ArrangementChoiceProps } from '../../../shared/appearance/arrangements';
-import { arrangementChoices } from '../operator/arrangement-grid';
-import { ChosenMark, choiceCard } from '../ui/choice';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import type { ArrangementChoiceProps } from '../../../shared/appearance/arrangements/arrangements';
+import { arrangementChoices } from '../operator/layout/arrangement-grid';
+import { ChosenMark, choiceCard } from '../ui/buttons/choice';
+import { SectionTitle } from '../ui/panels/SectionTitle';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 
-/** Controlled independently of the existing Saral/Ek/Rekha Layout and the operator Motion choice. */
+/** Controlled independently of the operator Motion choice. */
 export function ArrangementChoice({ arrangement, onChoose }: ArrangementChoiceProps) {
   const titleId = useId();
-  const choices = arrangementChoices();
+  const choices = arrangementChoices().filter((choice) => choice.id === 'console');
   const choose = (id: ArrangementChoiceProps['arrangement']) => {
     if (id !== arrangement) void onChoose(id);
   };
@@ -19,7 +19,7 @@ export function ArrangementChoice({ arrangement, onChoose }: ArrangementChoicePr
       className="space-y-2"
       data-testid="appearance-arrangement"
     >
-      <DialogSectionTitle id={titleId}>Arrangement</DialogSectionTitle>
+      <SectionTitle id={titleId}>Arrangement</SectionTitle>
       <div
         role="radiogroup"
         aria-labelledby={titleId}
@@ -40,6 +40,7 @@ export function ArrangementChoice({ arrangement, onChoose }: ArrangementChoicePr
               aria-checked={checked}
               tabIndex={radioTabIndex(checked, index, true)}
               data-testid={`arrangement-choice-${choice.id}`}
+              data-tilt=""
               data-arrangement-choice={choice.id}
               onClick={() => choose(choice.id)}
               {...choiceCard(checked, 'flex flex-col gap-1 p-2')}

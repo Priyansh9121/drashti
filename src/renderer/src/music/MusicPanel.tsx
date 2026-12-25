@@ -1,31 +1,28 @@
-import { useMode } from '../operator/mode-store';
+import { Words31 } from '../ui/movement/Answers31';
+import { ConsoleIcon30 } from '../ui/buttons/ConsoleButtonPaint';
+import { useWorkProps30 } from '../operator/start/operator-work';
+import { useMode } from '../operator/top-bar/mode-store';
 import { useMemo } from 'react';
-import { musicLeftMs } from '../../../shared/playlist-playback';
-import { useNow } from '../render/useNow';
-import { PlaylistFind, useRowFind } from '../playlists/PlaylistFind';
-import { exportPlaylistFile, importPlaylistFile } from '../playlists/m3u-actions';
+import { PlaylistFind, useRowFind } from '../playlists/panel/PlaylistFind';
+import { dragsOver } from '../playlists/rows/drag';
+import { exportPlaylistFile, importPlaylistFile } from '../playlists/add/m3u-actions';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { formatDuration } from '../../../shared/format';
-import type { MusicPlaylist } from '../../../shared/music';
-import { useEngine } from '../engine/engine-store';
-import { SkipButtons } from '../markers/SkipButtons';
-import { TrackBar } from '../markers/PlayingBars';
-import { skipsOf } from '../markers/skips';
-import { connectConversions, jobFor, useConvert } from '../library/convert-store';
-import { jobBusy } from '../library/converting';
-import { loadMedia, useMedia } from '../library/library-store';
-import { Button, IconButton } from '../ui/Button';
-import { Tooltip } from '../ui/Tooltip';
-import { MUSIC_ROW, PLAY_WORDS, wordsHidden } from './play-words';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { TextInput } from '../ui/Field';
-import { cx } from '../ui/cx';
-import { rowClass } from '../ui/ListRow';
-import { isMenuKey, Menu, MenuButton, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
+import { formatDuration } from '../../../shared/words/format';
+import type { MusicPlaylist } from '../../../shared/video-and-sound/music';
+import { useShowBesideMusic } from '../engine/show-on';
+import { connectConversions, jobFor, useConvert } from '../library/videos/convert-store';
+import { jobBusy } from '../library/videos/converting';
+import { loadMedia, useMedia } from '../library/list/library-store';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { TextInput } from '../ui/panels/Field';
+import { cx } from '../ui/drawing/cx';
+import { rowClass } from '../ui/lists/ListRow';
+import { isMenuKey, Menu, MenuButton, menuBelow, menuPlace, type MenuPlace } from '../ui/dialogs/Menu';
 import { fileMenuProps } from '../files/FileMenu';
 import { trackTarget } from '../files/targets';
-import { plural } from '../ui/text';
+import { plural } from '../ui/drawing/text';
 import {
   ArrowDown,
   ArrowUp,
@@ -33,18 +30,14 @@ import {
   Link2,
   ListMusic,
   ListPlus,
-  Pause,
   Pencil,
   Play,
   Plus,
-  Repeat,
-  Shuffle,
-  SkipBack,
-  SkipForward,
-} from '../ui/icons';
-import { Checkbox } from '../ui/Toggle';
-import { EmptyState } from '../ui/States';
-import { Truncate } from '../ui/Truncate';
+} from '../ui/drawing/icons';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState } from '../ui/panels/States';
+import { Truncate } from '../ui/lists/Truncate';
 import {
   clickedMany,
   connectMusic,
@@ -56,7 +49,7 @@ import {
   takeOutTracks,
   useMusic,
 } from './music-store';
-import { isRemoveKey } from '../playlists/playlist-shared';
+import { isRemoveKey } from '../playlists/panel/playlist-shared';
 import {
   BoxOverlay,
   boxChoice,
@@ -65,13 +58,17 @@ import {
   isSelectAll,
   rowsTouching,
   useBoxSelect,
-} from '../ui/select-many';
-import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
+} from '../ui/lists/select-many';
+import { SteadyRoom, useSteadyRoom } from '../ui/panels/steady-room';
+import { MusicPlayer, useMusicPlaying } from './MusicPlayer';
 import { createAudioPlaylist, dropSounds, importSounds, takesSounds } from './audio-actions';
+import { SoundBars } from './SoundBars';
 import { TrackDelete } from './TrackDelete';
 import { trackRowClass } from './track-row';
-import { TrashButton } from '../ui/TrashButton';
+import { TrashButton } from '../ui/buttons/TrashButton';
+import { Waiting } from '../ui/numbers/Waiting';
 import { openLinkForAudio } from '../links/link-store';
+import './music-panel.css';
 
 /*
  * Audio playlists (Session 14) in the live column: music on the audio layer,
@@ -86,35 +83,28 @@ import { openLinkForAudio } from '../links/link-store';
  * as MP3, Dropbox), or sounds dropped there.
  */
 
-/** What the audio layer is playing from an audio playlist, if anything. */
-export function useMusicPlaying() {
-  return useEngine((s) => {
-    const a = s.state?.layers.audio;
-    return a?.music ? a : null;
-  });
-}
-
-const dispatch = (type: 'pauseMusic' | 'resumeMusic' | 'musicNext' | 'musicPrevious') =>
-  window.drashti.engine.dispatch({ type });
-
 /** A track that cannot play: “Converting…” while Drashti converts it (Session 50), and it plays after. */
 function CannotPlay({ mediaId }: { mediaId: string }) {
-  const busy = useConvert((s) => jobBusy(jobFor(s.jobs, mediaId)));
+  const job = useConvert((s) => jobFor(s.jobs, mediaId));
+  const busy = jobBusy(job);
   useEffect(() => {
     connectConversions();
   }, []);
   return (
-    <span data-testid={busy ? 'track-converting' : undefined}>{busy ? 'Converting…' : 'Cannot play'}</span>
+    <span data-testid={busy ? 'track-converting' : undefined}>
+      {job?.state === 'converting' && <Waiting kind="making" size={12} className="mr-1.5" />}
+      <Words31 working={job?.state === 'converting'}>{busy ? 'Converting…' : 'Cannot play'}</Words31>
+    </span>
   );
 }
 
 /** The audio playlists, straight under Audio (Session 55, Part 13: no heading of their own). */
 export interface MusicPanelProps {
   platform?: string;
-  presentation?: 'legacy' | 'desk';
 }
 
 export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
+  const importWork = useWorkProps30('audio-import');
   const pro = useMode((s) => s.mode === 'pro');
   const view = useMusic((s) => s.view);
   const shownId = useMusic((s) => s.shownId);
@@ -127,53 +117,58 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
   const lists = view?.playlists ?? [];
   const shown = shownMusic(view, shownId, playing?.music?.playlistId ?? null);
   const isShownPlaying = playing?.music?.playlistId === shown?.id;
-  const paused = playing?.pausedAtMs !== undefined;
-  const skips = useEngine((s) => skipsOf(s.state, 'music'));
-  // Play's or Pause's words in the row "Play the music": the tooltip only while they are hidden (play-words.ts).
-  const playWords = useRef<HTMLSpanElement>(null);
   return (
     <div className="space-y-2 px-3 pb-3" data-testid="music-panel">
-      {playing && (
-        <p className="flex items-center gap-1.5 text-xs" role="status" data-testid="music-now">
-          {paused ? <Pause size={12} aria-hidden="true" /> : <Play size={12} aria-hidden="true" />}
-          <Truncate text={`${paused ? 'Paused: ' : ''}${playing.title}`} className="min-w-0 flex-1" />
-        </p>
+      {(shown ?? playing) && (
+        <MusicPlayer
+          shown={shown}
+          listName={lists.find((p) => p.id === playing?.music?.playlistId)?.name ?? null}
+        />
       )}
-      {/* The track's time bar (Session 54), its elapsed time and time left: a click or a drag moves it. */}
-      {playing && <TrackBar />}
       {!shown ? (
         // None yet: it asks for one (Session 55, Part 13), each way in a button, and sounds dropped here start one.
         <AudioDrop playlistId={null} className="rounded-md border border-dashed border-line-strong">
           {/* The tools' one empty state (ui29 audit TL6): what this is for, and the ways in, Create playlist the one
               strong way, the other two quieter. */}
           <EmptyState
-            icon={ListMusic}
+            figure={<LineFigure name="stand" />}
             title="No audio playlists yet"
+            first
             compact
             data-testid="music-empty"
             action={
-              <div className="flex flex-wrap justify-center gap-1.5">
+              // One row where all three fit. In LIVE's column two: Create playlist, then the two quieter ways together,
+              // never the last one alone; 8 px between, so that a key's foot is not on the key under it (alpha.31).
+              <div className="flex flex-wrap justify-center gap-x-1.5 gap-y-3">
                 <Button size="sm" variant="strong" icon={ListPlus} onClick={() => void createAudioPlaylist()}>
                   Create playlist
                 </Button>
-                <Button size="sm" variant="ghost" icon={Import} onClick={() => void importSounds(null)}>
-                  Import sounds…
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={Link2}
-                  title="A sound from YouTube (as MP3) or Dropbox"
-                  onClick={() => {
-                    openLinkForAudio(null);
-                  }}
-                >
-                  From a Link…
-                </Button>
+                <div className="flex flex-wrap justify-center gap-x-1.5 gap-y-3">
+                  <Button
+                    {...importWork}
+                    size="sm"
+                    variant="ghost"
+                    icon={Import}
+                    onClick={() => void importSounds(null)}
+                  >
+                    Import sounds…
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={Link2}
+                    title="A sound from YouTube (as MP3) or Dropbox"
+                    onClick={() => {
+                      openLinkForAudio(null);
+                    }}
+                  >
+                    From a Link…
+                  </Button>
+                </div>
               </div>
             }
           >
-            Make one, bring sounds in, or drop sounds here to start one.
+            Make one, or drop sounds here.
           </EmptyState>
         </AudioDrop>
       ) : (
@@ -187,86 +182,6 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
               setRemoving(ids);
             }}
           />
-          {/* One row (Session 51): previous, Play or Pause, next, Back 15 s and Forward 15 s, then loop
-              and shuffle. It fits the live column at 1024 wide beside the tool rail: where the row is narrower than
-              it is with Play's or Pause's words, the button is its icon (play-words.ts, MUSIC_ROW). Dragged
-              narrower still, loop and shuffle go to a line of their own first. */}
-          <div
-            className={`${MUSIC_ROW} flex flex-wrap items-center gap-1`}
-            role="group"
-            aria-label="Play the music"
-          >
-            <IconButton
-              icon={SkipBack}
-              label="Previous track"
-              // Show controls (alpha.24): what the hall hears changes at once, and they never move.
-              instant
-              disabled={!isShownPlaying}
-              onClick={() => void dispatch('musicPrevious')}
-            />
-            {/* Play or Pause: its words where the row has their room, else its icon in a 32 px square, named by its
-                label and its tooltip (shown only then) as previous and next are (play-words.ts). */}
-            {isShownPlaying && !paused ? (
-              <Tooltip content="Pause" describes={false} onlyWhen={() => wordsHidden(playWords.current)}>
-                <Button
-                  variant="secondary"
-                  icon={Pause}
-                  instant
-                  aria-label="Pause"
-                  className={PLAY_WORDS.Pause.square}
-                  data-testid="music-pause"
-                  onClick={() => void dispatch('pauseMusic')}
-                >
-                  <span ref={playWords} className={PLAY_WORDS.Pause.words}>
-                    Pause
-                  </span>
-                </Button>
-              </Tooltip>
-            ) : (
-              <Tooltip content="Play" describes={false} onlyWhen={() => wordsHidden(playWords.current)}>
-                <Button
-                  variant="secondary"
-                  icon={Play}
-                  instant
-                  aria-label="Play"
-                  className={PLAY_WORDS.Play.square}
-                  data-testid="music-play"
-                  disabled={shown.tracks.length === 0}
-                  onClick={() =>
-                    void (isShownPlaying
-                      ? dispatch('resumeMusic')
-                      : musicAction(() => window.drashti.music.play(shown.id)))
-                  }
-                >
-                  <span ref={playWords} className={PLAY_WORDS.Play.words}>
-                    Play
-                  </span>
-                </Button>
-              </Tooltip>
-            )}
-            <IconButton
-              icon={SkipForward}
-              label="Next track"
-              instant
-              disabled={!isShownPlaying}
-              onClick={() => void dispatch('musicNext')}
-            />
-            {/* Back 15 s, Forward 15 s (Session 50) for the track playing: icons named by their
-                tooltips, as previous and next are (with their words, the row would not fit). */}
-            <div
-              className="flex items-center gap-1"
-              role="group"
-              aria-label="Move in the track playing"
-              data-testid="music-skips"
-            >
-              <SkipButtons layer="audio" shown={isShownPlaying ? skips : null} compact />
-            </div>
-            <span className="ml-auto flex items-center gap-1">
-              <OptionToggle playlist={shown} option="loop" />
-              <OptionToggle playlist={shown} option="shuffle" />
-            </span>
-          </div>
-          {pro && isShownPlaying && playing && <MusicEndsAt playlist={shown} playing={playing} />}
           <AudioDrop playlistId={shown.id}>
             <Tracks
               key={`${shown.id}-${pro ? 'pro' : 'simple'}`}
@@ -292,7 +207,7 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
         <ConfirmDialog
           title={
             removing.length === 1
-              ? `Delete music “${lists.find((p) => p.id === removing[0])?.name ?? ''}”?`
+              ? `Delete the audio playlist “${lists.find((p) => p.id === removing[0])?.name ?? ''}”?`
               : `Delete ${String(removing.length)} audio playlists?`
           }
           confirmLabel="Delete"
@@ -322,12 +237,15 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
 
 /** Audio's + (Session 44): exactly two choices, a new audio playlist or sounds from the computer. */
 export function AudioAddMenu() {
+  const importWork = useWorkProps30('audio-import');
   const pro = useMode((s) => s.mode === 'pro');
   return (
     <MenuButton
+      {...importWork}
       label="Add to Audio"
       title="Create playlist or import"
       icon={Plus}
+      goo
       testId="audio-add"
       entries={[
         { label: 'Create playlist', icon: ListPlus, onSelect: () => void createAudioPlaylist() },
@@ -368,13 +286,13 @@ function AudioDrop({
         over && 'bg-(--d-hover) shadow-[inset_0_0_0_2px_var(--color-field)] forced-colors:outline-2',
         className,
       )}
-      onDragOver={(e) => {
+      {...dragsOver((e) => {
         if (!takesSounds(e)) return;
         e.preventDefault();
         e.stopPropagation();
         e.dataTransfer.dropEffect = 'copy';
         setOver(true);
-      }}
+      })}
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
       }}
@@ -412,7 +330,7 @@ function AudioPlaylists({
   const marked = useMusic((s) => s.markedLists);
   const listRef = useRef<HTMLUListElement>(null);
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/panels/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
@@ -464,6 +382,7 @@ function AudioPlaylists({
         className="relative max-h-40 space-y-0.5 overflow-y-auto focus:outline-none"
         aria-label="Audio playlists"
         data-testid="music-playlists"
+        data-follow=""
       >
         <BoxOverlay box={box.box} as="li" />
         {lists.map((p) => {
@@ -542,11 +461,11 @@ function AudioPlaylists({
                     onDelete(deleting(p.id));
                   }}
                 >
-                  {playingId === p.id ? (
-                    <Play size={13} aria-hidden="true" className="shrink-0 text-live-edge" />
-                  ) : (
-                    <ListMusic size={13} aria-hidden="true" className="shrink-0 text-muted" />
-                  )}
+                  <ConsoleIcon30
+                    icon={playingId === p.id ? Play : ListMusic}
+                    size={13}
+                    className={cx('shrink-0', playingId === p.id ? 'text-live-edge' : 'text-muted')}
+                  />
                   <Truncate text={p.name} className="min-w-0 flex-1 text-sm" />
                   <span className="shrink-0 text-xs text-muted">{plural(p.tracks.length, 'sound')}</span>
                 </button>
@@ -562,7 +481,7 @@ function AudioPlaylists({
                     }}
                   />
                   <TrashButton
-                    label={`Delete music “${p.name}”`}
+                    label={`Delete “${p.name}”`}
                     testId="music-delete"
                     onPress={() => {
                       onDelete(deleting(p.id));
@@ -591,36 +510,6 @@ function AudioPlaylists({
   );
 }
 
-function OptionToggle({ playlist, option }: { playlist: MusicPlaylist; option: 'loop' | 'shuffle' }) {
-  const on = playlist[option];
-  return (
-    <IconButton
-      icon={option === 'loop' ? Repeat : Shuffle}
-      label={
-        option === 'loop'
-          ? on
-            ? 'Going round again at the end (press to stop at the end)'
-            : 'Stops at the end (press to go round again)'
-          : on
-            ? 'Shuffled (press to play in order, from the next Play)'
-            : 'In order (press to shuffle, from the next Play)'
-      }
-      size="sm"
-      aria-pressed={on}
-      data-testid={`music-${option}`}
-      className={on ? 'text-accent' : 'text-muted'}
-      onClick={() =>
-        void musicAction(() =>
-          window.drashti.music.setOptions(playlist.id, {
-            loop: option === 'loop' ? !on : playlist.loop,
-            shuffle: option === 'shuffle' ? !on : playlist.shuffle,
-          }),
-        )
-      }
-    />
-  );
-}
-
 function Tracks({
   platform,
   playlist,
@@ -632,6 +521,8 @@ function Tracks({
 }) {
   const pro = useMode((s) => s.mode === 'pro');
   const playing = useMusicPlaying();
+  const calm = useShowBesideMusic();
+  const sounds = playing !== null && playing.pausedAtMs === undefined && !calm;
   const listRef = useRef<HTMLOListElement>(null);
   const findRows = useMemo(
     () => playlist.tracks.map((track) => ({ key: track.id, words: `${track.name} ${track.fileName ?? ''}` })),
@@ -651,7 +542,7 @@ function Tracks({
   const marked = all.filter((id) => ids.includes(id));
   const many = marked.length > 1;
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/panels/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
@@ -763,13 +654,13 @@ function Tracks({
                   takeOut(t.id);
                 }}
               >
-                {isPlaying ? (
-                  <Play size={12} aria-hidden="true" className="shrink-0 text-live-edge" />
-                ) : (
-                  <span className="w-3 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
-                )}
+                {/* Its number, or the bars while it is the one that plays; under the pointer what a press does. */}
+                <span className="music-place text-xs text-muted tabular-nums">
+                  {isPlaying ? <SoundBars moves={sounds} /> : <span>{i + 1}</span>}
+                  <Play size={12} aria-hidden="true" />
+                </span>
                 <Truncate text={t.name} className="min-w-0 flex-1" />
-                <span className="shrink-0 text-xs text-muted tabular-nums">
+                <span className="shrink-0 text-right text-xs text-muted tabular-nums">
                   {!t.playable ? (
                     <CannotPlay mediaId={t.mediaId} />
                   ) : t.durationMs ? (
@@ -828,28 +719,37 @@ function AddSoundsDialog({ playlistId }: { playlistId: string | null }) {
       onClose={close}
       closeLabel="Close add sounds"
       testId="music-add-dialog"
+      note={sounds.length > 0 && ticked.length === 0 && 'Tick the sounds to add.'}
       footer={
         <>
           <Button onClick={close}>Cancel</Button>
           <Button
             variant="primary"
             data-testid="music-add-ticked"
-            disabled={ticked.length === 0}
+            icon={sounds.length === 0 ? Import : undefined}
+            disabled={sounds.length > 0 && ticked.length === 0}
             onClick={() => {
+              if (sounds.length === 0) {
+                close();
+                void importSounds(playlistId);
+                return;
+              }
               void musicAction(() => window.drashti.music.addTracks(playlistId, ticked, null)).then((r) => {
                 if (r.ok) close();
               });
             }}
           >
-            Add {ticked.length > 0 ? String(ticked.length) : ''}
+            {sounds.length === 0
+              ? 'Import sounds…'
+              : ticked.length > 0
+                ? `Add ${plural(ticked.length, 'sound')}`
+                : 'Add sounds'}
           </Button>
         </>
       }
     >
       {sounds.length === 0 ? (
-        <p className="text-sm text-muted">
-          The library has no sounds yet: import some (MP3, M4A, WAV) by dragging them onto the library.
-        </p>
+        <p className="text-sm text-muted">Media has no sounds yet. Bring in MP3, M4A or WAV files.</p>
       ) : (
         <ul className="max-h-96 space-y-1 overflow-y-auto" aria-label="Sounds in the library">
           {sounds.map((m) => (
@@ -867,30 +767,5 @@ function AddSoundsDialog({ playlistId }: { playlistId: string | null }) {
         </ul>
       )}
     </Dialog>
-  );
-}
-
-/** Ends at uses the run’s kept order, never a newly drawn shuffle. */
-function MusicEndsAt({
-  playlist,
-  playing,
-}: {
-  playlist: MusicPlaylist;
-  playing: NonNullable<ReturnType<typeof useMusicPlaying>>;
-}) {
-  const now = useNow(1000);
-  const left = musicLeftMs(playing, playlist, now);
-  if (playing.music?.loop)
-    return (
-      <p className="text-xs text-muted" data-testid="music-ends-at">
-        Goes round
-      </p>
-    );
-  if (left === null || left <= 0) return null;
-  const end = now + left;
-  return (
-    <p className="text-xs text-muted" data-testid="music-ends-at" data-ends-at={Math.round(end)}>
-      Ends at {new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(end)}
-    </p>
   );
 }

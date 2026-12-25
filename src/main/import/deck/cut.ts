@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { ffmpegEnv } from '../../stream/worker/ffmpeg-env';
 import type { MoviePlan } from './plan';
 import { HOLD_SETTLE_MS, plannedLength } from './plan';
-import { libraryInput } from '../../media/ffmpeg-input';
+import { libraryInput } from '../../media/playing/ffmpeg-input';
+import { pictureLine } from '../../media/playing/ffmpeg-words';
+import { parseFfmpegInfo } from '../../convert/plan/plan';
 
 /*
  * Cutting a deck's movie into its steps (Session 54, C2, from C1's cut-clips.mjs and its findings: assister/
@@ -93,15 +95,13 @@ export function motionRuns(frames: readonly MotionFrame[]): MotionRun[] {
 export function parseMovieInfo(
   stderr: string,
 ): Pick<Motion, 'durationMs' | 'width' | 'height' | 'fps' | 'sound'> {
-  const d = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/u.exec(stderr);
-  const video = /Stream #[^\n]*Video:[^\n]*?(\d{2,5})x(\d{2,5})/u.exec(stderr);
-  const fps = /Stream #[^\n]*Video:[^\n]*?(\d+(?:\.\d+)?) (?:fps|tbr)/u.exec(stderr);
+  const { durationMs, video, audio } = parseFfmpegInfo(stderr);
   return {
-    durationMs: d ? Math.round(((Number(d[1]) * 60 + Number(d[2])) * 60 + Number(d[3])) * 1000) : 0,
-    width: video ? Number(video[1]) : 0,
-    height: video ? Number(video[2]) : 0,
-    fps: fps ? Number(fps[1]) : 30,
-    sound: /Stream #[^\n]*Audio:/u.test(stderr),
+    durationMs: durationMs ?? 0,
+    width: video?.width ?? 0,
+    height: video?.height ?? 0,
+    fps: Number(/, (\d+(?:\.\d+)?) (?:fps|tbr)/u.exec(pictureLine(stderr))?.[1] ?? 30),
+    sound: audio !== null,
   };
 }
 
@@ -375,7 +375,7 @@ export class OnAir extends Error {
 /** The disk fell under the 2 GB always kept free while the steps were cut: it stops there (C review). */
 export class DiskFull extends Error {
   constructor() {
-    super('The disk is nearly full');
+    super('The drive is nearly full');
     this.name = 'DiskFull';
   }
 }

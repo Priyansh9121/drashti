@@ -1,14 +1,14 @@
 import type { CommandResult, EngineCommand } from '../../shared/engine/commands';
 import { playingOf } from '../../shared/engine/playing';
 import type { EngineState } from '../../shared/engine/state';
-import { playbackAtMs, playbackSpanMs } from '../../shared/media';
-import { idSchema } from '../../shared/model-schema';
-import type { MusicPlaylist, MusicResult, MusicView } from '../../shared/music';
-import { musicNameSchema, musicOptionsSchema } from '../../shared/music';
-import type { AudioPlaylistRepo } from '../db/audio-playlists';
+import { playbackAtMs, playbackSpanMs } from '../../shared/video-and-sound/media';
+import { idSchema } from '../../shared/slides/model-schema';
+import type { MusicPlaylist, MusicResult, MusicView } from '../../shared/video-and-sound/music';
+import { musicNameSchema, musicOptionsSchema } from '../../shared/video-and-sound/music';
+import type { AudioPlaylistRepo } from '../db/media/audio-playlists';
 
 /*
- * Audio playlists (shared/music.ts) as the main process keeps and plays
+ * Audio playlists (shared/video-and-sound/music.ts) as the main process keeps and plays
  * them: the library's lists, and starting one (its playable tracks, in
  * order or shuffled, handed to the engine, which plays them one after
  * another). Pausing, playing on and moving between tracks are the engine's

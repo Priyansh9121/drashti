@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
-import type { StageLayout } from '../../../shared/stage-layouts';
-import type { StageTemplate, TemplateTimerKind } from '../../../shared/stage-templates';
+import type { StageLayout } from '../../../shared/stage/stage-layouts';
+import type { StageTemplate, TemplateTimerKind } from '../../../shared/stage/stage-templates';
 import {
   freshName,
   STAGE_TEMPLATE_NAMES,
@@ -14,28 +14,29 @@ import {
   templateBoxes,
   templateTimer,
   templateTimerKinds,
-} from '../../../shared/stage-templates';
-import { TIMER_WORDS } from '../../../shared/timer-slides';
-import type { TimerState } from '../../../shared/timers';
-import { parseDuration, TIMER_KIND_NAMES, timerDuration } from '../../../shared/timers';
+} from '../../../shared/stage/stage-templates';
+import { TIMER_WORDS } from '../../../shared/messages-and-timers/timer-slides';
+import type { TimerState } from '../../../shared/messages-and-timers/timers';
+import { parseDuration, TIMER_KIND_NAMES, timerDuration } from '../../../shared/messages-and-timers/timers';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
-import { PlacedInParent } from '../render/Placed';
-import { StageLayoutView } from '../render/StageLayoutView';
+import { PlacedInParent } from '../render/slide/Placed';
+import { StageLayoutView } from '../render/stage-screen/StageLayoutView';
 import { connectScreens, useScreens } from '../screens/screens-store';
-import { Button } from '../ui/Button';
-import { choiceCard } from '../ui/choice';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select, TextInput } from '../ui/Field';
-import { LayoutTemplate } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { radioKeys, radioTabIndex } from '../ui/radio';
-import { Checkbox } from '../ui/Toggle';
+import { Button } from '../ui/buttons/Button';
+import { choiceCard } from '../ui/buttons/choice';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, TextInput } from '../ui/panels/Field';
+import { LayoutTemplate } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
+import { TimeInput } from '../ui/numbers/TimeInput';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { useHallPicture } from './hall-picture';
 import { save, startLayout, templateMade, useStageLayouts } from './stage-layouts-store';
 
 /*
  * New from a Template… (Session 54), in the stage layout editor: the ready-made stage layouts
- * (shared/stage-templates.ts; since Session 55 six, pravachan and anchoring the sixth) as a list of choices, beside a
+ * (shared/stage/stage-templates.ts; since Session 55 six, pravachan and anchoring the sixth) as a list of choices, beside a
  * live picture of what the stage would show with the one chosen; and the timer it shows: a new one, with the length
  * or the time of day asked (5:00 and 7:30 pm until another is typed; placeholder names), or one already in Timers.
  * Make the layout makes the timer, then the layout, shows it in the editor, and chooses it at once for every stage
@@ -46,9 +47,6 @@ const NO_TIMERS: TimerState[] = [];
 
 /** The picture's own timer, while the new one is not made yet. */
 const PREVIEW_TIMER = 'template-preview-timer';
-
-/** A time of day as the time field gives it ("19:30"). */
-const TIME_OF_DAY = /^([01]?\d|2[0-3]):[0-5]\d$/u;
 
 /** The longest a countdown may be: a day, as Timers allows. */
 const LONGEST_MS = 24 * 3600 * 1000;
@@ -113,7 +111,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
       name: '',
       kind: newKind,
       durationMs: parsed ?? TEMPLATE_LENGTH_MS,
-      targetTime: TIME_OF_DAY.test(at) ? at : TEMPLATE_TIME,
+      targetTime: at,
       allowsOverrun: false,
       startedAt: null,
       elapsedMs: 0,
@@ -155,10 +153,6 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
       const durationMs = newKind === 'countdown' ? parsed : 0;
       if (durationMs === null || (newKind === 'countdown' && (durationMs <= 0 || durationMs > LONGEST_MS))) {
         setProblem('Write the length as minutes and seconds, for example 5:00.');
-        return;
-      }
-      if (newKind === 'countdown_to_time' && !TIME_OF_DAY.test(at)) {
-        setProblem('Choose the time of day it counts down to, for example 7:30 pm.');
         return;
       }
       setMaking(true);
@@ -208,7 +202,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
           <Button
             variant="primary"
             icon={LayoutTemplate}
-            disabled={making}
+            busy={making}
             data-testid="stage-template-make"
             onClick={() => void make()}
           >
@@ -243,6 +237,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   aria-describedby={`${id}-${t}`}
                   tabIndex={radioTabIndex(chosen, i, true)}
                   data-testid="stage-template"
+                  data-tilt=""
                   data-template={t}
                   onClick={() => {
                     setTemplate(t);
@@ -282,12 +277,12 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
             </div>
             <fieldset className="space-y-2" data-testid="stage-template-timer">
               <legend className="mb-1 text-sm font-medium">The timer it shows</legend>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <label className="inline-flex items-center gap-2">
+              <div className="flex flex-wrap gap-x-4 gap-y-3 text-sm">
+                <label data-tick="" className="inline-flex items-center gap-2">
                   <input
                     type="radio"
                     name={`${id}-use`}
-                    className="h-4 w-4 accent-primary"
+                    className="h-4 w-4 accent-accent"
                     checked={ownChosen === null}
                     data-testid="stage-template-new-timer"
                     onChange={() => {
@@ -296,11 +291,11 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   />
                   A new timer
                 </label>
-                <label className="inline-flex items-center gap-2">
+                <label data-tick="" className="inline-flex items-center gap-2">
                   <input
                     type="radio"
                     name={`${id}-use`}
-                    className="h-4 w-4 accent-primary"
+                    className="h-4 w-4 accent-accent"
                     checked={ownChosen !== null}
                     disabled={own === null}
                     data-testid="stage-template-own-timer"
@@ -380,14 +375,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   )}
                   {newKind === 'countdown_to_time' && (
                     <Field label="Counts down to">
-                      <TextInput
-                        type="time"
-                        data-testid="stage-template-time"
-                        value={at}
-                        onChange={(e) => {
-                          setAt(e.target.value);
-                        }}
-                      />
+                      <TimeInput data-testid="stage-template-time" value={at} onChange={setAt} />
                     </Field>
                   )}
                   <Field label="Its name in Timers" className="min-w-40 flex-1">
@@ -419,8 +407,8 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
         </div>
         <Notice tone="info" compact data-testid="stage-template-where">
           {stages > 0
-            ? 'Made, it is chosen at once for the stage screens: every one shows it.'
-            : 'Made, it is chosen at once for the stage screens, though none is set up yet: they show it once there are some.'}
+            ? 'Every stage screen shows it as soon as it is made.'
+            : 'No stage screen is set up yet. They show this one once there are some.'}
         </Notice>
       </div>
     </Dialog>

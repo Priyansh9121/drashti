@@ -2,21 +2,21 @@ import type { FSWatcher } from 'node:fs';
 import { watch } from 'node:fs';
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative as pathInside, sep } from 'node:path';
-import type { AutomaticImportNotice, ImportItemReport, ImportOptions } from '../../shared/import';
-import type { NewItem, SmartFromDrop, SmartPlaylistView } from '../../shared/playlists';
-import { SMART_MAX_FILES } from '../../shared/playlists';
-import type { Db } from '../db/database';
-import type { PlaylistRepo } from '../db/playlists';
-import { formatOf } from '../import/scan';
-import type { CutSeen } from '../import/whole-file';
-import { UNFINISHED_MS, wholeNow } from '../import/whole-file';
+import type { AutomaticImportNotice, ImportItemReport, ImportOptions } from '../../shared/library/import';
+import type { NewItem, SmartFromDrop, SmartPlaylistView } from '../../shared/playlists/playlists';
+import { SMART_MAX_FILES } from '../../shared/playlists/playlists';
+import type { Db } from '../db/base/database';
+import type { PlaylistRepo } from '../db/playlists/playlists';
+import { formatOf } from '../import/files/scan';
+import type { CutSeen } from '../import/files/whole-file';
+import { UNFINISHED_MS, wholeNow } from '../import/files/whole-file';
 import { addToFolderParts, folderItems, freeName, madeFrom, type FolderFile } from './folder-playlist';
 
 /*
  * A smart playlist follows a folder on the computer (Session 26c; PLAN §7):
  * what Drashti imports as media or pictures there (videos, pictures,
  * sounds, PowerPoint, Keynote and PDF decks), in its subfolders too, joins
- * the playlist by itself, in the folder's order (shared/folder-order.ts),
+ * the playlist by itself, in the folder's order (shared/playlists/folder-order.ts),
  * with a header before each subfolder's part.
  *
  * - Drashti looks at the folder while it runs: file-system events where they
@@ -26,7 +26,7 @@ import { addToFolderParts, folderItems, freeName, madeFrom, type FolderFile } fr
  *   imported (the same rules as a file dropped on Drashti) and joins at the
  *   end of its folder's part, so items moved by hand stay put. One whose own
  *   structure says it is still being copied (an MP4 with its movie box not
- *   there yet, import/whole-file.ts; Q60-31) waits on, however long its copy
+ *   there yet, import/files/whole-file.ts; Q60-31) waits on, however long its copy
  *   stalls, and the playlist's line names it; unchanged for 2 minutes, the
  *   line says its copy may have stopped, or it is damaged.
  * - A file that is gone shows as missing (its item stays); one button takes
@@ -46,6 +46,8 @@ import { addToFolderParts, folderItems, freeName, madeFrom, type FolderFile } fr
 export interface SmartFolderDeps {
   db: Db;
   playlists: PlaylistRepo;
+  /** The turn to write what the operator asked for (db/base/write-lock.ts); null or left out: at once. */
+  turn?(): Promise<void> | null;
   /** The normal import. Resolves when it has ended. */
   importFiles(
     paths: string[],
@@ -119,7 +121,7 @@ interface Followed {
   folder: string;
   /** New or changed files waiting for their size to hold still, by path inside the folder. */
   pending: Map<string, Seen>;
-  /** Files found not whole, by path inside the folder: not read again until they change (import/whole-file.ts). */
+  /** Files found not whole, by path inside the folder: not read again until they change (import/files/whole-file.ts). */
   cut: Map<string, CutSeen>;
   view: SmartPlaylistView;
   /** The look going, if one is. */
@@ -259,6 +261,7 @@ export class SmartFolders {
         ok: false,
         message: `That folder holds more than ${many(this.max)} videos, pictures, sounds and decks, and a smart playlist follows at most ${many(this.max)}. Choose a smaller folder.`,
       };
+    await this.deps.turn?.();
     const id = this.deps.playlists.createSmart(freeName(this.deps.playlists, basename(folder)), folder);
     this.deps.log(
       'info',

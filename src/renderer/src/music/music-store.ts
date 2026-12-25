@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import type { MusicPlaylist, MusicResult, MusicView } from '../../../shared/music';
-import { describeSome, pushRemoval } from '../library/undo';
+import type { MusicPlaylist, MusicResult, MusicView } from '../../../shared/video-and-sound/music';
+import { describeSome, inParts, pushRemoval } from '../library/undo/undo';
 import { useNotice } from '../operator/actions';
+import { dustAway31, gatherBack31 } from '../motion/showpieces/dust';
 
 /* Audio playlists in the operator window (Session 14): the library's lists, and which one the panel shows. */
 
@@ -86,26 +87,32 @@ export async function musicAction(run: () => Promise<MusicResult>): Promise<Musi
 
 /** Delete an audio playlist (its trash button, after asking); Undo brings it back (Session 26a). */
 export async function deleteMusic(id: string, name: string): Promise<void> {
-  const result = await musicAction(() => window.drashti.music.remove(id));
+  const asked = musicAction(() => window.drashti.music.remove(id));
+  dustAway31([id]);
+  const result = await asked;
   if (!result.ok) return;
   pushRemoval({
-    text: `Deleted music “${name}”`,
-    restore: async () => {
-      await musicAction(() => window.drashti.music.restore(id));
+    text: `Deleted the audio playlist “${name}”`,
+    restore: () => {
+      gatherBack31([id]);
+      return musicAction(() => window.drashti.music.restore(id));
     },
   });
 }
 
 /** Delete several audio playlists at once (after asking); one Undo brings them all back (Session 44). */
 export async function deleteManyMusic(ids: readonly string[], names: readonly string[]): Promise<void> {
+  dustAway31(ids);
   const done: string[] = [];
   for (const id of ids) if ((await musicAction(() => window.drashti.music.remove(id))).ok) done.push(id);
   useMusic.setState({ markedLists: [], listAnchor: null });
   if (done.length === 0) return;
+  const back = inParts(done.map((id) => () => musicAction(() => window.drashti.music.restore(id))));
   pushRemoval({
     text: `Deleted ${describeSome(names, done.length, 'audio playlist')}`,
-    restore: async () => {
-      for (const id of done) await musicAction(() => window.drashti.music.restore(id));
+    restore: () => {
+      gatherBack31(done);
+      return back();
     },
   });
 }
@@ -115,34 +122,43 @@ export async function takeOutTracks(
   tracks: readonly { id: string; at: number; name: string }[],
   list: string,
 ): Promise<void> {
+  dustAway31(tracks.map((t) => t.id));
   const done: { id: string; at: number }[] = [];
   for (const t of tracks)
     if ((await musicAction(() => window.drashti.music.removeTrack(t.id))).ok)
       done.push({ id: t.id, at: t.at });
   useMusic.setState({ markedTracks: [], trackAnchor: null });
   if (done.length === 0) return;
+  // From the top down, so each lands where it was.
+  const back = inParts(
+    [...done]
+      .sort((a, b) => a.at - b.at)
+      .map((t) => () => musicAction(() => window.drashti.music.restoreTrack(t.id, t.at))),
+  );
   pushRemoval({
     text: `Removed ${describeSome(
       tracks.map((t) => t.name),
       done.length,
       'sound',
     )} from “${list}”`,
-    restore: async () => {
-      // From the top down, so each lands where it was.
-      for (const t of [...done].sort((a, b) => a.at - b.at))
-        await musicAction(() => window.drashti.music.restoreTrack(t.id, t.at));
+    restore: () => {
+      gatherBack31(done.map((t) => t.id));
+      return back();
     },
   });
 }
 
 /** Take a sound out of an audio playlist (the library keeps it); Undo puts it back at its place. */
 export async function takeOutTrack(trackId: string, at: number, name: string, list: string): Promise<void> {
-  const result = await musicAction(() => window.drashti.music.removeTrack(trackId));
+  const asked = musicAction(() => window.drashti.music.removeTrack(trackId));
+  dustAway31([trackId]);
+  const result = await asked;
   if (!result.ok) return;
   pushRemoval({
     text: `Removed “${name}” from “${list}”`,
-    restore: async () => {
-      await musicAction(() => window.drashti.music.restoreTrack(trackId, at));
+    restore: () => {
+      gatherBack31([trackId]);
+      return musicAction(() => window.drashti.music.restoreTrack(trackId, at));
     },
   });
 }

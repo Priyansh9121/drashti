@@ -1,23 +1,29 @@
+import { CountWords31 } from '../ui/numbers/CountWords';
+import { useUnreadSource30 } from '../ui/drawing/UnreadBadge';
 import { useChatOpen } from './ChatPop';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Badge } from '../ui/Badge';
-import { TOOL_ROW } from '../operator/tool-row';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ConfirmDialog } from '../ui/Dialog';
-import { Textarea } from '../ui/Field';
-import { ChevronDown, ChevronRight, FolderOpen, MessagesSquare, Send, Trash2 } from '../ui/icons';
-import { LIVE_SECTION, Panel } from '../ui/Panel';
-import { useScrolls } from '../ui/scrolls';
-import { EmptyState, Loading } from '../ui/States';
-import { useNetwork } from '../network/network-store';
-import { useNow } from '../render/useNow';
-import { useDrawerGutter } from '../operator/drawer-gutter';
+import { TOOL_ROW } from '../operator/tools/tool-row';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
+import { Textarea } from '../ui/panels/Field';
+import { FolderOpen, MessagesSquare, Trash2 } from '../ui/drawing/icons';
+import { LIVE_SECTION, Panel } from '../ui/panels/Panel';
+import { Faces } from '../ui/drawing/Faces';
+import { useScrolls } from '../ui/lists/scrolls';
+import { SendButton, useSending } from '../ui/buttons/SendButton';
+import { TurningChevron } from '../ui/panels/TurningChevron';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState, Loading } from '../ui/panels/States';
+import { openNetwork, useNetwork } from '../network/network-store';
+import { useTimeOfDay } from '../render/timer/useNow';
+import { useDrawerGutter } from '../operator/layout/columns/drawer-gutter';
 import { useOperateOnly } from '../simple/simple-features-store';
 import { ChatList } from './ChatList';
-import type { ChatInvite, ChatMember, ChatOperatorView } from '../../../shared/chat';
-import { CHAT_OPERATOR_ID } from '../../../shared/chat';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { UnreadEnvelope, useUnreadMark } from './UnreadEnvelope';
+import type { ChatInvite, ChatMember, ChatOperatorView } from '../../../shared/phones/chat';
+import { CHAT_OPERATOR_ID } from '../../../shared/phones/chat';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
 import {
   chatAction,
   clearChatError,
@@ -50,27 +56,18 @@ import {
  * deleting a message only: Clear chat, the chat logs and removing a person stay Pro Mode's (OperateOnly), as the main
  * process's lock keeps them.
  *
- * The whole section is a box the page marks private (shared/report-private.ts), and so is its open part and the
+ * The whole section is a box the page marks private (shared/help/report-private.ts), and so is its open part and the
  * Remove dialog's name: Report a Problem's picture of this window blanks them (main/report/private-parts.ts).
  */
 
 /**
- * No taller than the tools' box it scrolls in, up to 740 px tall (that box a size container there), less the 1 px the
- * arranged box keeps at each end when it scrolls something into view (arrangement-live.css's `scroll-padding-block`):
- * at exactly its height (`100cqh`) the messages, scrolled to, lay 1 px over its top at the fractional heights of CI's
- * short windows, 1008 × 681 and 1280 × 690 (a25-rail-drawer.spec.ts, "the messages are seen whole in the drawer").
- * With 2 px to spare, a scroll offset rounded to a whole pixel still leaves them whole inside it.
+ * Cap scrollable content to the tool's actual room, leaving its 1 px scroll padding at each end.
+ * Console keeps LIVE fixed at every height, so this applies above 740 px as well as in short windows.
+ * Without a size container the viewport fallback does not constrain the existing clamped height.
  */
-const WHOLE_IN_ROOM = '[@media(max-height:740px)]:max-h-[calc(100cqh-2px)]';
+const WHOLE_IN_ROOM = 'max-h-[calc(100cqh-2px)]';
 
-/**
- * The messages' box: one height for a window's size, empty or full (a22-review-chat O-S1). Up to 740 px tall, while
- * LIVE stands, no taller than the tools' box it scrolls in (ToolDock's tool-drawer-scroll, a size container there):
- * the open panel scrolls in its own room and LIVE never moves (live-stand.ts OWN_ROOM_WINDOW: below 700 since alpha.28's
- * ui29 P4e, the lead's ruling; up to 740 since the owner's "Yes, up to 740", 11 Dec 2026), so the messages are still
- * seen whole once scrolled to, as alpha.25's C had them (chat-operator.spec.ts). With no such box round it (the whole
- * column scrolling) the limit is the window's height and changes nothing.
- */
+/** One stable message-box height per window, capped to the room available without moving LIVE. */
 const MESSAGES_BOX = `h-[clamp(10rem,30vh,20rem)] min-h-0 ${WHOLE_IN_ROOM}`;
 
 /** What Report a Problem's picture of the window blanks (the chat's words and names). */
@@ -112,16 +109,21 @@ export function ChatPeople({
   const chatPhones = members.some((m) => m.kind === 'chat');
   return (
     <div className="space-y-1.5" data-testid="chat-people">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => onOpen(!open)}
-        className="-ml-1 flex min-h-6 items-center gap-0.5 rounded-sm px-1 text-xs text-muted hover:text-fg"
-        data-testid="chat-people-toggle"
-      >
-        {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-        {`People in the chat (${String(members.length)})`}
-      </button>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => onOpen(!open)}
+          className="-ml-1 flex min-h-6 items-center gap-0.5 rounded-sm px-1 text-xs text-muted hover:text-fg"
+          data-testid="chat-people-toggle"
+        >
+          <TurningChevron open={open} />
+          <span>
+            <CountWords31 words={`People in the chat (${String(members.length)})`} />
+          </span>
+        </button>
+        {!open && <Faces what="Connected" names={members.filter((m) => m.connected).map(listedName)} />}
+      </div>
       {open && onRemoveAll && (
         // A line of one height with the button or without it, so nothing under it moves (a22-review-chat O-S1).
         <div className="flex h-7 items-center gap-2" data-testid="chat-remove-all-slot">
@@ -151,6 +153,7 @@ export function ChatPeople({
           <ul
             ref={list}
             aria-label="People in the chat"
+            data-group-lift=""
             // Reached by the keyboard while it scrolls (Simple Mode's has no button in it).
             tabIndex={scrolls ? 0 : undefined}
             className={`h-28 space-y-1 overflow-y-auto pr-1 ${WHOLE_IN_ROOM}`}
@@ -159,11 +162,11 @@ export function ChatPeople({
             {members.map((m) => (
               <li
                 key={m.id}
-                // A tool's row (ui/cards.ts) that answers the pointer as every list's row does (d-row, P0's).
+                // A tool's row (ui/lists/cards.ts) that answers the pointer as every list's row does (d-row, P0's).
                 className={cx(TOOL_ROW, 'd-row flex items-center gap-2 px-2 py-1')}
                 data-testid="chat-person"
               >
-                <span className="min-w-0 flex-1">
+                <span data-lift-face="" className="min-w-0 flex-1">
                   <span
                     className={cx(
                       'block text-sm break-words [overflow-wrap:anywhere]',
@@ -201,7 +204,13 @@ export function ChatPeople({
 /** Nothing said yet today: who is in the chat, and how more join. */
 export function ChatEmpty({ operateOnly }: { operateOnly: boolean }) {
   return (
-    <EmptyState icon={MessagesSquare} title="No messages yet today" compact data-testid="chat-empty">
+    <EmptyState
+      figure={<LineFigure name="message" />}
+      title="No messages yet today"
+      compact
+      first
+      data-testid="chat-empty"
+    >
       {operateOnly
         ? 'Everyone whose phone is paired with Drashti by QR code is in the chat.'
         : 'Everyone whose phone is paired with Drashti by QR code is in the chat. For more people, show the Chat QR code in Phones.'}
@@ -214,7 +223,7 @@ export function ChatEmpty({ operateOnly }: { operateOnly: boolean }) {
  * (core's S5: Simple Mode may stop it). A line that is always there, so nothing under it moves as the code ends.
  */
 function InviteLine({ invite }: { invite: ChatInvite | null }) {
-  const now = useNow(1000);
+  const now = useTimeOfDay(1000);
   const left = invite ? Math.max(0, Math.ceil((invite.expiresAt - now) / 1000)) : 0;
   const time = `${String(Math.floor(left / 60))}:${String(left % 60).padStart(2, '0')}`;
   return (
@@ -243,17 +252,21 @@ function InviteLine({ invite }: { invite: ChatInvite | null }) {
  * show's unless the operator goes back into the box.
  */
 function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) => void }) {
-  const [sending, setSending] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const sending = useSending();
   const box = useRef<HTMLTextAreaElement>(null);
   const check = composerCheck(draft);
   const lineId = useId();
   const send = async () => {
-    if (!check.canSend || sending) return;
-    setSending(true);
+    if (!check.canSend || busy) return;
+    setBusy(true);
     box.current?.blur();
-    const result = await chatAction((chat) => chat.send(draft));
-    setSending(false);
-    if (result.ok) onDraft('');
+    const went = await sending.send(
+      async () => (await chatAction((chat) => chat.send(draft))).ok,
+      () => document.querySelector('[data-testid="chat-messages-box"] li:last-child'),
+    );
+    setBusy(false);
+    if (went) onDraft('');
   };
   return (
     <form
@@ -291,17 +304,19 @@ function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) =
           className="min-w-0 flex-1 resize-none px-2 py-1.5"
           data-testid="chat-text-box"
         />
-        <Button
+        <SendButton
           type="submit"
           variant="primary"
           size="sm"
-          icon={Send}
-          disabled={!check.canSend || sending}
+          sending={sending}
+          more={check.canSend}
+          busy={busy}
+          disabled={!check.canSend}
           className="shrink-0"
           data-testid="chat-send"
         >
           Send
-        </Button>
+        </SendButton>
       </div>
       {/* A line of its own, there while nothing is said, so the people under it never move as it comes and goes. */}
       <p
@@ -319,7 +334,7 @@ function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) =
 function Messages({ view, onDelete }: { view: ChatOperatorView; onDelete: (row: ChatRow) => void }) {
   const list = useRef<HTMLDivElement | null>(null);
   const atEnd = useRef(true);
-  // Whether it scrolls now (ui/scrolls.ts): reached by the keyboard only while it does.
+  // Whether it scrolls now (ui/lists/scrolls.ts): reached by the keyboard only while it does.
   const [watch, scrolls] = useScrolls();
   const ref = useCallback(
     (el: HTMLDivElement | null) => {
@@ -396,17 +411,25 @@ export function ChatContentsView({
       ) : (
         <>
           {!view.reachable && (
-            <p className="text-xs text-warning-fg" data-testid="chat-unreachable">
-              {networkOn || operateOnly
-                ? 'Phones cannot reach the chat now.'
-                : 'Phones cannot reach the chat while Phones is off: turn on Let paired phones and tablets connect.'}
-            </p>
+            // Two lines of words at most (arrangement-live.css keeps their room).
+            <div className="flex items-center gap-2" data-testid="chat-unreachable">
+              <p className="min-w-0 flex-1 text-xs text-warning-fg">
+                {networkOn || operateOnly
+                  ? 'Phones cannot reach the chat now.'
+                  : 'Phones are off: turn on Let paired phones and tablets connect.'}
+              </p>
+              {!networkOn && !operateOnly && (
+                <Button size="sm" onClick={openNetwork}>
+                  Open Phones
+                </Button>
+              )}
+            </div>
           )}
           {/* One height, empty or full (a22-review-chat O-S1): a message coming in never moves Timers, Lower Thirds
               and the tools under the section while the operator's pointer is on them. */}
           <div
             className={MESSAGES_BOX}
-            // Seen whole or not at all under a still LIVE block in a short window (operator/live-stand.ts).
+            // Seen whole or not at all under a still LIVE block in a short window (operator/live/live-stand.ts).
             data-live-whole=""
             data-testid="chat-messages-box"
           >
@@ -453,6 +476,7 @@ export function ChatContentsView({
             <ConfirmDialog
               title={DELETE_WORDS.question}
               confirmLabel={DELETE_WORDS.button}
+              forGood
               onCancel={() => setDeleting(null)}
               onConfirm={() => {
                 const id = deleting.id;
@@ -469,6 +493,7 @@ export function ChatContentsView({
             <ConfirmDialog
               title={REMOVE_ALL_WORDS.question}
               confirmLabel={REMOVE_ALL_WORDS.button}
+              forGood
               onCancel={() => setRemovingAll(false)}
               onConfirm={() => {
                 setRemovingAll(false);
@@ -487,6 +512,7 @@ export function ChatContentsView({
               // Its name in the words below, marked private, never in the title (which is the dialog's name too).
               title="Remove this person from the chat?"
               confirmLabel="Remove"
+              forGood
               onCancel={() => setRemoving(null)}
               onConfirm={() => {
                 const who = removing;
@@ -540,7 +566,10 @@ export function ChatContents({ operateOnly }: { operateOnly: boolean }) {
 export function ChatSection() {
   const openAsked = useChatOpen((s) => s.asked);
   const operateOnly = useOperateOnly();
-  const unread = unreadWords(useChatUnread());
+  const unreadCount = useChatUnread();
+  useUnreadSource30(unreadCount);
+  // Where the tools have keys, it is the one on Chat's key that opens (operator/tools/ToolDockStatus.tsx).
+  const mark = useUnreadMark(unreadCount, operateOnly);
   const empty = useChat((s) => (s.view?.messages.length ?? 0) === 0);
   const [clearing, setClearing] = useState(false);
   useEffect(() => {
@@ -560,14 +589,7 @@ export function ChatSection() {
         {...PRIVATE}
         data-testid="section-chat"
         bodyClassName="relative space-y-2 px-3 pb-3"
-        badge={
-          unread && (
-            <Badge tone="info" className="ml-1" data-testid="chat-unread">
-              <span aria-hidden="true">{unread.badge}</span>
-              <span className="sr-only">{`, ${unread.words}`}</span>
-            </Badge>
-          )
-        }
+        badge={mark && <UnreadEnvelope {...mark} words={unreadWords(unreadCount)?.words} />}
         actions={
           operateOnly ? undefined : (
             <>
@@ -604,6 +626,7 @@ export function ChatSection() {
         <ConfirmDialog
           title="Clear the chat?"
           confirmLabel="Clear chat"
+          forGood
           onCancel={() => setClearing(false)}
           onConfirm={() => {
             setClearing(false);

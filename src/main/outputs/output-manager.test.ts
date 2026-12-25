@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ALL_ON, switchFor } from '../../shared/screen-switches';
-import type { DisplayInfo, DisplayKey, ScreenConfig, ScreenRole } from '../../shared/screens';
+import { ALL_ON, switchFor } from '../../shared/screens/screen-switches';
+import type { DisplayInfo, DisplayKey, ScreenConfig, ScreenRole } from '../../shared/screens/screens';
 import { DISPLAY_DROP_MS, OutputManager, type OutputWindow } from './output-manager';
 
 function display(id: number, label: string, x = 0): DisplayInfo {
@@ -197,6 +197,23 @@ describe('OutputManager', () => {
     // The grace it had is over: nothing closes it later.
     advance(DISPLAY_DROP_MS);
     expect(live()).toEqual(['stage@3']);
+  });
+
+  it('a projector pulled out, and another display moved up to its place: the hall’s picture never goes there, and is back with the projector', () => {
+    screens = [screen('audience', hall)];
+    displays = [laptop, hall, stage];
+    manager.reconcile();
+    displays = [
+      laptop,
+      { ...stage, bounds: hall.bounds, key: { ...stage.key, x: hall.key.x, y: hall.key.y } },
+    ];
+    manager.reconcile();
+    expect(opened).toHaveLength(1);
+    expect(opened[0]?.hidden).toBe(true);
+    displays = [laptop, hall, stage];
+    manager.reconcile();
+    expect(opened[0]?.hidden).toBe(false);
+    expect(live()).toEqual(['audience@2']);
   });
 
   it('closes a held output at once when its screen is turned off, and on closeAll', () => {
@@ -483,7 +500,7 @@ describe('OutputManager', () => {
   });
 
   // Session 55: Stage off no longer gives the stage's displays back to the computer; its screens stay, and show
-  // exactly the audience picture (render/StageScreen.tsx), from the engine's state.
+  // exactly the audience picture (render/stage-screen/StageScreen.tsx), from the engine's state.
   it('Stage off keeps every window, the stage’s the same ones, showing; each switch is on and off on its own', () => {
     show();
     const before = opened.length;
@@ -672,6 +689,17 @@ describe('OutputManager as Drashti quits (QA24-QUITRACE-1)', () => {
 });
 
 describe('OutputManager after a refused quit', () => {
+  it('says that the screens changed: the display copies’ sweep, stopped by the quit, is asked for again (alpha.31)', () => {
+    screens = [screen('audience', hall)];
+    manager.reconcile();
+    manager.quitting();
+    changes = 0;
+    manager.reconcile();
+    expect(changes).toBe(0);
+    manager.cancelQuitting();
+    expect(changes).toBe(1);
+  });
+
   it('retains a gap window that refuses closing instead of duplicating it on cancellation', () => {
     screens = [screen('audience', hall)];
     manager.reconcile();

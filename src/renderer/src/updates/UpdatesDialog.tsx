@@ -1,16 +1,26 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import type { UpdateView } from '../../../shared/updates';
-import { formatBytes } from '../../../shared/format';
-import { insetCard } from '../ui/cards';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Download, FolderOpen, RefreshCw } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { Progress } from '../ui/Progress';
-import { Toggle } from '../ui/Toggle';
-import { useMode } from '../operator/mode-store';
+import type { UpdateView } from '../../../shared/help/updates';
+import { formatBytes } from '../../../shared/words/format';
+import { insetCard } from '../ui/lists/cards';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { ComingIn } from '../ui/numbers/ComingIn';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Download, FolderOpen, RefreshCw } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import {
+  beginWork30,
+  progressWork30,
+  settleWork30,
+  updatePhaseWork30,
+  useWorkHold30,
+  useWorkProps30,
+} from '../operator/start/operator-work';
+import { Toggle } from '../ui/buttons/Toggle';
+import { useMode } from '../operator/top-bar/mode-store';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { WaitWords } from '../ui/numbers/Waiting';
 
 /*
  * Help > Check for Updates… (Session 14, Pro Mode): which version this is,
@@ -22,12 +32,43 @@ import { useMode } from '../operator/mode-store';
 
 const useUpdates = create<{ view: UpdateView | null; open: boolean }>(() => ({ view: null, open: false }));
 
+let downloadWork: string | null = null;
+function observeDownload(view: UpdateView): void {
+  if (!downloadWork) return;
+  progressWork30(
+    'update-download',
+    downloadWork,
+    view.progress && view.progress.total > 0 ? view.progress.done / view.progress.total : undefined,
+  );
+  const outcome = updatePhaseWork30(view.phase);
+  if (outcome === null) return;
+  settleWork30('update-download', downloadWork, outcome);
+  downloadWork = null;
+}
+async function downloadUpdate30(): Promise<void> {
+  const id = beginWork30('update-download');
+  downloadWork = id;
+  try {
+    const result = await window.drashti.updates.download();
+    if (result.ok && downloadWork === id) observeDownload(result.view);
+    if (!result.ok && downloadWork === id) {
+      settleWork30('update-download', id, false);
+      downloadWork = null;
+    }
+  } catch {
+    if (downloadWork === id) {
+      settleWork30('update-download', id, false);
+      downloadWork = null;
+    }
+  }
+}
 let connected = false;
 
 export function connectUpdates(): void {
   if (connected) return;
   connected = true;
   window.drashti.updates.onChanged((view) => {
+    observeDownload(view);
     useUpdates.setState({ view });
   });
   window.drashti.updates.onOpen(() => {
@@ -43,6 +84,8 @@ const close = () => {
 };
 
 export function UpdatesDialog() {
+  const work = useWorkProps30('update-download');
+  const holdOrigin = useWorkHold30('update-download');
   const open = useUpdates((s) => s.open);
   const view = useUpdates((s) => s.view);
   useEffect(() => {
@@ -63,7 +106,8 @@ export function UpdatesDialog() {
             className="mr-auto"
             icon={RefreshCw}
             data-testid="updates-check"
-            disabled={view.phase === 'checking' || view.phase === 'downloading' || view.phase === 'waiting'}
+            busy={view.phase === 'checking'}
+            disabled={view.phase === 'downloading' || view.phase === 'waiting'}
             onClick={() => void window.drashti.updates.check()}
           >
             Check now
@@ -73,9 +117,9 @@ export function UpdatesDialog() {
       }
     >
       <div className="space-y-4 text-sm" data-testid="updates-body" data-phase={view.phase}>
-        <p>
+        <p role="status">
           This is Drashti <strong data-testid="updates-current">{view.current}</strong>.{' '}
-          {view.phase === 'checking' && 'Looking for a newer one…'}
+          {view.phase === 'checking' && <WaitWords>Looking for a newer one…</WaitWords>}
           {view.phase === 'up-to-date' && 'It is the newest.'}
         </p>
         {offer && view.phase !== 'up-to-date' && (
@@ -92,23 +136,36 @@ export function UpdatesDialog() {
                 {offer.notes}
               </p>
             )}
-            {view.phase === 'available' && (
+            {(view.phase === 'available' || holdOrigin) && (
               <Button
                 variant="primary"
                 icon={Download}
                 data-testid="updates-download"
-                onClick={() => void window.drashti.updates.download()}
+                {...work}
+                busy={view.phase !== 'available' || work.workState === 'busy'}
+                onClick={() => void downloadUpdate30()}
               >
                 Download
               </Button>
             )}
             {(view.phase === 'downloading' || view.phase === 'waiting') && view.progress && (
               <div className="space-y-1" role="status">
-                <Progress
-                  value={view.progress.total > 0 ? view.progress.done / view.progress.total : 0}
-                  label="Downloading the update"
+                <span
+                  className="sr-only"
+                  role="progressbar"
+                  aria-label="Downloading the update"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={
+                    view.progress.total > 0
+                      ? Math.round((100 * view.progress.done) / view.progress.total)
+                      : undefined
+                  }
                 />
-                <p className="text-muted">
+                <p className="flex items-center gap-2 text-muted">
+                  <ComingIn
+                    share={view.progress.total > 0 ? view.progress.done / view.progress.total : null}
+                  />
                   {view.phase === 'waiting'
                     ? `Waiting: ${view.waitingFor ?? ''}. It goes on by itself afterwards.`
                     : `Downloading in the background: ${formatBytes(view.progress.done)} of ${formatBytes(view.progress.total)}.`}
@@ -120,7 +177,12 @@ export function UpdatesDialog() {
             )}
             {view.phase === 'ready' && (
               <div className="space-y-2" data-testid="updates-ready">
-                <p>Downloaded and checked.</p>
+                <p className="flex items-center gap-2">
+                  <span className="text-accent">
+                    <ComingIn done />
+                  </span>
+                  Downloaded and checked.
+                </p>
                 {view.install === 'at-quit' ? (
                   <Toggle
                     checked={view.installOnQuit}
@@ -154,15 +216,15 @@ export function UpdatesDialog() {
         )}
         <Toggle
           checked={view.autoCheck}
-          label="Look for a newer version once a day (it never downloads or installs by itself)"
+          label="Look for a newer version once a day (it never downloads by itself)"
           data-testid="updates-auto-check"
           onChange={(on) => void window.drashti.updates.setAutoCheck(on)}
         />
-        <p className="text-xs text-muted">
-          Downloads go at a gentle speed and wait while the stream is on air or recording. Nothing installs
-          until Drashti quits, and then only if you said so. Output nodes must run the same version as this
-          computer: update them too (each node offers to, when it sees this one changed).
-        </p>
+        <MoreAbout label="When it downloads and installs">
+          <p>A download is gentle, and waits while the stream is on air or recording.</p>
+          <p>Nothing installs until Drashti quits, and then only if you said so.</p>
+          <p>A node must run the same version as this computer: it offers to update when this one has.</p>
+        </MoreAbout>
       </div>
     </Dialog>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TextElement } from '../../../shared/model';
-import { slideElementSchema } from '../../../shared/model-schema';
+import type { TextElement } from '../../../shared/slides/model';
+import { slideElementSchema } from '../../../shared/slides/model-schema';
 import { groupColor, LYRICS_STYLE, nameFromFile, parseLyricsText } from './text';
 
 const parse = (text: string, name = 'Placeholder Song.txt') => parseLyricsText(Buffer.from(text), name);
@@ -28,7 +28,7 @@ describe('parseLyricsText', () => {
       ['Verse 1', ['Placeholder line one\nPlaceholder line two', 'Placeholder line three']],
       ['Chorus', ['Placeholder chorus']],
     ]);
-    expect(p.groups.map((g) => g.color)).toEqual(['#3e63dd', '#12a594']);
+    expect(p.groups.map((g) => g.color)).toEqual(['#3e63dd', '#ffc53d']);
     expect(p.arrangements).toEqual([]);
     expect(p.issues).toEqual([]);
     expect(p.ref).toBeNull();
@@ -80,10 +80,18 @@ describe('parseLyricsText', () => {
     expect(p.issues.map((i) => i.code)).toEqual(['empty-group', 'no-slides']);
   });
 
-  it('cuts a slide that is too long for one text box, and says so', () => {
+  it('goes on in the next slide when one is too long for its text box, and says so', () => {
     const p = parse('x'.repeat(25_000));
-    expect((p.groups[0]?.slides[0]?.elements[0] as TextElement).text).toHaveLength(20_000);
-    expect(p.issues.map((i) => i.code)).toEqual(['text-cut']);
+    const texts = p.groups[0]?.slides.map((slide) => (slide.elements[0] as TextElement).text);
+    expect(texts).toEqual(['x'.repeat(20_000), 'x'.repeat(5000)]);
+    expect(p.issues.map((i) => i.code)).toEqual(['goes-on']);
+  });
+
+  it('says nothing is left out only where nothing is', () => {
+    const p = parse(`${'Placeholder\n\n'.repeat(1998)}${'Placeholder words. '.repeat(4800)}`);
+    expect(p.issues.map((i) => i.code)).toEqual(['too-many-slides', 'goes-on']);
+    expect(p.issues[0]?.message).toContain('left out');
+    expect(p.issues[1]?.message).toMatch(/^Slide 1999 has more words .* go on in the next\. To choose/u);
   });
 
   it('names presentations after the file', () => {
@@ -95,11 +103,11 @@ describe('parseLyricsText', () => {
   it('colours the usual group names', () => {
     expect(groupColor('Verse 2')).toBe('#3e63dd');
     expect(groupColor('Pre-Chorus')).toBe('#f76b15');
-    // Chorus teal since Session 26g: no red among the defaults, too near LIVE.
-    expect(groupColor('CHORUS')).toBe('#12a594');
-    expect(groupColor('ટેક')).toBe('#12a594');
-    expect(groupColor('Bridge')).toBe('#8e4ec6');
-    expect(groupColor('Ending')).toBe('#00a2c7');
+    // Chorus gold since alpha.31 (teal from Session 26g): no red among the defaults, too near LIVE.
+    expect(groupColor('CHORUS')).toBe('#ffc53d');
+    expect(groupColor('ટેક')).toBe('#ffc53d');
+    expect(groupColor('Bridge')).toBe('#8ec5ff');
+    expect(groupColor('Ending')).toBe('#a7b0c0');
     expect(groupColor('Announcement')).toBeNull();
   });
 });

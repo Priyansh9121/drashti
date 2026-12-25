@@ -11,8 +11,8 @@ import {
 } from 'node:fs';
 import { lstat, mkdir, realpath, rm, statfs, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
-import { cutText } from '../../shared/text';
-import { formatBytes } from '../../shared/format';
+import { cutText } from '../../shared/words/text';
+import { formatBytes } from '../../shared/words/format';
 import {
   aboveTheSetting,
   checkLink,
@@ -38,7 +38,7 @@ import {
   takenKind,
   waitingKind,
   type YouTubeChoice,
-} from '../../shared/links';
+} from '../../shared/library/links';
 import { fileProblem } from '../plain-errors';
 import { publishNamedFile, downloadName, safeName } from './names';
 import {
@@ -54,7 +54,7 @@ import type { YtDlpLaunch } from './youtube-run';
 import { killTree } from './youtube-tools';
 import { markFromInternet } from './zone';
 import type { FolderFile } from '../playlists/folder-playlist';
-import { kindRank, partsInFolderOrder } from '../../shared/folder-order';
+import { kindRank, partsInFolderOrder } from '../../shared/playlists/folder-order';
 
 /*
  * Import from a Link, the main process's side (Session 25b). One link at a
@@ -1036,11 +1036,11 @@ export class LinkService {
       );
     if (look.size !== null && free - look.size < LINK_KEEP_FREE_BYTES)
       return this.refuse(
-        `Saving it (${formatBytes(look.size)}) would leave less than 2 GB free on that disk, which Drashti keeps free for the show. Free up some space, or choose another folder.`,
+        `Saving it (${formatBytes(look.size)}) would leave less than 2 GB free on that drive, which Drashti keeps free for the show. Free up some space, or choose another folder.`,
       );
     if (free < LINK_KEEP_FREE_BYTES)
       return this.refuse(
-        'That disk has less than 2 GB free, which Drashti keeps free for the show. Free up some space, or choose another folder.',
+        'That drive has less than 2 GB free, which Drashti keeps free for the show. Free up some space, or choose another folder.',
       );
     if (!this.folderCurrent(ready))
       return this.refuse('The downloads folder changed. Choose it again before downloading.');
@@ -1125,11 +1125,11 @@ export class LinkService {
       );
     if (picked.bytes !== null && free - picked.bytes < LINK_KEEP_FREE_BYTES)
       return this.refuse(
-        `Saving it (about ${formatBytes(picked.bytes)}) would leave less than 2 GB free on that disk, which Drashti keeps free for the show. Free up some space, choose another folder, or a lower quality.`,
+        `Saving it (about ${formatBytes(picked.bytes)}) would leave less than 2 GB free on that drive, which Drashti keeps free for the show. Free up some space, choose another folder, or a lower quality.`,
       );
     if (free < LINK_KEEP_FREE_BYTES)
       return this.refuse(
-        'That disk has less than 2 GB free, which Drashti keeps free for the show. Free up some space, or choose another folder.',
+        'That drive has less than 2 GB free, which Drashti keeps free for the show. Free up some space, or choose another folder.',
       );
     const run = this.youtubeRun();
     if (!run.ok) return this.refuse(run.message);

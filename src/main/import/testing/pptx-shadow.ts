@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { readZipEntries } from '../zip';
+import { readZipEntries } from '../files/zip';
 import { makeZip } from './zip-writer';
 
 export async function addTestPptxShadow(file: string, slideNumber = 1): Promise<void> {

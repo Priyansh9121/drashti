@@ -1,6 +1,6 @@
-import type { Quote, QuoteLang } from '../../../shared/idle';
-import { QUOTE_LANGS } from '../../../shared/idle';
-import { LANG_FONT_STACK } from '../render/fonts';
+import type { Quote, QuoteLang } from '../../../shared/wallpapers/idle';
+import { QUOTE_LANGS } from '../../../shared/wallpapers/idle';
+import { LANG_FONT_STACK } from '../render/letters/fonts';
 
 /*
  * The idle rotation's quotes as pictures (Session 55, Part 6; the owner's answer of 30 Oct: each quote's words drawn

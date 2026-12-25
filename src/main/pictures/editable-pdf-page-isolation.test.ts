@@ -52,7 +52,8 @@ function setup(pages: number[], checkpoint: SourceRead['checkpoint'] = () => Pro
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 async function jobOf(t: ReturnType<typeof setup>): Promise<string> {

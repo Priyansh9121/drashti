@@ -14,12 +14,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LINK_KEEP_FREE_BYTES } from '../../shared/links';
+import { LINK_KEEP_FREE_BYTES } from '../../shared/library/links';
 import { publishDownload, PublicationFailure } from './link-publication';
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function setup(bytes = 2 * 1024 ** 2) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'drashti-link-publication-')));

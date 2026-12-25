@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { CHAT_INVITE_TTL_MS } from '../../../shared/chat';
+import { CHAT_INVITE_TTL_MS } from '../../../shared/phones/chat';
 import { ChatInviteView } from './ChatInvite';
 
 /*
@@ -57,7 +57,7 @@ describe('the Chat QR in Phones', () => {
 
   it('says to turn the network on first, and shows a refusal in plain words', () => {
     expect(render({ listening: false, invite: INVITE })).toContain(
-      'Turn the network on to show the Chat QR code.',
+      'Turn on “Let paired phones and tablets connect” first.',
     );
     expect(render({ listening: false, invite: INVITE })).not.toContain('data-testid="qr-code"');
     expect(render({ problem: 'Placeholder refusal.' })).toMatch(/role="alert"[^>]*>Placeholder refusal\./);

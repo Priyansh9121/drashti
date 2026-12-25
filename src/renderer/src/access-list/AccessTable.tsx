@@ -15,12 +15,14 @@ import {
   statusWord,
   type AccessColumn,
   type AccessSort,
-} from '../../../shared/access-list';
-import { gmailKey, type AccessPerson } from '../../../shared/access-protocol';
-import { Badge } from '../ui/Badge';
-import { cx } from '../ui/cx';
-import { ArrowDown, ArrowUp, ArrowUpDown } from '../ui/icons';
-import { layoutRows, scrollToShow, visibleRows } from '../ui/virtual';
+} from '../../../shared/access/access-list';
+import { gmailKey, type AccessPerson } from '../../../shared/access/access-protocol';
+import { Badge } from '../ui/drawing/Badge';
+import { ConsoleIcon30 } from '../ui/buttons/ConsoleButtonPaint';
+import { cx } from '../ui/drawing/cx';
+import { ArrowUpDown } from '../ui/drawing/icons';
+import { TurningChevron } from '../ui/panels/TurningChevron';
+import { layoutRows, scrollToShow, visibleRows } from '../ui/lists/virtual';
 
 /*
  * The Access List's table (Session 54, E4): every Gmail shown, one row each, like a spreadsheet: its header and
@@ -372,7 +374,6 @@ export function AccessTable({
           <tr aria-rowindex={1}>
             {ACCESS_COLUMNS.map((c, i) => {
               const sorted = sort.column === c.id;
-              const Arrow = sorted ? (sort.descending ? ArrowDown : ArrowUp) : ArrowUpDown;
               return (
                 <th
                   key={c.id}
@@ -401,7 +402,11 @@ export function AccessTable({
                     }}
                   >
                     <span className="truncate">{c.label}</span>
-                    <Arrow size={12} aria-hidden="true" className={cx('shrink-0', !sorted && 'text-faint')} />
+                    {sorted ? (
+                      <TurningChevron from="up" open={sort.descending} size={12} />
+                    ) : (
+                      <ConsoleIcon30 icon={ArrowUpDown} size={12} className="shrink-0 text-faint" />
+                    )}
                   </button>
                 </th>
               );

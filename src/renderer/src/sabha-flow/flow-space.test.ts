@@ -29,7 +29,7 @@ function computer(stored: Record<string, string> = {}) {
 
 async function stores() {
   const flow = await import('./flow-store');
-  const library = await import('../library/library-store');
+  const library = await import('../library/list/library-store');
   return { flow, library };
 }
 
@@ -87,9 +87,9 @@ describe('Sabha flow and the library: one space at a time (flowspace27)', () => 
 
   it('the Library and Sabha flow buttons: both at the top while both spaces are shut, both gone while either is open', async () => {
     computer();
-    // The buttons' tooltips bring ui/motion.ts, which waits for the page to load: it never does here.
+    // The buttons' tooltips bring ui/movement/motion.ts, which waits for the page to load: it never does here.
     vi.stubGlobal('document', { readyState: 'loading' });
-    const { SpaceButtons, spaceButtonsShown } = await import('../operator/LibrarySheet');
+    const { SpaceButtons, spaceButtonsShown } = await import('../operator/layout/LibrarySheet');
     // Both shut (a static render reads the stores as they start): Pro Mode's two buttons, Simple Mode's one.
     const pro = { library: true, flow: true };
     const simple = { library: false, flow: true };

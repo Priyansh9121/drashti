@@ -135,7 +135,7 @@ describe('the computer’s addresses', () => {
 describe('the tests’ network file (DRASHTI_TEST_NETWORK_FILE)', () => {
   let dir = '';
   afterEach(() => {
-    if (dir) rmSync(dir, { recursive: true, force: true });
+    if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     dir = '';
   });
 

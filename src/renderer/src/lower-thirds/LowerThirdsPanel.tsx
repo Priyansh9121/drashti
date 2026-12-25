@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../shared/lower-thirds';
+import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../shared/lower-thirds/lower-third-words';
 import { useEngine } from '../engine/engine-store';
 import { clickedMany } from '../music/music-store';
-import { isRemoveKey } from '../playlists/playlist-shared';
-import { Button, IconButton } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Captions, Palette, Pencil, Plus } from '../ui/icons';
-import { rowClass } from '../ui/ListRow';
-import { LIVE_SECTION, Panel } from '../ui/Panel';
-import { EmptyState } from '../ui/States';
+import { aboutToShow } from '../operator/live/about-to-show';
+import { isRemoveKey } from '../playlists/panel/playlist-shared';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Captions, Palette, Pencil, Plus } from '../ui/drawing/icons';
+import { rowClass } from '../ui/lists/ListRow';
+import { LIVE_SECTION, Panel } from '../ui/panels/Panel';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState } from '../ui/panels/States';
 import {
   BoxOverlay,
   boxChoice,
@@ -17,10 +19,10 @@ import {
   isSelectAll,
   rowsTouching,
   useBoxSelect,
-} from '../ui/select-many';
-import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
-import { TrashButton } from '../ui/TrashButton';
-import { Truncate } from '../ui/Truncate';
+} from '../ui/lists/select-many';
+import { SteadyRoom, useSteadyRoom } from '../ui/panels/steady-room';
+import { TrashButton } from '../ui/buttons/TrashButton';
+import { Truncate } from '../ui/lists/Truncate';
 import { useOperateOnly } from '../simple/simple-features-store';
 import {
   connectLowerThirds,
@@ -49,7 +51,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
   }, []);
   const listRef = useRef<HTMLUListElement>(null);
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/panels/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
@@ -108,7 +110,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
           is in its ?). The strip's New… above is the way in, with no second one here (one Tab stop, as Messages' and
           Timers' empty states: focus-keeper :410). */}
       {items.length === 0 ? (
-        <EmptyState icon={Captions} title="No lower thirds yet" compact>
+        <EmptyState figure={<LineFigure name="microphone" />} title="No lower thirds yet" compact first>
           <p>A lower third shows a name, a title or a place across the bottom of the picture.</p>
           {operateOnly && <p>They are made in Pro Mode.</p>}
         </EmptyState>
@@ -138,6 +140,8 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
             tabIndex={-1}
             aria-label="Lower thirds"
             data-testid="lower-thirds"
+            data-targets-box=""
+            data-follow=""
             className="relative max-h-64 space-y-1 overflow-y-auto focus:outline-none"
             onPointerDown={operateOnly ? undefined : box.onPointerDown}
             onKeyDown={(e) => {
@@ -159,9 +163,11 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
                   className="flex items-center gap-1.5"
                   data-select-id={lt.id}
                   data-testid="lower-third-row"
+                  data-tool-keys=""
                   data-id={lt.id}
                   data-up={up ? 'true' : undefined}
                   data-marked={chosen ? 'true' : undefined}
+                  {...aboutToShow({ lowerThirdId: lt.id })}
                 >
                   <button
                     type="button"

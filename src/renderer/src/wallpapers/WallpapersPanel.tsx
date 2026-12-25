@@ -1,31 +1,39 @@
+import { RollNumber30 } from '../ui/numbers/RollNumber';
+import { useWorkProps30 } from '../operator/start/operator-work';
+import { OperatorSkeleton30 } from '../operator/start/OperatorSkeleton';
 import { useEffect, useId, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { Wallpaper } from '../../../shared/wallpapers';
-import { wallpaperMissing } from '../../../shared/wallpaper-missing';
+import type { Wallpaper } from '../../../shared/wallpapers/wallpapers';
+import { wallpaperMissing } from '../../../shared/wallpapers/wallpaper-missing';
 import type { FileTarget } from '../files/file-menu';
 import { fileMenuProps } from '../files/FileMenu';
 import { useWhatIsThis } from '../help/WhatIsThis';
-import { relinkMedia } from '../library/import-store';
-import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag';
-import { MediaStill } from '../render/MediaStill';
-import { Button, IconButton } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { DROP_AREA } from '../ui/drop-area';
-import { Dialog } from '../ui/Dialog';
+import { relinkMedia } from '../library/import/import-store';
+import { dragKind, droppedIds, droppedPaths, dragsOver, hasFiles } from '../playlists/rows/drag';
+import { MediaStill } from '../render/video/MediaStill';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { DROP_AREA } from '../ui/lists/drop-area';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
 import {
   AlertTriangle,
   Check,
   Download,
   FileQuestion,
   ImagePlus,
+  Import,
+  Palette,
   Repeat2,
-  Upload,
   Wallpaper as WallpaperIcon,
   X,
-} from '../ui/icons';
-import { useScrolls } from '../ui/scrolls';
-import { EmptyState } from '../ui/States';
-import { Truncate } from '../ui/Truncate';
+} from '../ui/drawing/icons';
+import { nearing31 } from '../ui/lists/in-sight';
+import { Near31 } from '../ui/Near';
+import { useScrolls } from '../ui/lists/scrolls';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState, Loading } from '../ui/panels/States';
+import { Truncate } from '../ui/lists/Truncate';
+import { MakeBackground } from './make/LazyMakeBackground';
 import { WallpaperEditor } from './WallpaperEditor';
 import {
   addWallpaperFiles,
@@ -33,14 +41,16 @@ import {
   chooseWallpaper,
   deleteWallpaper,
   importWallpapers,
+  putUpAsWallpaper,
   renameWallpaper,
   requestDeleteWallpaper,
   useWallpapers,
   watchWallpapers,
 } from './wallpaper-store';
 import { addWhenEndsToMenu } from './when-ends';
-import { GOLD_EDGE, GOLD_SIGN } from '../ui/signature';
+import { GOLD_EDGE, GOLD_SIGN } from '../ui/drawing/signature';
 import { chooseWallpaperFromPicker } from './wallpaper-picker';
+import './wallpaper-panel.css';
 
 /*
  * The wallpapers (Session 55, Part 6), in the Playlists panel itself: under the playlists (and the open folder
@@ -51,6 +61,9 @@ import { chooseWallpaperFromPicker } from './wallpaper-picker';
  * right-click menu (Part 14) has Use as the wallpaper, Edit wallpaper… (its pictures, their seconds and the fade),
  * Rename… and Delete…, each with Undo.
  */
+
+/** The tiles' one watcher: each draws its picture as it comes near, not every one of a hundred as the picker opens. */
+const nearing = nearing31('ul', 400);
 
 /** A drag the wallpapers take: files from the computer, or media from the library. */
 const takes = (e: DragEvent): boolean => hasFiles(e) || dragKind(e) === 'media';
@@ -131,6 +144,7 @@ export function WallpaperTileView({
       <button
         type="button"
         data-testid="wallpaper-tile"
+        data-tilt=""
         data-wallpaper-id={wallpaper.id}
         data-wallpaper-choice={picker ? '' : undefined}
         data-missing={missing ? missing.kind : undefined}
@@ -145,7 +159,7 @@ export function WallpaperTileView({
           'group flex w-full min-w-0 items-center gap-1 rounded-md border p-0.5 text-left transition-colors',
           '@[15rem]/wallpaper-list:flex-col @[15rem]/wallpaper-list:items-stretch @[15rem]/wallpaper-list:gap-0 @[15rem]/wallpaper-list:p-1',
           over
-            ? // The one row drop (ui/row-drop.css): warmed by colour, a field line drawn out from its centre.
+            ? // The one row drop (ui/lists/row-drop.css): warmed by colour, a field line drawn out from its centre.
               'list-row-drop border-transparent bg-[var(--d-hover,var(--color-panel-2))]'
             : chosen
               ? // Its edge in the brand's gold (alpha.28, P12 Signature 3: brand.ts), its ✓ on gold below.
@@ -154,12 +168,12 @@ export function WallpaperTileView({
                 'border-transparent hover:bg-panel-2 active:bg-[var(--d-press,var(--color-panel-3))]',
         )}
         onClick={() => void chooseWallpaperFromPicker(chosen ? null : wallpaper.id, onChosen)}
-        onDragOver={(e) => {
+        {...dragsOver((e) => {
           if (!takes(e)) return;
           e.preventDefault();
           e.stopPropagation();
           setOver(true);
-        }}
+        })}
         // Only on leaving the tile itself, not its picture or name (alpha.28 UI P2, left audit C4).
         onDragLeave={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
@@ -182,7 +196,10 @@ export function WallpaperTileView({
           )}
         >
           {shown ? (
-            <MediaStill mediaId={shown.mediaId} media="image" />
+            <Near31 nearing={nearing} className="absolute inset-0">
+              <MediaStill mediaId={shown.mediaId} media="image" />
+              <OperatorSkeleton30 identity={`wallpaper-${wallpaper.id}-${shown.mediaId}`} />
+            </Near31>
           ) : (
             <span
               data-testid="wallpaper-missing"
@@ -288,25 +305,18 @@ function DeleteQuestion() {
     useWallpapers.setState({ asking: null });
   };
   return (
-    <Dialog
+    <ConfirmDialog
       title="Delete the wallpaper in use?"
-      size="sm"
-      onClose={close}
+      confirmLabel="Delete"
+      onCancel={close}
+      onConfirm={() => void deleteWallpaper(asking.id, asking.name)}
       testId="wallpaper-delete-confirm"
-      footer={
-        <>
-          <Button onClick={close}>Cancel</Button>
-          <Button variant="danger" onClick={() => void deleteWallpaper(asking.id, asking.name)}>
-            Delete
-          </Button>
-        </>
-      }
     >
-      <p className="text-sm">
-        “{asking.name}” is the wallpaper in use: the screens show it whenever nothing is up. Deleted, they
-        show black until another is chosen. Undo brings it back.
+      <p>
+        The screens show “{asking.name}” whenever nothing is up. Without it they show black, until another is
+        chosen. Undo brings it back.
       </p>
-    </Dialog>
+    </ConfirmDialog>
   );
 }
 
@@ -323,9 +333,12 @@ export function WallpapersPanel({
   onChosen?: () => void;
 } = {}) {
   const view = useWallpapers((s) => s.view);
+  const importWork = useWorkProps30('wallpaper-import');
+  const initialReadSettled = useWallpapers((s) => s.initialReadSettled);
   // The editor drawn afresh for each wallpaper edited: what was typed for one never shows for the next.
   const editing = useWallpapers((s) => s.editing);
   const [over, setOver] = useState(false);
+  const [making, setMaking] = useState(false);
   const headingId = useId();
   // What is this? (Pro Mode's: Simple Mode has no ? of its own), its room held while Help is off (alpha.24,
   // middlehelp): Help coming or going never moves Import…. In the picker too (alpha.29, middle-help:152): there its ?
@@ -352,12 +365,12 @@ export function WallpapersPanel({
         // The column's one drop language (alpha.28 UI P2, left audit B4): its accent edge, as well as its fill.
         over && cx('bg-panel-2', DROP_AREA),
       )}
-      onDragOver={(e) => {
+      {...dragsOver((e) => {
         if (!takes(e)) return;
         e.preventDefault();
         e.stopPropagation();
         setOver(true);
-      }}
+      })}
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
       }}
@@ -370,22 +383,45 @@ export function WallpapersPanel({
           heading to "Wallpap"); its icon alone narrower, named Import… either way. On the left column's lines (alpha.27,
           ui-top11): Import… ends 8 px in, where the pills, the rows and the tiles end. */}
       {/* One heading height in the column (alpha.28 UI P2, left audit A6): h-10, as the others. */}
-      <div className="@container/wallpapers flex h-10 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
-        <h2 id={headingId} className="flex flex-1 items-center gap-1.5 px-1 font-display text-sm font-bold">
+      <div
+        className={`@container/wallpapers flex shrink-0 items-center gap-1 pr-2 pl-3 ${picker ? 'h-10' : 'min-h-10 flex-wrap py-1'}`}
+        data-strip=""
+      >
+        <h2
+          id={headingId}
+          className={`flex flex-1 items-center gap-1.5 pr-0 pl-2 font-display text-sm font-bold ${picker ? '' : 'min-w-max'}`}
+        >
           {!picker && <WallpaperIcon size={15} aria-hidden="true" className="shrink-0 text-muted" />}
           Wallpapers
-          {picker && <span data-testid="wallpaper-picker-count">{wallpapers.length}</span>}
+          {picker && (
+            <span data-testid="wallpaper-picker-count">
+              <RollNumber30 value={wallpapers.length} />
+            </span>
+          )}
         </h2>
         {/* Its ? before Import… (alpha.27, ui-top11, the lead's call C): its held room lies beside the heading, so
             Import… ends on the column's edge with Help off as on. */}
         {!picker && help.button}
+        {!picker && (
+          <IconButton
+            icon={Palette}
+            size="sm"
+            label="Make a background…"
+            data-testid="wallpapers-make"
+            onClick={() => {
+              setMaking(true);
+            }}
+          />
+        )}
         <Button
           size="sm"
-          icon={picker ? Upload : ImagePlus}
+          className={picker ? undefined : 'ml-auto @max-[224px]/wallpapers:px-1'}
+          icon={picker ? Import : ImagePlus}
           data-testid="wallpapers-import"
           // Its title begins with its name, as it may show its icon alone (middlehelp; the top bar's rule).
           title="Import…: bring pictures in as wallpapers"
           aria-label="Import…"
+          {...importWork}
           onClick={() => void importWallpapers()}
         >
           <span className={picker ? 'wallpaper-picker-import-words' : 'hidden @[14rem]/wallpapers:inline'}>
@@ -403,41 +439,72 @@ export function WallpapersPanel({
         )}
       </div>
       {chosenOne && <MissingNotice wallpaper={chosenOne} />}
-      {wallpapers.length === 0 ? (
-        <div
-          ref={emptyBox}
-          role="group"
-          aria-label="No wallpapers yet"
-          // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2), as the playlists' empty note's: the
-          // column round it would cut a ring drawn 2 px out.
-          className="min-h-0 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
-          tabIndex={emptyScrolls ? 0 : undefined}
-        >
-          <EmptyState icon={WallpaperIcon} title="No wallpapers yet" compact data-testid="wallpapers-empty">
-            Drop pictures here or use Import. The one you choose shows whenever nothing else is on the
-            screens.
-          </EmptyState>
+      <div
+        className={cx(
+          'relative flex min-h-0 flex-1 flex-col',
+          picker ? '[--skeleton-tile:9rem]' : '[--skeleton-tile:4.5rem]',
+        )}
+      >
+        {view === null && !initialReadSettled ? (
+          // Not read yet is not empty: only its shapes stand there, and a screen reader hears that they are coming.
+          <Loading unseen label="Looking for wallpapers…" />
+        ) : wallpapers.length === 0 ? (
+          <div
+            ref={emptyBox}
+            role="group"
+            aria-label="No wallpapers yet"
+            // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2), as the playlists' empty note's: the
+            // column round it would cut a ring drawn 2 px out.
+            className="min-h-0 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
+            tabIndex={emptyScrolls ? 0 : undefined}
+          >
+            <EmptyState
+              figure={<LineFigure name="projector" />}
+              title="No wallpapers yet"
+              compact
+              first
+              data-testid="wallpapers-empty"
+            >
+              Drop pictures here, use Import or make one. The one you choose shows whenever nothing else is on
+              the screens.
+            </EmptyState>
+          </div>
+        ) : (
+          // The ring's room above the first row (alpha.27, ui-flows12): the list scrolls, so its top cut the first row's
+          // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs. One short row each under 15rem
+          // (WallpaperTile), three tiles to a row from 15rem: two tiles to a row in the least column (ui-flows12,
+          // e553cb036) took two rows, and in CI's Windows window the playlists kept 176 of their 180 px (wallpapers.spec).
+          <ul
+            aria-label="Wallpapers"
+            data-wallpaper-grid={picker ? '' : undefined}
+            className="grid min-h-0 grid-cols-1 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2 @[15rem]/wallpaper-list:grid-cols-3"
+          >
+            {wallpapers.map((w) => (
+              <WallpaperTile
+                key={w.id}
+                wallpaper={w}
+                chosen={w.id === view?.chosenId}
+                picker={picker}
+                onChosen={onChosen}
+              />
+            ))}
+          </ul>
+        )}
+        <OperatorSkeleton30 identity="wallpaper-list" pending={!initialReadSettled} shape="tiles" />
+      </div>
+      {picker && (
+        <div className="shrink-0 p-2">
+          <Button
+            className="w-full"
+            icon={Palette}
+            data-testid="wallpapers-make"
+            onClick={() => {
+              setMaking(true);
+            }}
+          >
+            Make a background…
+          </Button>
         </div>
-      ) : (
-        // The ring's room above the first row (alpha.27, ui-flows12): the list scrolls, so its top cut the first row's
-        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs. One short row each under 15rem
-        // (WallpaperTile), three tiles to a row from 15rem: two tiles to a row in the least column (ui-flows12,
-        // e553cb036) took two rows, and in CI's Windows window the playlists kept 176 of their 180 px (wallpapers.spec).
-        <ul
-          aria-label="Wallpapers"
-          data-wallpaper-grid={picker ? '' : undefined}
-          className="grid min-h-0 grid-cols-1 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2 @[15rem]/wallpaper-list:grid-cols-3"
-        >
-          {wallpapers.map((w) => (
-            <WallpaperTile
-              key={w.id}
-              wallpaper={w}
-              chosen={w.id === view?.chosenId}
-              picker={picker}
-              onChosen={onChosen}
-            />
-          ))}
-        </ul>
       )}
       {picker && (
         <div className="wallpaper-picker-hint">
@@ -448,6 +515,14 @@ export function WallpapersPanel({
       )}
       <WallpaperEditor key={editing ?? ''} />
       <DeleteQuestion />
+      {making && (
+        <MakeBackground
+          onUse={putUpAsWallpaper}
+          onClose={() => {
+            setMaking(false);
+          }}
+        />
+      )}
     </div>
   );
 }

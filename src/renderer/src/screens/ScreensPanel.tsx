@@ -6,35 +6,38 @@ import type {
   ScreenGroupConfig,
   ScreenState,
   ScalingMode,
-} from '../../../shared/screens';
-import { shortcutText } from '../../../shared/keymap';
+} from '../../../shared/screens/screens';
+import { shortcutText } from '../../../shared/controls/keymap';
 import {
   CANVAS_PRESETS,
   GROUP_ROLE_WORDS,
   SCALING_MODES,
   SCALING_WORDS,
   SCREEN_STATE_WORDS,
-} from '../../../shared/screens';
-import { SWITCH_NAMES, switchFor } from '../../../shared/screen-switches';
-import { screenLabels } from '../../../shared/screen-labels';
-import { insetCard } from '../ui/cards';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { Field, Select, TextInput } from '../ui/Field';
-import { Blend, Crop, Monitor, Plus, ScanEye, Trash2, Wand2 } from '../ui/icons';
+} from '../../../shared/screens/screens';
+import { SWITCH_NAMES, switchFor } from '../../../shared/screens/screen-switches';
+import { screenLabels } from '../../../shared/screens/screen-labels';
+import { insetCard } from '../ui/lists/cards';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, TextInput } from '../ui/panels/Field';
+import { Blend, Crop, Plus, ScanEye, Wand2 } from '../ui/drawing/icons';
 import { openSetup } from '../setup/setup-store';
-import { Kbd } from '../ui/Kbd';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { EmptyState, Loading } from '../ui/States';
-import { Checkbox } from '../ui/Toggle';
+import { Kbd } from '../ui/drawing/Kbd';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState, Loading } from '../ui/panels/States';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { nodesAction } from '../nodes/nodes-store';
+import { useScreenLight31 } from './screen-light';
 import { cancelCover, connectScreens, screensAction, useScreens } from './screens-store';
 import { GroupLanguages } from './GroupLanguages';
 import { connectStageLayouts } from '../stage/stage-layouts-store';
 import { SoundOutput } from './SoundOutput';
 import { ScreenCards } from './ScreenCards';
+import { DeleteGroup, RemoveScreen } from './RemoveAsk';
 import { NodesSection } from './NodesSection';
 import { DisplayRow } from './DisplayRow';
 import { useControlsDisplay } from './controls-display';
@@ -44,8 +47,9 @@ import {
   RESTARTING_WORDS,
   restartingSentence,
   stoppedSentence,
-} from '../../../shared/screens-summary';
+} from '../../../shared/screens/screens-summary';
 import { WidePicture } from './WidePicture';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 // The words are a phone's too (Session 54, the phone as a full Drashti).
 const stateText = SCREEN_STATE_WORDS;
@@ -230,62 +234,9 @@ function ScreenRow({
             update({ enabled: e.target.checked });
           }}
         />
-        <Button
-          variant="danger"
-          size="sm"
-          icon={Trash2}
-          onClick={() => void screensAction(() => bridge().removeScreen(screen.id))}
-        >
-          Remove
-        </Button>
+        <RemoveScreen id={screen.id} name={label} testId="screen-remove-confirm" />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <NumberField
-          label="Canvas width"
-          value={screen.canvasWidth}
-          onCommit={(canvasWidth) => {
-            update({ canvasWidth });
-          }}
-        />
-        <NumberField
-          label="height"
-          value={screen.canvasHeight}
-          onCommit={(canvasHeight) => {
-            update({ canvasHeight });
-          }}
-        />
-        <label className="flex items-center gap-1.5 text-xs text-muted">
-          Preset
-          <Select
-            value={preset ? preset.label : 'custom'}
-            onChange={(e) => {
-              const p = CANVAS_PRESETS.find((x) => x.label === e.target.value);
-              if (p) update({ canvasWidth: p.width, canvasHeight: p.height });
-            }}
-          >
-            {!preset && <option value="custom">Custom</option>}
-            {CANVAS_PRESETS.map((p) => (
-              <option key={p.label} value={p.label}>
-                {p.label}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="flex items-center gap-1.5 text-xs text-muted">
-          Scaling
-          <Select
-            value={screen.scaling}
-            onChange={(e) => {
-              update({ scaling: e.target.value as ScalingMode });
-            }}
-          >
-            {SCALING_MODES.map((m) => (
-              <option key={m} value={m}>
-                {SCALING_WORDS[m]}
-              </option>
-            ))}
-          </Select>
-        </label>
         {/* Its picture's zoom, move and corners (x27); a key and fill pair's key draws its fill's. */}
         {screen.feed === 'key' ? (
           <span className="text-xs text-muted" data-testid="screen-key-follows">
@@ -309,6 +260,57 @@ function ScreenRow({
           </span>
         )}
       </div>
+      {/* For an LED wall and the like: the usual display never needs it. */}
+      <MoreAbout label={`Picture size: ${String(screen.canvasWidth)} × ${String(screen.canvasHeight)}`}>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-1.5 text-xs text-muted">
+            A usual size
+            <Select
+              value={preset ? preset.label : 'custom'}
+              onChange={(e) => {
+                const p = CANVAS_PRESETS.find((x) => x.label === e.target.value);
+                if (p) update({ canvasWidth: p.width, canvasHeight: p.height });
+              }}
+            >
+              {!preset && <option value="custom">Custom</option>}
+              {CANVAS_PRESETS.map((p) => (
+                <option key={p.label} value={p.label}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <NumberField
+            label="Width"
+            value={screen.canvasWidth}
+            onCommit={(canvasWidth) => {
+              update({ canvasWidth });
+            }}
+          />
+          <NumberField
+            label="Height"
+            value={screen.canvasHeight}
+            onCommit={(canvasHeight) => {
+              update({ canvasHeight });
+            }}
+          />
+          <label className="flex items-center gap-1.5 text-xs text-muted">
+            On the display
+            <Select
+              value={screen.scaling}
+              onChange={(e) => {
+                update({ scaling: e.target.value as ScalingMode });
+              }}
+            >
+              {SCALING_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {SCALING_WORDS[m]}
+                </option>
+              ))}
+            </Select>
+          </label>
+        </div>
+      </MoreAbout>
       {adjusting && (
         <AdjustPicture
           screen={screen}
@@ -388,14 +390,7 @@ function GroupCard({
             One wide picture…
           </Button>
         )}
-        <Button
-          variant="danger"
-          size="sm"
-          icon={Trash2}
-          onClick={() => void screensAction(() => bridge().deleteGroup(group.id))}
-        >
-          Delete group
-        </Button>
+        <DeleteGroup group={group} />
       </div>
       {widening && (
         <WidePicture
@@ -479,6 +474,7 @@ function useFocusDisplay(listed: boolean): void {
 export function ScreensPanel({ onClose, platform }: { onClose: () => void; platform: string }) {
   const { snapshot, error, busy } = useScreens();
   useFocusDisplay(snapshot !== null);
+  useScreenLight31();
   const [newGroup, setNewGroup] = useState('');
   // The display the controls are on, marked in the list (Session 50).
   const controlsDisplayId = useControlsDisplay();
@@ -499,7 +495,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
   return (
     <Dialog
       title="Screens"
-      subtitle="Where the show goes: the projector, the stage screen and YouTube; each display, and the sound."
+      subtitle="Where the show goes: each display, YouTube, and the sound."
       placement="right"
       size="lg"
       onClose={onClose}
@@ -528,15 +524,13 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
       <SoundOutput />
       <section className="space-y-2">
         <SectionTitle>Connected displays</SectionTitle>
-        <p className="text-xs text-muted">
-          A display plugged in sets itself: the first extra screen shows the audience picture; the next shows
-          the stage. Change one here in one click: each display remembers its job. Resolution and refresh rate
-          are what the computer reports. Drashti never changes them.
+        <p className="text-sm text-muted">
+          A display sets itself when it is plugged in, and remembers its job. Change it here.
         </p>
         {!snapshot ? (
           <Loading label="Looking for displays…" />
         ) : (
-          <ul className="space-y-2">
+          <ul className="space-y-2" data-group-lift="">
             {snapshot.displays.map((d) => (
               <DisplayRow
                 key={d.id}
@@ -549,6 +543,10 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
             ))}
           </ul>
         )}
+        <MoreAbout label="How a display sets itself">
+          <p>Plugged in, the first extra screen shows the audience picture; the next shows the stage.</p>
+          <p>Resolution and refresh rate are what the computer reports. Drashti never changes them.</p>
+        </MoreAbout>
       </section>
       <NodesSection groups={(snapshot?.groups ?? []).filter((g) => g.role !== 'stream')} />
       <section className="space-y-3">
@@ -573,12 +571,12 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
               }}
             />
           </Field>
-          <Button variant="primary" icon={Plus} type="submit" disabled={busy || !newGroup.trim()}>
+          <Button variant="primary" icon={Plus} type="submit" busy={busy} disabled={!newGroup.trim()}>
             Add group
           </Button>
         </form>
         {snapshot?.groups.every((g) => g.role === 'stream') && (
-          <EmptyState icon={Monitor} title="No screen groups yet" compact>
+          <EmptyState figure={<LineFigure name="projector" />} title="No screen groups yet" compact first>
             A group shows one picture on several displays, for example Main Hall. Add one above.
           </EmptyState>
         )}

@@ -1,10 +1,15 @@
-import { CHAT_REFUSAL, type ChatMessage, chatNameSchema, chatTextSchema } from '../../../../shared/chat';
-import { parsePlain } from '../../../../shared/plain-parse';
-import { cleanRenameName } from '../../../../shared/rename-name';
+import {
+  CHAT_REFUSAL,
+  type ChatMessage,
+  chatNameSchema,
+  chatTextSchema,
+} from '../../../../shared/phones/chat';
+import { parsePlain } from '../../../../shared/words/plain-parse';
+import { cleanRenameName } from '../../../../shared/words/rename-name';
 
 /*
  * The phone's chat (QA23-CHAT-1), its rules before anything is sent: a name and a message checked by the contract's
- * own rules (shared/chat.ts), so the page says what Main would say, in its words, without asking (Main checks them
+ * own rules (shared/phones/chat.ts), so the page says what Main would say, in its words, without asking (Main checks them
  * again and has the last word); and which messages are news to this phone.
  */
 

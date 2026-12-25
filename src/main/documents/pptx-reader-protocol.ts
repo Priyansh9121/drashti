@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { sourceTimingDeck } from '../../shared/deck-source-timing';
-import { EDITABLE_SOURCE_LIMITS, type PreparedSourcePage } from '../../shared/editable-source';
-import { hexColorSchema, slideElementSchema } from '../../shared/model-schema';
+import { sourceTimingDeck } from '../../shared/decks/deck-source-timing';
+import { EDITABLE_SOURCE_LIMITS, type PreparedSourcePage } from '../../shared/decks/editable-source';
+import { hexColorSchema, slideElementSchema } from '../../shared/slides/model-schema';
 
 /**
  * Every drawing's frame is finite numbers within ±1,000,000, Main's own bound. It answers for any value and never

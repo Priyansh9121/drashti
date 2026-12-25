@@ -1,16 +1,17 @@
+import { HumanDate30 } from '../ui/numbers/HumanDate';
 import { useState } from 'react';
-import type { Lang } from '../../../shared/model';
-import { LANGS } from '../../../shared/model';
-import type { ShastraTextInfo } from '../../../shared/shastra';
-import { LANG_NAMES, LANG_SHORT } from '../../../shared/themes';
-import { importWithDialog } from '../library/import-store';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { BookOpen, Trash2, Upload } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { EmptyState } from '../ui/States';
-import { plural } from '../ui/text';
+import type { Lang } from '../../../shared/slides/model';
+import { LANGS } from '../../../shared/slides/model';
+import type { ShastraTextInfo } from '../../../shared/library/shastra';
+import { LANG_NAMES, LANG_SHORT } from '../../../shared/slides/themes';
+import { importWithDialog } from '../library/import/import-store';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { BookOpen, Import, Trash2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { EmptyState } from '../ui/panels/States';
+import { plural } from '../ui/drawing/text';
 import { loadTexts, openTexts, useShastra } from './shastra-store';
 
 /*
@@ -44,6 +45,16 @@ export function TextsDialog() {
     setProblem(null);
   };
 
+  const load = (
+    <Button
+      variant={texts.length > 0 ? 'secondary' : 'primary'}
+      icon={Import}
+      data-testid="load-shastra-text"
+      onClick={() => void importWithDialog('files')}
+    >
+      Load a book…
+    </Button>
+  );
   return (
     <Dialog
       title="Books"
@@ -52,11 +63,7 @@ export function TextsDialog() {
       closeLabel="Close Books"
       size="lg"
       testId="shastra-texts-dialog"
-      headerActions={
-        <Button icon={Upload} data-testid="load-shastra-text" onClick={() => void importWithDialog('files')}>
-          Load a book…
-        </Button>
-      }
+      headerActions={texts.length > 0 && load}
     >
       {problem && (
         <Notice tone="warning" compact className="mb-3" onDismiss={() => setProblem(null)}>
@@ -64,8 +71,8 @@ export function TextsDialog() {
         </Notice>
       )}
       {texts.length === 0 ? (
-        <EmptyState icon={BookOpen} title="No books loaded">
-          Load a book with Load a book… above, or drag its file onto the library.
+        <EmptyState icon={BookOpen} title="No books loaded" first action={load}>
+          A book’s verses can then go on the screens. You can also drag its file onto the library.
         </EmptyState>
       ) : (
         <table className="w-full text-sm" data-testid="shastra-texts-table">
@@ -86,7 +93,7 @@ export function TextsDialog() {
                   <span className="block font-medium">{t.name}</span>
                   <span className="block text-xs text-muted">
                     Type “{t.abbreviation}”{t.sectionCount > 0 ? ', a section' : ''} and a number · loaded{' '}
-                    {new Date(t.loadedAt).toLocaleDateString()}
+                    <HumanDate30 value={t.loadedAt} />
                   </span>
                 </td>
                 <td className="py-2 pr-3 text-muted tabular-nums">
@@ -117,47 +124,27 @@ export function TextsDialog() {
         </table>
       )}
       {removing && (
-        <Dialog
-          title={`Remove ${removing.name}?`}
-          role="alertdialog"
-          size="sm"
-          onClose={() => {
+        <ConfirmDialog
+          title={`Remove “${removing.name}”?`}
+          confirmLabel="Remove"
+          forGood
+          testId="shastra-remove-confirm"
+          onCancel={() => {
             setRemoving(null);
           }}
-          closeButton={false}
-          testId="shastra-remove-confirm"
-          footer={
-            <>
-              <Button
-                data-autofocus
-                onClick={() => {
-                  setRemoving(null);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  const text = removing;
-                  setRemoving(null);
-                  void window.drashti.shastra.remove(text.id).then((r) => {
-                    if (r.ok) useShastra.setState({ texts: r.texts });
-                    else setProblem(r.message);
-                    void loadTexts();
-                  });
-                }}
-              >
-                Remove
-              </Button>
-            </>
-          }
+          onConfirm={() => {
+            const text = removing;
+            setRemoving(null);
+            void window.drashti.shastra.remove(text.id).then((r) => {
+              if (r.ok) useShastra.setState({ texts: r.texts });
+              else setProblem(r.message);
+              void loadTexts();
+            });
+          }}
         >
-          <p className="text-sm text-muted">
-            Its {plural(removing.itemCount, 'item')} leave the library. Playlists that name its passages show
-            them as missing until the book is loaded again.
-          </p>
-        </Dialog>
+          Its {plural(removing.itemCount, 'item')} leave the library. Playlists that name its passages show
+          them as missing until the book is loaded again.
+        </ConfirmDialog>
       )}
     </Dialog>
   );

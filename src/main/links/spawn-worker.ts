@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { LinkWorker } from './link-service';
 import type { FromWorker, ToWorker } from './protocol';
-import { forkUtility } from '../utility-fork';
+import { forkUtility } from '../app/utility-fork';
 
 /** The built download process sits next to the main bundle (see electron.vite.config.ts). */
 export const downloadWorkerPath = (): string => join(__dirname, 'download-worker.js');

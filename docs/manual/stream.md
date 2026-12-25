@@ -52,7 +52,7 @@ When the stream starts following a show already running, the current picture is 
 
 **What it is.** A recording of the sabha on this computer: **Record sound** (the sound input alone) or **Record video** (the stream's picture with its sound). It works off air or on air.
 
-**When you would use it.** To keep the sabha, or the speaker's words for captions.
+**When you would use it.** To keep the sabha, or the speaker's words.
 
 **How:**
 
@@ -60,6 +60,8 @@ When the stream starts following a show already running, the current picture is 
 2. Choose **Record sound** or **Record video**. The header says **REC**.
 3. Press **Stop sound recording** or **Stop video recording** when finished.
 4. The file goes to the **Recording folder** set in **Stream settings**.
+
+The computer's clock can be set right while you record: the recording and its time go on as they were.
 
 ![The Stream panel on air and recording](../screenshots/stream-panel.png)
 

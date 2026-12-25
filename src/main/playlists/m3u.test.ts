@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NO_COUNTS, type ImportItemReport } from '../../shared/import';
-import type { NewItem } from '../../shared/playlists';
+import { NO_COUNTS, type ImportItemReport } from '../../shared/library/import';
+import type { NewItem } from '../../shared/playlists/playlists';
 import { importM3u, parseM3u, readM3u, writeM3u } from './m3u';
 
 describe('M3U local files only', () => {
@@ -121,7 +121,7 @@ it('hands only local regular files to the existing importer once, then keeps rep
       picture,
     ]);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
@@ -216,7 +216,10 @@ describe('an M3U saved as UTF-16, as Windows’ Notepad saves “Unicode” (U28
     const dir = mkdtempSync(join(tmpdir(), 'drashti-m3u16-'));
     const file = join(dir, 'Placeholder list.m3u');
     writeFileSync(file, bytes);
-    return { file, done: () => rmSync(dir, { recursive: true, force: true }) };
+    return {
+      file,
+      done: () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
+    };
   };
 
   it('reads one saved little-endian, and one saved big-endian, as it reads the same list in UTF-8', async () => {

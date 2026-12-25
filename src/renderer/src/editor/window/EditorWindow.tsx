@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
-import { slideEditorTitle, SLIDE_EDITOR_TITLE } from '../../../../shared/slide-edit';
-import { connectMode } from '../../operator/mode-store';
+import { slideEditorTitle, SLIDE_EDITOR_TITLE } from '../../../../shared/decks/slide-edit';
+import { connectMode } from '../../operator/top-bar/mode-store';
 import { connectEngine } from '../../engine/engine-store';
-import { loadMedia, selectPresentation } from '../../library/library-store';
-import { connectPictureLooks } from '../../render/picture-looks';
+import { loadMedia } from '../../library/list/library-store';
+import { connectPictureLooks } from '../../render/slide/picture-looks';
 import { connectScreens } from '../../screens/screens-store';
 import { connectInputsList } from '../../video-inputs/video-inputs-store';
-import { isTyping } from '../../operator/useKeymap';
+import { answerUndo } from '../../ui/panels/edit-undo';
+import { nowOpen } from '../../ui/now-open';
 import { openSlideEditor, setCloseWindow, useEditor } from '../editor-store';
-import { keepCopiesWith, setCopied } from '../clipboard';
+import { keepCopiesWith, setCopied } from '../words/clipboard';
 import { SlideEditor } from '../SlideEditor';
-import { redoAny, undoAny } from '../TextBoxEditor';
+import { redoAny, undoAny } from '../words/TextBoxEditor';
 import { closeAsked, editAsked, editorHasChanges } from './editor-events';
 
 /*
@@ -56,19 +57,13 @@ export function EditorWindow() {
     });
     const offEdit = window.drashti.slideEditor.onEdit(editAsked);
     const offAsk = window.drashti.slideEditor.onAskClose(closeAsked);
-    // Edit › Undo and Redo while this window has the keyboard: typing in a field undoes itself.
-    const offUndo = window.drashti.app.onUndo(() => {
-      if (!isTyping(document.activeElement)) undoAny();
-    });
-    const offRedo = window.drashti.app.onRedo(() => {
-      if (!isTyping(document.activeElement)) redoAny();
-    });
+    // Undo and Redo: a field's own typing where the keyboard is, else the editor's last change (ui/panels/edit-undo.ts).
+    const offUndo = answerUndo({ undo: undoAny, redo: redoAny });
     return () => {
       offLibrary();
       offEdit();
       offAsk();
       offUndo();
-      offRedo();
     };
   }, []);
 
@@ -76,13 +71,17 @@ export function EditorWindow() {
   useEffect(() => {
     void window.drashti.slideEditor.dirty(dirty);
   }, [dirty]);
-
-  // The library's own copy of the presentation: the names of files its slides play that the library's list leaves out
-  // (a sound deleted from Media is still named: Session 54 review).
-  const presentationId = useEditor((s) => s.open?.presentationId ?? null);
+  // Its question gone and the window still here (kept open, or the save failed): said again, as a quit may wait for it.
+  const stays = useEditor((s) => editorHasChanges(s) && !s.askDiscard && !s.saving);
   useEffect(() => {
-    if (presentationId) void selectPresentation(presentationId);
-  }, [presentationId]);
+    if (stays) void window.drashti.slideEditor.dirty(true);
+  }, [stays]);
+
+  const presentationId = useEditor((s) => s.open?.presentationId ?? null);
+  const slideId = useEditor((s) => s.slideId);
+  useEffect(() => {
+    if (presentationId) nowOpen({ presentation: presentationId, slide: slideId });
+  }, [presentationId, slideId]);
 
   // The window's name: the presentation's, once its slides are read.
   useEffect(() => {

@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { deckSlideAt } from '../../../../shared/deck-show';
-import type { OrderedSlide } from '../../../../shared/order';
+import { deckSlideAt } from '../../../../shared/decks/deck-show';
+import type { OrderedSlide } from '../../../../shared/playlists/order';
 import { useEngine } from '../../engine/engine-store';
-import { ScreenPictures } from '../../render/picture-looks';
-import { SlideView } from '../../render/SlideView';
+import { ScreenPictures } from '../../render/slide/picture-looks';
+import { SlideView } from '../../render/slide/SlideView';
 
 /*
  * A deck's step looked through on a phone or tablet (Session 54, D1/D2 review): the still it ends on, its last frame,

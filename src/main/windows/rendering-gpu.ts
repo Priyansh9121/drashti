@@ -1,10 +1,10 @@
-import { renderingGpuOf, type RenderingGpu } from '../../shared/capability-profile';
+import { renderingGpuOf, type RenderingGpu } from '../../shared/screens/capability-profile';
 
 /*
  * The GPU Chromium draws with (sc-plow, B011: an Intel Mac with an AMD GPU), read from Chromium's GPU info each time
  * its GPU process says how it draws ('gpu-info-update'; Electron has no 'gpu-switched', and Chromium never moves a
  * context to another GPU), for the 'auto' pages made after (web-preferences.ts gives it them as an argument) and for
- * the log. A page names its GPU from WebGL first (render/capability.ts): this word counts only where WebGL does not.
+ * the log. A page names its GPU from WebGL first (render/warm-up/capability.ts): this word counts only where WebGL does not.
  *
  * On a Mac only, and from 'complete': there it is the GPU process's own word, the GPU it marks active being the one
  * it draws with (measured on an M5: its renderer string, "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, …)"), and it

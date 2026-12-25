@@ -2,23 +2,27 @@ import type { CSSProperties } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PipMotion, PipPlace } from '../../../shared/engine/state';
 import { PIP_MOTIONS } from '../../../shared/engine/state';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
-import { pipLayoutBoxes, type PipLayout } from '../../../shared/pip-layouts';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip/pip';
+import { pipLayoutBoxes, type PipLayout } from '../../../shared/pip/pip-layouts';
 import { useEngine } from '../engine/engine-store';
-import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip-panel';
-import { pipRect } from '../render/pip';
-import { pipShowTransform } from '../render/pip-layout';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { usePersistentState } from '../ui/persist';
-import type { Icon } from '../ui/icons';
-import { ArrowLeftRight, Check, Image, Presentation, SlidersHorizontal, Video, X } from '../ui/icons';
+import { showQuiet } from '../engine/show-quiet';
+import { giveKeysBack31 } from '../operator/keys/handed-keys';
+import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip/pip-panel';
+import { pipRect } from '../render/pip-box/pip';
+import { pipShowTransform } from '../render/pip-box/pip-layout';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Select } from '../ui/panels/Field';
+import { usePersistentState } from '../ui/panels/persist';
+import type { Icon } from '../ui/drawing/icons';
+import { ArrowLeftRight, Check, Image, Presentation, SlidersHorizontal, Video, X } from '../ui/drawing/icons';
 import { Choices } from './Choices';
 import { usePipAsk } from './PipAsk';
 import { PipLayoutSlot } from './PipLayoutSlot';
 import {
   boxMedia,
   boxName,
+  byKeyboardFrom,
   chosenSource,
   goLive,
   lastKindFrom,
@@ -36,13 +40,16 @@ import { chosenShape, showsPlace } from './pip-layouts-seam';
  * bar's Picture in Picture ↗ (and Tools › Picture in Picture…). Top to bottom:
  * - the state line: OFF, nothing small on the screens; or LIVE, in the live colour, what is in the box, where, how big;
  * - What to show small: Camera, Picture or video, The slides, then which one (the camera first, never the slides by
- *   itself: operator/pip-panel.ts startKind);
+ *   itself: operator/pip/pip-panel.ts startKind);
  * - the preview of the audience screen, and beside it the layout slot (PipLayoutSlot.tsx: P10's layouts and Edit
  *   layouts…, through pip-layouts-seam.ts; for the classic box, where and how big);
  * - the big Go live in Picture in Picture (Put this in instead while another box is up; Live in Picture in Picture,
  *   pressing nothing, while what is chosen is up) and a clear Go off, with the line under them saying what they do or
  *   why they cannot be pressed;
  * - Swap big and small, and Border and motion… (a thin border, rounded corners, how it comes on and goes off).
+ * Simple Mode's too, while Picture in Picture is chosen for it (its section under LIVE did this until alpha.31): the
+ * same window without Edit layouts…, which is Pro Mode's. What a mode may do is the main process's to say
+ * (main/modes/simple-mode.ts, the engine's refusal); without Picture in Picture in Simple Mode it closes this window.
  * What goes in the box waits for the big button; where, how big, the border and the motion move a box that is up at
  * once (placePip), and with none up are where the next one goes, sent with it.
  */
@@ -66,7 +73,7 @@ const MOTION_NAMES: Record<PipMotion, string> = {
   slide: 'Slide in',
 };
 
-/** The preview's screen: 16:9, the box placed as the screens place it (render/pip.ts pipRect). */
+/** The preview's screen: 16:9, the box placed as the screens place it (render/pip-box/pip.ts pipRect). */
 const CANVAS = { width: 1920, height: 1080 };
 const pct = (n: number, of: number) => `${String((n / of) * 100)}%`;
 
@@ -166,6 +173,7 @@ function Preview({
 export function PipWindow() {
   const box = useEngine((s) => s.state?.layers.pip ?? null);
   const ready = useEngine((s) => s.state !== null);
+  const simple = usePipWindow((s) => s.simple);
   const inputs = usePipWindow((s) => s.inputs);
   const chosenInput = usePipWindow((s) => s.chosenInput);
   const media = boxMedia(usePipWindow((s) => s.media));
@@ -187,7 +195,7 @@ export function PipWindow() {
   // The panel's first-time hint (alpha.27 A), the same remembered answer: gone after Got it or the first box from here.
   const [hintDone, setHintDone] = usePersistentState('pip.panelHint', false, isBoolean);
   const top = useRef<HTMLElement>(null);
-  const ask = usePipAsk(top);
+  const ask = usePipAsk(top, simple);
   const hintId = useId();
   const kindsId = useId();
   const lineId = useId();
@@ -205,7 +213,7 @@ export function PipWindow() {
     mediaId,
     box: box?.source ?? null,
   });
-  const action = goLive({ ready, box, kind, choice, ...counts });
+  const action = goLive({ ready, box, kind, choice, ...counts, simple });
   // Only while Go live can be pressed and nothing is up, so a line saying why it cannot is never left alone with it.
   const hinted = !hintDone && !up && action.enabled;
   const place: PipPlace = box?.place ?? { ...(remembered ?? DEFAULT_PIP_PLACE), ...draft };
@@ -225,17 +233,27 @@ export function PipWindow() {
   const previewSmall = swapped && !shown ? behind : chosenName;
   const previewLarge = swapped && !shown ? chosenName : behind;
 
-  // Opened: the keyboard on the first choice (the chosen kind), as the panel's opening put it.
+  // Opened, or brought forward, by the keyboard: it goes to the chosen kind, once what chooses it is read (until then
+  // Camera had it, beside a chosen Picture or video) and unless it is on something already; no key here is the show's
+  // before that. By the mouse: nothing has it, so one kind alone looks chosen and the show's keys stay the show's
+  // (operator/keys/handed-keys.ts).
+  const [opened] = useState(() => (byKeyboardFrom(pageSearch()) ? 1 : 0));
+  const asked = opened + usePipWindow((s) => s.askedAgain);
+  const placed = useRef(0);
+  const known = ready && inputs !== null && allMedia !== null;
   useEffect(() => {
+    if (!known || placed.current === asked) return;
     const frame = requestAnimationFrame(() => {
+      placed.current = asked;
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
       top.current
         ?.querySelector<HTMLElement>('[data-testid="pip-window-kind"] [tabindex="0"]')
-        ?.focus({ preventScroll: true });
+        ?.focus({ preventScroll: true, focusVisible: true });
     });
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [asked, known]);
 
   const send = async (command: Parameters<typeof sendPip>[0]): Promise<boolean> => {
     pending.current += 1;
@@ -263,6 +281,8 @@ export function PipWindow() {
     if (await send(showCommand(choice, place, layouts.chosenId))) {
       setDraft({});
       setHintDone(true);
+      // The next key is the show's, as it was when this was a dialog that shut here.
+      giveKeysBack31(top.current?.querySelector('[data-testid="pip-window-go-live"]'));
     }
   };
 
@@ -270,6 +290,7 @@ export function PipWindow() {
     <main
       ref={top}
       aria-label="Picture in Picture window"
+      data-window-ground=""
       className="relative flex h-screen min-h-0 flex-col bg-panel text-sm text-fg"
     >
       {/* Its header: the state line, and Picture in Picture's ? (PipAsk.tsx) at its end, the window being its panel.
@@ -278,6 +299,7 @@ export function PipWindow() {
           it); and the chip is as wide for OFF as for LIVE, so its words never slide. */}
       <div
         data-testid="pip-window-state"
+        data-window-bar=""
         data-live={state.live ? 'true' : undefined}
         className={cx(
           'flex shrink-0 items-center gap-2.5 border-b px-4 py-2.5',
@@ -331,38 +353,38 @@ export function PipWindow() {
           />
           <div className="flex min-h-8 items-center text-xs text-muted">
             {kind === 'input' && inputs !== null && inputs.length > 0 && choice?.kind === 'input' && (
-              <select
+              <Select
                 aria-label="Camera"
                 data-testid="pip-window-input"
                 value={choice.inputId}
                 onChange={(e) => {
                   setInputId(e.target.value);
                 }}
-                className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
+                className="w-full"
               >
                 {inputs.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
             {kind === 'media' && media !== null && media.length > 0 && choice?.kind === 'media' && (
-              <select
+              <Select
                 aria-label="Picture or video"
                 data-testid="pip-window-media"
                 value={choice.mediaId}
                 onChange={(e) => {
                   setMediaId(e.target.value);
                 }}
-                className="h-8 w-full min-w-0 truncate rounded-md border border-field bg-panel-2 px-2 text-sm text-fg hover:border-muted"
+                className="w-full"
               >
                 {media.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
             {kind === 'slides' && <span>{PANEL_KINDS.find((k) => k.id === 'slides')?.line}</span>}
           </div>
@@ -386,6 +408,7 @@ export function PipWindow() {
             disabled={busy}
             onChange={change}
             layouts={layouts}
+            simple={simple}
             onChooseLayout={choosePipLayout}
             onEditLayouts={() => {
               editPipLayouts(layouts.chosenId);
@@ -400,7 +423,7 @@ export function PipWindow() {
         )}
       </div>
 
-      <div className="shrink-0 space-y-2 border-t border-line px-4 pt-3 pb-3">
+      <div data-window-side="" className="shrink-0 space-y-2 border-t border-line px-4 pt-3 pb-3">
         {/* The first time, what to do, over the button it names, with Got it (the panel's hint, in its line until the
             owner's "only keep on top", 11 Dec 2026). */}
         {hinted && (
@@ -427,15 +450,16 @@ export function PipWindow() {
         )}
         {/* Go live, Go off and Swap change the screens at once: show controls, as Swap and Take off are in LIVE's strip
             (a28-live-steady, the LIVE column audit's L2), so no colour fade and no lift, edge or dim of the interface
-            motion (ui/motion.css leaves data-show-control out). */}
+            motion (ui/movement/motion.css leaves data-show-control out). */}
         <div className="grid grid-cols-[1.6fr_1fr] gap-2.5">
           <Button
             size="lg"
             instant
             data-testid="pip-window-go-live"
             aria-describedby={lineId}
-            disabled={busy || (!action.enabled && !action.live)}
-            aria-disabled={action.live || busy ? true : undefined}
+            busy={busy}
+            disabled={!action.enabled && !action.live}
+            aria-disabled={action.live || undefined}
             icon={action.live ? Check : undefined}
             variant={action.live ? 'secondary' : 'live'}
             className={cx(
@@ -479,7 +503,8 @@ export function PipWindow() {
             instant
             className="-ml-2"
             data-testid="pip-window-swap"
-            disabled={!up || busy}
+            busy={busy}
+            disabled={!up}
             title={up ? 'The box’s picture and the main picture change places' : 'Go live first'}
             onClick={() => void send({ type: 'swapPip' })}
           >
@@ -507,6 +532,7 @@ export function PipWindow() {
             role="group"
             aria-label="Border and motion"
             data-testid="pip-window-look"
+            data-reveal={showQuiet() ? '' : undefined}
             className="space-y-2 rounded-md border border-line bg-panel-2 px-3 py-2"
           >
             <div className="flex flex-wrap gap-x-6 gap-y-1">

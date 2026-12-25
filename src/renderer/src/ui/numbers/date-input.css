@@ -1,0 +1,73 @@
+/*
+ * The month's sheet (ui/numbers/DateInput.tsx): a quiet pane of its own ground under the date that opened it, above it where there
+ * is no room below. It is over everything (the browser's own popover), so no dialog's scroll cuts it.
+ */
+[data-month-sheet] {
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+  margin: 6px 0;
+  padding: 10px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-panel);
+  color: var(--color-fg);
+  box-shadow: var(--shadow-overlay);
+}
+[data-month-sheet]:popover-open {
+  display: grid;
+  gap: 8px;
+}
+[data-month-days] {
+  display: grid;
+  grid-template-columns: repeat(7, 34px);
+  gap: 2px;
+  place-items: center;
+  text-align: center;
+}
+[data-day] {
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+[data-day][data-other-month] {
+  color: var(--color-muted);
+}
+[data-day]:disabled {
+  opacity: 0.35;
+}
+[data-day]:enabled:hover {
+  background: var(--color-panel-3);
+}
+[data-day][aria-current='date'] {
+  border-color: var(--color-field);
+}
+[data-day][aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+[data-day]:focus-visible {
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-console-motion='on'] body:not([data-by-key]) [data-month-sheet]:popover-open {
+    transition:
+      opacity var(--dur-menu) var(--ease-out),
+      translate var(--dur-menu) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+}
+@media (forced-colors: active) {
+  [data-day][aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

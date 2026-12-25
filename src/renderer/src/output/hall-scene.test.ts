@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { type EngineState, initialEngineState } from '../../../shared/engine/state';
-import type { MediaElement, RenderSlide, TextElement } from '../../../shared/model';
+import type { MediaElement, RenderSlide, TextElement } from '../../../shared/slides/model';
 import { HallScene } from './HallScene';
 
 /*

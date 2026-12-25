@@ -167,7 +167,7 @@ describe("Drashti's icon", () => {
         });
         expect(macAppIcon(bundle('icon.icns', join(app, 'build', 'icon.icns')), icons).ok).toBe(true);
       } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       }
     },
   );

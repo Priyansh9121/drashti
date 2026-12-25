@@ -1,9 +1,9 @@
 import { lstat } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { z } from 'zod';
-import { EDITABLE_SOURCE_LIMITS, pptxAssetTokens } from '../../shared/editable-source';
-import { MEDIA_REF } from '../import/model';
+import { EDITABLE_SOURCE_LIMITS, pptxAssetTokens } from '../../shared/decks/editable-source';
+import { MEDIA_REF } from '../import/work/model';
 import {
   pptxFramesWithinLimit,
   pptxPageSchema,
@@ -12,6 +12,7 @@ import {
   type ToPptxReader,
 } from './pptx-reader-protocol';
 import { readEditableWithTiming } from './pptx-source-timing';
+import { isInside } from '../media/contained';
 
 async function pageAssetBytes(root: string, assets: PptxPage['assets']): Promise<number | null> {
   let bytes = 0;
@@ -73,7 +74,8 @@ port.on('message', ({ data }: { data: unknown }) => {
       const failed: number[] = [];
       const failedNotes: Record<number, string[]> = {};
       for (const sourceIndex of job.sourcePages) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        // A Cancel is heard between two pages (a wait by the clock here was 3 s of an editor's opening with 200).
+        await new Promise((resolve) => setImmediate(resolve));
         if (cancelled) throw new Error('Cancelled.');
         const page = native.slides.find((entry) => entry.sourceIndex === sourceIndex);
         if (!page) {
@@ -88,12 +90,11 @@ port.on('message', ({ data }: { data: unknown }) => {
         for (const [index, asset] of native.media.entries()) {
           const token = `${MEDIA_REF}${String(index)}`;
           if (!needed.has(token)) continue;
-          const path = relative(job.outDir, asset.originalPath);
-          if (!path || isAbsolute(path) || path === '..' || path.startsWith(`..${sep}`)) {
+          if (!isInside(job.outDir, asset.originalPath)) {
             safeAssets = false;
             break;
           }
-          assets.push({ token, relative: path, kind: asset.kind });
+          assets.push({ token, relative: relative(job.outDir, asset.originalPath), kind: asset.kind });
         }
         if (!safeAssets || assets.length !== needed.size) {
           failed.push(sourceIndex);

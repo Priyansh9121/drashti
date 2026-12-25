@@ -8,8 +8,8 @@ import {
   type AccessListView,
   type AccessSort,
   type StatusFilter,
-} from '../../../shared/access-list';
-import { gmailKey, type AccessLength, type AccessMode } from '../../../shared/access-protocol';
+} from '../../../shared/access/access-list';
+import { gmailKey, type AccessLength, type AccessMode } from '../../../shared/access/access-protocol';
 
 /*
  * The Access List's page (Session 54, E4): the list as the main process last had it from the owner's Google
@@ -114,6 +114,12 @@ export function openDialog(dialog: AccessDialog): void {
 
 export function closeDialog(): void {
   useAccessList.setState({ dialog: null, dialogProblem: null });
+}
+
+/** The dialogs' own code could not be loaded: said where an edit's outcome is, with nothing left open. */
+export function couldNotOpen(): void {
+  closeDialog();
+  useAccessList.setState({ said: { ok: false, text: 'This could not be opened. Try again.' } });
 }
 
 /** An edit's outcome: the list as it is now, and what happened, said under the toolbar. */

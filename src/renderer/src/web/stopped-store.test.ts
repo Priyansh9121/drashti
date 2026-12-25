@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STOPPED_REFUSAL } from '../../../shared/access';
+import { STOPPED_REFUSAL } from '../../../shared/access/access';
 import { heardLetIn, heardStopped, isStoppedAnswer, useStopped } from './stopped-store';
 
 /* A phone hears that Drashti has stopped (Session 54): from a refusal in Drashti's own words, until let in again. */

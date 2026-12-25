@@ -1,8 +1,9 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
-import type { Loudness } from '../../shared/sound';
-import { parseFfmpegInfo } from '../convert/plan';
-import { libraryInput } from '../media/ffmpeg-input';
+import type { Loudness } from '../../shared/video-and-sound/sound';
+import { parseFfmpegInfo } from '../convert/plan/plan';
+import { libraryInput } from '../media/playing/ffmpeg-input';
+import { filterLines } from '../media/playing/ffmpeg-words';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 
 /*
@@ -98,7 +99,9 @@ export function parseLength(text: string): number | null {
   const stated = parseFfmpegInfo(text).durationMs;
   if (stated !== null && stated > 0) return stated;
   let last: number | null = null;
-  for (const m of text.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/gu))
+  for (const m of filterLines(text)
+    .join('\n')
+    .matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/gu))
     last = Math.round(((Number(m[1]) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000);
   return last !== null && last > 0 ? last : null;
 }
@@ -170,8 +173,9 @@ export function parseEdges(
   offset = 0,
   spanEnd?: number,
 ): { black: Stretch[]; silence: Stretch[] } {
+  const said = filterLines(text).join('\n');
   const black: Stretch[] = [];
-  for (const m of text.matchAll(/black_start:\s*(-?[\d.]+)\s+black_end:\s*(-?[\d.]+)/gu)) {
+  for (const m of said.matchAll(/black_start:\s*(-?[\d.]+)\s+black_end:\s*(-?[\d.]+)/gu)) {
     const start = Number(m[1]);
     const end = Number(m[2]);
     if (Number.isFinite(start) && Number.isFinite(end))
@@ -179,7 +183,7 @@ export function parseEdges(
   }
   const silence: Stretch[] = [];
   let open: number | null = null;
-  for (const m of text.matchAll(/silence_(start|end):\s*(-?[\d.]+)/gu)) {
+  for (const m of said.matchAll(/silence_(start|end):\s*(-?[\d.]+)/gu)) {
     const at = Number(m[2]);
     if (!Number.isFinite(at)) continue;
     if (m[1] === 'start') open = at;
@@ -235,7 +239,7 @@ function edgeArgs(file: string, audio: boolean, window: { fromEnd?: number; firs
     '-filter_threads',
     '1',
     '-map',
-    '0:v:0',
+    '0:V:0',
     '-vf',
     'blackdetect=d=0.05:pic_th=0.98:pix_th=0.10',
     ...(audio ? ['-map', '0:a:0', '-af', 'silencedetect=n=-50dB:d=0.05'] : []),

@@ -33,7 +33,7 @@ describe('a controller’s next-video still', () => {
       expect(cache.hashFor(mediaId)).toBeNull();
     } finally {
       await cache.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });
@@ -75,6 +75,6 @@ it('keeps a controller thumbnail while its copy is in use, then removes both whe
     expect(existsSync(still)).toBe(false);
   } finally {
     await cache.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

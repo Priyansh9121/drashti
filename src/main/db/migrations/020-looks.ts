@@ -1,11 +1,11 @@
 import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
-import { groupLanguagesSchema } from '../../../shared/screens-schema';
+import { groupLanguagesSchema } from '../../../shared/screens/screens-schema';
 
 /**
  * Migration 20: Looks (Session 11).
  *
- * A Look says what each screen group shows (src/shared/looks.ts). Each
+ * A Look says what each screen group shows (src/shared/controls/looks.ts). Each
  * group's languages move from the group into a Look named "Standard", made
  * here from the groups as they are (`before`), with every other setting at
  * its default (every layer, slides as designed): so the screens show exactly

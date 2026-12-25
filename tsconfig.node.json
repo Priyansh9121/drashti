@@ -9,11 +9,13 @@
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*",
+    "tests/rules/**/*",
     "electron.vite.config.ts",
     "vitest.config.ts",
     "playwright.config.ts",
     "playwright.perf.config.ts",
     "playwright.soak.config.ts",
-    "playwright.intel.config.ts"
+    "playwright.intel.config.ts",
+    "playwright.small.config.ts"
   ]
 }

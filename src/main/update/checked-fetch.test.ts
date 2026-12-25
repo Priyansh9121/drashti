@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { checkedUpdateFetch, updateHopAllowed, type UpdateFetch } from './checked-fetch';
 import { downloadFile } from './download';
-import { RateGate } from '../rate-gate';
+import { RateGate } from '../app/rate-gate';
 
 const root = 'https://github.com/o/r/releases/download/v1/placeholder.exe';
 const asset = 'https://release-assets.githubusercontent.com/github-production-release-asset/1/placeholder';
@@ -58,7 +58,7 @@ it('U01: follows approved HTTPS release redirects manually and retains Range and
     expect(readFileSync(dest)).toEqual(body);
     expect(calls).toEqual([root, asset]);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 it('U01: checks a later CDN redirect before connecting and cancels the redirect body', async () => {

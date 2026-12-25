@@ -3,10 +3,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inputNamed } from '../../shared/video-inputs';
-import { openDatabase } from '../db/database';
-import { carryInputName } from '../db/input-renames';
-import { PlaylistRepo } from '../db/playlists';
+import { inputNamed } from '../../shared/video-and-sound/video-inputs';
+import { openDatabase } from '../db/base/database';
+import { carryInputName } from '../db/show/input-renames';
+import { PlaylistRepo } from '../db/playlists/playlists';
 import type { CameraSystem } from './camera';
 import { whenInputRenamed } from './input-renamed';
 import { readVideoInputs } from './video-inputs-file';
@@ -38,7 +38,8 @@ vi.mock('node:fs', async (importOriginal) => {
 const dirs: string[] = [];
 afterEach(() => {
   refuse.files = false;
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const KEEPS =

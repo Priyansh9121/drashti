@@ -1,22 +1,22 @@
 import { useDeferredValue, useId, useMemo, useState } from 'react';
-import type { AppearanceBase } from '../../../shared/appearance/appearances';
-import { checkAccent, madeAppearance, OWN_NAME_MAX } from '../../../shared/appearance/derive';
-import { cutText } from '../../../shared/text';
-import { Button } from '../ui/Button';
-import { insetCard } from '../ui/cards';
-import { choiceCard } from '../ui/choice';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
-import { ColorInput, Field, TextInput } from '../ui/Field';
-import { Toggle } from '../ui/Toggle';
-import { Notice } from '../ui/Notice';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import type { AppearanceBase } from '../../../shared/appearance/colours/appearances';
+import { checkAccent, madeAppearance, OWN_NAME_MAX } from '../../../shared/appearance/colours/derive';
+import { cutText } from '../../../shared/words/text';
+import { Button } from '../ui/buttons/Button';
+import { insetCard } from '../ui/lists/cards';
+import { choiceCard } from '../ui/buttons/choice';
+import { SectionTitle } from '../ui/panels/SectionTitle';
+import { ColorInput, Field, TextInput } from '../ui/panels/Field';
+import { Toggle } from '../ui/buttons/Toggle';
+import { Notice } from '../ui/dialogs/Notice';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 import { AppearancePreview } from './AppearancePreview';
 import { makeAppearance } from './appearance-store';
 
 /*
  * Making one's own appearance (Session 40), in the Appearance window: a copy of any appearance, given a name, a
  * base (dark or light) and an accent, the next thing to do's colour. Drashti works out the rest and measures every
- * rule as the accent is chosen (src/shared/appearance/derive.ts): one that fails is refused in plain words, with
+ * rule as the accent is chosen (src/shared/appearance/colours/derive.ts): one that fails is refused in plain words, with
  * the nearest accent that works offered, and Save waits until every rule is met. Saved, it is chosen at once.
  * Session 42: a second colour (for headings and what is chosen) is worked out from the accent, or chosen too, and
  * checked the same way.
@@ -66,7 +66,7 @@ export function OwnAppearanceForm({ start, onDone }: { start: OwnStart; onDone: 
   };
   return (
     <section aria-labelledby={titleId} {...insetCard('space-y-3')} data-testid="appearance-make">
-      <DialogSectionTitle id={titleId}>Make your own</DialogSectionTitle>
+      <SectionTitle id={titleId}>Make your own</SectionTitle>
       <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
         <div className="space-y-3">
           <Field label="Name" error={named ? null : 'Give it a name.'}>
@@ -81,7 +81,7 @@ export function OwnAppearanceForm({ start, onDone }: { start: OwnStart; onDone: 
           </Field>
           <div className="space-y-1">
             {/* Labelled as every Field is (AP7). */}
-            <span id={baseId} className="block text-xs font-medium text-muted">
+            <span id={baseId} className="block d-label">
               Base
             </span>
             <div
@@ -188,7 +188,8 @@ export function OwnAppearanceForm({ start, onDone }: { start: OwnStart; onDone: 
         <Button onClick={onDone}>Cancel</Button>
         <Button
           variant="primary"
-          disabled={!check.ok || !named || saving || checking !== asked}
+          busy={saving}
+          disabled={!check.ok || !named || checking !== asked}
           data-testid="appearance-make-save"
           onClick={() => void save()}
         >

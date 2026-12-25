@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type * as FsPromises from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHAT_HISTORY_MAX, CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME } from '../../shared/chat';
+import { CHAT_HISTORY_MAX, CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME } from '../../shared/phones/chat';
 import { ChatStore } from './chat-store';
 
 /**
@@ -75,7 +75,8 @@ vi.mock('node:fs', async (original) => {
 const dirs: string[] = [];
 afterEach(() => {
   hold.write = null;
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -359,7 +360,7 @@ describe('the chat’s store', () => {
     store.setName('device-1', 'Person Secretname');
     store.add({ id: 'device-1', name: 'Person Secretname' }, 'Placeholder secret words');
     // The folder taken by a file: the write fails.
-    rmSync(join(dir, 'chat'), { recursive: true, force: true });
+    rmSync(join(dir, 'chat'), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     writeFileSync(join(dir, 'chat'), 'not a folder');
     flushWrites();
     await store.settled();

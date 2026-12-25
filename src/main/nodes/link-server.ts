@@ -1,10 +1,10 @@
-import { nodeMessage } from '../network/feed-message';
-import type { NodeVideoCueReport } from '../../shared/nodes';
-import { nodeVideoCueSchema } from '../../shared/nodes-schema';
-import { controllerRequestSchema, type ControllerRequest } from '../../shared/controller-actions';
-import { ACCESS_REPORT } from '../../shared/access-protocol';
-import type { NodeReportAnswer } from '../../shared/report';
-import { RateGate } from '../rate-gate';
+import { nodeMessage } from '../network/server/feed-message';
+import type { NodeVideoCueReport } from '../../shared/nodes/nodes';
+import { nodeVideoCueSchema } from '../../shared/nodes/nodes-schema';
+import { controllerRequestSchema, type ControllerRequest } from '../../shared/controls/controller-actions';
+import { ACCESS_REPORT } from '../../shared/access/access-protocol';
+import type { NodeReportAnswer } from '../../shared/help/report';
+import { RateGate } from '../app/rate-gate';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, statSync } from 'node:fs';
 import type { Socket } from 'node:net';
@@ -15,7 +15,7 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import { EngineMirror } from '../../shared/engine/mirror';
 import type { EngineMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
-import { MEDIA_ID_PATTERN } from '../../shared/media';
+import { MEDIA_ID_PATTERN } from '../../shared/video-and-sound/media';
 import {
   type FromNode,
   type MediaWant,
@@ -29,26 +29,28 @@ import {
   type PairStartAnswer,
   type ToNode,
   versionMismatch,
-} from '../../shared/nodes';
+} from '../../shared/nodes/nodes';
 import {
   nodeCannotPlaySchema,
   nodeHealthSchema,
   nodeNameFrom,
   pairFinishSchema,
   pairStartSchema,
-} from '../../shared/nodes-schema';
-import { isLocalAddress, isLoopback, plainAddress } from '../network/addresses';
-import { RateLimiter, WrongCodeLimiter } from '../network/limits';
+} from '../../shared/nodes/nodes-schema';
+import { isLocalAddress, isLoopback, plainAddress } from '../network/server/addresses';
+import { ClockAnswers } from '../network/server/clock-answers';
+import { RateLimiter, WrongCodeLimiter } from '../network/server/limits';
 import {
   connectionSeats,
+  HELLO_WITHIN_MS,
   PairedSeats,
   PAIRED_SEATS_BUSY,
   PAIRED_SEATS_NOTICE,
   socketSeat,
-} from '../network/paired-seats';
-import { hashToken, newToken } from '../network/tokens';
+} from '../network/phones/paired-seats';
+import { hashToken, newToken } from '../network/server/tokens';
 import { confirmation, pakeKey, sameConfirmation, startPake } from './pake';
-import type { ClockStyle } from '../../shared/format';
+import type { ClockStyle } from '../../shared/words/format';
 
 /*
  * The node link, Main's side (Session 13): HTTPS and a WebSocket feed on a
@@ -71,6 +73,8 @@ import type { ClockStyle } from '../../shared/format';
 
 export interface LinkOptions {
   port: number;
+  /** The ports to listen on instead, in turn, where another program has that one (no node knows it yet). */
+  orElse?: readonly number[];
   /** Every interface ('0.0.0.0'), or this computer only in tests. */
   bind: string;
   cert: string;
@@ -113,7 +117,7 @@ export interface LinkHost {
   health(nodeId: string, health: NodeHealth): void;
   controller?(nodeId: string, request: ControllerRequest): void;
   thumb(nodeId: string, screenId: string, jpeg: string): void;
-  /** A showing one of a node's screens could not play (Q60-44): Main tells the operator (media/cannot-play.ts). */
+  /** A showing one of a node's screens could not play (Q60-44): Main tells the operator (media/playing/cannot-play.ts). */
   cannotPlay?(nodeId: string, report: NodeCannotPlayReport): void;
   /** A paired node said hello on another version: refused. */
   refused(nodeId: string, version: string): void;
@@ -147,7 +151,6 @@ const MAX_HELLO_MESSAGE = 4 * 1024;
 const MAX_CLIENTS = 120;
 const MAX_CLIENTS_PER_ADDRESS = 4;
 const MAX_BUFFERED = 8 * 1024 * 1024;
-const HELLO_WITHIN_MS = 5000;
 /** A node that answers no ping for two beats is gone: the dashboard says so within about 10 s. */
 const HEARTBEAT_MS = 5000;
 /** A pairing's two steps must follow within this. */
@@ -261,6 +264,7 @@ export class LinkServer {
   private nodes = new Map<string, LinkNode>();
   private readonly clients = new Set<Client>();
   private readonly mirror = new EngineMirror();
+  private readonly clockAnswers = new ClockAnswers();
   private offer: { code: string; expiresAt: number; wrong: number } | null = null;
   private readonly pairings = new Map<string, Pairing>();
   private readonly screens = new Map<string, NodeScreen[]>();
@@ -348,17 +352,27 @@ export class LinkServer {
       this.onUpgrade(wss, req, socket, head);
     });
     return new Promise((resolve) => {
-      server.once('error', (error: NodeJS.ErrnoException) => {
-        resolve({
-          ok: false,
-          message:
-            error.code === 'EADDRINUSE'
-              ? `Port ${options.port} is in use by another program on this computer, so nodes cannot connect. Choose another port for nodes, or close that program.`
-              : `Drashti could not listen for nodes on port ${options.port}: choose another port for nodes, or restart the computer.`,
+      const ports = [options.port, ...(options.orElse ?? [])];
+      const listen = () => {
+        server.once('error', (error: NodeJS.ErrnoException) => {
+          // EACCES: Windows keeps some ports for itself.
+          if (ports.length > 0 && (error.code === 'EADDRINUSE' || error.code === 'EACCES')) {
+            listen();
+            return;
+          }
+          resolve({
+            ok: false,
+            message:
+              error.code === 'EADDRINUSE'
+                ? `Port ${options.port} is in use by another program on this computer, so nodes cannot connect. Close that program and start Drashti again, or restart the computer.`
+                : `Drashti could not listen for nodes on port ${options.port}, so they cannot connect. Restart the computer.`,
+          });
+          this.host.log('warn', `The node link did not start (${error.code ?? 'no code'})`);
         });
-        this.host.log('warn', `The node link did not start (${error.code ?? 'no code'})`);
-      });
-      server.listen(options.port, options.bind, () => {
+        server.listen(ports.shift(), options.bind);
+      };
+      listen();
+      server.once('listening', () => {
         this.server = server;
         this.heartbeat = setInterval(() => {
           this.beat();
@@ -424,9 +438,10 @@ export class LinkServer {
       this.host.resync();
       return;
     }
-    if (result !== 'applied') return;
+    if (result !== 'applied' && result !== 'word') return;
     const text = JSON.stringify({ type: 'engine', message } satisfies ToNode);
     for (const c of this.clients) if (c.node) this.sendText(c, text);
+    this.clockAnswers.engineSaid(message);
   }
 
   setScreens(nodeId: string, screens: NodeScreen[]): void {
@@ -702,7 +717,9 @@ export class LinkServer {
 
   private onUpgrade(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, head: Buffer): void {
     const refuse = (status: number, text: string) => {
-      socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+      socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () =>
+        socket.destroy(),
+      );
     };
     socket.on('error', () => socket.destroy());
     const address = plainAddress(req.socket.remoteAddress ?? '');
@@ -729,8 +746,9 @@ export class LinkServer {
   private onConnection(ws: WebSocket, address: string, socket: Duplex, seat: string): void {
     const client: Client = { ws, address, socket, seat, node: null, alive: true };
     this.clients.add(client);
+    // Closed without a word: "unauthorized" is what makes a node forget its pairing, and this one may only be slow.
     const hello = setTimeout(() => {
-      if (!client.node) this.bye(client, 'unauthorized');
+      if (!client.node) ws.terminate();
     }, HELLO_WITHIN_MS);
     const key = randomUUID();
     ws.on('message', (data, isBinary) => {
@@ -760,8 +778,13 @@ export class LinkServer {
       }
       this.onFeedMessage(client, message, hello);
     });
+    // As the phones' server (server.ts): a run of pings, each answered, would fill this process's memory.
+    ws.on('ping', () => {
+      if (!this.feedMessages.take(key)) ws.terminate();
+    });
     ws.on('pong', () => {
       client.alive = true;
+      if (!this.feedMessages.take(key)) ws.terminate();
     });
     ws.on('close', () => {
       clearTimeout(hello);
@@ -830,8 +853,18 @@ export class LinkServer {
     const nodeId = client.node.id;
     switch (message.type) {
       case 'clock':
-        if (typeof message.t0 === 'number' && Number.isFinite(message.t0))
-          this.send(client, { type: 'clock', t0: message.t0, server: Date.now() });
+        if (typeof message.t0 === 'number' && Number.isFinite(message.t0)) {
+          const { t0 } = message;
+          this.clockAnswers.ask(() => {
+            const { clockSet } = this.mirror;
+            this.send(client, {
+              type: 'clock',
+              t0,
+              server: this.clockAnswers.now(),
+              ...(clockSet && { clockSet }),
+            });
+          });
+        }
         return;
       case 'resync':
         this.sendSnapshot(client);
@@ -898,8 +931,9 @@ export class LinkServer {
         version: ENGINE_STATE_VERSION,
         rev: this.mirror.rev,
         state,
-        sentAt: Date.now(),
+        sentAt: this.clockAnswers.now(),
         session: this.mirror.session ?? this.options.session,
+        ...(this.mirror.clockSet && { clockSet: this.mirror.clockSet }),
       },
     });
   }

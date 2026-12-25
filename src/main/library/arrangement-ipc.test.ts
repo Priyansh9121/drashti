@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { IPC } from '../../shared/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 import { registerArrangementIpc } from './arrangement-ipc';
 
 /*
@@ -35,7 +35,7 @@ beforeEach(() => {
     slides: { invalidate: (presentationId) => done.push(`let go ${presentationId}`) },
     engine: {
       reorderLive: (presentationId) => done.push(`live reordered ${presentationId}`),
-      refreshNext: () => done.push('next'),
+      refreshNext: (changed) => done.push(`next, ${changed} read again`),
     },
     changed: (presentationIds) => done.push(`changed ${presentationIds.join(' ')}`),
   });
@@ -48,7 +48,7 @@ describe('choosing an arrangement (F5’s NIT 1)', () => {
       `chose placeholder-p ${ARRANGEMENT}`,
       'let go placeholder-p',
       'live reordered placeholder-p',
-      'next',
+      'next, placeholder-p read again',
       'changed placeholder-p',
     ]);
     done = [];

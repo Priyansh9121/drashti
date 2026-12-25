@@ -1,13 +1,13 @@
 import { createElement, type ButtonHTMLAttributes, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers';
+import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers/wallpapers';
 import type * as WallpaperStore from './wallpaper-store';
 import { WallpapersPanel, WallpaperTile, WallpaperTileView, wallpaperTarget } from './WallpapersPanel';
 import { WallpaperPickerView } from './WallpaperPicker';
 
 const data = vi.hoisted(() => {
-  const state: { view: WallpapersView; editing: null; asking: null } = {
+  const state: { view: WallpapersView | null; initialReadSettled?: boolean; editing: null; asking: null } = {
     view: { wallpapers: [], chosenId: null, quotesToDraw: null },
     editing: null,
     asking: null,
@@ -49,6 +49,16 @@ describe('the approved wallpaper picker retains the real panel', () => {
     expect(html).toContain('No wallpapers yet');
     expect(html).toContain('Drag pictures here to add them');
   });
+  it('says there are none only once they were read, or could not be', () => {
+    vi.stubGlobal('document', { readyState: 'loading' });
+    const drawn = () => renderToStaticMarkup(<WallpapersPanel fill picker onClose={() => undefined} />);
+    data.state.view = null;
+    data.state.initialReadSettled = false;
+    expect(drawn()).not.toContain('No wallpapers yet');
+    data.state.initialReadSettled = true;
+    expect(drawn()).toContain('No wallpapers yet');
+    delete data.state.initialReadSettled;
+  });
   it('has only real wallpapers, the count and original missing-file Find access', () => {
     vi.stubGlobal('document', { readyState: 'loading' });
     data.state.view = { wallpapers: [wallpaper], chosenId: wallpaper.id, quotesToDraw: null };
@@ -57,6 +67,20 @@ describe('the approved wallpaper picker retains the real panel', () => {
     expect(html).toContain('data-testid="wallpaper-picker-count"');
     expect(html).toContain('data-testid="wallpaper-find-missing"');
     expect(html).toContain('Placeholder wallpaper');
+  });
+  it('opens with every wallpaper’s place, name and button, and asks for no picture that is not near', () => {
+    vi.stubGlobal('document', { readyState: 'loading' });
+    const wallpapers = Array.from({ length: 100 }, (_, n) => ({
+      ...wallpaper,
+      id: `w${String(n)}`,
+      pictures: [{ mediaId: `p${String(n)}`, name: 'Placeholder.png', missing: false }],
+    }));
+    data.state.view = { wallpapers, chosenId: null, quotesToDraw: null };
+    const html = renderToStaticMarkup(<WallpapersPanel fill picker onClose={() => undefined} />);
+    expect(html.match(/data-testid="wallpaper-tile"/gu)).toHaveLength(100);
+    expect(html).not.toContain('<img');
+    // One place for the list itself while it is read, and none for each picture.
+    expect(html.match(/data-operator-skeleton/gu)).toHaveLength(1);
   });
   it('marks the chosen real wallpaper in words without changing the legacy tile', () => {
     const html = renderToStaticMarkup(

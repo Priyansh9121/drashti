@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
-import type { NodeInfo, NodePairingOffer } from '../../../shared/nodes';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import type { NodeDisplays, ScreenGroupConfig } from '../../../shared/screens';
+import { DEFAULT_NODE_PORT, type NodeInfo, type NodePairingOffer } from '../../../shared/nodes/nodes';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
+import type { NodeDisplays, ScreenGroupConfig } from '../../../shared/screens/screens';
 import { connectNodes, nodesAction, useNodes } from '../nodes/nodes-store';
-import { insetCard } from '../ui/cards';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { ConfirmDialog } from '../ui/Dialog';
-import { Plus, Trash2 } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { Checkbox } from '../ui/Toggle';
-import { SectionTitle } from '../ui/Panel';
+import { insetCard } from '../ui/lists/cards';
+import { CodeShown } from '../ui/numbers/CodeBoxes';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
+import { Plus, Trash2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { Faces } from '../ui/drawing/Faces';
+import { SectionTitle } from '../ui/panels/Panel';
 import { DisplayRow } from './DisplayRow';
+import { DarkAsk } from './RemoveAsk';
 import { screensAction, useScreens } from './screens-store';
 
 /*
@@ -38,6 +41,10 @@ function useSecondsLeft(until: number): number {
 
 export function PairingCard({ pairing }: { pairing: NodePairingOffer }) {
   const left = useSecondsLeft(pairing.expiresAt);
+  // The port only when it is not the one a node takes by itself.
+  const [first = 'this computer', ...others] = pairing.addresses.map((address) =>
+    pairing.port === DEFAULT_NODE_PORT ? address : `${address}:${pairing.port}`,
+  );
   return (
     <div className="space-y-2 rounded-lg border border-accent bg-panel px-4 py-3" data-testid="node-pairing">
       <p className="text-sm">On the node, in its window, type Main’s address and this code:</p>
@@ -45,23 +52,19 @@ export function PairingCard({ pairing }: { pairing: NodePairingOffer }) {
         <div>
           <div className="text-xs text-muted">Main’s address</div>
           <div className="font-mono text-lg" data-testid="node-pairing-address">
-            {pairing.addresses[0] ?? 'this computer'}
-            {pairing.port === 8741 ? '' : `:${pairing.port}`}
+            {first}
           </div>
-          {pairing.addresses.length > 1 && (
-            <div className="text-xs text-muted">or {pairing.addresses.slice(1).join(', ')}</div>
-          )}
+          {others.length > 0 && <div className="text-xs text-muted">or {others.join(', ')}</div>}
         </div>
         <div>
           <div className="text-xs text-muted">Code</div>
-          <div
-            className="font-mono text-3xl font-bold tracking-widest"
+          <CodeShown
+            code={pairing.code}
+            className="h-12 w-72 text-3xl font-bold"
             data-testid="node-pairing-code"
-            data-a11y-picture
+            data-a11y-picture=""
             {...{ [REPORT_PRIVATE_ATTR]: '' }}
-          >
-            {pairing.code.slice(0, 3)} {pairing.code.slice(3)}
-          </div>
+          />
         </div>
       </div>
       <div className="flex items-center gap-3 text-xs text-muted">
@@ -132,13 +135,12 @@ function NodeCard({
           }}
         />
         <p className="text-xs text-muted">
-          Show LIVE and NEXT on this computer. Its assigned screens keep their last show if the link drops.
-          Choose any controls below. Turning this off also removes its action permissions.
+          Shows LIVE and NEXT on that computer too, and lets it press what you tick below.
         </p>
       </div>
       {node.controller && (
         <fieldset className="space-y-2 border-t border-line pt-2">
-          <legend className="text-xs font-bold text-muted">Controls allowed on this computer</legend>
+          <legend className="d-label">What that computer may press</legend>
           {(
             [
               {
@@ -167,7 +169,6 @@ function NodeCard({
               <p className="text-xs text-muted">{area.words}</p>
             </div>
           ))}
-          <p className="text-xs text-muted">Both start off. Main’s current Simple Mode rules still apply.</p>
         </fieldset>
       )}
       {node.versionRefused && (
@@ -198,9 +199,11 @@ function NodeCard({
         </ul>
       )}
       {removing && (
-        <ConfirmDialog
-          title={`Remove ${node.name}?`}
+        <DarkAsk
+          title={`Remove “${node.name}”?`}
           confirmLabel="Remove"
+          goes={(screen) => screen.nodeId === node.id}
+          back="To use it again, pair it again with a new code."
           onCancel={() => {
             setRemoving(false);
           }}
@@ -209,12 +212,7 @@ function NodeCard({
             void nodesAction(() => window.drashti.nodes.remove(node.id));
           }}
           testId="node-remove-confirm"
-        >
-          <p>
-            It is cut off at once: its screens go black and its screens here are removed. To use it again,
-            pair it again with a new code.
-          </p>
-        </ConfirmDialog>
+        />
       )}
     </li>
   );
@@ -277,6 +275,7 @@ export function NodesSection({ groups }: { groups: ScreenGroupConfig[] }) {
     <section className="space-y-2" data-testid="nodes-section">
       <div className="flex items-center gap-2">
         <SectionTitle className="flex-1">Nodes (other computers)</SectionTitle>
+        <Faces what="Online" names={(status?.nodes ?? []).filter((n) => n.online).map((n) => n.name)} />
         <Button
           icon={Plus}
           data-testid="pair-node"
@@ -285,9 +284,8 @@ export function NodesSection({ groups }: { groups: ScreenGroupConfig[] }) {
           Pair a node
         </Button>
       </div>
-      <p className="text-xs text-muted">
-        A node is another computer on this network running Drashti as a Node: it shows screens on its own
-        displays, following this computer, with its own copies of the pictures and videos.
+      <p className="text-sm text-muted">
+        Another computer on this network, running Drashti as a Node, shows this show on its own screens.
       </p>
       {error && <Notice tone="danger">{error}</Notice>}
       {status?.identityProblem && <IdentityHold problem={status.identityProblem} />}

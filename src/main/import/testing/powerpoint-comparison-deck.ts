@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { copyZipReplacing } from '../deck/zip-copy';
+import { copyZipReplacing } from '../deck/powerpoint/zip-copy';
 import {
   attrOf,
   childOf,
@@ -10,8 +10,8 @@ import {
   setAttr,
   type TreeElement,
   writeTree,
-} from '../deck/xml-tree';
-import { readZipEntries } from '../zip';
+} from '../deck/powerpoint/xml-tree';
+import { readZipEntries } from '../files/zip';
 import { DECK_HEIGHT, DECK_WIDTH, makeTestDeck, placeholderDeckMedia } from './make-deck';
 
 /*
@@ -489,7 +489,7 @@ const scaled = (dur: number, decel: number, from: number, to: number, autoRev = 
 const filtered = (filter: string, dur: number, decel: number) =>
   `<p:animEffect transition="in" filter="${filter}">${bhvr(eased(dur, decel))}</p:animEffect>`;
 /**
- * Run 7 (alpha.28, import28): the effects the owner's own deck uses (1_323021SoniPriyanshPMPMAP.pptx, 10 Dec 2026),
+ * Run 7 (alpha.28, import28): the effects the owner's own deck uses (10 Dec 2026),
  * each with its behaviours as that deck wrote them (lengths, decelerate shares, autoRev), on run 6's large box:
  * an eased Fade; a Fade with a short motion path (Float-like, written as Fade + p:animMotion); a slow Grow to 104 %
  * over 8 s; a Pulse (Grow/Shrink to 103 % with autoRev, and a colour that plays back); a Wipe from the right; a

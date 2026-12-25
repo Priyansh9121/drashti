@@ -1,42 +1,53 @@
+import { startLiveHealth } from '../engine/start-live-health';
 import { StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../render/fonts.css';
+import '../render/letters/fonts.css';
 import '../styles/app.css';
-import { groupLookIn } from '../../../shared/looks';
-import type { OutputWarmUpEnd, SlowVideoReport } from '../../../shared/screens';
-import { setSlowVideoTeller } from '../render/slow-video';
-import { blends, nothingSet, shownQuad, warpKeepsAxes, warpTransform } from '../../../shared/screen-geometry';
-import { stageDrawsHall, stageShows } from '../../../shared/stage-layouts';
+import { groupLookIn } from '../../../shared/controls/looks';
+import type { OutputWarmUpEnd, SlowVideoReport } from '../../../shared/screens/screens';
+import { setSlowVideoTeller } from '../render/video/slow-video';
+import {
+  blends,
+  nothingSet,
+  shownQuad,
+  warpKeepsAxes,
+  warpTransform,
+} from '../../../shared/screens/screen-geometry';
+import { stageDrawsHall, stageShows } from '../../../shared/stage/stage-layouts';
 import { connectEngine, useEngine } from '../engine/engine-store';
-import { engineNow, holdClock } from '../render/clock';
-import { preloadFonts } from '../render/fonts';
-import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
-import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
-import { PlacedInParent } from '../render/Placed';
+import { engineNow, holdClock } from '../render/timer/clock';
+import { preloadFonts } from '../render/letters/fonts';
+import { preloadStudioFontsOnceDrawn } from '../render/letters/studio-fonts';
+import { preloadTemplateDesignsOnceDrawn29 } from '../render/lower-third/template/template-designs';
+import { onceDrawnAndIdle } from '../render/warm-up/once-drawn-idle';
+import { loadThreeBackends } from '../render/transition/big-moments/three-effects';
+import { readyAuthored, readyFilms } from '../render/lower-third/films-load';
+import { PlacedInParent } from '../render/slide/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
-import { StageScreen } from '../render/StageScreen';
-import { WarmUp } from '../render/LazyWarmUp';
-import type { WarmUpEnd } from '../render/WarmUp';
+import { StageScreen } from '../render/stage-screen/StageScreen';
+import { WarmUp } from '../render/warm-up/LazyWarmUp';
+import type { WarmUpEnd } from '../render/warm-up/WarmUp';
 import { HallScene } from './HallScene';
 import { KeepQuestion } from './KeepQuestion';
 import { SwitchQuestion } from './SwitchQuestion';
 import { connectOutput, useOutput } from './output-store';
+import { hearPointing } from '../render/warm-up/pointed';
 import { Preloader } from './Preloader';
 import { initialPicturesFor } from './initial-picture-preload';
-import { hallView } from '../render/audience-picture';
+import { hallView } from '../render/stage-screen/audience-picture';
 import { DisplayNumber } from './SetupCards';
-import { reportRenderError } from '../ui/render-errors';
-import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
-import { cueSaidWhileWarming, keyedCovered } from '../render/warming-cue';
-import { reportVideoCue } from '../render/video-cue-report';
-import { setDrawsWithoutChip } from '../render/chipless';
-import { capabilityChipChanged, followCapability } from '../render/capability';
-import { ClockStyleContext } from '../render/clock-style';
-import { LiveHere, StagePreviewPage } from '../render/live-here';
-import { useStopFade } from '../render/StopFade';
-import { AUDIENCE_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe';
-import { useElementSize } from '../render/useElementSize';
-import { CanvasClip, OwnLayers } from '../render/canvas-clip';
+import { reportRenderError } from '../ui/panels/render-errors';
+import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up/warm-up-mode';
+import { cueSaidWhileWarming, keyedCovered } from '../render/video/start/warming-cue';
+import { reportVideoCue } from '../render/video/start/video-cue-report';
+import { setDrawsWithoutChip } from '../render/lower-third/chipless';
+import { capabilityChipChanged, effectsChip, followCapability } from '../render/warm-up/capability';
+import { ClockStyleContext } from '../render/timer/clock-style';
+import { LiveHere, StagePreviewPage } from '../render/slide/live-here';
+import { useStopFade } from '../render/video/StopFade';
+import { AUDIENCE_TRACKS, startMotionProbeIfAsked } from '../render/transition/big-moments/motion-probe';
+import { useElementSize } from '../render/slide/useElementSize';
+import { CanvasClip, OwnLayers } from '../render/slide/canvas-clip';
 import { BlendRamps } from './BlendRamps';
 import { GeometryGrid } from './GeometryGrid';
 import { PictureFrame } from './PictureFrame';
@@ -91,7 +102,8 @@ function usePaintTiming(root: React.RefObject<HTMLDivElement | null>, drawing: b
       const paintedAt = engineNow();
       paintedRevNow = rev;
       el.dataset['paintedRev'] = String(rev);
-      el.dataset['latencyMs'] = String(Math.max(0, paintedAt - sentAt));
+      commandMsNow = Math.max(0, paintedAt - sentAt);
+      el.dataset['latencyMs'] = String(commandMsNow);
       // A short history, so a test can match every command to the frame that showed it.
       const log = (window.drashtiPaintLog ??= []);
       // wallAt: this computer's own clock, so tests on one computer can compare Main's and a node's frames.
@@ -123,6 +135,7 @@ function ThrowForTests(): never {
 
 /** The revision this window last painted, and frames that came late, for its reports. */
 let paintedRevNow = -1;
+let commandMsNow = 0;
 /** This page's first painted frame (its revision, this computer's time), for the start's phase lines. */
 let firstPaintNow: { rev: number; wallAt: number } | null = null;
 /** How this page's warm-up ended and how long it took, for the log (Session 58, WU-2): with each report from then. */
@@ -141,7 +154,7 @@ const LOADED_AGAIN =
     'reload';
 /** Send this page's report now (set by useFrameReports while it runs). */
 let reportNow: () => void = () => undefined;
-/** A large background found losing frames on this page (s60-video4k3, render/slow-video.ts), sent with each report. */
+/** A large background found losing frames on this page (s60-video4k3, render/video/slow-video.ts), sent with each report. */
 let slowVideoNow: SlowVideoReport | null = null;
 setSlowVideoTeller((slow) => {
   slowVideoNow = slow;
@@ -197,6 +210,7 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
       void window.drashti.output
         .report({
           droppedFrames: late.length,
+          commandMs: commandMsNow,
           paintedRev: paintedRevNow,
           warming: !drawing,
           missingFonts,
@@ -268,7 +282,7 @@ function Output() {
     setWarmed(true);
   }, []);
   // How it ended and how long it took, said once in Main's log (Session 58, WU-2): cut short, why, as the context says.
-  const warmUpEnded = useCallback((how: WarmUpEnd, ms: number, atOnce?: boolean) => {
+  const warmUpEnded = useCallback((how: WarmUpEnd, ms: number, atOnce?: boolean, whole?: boolean) => {
     const told = useOutput.getState().context;
     const why = told?.noGpu === true ? 'no-gpu' : told?.role === 'stage' ? 'stage' : 'other';
     warmUpNow = {
@@ -277,8 +291,10 @@ function Output() {
       // eslint-disable-next-line no-restricted-properties -- when this page's warm-up ended, for the log once: draws nothing
       at: Date.now(),
       ...(how === 'cut' ? { why } : {}),
-      // At its cap, the rest of it drawn at once (render/WarmUp.tsx), for Main's log.
+      // At its cap, the rest of it drawn at once (render/warm-up/WarmUp.tsx), for Main's log.
       ...(atOnce === true ? { atOnce: true as const } : {}),
+      // Every pass of it drawn, for the next start (Main's outputs/warm-up/warmed-before.ts).
+      ...(whole === true ? { whole: true as const } : {}),
     };
     reportNow();
   }, []);
@@ -295,12 +311,12 @@ function Output() {
   const warmUpStopped = useCallback(() => {
     setStopped(true);
   }, []);
-  // A deck's own Wipe draws PowerPoint's band the way this screen holds its frames (render/chipless.ts, Session 58):
+  // A deck's own Wipe draws PowerPoint's band the way this screen holds its frames (render/lower-third/chipless.ts, Session 58):
   // told by the context itself, whatever a test does with the warm-up.
   const chipless = context?.noGpu === true;
   useEffect(() => {
     setDrawsWithoutChip(chipless);
-    // This screen's capability profile follows its chip (render/capability.ts, sc-plow).
+    // This screen's capability profile follows its chip (render/warm-up/capability.ts, sc-plow).
     capabilityChipChanged();
   }, [chipless]);
   const [testThrow, setTestThrow] = useState(false);
@@ -316,7 +332,7 @@ function Output() {
   useEffect(() => window.drashti.output.onTestClock(holdClock), []);
   const stage = context?.role === 'stage';
   // None of its own once a hall screen here has drawn its warm-up whole since the GPU process last started (Main's
-  // warmedHere: bh-outputs, the lead's ruling of 16 Dec, X21 extended to the outputs, main/outputs/outputs-warm.ts): a
+  // warmedHere: bh-outputs, the lead's ruling of 16 Dec, X21 extended to the outputs, main/outputs/warm-up/outputs-warm.ts): a
   // projector turned on again, a screen moved, or a Stage screen given the Audience job draws the show at once, never
   // black 3-7 s while it warms up. Read as its warm-up would begin (never as a stage screen, which draws none): one begun
   // goes on. A test that keeps the warm-up drawn still sees it.
@@ -330,12 +346,12 @@ function Output() {
   // A cue that comes while this screen draws its warm-up in place of the show (below) is said ready at once
   // (bh-cue-main F2, alpha.29; as the stream's page since audm): it is black until then and joins the show where the
   // engine's clock is, so a screen opened mid-show never holds Go or a crossfade for its warm-up
-  // (render/warming-cue.ts). Warm already, loaded again (LOADED_AGAIN) or a Stage screen: its first frame says it.
+  // (render/video/start/warming-cue.ts). Warm already, loaded again (LOADED_AGAIN) or a Stage screen: its first frame says it.
   // So is one a key and fill group's screen draws none of under Blackout or the Wallpaper (K27, alpha.29: K19's hall
   // twin): render/Scene.tsx draws nothing of the show there (`off`), so its first frame never came and Go was refused
   // until Cancel. Such a pair draws no background (looks.ts roleLook), so never the video; one whose Look draws it joins
   // where the engine's clock is once Go takes the cover off. Only that role, and only under a cover: otherwise its own
-  // first frame says it, as before (render/warming-cue.ts keyedCovered).
+  // first frame says it, as before (render/video/start/warming-cue.ts keyedCovered).
   const cueWhileWarming = cueSaidWhileWarming(
     state?.videoCue,
     Boolean(context && fontsReady && (!ready || keyedCovered(context.role, state))),
@@ -351,14 +367,34 @@ function Output() {
     if (!ready) return;
     return preloadStudioFontsOnceDrawn();
   }, [ready]);
-  // The alpha.29 templates' designs too, at an idle moment then (template-designs-29.ts): the first template on this
+  // The alpha.29 templates' designs too, at an idle moment then (template-designs.ts): the first template on this
   // screen never loads them during its own entrance, and never with this screen's own start.
   useEffect(() => {
     if (!ready) return;
     return preloadTemplateDesignsOnceDrawn29();
   }, [ready]);
+  // And what draws an effect on the graphics chip (three-effects.ts), which a warm-up of its own loads: with none
+  // (alpha.31), the first Max lower third or transition here never waits for it. A slow computer plays none of
+  // them, and keeps the memory.
+  useEffect(() => {
+    if (!ready || stage || chipless) return;
+    return onceDrawnAndIdle(() => {
+      if (effectsChip()) void loadThreeBackends().catch(() => undefined);
+    });
+  }, [ready, stage, chipless]);
+  // And the lower thirds with a story of their own: each drawn once, unseen, while the show stands still.
+  useEffect(() => {
+    if (!ready || stage || chipless) return;
+    return onceDrawnAndIdle(readyFilms);
+  }, [ready, stage, chipless]);
+  // The older ones need no chip, and a slow computer's page the longest to read their code.
+  useEffect(() => {
+    if (!ready || stage) return;
+    return onceDrawnAndIdle(readyAuthored);
+  }, [ready, stage]);
   useEffect(() => {
     connectOutput();
+    hearPointing();
     // Fonts first, so the first live slide never shows a fallback font.
     void preloadFonts().then(() => {
       setFontsReady(true);
@@ -380,11 +416,11 @@ function Output() {
     [warp],
   );
   // Warped out of square (a corner pinned: x27, the owner's Q60-20), the picture draws no clip under its warp: each
-  // would make Chromium draw what it holds again, into a surface of its own, every frame (render/canvas-clip.ts). The
+  // would make Chromium draw what it holds again, into a surface of its own, every frame (render/slide/canvas-clip.ts). The
   // window outside the picture is covered with black instead, unwarped (PictureFrame). A zoom and a move keep them.
   const clip = warpKeepsAxes(geometry, windowBox);
   const frame = clip ? null : shownQuad(canvas, windowBox, scaling, geometry);
-  // With a graphics chip its fading pictures are layers of their own there, rastered once (render/canvas-clip.ts).
+  // With a graphics chip its fading pictures are layers of their own there, rastered once (render/slide/canvas-clip.ts).
   const ownLayers = !clip && !chipless;
   // What this screen shows: its group's settings in the live Look.
   const look = groupLookIn(state?.look, context?.groupId);
@@ -402,7 +438,7 @@ function Output() {
       className="relative h-full w-full bg-black"
       data-testid="output-root"
       data-screen={context?.screenId ?? ''}
-      // How this screen draws, as its context says (render/chipless.ts): exact where a stage screen or a test switch
+      // How this screen draws, as its context says (render/lower-third/chipless.ts): exact where a stage screen or a test switch
       // also skips the warm-up (X15, C2's review NIT).
       data-chipless={chipless ? 'true' : 'false'}
       data-role={context?.role ?? 'audience'}
@@ -460,7 +496,7 @@ function Output() {
                   part={part}
                   style={warpStyle}
                   clip={clip}
-                  // The picture fills the screen on whole pixels: no line at its edges (render/whole-pixels.ts).
+                  // The picture fills the screen on whole pixels: no line at its edges (render/slide/whole-pixels.ts).
                   // Not warped out of square: PictureFrame covers round the quad worked out as before.
                   wholePixels={clip}
                   className="absolute inset-0"
@@ -512,6 +548,7 @@ function Output() {
       {state && context && (!stage || stageDrawsHall(state.stage)) && (
         <Preloader
           next={state.next}
+          canvas={canvas}
           pictures={state.pictures}
           sceneReady={ready}
           currentPictures={() => {
@@ -533,7 +570,7 @@ function Output() {
 
 // Tests only (a test switch's, never an installed Drashti's): the motion probe's record of this screen's frames.
 startMotionProbeIfAsked(AUDIENCE_TRACKS);
-// How much this computer's screens can draw, read once it is idle (render/capability.ts, sc-plow).
+// How much this computer's screens can draw, read once it is idle (render/warm-up/capability.ts, sc-plow).
 followCapability();
 
 const root = document.getElementById('root');
@@ -554,3 +591,5 @@ createRoot(root, {
     )}
   </StrictMode>,
 );
+
+startLiveHealth();

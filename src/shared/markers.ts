@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cleanNameSchema } from './rename-name';
+import { cleanNameSchema } from './words/rename-name';
 
 /*
  * Playback markers (Session 14). A video or a sound in the media library
@@ -8,7 +8,7 @@ import { cleanNameSchema } from './rename-name';
  * markers to jump to while it plays (from the live preview, or a phone).
  * They belong to the file, so every use of it plays the same part. Every
  * screen and the audio player work out where it is from the engine's clock
- * (shared/media.ts playbackPosition), so a jump lands in step everywhere.
+ * (shared/video-and-sound/media.ts playbackPosition), so a jump lands in step everywhere.
  * Imported from ProPresenter 7 (a media cue's markers, and its in and out
  * points) and 6 (a video's in and out points), following the community
  * notes on the formats: unconfirmed until real files are tried.

@@ -2,10 +2,10 @@ import { app, type BrowserWindow } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assignIpcPage } from '../security/ipc-authority';
-import { packaged, sw } from '../switches';
-import type { BridgePage } from '../../shared/bridge-page';
+import { packaged, sw } from '../app/switches';
+import type { BridgePage } from '../../shared/bridge/bridge-page';
 
-/** The pages a window shows: the one list in shared/bridge-page.ts (U24), not a list of its own. */
+/** The pages a window shows: the one list in shared/bridge/bridge-page.ts (U24), not a list of its own. */
 export type RendererPage = BridgePage;
 
 export const rendererDir = (): string => join(__dirname, '../renderer');
@@ -28,12 +28,12 @@ const motionProbe = (): boolean => !packaged() && sw('DRASHTI_TEST_MOTION_PROBE'
 const undoLineTest = (): boolean => !packaged() && sw('DRASHTI_TEST_UNDO_LINE') === '1';
 /**
  * Tests only: Put it back's 10 s after Clear all on a clock the test moves on (alpha.27, item 7;
- * operator/put-back-offer-test.ts), so no test races its end. The e2e tests' default.
+ * operator/keys/put-back-offer-test.ts), so no test races its end. The e2e tests' default.
  */
 const putBackHeld = (): boolean => !packaged() && sw('DRASHTI_TEST_PUT_BACK') === 'held';
 /**
  * Tests only: the operator window can draw its slide rows as alpha.25 did, for a test to time both rows' first mount
- * in one window (alpha.27, tests/e2e/row-mount-ab.spec.ts; playlists/row-path-test.ts).
+ * in one window (alpha.27, tests/e2e/playlists/row-mount-ab.spec.ts; playlists/rows/row-path-test.ts).
  */
 const rowPathTest = (): boolean => !packaged() && sw('DRASHTI_TEST_ROW_PATH') === '1';
 /** Tests only: the stream's page keeps the light of each frame it gives the encoder (Session 58, h-black2). */
@@ -50,6 +50,13 @@ const warmUpFails = (): string | undefined => (packaged() ? undefined : sw('DRAS
  * busy for seconds at a time (the release's Intel check under Rosetta reloaded its output again and again).
  */
 const translated = (): boolean => app.runningUnderARM64Translation;
+
+/**
+ * Whether pages draw the show at once, never warming up (translated, or the test switch; a held warm-up's test modes
+ * still warm): an output's warm-up then takes no turn among the others (O47, sc-review-2), as it never says an end.
+ */
+export const pagesSkipWarmUp = (): boolean =>
+  !holdWarmUp() && !gpuSaidLate() && (translated() || skipWarmUp());
 
 /** Load one of our HTML pages into a window, from Vite in dev or from disk. */
 export function loadPage(
@@ -73,7 +80,7 @@ export function loadPage(
     !packaged() && sw('DRASHTI_TEST_FIT_FAILURES') === '1' && (page === 'index' || page === 'slide-editor')
       ? { ...warmed, fitFailureTest: '1' }
       : warmed;
-  // QA23-UNDOLINE-1: the operator window's Undo line on a clock the test moves on (library/undo-line-test.ts).
+  // QA23-UNDOLINE-1: the operator window's Undo line on a clock the test moves on (library/undo/undo-line-test.ts).
   // Never packaged.
   const lined = undoLineTest() && page === 'index' ? { ...fitted, undoLineTest: '1' } : fitted;
   // Put it back's offer on a held clock (put-back-offer-test.ts). Never packaged.

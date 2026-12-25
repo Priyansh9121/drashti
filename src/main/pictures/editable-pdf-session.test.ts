@@ -43,7 +43,8 @@ function setup() {
   return { root, outDir, stop, win, session, request, sender, foreign };
 }
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('private editable PDF session', () => {

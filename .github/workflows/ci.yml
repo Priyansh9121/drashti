@@ -1,10 +1,12 @@
 name: CI
 
-# The repository is public, so standard runners are free: the end-to-end and
-# packaging jobs run on macOS and Windows for every push to phase1 and main,
-# pull requests and manual runs (a manual run can target one OS), and the
-# end-to-end suite again in Black on Windows (Session 41). Pushes to other
-# branches get the Ubuntu checks and the secret scan only.
+# The owner's rule since alpha.31 (22 Dec 2026): heavy testing on the owner's Mac, and here a small set that passes,
+# made for the new look. So every push to phase1 and main, and every pull request, runs the secret scan, the Ubuntu
+# checks and the small set in the app on Windows, an Apple silicon Mac and an Intel Mac (small-set, below), and a
+# release needs all five green (scripts/release-gate.mjs). Pushes to other branches get the secret scan and the Ubuntu
+# checks only. The full round (every end-to-end test in parts on macOS and Windows, again in Black on Windows, and the
+# installers) runs when it is started by hand (a manual run can target one OS). The repository is public, so standard
+# runners are free.
 #
 # A manual run can also be a quick check: only the end-to-end specs it names
 # (repeated if asked), quietly, or the screenshots, with no packaging.
@@ -31,15 +33,15 @@ on:
         type: boolean
         default: false
       screenshots:
-        description: 'Take the screenshots (tests/e2e/screenshots.spec.ts) and keep them as an artifact'
+        description: 'Take the screenshots (tests/e2e/screens/screenshots.spec.ts and screenshots-pdf.spec.ts) and keep them as an artifact'
         type: boolean
         default: false
       unit:
-        description: 'Quick check: only these unit test files (src/...test.ts; space-separated), each run "repeat" times'
+        description: 'Quick check: only these unit test files (src/...test.ts or tests/rules/...test.ts; space-separated), each run "repeat" times'
         type: string
         default: ''
       pixels_base:
-        description: 'Quick check: compare what the audience screens show with this earlier commit (its full SHA, 40 hexadecimal characters; tests/e2e/audience-pixels.spec.ts)'
+        description: 'Quick check: compare what the audience screens show with this earlier commit (its full SHA, 40 hexadecimal characters; tests/e2e/pictures/audience-pixels.spec.ts)'
         type: string
         default: ''
 
@@ -67,8 +69,12 @@ jobs:
           node-version: 22
       - name: Log the runner CPU (no identity)
         run: node scripts/ci-hardware.mjs
-      # The pinned gitleaks finds a planted token and prints it redacted, then the real scan.
-      - run: node scripts/secret-scan.mjs --self-check
+      # The pinned gitleaks finds a planted token and prints it redacted, then the real scan. The self-check also
+      # downloads gitleaks the first time: a GitHub 504 there is tried again here (O46, as O34's Electron fetch), and
+      # four failed tries still fail the gate. The download's checksum is checked every time.
+      - name: Secret scan self-check (gitleaks downloaded, a GitHub 504 tried again)
+        shell: bash
+        run: for i in 1 2 3 4; do node scripts/secret-scan.mjs --self-check && exit 0; echo "Self-check try $i failed; retrying"; sleep 20; done; exit 1
       - run: node scripts/secret-scan.mjs
 
   checks:
@@ -128,18 +134,94 @@ jobs:
         with:
           path: ~/.cache/drashti/ffmpeg-ci
           key: ffmpeg-ci-linux-x64-${{ steps.ci-ffmpeg-pin.outputs.sha256 }}
-      - name: Native caption protocol and generated fixture contracts (no model or runtime downloads)
-        run: node --experimental-strip-types --experimental-loader ./scripts/node-types-loader.mjs --test scripts/indic-*-contract.test.mjs scripts/fetch-indic.test.mjs scripts/indic-fixture.test.mjs scripts/indic-crt.test.mjs
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: Unit tests (inside Electron's Node)
         run: pnpm test
+
+  # The small set (alpha.31, why at the top): eight short shows in the built app (playwright.small.config.ts says which
+  # and what each guards) on each kind of computer Drashti is made for. The release gate needs every one of them green:
+  # one that failed, was skipped or cancelled, passed only on its retry or never started stops the release.
+  small-set:
+    name: Small set in the app (${{ matrix.os }})
+    needs: [secrets, checks]
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1'))
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-latest is Apple silicon.
+        os: [windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    # About four times what it should take: a job that hangs fails, in time to be read the same evening.
+    timeout-minutes: 60
+    steps:
+      - name: Keep the Mac awake for the whole job (reports, never fails)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: nohup caffeinate -dimsu -t 3600 > /dev/null 2>&1 &
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Log the runner CPU (no identity)
+        run: node scripts/ci-hardware.mjs
+      - run: pnpm install --frozen-lockfile
+      - name: Cache FFmpeg downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/drashti
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
+      - name: Fetch FFmpeg
+        run: node scripts/fetch-ffmpeg.mjs
+      # Video out, built and proved on this runner before its tests: why, at the app job's steps (below).
+      - name: Build video out (Syphon or Spout) and the tests' receiver
+        run: node scripts/fetch-video-out.mjs
+      - name: Video out sends a picture that a receiver on this runner reads back
+        run: node scripts/check-video-out.mjs
+      # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
+      - name: Build Drashti
+        run: pnpm build
+      # A chunk loaded before the launch guard could run other code before it refuses a switch such as
+      # --remote-debugging-port.
+      - name: The launch guard loads first in the real build
+        run: node scripts/check-launch-first.mjs out/main
+      # The tests' temporary folders on the runner's own temp folder: why, at the app job's end-to-end steps (below).
+      - name: The small set (Playwright + Electron)
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        run: pnpm exec playwright test -c playwright.small.config.ts
+      - name: Cap the crash files in the report
+        if: always()
+        run: node scripts/cap-crash-files.mjs test-results 200
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-small-${{ matrix.os }}
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   app:
     name: End-to-end and installers (${{ matrix.os }})
     needs: [secrets, checks]
-    if: >-
-      github.event_name == 'pull_request' ||
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1'))
+    # The full round and the quick checks, by hand (why, at the top).
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -181,7 +263,7 @@ jobs:
       # playlist-drag's first test, and one test more before it moves that 6-test file whole into part 3 (checked:
       # the rules still hold). Preserve all these safety rules when reweighting. Five Macs use this account's
       # concurrent Mac allowance; a Release dry run waits until one finishes.
-      # alpha.29 GA29 FINAL (sc-relprep, 17 Dec 03:42): 397:540:567:457:464 (v5), for FINAL ca082990cc (2,468 tests).
+      # alpha.29 GA29 FINAL (sc-relprep, 17 Dec 04:30): 397:540:567:457:464 (v5c), for FINAL 2f2573097e (2,468 tests).
       # There every edge stays mid-file in a file of 6 or more tests (appearance-professional, lower-thirds-panel,
       # quit-network, stream-live), only allowed rules break, each within its end (help-switch 110.0, help-targets
       # 112.2, phone-swipes 106.2, phone-targets 106.4, help-targets accepted by the lead), and the longest part other
@@ -193,8 +275,34 @@ jobs:
       # runs long instead (accepted by the lead). Chosen by
       # N/reports/ui29/build/relprep7-split/a29-weights-sim-final14.py over that listing
       # (lead-1216-tools/a29-final-weights15.sh).
-      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '397:540:567:457:464' || '' }}
+      # alpha.29 (O74, 17 Dec): GA29i's and GA29m's Mac part 3 each failed phone-swipes and phone-targets in WebKit, both
+      # tries, 121-136 min into the job (GA29m's page answered once each ~15.7 s: this slow stretch, not the app). With
+      # 2,469 tests no five weights keep the rules above: placing the five named by 95 put chat-* ~180 min into part 1,
+      # and keeping chat-*, one-at-a-time and secelectron starting by 90 as well needed a ~283 min part. So on a Mac
+      # (E2E_FIRST) every spec these rules name runs first, then (O74b) every other spec that drives WebKit, each list
+      # Playwright's own project ahead of the rest (playwright.config.ts FIRST_ON_MAC, WEBKIT_ON_MAC; e2e-first.test.ts
+      # holds every WebKit spec to them). Windows and local runs keep the one project. The weights then place them early
+      # and balance the parts.
+      # alpha.29 O76 (17 Dec): ten Mac parts. GA29m's Mac 5/5 still went red: every red came after ~100 min
+      # (lt-gl-first-draw 102, lt-takeover 115-118, operator-motion-items 125-130, stream-camera-cue 137,
+      # sound-under-load 142, video-cue-primed 165, video-cue-still 180), whatever ran there. And Playwright groups a
+      # part's tests again for its run (index.js:6539, by worker hash in the order each is first seen), so a part
+      # holding flash-29-* runs those 19 files (another worker hash: their test.use) first, ~70 min, and its other files
+      # after. So no Mac job now runs to ~95 min: ~790 min of Mac tests in ten parts (part 1 ~37 min of them, the others
+      # ~76-86), in two waves of five (this account's five Macs at once), about as long in all as five parts were.
+      # Weighed on the Mac time of each spec file (GA29m's five parts, else GA29i's, else an earlier Mac's; a file
+      # measured in the slow stretch keeps that slow time), in Playwright 1.63's cut and that second grouping
+      # (S/lead-notes/o76-ten-mac/sim10.py, an exact search over every cut): parts end ~59/74/87/88/89/89/89/89/89/89
+      # min (part 1 after its ~22 min of units and installers); the rule-named specs run in parts 1-2 (victims by ~41,
+      # slow-window and video specs by ~59, the two GPU warm-up specs by ~42), every WebKit spec by ~62; part 10 runs
+      # flash-29-* and the ui29 transition specs first. O77 (GA29o): warm-up.spec.ts is no longer run first (see
+      # playwright.config.ts FIRST_ON_MAC: ~7 min into a fresh Mac its stream's page's all-at-once warm-up drew too late
+      # to take every transition, both tries), so it runs among the rest again, ~83-88 min into part 9, and the
+      # weights are the same exact search over the new order (S/lead-notes/o77-warm). Checked with
+      # `playwright test --list --shard=i/10` (every part the very files the model cut) and e2e-parts.mjs --check.
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '10' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '117:252:270:319:247:335:260:338:243:88' || '' }}
+      E2E_FIRST: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -249,11 +357,11 @@ jobs:
         run: node scripts/ci-hardware.mjs
       - run: pnpm install --frozen-lockfile
       # The FFmpeg Drashti bundles: pinned builds, checked against their SHA-256 (never in git).
-      - name: Cache FFmpeg, yt-dlp, Deno and Whisper downloads
+      - name: Cache FFmpeg, yt-dlp and Deno downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/drashti
-          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs', 'scripts/fetch-youtube-tools.mjs', 'scripts/fetch-whisper.mjs') }}
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs', 'scripts/fetch-youtube-tools.mjs') }}
       - name: Fetch FFmpeg
         run: node scripts/fetch-ffmpeg.mjs
       - name: Fetch FFmpeg for Intel Macs too (both Mac builds are packaged here)
@@ -276,42 +384,10 @@ jobs:
       - name: Build video out for Intel Macs too (both Mac builds are packaged here)
         if: runner.os == 'macOS' && env.QUICK != 'true'
         run: node scripts/fetch-video-out.mjs --target darwin-x64
-      # ONNX Runtime's package for Route C's helper (alpha.23, the owner's QA23-ORTCACHE-1): kept in CI's cache by its
-      # exact version, the runner's platform and the SHA-256 scripts/fetch-indic.mjs pins. Whatever the cache gives is
-      # checked by size and SHA-256 before use, as a download is (the build below runs either way); a miss downloads it
-      # as before. Saved after a miss by pushes to main and phase1 only (a quick check's branch never runs again).
-      - name: ONNX Runtime's package, its cache key (version, platform, pinned SHA-256)
-        if: env.QUICK != 'true' || contains(inputs.specs, 'indic-captions') || contains(inputs.specs, 'caption-ai-chain') || contains(inputs.specs, 'caption-ai-real')
-        id: ort
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
         shell: bash
-        run: node scripts/fetch-indic.mjs --cache-key >> "$GITHUB_OUTPUT"
-      - name: Restore ONNX Runtime's package (by that key only)
-        if: env.QUICK != 'true' || contains(inputs.specs, 'indic-captions') || contains(inputs.specs, 'caption-ai-chain') || contains(inputs.specs, 'caption-ai-real')
-        id: ort-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.ort.outputs.path }}
-          key: ${{ steps.ort.outputs.key }}
-      # A miss downloads exactly as before (cap-review-ortcache S2): whatever a restore that failed part-way left is
-      # removed first. A hit (the exact key, restored whole) stays, and the build checks it.
-      - name: A miss starts clean (anything a restore that failed part-way left is removed)
-        if: steps.ort-cache.outcome == 'success' && steps.ort-cache.outputs.cache-hit != 'true'
-        env:
-          ORT_PATH: ${{ steps.ort.outputs.path }}
-        shell: bash
-        run: rm -f "$ORT_PATH"
-      - name: Build the approved native IndicConformer runtime (no model download)
-        if: >-
-          env.QUICK != 'true' || contains(inputs.specs, 'indic-captions') ||
-          contains(inputs.specs, 'caption-ai-chain') || contains(inputs.specs, 'caption-ai-real')
-        id: indic
-        run: node scripts/fetch-indic.mjs
-      - name: Save ONNX Runtime's package (checked above; pushes to main and phase1)
-        if: steps.indic.outcome == 'success' && steps.ort-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.ort.outputs.path }}
-          key: ${{ steps.ort.outputs.key }}
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       # The unit tests' temporary folders on the runner's own temp folder (D: on Windows), not %TEMP% on the system
       # disk C:. 3 Dec (gate2 and gate3): about 335 s into this step, the Windows tests that write scratch files there
       # stalled together for about 50 s, while the tests that only compute ran on. The same reason Linux's unit tests
@@ -490,7 +566,7 @@ jobs:
       # 3 Dec, trio 46926657554, Windows part 3, 16:58:42-17:02:08Z: one app took 25 s to open its library and 10.8 s
       # to close it (0 ms of it working), and the next app's access never settled within 30 s (render.spec.ts:44 was
       # flaky), while the work in between ran at normal speed. C: is the system disk; the workspace and the build are
-      # on D: already. The disk notes around the tests read the same folder, and Route C's steps and the quick check
+      # on D: already. The disk notes around the tests read the same folder, and the quick check
       # (below) run there too, as the parts' jobs do. On macOS nothing changes: Node takes TMPDIR first.
       # The disk's free space and the test runs' temporary folders, before and after (Session 54: on 28 Oct the Mac's
       # starts slowed from its 650th test on, and nothing in the log said why).
@@ -502,7 +578,7 @@ jobs:
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
       # Session 58 (the owner: a faster gate, without running less): on each system the suite runs in parts side by side
-      # (E2E_PARTS above: the Mac's five since alpha.28, Windows' three), by Playwright's --shard (whole spec files:
+      # (E2E_PARTS above: the Mac's ten since alpha.29, Windows' three), by Playwright's --shard (whole spec files:
       # fullyParallel is off); this job takes part 1, app-parts (below) the others. First, the check that the parts hold
       # every test of the whole suite, each spec in exactly one part (scripts/e2e-parts.mjs). Session 55 split the Mac
       # in two first, so neither part ran into the stall CI's Mac falls into from about 1 h 50 min on.
@@ -536,7 +612,7 @@ jobs:
           files=()
           for f in $UNIT; do
             case "$f" in
-              src/*.test.ts) [ -f "$f" ] || { echo "No such test file: $f"; exit 1; } ;;
+              src/*.test.ts | tests/rules/*.test.ts) [ -f "$f" ] || { echo "No such test file: $f"; exit 1; } ;;
               *) echo "Not a unit test file: $f"; exit 1 ;;
             esac
             files+=("$f")
@@ -549,44 +625,10 @@ jobs:
           done
           echo "$failed of ${REPEAT:-1} runs failed"
           [ "$failed" -eq 0 ]
-      # Route C inside the app with no stand-in (alpha.23, cap-realc; lead 2's QR-2 A): caption-ai-chain.spec.ts (the
-      # generated test model) and caption-ai-real.spec.ts (alpha.22's two caption packs, 354 MB from their own prerelease
-      # page, pinned by SHA-256 in scripts/fetch-caption-models.mjs; never in git or an installer). The parts leave both
-      # out (playwright.config.ts). A quick check naming them runs them in its own step below, after what they need here;
-      # a full run, after the installers are uploaded (further down). The packs are fetched, and the real spec run, only
-      # in a run asked by hand (workflow_dispatch), never on a push: the release gate never downloads them (the release
-      # lead's decision A, 24 Nov 2026; src/main/release-checks/route-c-workflow.test.ts). Whisper's program is here
-      # too: until cap-next's fix, captions start only where it is.
-      - name: The live captions engine (a quick check naming Route C in the app)
-        if: env.QUICK == 'true' && (contains(inputs.specs, 'caption-ai-chain') || contains(inputs.specs, 'caption-ai-real'))
-        run: node scripts/fetch-whisper.mjs
-      - name: The caption packs' pinned SHA-256s (a quick check naming caption-ai-real)
-        id: quick-packs-pin
-        if: github.event_name == 'workflow_dispatch' && env.QUICK == 'true' && contains(inputs.specs, 'caption-ai-real')
-        shell: bash
-        run: >-
-          echo "sha256=$(node scripts/fetch-caption-models.mjs --sha256 pack-gu-indicconformer-int8 pack-hi-indicconformer-int8
-          | tr '\n' '-')" >> "$GITHUB_OUTPUT"
-      - name: Restore the caption packs (a quick check naming caption-ai-real)
-        id: quick-packs-cache
-        if: github.event_name == 'workflow_dispatch' && env.QUICK == 'true' && contains(inputs.specs, 'caption-ai-real')
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/drashti-caption-models
-          key: caption-packs-${{ runner.os }}-${{ steps.quick-packs-pin.outputs.sha256 }}
-      - name: Fetch the caption packs (a quick check naming caption-ai-real)
-        if: github.event_name == 'workflow_dispatch' && env.QUICK == 'true' && contains(inputs.specs, 'caption-ai-real')
-        timeout-minutes: 10
-        shell: bash
-        run: >-
-          node scripts/fetch-caption-models.mjs --cache ~/.cache/drashti-caption-models
-          pack-gu-indicconformer-int8 pack-hi-indicconformer-int8
-      # TEMP and TMP as for the end-to-end tests' parts (above), so a quick check runs where the gate does.
       - name: End-to-end quick check (the specs named, or the screenshots)
         if: env.QUICK == 'true' && (inputs.specs != '' || inputs.screenshots)
         shell: bash
         env:
-          DRASHTI_E2E_REAL_CAPTIONS: ${{ (contains(inputs.specs, 'caption-ai-chain') || contains(inputs.specs, 'caption-ai-real')) && '1' || '' }}
           SPECS: ${{ inputs.specs }}
           REPEAT: ${{ inputs.repeat }}
           QUIET: ${{ inputs.quiet }}
@@ -605,7 +647,7 @@ jobs:
           done
           if [ "$SCREENSHOTS" = "true" ]; then
             export DRASHTI_SCREENSHOTS=1
-            [ ${#specs[@]} -gt 0 ] || specs=(tests/e2e/screenshots.spec.ts)
+            [ ${#specs[@]} -gt 0 ] || specs=(tests/e2e/screens/screenshots.spec.ts tests/e2e/screens/screenshots-pdf.spec.ts)
           fi
           extra=()
           if [ "${REPEAT:-1}" -gt 1 ]; then extra+=("--repeat-each=$REPEAT"); fi
@@ -655,36 +697,13 @@ jobs:
       - name: Restart after a restore (built app)
         if: env.QUICK != 'true'
         run: node scripts/check-relaunch.mjs
-      - name: Fetch the live captions engine
-        if: env.QUICK != 'true'
-        run: node scripts/fetch-whisper.mjs
-      - name: Fetch the live captions engine for Intel Macs too
-        if: runner.os == 'macOS' && env.QUICK != 'true'
-        run: node scripts/fetch-whisper.mjs --target darwin-x64
-      # Prepare translations' engine (alpha.22): drashti-translate compiled from CTranslate2's and SentencePiece's
-      # pinned sources (scripts/fetch-translate.mjs); kept between runs while its pins and sources are unchanged.
-      - name: Cache the translation engine
-        if: env.QUICK != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: vendor/translate
-          key: translate-${{ runner.os }}-${{ hashFiles('scripts/fetch-translate.mjs', 'tools/translate/**') }}
-      - name: Build the translation engine
-        if: env.QUICK != 'true'
-        run: node scripts/fetch-translate.mjs
-      - name: Build the translation engine for Intel Macs too
-        if: runner.os == 'macOS' && env.QUICK != 'true'
-        run: node scripts/fetch-translate.mjs --target darwin-x64
-      - name: Build IndicConformer for Intel Macs too
-        if: runner.os == 'macOS' && env.QUICK != 'true'
-        run: node scripts/fetch-indic.mjs --target darwin-x64
       - name: Package installers
         if: env.QUICK != 'true'
         run: pnpm exec electron-builder --publish never
       - name: Restart after a restore (packaged app)
         if: env.QUICK != 'true'
         run: node scripts/check-relaunch.mjs --packaged
-      - name: Drashti finds and runs its FFmpeg, yt-dlp, Deno and Whisper (each packaged app)
+      - name: Drashti finds and runs its FFmpeg, yt-dlp and Deno (each packaged app)
         if: env.QUICK != 'true'
         run: node scripts/check-ffmpeg.mjs --packaged
       - name: Upload installers
@@ -698,55 +717,7 @@ jobs:
             release/*/*.exe
           if-no-files-found: error
           retention-days: 7
-      # Route C inside the app in a full run (see above): after the installers, so a fetch that fails or a slow phrase
-      # never hides them. The generated test model's chain on every full run; alpha.22's packs only in one asked by hand.
-      - name: The caption packs' pinned SHA-256s (caption AI's real recogniser, a run asked by hand)
-        id: packs-pin
-        if: github.event_name == 'workflow_dispatch' && env.QUICK != 'true'
-        shell: bash
-        run: >-
-          echo "sha256=$(node scripts/fetch-caption-models.mjs --sha256 pack-gu-indicconformer-int8 pack-hi-indicconformer-int8
-          | tr '\n' '-')" >> "$GITHUB_OUTPUT"
-      - name: Restore the caption packs (caption AI's real recogniser, a run asked by hand)
-        id: packs-cache
-        if: github.event_name == 'workflow_dispatch' && env.QUICK != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/drashti-caption-models
-          key: caption-packs-${{ runner.os }}-${{ steps.packs-pin.outputs.sha256 }}
-      - name: Fetch the caption packs (caption AI's real recogniser, a run asked by hand)
-        if: github.event_name == 'workflow_dispatch' && env.QUICK != 'true'
-        timeout-minutes: 10
-        shell: bash
-        run: >-
-          node scripts/fetch-caption-models.mjs --cache ~/.cache/drashti-caption-models
-          pack-gu-indicconformer-int8 pack-hi-indicconformer-int8
-      - name: Save the caption packs (a run asked by hand on main or phase1)
-        if: >-
-          github.event_name == 'workflow_dispatch' && env.QUICK != 'true' && steps.packs-cache.outputs.cache-hit != 'true' &&
-          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/drashti-caption-models
-          key: caption-packs-${{ runner.os }}-${{ steps.packs-pin.outputs.sha256 }}
-      # Route C's apps keep their data folders on the runner's temp folder too (the end-to-end tests' parts, above).
-      - name: Route C in the app, the generated test model (generated sound as the stream's input)
-        if: env.QUICK != 'true'
-        env:
-          DRASHTI_E2E_REAL_CAPTIONS: '1'
-          PLAYWRIGHT_HTML_REPORT: playwright-report/route-c-chain
-          TEMP: ${{ runner.temp }}
-          TMP: ${{ runner.temp }}
-        run: pnpm exec playwright test tests/e2e/caption-ai-chain.spec.ts
-      - name: Route C in the app, alpha.22's caption packs (generated speech as the stream's input; a run asked by hand)
-        if: github.event_name == 'workflow_dispatch' && env.QUICK != 'true'
-        env:
-          DRASHTI_E2E_REAL_CAPTIONS: '1'
-          PLAYWRIGHT_HTML_REPORT: playwright-report/route-c-real
-          TEMP: ${{ runner.temp }}
-          TMP: ${{ runner.temp }}
-        run: pnpm exec playwright test tests/e2e/caption-ai-real.spec.ts
-      # A failed test keeps its Drashti's crash files in its folder (Session 39: tests/e2e/helpers.ts; a
+      # A failed test keeps its Drashti's crash files in its folder (Session 39: tests/e2e/helpers/helpers.ts; a
       # passing test's folder is removed, playwright.config.ts). The report is public, and a crash file
       # holds the process's memory: this job's environment holds no secret (README, "When Drashti crashes
       # in a test"). A run where many tests crashed keeps the earliest files, up to 200 MB.
@@ -785,33 +756,42 @@ jobs:
   # Session 58: parts 2 and 3 of the end-to-end suite on macOS and Windows (and the Mac's parts 4 and 5, alpha.27 and
   # 28), beside part 1 in the job above (Session 55 split the Mac in two first: from about 1 h 50 min into a job CI's
   # Mac stalled on video). The same runs as the jobs above, but not a quick check; no unit tests and no packaging (the
-  # job above does both). The release gate counts every part (scripts/release-gate.mjs).
+  # job above does both).
   app-parts:
-    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '5' || '3' }} (${{ matrix.os }})
+    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '10' || '3' }} (${{ matrix.os }})
     needs: [secrets, checks]
     if: >-
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.specs == '' &&
-      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
+      github.event_name == 'workflow_dispatch' && inputs.specs == '' &&
+      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == ''
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.os == 'windows' && '["windows-latest"]' || inputs.os == 'macos' && '["macos-latest"]' || '["macos-latest","windows-latest"]') }}
-        part: [2, 3, 4, 5]
-        # The Mac's suite in five parts, Windows' in three (alpha.27's four, alpha.28's five: why at the app job's
-        # E2E_PARTS).
+        part: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+        # The Mac's suite in ten parts, Windows' in three (alpha.27's four, alpha.28's five, alpha.29's ten: why at the
+        # app job's E2E_PARTS).
         exclude:
           - os: windows-latest
             part: 4
           - os: windows-latest
             part: 5
+          - os: windows-latest
+            part: 6
+          - os: windows-latest
+            part: 7
+          - os: windows-latest
+            part: 8
+          - os: windows-latest
+            part: 9
+          - os: windows-latest
+            part: 10
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      # The parts as in the app job (why there): the same two lines.
-      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '397:540:567:457:464' || '' }}
+      # The parts as in the app job (why there): the same three lines.
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '10' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '117:252:270:319:247:335:260:338:243:88' || '' }}
+      E2E_FIRST: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -882,35 +862,6 @@ jobs:
         run: node scripts/fetch-video-out.mjs
       - name: Video out sends a picture that a receiver on this runner reads back
         run: node scripts/check-video-out.mjs
-      # Route C's helper: tests/e2e/indic-captions.spec.ts runs it in whichever part it falls in (no model download).
-      # ONNX Runtime's package from CI's cache as in the first job (QA23-ORTCACHE-1), checked before use either way.
-      - name: ONNX Runtime's package, its cache key (version, platform, pinned SHA-256)
-        id: ort
-        shell: bash
-        run: node scripts/fetch-indic.mjs --cache-key >> "$GITHUB_OUTPUT"
-      - name: Restore ONNX Runtime's package (by that key only)
-        id: ort-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.ort.outputs.path }}
-          key: ${{ steps.ort.outputs.key }}
-      # A miss downloads exactly as before (cap-review-ortcache S2): whatever a restore that failed part-way left is
-      # removed first. A hit (the exact key, restored whole) stays, and the build checks it.
-      - name: A miss starts clean (anything a restore that failed part-way left is removed)
-        if: steps.ort-cache.outcome == 'success' && steps.ort-cache.outputs.cache-hit != 'true'
-        env:
-          ORT_PATH: ${{ steps.ort.outputs.path }}
-        shell: bash
-        run: rm -f "$ORT_PATH"
-      - name: Build the approved native IndicConformer runtime (no model download)
-        id: indic
-        run: node scripts/fetch-indic.mjs
-      - name: Save ONNX Runtime's package (checked above; pushes to main and phase1)
-        if: steps.indic.outcome == 'success' && steps.ort-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.ort.outputs.path }}
-          key: ${{ steps.ort.outputs.key }}
       - name: Cache Playwright's browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -926,6 +877,11 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
+      # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: End-to-end tests, part ${{ matrix.part }} of ${{ env.E2E_PARTS }} (Playwright + Electron)
         shell: bash
         env:
@@ -973,18 +929,16 @@ jobs:
   # Session 41: the same end-to-end suite in Black, on Windows. CI's computers are set light, so the two jobs
   # above run it in White (Follow the computer), as a dark computer runs it in Black. Here every Drashti a test
   # starts begins in Black (DRASHTI_TEST_APPEARANCE), except in the tests of Follow the computer, the default and
-  # a choice kept over a restart, which give their own switch (tests/e2e/helpers.ts, OWN_APPEARANCE). The same
+  # a choice kept over a restart, which give their own switch (tests/e2e/helpers/helpers.ts, OWN_APPEARANCE). The same
   # runs as the jobs above, but not a quick check or a Mac-only run; no unit tests (the Windows job above runs
-  # them) and no packaging. The release gate counts each part (scripts/release-gate.mjs).
+  # them) and no packaging.
   app-black:
     name: End-to-end in Black, part ${{ matrix.part }} of 3 (windows-latest)
     needs: [secrets, checks]
     if: >-
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
-      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
-    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are five since alpha.28).
+      github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
+      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == ''
+    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are ten since alpha.29).
     strategy:
       fail-fast: false
       matrix:
@@ -1022,35 +976,6 @@ jobs:
         run: node scripts/fetch-video-out.mjs
       - name: Video out sends a picture that a receiver on this runner reads back
         run: node scripts/check-video-out.mjs
-      # Route C's helper: tests/e2e/indic-captions.spec.ts runs it in whichever part it falls in (no model download).
-      # ONNX Runtime's package from CI's cache as in the first job (QA23-ORTCACHE-1), checked before use either way.
-      - name: ONNX Runtime's package, its cache key (version, platform, pinned SHA-256)
-        id: ort
-        shell: bash
-        run: node scripts/fetch-indic.mjs --cache-key >> "$GITHUB_OUTPUT"
-      - name: Restore ONNX Runtime's package (by that key only)
-        id: ort-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.ort.outputs.path }}
-          key: ${{ steps.ort.outputs.key }}
-      # A miss downloads exactly as before (cap-review-ortcache S2): whatever a restore that failed part-way left is
-      # removed first. A hit (the exact key, restored whole) stays, and the build checks it.
-      - name: A miss starts clean (anything a restore that failed part-way left is removed)
-        if: steps.ort-cache.outcome == 'success' && steps.ort-cache.outputs.cache-hit != 'true'
-        env:
-          ORT_PATH: ${{ steps.ort.outputs.path }}
-        shell: bash
-        run: rm -f "$ORT_PATH"
-      - name: Build the approved native IndicConformer runtime (no model download)
-        id: indic
-        run: node scripts/fetch-indic.mjs
-      - name: Save ONNX Runtime's package (checked above; pushes to main and phase1)
-        if: steps.indic.outcome == 'success' && steps.ort-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.ort.outputs.path }}
-          key: ${{ steps.ort.outputs.key }}
       - name: Cache Playwright's browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -1069,6 +994,11 @@ jobs:
       - name: Every end-to-end test is in exactly one part (scripts/e2e-parts.mjs)
         if: matrix.part == 1
         run: node scripts/e2e-parts.mjs --check
+      # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: End-to-end tests in Black, part ${{ matrix.part }} of 3 (Playwright + Electron)
         shell: bash
         env:

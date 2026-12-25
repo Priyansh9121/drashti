@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { VideoInput } from '../../shared/video-inputs';
+import type { VideoInput } from '../../shared/video-and-sound/video-inputs';
 import { readVideoInputs, VIDEO_INPUTS_FILE, writeVideoInputs } from './video-inputs-file';
 
 /* This computer's video inputs (Session 50), kept in its data folder: placeholder names only. */
@@ -12,7 +12,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-video-inputs-'));
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const INPUT_1: VideoInput = {
@@ -50,7 +50,7 @@ describe('the video inputs file', () => {
       JSON.stringify({ version: 1, inputs: [{ ...INPUT_1, name: '' }] }),
       JSON.stringify({ version: 2, inputs: [] }),
     ]) {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       dir = mkdtempSync(join(tmpdir(), 'drashti-video-inputs-'));
       writeFileSync(join(dir, VIDEO_INPUTS_FILE), damaged);
       const said: string[] = [];

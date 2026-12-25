@@ -1,9 +1,9 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { isAbsolute } from 'node:path';
-import { IPC } from '../../shared/ipc';
-import { MEDIA_ID_PATTERN } from '../../shared/media';
-import type { VideoCaptionResult } from '../../shared/video-captions';
-import type { VideoCaptionsRepo } from '../db/video-captions';
+import { IPC } from '../../shared/bridge/ipc';
+import { MEDIA_ID_PATTERN } from '../../shared/video-and-sound/media';
+import type { VideoCaptionResult } from '../../shared/captions/video-captions';
+import type { VideoCaptionsRepo } from '../db/media/video-captions';
 import type { SourceWrite } from '../documents/source-write';
 import { handle } from '../ipc/handle';
 import type { CaptionFileReader } from './reader';

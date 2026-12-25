@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
-import { askedToClose, askWords, keepEditing, saveThenGo, throwAway, useStudio } from './studio-store';
+import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds/lower-thirds';
+import {
+  askedToClose,
+  askWords,
+  couldNotAsk,
+  keepEditing,
+  saveThenGo,
+  tabNotOpened,
+  throwAway,
+  useStudio,
+} from './studio-store';
 
 /*
  * The studio's question as the operator window closes it (review 10, on 59501e227): for the practice show or Simple
@@ -27,6 +36,10 @@ beforeEach(() => {
         },
         keepOpen: () => {
           calls.push('keepOpen');
+          return Promise.resolve(null);
+        },
+        dirty: (changes: boolean) => {
+          calls.push(`dirty ${String(changes)}`);
           return Promise.resolve(null);
         },
         save: () => {
@@ -98,11 +111,34 @@ describe('the studio asked to close by the operator window', () => {
     expect(useStudio.getState().problem).toBe('Placeholder problem.');
   });
 
-  it('its own close (no reason): Keep editing tells nobody, as before', () => {
+  it('the question could not be loaded: kept open, said, and the operator window hears so; nothing closes', () => {
+    const kept = useStudio.getState().draft;
+    askedToClose('practice');
+    couldNotAsk();
+    expect(calls).toEqual(['keepOpen']);
+    expect(useStudio.getState()).toMatchObject({
+      asking: null,
+      draft: kept,
+      problem: 'Your changes are not saved yet. Save them, then try again.',
+    });
+  });
+
+  it('a tab whose own code could not be loaded: back to Words, said, and the words typed are kept', () => {
+    const kept = useStudio.getState().draft;
+    useStudio.setState({ tab: 'animation' });
+    tabNotOpened();
+    expect(useStudio.getState()).toMatchObject({
+      tab: 'words',
+      draft: kept,
+      problem: 'This tab could not be opened. Try again.',
+    });
+  });
+
+  it('its own close (no reason): Keep editing says only that the changes are still there, so a quit that waited is over', () => {
     askedToClose(null);
     expect(useStudio.getState().asking?.why).toBeUndefined();
     keepEditing();
     throwAway();
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(['dirty true']);
   });
 });

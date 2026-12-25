@@ -17,7 +17,7 @@ export interface CiAnnotation {
   annotation_level?: string;
   message?: string | null;
 }
-export const APP_JOBS: string[];
+export const REQUIRED_JOBS: string[];
 export const NO_RUNNER_SAID: RegExp;
 export function tagCheck(lsRemote: string, version: string): GateResult;
 export function mainCheck(lsRemote: string, sha: string): GateResult;
@@ -29,7 +29,7 @@ export function ciCheck(
   jobsOf: Record<number, CiJob[]>,
   sha: string,
   annotationsOf?: Record<number, CiAnnotation[]>,
-  appJobs?: string[],
+  needed?: string[],
 ): GateResult;
 export function filesCheck(dir: string): Promise<GateResult[]>;
 export function accessCheck(configText: string): GateResult;

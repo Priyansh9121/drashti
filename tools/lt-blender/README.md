@@ -7,7 +7,7 @@ video clips. The text, panel and accent stay live in the app; only light comes f
   Standard colour, emissive planes with procedural gradients, and the app's easings.
 - `build_<id>.py`: one scene per Max template. It builds the scene, keys every frame, and renders `in/`, `out/` and
   `loop/` as PNG frames. It also writes `timing.json`: the clip lengths, plus where the light's head is on each
-  frame. `src/renderer/src/render/max-light.test.tsx` holds the app's choreography to that file.
+  frame. `src/renderer/src/render/lower-third/max/max-light.test.tsx` holds the app's choreography to that file.
 - `encode.mjs`: turns the frames into the clips the app plays. The light's brightness becomes alpha, and the
   result is VP9 with alpha in WebM (`yuva420p`), the one alpha video Chromium plays on the Mac and on Windows. It
   uses the app's bundled FFmpeg (`vendor/ffmpeg`).
@@ -37,6 +37,6 @@ node_modules/.bin/prettier --write src/renderer/src/render/max/golden-streak/tim
 - `--blend FILE` saves the scene for hand-tweaking in Blender. Keep it outside Git. Fold any tweak back into the
   script before it ships.
 - Rendering is deterministic: every frame is keyed from the same formulas the app uses
-  (`src/shared/lower-third-max.ts`).
+  (`src/shared/lower-thirds/designs/lower-third-max.ts`).
 
 The app's unit tests cap the clips at 1.5 MB per template and 12 MB in all.

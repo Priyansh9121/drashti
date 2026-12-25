@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   afterCoverFrame,
+  LIVE_WAITS,
+  openingGone,
   openingHolds,
   openingPrepares,
   photoWait,
@@ -11,8 +13,9 @@ import {
   waitToBeSeen,
   watchFrame,
   windowMayStart,
+  windowWarms,
 } from './opening-order';
-import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
+import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/wallpapers/opening';
 
 /*
  * The order of Drashti's start under the opening (Session 57, item 6). On CI's Mac the window starting underneath took
@@ -103,6 +106,18 @@ describe('the opening holds, black', () => {
     expect(openingHolds({ ...warming, waitedOut: true })).toBe(true);
   });
 
+  // alpha.31: that warm-up took 1.5 s on a quick computer and 10 s on a slow one, and the opening stood over the finished
+  // controls for all of it (the owner's very old Intel Mac opened some 5 s slowly).
+  it('but never for one that waits for the opening’s end: the opening goes as soon as the window is ready', () => {
+    const ready = { ...covered, windowOpened: true, windowFrameReady: true };
+    const holds = (...marks: string[]) => openingHolds({ ...ready, windowWarming: windowWarms(marks) });
+    expect(holds(LIVE_WAITS)).toBe(false);
+    expect(holds()).toBe(false);
+    // Its chunk to come, or any step of it: held (a test keeps it drawn).
+    for (const mark of ['coming', 'mounting', 'turning', 'before', 'during', 'settle'])
+      expect(holds(mark), mark).toBe(true);
+  });
+
   it('for OPENING_START_HOLD_MS at most for the window: then it moves, as it would', () => {
     const late = { ...covered, windowWarming: true, waitedOut: true, startWaitedOut: true };
     expect(openingHolds(late)).toBe(false);
@@ -127,6 +142,42 @@ describe('the opening holds, black', () => {
     expect(openingHolds({ ...covered, ended: true })).toBe(false);
     expect(openingHolds({ ...covered, plan: 'none' })).toBe(false);
     expect(openingHolds({ ...covered, plan: 'asking' })).toBe(false);
+  });
+});
+
+describe('the LIVE picture’s warm-up (alpha.31)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('begins only once the opening has gone from the window; at once where none is over it', async () => {
+    let cover: object | null = {};
+    let changed: () => void = () => undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal('document', { body: {}, querySelector: () => cover });
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        observe = vi.fn();
+        disconnect = disconnect;
+        constructor(run: () => void) {
+          changed = run;
+        }
+      },
+    );
+    const begins = vi.fn();
+    void openingGone().then(begins);
+    // Something else comes and goes on the page's body.
+    changed();
+    await Promise.resolve();
+    expect(begins).not.toHaveBeenCalled();
+    cover = null;
+    changed();
+    await Promise.resolve();
+    expect(begins).toHaveBeenCalledTimes(1);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(begins).toHaveBeenCalledWith(true);
+    await expect(openingGone()).resolves.toBe(false);
   });
 });
 

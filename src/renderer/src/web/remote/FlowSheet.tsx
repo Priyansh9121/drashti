@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { SabhaFlow, SabhaFlowLang } from '../../../../shared/sabha-flow';
+import type { SabhaFlow, SabhaFlowLang } from '../../../../shared/sabha-flow/sabha-flow';
 import {
   flowLine,
   NEXT_LABEL,
@@ -7,10 +7,10 @@ import {
   nowNext,
   statusWords,
   textLang,
-} from '../../../../shared/sabha-flow-lines';
+} from '../../../../shared/sabha-flow/sabha-flow-lines';
 import { FlowLineWords, FlowNowNext } from '../../sabha-flow/FlowNowNext';
-import { Button } from '../../ui/Button';
-import { cx } from '../../ui/cx';
+import { Button } from '../../ui/buttons/Button';
+import { cx } from '../../ui/drawing/cx';
 import {
   ChevronLeft,
   ChevronRight,
@@ -20,9 +20,9 @@ import {
   Maximize2,
   Minus,
   Plus,
-} from '../../ui/icons';
-import { Notice } from '../../ui/Notice';
-import { Loading } from '../../ui/States';
+} from '../../ui/drawing/icons';
+import { Notice } from '../../ui/dialogs/Notice';
+import { Loading } from '../../ui/panels/States';
 import { PhoneEmpty, PhoneProblem } from '../PhoneStates';
 import { HOVER_TAB, PRESS_TAB } from '../press';
 import {

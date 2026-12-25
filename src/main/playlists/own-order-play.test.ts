@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { openDatabase } from '../db/database';
-import { PlaylistRepo } from '../db/playlists';
-import { DbSlideSource, PresentationRepo } from '../db/presentations';
-import { ShowEngine } from '../engine/show-engine';
-import { RecordingTransport } from '../engine/testing';
-import { repeatPresentationId } from '../../shared/repeat';
+import { openDatabase } from '../db/base/database';
+import { PlaylistRepo } from '../db/playlists/playlists';
+import { DbSlideSource, PresentationRepo } from '../db/library/presentations';
+import { ShowEngine } from '../engine/show/show-engine';
+import { RecordingTransport } from '../engine/show/testing';
+import { repeatPresentationId } from '../../shared/playlists/repeat';
 import { RepeatSlides } from './repeat-slides';
 
 /*
@@ -53,6 +53,23 @@ function show() {
 }
 
 describe('an item’s own order of slides, on the screens', () => {
+  it('taken out by another helper while it is up: the rest of its order still, then the next item', () => {
+    const { playlists, engine, ids, list, item, next, shown, name } = show();
+    const [s1 = '', s2 = '', s3 = '', s4 = ''] = ids;
+    playlists.setItemOrder(item, { mode: 'slides', slideIds: [s3, s1], known: [s1, s2, s3, s4] });
+    engine.dispatch({ type: 'playItem', playlistId: list, itemId: item });
+    playlists.removeItems([item]);
+    engine.reorderLive();
+    engine.refreshNext();
+    const seen = [name(shown())];
+    for (let i = 0; i < 2; i++) {
+      engine.dispatch({ type: 'next' });
+      seen.push(name(shown()));
+    }
+    expect(seen).toEqual(['s3', 's1', 'other']);
+    expect(engine.current.live.playlist).toEqual({ playlistId: list, itemId: next });
+  });
+
   it('is what the engine plays: Next and Back follow it, then on into the next item', () => {
     const { playlists, engine, ids, list, item, next, shown, name } = show();
     const [s1 = '', s2 = '', s3 = '', s4 = ''] = ids;

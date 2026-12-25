@@ -34,7 +34,7 @@ const SHA256 = /^[0-9a-f]{64}$/u;
 let temp: string | null = null;
 const tempDir = () => (temp = mkdtempSync(join(tmpdir(), 'drashti-tools-test-')));
 afterEach(() => {
-  if (temp) rmSync(temp, { recursive: true, force: true });
+  if (temp) rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   temp = null;
 });
 
@@ -72,13 +72,13 @@ describe('the pins', () => {
     );
     // Every place that names a yt-dlp release names the pinned one (a newer yt-dlp is read and named in each).
     for (const path of [
-      'README.md',
+      'docs/reference/importing.md',
       'LICENSES/yt-dlp/README.md',
       'scripts/release-assets.mjs',
       'src/main/links/youtube.ts',
       'src/main/links/youtube-tools.ts',
       'src/main/links/youtube.test.ts',
-      'tests/e2e/fake-yt-dlp.cjs',
+      'tests/e2e/helpers/shows/fake-yt-dlp.cjs',
     ]) {
       const named = read(path).match(/\b20\d\d\.\d\d\.\d\d\b/gu) ?? [];
       expect(named.length, path).toBeGreaterThan(0);

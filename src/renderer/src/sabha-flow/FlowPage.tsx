@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { SabhaFlow } from '../../../shared/sabha-flow';
-import { pagesCapped, pagesShown } from '../../../shared/sabha-flow-lines';
-import { IconButton } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { controlClass } from '../ui/Field';
-import { Minimize2, ZoomIn, ZoomOut } from '../ui/icons';
-import { Loading } from '../ui/States';
+import type { SabhaFlow } from '../../../shared/sabha-flow/sabha-flow';
+import { pagesCapped, pagesShown } from '../../../shared/sabha-flow/sabha-flow-lines';
+import { IconButton } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { controlClass } from '../ui/panels/Field';
+import { Minimize2, ZoomIn, ZoomOut } from '../ui/drawing/icons';
+import { Loading } from '../ui/panels/States';
+import { stillHeld } from '../ui/lists/still-held';
 
 /*
  * The Sabha flow's PDF page view (alpha.23, QA23-FLOW-1): its pages as Main drew them when the PDF was chosen (the
@@ -318,10 +319,12 @@ export function FlowPage({ flow }: { flow: SabhaFlow }) {
           const start = drag.current;
           if (start?.id !== e.pointerId) return;
           // Its button let go where this never heard it (a system box took the mouse): the drag is over.
-          if ((e.buttons & 1) === 0) {
-            endDrag(e.currentTarget, e.pointerId);
+          if (
+            !stillHeld(e, () => {
+              endDrag(e.currentTarget, e.pointerId);
+            })
+          )
             return;
-          }
           e.currentTarget.scrollLeft = start.left + start.x - e.clientX;
           e.currentTarget.scrollTop = start.top + start.y - e.clientY;
         }}

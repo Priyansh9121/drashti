@@ -1,11 +1,11 @@
-import { type VideoCrossfade, videoFadeProgress } from '../../../shared/video-cue';
+import { type VideoCrossfade, videoFadeProgress } from '../../../shared/video-and-sound/video-cue';
 import { type EngineState, videoClip, videoSeek } from '../../../shared/engine/state';
-import type { DeckMedia } from '../../../shared/deck';
-import { deckMediaOf, playsAcross } from '../../../shared/deck-show';
-import { MUSIC_FADE_IN_MS, MUSIC_FADE_OUT_MS } from '../../../shared/music';
-import type { PlaybackClip, PlaybackSeek } from '../../../shared/media';
-import type { Tone } from '../../../shared/playback-settings';
-import { gainOf, type SoundKind } from '../../../shared/sound';
+import type { DeckMedia } from '../../../shared/decks/deck';
+import { deckMediaOf, playsAcross } from '../../../shared/decks/deck-show';
+import { MUSIC_FADE_IN_MS, MUSIC_FADE_OUT_MS } from '../../../shared/video-and-sound/music';
+import type { PlaybackClip, PlaybackSeek } from '../../../shared/video-and-sound/media';
+import type { Tone } from '../../../shared/playlists/playback-settings';
+import { gainOf, type SoundKind } from '../../../shared/video-and-sound/sound';
 
 /** One sound the show is making: a file, when it started, and how. */
 export interface Sound {
@@ -31,7 +31,7 @@ export interface Sound {
    */
   fades?: { inMs: number; outMs: number };
   /**
-   * Even loudness (Session 55, Part 7, shared/sound.ts): the gain its file plays with, as the engine's state says, on
+   * Even loudness (Session 55, Part 7, shared/video-and-sound/sound.ts): the gain its file plays with, as the engine's state says, on
    * top of its volume (it can be more than 1: a quiet file made louder). Left out: 1, as it is.
    */
   gain?: number;
@@ -40,7 +40,7 @@ export interface Sound {
   /** Sound and picture… (alpha.20): its file's tone (Bass, Treble, Voice boost). Left out: as it is. */
   tone?: Tone;
   /**
-   * Which of the operator's two levels it plays under (X33, shared/sound.ts): Audio's (a sound: the audio layer, a sound
+   * Which of the operator's two levels it plays under (X33, shared/video-and-sound/sound.ts): Audio's (a sound: the audio layer, a sound
    * over it, a deck's sounds and its transition's) or Video's (a video's sound: the background's, the slide's videos').
    */
   kind: SoundKind;

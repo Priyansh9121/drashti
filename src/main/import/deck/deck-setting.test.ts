@@ -12,7 +12,7 @@ import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './deck-sett
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-deck-setting-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('decks with their animations on this computer', () => {

@@ -21,7 +21,8 @@ import { youtubeWorker } from './youtube-worker';
 // while yt-dlp is still waiting for its FFmpeg child. No external process or network is needed here.
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 function setup(captions = false) {

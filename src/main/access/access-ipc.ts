@@ -1,6 +1,7 @@
-import { BrowserWindow } from 'electron';
-import { IPC } from '../../shared/ipc';
-import { cutText } from '../../shared/text';
+import { BrowserWindow, type BrowserWindowConstructorOptions, screen } from 'electron';
+import type { OpeningWork } from '../../shared/access/access';
+import { IPC } from '../../shared/bridge/ipc';
+import { cutText } from '../../shared/words/text';
 import { handle } from '../ipc/handle';
 import { loadPage } from '../windows/renderer';
 import { sendToPage } from '../windows/send';
@@ -42,16 +43,32 @@ export function registerAccessIpc(o: {
 }
 
 /**
- * The lock window: the lock screen, before Drashti opens (Request Access, I Have a Token, Try Again, Quit). Small,
- * and in the middle of the screen; it fits CI's 1024 × 645 work area with its title bar. Shown once its page has
- * drawn, on its appearance's window colour.
+ * The lock window: the lock screen, before Drashti opens (Request Access, I Have a Token, Try Again, Quit). In the
+ * middle of the screen, with room beside its card, and never larger than the desktop; it fits CI's 1024 × 645 work area
+ * with its title bar. Shown once its page has drawn, on the window colour of the access page's own (main/index.ts).
  */
 export function createLockWindow(background: string): BrowserWindow {
-  const win = new BrowserWindow({
-    width: 760,
-    height: 600,
+  const area = screen.getPrimaryDisplay().workArea;
+  return beforeDrashti(background, {
+    width: Math.min(960, area.width),
+    height: Math.min(640, area.height),
     minWidth: 480,
     minHeight: 420,
+  });
+}
+
+/** The same page, small, with one line: what is done to the library before Drashti opens (library/backup/in-order.ts). */
+export function createOpeningWindow(background: string, doing: OpeningWork): BrowserWindow {
+  return beforeDrashti(background, { width: 480, height: 200, resizable: false }, { doing });
+}
+
+function beforeDrashti(
+  background: string,
+  size: BrowserWindowConstructorOptions,
+  given: Record<string, string> = {},
+): BrowserWindow {
+  const win = new BrowserWindow({
+    ...size,
     show: false,
     center: true,
     title: 'Drashti',
@@ -63,6 +80,6 @@ export function createLockWindow(background: string): BrowserWindow {
   win.once('ready-to-show', () => {
     win.show();
   });
-  void loadPage(win, 'lock');
+  void loadPage(win, 'lock', given);
   return win;
 }

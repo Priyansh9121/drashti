@@ -12,7 +12,7 @@ import {
   POWERPOINT_WINDOWS_SHOWN_SCRIPT,
   type PowerShellRunner,
   type Ran,
-} from '../deck-converters';
+} from '../decks/deck-converters';
 
 /*
  * PowerPoint on Windows making a deck's movie (Session 54, C2), from Microsoft's documentation: CI has no Office,
@@ -25,7 +25,7 @@ const dir = mkdtempSync(join(tmpdir(), 'drashti-windows-deck-'));
 const standIns: ChildProcess[] = [];
 afterAll(() => {
   for (const child of standIns) child.kill('SIGKILL');
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A process that waits, standing in for PowerPoint: its id, and whether it ends within `ms`. */

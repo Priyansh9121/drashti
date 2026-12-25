@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Quote } from '../../shared/idle';
-import { IPC } from '../../shared/ipc';
-import type { WallpapersView } from '../../shared/wallpapers';
-import { type Db, openDatabase } from '../db/database';
-import { MediaRepo } from '../db/media';
-import { SettingsRepo } from '../db/settings';
+import type { Quote } from '../../shared/wallpapers/idle';
+import { IPC } from '../../shared/bridge/ipc';
+import type { WallpapersView } from '../../shared/wallpapers/wallpapers';
+import { type Db, openDatabase } from '../db/base/database';
+import { MediaRepo } from '../db/media/media';
+import { SettingsRepo } from '../db/base/settings';
 import { registerWallpapers } from './wallpaper-ipc';
 
 /*
@@ -59,7 +59,7 @@ function start(db: Db) {
     fromOperator: () => true,
     operatorWindow: () => null,
     pictureExtensions: () => ['png'],
-    importPicture: () => Promise.resolve(null),
+    keepPicture: () => Promise.resolve({ ok: false, message: 'Placeholder: not here.' }),
     changed: () => undefined,
     idleRotationWas: () => was,
     log: (line) => {

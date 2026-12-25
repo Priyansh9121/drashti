@@ -1,0 +1,139 @@
+/*
+ * One rich colour for one job (the owner, 23 Dec 2026: "multiple colours maybe 5-6 different colours, (different for buttons,
+ * toggle, hover, etc.)" for the black and white of Signature, then "bring the button and shiny and other required animations
+ * in all appearances"): Next, the keys, what is pointed at, the switches, what is chosen, the levels, each named by the
+ * colour itself (approved-colours30.json, and own-paints.ts for one's own). Red is LIVE's alone, and nothing here moves by itself.
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
+    body:is(.operator, .editor, [data-console-private]):not(#k3) {
+    --calm-lit: light-dark(#ffffff, rgb(255 255 255 / 10%));
+    --calm-line: light-dark(rgb(20 24 30 / 10%), rgb(255 255 255 / 9%));
+    --calm-cast: light-dark(rgb(28 32 40 / 20%), rgb(0 0 0 / 70%));
+
+    /* 1. The keys: enamel, or white, set in the colour's own metal (buttons.css). */
+    --k3-face-a: var(--console-k1);
+    --k3-face-b: var(--console-k2);
+    --k3-foot: var(--console-k3);
+    --k3-top: light-dark(#ffffff, rgb(255 255 255 / 40%));
+    /* The light that crosses a key pointed at: as strong as white words on its copper allow. */
+    --k3-band: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 5%));
+
+    /* This one's copper is as light as white words allow: no light crosses it. */
+    &:is([data-appearance='s76'] *) {
+      --k3-band: transparent;
+    }
+    /* Its silver is as light as its panels: a key's ring takes more of the metal's own shade, a chosen one the blue. */
+    &:is([data-appearance='s80'] *) {
+      --k3-ring-top: color-mix(in oklab, var(--console-set-side) 22%, var(--console-set-ring));
+      --k3-ring: color-mix(in oklab, var(--console-set-side) 34%, var(--console-set-ring));
+      --k3-on: var(--console-acs);
+    }
+
+    /* The quiet keys, most of those in the other windows: the same enamel, thinned over the panel. Of the panel's stuff
+       alone they were plain grey beside the others. */
+    &
+      :where([data-variant='ghost'], [data-key31='quiet']):where(
+        :not(:hover, [aria-pressed='true'], [aria-checked='true'])
+      ) {
+      --k3-face-a: color-mix(in oklab, var(--console-k1) 60%, var(--console-s2));
+      --k3-face-b: color-mix(in oklab, var(--console-k2) 60%, var(--console-s2));
+      --k3-foot: color-mix(in oklab, var(--console-k3) 60%, var(--console-s2));
+    }
+
+    /* 2. The switches, Pro / Simple among them. */
+    --console-knob: var(--console-tgi);
+    --console-knob-words: var(--console-tgt);
+    --console-knob-foot: var(--console-tgf);
+    & [aria-checked='true'] > [data-toggle-track] {
+      border-color: var(--console-tgf);
+      background-color: var(--console-tg);
+    }
+
+    /* 3. What is chosen or open. */
+    --console-rail-ring: var(--console-ch);
+
+    /* 4. What is pointed at: a row takes a wash of the colour (an empty place's tile wears it too). */
+    &,
+    & [data-zone] {
+      --d-hover: color-mix(in oklab, var(--console-h2) 20%, var(--console-s1));
+      --d-hover-strong: color-mix(in oklab, var(--console-h2) 32%, var(--console-s1));
+    }
+
+    /* The key itself takes the colour, and its quiet words and its icon come forward. */
+    @media (hover: hover) and (pointer: fine) {
+      &
+        :is(
+          [data-variant='secondary'],
+          [data-variant='strong'],
+          [data-variant='ghost'],
+          .today-tile,
+          [data-key31],
+          [data-testid='layer-bar'] [data-console-button],
+          [data-testid='simple-buttons'] [data-console-button]
+        ):not(
+          :disabled,
+          [aria-disabled='true'],
+          [data-variant='primary'],
+          [data-variant='live'],
+          [data-variant='warning'],
+          [data-lit='true'],
+          [data-muted='true'],
+          [data-console-choice-group] :not([data-key31]),
+          [data-top-keys] *
+        ):hover {
+        --k3-face-a: var(--console-h1);
+        --k3-face-b: var(--console-h2);
+        --k3-foot: var(--console-h3);
+        --console-ic: var(--console-tx);
+        --color-faint: var(--console-tx);
+        color: var(--console-tx);
+      }
+      &
+        [data-header]
+        [data-variant][data-variant='ghost']:not(
+          :disabled,
+          [data-console-choice-group] *,
+          [data-top-keys] *
+        ):hover {
+        background-image: linear-gradient(
+          180deg,
+          var(--console-h1) 0%,
+          var(--console-h2) 46%,
+          var(--console-h3) 100%
+        );
+      }
+    }
+
+    /* 5. LIVE in its tray: the inner corner is the outer one less the rim between them. */
+    & [data-testid='live-corners']::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+      border-radius: 16px;
+      box-shadow:
+        inset 0 0 0 1px var(--calm-line),
+        inset 0 0 0 4px var(--console-s2),
+        0 1px 0 var(--calm-lit),
+        0 10px 18px -10px var(--calm-cast);
+      pointer-events: none;
+    }
+
+    /* 6. The live slide's plate: whiter on white, lighter on black. Its mark is LIVE's red bar alone. */
+    & [data-testid='slide-thumb'][aria-current='true'] {
+      background-color: light-dark(var(--console-s1), var(--console-s2));
+    }
+
+    /* 7. The slide that comes next: its edge in Next's own colour. */
+    & [data-testid='slide-thumb'][data-next='true'] {
+      background-image: linear-gradient(var(--console-nx), var(--console-nx));
+    }
+
+    /* 8. The slides' pictures lie on the ground, each with one fine edge. */
+    & [data-testid='slide-thumb'] [data-slide-preview] {
+      box-shadow:
+        0 0 0 1px var(--calm-line),
+        0 6px 12px -6px var(--calm-cast);
+    }
+  }
+}

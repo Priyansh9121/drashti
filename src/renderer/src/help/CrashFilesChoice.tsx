@@ -1,5 +1,5 @@
-import { formatBytes } from '../../../shared/format';
-import { Checkbox } from '../ui/Toggle';
+import { formatBytes } from '../../../shared/words/format';
+import { Checkbox } from '../ui/buttons/Toggle';
 
 /** The crash files kept on this computer, as Report a Problem found them when it opened. */
 export interface KeptCrashFiles {

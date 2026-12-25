@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Quote } from '../../shared/idle';
-import { openDatabase } from '../db/database';
-import { MediaRepo } from '../db/media';
-import { SettingsRepo } from '../db/settings';
-import { WallpaperRepo } from '../db/wallpapers';
+import type { Quote } from '../../shared/wallpapers/idle';
+import { openDatabase } from '../db/base/database';
+import { MediaRepo } from '../db/media/media';
+import { SettingsRepo } from '../db/base/settings';
+import { WallpaperRepo } from '../db/show/wallpapers';
 import { WallpaperService } from './wallpaper-service';
 
 /*
@@ -34,7 +34,7 @@ function setup() {
       drawn += 1;
       const id = `drawn-${String(drawn)}`;
       add.run(id, 'image', `${name}.png`, `ab/${id}`);
-      return Promise.resolve(id);
+      return Promise.resolve({ ok: true, mediaId: id });
     },
     changed: () => undefined,
   });

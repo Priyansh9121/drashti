@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { DisplayInfo, ScreenConfig, ScreenState } from '../../../shared/screens';
+import type { DisplayInfo, ScreenConfig, ScreenState } from '../../../shared/screens/screens';
 import { DisplayCard } from './ScreensDashboard';
 
 /* The screens dashboard's card for one display: what it says of the screen on it (a23-heartbeat, review M1). */
@@ -56,9 +56,10 @@ function badge(state: ScreenState, restarts?: number): { words: string; danger: 
       ...(restarts === undefined ? {} : { restarts }),
     }),
   );
-  const tag = /<[^>]*data-testid="dashboard-state"[^>]*>([^<]*)</u.exec(html);
+  // The badge up to its end; its words lie in a box of their own, which changes them.
+  const tag = /<(\w+)[^>]*data-testid="dashboard-state"[^>]*>(.*?)<\/\1>/u.exec(html);
   return {
-    words: tag?.[1] ?? '',
+    words: (tag?.[2] ?? '').replace(/<[^>]*>/gu, ''),
     danger: tag?.[0].includes('bg-danger-bg') ?? false,
     success: tag?.[0].includes('bg-success-bg') ?? false,
   };

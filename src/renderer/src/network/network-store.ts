@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { NetworkResult, NetworkStatus } from '../../../shared/network';
+import type { NetworkResult, NetworkStatus } from '../../../shared/phones/network';
 
 /* The local network as the operator window sees it: its state, and whether its panel is open. */
 

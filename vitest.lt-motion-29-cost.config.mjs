@@ -8,7 +8,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     pool: 'forks',
-    include: ['src/shared/lt-motion-29/frame-cost.run.ts'],
+    include: ['src/shared/lower-thirds/motion/kit/frame-cost.run.ts'],
     fileParallelism: false,
     testTimeout: 600_000,
     // The table is the run's console output: the default reporter, which prints a passing test's logs (the minimal

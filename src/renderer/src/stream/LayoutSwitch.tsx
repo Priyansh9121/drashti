@@ -1,7 +1,7 @@
-import type { StreamLayout } from '../../../shared/stream';
-import { cx } from '../ui/cx';
-import { Camera, Presentation } from '../ui/icons';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import type { StreamLayout } from '../../../shared/stream/stream';
+import { cx } from '../ui/drawing/cx';
+import { Camera, Presentation } from '../ui/drawing/icons';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 import { streamAction } from './stream-store';
 import { STREAM_FAILED } from './stream-failed-words';
 
@@ -25,7 +25,7 @@ const LAYOUTS: { id: StreamLayout; label: string; hint: string; icon: typeof Cam
  * Which is chosen, in Windows' contrast themes (forced colours) too: there the system draws every edge in one colour and
  * every background in the theme's Canvas, so the chosen one's accent edge and fill went and the two looked the same
  * (alpha.27, ui-top11's A pass). The chosen one's edge is the theme's highlight, 2 px, its padding 1 px less so nothing
- * in it moves; the other's is the button text's colour, as Picture in Picture's choices are (operator/PipPanel.tsx).
+ * in it moves; the other's is the button text's colour, as Picture in Picture's choices are (pip/Choices.tsx).
  */
 const CHOSEN =
   'border-accent bg-panel-3 forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:px-[11px] forced-colors:py-[7px]';
@@ -69,6 +69,7 @@ export function LayoutSwitch({
               LAYOUTS.some((x) => x.id === layout),
             )}
             data-testid={`${testId}-${l.id}`}
+            data-key31="quiet"
             onClick={() => {
               onChoose(l.id);
             }}
@@ -89,7 +90,7 @@ export function LayoutSwitch({
   );
 }
 
-/** What the stream shows in a layout, within Session 9's rules (shared/program.ts). */
+/** What the stream shows in a layout, within Session 9's rules (shared/screens/program.ts). */
 export const LAYOUT_SHOWS: Record<StreamLayout, string> = {
   camera:
     'The camera, with the slide’s words as a lower third along the bottom (six lines at most). Black-out and the Wallpaper are for the hall: the camera stays and the words go. Messages run along the top; the stage message never shows.',

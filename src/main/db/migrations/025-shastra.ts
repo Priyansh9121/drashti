@@ -8,14 +8,14 @@
  * and items by their section and number, so updating keeps their ids. Each
  * item's words are kept per language, with a mark on those Drashti made
  * (transliteration, Sanskrit in its other script). Search has an index of
- * its own, over words folded as the library's are (src/shared/search.ts).
+ * its own, over words folded as the library's are (src/shared/library/search.ts).
  *
  * import_items is rebuilt so the import report can list the files an admin
  * loads that are not presentations: Shastra texts, and (for the calendar
  * and the quotes on idle screens, also Session 12) calendars and quotes.
  *
  * playlist_items is rebuilt so an item can be a passage ('shastra'), named
- * by keys as JSON (shared/shastra.ts PassageKey) rather than by ids: a
+ * by keys as JSON (shared/library/shastra.ts PassageKey) rather than by ids: a
  * playlist keeps its passage when the text is loaded again, even after it
  * was removed.
  */

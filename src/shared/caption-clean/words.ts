@@ -1,12 +1,12 @@
-import { checkCaptionWord, isCaptionLanguage, type CaptionWord } from '../caption-words';
-import type { SpeechLanguage } from '../speech';
+import { checkCaptionWord, isCaptionLanguage, type CaptionWord } from '../captions/caption-words';
+import type { SpeechLanguage } from '../captions/speech';
 import { cleanPhraseKey } from './key';
 
 /*
  * Words left out of captions (alpha.24, QA24-CAPCLEAN-1): besides Drashti's own list (shared/caption-clean/list.ts,
  * kept as hashes, never as words), the admin's own words per language, kept in the library (migration 094) as
  * Caption Words are: File › Live Captions… › Words Left Out…, Pro Mode. Each entry is a word, or two or three words
- * left out only together, checked as a caption word is (shared/caption-words.ts). The same file as Caption Words'
+ * left out only together, checked as a caption word is (shared/captions/caption-words.ts). The same file as Caption Words'
  * for Import… and Export…. Every caption is checked against every language's words.
  */
 
@@ -19,13 +19,6 @@ export interface CaptionCleanView {
   words: CaptionWord[];
   /** How many words Drashti's own list has, per language (never the words). */
   own: Record<SpeechLanguage, number>;
-  /** How many words captions have left out since they were last turned on. */
-  leftOut: number;
-}
-
-/** What the operator window is told as captions leave words out: a number, never a word. */
-export interface CaptionCleanCount {
-  leftOut: number;
 }
 
 /** A change's answer: the view as it is now, and a sentence for the admin (what an import added, or why not). */

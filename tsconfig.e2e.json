@@ -5,15 +5,16 @@
     "types": ["node"],
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.e2e.tsbuildinfo"
   },
+  "exclude": ["tests/rules/**/*"],
   "include": [
     "tests/**/*",
     "src/shared/**/*",
-    "src/renderer/src/render/three-runtime.d.ts",
-    "src/main/db/seed.ts",
-    "src/main/db/presentations.ts",
-    "src/main/db/database.ts",
-    "src/main/db/migrate.ts",
+    "src/renderer/src/render/transition/big-moments/three-runtime.d.ts",
+    "src/main/db/base/seed.ts",
+    "src/main/db/library/presentations.ts",
+    "src/main/db/base/database.ts",
+    "src/main/db/base/migrate.ts",
     "src/main/db/migrations/**/*",
-    "src/main/engine/slide-source.ts"
+    "src/main/engine/show/slide-source.ts"
   ]
 }

@@ -4,7 +4,7 @@
 
 ## The Help menu
 
-**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the **Help** switch at the end of the bar along the bottom, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day), **Caption and Translation Models…** (the admin's offline models for captions and translation, Pro Mode) and **Check for Updates…**
+**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the **Help** switch at the end of the bar along the bottom, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day) **Check for Updates…** and **About Drashti**, which says the version.
 
 **When you would use it.** Whenever you need help, or after a problem.
 
@@ -15,6 +15,8 @@
 3. Press **Esc** to close a window opened from it.
 
 ![The Drashti Manual open at Start here](../screenshots/manual-window.png)
+
+**The pictures of the Earth** in Drashti (behind the access page, in **Through the universes** and in **Journey through universes**) are made from pictures by NASA Earth Observatory and NASA Goddard Space Flight Center. NASA does not endorse Drashti.
 
 ## What is this?
 
@@ -73,9 +75,10 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 
 **How:**
 
-1. Choose **Help**, then **Save Diagnostics**, then the day the problem was: **Today…**, **Yesterday…**, **The Last 7 Days…**, or **One Day** and the day (Drashti keeps each day's log for 30 days). A file appears on the Desktop.
-2. Leave **Include crash files** unticked unless you are asked for them.
-3. Send the file with the time and what you saw. For a problem on a node's screens, save its diagnostics there too, and send both files.
+1. Choose **Help**, then **Save Diagnostics**, then the day the problem was: **Today…**, **Yesterday…**, **The Last 7 Days…**, or **One Day** and the day (Drashti keeps each day's log for 30 days).
+2. A file appears on the Desktop. A second one in the same minute is named **(2)**.
+3. Leave **Include crash files** unticked unless you are asked for them.
+4. Send the file with the time and what you saw. For a problem on a node's screens, save its diagnostics there too, and send both files.
 
 ![Ready? before the sabha](../screenshots/ready.png)
 
@@ -83,14 +86,15 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 
 **What it is.** A newer Drashti offered, with what changed in it. It downloads in the background and installs only when Drashti quits, after the sabha.
 
-**When you would use it.** After a sabha, never during one. Update Main and the node the same evening.
+**When you would use it.** After a sabha, never during one. Update all the computers of one hall together, Main and the node, the same evening: they work together only when both have the same version.
 
 **How:**
 
 1. Choose **Help**, then **Check for Updates…**
 2. Read what changed, then press **Download**.
-3. Turn on **Install it when Drashti quits**.
-4. On a Mac, press **Show the file**, quit Drashti, and drag the new Drashti into **Applications**.
+3. On Windows, turn on **Install it when Drashti quits**, then quit Drashti after the sabha. It does not start again by itself.
+4. On a Mac there is no such switch: press **Show the file**, quit Drashti, open the file, and drag the new Drashti into **Applications**.
+5. Phones and tablets with Drashti's page left open load it again by themselves. A page in a private window cannot: open it again, and pair it again if it asks.
 
 ![An update offered](../screenshots/updates-offer.png)
 
@@ -126,7 +130,7 @@ On a Mac with one display, if a screen's picture covers the controls as Drashti 
 
 ## A screen is black or frozen
 
-**What it is.** Drashti restarts a screen that stops drawing by itself, within about 10 seconds. A red notice at the top says if a screen kept failing.
+**What it is.** Drashti restarts a screen that stops drawing by itself, within about 10 seconds. A red notice over the slides says if a screen kept failing.
 
 **When you would use it.** When a hall screen shows nothing, or stops moving.
 
@@ -141,7 +145,7 @@ A picture that repeatedly fails to draw stops that screen the same way; it comes
 
 Two screens with one name (two TVs of one model take their display's name) are told apart: the notices, LIVE and **Screens** call the second "… (2)". Each one is restarted or stopped on its own.
 
-![A stopped screen's notice at the top of the window](../screenshots/screen-stopped-notice.png)
+![A stopped screen’s notice, over the slides](../screenshots/screen-stopped-notice.png)
 
 ## No sound in the hall
 
@@ -157,11 +161,11 @@ Two screens with one name (two TVs of one model take their display's name) are t
 4. Check the mixer's channel for this computer.
 5. If a red notice says **Drashti’s sound has stopped**, press **Try again**. Drashti also tries after 2 minutes, then every 10. If it stops again, report the problem after the sabha.
 
-![How loud: the Audio and Video lines, Video muted](../screenshots/manual-levels.png)
+![How loud: Audio and Video, each with its slider between − and +; Video muted](../screenshots/manual-levels.png)
 
 ## Drashti closed by itself
 
-**What it is.** Drashti started again puts back what was on the screens (the slide, the background, the sound, timers, messages and lower thirds) and says so at the top. A stream on air less than 5 minutes ago goes live again by itself.
+**What it is.** Drashti started again puts back what was on the screens (the slide, the background, the sound, timers, messages and lower thirds) and says so at the top. What you had cleared stays off, and **Next** carries on from there. A stream on air less than 5 minutes ago goes live again by itself.
 
 **When you would use it.** If Drashti ever closes during a sabha.
 
@@ -173,3 +177,5 @@ Two screens with one name (two TVs of one model take their display's name) are t
 4. After the sabha, **Help › Report a Problem…** to tell whoever looks after Drashti (or **Save Diagnostics** when it can't be sent).
 
 ![The operator window with a placeholder sabha running](../screenshots/operator-1920x1080.png)
+
+If it says **Drashti could not start**, start it again. If that shows again, restart the computer, then ask the admin. If it says **Drashti cannot open its library**, do what the message says, or ask the admin (the admin's guide, section 5). If it says this computer's drive is full, free some space on the drive, then start Drashti again.

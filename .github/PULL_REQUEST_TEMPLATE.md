@@ -20,7 +20,7 @@ One line, in plain words for operators (or "none"):
 - [ ] The branch is made from `phase1`, and this pull request's base is `phase1`.
 - [ ] Tests: the failing test first, then the fix; `pnpm typecheck`, `pnpm lint` and the changed feature's tests pass.
 - [ ] No check weakened: no raised time limit or budget, no skip, no retry, no longer timeout.
-- [ ] Docs: the guides, the Manual, `docs/api.md` and README say what changed, where they should, and the word
+- [ ] Docs: the guides, the Manual, `docs/api.md` and `docs/reference/` say what changed, where they should, and the word
       tests pass.
 - [ ] No `Co-Authored-By` line in any commit.
 - [ ] No secrets in the change, its commits or its logs: no stream key, password, token, PIN, pairing code,

@@ -147,7 +147,7 @@ describe('Apps Script error receiver with local services only', () => {
       expect(s.rows).toHaveLength(1);
       expect(s.files.size).toBe(1);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
   it('keeps the sender and receiver machine vocabulary and numeric bounds in agreement', () => {

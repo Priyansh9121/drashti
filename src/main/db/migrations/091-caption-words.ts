@@ -3,7 +3,7 @@
  * show them, per language, in the admin's order: the captions engine is given the first ones as hints, and a word
  * heard close to one is spelt as written. Settings, so kept with the library (and its backups); never a word heard.
  * caption_word_hints: each language's switch for the hints, a row only once the admin changes it (Gujarati starts
- * off, the others on: shared/caption-words.ts CAPTION_HINTS_ON).
+ * off, the others on: shared/captions/caption-words.ts CAPTION_HINTS_ON).
  */
 export const up = `
 CREATE TABLE caption_words (

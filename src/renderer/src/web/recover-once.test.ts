@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { laterPiece } from '../render/later-piece';
 import {
   DID_NOT_LOAD,
   isPagePart,
@@ -10,7 +11,7 @@ import {
 
 /*
  * A phone page that could not load one of its own parts opens itself once more, then says so (GA28). The browser's
- * side (a script refused, the page opened again, the words and Try again) is tests/e2e/network-pairing.spec.ts's.
+ * side (a script refused, the page opened again, the words and Try again) is tests/e2e/network/network-pairing.spec.ts's.
  */
 
 /** A window's stand-in: its listeners, its tab's notes, how often it was opened again and said it didn't load. */
@@ -47,6 +48,11 @@ function stand(path = '/pair', notes = new Map<string, string>(), storage = true
   };
   return { seen, notes, fire };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const element = (tagName: string, rel?: string) => ({
   tagName,
@@ -114,6 +120,35 @@ describe('a phone page that could not load one of its parts (GA28)', () => {
     expect(second.fire('vite:preloadError', null).defaultPrevented).toBe(false);
     expect(second.seen.reloads).toBe(0);
     expect(second.seen.said).toBe(0);
+  });
+
+  it('a page that runs keeps its picture: a style sheet it asks for later and does not get puts no words over it', () => {
+    const notes = new Map([[openedAgainKey('/stage'), 'yes']]);
+    const { seen, fire } = stand('/stage', notes);
+    fire('DOMContentLoaded', null);
+    fire('error', element('LINK', 'stylesheet'));
+    fire('vite:preloadError', null);
+    expect(seen).toMatchObject({ reloads: 0, said: 0 });
+  });
+
+  it('a page that runs is never opened again by itself: a piece it did not get is told as lost, and comes while it stands', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('document', { querySelectorAll: () => [] });
+    const { seen, fire } = stand('/stage');
+    fire('DOMContentLoaded', null);
+    const file = vi.fn<() => Promise<{ there: true }>>();
+    file.mockRejectedValueOnce(new Error('no Wi-Fi')).mockResolvedValue({ there: true });
+    // As Vite's own helper asks for a module: a failure the page keeps from it is no failure, and answers nothing.
+    const piece = laterPiece(() =>
+      file().catch((error: unknown) => {
+        if (!fire('vite:preloadError', null).defaultPrevented) throw error;
+        return undefined as never;
+      }),
+    );
+    await expect(piece.load()).rejects.toThrow('no Wi-Fi');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(piece.now()).toEqual({ there: true });
+    expect(seen).toMatchObject({ reloads: 0, said: 0 });
   });
 
   it('without the tab’s storage it is never opened again by itself (it could go round), it says so at once', () => {

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { isPassageId } from '../../../shared/shastra';
+import { isPassageId } from '../../../shared/library/shastra';
 
 /*
  * A Shastra passage's reference ("Placeholder Granth 14–16"), for the header

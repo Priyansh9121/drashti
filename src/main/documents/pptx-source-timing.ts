@@ -1,16 +1,16 @@
-import { EDITABLE_SOURCE_LIMITS } from '../../shared/editable-source';
-import type { DeckSlide } from '../../shared/deck';
-import { type EditablePptx, readEditablePptx } from '../import/deck/editable-pptx';
-import { prepareNativePptx } from '../import/deck/native-deck-import';
-import { readPptxDeck } from '../import/pictures';
+import { EDITABLE_SOURCE_LIMITS } from '../../shared/decks/editable-source';
+import type { DeckSlide } from '../../shared/decks/deck';
+import { type EditablePptx, readEditablePptx } from '../import/deck/powerpoint/editable-pptx';
+import { prepareNativePptx } from '../import/deck/powerpoint/native-deck-import';
+import { readPptxDeck } from '../import/pictures/pictures';
 
 /*
  * W6's review N4 (Session 57). A PowerPoint deck slide imported before alpha.17 plays the clips of PowerPoint's movie
  * and has no clicks of its own (`deck.motion`), so an edit used to drop them. When Edit slides prepares such a slide
  * from the .pptx Drashti kept, the document reader (pptx-reader-worker.ts, never Main) also reads the slide's clicks
- * and transition, exactly as alpha.17's import reads them: import/deck/native-deck-import.ts's `prepareNativePptx`,
+ * and transition, exactly as alpha.17's import reads them: import/deck/powerpoint/native-deck-import.ts's `prepareNativePptx`,
  * called as it is. Main checks what comes back and keeps it beside the slide's clips
- * (shared/deck-source-timing.ts), so the edit keeps the clicks as it does for a slide imported by alpha.17.
+ * (shared/decks/deck-source-timing.ts), so the edit keeps the clicks as it does for a slide imported by alpha.17.
  */
 
 export interface EditableWithTiming {

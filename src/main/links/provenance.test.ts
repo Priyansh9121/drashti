@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { savedKind, TAKEN_KINDS, WAITING_KINDS } from '../../shared/links';
-import { IMAGE_EXTENSIONS, SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from '../../shared/media';
-import { importableExtensions, simpleImportExtensions } from '../import/scan';
+import { savedKind, TAKEN_KINDS, WAITING_KINDS } from '../../shared/library/links';
+import { IMAGE_EXTENSIONS, SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from '../../shared/video-and-sound/media';
+import { importableExtensions, simpleImportExtensions } from '../import/files/scan';
 import { markFromInternet, zoneIdentifier } from './zone';
 
 /*
@@ -14,7 +14,8 @@ import { markFromInternet, zoneIdentifier } from './zone';
 
 const made: string[] = [];
 afterEach(() => {
-  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of made.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 const temp = () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-zone-'));

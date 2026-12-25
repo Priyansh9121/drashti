@@ -1,8 +1,8 @@
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
-import type { LinkCaptionTrack, LinkSavedCaptions, VideoDetails } from '../../shared/links';
-import { LINK_KEEP_FREE_BYTES, YOUTUBE_ID } from '../../shared/links';
-import { cutText } from '../../shared/text';
+import type { LinkCaptionTrack, LinkSavedCaptions, VideoDetails } from '../../shared/library/links';
+import { LINK_KEEP_FREE_BYTES, YOUTUBE_ID } from '../../shared/library/links';
+import { cutText } from '../../shared/words/text';
 import { claimFolder } from './names';
 import { publishDownload, type PublicationOptions } from './link-publication';
 

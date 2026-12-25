@@ -1,24 +1,24 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { SET_UP_STAGE } from '../../../shared/screen-switches';
-import { useScreenSwitches } from '../operator/screen-switches-store';
-import type { ScreensSaid } from '../../../shared/screens';
-import { saidShort } from '../../../shared/screens';
-import { saidTips } from '../../../shared/screens-said';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Info, Monitor, MonitorOff, Settings, Tv, X } from '../ui/icons';
-import { Tooltip } from '../ui/Tooltip';
+import { SET_UP_STAGE } from '../../../shared/screens/screen-switches';
+import { useScreenSwitches } from '../operator/top-bar/screen-switches-store';
+import type { ScreensSaid } from '../../../shared/screens/screens';
+import { saidShort } from '../../../shared/screens/screens';
+import { saidTips, saidWith } from '../../../shared/screens/screens-said';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Info, Monitor, MonitorOff, Settings, Tv, X } from '../ui/drawing/icons';
+import { Tooltip } from '../ui/panels/Tooltip';
 
 /*
- * Screens that set themselves (Session 55; Priyansh, 29 Oct 2026: a display plugged in had to be set up by hand).
- * A display plugged in is used at once by the main process (outputs/auto-screens.ts), and the window says what it
+ * Screens that set themselves (Session 55; the owner, 29 Oct 2026: a display plugged in had to be set up by hand).
+ * A display plugged in is used at once by the main process (outputs/setup/auto-screens.ts), and the window says what it
  * did in one line: "“PLACEHOLDER PJ” shows the audience picture." with Change…, which opens Screens at that display
  * (one click there gives it another job, remembered by the display). Once, too, how to extend when the computer
  * mirrors its screen onto the projector. In Pro Mode and Simple Mode alike (Simple Mode changes no screen: no
  * Change… there). Since alpha.22 it also says when Stage goes on with no screen set to Stage, with Set up Stage
  * screen… (Pro Mode), which opens Screens at the first display that could take the job. It stays until closed or
- * followed by another.
+ * followed by another; mirroring's stays beside that other, a line of its own under it (alpha.31).
  *
  * In the status bar (alpha.24, lead 2's screensaid; the release lead's rules), just before the access line's place:
  * until then it came in the window's flow under the top bar, and the whole window under it, the LIVE picture, Back,
@@ -42,13 +42,7 @@ import { Tooltip } from '../ui/Tooltip';
  * icon and an X alone saying nothing; measured, they fit at 1024 × 645 with Audience off.
  */
 
-interface SaidView {
-  said: ScreensSaid | null;
-  /** The last one closed (or followed by Change…), so a window that reads it again shows it no more. */
-  closedId: number;
-}
-
-export const useScreensSaid = create<SaidView>(() => ({ said: null, closedId: 0 }));
+export const useScreensSaid = create<{ said: readonly ScreensSaid[] }>(() => ({ said: [] }));
 
 let started = false;
 
@@ -56,44 +50,41 @@ let started = false;
 export function connectScreensSaid(): void {
   if (started) return;
   started = true;
-  let heard = false;
-  window.drashti.screens.onSaid((said) => {
-    heard = true;
-    useScreensSaid.setState({ said });
+  window.drashti.screens.onSaid((next) => {
+    useScreensSaid.setState(({ said }) => ({ said: saidWith(said, next) }));
   });
-  void window.drashti.screens.lastSaid().then((said) => {
-    if (!heard && said) useScreensSaid.setState({ said });
+  void window.drashti.screens.lastSaid().then((before) => {
+    // One heard meanwhile is the newer.
+    useScreensSaid.setState(({ said }) => ({ said: said.reduce<readonly ScreensSaid[]>(saidWith, before) }));
   });
 }
 
 function close(id: number): void {
-  useScreensSaid.setState({ said: null, closedId: id });
+  useScreensSaid.setState(({ said }) => ({ said: said.filter((line) => line.id !== id) }));
   // Not said again as the window opens again (a reload).
   void window.drashti.screens.saidClosed(id);
 }
 
 /**
- * The line's place in the status bar, with the line while there is one; Change… and Set up Stage screen… where the
+ * The lines' place in the status bar, with those there are; Change… and Set up Stage screen… where the
  * screens can be changed (Pro Mode: `onChange`).
  */
 export function ScreensSaidNotice({ onChange }: { onChange: ((displayId: number) => void) | null }) {
   const said = useScreensSaid((s) => s.said);
-  const closedId = useScreensSaid((s) => s.closedId);
   // Stage off, once the main process has said which are on.
   const stageOff = useScreenSwitches((s) => s.known && !s.switches.stage);
   useEffect(() => {
     connectScreensSaid();
   }, []);
   // Stage's line no longer true with Stage off: not shown, and closed (so a reload does not bring it back).
-  const untrue = said?.kind === 'no-stage' && stageOff;
-  const shown = said && said.id > closedId && !untrue ? said : null;
+  const untrue = stageOff ? said.find((line) => line.kind === 'no-stage')?.id : undefined;
   useEffect(() => {
-    if (said && untrue && said.id > closedId) close(said.id);
-  }, [said, untrue, closedId]);
+    if (untrue !== undefined) close(untrue);
+  }, [untrue]);
   return (
-    // With nothing said it takes no room (its gap is the line's own margin).
-    <div role="status" className="flex shrink-0 items-center" data-testid="screens-said-place">
-      {shown && <SaidLine said={shown} onChange={onChange} />}
+    // No box of its own: each line is one of the status cards, in their order (motion/notices/notice-stack.css).
+    <div role="status" className="contents" data-testid="screens-said-place">
+      {said.map((line) => line.id !== untrue && <SaidLine key={line.id} said={line} onChange={onChange} />)}
     </div>
   );
 }
@@ -112,7 +103,7 @@ export const SET_UP_STAGE_PARTS = ['Set up', ' Stage screen', '…'] as const;
 
 /**
  * Set up Stage screen…'s words in sight: " Stage screen" gives way under 400 px of the `notices` container (the line
- * needs about 350 in Saral, more in Ek's wider face).
+ * needs about 350).
  */
 export function SetUpStageWords() {
   return (
@@ -146,9 +137,11 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
     <div
       data-testid="screens-said"
       data-kind={said.kind}
+      // The hall shows the desktop, not the show: no message ever covers it (operator/notices/notice-place.ts).
+      data-hall={said.kind === 'mirroring' ? '' : undefined}
       data-notice-card=""
       className={cx(
-        // Since alpha.28.1 a card with the notices (operator/StatusBar.tsx's NoticeArea), 4 px above it as theirs.
+        // Since alpha.28.1 a card with the notices (operator/notices/StatusBar.tsx's NoticeArea), 4 px above it as theirs.
         'pointer-events-auto mt-1 flex h-6 shrink-0 items-center gap-1.5 rounded-sm pl-1.5 whitespace-nowrap',
         warning ? 'bg-warning-bg text-warning-fg' : 'bg-panel-2 text-fg',
       )}
@@ -202,7 +195,7 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
           </Button>
         </Tooltip>
       )}
-      {/* 24 × 24 (WCAG 2.5.8), as the notices' own. */}
+      {/* 24 × 24 (WCAG 2.5.8), as the notices' own; the 4 px beside it are its press area's (ui/buttons/hit-areas.css). */}
       <Tooltip content={tips.dismiss} describes={false}>
         <button
           type="button"
@@ -210,7 +203,7 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
           onClick={() => {
             close(said.id);
           }}
-          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-black/20"
+          className="mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-black/20"
         >
           <X size={13} aria-hidden="true" />
         </button>

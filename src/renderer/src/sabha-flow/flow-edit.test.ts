@@ -7,8 +7,8 @@ import type {
   SabhaFlowEditResult,
   SabhaFlowItem,
   SabhaFlowSnapshot,
-} from '../../../shared/sabha-flow';
-import { undoRemoval, useUndo } from '../library/undo';
+} from '../../../shared/sabha-flow/sabha-flow';
+import { undoRemoval, useUndo } from '../library/undo/undo';
 import { FlowNowNext } from './FlowNowNext';
 import { itemChange, itemColumns, NEEDS_NUMBER } from './FlowItemDialog';
 import { type FlowListEdits, FlowReadList, rowMenu, rowKey } from './FlowViews';

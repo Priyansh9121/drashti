@@ -1,10 +1,10 @@
-import type { ScreenRole } from '../../shared/screens';
+import type { ScreenRole } from '../../shared/screens/screens';
 import type {
   LiveUnseen,
   StudioLiveMessage,
   StudioLivePicture,
   StudioLiveSource,
-} from '../../shared/studio-live';
+} from '../../shared/lower-thirds/studio-live';
 
 /*
  * Live behind the Lower Thirds studio's preview (alpha.22, the owner: "the background while selecting the animation

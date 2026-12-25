@@ -1,12 +1,12 @@
-import { soundWindowFixture } from './sound-window-fixture';
+import { soundWindowFixture } from './sound/sound-window-fixture';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserWindow } from 'electron';
 import { describe, expect, it, vi } from 'vitest';
-import { IPC } from '../../shared/ipc';
-import type { ProgramContext } from '../../shared/stream';
+import { IPC } from '../../shared/bridge/ipc';
+import type { ProgramContext } from '../../shared/stream/stream';
 import { type SecureStorage, StreamKeyStore } from './key-store';
 import { StreamService, type MediaAccess, type StreamServiceDeps } from './stream-service';
 
@@ -213,7 +213,7 @@ describe('the Stream panel’s profiles and keys', () => {
       expect(stream.profilesView()).toMatchObject({ activeId: profile.id, keyStorage: { available: true } });
       expect(asked).toBe(0);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

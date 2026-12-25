@@ -1,3 +1,4 @@
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,13 +7,29 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   createCombinationProvider,
   type CombinationProvider,
-} from '../../shared/appearance/combination-provider';
-import { deriveAppearance } from '../../shared/appearance/derive';
-import { DRAFT_ARRANGEMENTS, combinationManifest } from '../../shared/appearance/combination-manifest';
-import { contrastRatio } from '../../shared/contrast';
+} from '../../shared/appearance/combinations/combination-provider.fixture';
+import { deriveAppearance } from '../../shared/appearance/colours/derive';
+import {
+  CLEAR_COLOUR_IDS,
+  clearTokenName,
+  COMBINATION_TOOL_IDS,
+  TOOL_COLOUR_CONTEXTS,
+  toolTokenName,
+} from '../../shared/appearance/combinations/combination-contract';
+import {
+  DRAFT_ARRANGEMENTS,
+  combinationManifest,
+} from '../../shared/appearance/combinations/combination-manifest';
+import { contrastRatio } from '../../shared/words/contrast';
 import { APPEARANCE_FILE } from './appearance-file';
-import { AppearanceService, createMountedAppearanceService, type ComputerTheme } from './appearance-service';
-import { REAL_MOUNT_CATALOGUES, REAL_MOUNT_IDS, mountUnitInput } from './combination-mount.fixture';
+import { AppearanceService, type ComputerTheme } from './appearance-service';
+import {
+  createMountedAppearanceService,
+  earlierColoursOf,
+  REAL_MOUNT_CATALOGUES,
+  REAL_MOUNT_IDS,
+  mountUnitInput,
+} from './combination-mount.fixture';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'drashti-provider-mount-'));
 const own = { id: 'own-abc123', name: 'સાંજની સભા', base: 'dark' as const, accent: '#5aa2ff' };
@@ -42,7 +59,7 @@ beforeAll(() => {
 const start = (arrangement: string, dark: boolean, selections: Record<string, unknown> = {}) => {
   const dir = folder();
   store(dir, seeded(arrangement, selections));
-  const service = new AppearanceService({ userData: dir, say: () => undefined, combinations: ready });
+  const service = new AppearanceService({ userData: dir, say: () => undefined }, earlierColoursOf(ready));
   const computer = new Computer(dark);
   service.start(computer);
   return { dir, service, computer };
@@ -68,9 +85,12 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
     (id) => {
       const { service } = start(id, true);
       const entries = REAL_MOUNT_CATALOGUES[id].combinations;
-      expect(service.list().map((entry) => entry.id)).toEqual([...entries.map((entry) => entry.id), own.id]);
+      expect(service.list().map((entry) => entry.id)).toEqual([
+        ...APPROVED_APPEARANCES_30.map((entry) => entry.id),
+        own.id,
+      ]);
       for (const entry of entries) {
-        const shown = service.list().find((item) => item.id === entry.id);
+        const shown = ready.list(id).find((item) => item.id === entry.id);
         expect(shown).toMatchObject({
           id: entry.id,
           name: entry.name,
@@ -90,18 +110,18 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
           (item) => item.id === (dark ? 'black' : 'white'),
         );
         if (!entry) throw new Error('Real source default is missing.');
-        expect(service.shown()).toMatchObject({ id: entry.id, name: entry.name, base: entry.base });
-        expect(service.background()).toBe(entry.tokens['--zone-left-surface']);
-        expect(service.shown().colours.onair).toBe(entry.tokens['--tool-audio-list']);
-        const now = service.now();
-        expect(now).toMatchObject({ arrangement: id, motion: 'off', moving: false, layout: 'rekha' });
-        for (const [role, value] of Object.entries(entry.tokens))
-          expect(now.vars[role], `${id}/${role}`).toBe(value);
+        expect(service.shown().base).toBe(entry.base);
+        expect(service.now()).toMatchObject({
+          arrangement: 'console',
+          motion: 'off',
+          moving: false,
+          layout: 'saral',
+        });
+        expect(ready.resolve(id, { mode: 'system' }, dark).vars).toMatchObject(entry.tokens);
         for (const explicit of ['black', 'white']) {
-          expect(service.choose(explicit)).toBe(true);
-          expect(service.shown().id).toBe(explicit);
+          expect(service.choose(explicit)).toBe(false);
           const actual = ready.preview(id, explicit).combination;
-          expect(service.now().vars).toMatchObject(actual.tokens);
+          expect(ready.resolve(id, { mode: 'chosen', id: explicit }, dark).vars).toMatchObject(actual.tokens);
         }
       }
     },
@@ -111,31 +131,29 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
     const target = REAL_MOUNT_CATALOGUES['video-watch'].combinations.at(-1);
     if (!target) throw new Error('N fixture missing.');
     const { service, dir } = start('console', false, { 'video-watch': { mode: 'chosen', id: target.id } });
-    expect(service.choose('arrangement:video-watch')).toBe(true);
-    expect(service.choice).toBe(target.id);
-    expect(service.shown().name).toBe(target.name);
-    expect(service.now().vars).toMatchObject(target.tokens);
-    const restarted = new AppearanceService({ userData: dir, say: () => undefined, combinations: ready });
+    expect(service.choose('arrangement:video-watch')).toBe(false);
+    expect(service.now().arrangement).toBe('console');
+    expect(service.choose('s31')).toBe(true);
+    const restarted = new AppearanceService({ userData: dir, say: () => undefined }, earlierColoursOf(ready));
     restarted.start(new Computer(true));
-    expect(restarted.choice).toBe(target.id);
-    expect(restarted.now().vars).toMatchObject(target.tokens);
+    expect(restarted.choice).toBe('s31');
+    expect(restarted.shown().id).toBe('s31');
   });
 
   it('preserves all ten core payloads and one ordinary choice on every real available arrangement', () => {
     for (const id of REAL_MOUNT_IDS) {
       const { service } = start(id, false);
+      expect(service.now().arrangement).toBe('console');
       const entries = REAL_MOUNT_CATALOGUES[id].combinations;
       for (const entry of [...entries.slice(0, 10), entries[99]]) {
         if (!entry) throw new Error('Real hundred-entry fixture is incomplete.');
-        expect(service.choose(entry.id), `${id}/${entry.id}`).toBe(true);
-        expect(service.shown()).toMatchObject({
+        expect(ready.preview(id, entry.id).combination).toMatchObject({
           id: entry.id,
           name: entry.name,
           base: entry.base,
           family: entry.family,
         });
-        expect(service.now().vars).toMatchObject(entry.tokens);
-        expect(service.background()).toBe(entry.tokens['--zone-left-surface']);
+        expect(ready.preview(id, entry.id).vars).toMatchObject(entry.tokens);
       }
     }
   });
@@ -145,20 +163,25 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
     if (!foreign) throw new Error('A fixture missing.');
     expect(ready.list('video-watch').some((item) => item.id === foreign.id)).toBe(false);
     const { service } = start('console', false, { 'video-watch': { mode: 'chosen', id: foreign.id } });
-    expect(service.choose('arrangement:video-watch')).toBe(true);
+    expect(service.choose('arrangement:video-watch')).toBe(false);
     expect(service.choice).toBe('follow');
-    expect(service.now().vars).toMatchObject(ready.preview('video-watch', 'white').combination.tokens);
+    expect(service.now().arrangement).toBe('console');
+    expect(ready.resolve('video-watch', { mode: 'chosen', id: foreign.id }, false).vars).toMatchObject(
+      ready.preview('video-watch', 'white').vars,
+    );
   });
 
   it('follows later OS changes only in system mode, preserving an explicit own choice', () => {
     const { service, computer } = start('mirror', false);
     computer.shouldUseDarkColors = true;
     computer.emit('updated');
-    expect(service.now().vars).toMatchObject(ready.preview('mirror', 'black').combination.tokens);
-    expect(service.choose('white')).toBe(true);
+    expect(service.shown().base).toBe('dark');
+    const light = APPROVED_APPEARANCES_30.find((entry) => entry.base === 'light');
+    if (!light) throw new Error('No approved light palette');
+    expect(service.choose(light.id)).toBe(true);
     computer.shouldUseDarkColors = true;
     computer.emit('updated');
-    expect(service.now().vars).toMatchObject(ready.preview('mirror', 'white').combination.tokens);
+    expect(service.shown().id).toBe(light.id);
     expect(computer.themeSource).toBe('light');
   });
 
@@ -168,39 +191,50 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
     expect(service.shown()).toEqual(deriveAppearance({ ...own, second: '#e0a040' }));
     expect(service.now().vars['--zone-right-next-edge']).toBe('initial');
     expect(service.view()).toMatchObject({
-      layout: 'rekha',
+      layout: 'saral',
       motion: 'off',
       moving: false,
-      favourites: ['black', own.id],
+      favourites: [own.id],
     });
     const disk = JSON.parse(readFileSync(join(dir, APPEARANCE_FILE), 'utf8')) as Record<string, unknown>;
     expect(disk).toMatchObject({
       version: 1,
       own: [own],
       seconds: { [own.id]: '#e0a040' },
-      layout: 'rekha',
+      layout: 'saral',
       moving: false,
     });
   });
 
-  it('refuses forged provider objects that bypassed the strict all20 constructor', () => {
+  it('refuses forged provider objects given for the catalogues', () => {
     for (const forged of [{}, { ...ready }, Object.create(ready) as object, null, [], 42]) {
       const dir = folder();
       expect(() => {
-        Reflect.construct(AppearanceService, [{ userData: dir, say: () => undefined, combinations: forged }]);
+        createMountedAppearanceService({ userData: dir, say: () => undefined }, forged);
       }).toThrow();
       expect(readdirSync(dir)).toEqual([]);
     }
   });
 
   it('keeps native custom colours painted and R1-readable in every approved arrangement', () => {
+    // No mark of a tool, a group or a clear, as in the 55 (approved-look30-runtime): these alone have no paint.
+    const none = new Set<string>([
+      ...COMBINATION_TOOL_IDS.flatMap((id) =>
+        TOOL_COLOUR_CONTEXTS.map((context) => toolTokenName(id, context)),
+      ),
+      ...CLEAR_COLOUR_IDS.map(clearTokenName),
+      ...combinationManifest('console').roles.filter((role) => role.startsWith('--group-')),
+    ]);
     for (const base of ['dark', 'light'] as const) {
       const custom = { ...own, base };
       const appearance = deriveAppearance({ ...custom, second: '#e0a040' });
       for (const arrangement of DRAFT_ARRANGEMENTS) {
         const dir = folder();
         store(dir, { ...seeded(arrangement), own: [custom] });
-        const service = new AppearanceService({ userData: dir, say: () => undefined, combinations: ready });
+        const service = new AppearanceService(
+          { userData: dir, say: () => undefined },
+          earlierColoursOf(ready),
+        );
         service.start(new Computer(base === 'dark'));
         expect(service.choose(custom.id)).toBe(true);
         const now = service.now();
@@ -208,10 +242,12 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
         expect(now.vars['--zone-right-surface']).toBe(appearance.zones.right.panel);
         expect(now.vars['--zone-left-selected-edge']).toBe(appearance.decoration.second);
         expect(now.vars['--zone-left-on-band']).toBe(appearance.decoration.heading);
-        const manifest = combinationManifest(arrangement);
+        const manifest = combinationManifest('console');
         for (const role of manifest.roles)
-          expect(now.vars[role], `${arrangement}/${role}`).toMatch(/^#[0-9a-f]{6}$/iu);
+          if (none.has(role)) expect(now.vars[role], `${arrangement}/${role}`).toBe('initial');
+          else expect(now.vars[role], `${arrangement}/${role}`).toMatch(/^#[0-9a-f]{6}$/iu);
         for (const pair of manifest.aaPairs) {
+          if (none.has(pair.foreground) || none.has(pair.background)) continue;
           const fg = now.vars[pair.foreground];
           const bg = now.vars[pair.background];
           if (!fg || !bg) throw new Error('Custom role transport is incomplete.');

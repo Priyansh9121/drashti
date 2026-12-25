@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream';
+import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream/stream';
 import { EncoderAudio } from './encoder-audio';
 
 afterEach(() => {

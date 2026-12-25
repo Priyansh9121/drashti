@@ -1,11 +1,16 @@
 import { create } from 'zustand';
-import type { LiveGroupLook } from '../../../shared/looks';
-import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
-import type { Lang } from '../../../shared/model';
+import type { LiveGroupLook } from '../../../shared/controls/looks';
+import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/controls/looks';
+import type { Lang } from '../../../shared/slides/model';
 import { useEngine } from '../engine/engine-store';
-import { screenShowingHere, setScreenShowingHere } from '../render/still-copy';
-import { slowVideosHere, slowVideoTeller } from '../render/slow-video';
-import type { CoverOptions, ScreenRole, ScreensResult, ScreensSnapshot } from '../../../shared/screens';
+import { screenShowingHere, setScreenShowingHere } from '../render/video/still-copy';
+import { slowVideosHere, slowVideoTeller } from '../render/video/slow-video';
+import type {
+  CoverOptions,
+  ScreenRole,
+  ScreensResult,
+  ScreensSnapshot,
+} from '../../../shared/screens/screens';
 
 interface PendingCover {
   message: string;
@@ -84,12 +89,12 @@ export function connectScreens(): void {
     useScreens.setState({ snapshot });
   });
   // The operator window's previews of a large picture stand still while one of this computer's screens shows the show
-  // (s60-video4k2, render/still-copy.ts): told here as the setup changes, whichever way it does.
+  // (s60-video4k2, render/video/still-copy.ts): told here as the setup changes, whichever way it does.
   useScreens.subscribe((s) => {
     setScreenShowingHere(screenShowingHere(s.snapshot));
   });
   // A large background losing frames on one of this computer's screens (s60-video4k3): its page's measure, told to the
-  // operator window's notice as its own copies' are (operator/slow-video-notice.ts: once a video, software only).
+  // operator window's notice as its own copies' are (operator/notices/slow-video-notice.ts: once a video, software only).
   useScreens.subscribe((s) => {
     for (const slow of slowVideosHere(s.snapshot)) slowVideoTeller()?.(slow);
   });

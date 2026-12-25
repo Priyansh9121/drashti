@@ -20,25 +20,25 @@ import type { AddressInfo } from 'node:net';
 import { constants, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IPC } from '../../shared/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 import {
   DEFAULT_LINK_MAX_HEIGHT,
   type LinkHeight,
   type LinkResult,
   type LinkView,
   NOT_TAKEN_REASON,
-} from '../../shared/links';
-import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
+} from '../../shared/library/links';
+import { SIMPLE_MODE_REFUSAL } from '../../shared/controls/mode';
 import { lockChannels, refusalFor, refusedNow } from '../ipc/handle';
-import { SIMPLE_MODE_LOCKED, simpleModeBounds, simpleModeRefusals } from '../simple-mode';
+import { SIMPLE_MODE_LOCKED, simpleModeBounds, simpleModeRefusals } from '../modes/simple-mode';
 import { toolEnv, toolFolders } from './youtube-tools';
 import { makeDropboxLikeZip, makeZip } from '../import/testing/zip-writer';
 import { nodeGet } from './http';
 import { LinkService, type LinkServiceDeps, type LinkWorker } from './link-service';
 import type { FromWorker, ToWorker } from './protocol';
 import { linkWorker } from './worker-logic';
-import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
-import { alive, processes } from '../../../tests/e2e/processes';
+import { ffmpegHere, testFfmpeg } from '../testing/processes/ffmpeg-here';
+import { alive, processes } from '../../../tests/e2e/helpers/processes';
 
 /*
  * Import from a Link, the main process's side (Session 25b), with the real
@@ -53,7 +53,7 @@ const FOLDER_LINK =
 const VIDEO = Buffer.from('placeholder mp4 bytes '.repeat(5000));
 /** YouTube's tests: the fake yt-dlp (run by Electron as Node) and Drashti's own FFmpeg for its placeholders. */
 const APP = join(__dirname, '..', '..', '..');
-const FAKE = join(APP, 'tests', 'e2e', 'fake-yt-dlp.cjs');
+const FAKE = join(APP, 'tests', 'e2e', 'helpers', 'shows', 'fake-yt-dlp.cjs');
 // The bundled FFmpeg, and on CI's Ubuntu its pinned Linux build (Session 58 CI-1, X15's CI-2).
 const FFMPEG = testFfmpeg({ linux: true }, APP);
 const ZIP = makeZip([
@@ -1006,7 +1006,7 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
   /**
    * Whether these processes have ended: by number at once, as a rule. A number still taken is asked of the system,
    * which says when the process with it started: one started after `seen` (when these were seen running) is
-   * another, as Windows gives a gone process's number to another within seconds (tests/e2e/processes.ts; Session
+   * another, as Windows gives a gone process's number to another within seconds (tests/e2e/helpers/processes.ts; Session
    * 59: CI's Windows, with FFmpeg tests running beside these).
    */
   const ended = (pids: number[], seen: number) => {
@@ -1146,7 +1146,7 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
         h.service.close();
         // Detach the fixture junction before recursively removing its sibling targets.
         if (lstatSync(alias, { throwIfNoEntry: false })) unlinkSync(alias);
-        rmSync(root, { recursive: true, force: true });
+        rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       }
     },
   );

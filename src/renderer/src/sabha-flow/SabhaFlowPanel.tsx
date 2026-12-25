@@ -1,23 +1,28 @@
+import { useConsolePage30 } from '../ui/buttons/use-console-page';
 import { type DragEvent, useEffect, useId, useRef, useState } from 'react';
-import { droppedPaths, hasFiles } from '../playlists/drag';
-import { panelTakes } from '../../../shared/sabha-flow-drop';
-import { NO_FLOW } from '../../../shared/sabha-flow-lines';
+import { droppedPaths, hasFiles } from '../playlists/rows/drag';
+import { panelTakes } from '../../../shared/sabha-flow/sabha-flow-drop';
+import { NO_FLOW } from '../../../shared/sabha-flow/sabha-flow-lines';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { useOperateOnly } from '../simple/simple-features-store';
-import { SPACE_PILL } from '../operator/space-pill';
-import { Button, IconButton } from '../ui/Button';
-import { ConfirmDialog } from '../ui/Dialog';
-import { cx } from '../ui/cx';
-import { DROP_AREA, DROP_COVER } from '../ui/drop-area';
-import { FileText, ListOrdered, RefreshCw, Trash2, X } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { EmptyState, Loading } from '../ui/States';
-import { TabPanel, Tabs } from '../ui/Tabs';
+import { SPACE_PILL } from '../operator/keys/space-pill';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
+import { cx } from '../ui/drawing/cx';
+import { DropCover } from '../ui/lists/DropCover';
+import { kindsOf, useFilesOver } from '../ui/lists/files-over';
+import { FileText, ListOrdered, RefreshCw, Trash2, X } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState, Loading } from '../ui/panels/States';
+import { TabPanel, Tabs } from '../ui/panels/Tabs';
 import { FlowNowNext } from './FlowNowNext';
 import type { FlowView } from './FlowViews';
 import { FlowReadList, FlowStatusNotice, flowViews } from './FlowViews';
 import { FlowPage } from './FlowPage';
-import { TodayCalendar } from '../operator/StatusBar';
+import { TodayCalendar } from '../operator/notices/StatusBar';
+import { backToSpaceKey } from '../operator/layout/columns/left-fold';
+import { useLibraryTab } from '../library/list/library-store';
 import { FlowItemDialog, type FlowItemTarget } from './FlowItemDialog';
 import {
   canAddItem,
@@ -50,14 +55,8 @@ import {
  * flowedit10): a row's Edit, Add item below and Remove, its right-click menu's Add item above… too, and Add item;
  * the PDF and its page stay as they are (FlowViews.tsx, FlowItemDialog.tsx). A PDF dropped on it, or on its button, in
  * Pro Mode is the running order (alpha.24, QA24-FLOWDROP-1); any other drop, and every drop in Simple Mode, goes by to
- * the window's import of files dropped anywhere (shared/sabha-flow-drop.ts panelTakes).
+ * the window's import of files dropped anywhere (shared/sabha-flow/sabha-flow-drop.ts panelTakes).
  */
-
-/** The files' kinds in a drag (all a drag under way tells). */
-const kindsOf = (e: DragEvent): string[] =>
-  Array.from(e.dataTransfer.items)
-    .filter((item) => item.kind === 'file')
-    .map((item) => item.type);
 
 const TABS: { id: FlowView; label: string }[] = [
   { id: 'list', label: 'Read list' },
@@ -74,14 +73,30 @@ export const CLOSE_FLOW_LABEL = 'Close the Sabha flow';
 const takesDrag = (e: DragEvent, setup: boolean) =>
   hasFiles(e) && panelTakes({ types: kindsOf(e) }, { setup });
 
+/** A drop on either, if it is theirs. */
+const takeDrop = (e: DragEvent, setup: boolean): boolean => {
+  const paths = droppedPaths(e);
+  const ours = hasFiles(e) && panelTakes({ types: kindsOf(e), paths }, { setup });
+  if (ours) dropFlowFiles(paths, setup);
+  return ours;
+};
+
 /**
  * The Sabha flow button (flowspace27), beside Library at the top of the left column while both spaces are shut
- * (operator/LibrarySheet.tsx SpaceButtons): it opens the Sabha flow's space. A PDF dropped on it in Pro Mode opens the
+ * (operator/layout/LibrarySheet.tsx SpaceButtons): it opens the Sabha flow's space. A PDF dropped on it in Pro Mode opens the
  * space and is the running order, as a drop on the folded heading was; anything else goes by, untouched.
  */
 export function SabhaFlowButton() {
   const setup = !useOperateOnly();
-  const [dragging, setDragging] = useState(false);
+  const { over, area } = useFilesOver(
+    (e) => takesDrag(e, setup),
+    (e) => {
+      const ours = takeDrop(e, setup);
+      // Open, the keyboard left where it was: a drop of a PDF never takes it (alpha.24).
+      if (ours) setFlowPanelOpen(true, false);
+      return ours;
+    },
+  );
   // Read as the window starts, so the space shows the flow at once when it opens.
   useEffect(() => {
     connectFlow();
@@ -92,47 +107,20 @@ export function SabhaFlowButton() {
       variant="ghost"
       icon={ListOrdered}
       data-testid="sabha-flow-button"
-      data-dragging={dragging ? 'true' : undefined}
+      data-dragging={over ? 'true' : undefined}
       aria-expanded={false}
       aria-controls="sabha-flow-space"
-      // A target of its own, as a row is: the one row drop (ui/row-drop.css: warmed by colour, a field line drawn out
+      // A target of its own, as a row is: the one row drop (ui/lists/row-drop.css: warmed by colour, a field line drawn out
       // from its centre; alpha.28 UI P2, left audit B4; a heading ring before).
       className={cx(
         'min-w-max flex-1 justify-start',
         SPACE_PILL,
-        dragging && 'list-row-drop bg-[var(--d-hover,var(--color-panel-2))]',
+        over && 'list-row-drop bg-[var(--d-hover,var(--color-panel-2))]',
       )}
       onClick={() => {
         setFlowPanelOpen(true);
       }}
-      onDragOver={(e) => {
-        if (!takesDrag(e, setup)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        e.dataTransfer.dropEffect = 'copy';
-        setDragging(true);
-      }}
-      onDragEnter={(e) => {
-        if (!takesDrag(e, setup)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        setDragging(true);
-      }}
-      // Only on leaving the pill itself, not its icon or words (alpha.28 UI P2, left audit C4).
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-      }}
-      onDrop={(e) => {
-        setDragging(false);
-        if (!hasFiles(e)) return;
-        const paths = droppedPaths(e);
-        if (!panelTakes({ types: kindsOf(e), paths }, { setup })) return;
-        e.preventDefault();
-        e.stopPropagation();
-        // Open, the keyboard left where it was: a drop of a PDF never takes it (alpha.24).
-        setFlowPanelOpen(true, false);
-        dropFlowFiles(paths, setup);
-      }}
+      {...area}
     >
       Sabha flow
     </Button>
@@ -147,12 +135,16 @@ export function SabhaFlowPanel() {
 
 function OpenFlowSpace() {
   const setup = !useOperateOnly();
-  const [dragging, setDragging] = useState(false);
+  const { over, area } = useFilesOver(
+    (e) => takesDrag(e, setup),
+    (e) => takeDrop(e, setup),
+  );
   const dropped = useFlow((s) => s.dropped);
   const flow = useFlow((s) => s.flow);
   const titleId = useId();
   const help = useWhatIsThis('sabhaflow', { compact: true });
   const ref = useRef<HTMLElement>(null);
+  useConsolePage30(ref, 'library-flow', 1, () => useLibraryTab.getState().open);
   useEffect(() => {
     connectFlow();
   }, []);
@@ -171,7 +163,7 @@ function OpenFlowSpace() {
       // Shut, the space's own element that had the keyboard is gone: the window's body has it then.
       const active = document.activeElement;
       if (active === null || active === document.body || space?.contains(active) === true)
-        document.querySelector<HTMLElement>('[data-testid="sabha-flow-button"]')?.focus();
+        backToSpaceKey('flow');
     };
   }, []);
   return (
@@ -185,31 +177,7 @@ function OpenFlowSpace() {
       data-testid="sabha-flow"
       // Only a drag holding a PDF, in Pro Mode, is the space's: anything else goes by, untouched, to the window's
       // import of files dropped anywhere on it (bughunt S2-1).
-      onDragOver={(e) => {
-        if (!takesDrag(e, setup)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        e.dataTransfer.dropEffect = 'copy';
-        setDragging(true);
-      }}
-      onDragEnter={(e) => {
-        if (!takesDrag(e, setup)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        setDragging(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-      }}
-      onDrop={(e) => {
-        setDragging(false);
-        if (!hasFiles(e)) return;
-        const paths = droppedPaths(e);
-        if (!panelTakes({ types: kindsOf(e), paths }, { setup })) return;
-        e.preventDefault();
-        e.stopPropagation();
-        dropFlowFiles(paths, setup);
-      }}
+      {...area}
       onKeyDown={(e) => {
         // The PDF page's Zoom box stops its own Esc, and a dialog's Esc never comes here. The What is this? card's Esc
         // does come here, up the React tree from its portal, already prevented: this check keeps the space open.
@@ -218,13 +186,9 @@ function OpenFlowSpace() {
         setFlowPanelOpen(false);
       }}
     >
-      {dragging && (
-        // The column's one drop language (alpha.28 UI P2, left audit B4), on the space's 30 px line.
-        <div data-testid="flow-drop-overlay" className={cx('absolute inset-1.5 z-10', DROP_COVER, DROP_AREA)}>
-          <FileText size={28} aria-hidden="true" className="text-muted" />
-          Drop the PDF to use it as the running order
-        </div>
-      )}
+      <DropCover over={over} data-testid="flow-drop-overlay" className="inset-1.5">
+        Drop the PDF to use it as the running order
+      </DropCover>
       {dropped && (
         <ConfirmDialog
           title="Replace the running order?"
@@ -313,8 +277,9 @@ function FlowBody() {
             panel's top, the Library's and the playlists' empty places centred in theirs). */}
         <div className="my-auto">
           <EmptyState
-            icon={ListOrdered}
+            figure={<LineFigure name="cards" />}
             title={NO_FLOW}
+            first
             compact
             data-testid="flow-empty"
             action={
@@ -323,7 +288,7 @@ function FlowBody() {
                   size="sm"
                   icon={FileText}
                   data-testid="flow-choose"
-                  disabled={choosing}
+                  busy={choosing}
                   onClick={() => void chooseFlow()}
                 >
                   Choose PDF…
@@ -348,7 +313,8 @@ function FlowBody() {
     <>
       {/* The list keeps this part still; in PDF page the whole body can scroll it along with the zoom row. */}
       <div className="flex shrink-0 flex-col">
-        <div className="flex shrink-0 items-center gap-1 px-1.5 pt-1">
+        {/* Over the plate under it: Replace and Remove are keys, and their feet lie on it. */}
+        <div className="relative z-1 flex shrink-0 items-center gap-1 px-1.5 pt-1">
           <FileText size={14} aria-hidden="true" className="shrink-0 text-muted" />
           <span
             className="min-w-0 flex-1 truncate text-xs text-muted"
@@ -467,6 +433,7 @@ function FlowBody() {
         <ConfirmDialog
           title="Remove the Sabha flow?"
           confirmLabel="Remove"
+          forGood
           testId="flow-remove-confirm"
           onCancel={() => {
             setRemoving(false);

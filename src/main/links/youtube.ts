@@ -5,7 +5,7 @@ import {
   type LinkCaptionTrack,
   type VideoDetails,
   type YouTubeChoice,
-} from '../../shared/links';
+} from '../../shared/library/links';
 
 /*
  * YouTube in Import from a Link (Session 25c): what Drashti asks of yt-dlp
@@ -260,7 +260,7 @@ const PROBLEMS: Record<YoutubeProblemCode, string> = {
     'That is a playlist. Drashti downloads one video at a time: open a video in it, use Share, and paste that link here.',
   network: 'Drashti could not reach YouTube. Check the internet connection, then try again.',
   space:
-    'The disk is nearly full: Drashti keeps 2 GB free for the show. Free up some space, or choose another folder.',
+    'The drive is nearly full: Drashti keeps 2 GB free for the show. Free up some space, or choose another folder.',
 };
 
 export const youtubeProblemMessage = (code: YoutubeProblemCode): string => PROBLEMS[code];

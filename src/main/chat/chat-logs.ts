@@ -11,9 +11,9 @@ import {
 } from 'node:fs';
 import { type FileHandle, mkdir, open } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { CHAT_LOG_MAX, type ChatMessage, type ChatPerson, chatDay } from '../../shared/chat';
-import { syncFolderOfLater } from '../folder-sync';
-import { throughLock, throughLockLater } from '../state-file';
+import { CHAT_LOG_MAX, type ChatMessage, type ChatPerson, chatDay } from '../../shared/phones/chat';
+import { syncFolderOfLater } from '../files/folder-sync';
+import { throughLock, throughLockLater } from '../files/state-file';
 
 /*
  * The chat logs (alpha.27; the owner, 9 Dec 2026: "we can delete chat in the chat option (for both)", then "but save

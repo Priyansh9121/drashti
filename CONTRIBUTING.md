@@ -3,9 +3,9 @@
 > Drashti is built independently for use at a BAPS mandir. It is not an official BAPS product.
 
 This page is for developers: how to set Drashti up from a fresh clone, run it and its tests, and send a change.
-`README.md` is the project's main document (how every part works, and why); `docs/` holds the operator, admin and
-presenter guides, the Drashti Manual (`docs/manual/`), the API (`docs/api.md`) and the UI's rules
-(`docs/design.md`).
+[docs/README.md](docs/README.md) lists every page: the guides and the Manual, how each part works and why
+(`docs/reference/`), the API (`docs/api.md`) and the rules for its look (`docs/design.md`). Where each kind of file
+lives is in [docs/folder-layout.md](docs/folder-layout.md).
 
 Below, **the owner** is the maintainer: the owner of this repository and of the access list. Ask the owner before
 working on Drashti, and before anything this page says needs the owner's yes.
@@ -73,13 +73,11 @@ node scripts/check-ffmpeg.mjs            # Drashti finds and runs them
 Only for packaging, or for the feature each serves:
 
 ```bash
-node scripts/fetch-whisper.mjs           # live captions (on a Mac it compiles a small program with the Mac's clang)
 node scripts/fetch-video-out.mjs         # Send to other software: built from pinned Syphon or Spout sources
                                          # (the Mac's clang, or Visual Studio's compiler on Windows)
 ```
 
-Windows captions also need the Visual Studio x64 C++ and OpenMP redistribution files; the fetch script stages
-them beside Whisper. Build the video-out helper on the system it is for: Mac on Mac, Windows on Windows.
+Build the video-out helper on the system it is for: Mac on Mac, Windows on Windows.
 
 On an Apple-silicon Mac, `--target darwin-x64` fetches the Intel Mac's copy too, for packaging both.
 
@@ -100,7 +98,7 @@ After setup, run `pnpm typecheck` and `pnpm test`, then `pnpm dev`. The access s
 | `pnpm package`     | Build unsigned installers into `release/`.                                       |
 | `pnpm secret-scan` | Scan the whole history for secrets (it runs before every push and in CI).        |
 
-README's "Commands" has them all, and the switches (`DRASHTI_*`) under "Switches".
+[Every command](docs/reference/building.md#commands), and [the switches](docs/reference/switches.md) (`DRASHTI_*`).
 
 ## Tests
 
@@ -109,26 +107,27 @@ README's "Commands" has them all, and the switches (`DRASHTI_*`) under "Switches
   ships with. Some FFmpeg tests skip where FFmpeg has not been fetched; others need it to make their fixtures and
   fail without it. Fetch FFmpeg before running the full suite; on CI's Mac and Windows a missing FFmpeg fails the
   checks.
-- **End-to-end tests** are Playwright tests that start the real app. The whole suite runs on CI. On a computer
+- **End-to-end tests** are Playwright tests that start the real app. CI runs a small set of them for every push
+  (`playwright.small.config.ts`), and the whole suite when it is started by hand. On a computer
   someone is using, run one spec at a time, after a build: `pnpm build`, then
-  `pnpm exec playwright test tests/e2e/smoke.spec.ts`. Runs outside CI are quiet: Drashti never comes to the front,
+  `pnpm exec playwright test tests/e2e/start-and-quit/smoke.spec.ts`. Runs outside CI are quiet: Drashti never comes to the front,
   covers the screen or makes a sound, and the few tests that need real focus or a whole display skip themselves.
   `DRASHTI_E2E_LOUD=1` runs those too, only when whoever uses the computer agrees. The tests that open the phones'
   and other devices' pages in a browser need Playwright's browsers once:
   `pnpm exec playwright install chromium webkit`.
 - **No access, no internet, no real data.** Every Drashti a test starts is let in by a stand-in access list of its
-  own on 127.0.0.1 (`tests/e2e/access.ts`, `tests/access-standin.ts`), never the real one, and has a data folder of
+  own on 127.0.0.1 (`tests/e2e/helpers/access.ts`, `tests/access-standin.ts`), never the real one, and has a data folder of
   its own with placeholder content. Never point a test, a self-test or the performance check at a real library or a
   real Drashti data folder, and never stream to the internet from a test.
 - **The word tests.** The guides, the Manual and README are tested too: one name for each action, the words as they
-  are written, every guide linked (`src/main/guides.test.ts`, `guide.test.ts`, `words.test.ts`, `strings.test.ts`,
+  are written, every guide linked (`src/main/guides/guides.test.ts`, `guide.test.ts`, `words.test.ts`, `strings.test.ts`,
   `books-words.test.ts`, `editor-guide.test.ts` and the others under `src/main/`). They run with the unit tests.
 - **CI** (GitHub Actions, `.github/workflows/ci.yml`) runs on every push: typecheck, lint, the unit tests and the
   secret scan on Ubuntu. Pushes to `phase1` and `main`, and pull requests, also run the unit and end-to-end tests
   and packaging on macOS and Windows (each in three parts), and the suite again on Windows in the Black appearance.
   A push to any other branch gets the Ubuntu checks and the secret scan only, so open the pull request to see the
-  Mac and Windows results. A test that passes only on its retry fails the run (`failOnFlakyTests`), and so does a
-  `.only` left in.
+  Mac and Windows results. A test that passes only on its retry fails the run (`failOnFlakyTests`; off for alpha.29
+  alone, the owner's decision of 18 Dec 2026), and so does a `.only` left in.
 
 ## Branches and pull requests
 
@@ -164,8 +163,10 @@ each system. If you could check only one system, say so and ask the owner for th
 
 Only the owner and the release lead publish a release. The **Release** workflow (`.github/workflows/release.yml`)
 publishes only when it is started by hand from `main` with **publish** ticked, and only past the release gate: the
-tag new, the commit `main`, a CI run from a push of it green on every app job, and every file as its checksums say.
-Started any other way, or on a push to `release-dry-run`, it is a dry run that publishes nothing.
+tag new, the commit `main`, a CI run from a push of it green on every job a release needs (the secret scan, the
+Ubuntu checks and the small set on Windows, an Apple silicon Mac and an Intel Mac: none is only said), and every file
+as its checksums say. The heavy testing, the whole end-to-end suite with no retries, is done before that on the owner's
+Mac, and a failure there stops the release. Started any other way, or on a push to `release-dry-run`, it is a dry run that publishes nothing.
 
 So never start the Release workflow, push a `v…` tag, move `main`, or edit a release or its notes. A release's notes
 are its section of `CHANGELOG.md`, which the owner writes.
@@ -194,14 +195,14 @@ are its section of `CHANGELOG.md`, which the owner writes.
   Windows, and Windows hides the menu bar. CI's operator window is about 1024 × 645.
 - **The show comes first.** Nothing may make the hall's screens, the stream, recovery or start-up less safe; a new
   feature is off until someone turns it on.
-- **Words.** A feature's words go in the operator guide, the admin guide, `docs/api.md` and README, in plain words;
+- **Words.** A feature's words go in the operator guide, the admin guide, `docs/api.md` and the part's page in `docs/reference/`, in plain words;
   the word tests (above) must pass.
 
 ## Why a source build won't open on your computer: the access list
 
-Drashti opens only on a computer the owner's access list has let in (README's "Access by Gmail",
+Drashti opens only on a computer the owner's access list has let in ("[Access by Gmail](docs/reference/access.md)",
 `docs/access-setup.md`, `access-list/PROTOCOL.md`), and needs the internet to check it. A build from source has the
-real list's address and public key built in (`src/shared/access-config.ts`; neither is a secret) and asks it as an
+real list's address and public key built in (`src/shared/access/access-config.ts`; neither is a secret) and asks it as an
 installed Drashti does. Until your computer is let in, the lock window ("Let this computer in") opens in Drashti's
 place. Today there are two ways to work:
 
@@ -209,7 +210,7 @@ place. Today there are two ways to work:
    you get a one-time token by email, and **I Have a Token** lets this computer in. A token works once, for its own
    Gmail and one computer, and runs out after 3 days unused.
 2. **The tests and self-tests need no access.** The unit tests, and the end-to-end tests with their stand-in list,
-   run without it, and a self-test (`DRASHTI_SELFTEST`, README's "Switches") opens at once with its controls locked,
+   run without it, and a self-test (`DRASHTI_SELFTEST`, "[Switches](docs/reference/switches.md)") opens at once with its controls locked,
    never asking. The performance check is the exception: it runs only on a computer let in.
 
 > **Opening a source build.** It opens only on a computer the owner has let in through the access list, as above:

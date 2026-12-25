@@ -1,4 +1,4 @@
-import type { StreamResult } from '../../shared/stream';
+import type { StreamResult } from '../../shared/stream/stream';
 
 /** What Main's End the stream… is made of (index.ts), kept apart so that its order is tested (secfix27 endfirst). */
 export interface EndStreamParts {

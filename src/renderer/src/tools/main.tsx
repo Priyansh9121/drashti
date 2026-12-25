@@ -1,20 +1,26 @@
-import { reportRenderError } from '../ui/render-errors';
+import { reportRenderError } from '../ui/panels/render-errors';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../render/fonts.css';
+import '../render/letters/fonts.css';
 import '../styles/app.css';
-import type { MessageTemplate } from '../../../shared/messages';
-import type { TimerState } from '../../../shared/timers';
+import '../styles/windows.css';
+import type { MessageTemplate } from '../../../shared/messages-and-timers/messages';
+import type { TimerState } from '../../../shared/messages-and-timers/timers';
 import { connectEngine, useEngine } from '../engine/engine-store';
-import { connectMode, useMode } from '../operator/mode-store';
-import { MessageForm } from '../operator/MessageForm';
-import { TimerForm } from '../operator/TimerForm';
+import { tellShowUp31 } from '../engine/show-up';
+import { connectMode, useMode } from '../operator/top-bar/mode-store';
+import { MessageForm } from '../operator/messages/MessageForm';
+import { TimerForm } from '../operator/timers/TimerForm';
+import { handShowFKeys31 } from '../operator/keys/handed-keys';
 import { setToolCommandSender, useNotice } from '../operator/actions';
-import { Button } from '../ui/Button';
-import { Loading } from '../ui/States';
-import { WindowBoundary } from '../ui/WindowBoundary';
-import { installWindowEscape } from '../ui/window-escape';
-import { isToolWindowKind } from '../../../shared/tool-windows';
+import { followCapability } from '../render/warm-up/capability';
+import { Button } from '../ui/buttons/Button';
+import { Loading } from '../ui/panels/States';
+import { WindowBoundary } from '../ui/dialogs/WindowBoundary';
+import { refuseElsewhere } from '../ui/panels/edit-undo';
+import { installHeldPress } from '../ui/buttons/held-press';
+import { installWindowEscape } from '../ui/dialogs/window-escape';
+import { isToolWindowKind } from '../../../shared/controls/tool-windows';
 
 /*
  * The small window a message or a timer is written in (alpha.28, P11): Messages and Timers are on the side, as Lower
@@ -25,6 +31,12 @@ import { isToolWindowKind } from '../../../shared/tool-windows';
 
 setToolCommandSender((command) => window.drashti.tools.command(command));
 installWindowEscape(window);
+installHeldPress(window);
+handShowFKeys31(window);
+refuseElsewhere();
+tellShowUp31();
+// How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
+followCapability();
 
 const query = new URLSearchParams(window.location.search);
 const kind = query.get('tool');

@@ -1,3 +1,6 @@
+import { Words31 } from '../ui/movement/Answers31';
+import { GlideDetails30 } from '../ui/movement/GlideDetails';
+import { humanDate30 } from '../ui/numbers/human-date';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   DEVICE_KIND_HELP,
@@ -7,27 +10,29 @@ import {
   type DeviceKind,
   type NetworkStatus,
   type SecureAddressView,
-} from '../../../shared/network';
+} from '../../../shared/phones/network';
 import { DialogAsk } from '../help/WhatIsThis';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { Field, NumberInput, TextInput } from '../ui/Field';
-import { MessageSquare, Pencil, Smartphone, TabletSmartphone, Trash2 } from '../ui/icons';
-import type { Icon } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Toggle } from '../ui/Toggle';
-import { useNow } from '../render/useNow';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { Faces } from '../ui/drawing/Faces';
+import { Field, NumberInput, TextInput } from '../ui/panels/Field';
+import { MessageSquare, Pencil, Smartphone, TabletSmartphone, Trash2 } from '../ui/drawing/icons';
+import type { Icon } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Toggle } from '../ui/buttons/Toggle';
+import { useTimeOfDay } from '../render/timer/useNow';
 import { closeNetwork, networkAction, useNetwork } from './network-store';
-import { AddFilesSection } from './AddFilesSection';
 import { ChatInviteSection } from '../chat/ChatInvite';
-import { QrCode } from './QrCode';
+import { CodeShown } from '../ui/numbers/CodeBoxes';
+import { QR_CARD31, QrCode } from './QrCode';
 import { WifiJoinCard } from './WifiJoinCard';
 import { notUsed, notUsedDevices } from './not-used';
-import { useMode } from '../operator/mode-store';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { useMode } from '../operator/top-bar/mode-store';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
  * The local network's panel (Pro Mode): on or off, the address a phone
@@ -48,10 +53,8 @@ export function seenWords(iso: string | null, now: number): string {
   if (!Number.isFinite(ms) || ms < 60_000) return 'Seen just now';
   if (ms < 3_600_000) return `Seen ${Math.floor(ms / 60_000)} min ago`;
   if (ms < 86_400_000) return `Seen ${Math.floor(ms / 3_600_000)} h ago`;
-  return `Seen ${new Date(iso).toLocaleDateString()}`;
+  return `Seen ${humanDate30(iso, now).label}`;
 }
-
-const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /** Phones reach Drashti over plain HTTP (security NET-1, disclosed in docs/admin-guide.md and the manual). */
 const NOT_ENCRYPTED =
@@ -69,7 +72,6 @@ export const HOTSPOT = 'This computer is on a phone’s hotspot: phones must joi
 const firstLower = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
 export function OnOff({ status }: { status: NetworkStatus }) {
-  const [port, setPort] = useState(String(status.port));
   const notEncryptedId = useId();
   const listening = status.state === 'listening';
   // alpha.28: while a Remote or Stage pairing will be secure (its address opens at the first one), the secure lines
@@ -94,7 +96,11 @@ export function OnOff({ status }: { status: NetworkStatus }) {
       />
       <div className="text-sm" data-testid="network-state" aria-live="polite">
         {!status.on && <p className="text-muted">Off. Nothing on the network can reach Drashti.</p>}
-        {status.state === 'starting' && <p className="text-muted">Starting…</p>}
+        {status.state === 'starting' && (
+          <p className="text-muted">
+            <Words31>Starting…</Words31>
+          </p>
+        )}
         {listening && (
           <div className="space-y-1">
             <p className="text-fg">On. On a phone connected to this computer’s Wi-Fi, open:</p>
@@ -149,6 +155,15 @@ export function OnOff({ status }: { status: NetworkStatus }) {
             'Drashti’s secure address is not open: Remote and Stage phones pair on the plain address.'}
         </Notice>
       )}
+    </section>
+  );
+}
+
+/** Which port Phones listens on: seldom touched, so behind its own line at the foot (alpha.31). */
+function Port({ status }: { status: NetworkStatus }) {
+  const [port, setPort] = useState(String(status.port));
+  return (
+    <MoreAbout label="Change the port">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -172,7 +187,7 @@ export function OnOff({ status }: { status: NetworkStatus }) {
           </div>
         </Field>
       </form>
-    </section>
+    </MoreAbout>
   );
 }
 
@@ -183,7 +198,7 @@ export function OnOff({ status }: { status: NetworkStatus }) {
  */
 function FirstTime({ secure, trustUrl }: { secure: SecureAddressView; trustUrl: string }) {
   return (
-    <details className="border-t border-line pt-3 text-sm" data-testid="pairing-first-time">
+    <GlideDetails30 className="border-t border-line pt-3 text-sm" data-testid="pairing-first-time">
       <summary className="cursor-pointer font-medium text-fg">First time on this phone?</summary>
       <div className="mt-3 flex flex-wrap items-center gap-4">
         <QrCode text={trustUrl} label="QR code for Drashti’s trust guide" testId="trust-qr-code" />
@@ -201,12 +216,12 @@ function FirstTime({ secure, trustUrl }: { secure: SecureAddressView; trustUrl: 
           </p>
         </div>
       </div>
-    </details>
+    </GlideDetails30>
   );
 }
 
 function Pairing({ status }: { status: NetworkStatus }) {
-  const now = useNow(1000);
+  const now = useTimeOfDay(1000);
   const [name, setName] = useState('');
   const offer = status.pairing;
   const secure = status.secure;
@@ -227,7 +242,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
     return (
       <section className="space-y-2">
         <SectionTitle>2. Pair a device</SectionTitle>
-        <p className="text-sm text-muted">Turn the network on to pair a phone or tablet.</p>
+        <p className="text-sm text-muted">Turn on “Let paired phones and tablets connect” first.</p>
       </section>
     );
   if (offer) {
@@ -235,24 +250,26 @@ function Pairing({ status }: { status: NetworkStatus }) {
     return (
       <section ref={offerRef} className="space-y-3" data-testid="pairing-offer">
         <SectionTitle>2. Pair “{offer.name}”</SectionTitle>
-        <div className="flex flex-wrap items-center gap-4">
+        <div {...QR_CARD31}>
           <QrCode text={offer.url} label={`QR code that pairs a ${DEVICE_KIND_LABEL[offer.kind]} device`} />
           <div className="min-w-0 space-y-2">
             <p className="text-sm text-muted">
               Scan it with the phone’s camera, or open the address above and type:
             </p>
-            <p
-              className="font-mono text-4xl font-bold tracking-widest text-fg"
+            <CodeShown
+              code={offer.code}
+              className="h-12 max-w-72! text-3xl font-bold text-fg"
               data-testid="pairing-code"
               {...{ [REPORT_PRIVATE_ATTR]: '' }}
-            >
-              {spaced(offer.code)}
-            </p>
+            />
             <p className="text-xs text-muted" aria-live="off">
               Works once, for {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}. It becomes a{' '}
               {DEVICE_KIND_LABEL[offer.kind]} device: {firstLower(DEVICE_KIND_HELP[offer.kind])}
             </p>
-            <Button onClick={() => void networkAction(() => window.drashti.network.cancelPairing())}>
+            <Button
+              data-tilt-still=""
+              onClick={() => void networkAction(() => window.drashti.network.cancelPairing())}
+            >
               Cancel
             </Button>
           </div>
@@ -282,6 +299,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
               key={kind}
               type="button"
               data-testid={`pair-${kind}`}
+              data-key31=""
               onClick={() =>
                 void networkAction(() =>
                   window.drashti.network.startPairing(kind, name.trim() || undefined),
@@ -330,8 +348,9 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
       className="flex items-center gap-2 rounded-md border border-line bg-panel-2 px-2.5 py-2"
       data-testid="device-row"
     >
-      <KindIcon size={16} aria-hidden="true" className="shrink-0 text-muted" />
-      <div className="min-w-0 flex-1">
+      <KindIcon data-lift-face="" size={16} aria-hidden="true" className="shrink-0 text-muted" />
+      {/* Its words, not the form that renames it: what is typed in and pressed keeps its place. */}
+      <div data-lift-face={renaming ? undefined : ''} className="min-w-0 flex-1">
         {renaming ? (
           <form
             className="flex items-center gap-1"
@@ -365,7 +384,16 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
         <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <Badge tone="neutral">{DEVICE_KIND_LABEL[device.kind]}</Badge>
           <span className={cx(device.connected ? 'text-success-fg' : 'text-muted')} data-testid="device-seen">
-            {device.connected ? 'Connected' : seenWords(device.lastSeenAt, now)}
+            <span
+              title={device.lastSeenAt ? humanDate30(device.lastSeenAt, now).full : undefined}
+              aria-label={
+                !device.connected && device.lastSeenAt && now - Date.parse(device.lastSeenAt) >= 86400000
+                  ? `Seen ${humanDate30(device.lastSeenAt, now).full}`
+                  : undefined
+              }
+            >
+              {device.connected ? 'Connected' : seenWords(device.lastSeenAt, now)}
+            </span>
           </span>
           {notUsed(device, now) && (
             <>
@@ -397,6 +425,7 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
         <ConfirmDialog
           title={`Remove “${device.name}”?`}
           confirmLabel="Remove"
+          forGood
           onCancel={() => setRemoving(false)}
           onConfirm={() => {
             setRemoving(false);
@@ -412,7 +441,7 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
 }
 
 export function Devices({ status }: { status: NetworkStatus }) {
-  const now = useNow(30_000);
+  const now = useTimeOfDay(30_000);
   // Option A: devices not used for 8 weeks are marked, and go only when the operator says so, never by themselves.
   // The question names those marked now; if none is left (one connected meanwhile), it is not asked.
   const unused = notUsedDevices(status.devices, now);
@@ -422,11 +451,14 @@ export function Devices({ status }: { status: NetworkStatus }) {
   if (asking && unused.length === 0) setAsking(false);
   return (
     <section className="space-y-2">
-      <SectionTitle>Paired devices</SectionTitle>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <SectionTitle>Paired devices</SectionTitle>
+        <Faces what="Connected" names={status.devices.filter((d) => d.connected).map((d) => d.name)} />
+      </div>
       {status.devices.length === 0 ? (
-        <p className="text-sm text-muted">None yet.</p>
+        <p className="text-sm text-muted">No phone or tablet is paired yet.</p>
       ) : (
-        <ul className="space-y-1.5" data-testid="device-list">
+        <ul className="space-y-1.5" data-testid="device-list" data-group-lift="">
           {status.devices.map((d) => (
             <DeviceRow key={d.id} device={d} now={now} />
           ))}
@@ -441,6 +473,7 @@ export function Devices({ status }: { status: NetworkStatus }) {
         <ConfirmDialog
           title={`Remove devices ${firstLower(NOT_USED)}?`}
           confirmLabel="Remove"
+          forGood
           onCancel={() => setAsking(false)}
           onConfirm={() => {
             setAsking(false);
@@ -469,7 +502,7 @@ export function NetworkPanel() {
   return (
     <Dialog
       title="Phones and tablets"
-      subtitle="Paired phones, tablets and browsers on this Wi-Fi: a remote, a stage screen."
+      subtitle="Let a phone or tablet work the show, or be a stage screen."
       placement="right"
       size="md"
       onClose={closeNetwork}
@@ -497,12 +530,16 @@ export function NetworkPanel() {
           {/* The chat's QR (alpha.23): more people into the chat, each phone paired by itself, for today. */}
           <ChatInviteSection status={status} />
           <Devices status={status} />
-          <AddFilesSection status={status} />
-          <p className="text-xs text-faint">
-            If a phone cannot connect: it must be on the same Wi-Fi as this computer. The first time the
-            network is on, the computer may ask whether Drashti may accept connections: choose Allow on a Mac,
-            or Private networks on Windows.
-          </p>
+          <div>
+            <MoreAbout label="If a phone cannot connect">
+              <p>It must be on the same Wi-Fi as this computer, one that lets phones reach it.</p>
+              <p>
+                This computer may ask whether Drashti may accept connections. Say yes: Allow on a Mac, Private
+                networks on Windows.
+              </p>
+            </MoreAbout>
+            <Port status={status} />
+          </div>
         </>
       )}
     </Dialog>

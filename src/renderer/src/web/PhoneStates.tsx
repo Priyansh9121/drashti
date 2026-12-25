@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import type { DataAttributes } from '../ui/cx';
-import { cx } from '../ui/cx';
-import type { Icon } from '../ui/icons';
-import { CircleAlert } from '../ui/icons';
+import type { DataAttributes } from '../ui/drawing/cx';
+import { cx } from '../ui/drawing/cx';
+import type { Icon } from '../ui/drawing/icons';
+import { CircleAlert } from '../ui/drawing/icons';
 
 /*
  * The phone pages' own empty places and problems (alpha.28 UI pass, P7; audit 6 P6, P7, P3, P11). Every word on a phone

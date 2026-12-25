@@ -1,17 +1,21 @@
 import { useEffect, useId, useState } from 'react';
+import { Words31 } from '../ui/movement/Answers31';
 import type { LiveFit } from '../../../shared/engine/state';
-import type { VideoInput } from '../../../shared/video-inputs';
-import { wirelessCameraId } from '../../../shared/wireless-camera';
-import { inputDeviceNames } from '../render/video-input-state';
-import { Button } from '../ui/Button';
-import { choiceCard } from '../ui/choice';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select, TextInput } from '../ui/Field';
-import { RotateCw, Settings, Video } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { radioKeys, radioTabIndex } from '../ui/radio';
-import { EmptyState } from '../ui/States';
-import { Truncate } from '../ui/Truncate';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
+import { wirelessCameraId } from '../../../shared/phones/wireless-camera';
+import { pulsePressed31 } from '../motion/showpieces/pulse';
+import { inputDeviceNames } from '../render/video/video-input-state';
+import { Button } from '../ui/buttons/Button';
+import { choiceCard } from '../ui/buttons/choice';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, TextInput } from '../ui/panels/Field';
+import { RotateCw, Settings, Video } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState } from '../ui/panels/States';
+import { Truncate } from '../ui/lists/Truncate';
+import { WaitWords } from '../ui/numbers/Waiting';
 import { InputPicture, useSmallPicture } from './InputPicture';
 import { WirelessCameraDialog } from './WirelessCameraDialog';
 import {
@@ -175,19 +179,22 @@ function InputDialog({
     setSaving(true);
     const message = await saveInput(editing, { name: name.trim(), device: chosen, fit });
     setSaving(false);
-    if (message === null) closeInputDialog();
-    else setProblem(message);
+    if (message === null) {
+      pulsePressed31({ mine: true });
+      closeInputDialog();
+    } else setProblem(message);
   };
   const refused = refusedWords(access ?? 'denied', platform);
   return (
     <Dialog
       title={editing ? `Change “${editing.name}”` : 'Add a Video Input'}
-      subtitle="A camera or capture input on this computer (a video mixer’s program through its USB output, say), named in Media’s Video inputs. Nothing goes up until you click it there."
+      subtitle="A camera or the video mixer, kept in Media. Nothing goes up until you click it there."
       onClose={closeInputDialog}
       closeLabel={editing ? `Close Change “${editing.name}”` : 'Close Add a Video Input'}
       describedBy={renaming ? renamingId : undefined}
       size="lg"
       testId="video-input-dialog"
+      note={view === 'list' && chosen === null && 'Choose a camera first.'}
       footer={
         <>
           <Button onClick={closeInputDialog}>Cancel</Button>
@@ -215,7 +222,9 @@ function InputDialog({
           </Notice>
         )}
         {view === 'checking' ? (
-          <p className="text-sm text-muted">Asking whether Drashti may use the camera…</p>
+          <p role="status" className="text-sm text-muted">
+            <Words31>Asking whether Drashti may use the camera…</Words31>
+          </p>
         ) : view === 'ask' ? (
           <Notice
             tone="info"
@@ -260,7 +269,9 @@ function InputDialog({
             {refused.text}
           </Notice>
         ) : found === null ? (
-          <p className="text-sm text-muted">Looking for this computer’s cameras and capture inputs…</p>
+          <p role="status" className="text-sm text-muted">
+            <WaitWords>Looking for this computer’s cameras and capture inputs…</WaitWords>
+          </p>
         ) : found.unnamed && names.length === 0 ? (
           <Notice
             tone="warning"
@@ -276,7 +287,7 @@ function InputDialog({
           </Notice>
         ) : names.length === 0 ? (
           <EmptyState
-            icon={Video}
+            figure={<LineFigure name="cable" />}
             title="No camera or capture input is connected"
             compact
             data-testid="video-input-none"

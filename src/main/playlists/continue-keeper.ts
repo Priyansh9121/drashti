@@ -1,9 +1,14 @@
 import type { LiveCursor } from '../../shared/engine/state';
-import { type ContinueAt, continueFromLive, continueFromOpened, readContinueAt } from '../../shared/today';
+import {
+  type ContinueAt,
+  continueFromLive,
+  continueFromOpened,
+  readContinueAt,
+} from '../../shared/calendar/today';
 
 /*
  * Today's Continue as the main process keeps it (alpha.28 UI pass, P8; the owner's yes to the pass's one saved
- * setting, shared/today.ts): it follows the playlist the operator window opens (playlists:opened) and the row and
+ * setting, shared/calendar/today.ts): it follows the playlist the operator window opens (playlists:opened) and the row and
  * slide the show puts up from a playlist (the engine's cursor), and saves only when that changes, through the
  * library's later writes (one waiting write per setting, never in the show's way). The practice show never reaches
  * here (it stays in the window). Today reads it with playlists:today.

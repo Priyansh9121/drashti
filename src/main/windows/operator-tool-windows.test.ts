@@ -1,22 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
-import { IPC } from '../../shared/ipc';
-import {
-  isToolWindowKind,
-  messagePinChange,
-  toolCommandAllowed,
-  toolWindowPage,
-} from '../../shared/tool-windows';
+import { IPC } from '../../shared/bridge/ipc';
+import { isToolWindowKind, toolCommandAllowed, toolWindowPage } from '../../shared/controls/tool-windows';
 
 const fakes = vi.hoisted(() => {
   const windows: FakeWindow[] = [];
   class FakeWindow {
     destroyed = false;
     minimized = false;
+    crashed = false;
     events = new Map<string, () => void>();
     webContents = {
       isDestroyed: () => this.destroyed,
-      on: vi.fn(),
+      isCrashed: () => this.crashed,
+      on: vi.fn<(name: string, listener: (...said: unknown[]) => void) => void>(),
+      reload: vi.fn(),
+      forcefullyCrashRenderer: vi.fn(),
       undo: vi.fn(),
       redo: vi.fn(),
       send: vi.fn(),
@@ -39,8 +38,13 @@ const fakes = vi.hoisted(() => {
     on(name: string, callback: () => void) {
       this.events.set(name, callback);
     }
+    /** What Electron says of its page. */
+    pageSays(name: string, ...said: unknown[]) {
+      for (const [to, listener] of this.webContents.on.mock.calls) if (to === name) listener({}, ...said);
+    }
     destroy() {
       this.destroyed = true;
+      this.pageSays('destroyed');
       this.events.get('closed')?.();
     }
   }
@@ -53,17 +57,19 @@ vi.mock('./web-preferences', () => ({
   secureWebPreferences: () => ({ sandbox: true, nodeIntegration: false }),
 }));
 vi.mock('../access/access-list-window', () => ({ ownWindowKey: () => null }));
+import { RendererWatchdog } from '../app/selftest/watchdog';
 import { OperatorToolWindows } from './operator-tool-windows';
 
 beforeEach(() => {
   fakes.windows.length = 0;
   vi.clearAllMocks();
 });
-const setup = () =>
+const setup = (watchdog = new RendererWatchdog()) =>
   new OperatorToolWindows({
     workArea: () => ({ x: 100, y: 50, width: 1000, height: 700 }),
     background: () => '#000000',
     track: vi.fn(),
+    watchdog,
   });
 const sender = (at: number) => fakes.windows[at]?.webContents as unknown as WebContents;
 
@@ -98,11 +104,25 @@ describe('independent operator tool windows', () => {
     });
     expect(fakes.windows[3]?.options).toMatchObject({ title: 'New timer' });
   });
+  it('one whose page went, and is not back, is opened anew at once by its button, for the one asked for (alpha.31)', () => {
+    const tools = setup();
+    tools.open('messages', null);
+    Object.assign(fakes.windows[0] ?? {}, { crashed: true });
+    expect(tools.open('messages', 'notice')).toEqual({ ok: true });
+    expect(fakes.windows.map((w) => w.destroyed)).toEqual([true, false]);
+    expect(fakes.loadPage).toHaveBeenLastCalledWith(fakes.windows[1], 'tools', {
+      tool: 'messages',
+      edit: 'notice',
+    });
+    expect(tools.open('messages', 'notice'), 'then brought forward, as ever').toEqual({ ok: true });
+    expect(fakes.windows).toHaveLength(2);
+  });
   it('never opens larger than the work area', () => {
     const tools = new OperatorToolWindows({
       workArea: () => ({ x: 0, y: 0, width: 500, height: 380 }),
       background: () => '#000000',
       track: vi.fn(),
+      watchdog: new RendererWatchdog(),
     });
     tools.open('messages', null);
     expect(fakes.windows[0]?.options).toMatchObject({ x: 0, y: 0, width: 500, height: 380 });
@@ -187,6 +207,7 @@ describe('the Picture in Picture window', () => {
       workArea: () => ({ x: 100, y: 50, width: 1000, height: 700 }),
       background: () => '#000000',
       track: vi.fn(),
+      watchdog: new RendererWatchdog(),
       pipLast: () => last,
     });
     tools.open('pip');
@@ -199,6 +220,25 @@ describe('the Picture in Picture window', () => {
       expect(fakes.loadPage, kind).toHaveBeenLastCalledWith(win, 'pip', { last: kind });
       win?.destroy();
     }
+    // Asked for with the keyboard (alpha.31), its page is told: it puts the keyboard on the chosen kind.
+    tools.open('pip', null, true);
+    expect(fakes.loadPage).toHaveBeenLastCalledWith(fakes.windows.at(-1), 'pip', {
+      last: 'input',
+      by: 'keyboard',
+    });
+    fakes.windows.at(-1)?.destroy();
+    last = null;
+    tools.open('pip', null, true);
+    expect(fakes.loadPage).toHaveBeenLastCalledWith(fakes.windows.at(-1), 'pip', { by: 'keyboard' });
+    // Open already: told before it comes forward, so that no key there is the show's first. By the mouse: not told.
+    const open = fakes.windows.at(-1);
+    open?.show.mockClear();
+    tools.open('pip');
+    expect(open?.webContents.send).not.toHaveBeenCalled();
+    tools.open('pip', null, true);
+    expect(open?.webContents.send).toHaveBeenCalledExactlyOnceWith(IPC.tools.byKeyboard, null);
+    const [told, shown] = [open?.webContents.send, open?.show].map((f) => f?.mock.invocationCallOrder.at(-1));
+    expect(told).toBeLessThan(shown ?? 0);
   });
 
   it('opens about 600 × 640 in the middle of the work area, named, sandboxed, with nothing but its page', () => {
@@ -232,6 +272,7 @@ describe('the Picture in Picture window', () => {
       workArea: () => ({ x: 0, y: 0, width: 500, height: 480 }),
       background: () => '#000000',
       track: vi.fn(),
+      watchdog: new RendererWatchdog(),
     });
     tools.open('pip');
     expect(fakes.windows[0]?.options).toMatchObject({
@@ -291,29 +332,90 @@ describe('the Picture in Picture window', () => {
   });
 });
 
-describe('message pin changes stay scoped to one saved message', () => {
-  const media = {
-    kind: 'media' as const,
-    mediaId: 'clip',
-    media: 'video' as const,
-    label: 'Placeholder video',
-  };
-  const message = { id: 'notice', name: 'Placeholder notice' };
-  it('adds/removes just the requested message and leaves nonmessage pins untouched', () => {
-    const added = messagePinChange([media], 'notice', message, true);
-    expect(added).toEqual({
-      ok: true,
-      pins: [media, { kind: 'message', templateId: 'notice', label: message.name }],
-    });
-    if (!added.ok) throw new Error('Not added');
-    expect(added.pins[0]).toBe(media);
-    expect(messagePinChange(added.pins, 'notice', message, false)).toEqual({ ok: true, pins: [media] });
+describe('closing them', () => {
+  it('one kind alone, as Simple Mode comes without Picture in Picture: the others stay; then every one', () => {
+    const tools = setup();
+    tools.open('messages');
+    tools.open('pip');
+    tools.close('pip');
+    expect(fakes.windows[1]?.isDestroyed()).toBe(true);
+    expect(tools.allows(sender(1), { type: 'showPip' })).toBe(false);
+    expect(fakes.windows[0]?.isDestroyed()).toBe(false);
+    expect(tools.isPage(sender(0), 'messages')).toBe(true);
+    // None of that kind open: nothing to do. Opened again after: a new window.
+    tools.close('pip');
+    tools.open('pip');
+    expect(fakes.windows).toHaveLength(3);
+    tools.close();
+    expect(fakes.windows.every((win) => win.isDestroyed())).toBe(true);
   });
-  it('refuses an absent/mismatched message and a full bar without changing it', () => {
-    expect(messagePinChange([media], 'notice', null, true).ok).toBe(false);
-    expect(messagePinChange([media], 'other', message, true).ok).toBe(false);
-    const full = Array.from({ length: 8 }, (_, i) => ({ ...media, mediaId: `clip${String(i)}` }));
-    expect(messagePinChange(full, 'notice', message, true).ok).toBe(false);
-    expect(full).toHaveLength(8);
+});
+
+/*
+ * alpha.31: until then a tool window whose process died stood there blank, for good: New brought the blank one forward,
+ * and Edit was refused ("Finish the message open in its window first"), until it was closed by hand.
+ */
+describe('one whose process dies', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const dies = (at: number) =>
+    fakes.windows[at]?.pageSays('render-process-gone', { reason: 'killed', exitCode: 9 });
+  const reloads = () => fakes.windows.map((win) => win.webContents.reload.mock.calls.length);
+
+  it.each(['messages', 'timers', 'pip'] as const)(
+    '%s: is loaded again in its window, and no other is',
+    (kind) => {
+      const tools = setup();
+      tools.open(kind, kind === 'pip' ? null : 'one');
+      tools.open(kind === 'timers' ? 'messages' : 'timers');
+      dies(0);
+      vi.advanceTimersByTime(200);
+      expect(reloads()).toEqual([1, 0]);
+      expect(tools.open(kind, kind === 'pip' ? null : 'one')).toEqual({ ok: true });
+      expect(fakes.windows).toHaveLength(2);
+    },
+  );
+
+  it('stays closed when it is closed before it is loaded again', () => {
+    const tools = setup();
+    tools.open('messages');
+    dies(0);
+    fakes.windows[0]?.destroy();
+    vi.advanceTimersByTime(60 * 60_000);
+    expect(reloads()).toEqual([0]);
+    expect(fakes.windows).toHaveLength(1);
+    expect(fakes.loadPage).toHaveBeenCalledOnce();
+  });
+
+  it('that dies again and again is given up on for a while, as every window of Drashti’s is', () => {
+    const tools = setup();
+    tools.open('timers');
+    for (let i = 0; i < 6; i++) {
+      dies(0);
+      vi.advanceTimersByTime(6000);
+    }
+    expect(reloads()).toEqual([5]);
+    vi.advanceTimersByTime(60_000);
+    expect(reloads()).toEqual([5]);
+  });
+
+  it('only hangs: it is not ended, whose crash file Main would write while every slide change waits', () => {
+    const said: string[] = [];
+    const tools = setup(new RendererWatchdog((e) => said.push(`${e.window} ${e.kind}`)));
+    tools.open('messages');
+    fakes.windows[0]?.pageSays('unresponsive');
+    vi.advanceTimersByTime(60_000);
+    expect(fakes.windows[0]?.webContents.forcefullyCrashRenderer).not.toHaveBeenCalled();
+    // The log says that it came back, as it said that it hung.
+    fakes.windows[0]?.pageSays('responsive');
+    expect(said).toEqual(['Messages window unresponsive', 'Messages window responsive']);
+    // Its process dies after all: loaded again.
+    dies(0);
+    vi.advanceTimersByTime(200);
+    expect(reloads()).toEqual([1]);
   });
 });

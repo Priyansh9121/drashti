@@ -1,4 +1,4 @@
-import { bounded } from '../network/outbound-policy';
+import { bounded } from '../network/server/outbound-policy';
 export interface UpdateFetchInit {
   headers: Record<string, string>;
   redirect: 'manual';

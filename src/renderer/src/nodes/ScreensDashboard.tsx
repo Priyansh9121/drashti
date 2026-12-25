@@ -1,26 +1,33 @@
 import { useEffect, useState } from 'react';
-import { formatBytes } from '../../../shared/format';
+import { formatBytes } from '../../../shared/words/format';
 import {
   type NodeInfo,
   type NodeOutputStatus,
   nodeWarnings,
   shortFingerprint,
   STEP_ROUND_TRIP_MS,
-} from '../../../shared/nodes';
-import type { DisplayInfo, ScreenConfig, ScreenState } from '../../../shared/screens';
-import { pictureWhile, SWITCH_NAMES, switchFor, SWITCHED_OFF_PICTURE } from '../../../shared/screen-switches';
-import { RESTARTING_WORDS } from '../../../shared/screens-summary';
-import { useNow } from '../render/useNow';
+} from '../../../shared/nodes/nodes';
+import type { DisplayInfo, ScreenConfig, ScreenState } from '../../../shared/screens/screens';
+import {
+  pictureWhile,
+  SWITCH_NAMES,
+  switchFor,
+  SWITCHED_OFF_PICTURE,
+} from '../../../shared/screens/screen-switches';
+import { RESTARTING_WORDS } from '../../../shared/screens/screens-summary';
+import { useTimeOfDay } from '../render/timer/useNow';
 import { useEngine } from '../engine/engine-store';
+import { DarkAsk, RemoveScreen } from '../screens/RemoveAsk';
+import { SCREEN_STATES } from '../screens/screen-states';
 import { connectScreens, screensAction, useScreens } from '../screens/screens-store';
-import { Badge, type BadgeTone } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { TextInput } from '../ui/Field';
-import { Monitor, RotateCw, ScanEye, Settings, Trash2 } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Checkbox } from '../ui/Toggle';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { TextInput } from '../ui/panels/Field';
+import { Monitor, RotateCw, ScanEye, Settings, Trash2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { closeDashboard, connectNodes, forgetThumbs, nodesAction, useNodes } from './nodes-store';
 import { boxThisComputerOnly, thisComputerOnly } from './this-computer-only';
 
@@ -32,17 +39,6 @@ import { boxThisComputerOnly, thisComputerOnly } from './this-computer-only';
  * and the version. Identify works in both modes; Simple Mode changes
  * nothing (the main process refuses it too).
  */
-
-const STATE: Record<ScreenState, { text: string; tone: BadgeTone }> = {
-  showing: { text: 'Showing', tone: 'success' },
-  'missing-display': { text: 'Display not connected', tone: 'warning' },
-  unassigned: { text: 'No display', tone: 'neutral' },
-  disabled: { text: 'Off', tone: 'neutral' },
-  // Audience or Stage is off (Session 50): off on purpose, not failed.
-  'switched-off': { text: 'Switched off', tone: 'neutral' },
-  'node-offline': { text: 'Node offline', tone: 'warning' },
-  stopped: { text: 'Stopped', tone: 'danger' },
-};
 
 const timeOf = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -62,7 +58,7 @@ function Rename({ name, label, onSave }: { name: string; label: string; onSave: 
     <TextInput
       aria-label={label}
       title={text}
-      className="min-w-32 flex-1 border-transparent bg-transparent font-medium text-ellipsis hover:border-field focus:border-accent"
+      className="-ml-[9px] min-w-32 flex-1 border-transparent bg-transparent font-medium text-ellipsis hover:border-field focus:border-accent"
       value={text}
       onChange={(e) => {
         setText(e.target.value);
@@ -106,13 +102,12 @@ export function DisplayCard({
   offWords = null,
   restarts,
 }: DisplayCardProps) {
-  const [removing, setRemoving] = useState(false);
   // Showing, but restarted again and again by the heartbeat (a23-heartbeat): said so in red, as Screens and the status
   // line say it, never Showing.
   const known = state
     ? state === 'showing' && restarts !== undefined
       ? { text: RESTARTING_WORDS, tone: 'danger' as const }
-      : STATE[state]
+      : SCREEN_STATES[state]
     : null;
   // Switched off (Session 50): which switch, "Audience off", in the neutral tone of something off on purpose.
   const shown = known && state === 'switched-off' && offWords ? { ...known, text: offWords } : known;
@@ -142,7 +137,7 @@ export function DisplayCard({
           />
         ) : (
           <div
-            className="flex h-full items-center justify-center text-xs text-faint"
+            className="flex h-full items-center justify-center text-sm text-white/80"
             data-testid="dashboard-no-picture"
           >
             {noPicture}
@@ -221,37 +216,9 @@ export function DisplayCard({
               Try again
             </Button>
           )}
-          {!simple && screen && (
-            <Button
-              size="sm"
-              variant="danger"
-              icon={Trash2}
-              onClick={() => {
-                setRemoving(true);
-              }}
-              aria-label={`Remove ${name}`}
-            >
-              Remove
-            </Button>
-          )}
+          {!simple && screen && <RemoveScreen id={screen.id} name={name} testId="dashboard-remove-screen" />}
         </div>
       </div>
-      {removing && screen && (
-        <ConfirmDialog
-          title={`Remove ${screen.name}?`}
-          confirmLabel="Remove"
-          onCancel={() => {
-            setRemoving(false);
-          }}
-          onConfirm={() => {
-            setRemoving(false);
-            void screensAction(() => window.drashti.screens.removeScreen(screen.id));
-          }}
-          testId="dashboard-remove-screen"
-        >
-          <p>Its output closes and the display is no longer used. Screens can give it a group again.</p>
-        </ConfirmDialog>
-      )}
     </li>
   );
 }
@@ -410,9 +377,11 @@ function NodeSection({ node, simple }: { node: NodeInfo; simple: boolean }) {
         simple={simple}
       />
       {removing && (
-        <ConfirmDialog
-          title={`Remove ${node.name}?`}
+        <DarkAsk
+          title={`Remove “${node.name}”?`}
           confirmLabel="Remove"
+          goes={(screen) => screen.nodeId === node.id}
+          back="To use it again, pair it again with a new code."
           onCancel={() => {
             setRemoving(false);
           }}
@@ -421,12 +390,7 @@ function NodeSection({ node, simple }: { node: NodeInfo; simple: boolean }) {
             void nodesAction(() => window.drashti.nodes.remove(node.id));
           }}
           testId="dashboard-remove-node"
-        >
-          <p>
-            It is cut off at once: its screens go black and its screens here are removed. To use it again,
-            pair it again with a new code.
-          </p>
-        </ConfirmDialog>
+        />
       )}
     </section>
   );
@@ -436,7 +400,7 @@ export function ScreensDashboard({ simple, onSetUp }: { simple: boolean; onSetUp
   const status = useNodes((s) => s.status);
   const error = useNodes((s) => s.error);
   const snapshot = useScreens((s) => s.snapshot);
-  const now = useNow(2000);
+  const now = useTimeOfDay(2000);
   // A video input (Session 50): on this computer's screens only.
   const background = useEngine((s) => s.state?.layers.background ?? null);
   const onlyHere = thisComputerOnly(background);

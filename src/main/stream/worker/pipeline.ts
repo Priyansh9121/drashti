@@ -1,8 +1,12 @@
+import { onRecordClosed30 } from './record-closed';
 import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { createWriteStream, fdatasync, openSync, statfsSync, type WriteStream } from 'node:fs';
+import { createWriteStream, fdatasync, openSync, type WriteStream } from 'node:fs';
 import { setPriority } from 'node:os';
 import { dirname } from 'node:path';
-import { placeName, RECORD_PART_BYTES, type StreamPreset } from '../../../shared/stream';
+import { placeName, RECORD_PART_BYTES, type StreamPreset } from '../../../shared/stream/stream';
+import { diskFreeBytes } from '../../logs/disk-free';
+import { ClockSteps } from '../../engine/timers/clock-step';
+import { driveFull, isFull } from '../../plain-errors';
 import { redact } from '../redact';
 import { SilenceFill } from './silence-fill';
 import { SoundTimeline } from './sound-timeline';
@@ -20,7 +24,7 @@ import {
 import { ffmpegEnv } from './ffmpeg-env';
 import { SoundMeter } from './sound-meter';
 import { StallWatch } from './stall-watch';
-import { EncoderWatch } from './encoder-watch';
+import { EncoderWatch, monotonic } from './encoder-watch';
 
 /*
  * The stream's pipeline, in the worker process:
@@ -64,6 +68,7 @@ export interface PipelineHooks {
    * DRAIN_MS, or the drain was cut by a quit, Go live or the encoder starting again), told with End's own number.
    */
   drained?(id: number): void;
+  recordClosed?(file: string, elapsedMs: number): void;
 }
 
 /**
@@ -73,6 +78,7 @@ export interface PipelineHooks {
  * over, 20 Nov 2026).
  */
 const SYNC_EVERY_MS = 8000;
+const RECORDING_FULL = driveFull('then record again', 'The recording stopped: its drive');
 
 /** A recording's later part beside its first: "<name> part 2.mkv", "<name> part 3.mkv"... */
 export const partFile = (first: string, n: number) => `${first.replace(/\.mkv$/u, '')} part ${String(n)}.mkv`;
@@ -334,6 +340,7 @@ export class StreamPipeline {
   /** The encoders left for kept stopping (switchEncoder): never chosen again by this worker. */
   private readonly leftEncoders: string[] = [];
   private encodeProcess: ChildProcessWithoutNullStreams | null = null;
+  private readonly clock = new ClockSteps();
   /** FFmpegs let go that have not gone yet (letGo): whether each was asked to end, how to ask it, and its timers. */
   private readonly letGone = new Map<
     ChildProcess,
@@ -350,6 +357,7 @@ export class StreamPipeline {
   private lastFrame: Buffer | null = null;
   private samples = 0;
   private frames = 0;
+  /** By a clock nobody can set (monotonic): set on by a few seconds, that much silence was written at once (alpha.31). */
   private lastAudioAt = 0;
   private silenceTimer: NodeJS.Timeout | null = null;
   private statusTimer: NodeJS.Timeout | null = null;
@@ -551,7 +559,7 @@ export class StreamPipeline {
       return;
     }
     this.programSinceStart = true;
-    this.lastAudioAt = Date.now();
+    this.lastAudioAt = monotonic();
     // Sound the capture's queue dropped (its frames' own times say so) keeps its place as silence (P1).
     const lost = this.timeline.before(message.timestamp, message.frames);
     if (lost > 0) this.writeSilence(lost);
@@ -710,7 +718,7 @@ export class StreamPipeline {
     });
     child.stdin.write(this.writer.header());
     // Sound keeps the clock; without any for a moment, silence takes its place.
-    this.lastAudioAt = Date.now();
+    this.lastAudioAt = monotonic();
     this.silenceTimer ??= setInterval(() => {
       this.fillSilence();
     }, 50);
@@ -882,11 +890,12 @@ export class StreamPipeline {
   /** No sound for a moment (the page stalled, or has none): silence keeps time. */
   private fillSilence(): void {
     if (!this.encodeProcess) return;
-    const now = Date.now();
+    const now = monotonic();
     const quiet = this.silence.due(now, this.lastAudioAt);
     if (quiet === 0) return;
-    const frames = Math.round((quiet * SAMPLE_RATE) / 1000);
     this.lastAudioAt = now;
+    if (quiet === null) return;
+    const frames = Math.round((quiet * SAMPLE_RATE) / 1000);
     // It stands for the capture's time that follows: the sound that waited meanwhile is not filled twice.
     this.timeline.filled(frames);
     this.writeSilence(frames);
@@ -1030,6 +1039,7 @@ export class StreamPipeline {
     this.recordConsumer = newConsumer();
     // A later part carries the recording on: its start, and how fast it grows, stay as they were.
     const goingOn = this.recording.state === 'recording';
+    this.followClock();
     this.recording = {
       state: 'recording',
       file,
@@ -1082,10 +1092,7 @@ export class StreamPipeline {
   }
 
   private recordingWriteFailure(error: unknown): string {
-    const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
-    return code === 'ENOSPC'
-      ? 'The recording stopped: the disk is full.'
-      : 'The recording stopped: the file could not be written.';
+    return isFull(error) ? RECORDING_FULL : 'The recording stopped: the file could not be written.';
   }
 
   /** The next part could not be made: the recording ends here, saying why (the stream goes on). */
@@ -1105,10 +1112,14 @@ export class StreamPipeline {
    * A recording file is finished: what is queued for it is written, then it closes. It is kept until it has closed, so
    * that the worker, stopping, never exits with a part's last writes still queued (reviewer27's SHOULD-1 on encwatch2).
    */
-  private endRecordFile(out: WriteStream | null): void {
+  private endRecordFile(out: WriteStream | null, failed = false): void {
     if (!out) return;
     if (!out.closed && !this.endingFiles.has(out)) {
       this.endingFiles.add(out);
+      if (!failed && this.recording.since !== null)
+        onRecordClosed30(out, Math.max(0, Date.now() - this.recording.since), (file, elapsedMs) =>
+          this.hooks.recordClosed?.(file, elapsedMs),
+        );
       out.once('close', () => {
         this.endingFiles.delete(out);
       });
@@ -1120,7 +1131,7 @@ export class StreamPipeline {
     const out = this.recordFile;
     if (!out) return;
     if (backlog(out) > RECORD_BACKLOG) {
-      this.stopRecording('The recording stopped: the disk could not keep up.');
+      this.stopRecording('The recording stopped: the drive could not keep up.');
       return;
     }
     for (const part of parts) {
@@ -1132,12 +1143,18 @@ export class StreamPipeline {
 
   /**
    * About every 10 s the disk is asked to keep what has been written (fdatasync), so a power cut loses
-   * seconds, not minutes: one at a time, never waited for (Session 31, MED-2).
+   * seconds, not minutes: one at a time, never waited for (Session 31, MED-2). A clock set back counts as time gone by.
    */
   private keepOnDisk(now: number): void {
     const out = this.recordFile;
     const fd = this.recordFd;
-    if (!out || fd === null || this.syncing || out.writableEnded || now - this.lastSync < SYNC_EVERY_MS)
+    if (
+      !out ||
+      fd === null ||
+      this.syncing ||
+      out.writableEnded ||
+      Math.abs(now - this.lastSync) < SYNC_EVERY_MS
+    )
       return;
     this.syncing = true;
     this.lastSync = now;
@@ -1147,9 +1164,9 @@ export class StreamPipeline {
       this.syncFailed = true;
       this.log('warn', `The recording could not be kept on the disk as it goes: ${error.message}`);
       this.stopRecording(
-        error.code === 'ENOSPC'
-          ? 'The recording stopped: the disk is full.'
-          : 'The recording stopped: the disk could not keep what was written. Check that it is still connected.',
+        isFull(error)
+          ? RECORDING_FULL
+          : 'The recording stopped: the drive could not keep what was written. Check that it is still connected.',
       );
     });
   }
@@ -1161,7 +1178,7 @@ export class StreamPipeline {
       if (message) this.recording.message = message;
       return;
     }
-    this.endRecordFile(this.recordFile);
+    this.endRecordFile(this.recordFile, message !== undefined);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;
@@ -1174,8 +1191,7 @@ export class StreamPipeline {
   private freeBytes(file: string): number | null {
     if (this.hooks.freeBytes) return this.hooks.freeBytes(dirname(file));
     try {
-      const s = statfsSync(dirname(file));
-      return s.bavail * s.bsize;
+      return diskFreeBytes(dirname(file));
     } catch {
       return null;
     }
@@ -1183,7 +1199,7 @@ export class StreamPipeline {
 
   private lowSpace(free: number): string {
     const gb = (Math.floor((Math.max(0, free) * 10) / 1024 ** 3) / 10).toFixed(1);
-    return `The recording stopped: only ${gb} GB is free on that disk, and Drashti keeps 2 GB free. The stream goes on.`;
+    return `The recording stopped: only ${gb} GB is free on that drive, and Drashti keeps 2 GB free. The stream goes on.`;
   }
 
   // ---- going live -----------------------------------------------------------------------
@@ -1273,6 +1289,7 @@ export class StreamPipeline {
           w.tryProgress(c, child, p);
         });
         if ((p.totalSize ?? 0) > 0 && c.live.state !== 'live') {
+          this.followClock();
           c.onAirAt = Date.now();
           c.live = {
             ...c.live,
@@ -1592,7 +1609,20 @@ export class StreamPipeline {
 
   // ---- every second ------------------------------------------------------------------------
 
+  /** The computer's clock set to another time (alpha.31): the time on air and of the recording go on as they were. */
+  private followClock(): void {
+    const by = this.clock.take();
+    if (by === 0) return;
+    const moved = (at: number | null) => (at === null ? null : at + by);
+    this.recording = { ...this.recording, since: moved(this.recording.since) };
+    for (const c of this.connections) {
+      c.live = { ...c.live, since: moved(c.live.since) };
+      c.onAirAt = moved(c.onAirAt);
+    }
+  }
+
   private tick(): void {
+    this.followClock();
     this.watching((w) => {
       w.tick(
         this.connections.map((c, i) => ({
@@ -1616,9 +1646,11 @@ export class StreamPipeline {
       !this.stopping &&
       (this.connections.length > 0 || this.recording.state !== 'off');
     if (this.encoderWatch?.tick(wanted)) this.restartEncoder();
-    // A place not on air PLACE_BOUND_MS after its try started connects again (S02).
+    // A place not on air PLACE_BOUND_MS after its try started connects again (S02), and at once when the computer's
+    // clock was set back since: it would wait as long as that.
     for (const c of [...this.connections])
-      if (c.pusher && c.live.state !== 'live' && Date.now() - c.boundFrom >= PLACE_BOUND_MS) this.bound(c);
+      if (c.pusher && c.live.state !== 'live' && Math.abs(Date.now() - c.boundFrom) >= PLACE_BOUND_MS)
+        this.bound(c);
     // Each connection's health, from FFmpeg's progress and what is waiting to go out.
     for (const c of this.connections) {
       if (c.live.state !== 'live' || !c.pusher) continue;
@@ -1643,7 +1675,7 @@ export class StreamPipeline {
       const now = Date.now();
       this.keepOnDisk(now);
       this.bytesSeen.push({ at: now, bytes: this.recordedBytes });
-      while ((this.bytesSeen[0]?.at ?? now) < now - 10_000) this.bytesSeen.shift();
+      while (Math.abs(now - (this.bytesSeen[0]?.at ?? now)) > 10_000) this.bytesSeen.shift();
       const first = this.bytesSeen[0];
       const rate =
         first && now > first.at ? ((this.recordedBytes - first.bytes) * 1000) / (now - first.at) : null;

@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { TextElement } from '../../../shared/model';
-import { slideElementSchema } from '../../../shared/model-schema';
+import type { TextElement } from '../../../shared/slides/model';
+import { slideElementSchema } from '../../../shared/slides/model-schema';
 import type { TestDocxBlock } from '../testing/make-docx';
 import { makeOldWordDoc, makeProtectedDocx, makeTestDocx } from '../testing/make-docx';
 import { makeZip } from '../testing/zip-writer';
@@ -22,7 +22,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-docx-'));
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const write = (name: string, bytes: Buffer) => {

@@ -1,30 +1,28 @@
 import { useMemo } from 'react';
-import { nativeDeckMotion, stepCount } from '../../../../shared/deck';
-import { stepOf } from '../../../../shared/deck-show';
+import { nativeDeckMotion, stepCount } from '../../../../shared/decks/deck';
+import { stepOf } from '../../../../shared/decks/deck-show';
 import type { EngineState } from '../../../../shared/engine/state';
-import { backgroundCueOf } from '../../../../shared/library';
-import { groupLookIn } from '../../../../shared/looks';
-import { hasEdit, shownSize } from '../../../../shared/picture-look';
-import { onSlideOf } from '../../../../shared/picture-on-slide';
-import type { OrderedSlide } from '../../../../shared/order';
+import { backgroundCueOf } from '../../../../shared/library/library';
+import { groupLookIn } from '../../../../shared/controls/looks';
+import { hasEdit, shownSize } from '../../../../shared/slides/picture-look';
+import { onSlideOf } from '../../../../shared/slides/picture-on-slide';
+import type { OrderedSlide } from '../../../../shared/playlists/order';
 import { useEngine } from '../../engine/engine-store';
-import { OBJECT_FIT } from '../../render/media-style';
-import { Looked, ScreenPictures } from '../../render/picture-looks';
-import { PreviewPicture } from '../../render/previews';
+import { OBJECT_FIT } from '../../render/wallpaper/media-style';
+import { Looked, ScreenPictures } from '../../render/slide/picture-looks';
+import { PreviewPicture } from '../../render/slide/previews';
 import { Scene } from '../../render/Scene';
-import { SlideView } from '../../render/SlideView';
+import { SlideView } from '../../render/slide/SlideView';
 import { useRemote } from '../remote/remote-store';
 import { DeckStepDrawn } from './DeckStepPage';
-import { DeviceSound, DeviceVideoControls, DeviceVideoPicture, SOUND_PAGE } from './DeviceVideo';
 import { frameInCanvas, frameInSlide, frameOfBackground, keptFraming, phoneZoomTarget } from './live-zoom';
 import { setPageSize, useViewer, type ViewerPage } from './viewer-store';
 
 /*
  * The pages a phone or tablet looks at (Session 54, D1): what the screens show now, a presentation's slides in
- * their order (a PDF's or a deck's pages among them), a picture and a video; and (D3) a sound of a playlist
- * shared with phones. Each says how it is drawn, and (D2) when it is what the screens show and where the picture
- * the live zoom zooms is in it. Pictures are drawn as the phones draw them (render/previews.tsx): at the size they
- * are drawn, sharper as they are zoomed.
+ * their order (a PDF's or a deck's pages among them), and a picture. Each says how it is drawn, and (D2) when it is
+ * what the screens show and where the picture the live zoom zooms is in it. Pictures are drawn as the phones draw them
+ * (render/slide/previews.tsx): at the size they are drawn, sharper as they are zoomed.
  */
 
 /** The hall's picture as the remote draws it (the screens' canvas). */
@@ -282,31 +280,5 @@ export function picturePage(mediaId: string, name: string): ViewerPage {
       const own = useViewer.getState().sizes[key] ?? { width: 1920, height: 1080 };
       return { frame: frameOfBackground(bg.fit, own, CANVAS), kept: keptFraming(state, mediaId) };
     },
-  };
-}
-
-/** A video from the library or a playlist, played on this device at its original quality with its time bar. */
-export function videoPage(mediaId: string, name: string): ViewerPage {
-  const key = `video:${mediaId}`;
-  return {
-    key,
-    title: name,
-    size: { width: 1920, height: 1080 },
-    draw: () => <DeviceVideoPicture mediaId={mediaId} pageKey={key} />,
-    live: (state) => backgroundIs(state, mediaId),
-    below: () => <DeviceVideoControls mediaId={mediaId} />,
-  };
-}
-
-/** A sound of a playlist shared with phones (D3), played on this device at its own quality with its time bar. */
-export function soundPage(mediaId: string, name: string): ViewerPage {
-  return {
-    key: `sound:${mediaId}`,
-    title: name,
-    size: SOUND_PAGE,
-    draw: () => <DeviceSound mediaId={mediaId} name={name} />,
-    // LIVE while Drashti plays it in the hall.
-    live: (state) => state?.layers.audio?.mediaId === mediaId,
-    below: () => <DeviceVideoControls mediaId={mediaId} what="sound" />,
   };
 }

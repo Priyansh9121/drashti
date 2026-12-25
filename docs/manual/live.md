@@ -1,10 +1,10 @@
 # LIVE, Back and Next
 
-The right column starts with **LIVE**: what the hall sees this moment. Under it are **Back** and **Next**, and along the bottom of the window the show controls that cover and clear the screens.
+The right column starts with **LIVE**: what the hall sees this moment. Under it are **Up next**, then **Back**, **Next** and **Oops**, and along the bottom of the window the show controls that cover and clear the screens.
 
 ## LIVE
 
-**What it is.** A small copy of the hall's picture, headed **LIVE**, framed in red while something is up. The word **LIVE** in red is in the top bar whenever anything is on the hall's screens, the stream or the hall's sound, beside what is live (with no slide up, it names what is: **Live: Picture · …**, **Live: Video input · …**, **Live: Lower third · …**, **Live: Message · …**, **Live: Audio**, **Live: Captions**); with everything cleared it says **Off** and what was cleared (**Cleared: … · slide 3 of 5**); in the playlist, the row on the screens has a red edge and a small red dot. Under it, a time bar for whatever plays, and a line for a picture in picture or a video input.
+**What it is.** A small copy of the hall's picture, headed **LIVE**, framed in red while something is up. The word **LIVE** in red is in the top bar whenever anything is on the hall's screens, the stream or the hall's sound, beside what is live (with no slide up, it names what is: **Live: Picture · …**, **Live: Video input · …**, **Live: Lower third · …**, **Live: Message · …**, **Live: Audio**); with everything cleared it says **Off** and what was cleared (**Cleared: … · slide 3 of 5**); in the playlist, the row on the screens has a red edge and a small red dot. Under it, a time bar for whatever plays, and a line for a picture in picture or a video input.
 
 **When you would use it.** All the time: glance at it after every change.
 
@@ -14,26 +14,32 @@ The right column starts with **LIVE**: what the hall sees this moment. Under it 
 2. Read the line above it: what is live, and which slide ("slide 2 of 5").
 3. A notice under it, below **Back**, **Next** and the time bars (such as **File missing**), says what to tell whoever looks after Drashti afterwards.
 
-A cued video’s card is one row at every width of LIVE: its name shortens first, ending in “…” (rest the mouse on it to read it whole), while **Preparing first frame…** or **Cue ready**, **Go** and **Cancel** stay whole and in place. At LIVE’s smallest width its first frame joins the row once the cue is ready. Only an error takes a row of its own, with **Go** and **Cancel** kept in place. Below 700 px tall, LIVE keeps its whole 16:9 picture and Audio and Video share one row. Up to 740 px tall, an open tool scrolls in its own room below LIVE; opening Chat brings its newest messages into view.
+**A video ready to start at one press.** In Pro Mode, right-click a video's row and choose **Cue**. A status card says **Preparing first frame…**, then **Cue ready**. The hall sees nothing of it yet. Press **Go** (or **Cmd+Enter**, **Ctrl+Enter** on Windows) to start it on every screen at the same moment, or **Cancel** to put it away. **Space** stays **Next**.
 
-When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+Enter on Windows to Go. Practice and Simple Mode leave this key alone; Space remains Next on show controls.
+With no tool open, **On screen** under the buttons lists **Slide**, **Background**, **Picture in Picture**, **Lower thirds**, **Messages** and **Audio**, each **Showing**, with a red dot, or **Off**. While a timer for the audience is up, **Timer** is listed too. It only tells: the buttons along the bottom clear them.
 
-![The operator window: LIVE at the top of the right column](../screenshots/operator-1280x720.png)
+![LIVE at the top of the right column](../screenshots/live-column.png)
 
 ## Next and Back
 
-**What it is.** **Next** puts up what comes next in the open playlist; **Back** goes to the slide before. The small picture under **Back** and **Next** shows what Next will put up. **Oops**, beside the **LIVE** heading, puts back what was up before the last change. With **Help** on, or while **Alt** is held (**Option ⌥** on a Mac), each shows its key where its icon was: **←** on **Back**, **Space** on **Next** and **F9** on **Oops**. Nothing in the row moves as the keys come and go.
+**What it is.** **Next** puts up what comes next in the open playlist; **Back** goes to the slide before. **Up next**, between LIVE and the buttons, shows a small picture of what Next will put up, its name, and which slide it is (**Up next · slide 3**). **Oops**, after **Next**, puts back what was up before the last change. With **Help** on, or while **Alt** is held (**Option ⌥** on a Mac), each shows its key where its icon was: **←** on **Back**, **Space** on **Next** and **F9** on **Oops**. Nothing in the row moves as the keys come and go.
 
 **When you would use it.** For every slide of the sabha.
 
 **How:**
 
 1. Press **Next**, or **Space**, **→**, **↓** or **Page Down**.
-2. Press **Back**, or **←**, **↑** or **Page Up**.
+2. Press **Back**, or **←**, **↑** or **Page Up**. In Simple Mode, **Back** undoes the last **Next**: what was up before it is up again.
 3. **Shift+→** jumps to the start of the next item; **Shift+←** to the item before.
 4. A presentation's name clicked with nothing up: **Next** starts it from its first slide.
 
-![A deck's slide up at its first click, with its slides as rows in the middle](../screenshots/deck-live-click.png)
+**A clicker**, the small remote a presenter holds, works also while you type in a box of one line, have chosen something in a list, have a menu open or drag a row. In a box of several lines, or while a list of the computer’s own is open, its keys move through that instead: click an empty part of the window first.
+
+The show goes on while a window such as **Report a Problem** is open over it: press **Next**, **Back**, **Black-out** and the clears with the mouse, wherever they stay bright. The keyboard's keys wait until you close that window.
+
+When the slide or row that is live is taken out, by you or by another helper, it stays on the screens. **Next** and **Back** go on from where it was. For a slide, the line above **LIVE** says **a slide taken out since**. If the whole playlist has gone, **Next** says so: click what goes up next. A click on a slide that has just been taken out puts nothing up, and Drashti says so.
+
+![A deck's slide up at its second click, with its slides as rows in the middle](../screenshots/deck-live-click.png)
 
 ## Jump to a row by its number
 
@@ -62,15 +68,15 @@ When a manual cue says Cue ready in Pro Mode, press Cmd+Enter on a Mac or Ctrl+E
 3. Press **Wallpaper**, or **F12**, for the wallpaper instead.
 4. Putting anything up takes either one off, so it is seen. **Oops** after a click by mistake puts it back on, with what was under it, and **Put it back** after **Clear all** leaves on one that is still on.
 
-![The show controls along the bottom, each with its key](../screenshots/quick-bar.png)
+![The show controls along the bottom, each with its key](../screenshots/show-controls.png)
 
 ## Clear all and the clear buttons
 
 **What it is.** **Clear all** (**F1**) takes everything off the hall's screens. The clear buttons take one layer off each: **Slide** (**F2**), **Background** (**F3**), **Audio** (**F5**) and **Messages** (**F6**). A clear button with nothing of its own up shows its icon and its word, in the same place, and is dimmed: rest the mouse on it to see its key. So the lit clears along the bottom are what is on the screens.
 
-A lit clear shows its word and its key, with no icon, at any width. From 1280 px wide, **Clear all**, the **Wallpaper** and **Black-out** show their icons too.
+A lit clear shows its word and its key. In a wide window, **Clear all**, the **Wallpaper** and **Black-out** show their icons too.
 
-**Lower Thirds** beside the clears opens its studio. **Picture in Picture ↗** is only in the top bar and opens its own window; its **Go off** takes only the box off. See **Tools › Picture in Picture**. There is no Picture in Picture button along the bottom.
+**Lower Thirds** beside the clears opens its studio. **Picture in Picture ↗** is in the top bar and opens its own window; its **Go off** takes only the box off. See **Tools › Picture in Picture**. There is no Picture in Picture button along the bottom.
 
 **When you would use it.** At the end of an item, or the end of the sabha.
 
@@ -86,19 +92,24 @@ A lit clear shows its word and its key, with no icon, at any width. From 1280 px
 
 **What it is.** **Oops** (**F9**) puts back what was on the screens before the last change: the slide, the background, the sound, every layer and **Black-out** or the **Wallpaper**, one step a press, up to the last 20.
 
+What plays counts too, and the slide stays where it is. Music started by mistake goes off, or the music before it comes back. After the music's **Next track** or **Previous track**, the track you left comes back. After **Pause**, the video or the sound plays on; after **Play**, it waits again. A move along the time bar, **A-B** and the loop button are not steps.
+
 **When you would use it.** Right after a wrong click.
 
 **How:**
 
-1. Press **Oops** beside **LIVE**, or **F9**.
+1. Press **Oops** beside **Next**, or **F9**.
 2. Press it again to go back one more step.
 3. It is dimmed when there is nothing to put back.
+4. After many presses of **Pause** and **Play**, click the right row instead: **Oops** takes them back one by one first.
 
-![Earlier LIVE controls; Oops now sits beside the LIVE heading](../screenshots/time-bar.png)
+A video comes back where it would be by now. If it would be over by now, it goes on from where it was taken off. **Back** and **Put it back** do the same.
+
+![Back, Next and Oops in one row](../screenshots/back-next-oops.png)
 
 ## The time bar
 
-**What it is.** While a video or a sound plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In a video's last 10 seconds its times turn amber. The time bars share one row: with two or more playing, scroll it or press Tab to reach each one. The row stays while a cued video is waiting, so starting, ending or adding a player, or showing **A-B**, never moves **Go** or **Cancel**. The zoom buttons stay on the Up next line, so the time bars never move them.
+**What it is.** While a video plays, a bar under **Back** and **Next** shows the time played and the time left, with **Play** or **Pause**. In Pro Mode a sound's bar is at the foot of the column, over the **Audio** and **Video** sliders. In a video's last 10 seconds its times turn amber. The time bars share one row: with two or more playing, scroll it or press Tab to reach each one. The row stays while a cued video is waiting, so starting, ending or adding a player, or showing **A-B**, never moves **Go** or **Cancel**. The zoom buttons are beside the word **LIVE**, over the picture, so the time bars never move them.
 
 **When you would use it.** To pause a video, or to move to a part of it.
 
@@ -109,7 +120,7 @@ A lit clear shows its word and its key, with no icon, at any width. From 1280 px
 3. **Back 15 s** and **Forward 15 s** jump the background video or a sound.
 4. With the keyboard on the bar, the arrow keys move 5 seconds, Home and End to its start and end.
 
-![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's](../screenshots/time-bar.png)
 
 ## Markers
 
@@ -139,7 +150,7 @@ A lit clear shows its word and its key, with no icon, at any width. From 1280 px
 
 This is offered in Simple Mode too. For an audio playlist that carries on from its track, see **Audio and the levels › Audio playlists**. **Library › Media information** says how often a file has played and when it last did.
 
-![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's](../screenshots/time-bar.png)
 
 ## A-B repeat
 
@@ -153,7 +164,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 2. Play it on to where the part ends, then **⋯**, **…to here (B)**.
 3. **⋯**, **Stop repeating A-B** plays on from where it is.
 
-![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's](../screenshots/time-bar.png)
 
 ## One frame back and on, and Snapshot
 
@@ -167,7 +178,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 2. Press **⋯** at the end of its bar, then **One frame back** or **One frame on**, or press **Alt** (Option on a Mac) with **←** or **→** on the bar.
 3. **⋯**, **Snapshot** puts that frame in **Media**; **Undo** takes it away.
 
-![The time bar under Back and Next: the background video's, with the music's a scroll below it](../screenshots/time-bar.png)
+![The time bar under Back and Next: the background video's](../screenshots/time-bar.png)
 
 ## Zooming a picture
 
@@ -178,7 +189,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 **How:**
 
 1. Put a picture up.
-2. Scroll or pinch over **LIVE** to zoom; drag to move it. Or use **+** and **−** on the **Up next** line under **Back** and **Next**. The level between them shows where the column has room.
+2. Scroll or pinch over **LIVE** to zoom; drag to move it. Or use **+** and **−** at the right of the word **LIVE**, over the picture. The level between them shows where the column has room.
 3. Double-click it (or press **Reset**) to go back.
 4. **Keep this zoom** (the bookmark after **Reset**, Pro Mode only) saves it with the picture for next time.
 
@@ -220,7 +231,7 @@ If the same video brings a screen, **LIVE** or the sound player down twice withi
 
 A video this computer cannot show is converted once the show is quiet: see **Bringing things in and sharing › Files Drashti converts**. A damaged file may need replacing. When a video ends or comes off, its picture stays until the chosen Wallpaper is ready, rather than showing black between them.
 
-![LIVE and its time bars in the operator window](../screenshots/operator-1280x720.png)
+![LIVE while a background video plays, with its time bar](../screenshots/time-bar.png)
 
 ## The quick bar
 

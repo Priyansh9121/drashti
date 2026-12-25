@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pauseClock } from '../render/timer/clock';
 import { fitGrid, frameSpacing, watchFrameGrid } from './frame-grid';
 
 describe("the stream page's frame grid", () => {
@@ -57,5 +58,35 @@ describe("the stream page's frame grid", () => {
     expect(Math.min(phase, 1000 / 30 - phase)).toBeCloseTo(0, 3);
     stop();
     expect(cancelled).toBe(1);
+  });
+
+  it('tells none while the page warms up, its clock standing ahead, and tells the true one within half a second after', () => {
+    const callbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => callbacks.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    let clock = 5000;
+    vi.stubGlobal('performance', { now: () => clock });
+    vi.spyOn(Date, 'now').mockImplementation(() => 1_000_000 + clock);
+    const told: { at: number; periodMs: number }[] = [];
+    const stop = watchFrameGrid((grid) => told.push(grid));
+    const every = 1000 / 30;
+    const draw = (from: number, count: number, held: (i: number) => number | null) => {
+      for (let i = from; i < from + count; i++) {
+        const began = 5000 + i * every;
+        clock = began + 4;
+        pauseClock(held(i));
+        callbacks.shift()?.(began);
+      }
+    };
+    // Its groups (render/warm-up/warm-groups.ts): part-way, a moment on, and at rest, 10 s on.
+    draw(0, 60, (i) => 1_005_000 + ([0, 50, 10_000][i % 3] ?? 0));
+    expect(told).toEqual([]);
+    draw(60, 15, () => null);
+    expect(told.length).toBeGreaterThan(0);
+    for (const grid of told) {
+      expect(grid.periodMs).toBeCloseTo(every, 1);
+      expect(grid.at).toBeLessThan(1_000_000 + clock);
+    }
+    stop();
   });
 });

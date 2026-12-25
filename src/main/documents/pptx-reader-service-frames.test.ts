@@ -13,8 +13,8 @@ import { pptxReader } from './pptx-reader-service';
 vi.mock('./pptx-reader-protocol', async (original) => {
   const shared = await original<typeof protocol>();
   const { z } = await import('zod');
-  const { slideElementSchema } = await import('../../shared/model-schema');
-  const { EDITABLE_SOURCE_LIMITS } = await import('../../shared/editable-source');
+  const { slideElementSchema } = await import('../../shared/slides/model-schema');
+  const { EDITABLE_SOURCE_LIMITS } = await import('../../shared/decks/editable-source');
   return {
     ...shared,
     pptxPageSchema: shared.pptxPageSchema.extend({
@@ -25,7 +25,8 @@ vi.mock('./pptx-reader-protocol', async (original) => {
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const page = (x: number) => ({

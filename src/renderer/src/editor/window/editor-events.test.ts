@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TextElement } from '../../../../shared/model';
-import type { EditDoc } from '../../../../shared/slide-edit';
+import type { TextElement } from '../../../../shared/slides/model';
+import type { EditDoc } from '../../../../shared/decks/slide-edit';
 import { commit, setCloseWindow, stopEditing, useEditor } from '../editor-store';
 import { findSlide, mapElements, newSlide } from '../ops';
-import { finishTextEditing } from '../TextBoxEditor';
+import { finishTextEditing } from '../words/TextBoxEditor';
 import { closeAsked, editAsked, editorHasChanges } from './editor-events';
 
-vi.mock('../TextBoxEditor', () => ({ finishTextEditing: vi.fn() }));
+vi.mock('../words/TextBoxEditor', () => ({ finishTextEditing: vi.fn() }));
 
 const box: TextElement = {
   id: 'box',
@@ -59,6 +59,7 @@ beforeEach(() => {
     opened: doc,
     slideId: 'first',
     editing: 'box',
+    typing: { undo: 1, redo: 0 },
     past: [],
     future: [],
     coalesce: null,
@@ -90,6 +91,11 @@ describe('pending words at the editor window’s boundaries', () => {
     expect(editorHasChanges(useEditor.getState())).toBe(true);
   });
 
+  it('a box open with nothing typed in it, or all of it undone, is no change', () => {
+    useEditor.setState({ typing: { undo: 0, redo: 1 } });
+    expect(editorHasChanges(useEditor.getState())).toBe(false);
+  });
+
   it('commits pending words before closing asks, keeping one Undo and the window open', () => {
     closeAsked();
     expect(words()).toMatchObject({ text: 'Placeholder typed' });
@@ -119,5 +125,20 @@ describe('pending words at the editor window’s boundaries', () => {
     closeAsked();
     expect(closed).toHaveBeenCalledOnce();
     expect(useEditor.getState().askDiscard).toBe(false);
+  });
+
+  it('asks before it closes or goes to other slides while a picture or video is still coming in', () => {
+    useEditor.setState({ editing: null, typing: { undo: 0, redo: 0 }, bringing: true });
+    expect(editorHasChanges(useEditor.getState())).toBe(true);
+    closeAsked();
+    expect(useEditor.getState().askDiscard).toBe(true);
+    expect(closed).not.toHaveBeenCalled();
+    useEditor.setState({ askDiscard: false });
+    editAsked({ presentationId: 'other', slideId: null });
+    expect(useEditor.getState().askDiscard).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    useEditor.setState({ askDiscard: false, bringing: false });
+    closeAsked();
+    expect(closed).toHaveBeenCalledOnce();
   });
 });

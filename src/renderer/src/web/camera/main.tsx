@@ -1,10 +1,11 @@
 import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { CameraCaptureOptions } from '../../../../shared/wireless-camera';
+import type { CameraCaptureOptions } from '../../../../shared/phones/wireless-camera';
 import { CameraPhoneClient, type CameraPhoneView } from '../../wireless-camera/phone-client';
-import '../../render/fonts.css';
+import '../../render/letters/fonts.css';
 import '../../styles/app.css';
 import '../layout-phone.css';
+import { Waiting } from '../../ui/numbers/Waiting';
 
 // Admission is a fragment, never a request/query. Remove it before rendering or reporting any page error.
 const parameters = new URLSearchParams(location.hash.replace(/^#/u, ''));
@@ -99,6 +100,7 @@ function CameraApp() {
         )}
       </div>
       <p role="status" aria-live="polite" className="text-base" data-testid="camera-status">
+        {!unavailable && (!connected || starting) && <Waiting kind="joining" className="mr-2" />}
         {status}
       </p>
       {problem && (

@@ -1,29 +1,29 @@
-import { playbackTranslationSlide } from '../../shared/prepared-translation-view';
-import { PAIRED_SEATS_NOTICE } from './paired-seats';
+import { playbackTranslationSlide } from '../../shared/library/prepared-translation-view';
+import { PAIRED_SEATS_NOTICE } from './phones/paired-seats';
 import type { OscAction } from '../osc/mapping';
-import { nativeDeckMotion, stepCount } from '../../shared/deck';
-import { deckSlideAt } from '../../shared/deck-show';
+import { nativeDeckMotion, stepCount } from '../../shared/decks/deck';
+import { deckSlideAt } from '../../shared/decks/deck-show';
 import {
   nextScheduledChange,
   PNG_MARGIN_MS,
   slidePictureReadyAt,
   waitForSlidePicture,
-} from './slide-picture';
+} from './pictures/slide-picture';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { cleanNameSchema } from '../../shared/rename-name';
+import { cleanNameSchema } from '../../shared/words/rename-name';
 import { type CommandResult, type EngineCommand, parseEngineCommand } from '../../shared/engine/commands';
 import type { EngineMessage, EngineSnapshotMessage } from '../../shared/engine/protocol';
 import type { EngineState } from '../../shared/engine/state';
 import type { EngineTransport } from '../../shared/engine/transport';
-import { IPC, type InvokeChannel } from '../../shared/ipc';
-import type { PresentationDoc } from '../../shared/library';
-import type { CapturedPicture } from '../../shared/pdf-copy';
-import type { Lang, RenderSlide } from '../../shared/model';
-import { fillMessage, type MessageTemplate, messageItemId } from '../../shared/messages';
-import { STOPPED_REFUSAL } from '../../shared/access';
-import { SIMPLE_MODE_REFUSAL, simpleModeRefuses } from '../../shared/mode';
-import { idSchema } from '../../shared/model-schema';
+import { IPC, type InvokeChannel } from '../../shared/bridge/ipc';
+import type { PresentationDoc } from '../../shared/library/library';
+import type { CapturedPicture } from '../../shared/pdf/pdf-copy';
+import type { Lang, RenderSlide } from '../../shared/slides/model';
+import { fillMessage, type MessageTemplate, messageItemId } from '../../shared/messages-and-timers/messages';
+import { STOPPED_REFUSAL } from '../../shared/access/access';
+import { SIMPLE_MODE_REFUSAL, simpleModeRefuses } from '../../shared/controls/mode';
+import { idSchema } from '../../shared/slides/model-schema';
 import {
   DEFAULT_NETWORK_PORT,
   DEVICE_KIND_LABEL,
@@ -41,7 +41,7 @@ import {
   SECURE_WAIT_MS,
   type SecureAddressView,
   securePortFor,
-} from '../../shared/network';
+} from '../../shared/phones/network';
 import {
   type DeviceAnswer,
   type DeviceAuth,
@@ -55,46 +55,44 @@ import {
   REMOTE_LIBRARY_PAGE,
   type RemoteLibraryPage,
   type RemotePresentation,
-} from '../../shared/network-api';
-import { musicPlaySchema } from '../../shared/music';
-import { PHONE_LIBRARY_IDS_MAX } from '../../shared/network-desktop';
-import { PLAYLIST_IDS_MAX, type PlaylistItemInfo, type PlaylistNode } from '../../shared/playlists';
-import type {
-  AddFilesView,
-  ArrivedFile,
-  ArrivedOutcome,
-  SharedPlaylist,
-  UploadPolicy,
-} from '../../shared/phone-files';
-import type { ScreenSwitches } from '../../shared/screen-switches';
-import type { SimpleFeature } from '../../shared/simple-features';
-import type { SearchResult } from '../../shared/search';
-import type { PassageResult } from '../../shared/shastra';
-import { referenceInputSchema } from '../../shared/shastra';
-import { type HallGroup, hallPicture } from '../../shared/stage-layouts';
-import type { DeviceRepo, DeviceRow } from '../db/devices';
-import { isPhoneHotspot, localInterfaceAddresses } from './addresses';
-import { RateLimiter } from './limits';
+} from '../../shared/phones/network-api';
+import { musicPlaySchema } from '../../shared/video-and-sound/music';
+import { PHONE_LIBRARY_IDS_MAX } from '../../shared/phones/network-desktop';
+import { PLAYLIST_IDS_MAX, type PlaylistItemInfo, type PlaylistNode } from '../../shared/playlists/playlists';
+import type { SharedPlaylist } from '../../shared/phones/phone-files';
+import type { ScreenSwitches } from '../../shared/screens/screen-switches';
+import type { SimpleFeature } from '../../shared/controls/simple-features';
+import type { SearchResult } from '../../shared/library/search';
+import type { PassageResult } from '../../shared/library/shastra';
+import { referenceInputSchema } from '../../shared/library/shastra';
+import { type HallGroup, hallPicture } from '../../shared/stage/stage-layouts';
+import type { DeviceRepo, DeviceRow } from '../db/show/devices';
+import { isPhoneHotspot, localInterfaceAddresses } from './server/addresses';
+import { RateLimiter } from './server/limits';
 import type { NetworkWorker } from './network-worker';
-import type { PreviewSource } from './previews';
-import type { SecureListen, SecureStartResult, ServerOptions } from './server';
-import { type PhoneTlsFiles, type PhoneTlsPrepared, shortFingerprint } from './phone-tls';
-import { authorityName, TRUST_PAGE } from './trust-page';
-import { hashToken, newPairingCode, newToken } from './tokens';
+import type { PreviewSource } from './pictures/previews';
+import type { SecureListen, SecureStartResult, ServerOptions } from './server/server';
+import { type PhoneTlsFiles, type PhoneTlsPrepared, shortFingerprint } from './phones/phone-tls';
+import { authorityName, TRUST_PAGE } from './server/trust-page';
+import { hashToken, newPairingCode, newToken } from './server/tokens';
 import type { FromNetworkWorker } from './worker/protocol';
-import { COULD_NOT } from './messages';
-import { audioAnswer, type AudioActs } from './audio-answers';
-import { mirrorAnswer, type MirrorReads } from './mirror-answers';
-import { type DesktopActs, DesktopAnswers } from './desktop-answers';
-import { phoneCommandInSimpleMode, phoneMayInSimpleMode, type SimplePhoneScope } from '../simple-mode-phones';
-import { type PhoneActs, PhoneAnswers } from './phone-answers';
-import { flowAnswer, flowPageAnswer, type FlowReads } from './flow-answers';
-import { cutText } from '../../shared/text';
-import { nfcDeep } from '../../shared/nfc';
-import { isPhoneDeck } from '../../shared/phone-decks';
-import { PHONE_REFUSAL, phoneCommandRefusal, phoneOpRefusal } from '../../shared/phone-rule';
-import { isRepeatId } from '../../shared/repeat';
-import { isPassageId } from '../../shared/shastra';
+import { COULD_NOT } from './server/messages';
+import { audioAnswer, type AudioActs } from './sound/audio-answers';
+import { mirrorAnswer, type MirrorReads } from './phones/mirror-answers';
+import { type DesktopActs, DesktopAnswers } from './phones/desktop-answers';
+import {
+  phoneCommandInSimpleMode,
+  phoneMayInSimpleMode,
+  type SimplePhoneScope,
+} from '../modes/simple-mode-phones';
+import { type PhoneActs, PhoneAnswers } from './phones/phone-answers';
+import { flowAnswer, flowPageAnswer, type FlowReads } from './phones/flow-answers';
+import { cutText } from '../../shared/words/text';
+import { nfcDeep } from '../../shared/words/nfc';
+import { isPhoneDeck } from '../../shared/phones/phone-decks';
+import { PHONE_REFUSAL, phoneCommandRefusal, phoneOpRefusal } from '../../shared/phones/phone-rule';
+import { isRepeatId } from '../../shared/playlists/repeat';
+import { isPassageId } from '../../shared/library/shastra';
 import {
   CHAT_INVITE_TTL_MS,
   CHAT_JOIN_RATE,
@@ -105,7 +103,7 @@ import {
   type ChatInvite,
   type ChatOperatorView,
   type ChatResult,
-} from '../../shared/chat';
+} from '../../shared/phones/chat';
 import type { ChatService } from '../chat/chat-service';
 import type { ChatDevice } from '../chat/chat-store';
 
@@ -161,6 +159,8 @@ export interface NetworkDeps {
   /** How bookkeeping reaches the library: when it is free, never waiting (Session 15). Left out: at once. */
   write?: (key: string, run: () => void) => void;
   settings: { get(name: string): unknown; set(name: string, value: unknown): void };
+  /** The port this computer's nodes use (node-service.ts): never the phones'. Null, or left out: none do. */
+  nodePort?(): number | null;
   spawn(): NetworkWorker;
   /** How the server is set up for this port (where the pages are, FFmpeg, the address to listen on). */
   serverOptions(port: number): ServerOptions;
@@ -228,22 +228,17 @@ export interface NetworkDeps {
    * for the day, kept with the chat, never in the library). Left out (a test of something else): no chat.
    */
   chat?: ChatService;
-  /** The operator's Chat section should read the chat again (the Chat QR, who is connected). */
+  /** The operator's Chat section should read the chat again (the Chat QR, who is connected, whether phones reach it). */
   chatChanged?(): void;
   /**
    * The chat's clock (its day, the Chat QR's 10 minutes, its limits): the schedules' clock, which only a test moves
    * (index.ts scheduleNow, DRASHTI_TEST_ARTI_CLOCK, never in a packaged Drashti). Left out: now.
    */
   chatNow?(): number;
-  /** Files between Drashti and its phones (Session 54, phone-files.ts): shared playlists, and files phones add. */
+  /** The playlists an earlier Drashti shared with its phones (Session 54, phone-files.ts). */
   files?: {
-    view(): AddFilesView;
-    setOn(on: boolean): void;
-    policy(): UploadPolicy;
     shared(): SharedPlaylist[];
     sharedItems(playlistId: string): PlaylistItemInfo[] | null;
-    /** `note`: what the phone reads meanwhile (a deck waiting for the stream to end). */
-    arrived(file: ArrivedFile, note: (message: string) => void): Promise<ArrivedOutcome>;
   };
   /**
    * Whether Simple Mode refuses this window channel now (the same table the windows' requests go through): with the
@@ -251,11 +246,13 @@ export interface NetworkDeps {
    * Mode bounds is weighed within its bounds), else with none (a bounded channel is then refused whole).
    */
   refused(channel: InvokeChannel, args?: readonly unknown[]): boolean;
+  /** What this window channel's request waits for before it changes the library (ipc/handle.ts); left out: nothing. */
+  giveWay?(channel: InvokeChannel): Promise<() => void> | null;
   /** Simple Mode's refusal in words true for this computer's access (Session 55); left out: SIMPLE_MODE_REFUSAL. */
   refusal?(): string;
   /**
    * Simple Mode as a phone's request is weighed (Session 55, the owner's answer of 30 Oct 2026: a paired phone does
-   * only what Simple Mode's window does, main/simple-mode-phones.ts): while it is on, its one playlist, what it holds
+   * only what Simple Mode's window does, main/modes/simple-mode-phones.ts): while it is on, its one playlist, what it holds
    * and the words a phone is told; null in Pro Mode. Left out (a test of something else): never on.
    */
   simple?: () => SimplePhoneScope | null;
@@ -263,8 +260,8 @@ export interface NetworkDeps {
    * The playlists a phone puts a PowerPoint or a PDF up from (alpha.23, QA23-PHONE-1), in Pro Mode: an open playlist,
    * and whether a presentation is listed in one (in exactly the row named, when one is). Left out (a test of something
    * else): a phone puts nothing up. `decks`: which of these library presentations are a phone's PowerPoint or PDF, read
-   * at once (db/presentations.ts phoneDecks, the review's S2: a playlist's rows in one query); left out, each is read
-   * whole (shared/phone-decks.ts isPhoneDeck).
+   * at once (db/library/presentations.ts phoneDecks, the review's S2: a playlist's rows in one query); left out, each is read
+   * whole (shared/phones/phone-decks.ts isPhoneDeck).
    */
   phoneLists?: Pick<SimplePhoneScope, 'activePlaylist' | 'plays'> & {
     decks?(presentationIds: readonly string[]): ReadonlySet<string>;
@@ -345,8 +342,7 @@ export const OP_CHANNEL: Record<DeviceOp, InvokeChannel | null> = {
   'lowerThird.show': IPC.engine.command,
   music: IPC.music.view,
   'repeat.start': IPC.engine.command,
-  // Session 54: a shared playlist is read as a playlist is (Simple Mode reads too). Files a phone adds carry on in
-  // Simple Mode while the switch is on, as the drop folder's do.
+  // Session 54: a shared playlist is read as a playlist is (Simple Mode reads too). No phone may add a file (alpha.23).
   shared: IPC.playlists.items,
   'shared.items': IPC.playlists.items,
   uploads: null,
@@ -459,6 +455,8 @@ export const WINDOW_ARGS: Partial<Record<DeviceOp, (args: Record<string, unknown
 
 const ON_SETTING = 'network.on';
 const PORT_SETTING = 'network.port';
+/** Where the secure address opened, for this port of Drashti's: the phones paired there find it there again (alpha.31). */
+const SECURE_PORT_SETTING = 'network.securePort';
 /** A pairing code is dropped after this many wrong tries, whoever made them. */
 const WRONG_TRIES = 10;
 /** How often last-seen times are written to the library (never on each request). */
@@ -483,6 +481,8 @@ interface PairingMade {
 }
 
 const portSchema = z.number().int().min(MIN_NETWORK_PORT).max(MAX_NETWORK_PORT);
+const nodesPort = (port: number) =>
+  `Port ${port} is the one this computer’s nodes use. Choose another port for Drashti.`;
 /** A device's name as the operator gives it: cleaned as Rename… cleans a name (C15, FT-1). */
 const nameSchema = cleanNameSchema(DEVICE_NAME_MAX);
 /** After the secure address answers, how long a waiting code holds back so Phones' new lines show first (alpha.28). */
@@ -634,6 +634,21 @@ export class NetworkService implements EngineTransport {
     return parsed.success ? parsed.data : DEFAULT_NETWORK_PORT;
   }
 
+  /** The secure address's port: the one phones were paired at, unless this computer's nodes use it (they come first). */
+  private get securePort(): number {
+    const kept = portSchema.safeParse(this.deps.settings.get(SECURE_PORT_SETTING));
+    const nodes = this.deps.nodePort?.() ?? null;
+    return kept.success && kept.data !== nodes && kept.data !== this.port
+      ? kept.data
+      : securePortFor(this.port, nodes);
+  }
+
+  /** The ports that are the phones', listening now or not: a first node's link keeps off them. */
+  get ports(): number[] {
+    const paired = this.deps.settings.get(SECURE_PORT_SETTING) ?? this.deps.phoneTls?.kept() ?? null;
+    return paired === null ? [this.port] : [this.port, this.securePort];
+  }
+
   /** At start: listen again if the operator left it on. */
   resume(): void {
     if (this.on) this.startServer();
@@ -688,7 +703,6 @@ export class NetworkService implements EngineTransport {
       connected: devices.filter((d) => d.connected).length,
       devices,
       pairing,
-      ...(this.deps.files ? { addFiles: this.deps.files.view() } : {}),
       ...(this.deps.chat ? { chatInvite } : {}),
       ...(secure ? { secure } : {}),
       here: {
@@ -761,13 +775,13 @@ export class NetworkService implements EngineTransport {
       this.lastFirst = first;
       if (this.pairing && this.pairing.expiresAt > this.deps.now()) this.readySecure();
     }
-    this.changed();
+    this.serverChanged();
   }
 
   /** The secure address as the Phones panel shows it (alpha.28), or null where Drashti offers none. */
   private secureView(port: number): SecureAddressView | null {
     if (!this.deps.phoneTls) return null;
-    const securePort = this.secureBound ?? securePortFor(port);
+    const securePort = this.secureBound ?? this.securePort;
     const first = this.ipv4Now()[0];
     const on = this.serverState === 'listening' && this.secureState === 'on' && this.secureFiles !== null;
     const files = on ? this.secureFiles : null;
@@ -806,7 +820,7 @@ export class NetworkService implements EngineTransport {
   /** What the network worker listens with at the secure address. */
   private secureListen(files: PhoneTlsFiles): SecureListen {
     return {
-      port: securePortFor(this.port),
+      port: this.securePort,
       cert: files.cert,
       key: files.key,
       authority: files.authority,
@@ -830,6 +844,10 @@ export class NetworkService implements EngineTransport {
       this.secureBound = result.port;
       this.secureMessage = null;
       this.deps.log('info', `Network: secure address on port ${result.port}`);
+      if (this.deps.settings.get(SECURE_PORT_SETTING) !== result.port) {
+        const write = this.deps.write ?? ((_key: string, run: () => void) => run());
+        write(SECURE_PORT_SETTING, () => this.deps.settings.set(SECURE_PORT_SETTING, result.port));
+      }
     } else {
       this.secureState = 'failed';
       this.secureBound = null;
@@ -903,6 +921,16 @@ export class NetworkService implements EngineTransport {
     this.deps.changed(this.status());
   }
 
+  /**
+   * The server started, stopped or was refused, or its port or this computer's address changed: the operator's Chat
+   * section hears of it as of a message (alpha.31). It says whether phones reach the chat and shows the Chat QR, and
+   * kept both as they were until the next message. Not as Drashti quits: it reads the library, closed by then.
+   */
+  private serverChanged(): void {
+    this.changed();
+    if (!this.quitGoing && !this.closed) this.deps.chatChanged?.();
+  }
+
   setOn(raw: unknown): NetworkResult {
     if (typeof raw !== 'boolean') return { ok: false, message: 'On or off?' };
     if (raw === this.on && (raw ? this.worker !== null : this.worker === null))
@@ -915,33 +943,13 @@ export class NetworkService implements EngineTransport {
     return { ok: true, status: this.status() };
   }
 
-  /** "Phones and tablets may add files" (Session 54): every person's. Turned off, what is coming stops. */
-  setAddFiles(raw: unknown): NetworkResult {
-    if (typeof raw !== 'boolean' || !this.deps.files) return { ok: false, message: 'On or off?' };
-    this.deps.files.setOn(raw);
-    this.uploadsChanged();
-    this.changed();
-    return { ok: true, status: this.status() };
-  }
-
-  /** The switch, or the stream on or off air, changed: the worker is told, and the phones read it again. */
-  uploadsChanged(): void {
-    this.pushUploads();
-    this.hint('files');
-  }
-
   private letIn(): boolean {
     return this.deps.letIn?.() ?? true;
   }
 
-  /** Drashti let in or stopped (Session 54): the worker hears at once, and an upload on its way stops with it. */
+  /** Drashti let in or stopped (Session 54): the worker hears at once. */
   accessChanged(): void {
     this.worker?.send({ type: 'access', letIn: this.letIn() });
-    this.uploadsChanged();
-  }
-
-  private pushUploads(): void {
-    if (this.deps.files) this.worker?.send({ type: 'uploads', policy: this.deps.files.policy() });
   }
 
   setPort(raw: unknown): NetworkResult {
@@ -949,14 +957,15 @@ export class NetworkService implements EngineTransport {
     if (!parsed.success)
       return { ok: false, message: `Choose a port from ${MIN_NETWORK_PORT} to ${MAX_NETWORK_PORT}.` };
     if (parsed.data === this.port) return { ok: true, status: this.status() };
+    if (parsed.data === this.deps.nodePort?.()) return { ok: false, message: nodesPort(parsed.data) };
     this.deps.settings.set(PORT_SETTING, parsed.data);
+    this.deps.settings.set(SECURE_PORT_SETTING, null);
     this.deps.log('info', `Network: port set to ${parsed.data}`);
-    if (this.worker) {
-      void this.stopServer().then(() => {
-        if (this.on) this.startServer();
-      });
-    }
-    this.changed();
+    // Refused at the port before, it has no worker: it starts at this one all the same.
+    void this.stopServer().then(() => {
+      if (this.on && !this.closed) this.startServer();
+    });
+    this.serverChanged();
     return { ok: true, status: this.status() };
   }
 
@@ -964,6 +973,13 @@ export class NetworkService implements EngineTransport {
 
   private startServer(): void {
     if (this.worker) return;
+    if (this.port === this.deps.nodePort?.()) {
+      this.serverState = 'failed';
+      this.message = nodesPort(this.port);
+      this.deps.log('warn', `Network: could not start (${this.message})`);
+      this.serverChanged();
+      return;
+    }
     this.serverState = 'starting';
     this.message = null;
     const worker = this.deps.spawn();
@@ -993,12 +1009,11 @@ export class NetworkService implements EngineTransport {
           this.restartSoon();
         }
       }
-      this.changed();
+      this.serverChanged();
     });
     // The paired devices and the show first: a device that reconnects the moment the server listens
     // (after a restart) is known, never refused as unpaired, and gets the show at once.
     this.pushDevices();
-    this.pushUploads();
     worker.send({ type: 'access', letIn: this.letIn() });
     worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
     const options = this.deps.serverOptions(this.port);
@@ -1014,7 +1029,7 @@ export class NetworkService implements EngineTransport {
     this.seenWriter ??= setInterval(() => {
       this.saveSeen();
     }, SEEN_WRITE_MS);
-    this.changed();
+    this.serverChanged();
   }
 
   /** A worker that stopped by itself starts again RESTART_MS later, unless Drashti is quitting by then. */
@@ -1057,7 +1072,7 @@ export class NetworkService implements EngineTransport {
     this.secureClosed();
     this.stopWatchingAddresses();
     this.connected = new Set();
-    this.changed();
+    this.serverChanged();
     return this.stopping;
   }
 
@@ -1072,7 +1087,6 @@ export class NetworkService implements EngineTransport {
           this.secureStarted(m.result.secure);
           // Again, in case either changed while it started.
           this.pushDevices();
-          this.pushUploads();
           worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
           this.deps.log('info', `Network: listening on port ${m.result.port}`);
         } else {
@@ -1082,7 +1096,7 @@ export class NetworkService implements EngineTransport {
           this.worker = null;
           worker.kill();
         }
-        this.changed();
+        this.serverChanged();
         return;
       case 'ask':
         void this.ask(worker, m.id, m.question);
@@ -1124,28 +1138,9 @@ export class NetworkService implements EngineTransport {
       case 'log':
         this.deps.log(m.level, `Network: ${m.message}`);
         return;
-      case 'arrived':
-        void this.arrived(worker, m.file);
-        return;
       case 'stopped':
         return;
     }
-  }
-
-  /** A file a phone added has all arrived (Session 54): imported, and what came of it told to the phone. */
-  private async arrived(worker: NetworkWorker, file: ArrivedFile): Promise<void> {
-    let outcome: ArrivedOutcome;
-    try {
-      outcome = this.deps.files
-        ? await this.deps.files.arrived(file, (message) => {
-            if (this.worker === worker) worker.send({ type: 'upload-note', id: file.id, message });
-          })
-        : { ok: false, message: 'Drashti cannot take files from phones here.' };
-    } catch (error) {
-      this.deps.log('warn', `Network: a file from a phone could not be added (${(error as Error).message})`);
-      outcome = { ok: false, message: COULD_NOT };
-    }
-    if (this.worker === worker) worker.send({ type: 'upload-outcome', id: file.id, outcome });
   }
 
   private async ask(
@@ -1164,7 +1159,17 @@ export class NetworkService implements EngineTransport {
           answer = await this.presentationPicture(request);
         // A page of the Sabha flow (alpha.23): its PNG, read from the flow's store.
         else if (request.op === 'flow.page') answer = await this.flowPage(request);
-        else answer = this.answer(request);
+        else {
+          // A phone's change waits its turn for the library as the window's does; every rule is asked at its turn.
+          const channel = OP_CHANNEL[request.op];
+          const turn = (channel && this.deps.giveWay?.(channel)) ?? null;
+          const done = turn ? await turn : null;
+          try {
+            answer = this.answer(request);
+          } finally {
+            done?.();
+          }
+        }
       } else if (question.kind === 'pair') answer = this.pairAsked(id, question.code, question.address);
       // No file while Drashti is not let in (Session 54): a preview, a picture, an original, a shared sound.
       else if (!this.letIn()) answer = null;
@@ -1489,7 +1494,7 @@ export class NetworkService implements EngineTransport {
   }
 
   /**
-   * A phone's request as the phone rule weighs it (alpha.23, QA23-PHONE-1, shared/phone-rule.ts): why not, in its
+   * A phone's request as the phone rule weighs it (alpha.23, QA23-PHONE-1, shared/phones/phone-rule.ts): why not, in its
    * group's words; or the arguments it runs with. Simple Mode (any Simple Mode, deps.simple) lets it read what is live
    * only; Pro Mode lets it read its playlists and put up a PowerPoint or a PDF from one, a row of it or a slide of it,
    * step inside the one live (Next, Previous and Back say which: the engine's `within`, whatever a phone sent) and
@@ -1564,7 +1569,7 @@ export class NetworkService implements EngineTransport {
     }
   }
 
-  /** A PowerPoint or a PDF a phone may put up (shared/phone-decks.ts): never a passage or Repeat Slides, by id too. */
+  /** A PowerPoint or a PDF a phone may put up (shared/phones/phone-decks.ts): never a passage or Repeat Slides, by id too. */
   private isDeck(presentationId: string): boolean {
     if (isPassageId(presentationId) || isRepeatId(presentationId)) return false;
     const lists = this.deps.phoneLists;
@@ -1966,7 +1971,7 @@ export class NetworkService implements EngineTransport {
 
   /**
    * Why Simple Mode refuses a phone this engine command (null: it may send it; Session 55, the owner's answer of 30 Oct
-   * 2026): in the window's own words when the engine refuses the window it too (shared/mode.ts simpleModeRefuses),
+   * 2026): in the window's own words when the engine refuses the window it too (shared/controls/mode.ts simpleModeRefuses),
    * else in the phone's.
    */
   private simpleRefusal(command: EngineCommand): string | null {
@@ -2022,6 +2027,7 @@ export class NetworkService implements EngineTransport {
   /** The quit was called off (a window kept open): a worker that stopped meanwhile starts again; one running is left. */
   cancelQuitting(): void {
     this.quitGoing = false;
+    if (!this.closed) this.serverChanged();
     if (this.closed || !this.stoppedInQuit) return;
     this.stoppedInQuit = false;
     if (this.on && !this.worker) this.startServer();
@@ -2206,6 +2212,7 @@ export function summary(state: EngineState): Record<string, unknown> {
     live: {
       presentationId: state.live.presentationId,
       slideIndex: state.live.slideIndex,
+      ...(state.live.goneAt === undefined ? {} : { goneAt: state.live.goneAt }),
       slideCount: state.live.slideCount,
       playlist: state.live.playlist,
       onScreen: slide !== null,

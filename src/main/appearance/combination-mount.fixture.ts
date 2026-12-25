@@ -1,10 +1,10 @@
 // TEST ONLY. Six byte-exact peer packets plus the four real owned catalogues; no production import.
-import consoleData from './fixtures/mount-catalogues/console.json';
-import night from './fixtures/mount-catalogues/night.json';
-import daylight from './fixtures/mount-catalogues/daylight.json';
-import studio from './fixtures/mount-catalogues/studio.json';
-import companion from './fixtures/mount-catalogues/companion-desk.json';
-import video from './fixtures/mount-catalogues/video-watch.json';
+import consoleData from '../../shared/appearance/catalogues/console.json';
+import night from '../../shared/appearance/catalogues/night.json';
+import daylight from '../../shared/appearance/catalogues/daylight.json';
+import studio from '../../shared/appearance/catalogues/studio.json';
+import companion from '../../shared/appearance/catalogues/companion-desk.json';
+import video from '../../shared/appearance/catalogues/video-watch.json';
 import mirror from '../../shared/appearance/catalogues/mirror.json';
 import slides from '../../shared/appearance/catalogues/slides-first.json';
 import bigLive from '../../shared/appearance/catalogues/big-live.json';
@@ -13,7 +13,29 @@ import {
   CORE_COMBINATIONS,
   DRAFT_ARRANGEMENTS,
   combinationManifest,
-} from '../../shared/appearance/combination-manifest';
+} from '../../shared/appearance/combinations/combination-manifest';
+import { combinationAppearance } from '../../shared/appearance/combinations/combination-appearance.fixture';
+import {
+  createCombinationProvider,
+  type CombinationProvider,
+} from '../../shared/appearance/combinations/combination-provider.fixture';
+import { AppearanceService, type AppearanceDeps } from './appearance-service';
+import type { EarlierColours } from './earlier-colours';
+
+/** What earlier-colours.v1.json holds, from the catalogues themselves: what that file is held to. */
+export function earlierColoursOf(provider: CombinationProvider): EarlierColours {
+  return {
+    resetVars: provider.resetVars,
+    background: (arrangement, id) =>
+      combinationAppearance(provider.resolve(arrangement, { mode: 'chosen', id }, true).combination).colours
+        .ink,
+  };
+}
+
+/** The appearance service as Main made it before alpha.31, from the twenty catalogues; refused unless all are whole. */
+export function createMountedAppearanceService(deps: AppearanceDeps, catalogues: unknown): AppearanceService {
+  return new AppearanceService(deps, earlierColoursOf(createCombinationProvider(catalogues)));
+}
 
 export const REAL_MOUNT_CATALOGUES = {
   console: consoleData,

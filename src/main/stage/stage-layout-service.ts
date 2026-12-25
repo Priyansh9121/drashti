@@ -1,14 +1,14 @@
 import { z } from 'zod';
-import { idSchema } from '../../shared/model-schema';
-import { MEDIA_ID_PATTERN } from '../../shared/media';
+import { idSchema } from '../../shared/slides/model-schema';
+import { MEDIA_ID_PATTERN } from '../../shared/video-and-sound/media';
 import type {
   StageBackgroundMedia,
   StageChoiceResult,
   StageLayout,
   StageLayoutResult,
-} from '../../shared/stage-layouts';
-import { stageLayoutDefinitionSchema, stageLayoutNameSchema } from '../../shared/stage-layouts';
-import type { StageLayoutRepo } from '../db/stage-layouts';
+} from '../../shared/stage/stage-layouts';
+import { stageLayoutDefinitionSchema, stageLayoutNameSchema } from '../../shared/stage/stage-layouts';
+import type { StageLayoutRepo } from '../db/show/stage-layouts';
 
 /*
  * Stage layouts as the layout editor changes them, and (Session 55) the one chosen for every stage screen: the Stage
@@ -27,7 +27,7 @@ export const BACKGROUND_UNDO_SETTING = 'stage.background-undo';
 
 export interface StageLayoutServiceDeps {
   repo: StageLayoutRepo;
-  /** The library's settings (db/settings.ts), where the chosen layout is kept. */
+  /** The library's settings (db/base/settings.ts), where the chosen layout is kept. */
   settings: { get(name: string): unknown; set(name: string, value: unknown): void };
   /**
    * The layout the Look in use gave its first stage group, as Looks chose them before Session 55 (null for the

@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import type { ChatInvite } from '../../../shared/chat';
-import type { NetworkStatus } from '../../../shared/network';
-import { Button } from '../ui/Button';
-import { MessagesSquare } from '../ui/icons';
-import { SectionTitle } from '../ui/Panel';
-import { useNow } from '../render/useNow';
-import { QrCode } from '../network/QrCode';
+import type { ChatInvite } from '../../../shared/phones/chat';
+import type { NetworkStatus } from '../../../shared/phones/network';
+import { Button } from '../ui/buttons/Button';
+import { MessagesSquare } from '../ui/drawing/icons';
+import { SectionTitle } from '../ui/panels/Panel';
+import { useTimeOfDay } from '../render/timer/useNow';
+import { QR_CARD31, QrCode } from '../network/QrCode';
 import { connectChat, useChat } from './chat-store';
 
 /*
  * The pairing dialog's "Chat" QR (alpha.23, QA23-CHAT-1; the owner: "a few people scan and a group is created"): shown
- * for a while (shared/chat.ts CHAT_INVITE_TTL_MS), it lets more people into the chat, each phone that scans it paired
+ * for a while (shared/phones/chat.ts CHAT_INVITE_TTL_MS), it lets more people into the chat, each phone that scans it paired
  * by itself as a chat-only device (it reads and writes the chat, and nothing else). Pro Mode's, as pairing is.
  */
 
@@ -39,9 +39,9 @@ export function ChatInviteView({
     <section className="space-y-3" data-testid="chat-invite">
       <SectionTitle>Chat</SectionTitle>
       {!listening ? (
-        <p className="text-sm text-muted">Turn the network on to show the Chat QR code.</p>
+        <p className="text-sm text-muted">Turn on “Let paired phones and tablets connect” first.</p>
       ) : shown ? (
-        <div className="flex flex-wrap items-center gap-4">
+        <div {...QR_CARD31}>
           <QrCode text={invite.url} label="QR code that joins the chat" />
           <div className="min-w-0 space-y-2">
             <p className="text-sm text-muted">
@@ -51,7 +51,7 @@ export function ChatInviteView({
             <p className="text-xs text-muted" aria-live="off" data-testid="chat-invite-left">
               Works for {minutes(left)} more, for every phone that scans it. Each is paired for today only.
             </p>
-            <Button onClick={onEnd} data-testid="chat-invite-end">
+            <Button data-tilt-still="" onClick={onEnd} data-testid="chat-invite-end">
               Stop the Chat QR code
             </Button>
           </div>
@@ -78,7 +78,7 @@ export function ChatInviteView({
 
 /** The Chat QR in the Phones panel, as the main process has it (the chat's view, or the network's status). */
 export function ChatInviteSection({ status }: { status: NetworkStatus }) {
-  const now = useNow(1000);
+  const now = useTimeOfDay(1000);
   const fromChat = useChat((s) => s.view?.invite);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {

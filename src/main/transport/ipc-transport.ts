@@ -1,6 +1,6 @@
 import type { EngineMessage } from '../../shared/engine/protocol';
 import type { EngineTransport } from '../../shared/engine/transport';
-import { IPC } from '../../shared/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 
 /** The parts of Electron's WebContents the transport uses (easy to fake in tests). */
 export interface MessageTarget {

@@ -4,8 +4,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { ACCESS_LIST_URL } from '../src/shared/access-config';
-import type { AccessComputer, AccessGrant } from '../src/shared/access-protocol';
+import { ACCESS_LIST_URL } from '../src/shared/access/access-config';
+import type { AccessComputer, AccessGrant } from '../src/shared/access/access-protocol';
 import {
   ACCESS_LIST_DIR,
   callBody,
@@ -64,6 +64,8 @@ export interface AccessStandIn {
   tries: number;
   /** As the list answers; never (Drashti hears nothing); 503; or unsigned. */
   mode: StandInMode;
+  /** The list has heard, and its answer waits for this: Drashti as it stands while an answer is on the way. */
+  wait: Promise<void> | null;
   /** Answer each POST with Google's redirect (the default), or at once. */
   redirect: boolean;
   /** Change each answer on its way (a forged or replayed answer). */
@@ -250,6 +252,7 @@ export async function accessStandIn(o: TestListOptions = {}): Promise<AccessStan
         if (call !== null) standIn.linkCalls.push({ call, cookie: Boolean(req.headers.cookie) });
         // The link page's calls are the page's, never Drashti's: not in `calls`, and never changed on the way.
         const text = call === null ? answer(asked) : JSON.stringify(list.handle(asked));
+        await standIn.wait;
         if (!standIn.redirect) {
           res.writeHead(200, { 'content-type': 'application/json', ...ANY_SITE });
           res.end(text);
@@ -357,6 +360,7 @@ export async function accessStandIn(o: TestListOptions = {}): Promise<AccessStan
     calls: [],
     tries: 0,
     mode: 'answer',
+    wait: null,
     redirect: true,
     tamper: null,
     linkCalls: [],

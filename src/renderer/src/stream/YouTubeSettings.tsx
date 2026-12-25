@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { StreamProfile } from '../../../shared/stream';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { StreamProfile } from '../../../shared/stream/stream';
 import {
   YOUTUBE_DESCRIPTION_MAX,
   YOUTUBE_PRIVACIES,
@@ -8,16 +8,21 @@ import {
   YOUTUBE_WORDS,
   type YouTubeBroadcast,
   type YouTubePrivacy,
-} from '../../../shared/youtube';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select, Textarea, TextInput } from '../ui/Field';
-import { CalendarDays, RefreshCw } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Loading } from '../ui/States';
-import { Toggle } from '../ui/Toggle';
-import { usePersistentState } from '../ui/persist';
+} from '../../../shared/stream/youtube';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { DateInput, writeDate } from '../ui/numbers/DateInput';
+import { Field, Select, Textarea, TextInput } from '../ui/panels/Field';
+import { HoldButton } from '../ui/buttons/HoldButton';
+import { CalendarDays, RefreshCw } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Loading } from '../ui/panels/States';
+import { Waiting } from '../ui/numbers/Waiting';
+import { Toggle } from '../ui/buttons/Toggle';
+import { usePersistentState } from '../ui/panels/persist';
+import { writeTime } from '../ui/numbers/time-wheel';
+import { TimeInput } from '../ui/numbers/TimeInput';
 import { useStream } from './stream-store';
 import { connectYouTube, loadUpcoming, useYouTube, youtubeAction } from './youtube-store';
 import { linkWords, whenWords } from './youtube-words';
@@ -95,11 +100,7 @@ function nextHour(): { date: string; time: string } {
   const at = new Date();
   at.setMinutes(0, 0, 0);
   at.setHours(at.getHours() + 1);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return {
-    date: `${String(at.getFullYear())}-${two(at.getMonth() + 1)}-${two(at.getDate())}`,
-    time: `${two(at.getHours())}:${two(at.getMinutes())}`,
-  };
+  return { date: writeDate(at), time: writeTime({ h: at.getHours(), m: 0 }) };
 }
 
 /** A privacy as the window remembers it. */
@@ -111,6 +112,7 @@ function ScheduleDialog({ profile, onClose }: { profile: StreamProfile; onClose:
     const active = s.profiles?.activeId === profile.id;
     return active && st !== null && (st.live.state !== 'off' || st.recording.state !== 'off');
   });
+  const formId = useId();
   const start = nextHour();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -131,9 +133,25 @@ function ScheduleDialog({ profile, onClose }: { profile: StreamProfile; onClose:
       onClose={onClose}
       closeLabel="Close Schedule a stream"
       testId="youtube-schedule"
-      bodyClassName="space-y-3"
+      note={title.trim() === '' ? 'Type its title first.' : undefined}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            busy={busy}
+            disabled={title.trim() === '' || !Number.isFinite(startsAt)}
+            data-testid="youtube-schedule-save"
+          >
+            Schedule on YouTube
+          </Button>
+        </>
+      }
     >
       <form
+        id={formId}
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
@@ -177,24 +195,15 @@ function ScheduleDialog({ profile, onClose }: { profile: StreamProfile; onClose:
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Date">
-            <TextInput
-              type="date"
+            <DateInput
               value={date}
+              min={writeDate(new Date())}
               data-testid="youtube-date"
-              onChange={(e) => {
-                setDate(e.target.value);
-              }}
+              onChange={setDate}
             />
           </Field>
           <Field label="Starts at">
-            <TextInput
-              type="time"
-              value={time}
-              data-testid="youtube-time"
-              onChange={(e) => {
-                setTime(e.target.value);
-              }}
-            />
+            <TimeInput value={time} data-testid="youtube-time" onChange={setTime} />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -242,17 +251,6 @@ function ScheduleDialog({ profile, onClose }: { profile: StreamProfile; onClose:
           )}
         </div>
         {message && <Notice tone="danger">{message}</Notice>}
-        <div className="flex gap-2">
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={busy || title.trim() === '' || !Number.isFinite(startsAt)}
-            data-testid="youtube-schedule-save"
-          >
-            Schedule on YouTube
-          </Button>
-          <Button onClick={onClose}>Cancel</Button>
-        </div>
       </form>
     </Dialog>
   );
@@ -265,11 +263,11 @@ function Upcoming({ profile, inUse }: { profile: StreamProfile; inUse: boolean }
   return (
     <section className="space-y-2" aria-label="Coming up on YouTube" data-testid="youtube-upcoming">
       <div className="flex items-center gap-2">
-        <h4 className="text-xs font-medium text-muted">Coming up on YouTube</h4>
+        <h4 className="d-label">Coming up on YouTube</h4>
         <Button
           size="sm"
           icon={RefreshCw}
-          disabled={busy}
+          busy={busy}
           onClick={() => void loadUpcoming()}
           data-testid="youtube-refresh"
         >
@@ -294,7 +292,8 @@ function Upcoming({ profile, inUse }: { profile: StreamProfile; inUse: boolean }
               ) : (
                 <Button
                   size="sm"
-                  disabled={busy || inUse}
+                  busy={busy}
+                  disabled={inUse}
                   data-testid="youtube-use"
                   onClick={() =>
                     void youtubeAction(() => window.drashti.youtube.useBroadcast(profile.id, b.id))
@@ -335,6 +334,15 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
   useEffect(() => {
     if (channel !== null) void loadUpcoming();
   }, [channel]);
+  // Sign in goes as it is pressed, and the keyboard waits on this part (ui/dialogs/focus-keeper.ts): never on Cancel, which a
+  // second Enter would press. Signed in, it goes on to what is done next.
+  const signsIn = useRef(false);
+  const scheduleKey = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (channel === null || !signsIn.current) return;
+    signsIn.current = false;
+    if (document.activeElement?.contains(scheduleKey.current)) scheduleKey.current?.focus();
+  }, [channel]);
   const link = status?.links[profile.id];
   return (
     <section className="space-y-2" aria-label="YouTube" data-testid="youtube-settings">
@@ -374,6 +382,7 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
               {status.signingIn ? (
                 <>
                   <span className="text-sm" data-testid="youtube-signing-in">
+                    <Waiting kind="joining" className="mr-1.5" />
                     Finish signing in in your browser…
                   </span>
                   <Button
@@ -387,9 +396,12 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
                 <Button
                   size="sm"
                   variant="primary"
-                  disabled={busy}
+                  busy={busy}
                   data-testid="youtube-sign-in"
-                  onClick={() => void youtubeAction(() => window.drashti.youtube.signIn())}
+                  onClick={() => {
+                    signsIn.current = true;
+                    void youtubeAction(() => window.drashti.youtube.signIn());
+                  }}
                 >
                   Sign in to YouTube…
                 </Button>
@@ -397,13 +409,11 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
               <Button size="sm" onClick={() => setSettingUp(true)}>
                 Replace the sign-in client…
               </Button>
-              <Button
+              <HoldButton
+                to="remove the sign-in client"
                 size="sm"
-                variant="danger"
-                onClick={() => void youtubeAction(() => window.drashti.youtube.removeClient())}
-              >
-                Remove the sign-in client
-              </Button>
+                onHeld={() => void youtubeAction(() => window.drashti.youtube.removeClient())}
+              />
             </div>
           ) : (
             <>
@@ -412,6 +422,7 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
                   Signed in to YouTube: {signedIn.channel}
                 </span>
                 <Button
+                  ref={scheduleKey}
                   size="sm"
                   variant="primary"
                   icon={CalendarDays}

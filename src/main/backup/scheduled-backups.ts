@@ -1,19 +1,25 @@
 import { existsSync } from 'node:fs';
-import { isAbsolute, relative } from 'node:path';
-import type { BackupRun, BackupSchedule, BackupsResult, ScheduledBackupsView } from '../../shared/backups';
+import { isAbsolute } from 'node:path';
+import type {
+  BackupRun,
+  BackupSchedule,
+  BackupsResult,
+  ScheduledBackupsView,
+} from '../../shared/library/backups';
 import {
   backupScheduleSchema,
+  keptBackupSchedule,
   leftOutText,
-  NO_BACKUP_SCHEDULE,
   SCHEDULED_FOLDER,
-} from '../../shared/backups';
-import { nextScheduleTime, scheduleTimes } from '../../shared/schedule';
+} from '../../shared/library/backups';
+import { nextScheduleTime, scheduleTimes } from '../../shared/calendar/schedule';
 import type { BackupWorker } from './spawn-backup-worker';
-import { plural } from '../../shared/text';
-import { parsePlain } from '../../shared/plain-parse';
+import { plural } from '../../shared/words/text';
+import { parsePlain } from '../../shared/words/plain-parse';
+import { isInsideOrSame } from '../media/contained';
 
 /*
- * Scheduled backups (shared/backups.ts) as the main process runs them: the
+ * Scheduled backups (shared/library/backups.ts) as the main process runs them: the
  * schedule from the library's settings, the times as they come (by the
  * schedules' clock, like the arti's), and one backup worker at a time. A
  * time with no folder there is skipped, with a warning; while the stream is
@@ -49,21 +55,17 @@ export interface ScheduledBackupDeps {
   sameDisk(a: string, b: string): boolean;
   changed(view: ScheduledBackupsView): void;
   log(level: 'info' | 'warn', message: string): void;
+  /** The backup found one of the library's search indexes damaged, and all the rest whole. */
+  indexesDamaged?: () => void;
   /** The copy speed (16 MB/s unless a test says). */
   bytesPerSecond?: number;
   schedule?: (ms: number, run: () => void) => () => void;
 }
 
-const inside = (child: string, parent: string) => {
-  const rel = relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-};
-
 const hhmm = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
 
 export class ScheduledBackups {
-  private readonly startedAt: number;
-  /** Times up to here have been looked at. */
+  /** Times up to here have been looked at: from Drashti's start, and from now again once the clock is set back. */
   private checkedUpTo: number;
   /** A time that came and has not run yet (waiting for the stream, or a hand backup). */
   private pending: number | null = null;
@@ -75,14 +77,12 @@ export class ScheduledBackups {
   private lastSent = '';
 
   constructor(private readonly deps: ScheduledBackupDeps) {
-    this.startedAt = deps.now();
-    this.checkedUpTo = this.startedAt;
+    this.checkedUpTo = deps.now();
     this.check();
   }
 
   schedule(): BackupSchedule {
-    const parsed = backupScheduleSchema.safeParse(this.deps.settings.get(SETTING));
-    return parsed.success ? parsed.data : NO_BACKUP_SCHEDULE;
+    return keptBackupSchedule(this.deps.settings.get(SETTING));
   }
 
   private last(): BackupRun | null {
@@ -136,7 +136,7 @@ export class ScheduledBackups {
     const s = parsed.data;
     if (s.folder !== null) {
       if (!isAbsolute(s.folder)) return { ok: false, message: 'Choose the folder with the button.' };
-      if (inside(s.folder, this.deps.userData) || inside(this.deps.userData, s.folder))
+      if (isInsideOrSame(this.deps.userData, s.folder) || isInsideOrSame(s.folder, this.deps.userData))
         return {
           ok: false,
           message:
@@ -193,7 +193,7 @@ export class ScheduledBackups {
     const s = this.schedule();
     if (s.enabled && s.folder) {
       // Times since the last look (never one from before Drashti started): the latest counts.
-      const due = scheduleTimes({ ...s, date: null }, Math.max(this.checkedUpTo, this.startedAt), now + 1);
+      const due = scheduleTimes({ ...s, date: null }, this.checkedUpTo, now + 1);
       const latest = due.at(-1);
       if (latest !== undefined && !this.running) this.pending = latest;
     }
@@ -265,7 +265,9 @@ export class ScheduledBackups {
             `Scheduled backup for ${hhmm(at)}: removing older backups stopped (${message.pruneError}); the next backup removes them`,
           );
         end();
-      } else {
+        // Last: it writes to the library, and one that is held for a moment must not keep the next backup away.
+        if (message.indexesDamaged) this.deps.indexesDamaged?.();
+      } else if (message.type === 'failed') {
         this.finish(at, message.code === 'no-folder' ? 'skipped' : 'failed', message.message);
         end();
       }

@@ -1,14 +1,14 @@
 import { useEffect } from 'react';
-import type { MidiAction } from '../../../shared/midi';
-import { inputName, MIDI_ACTION_NAMES, sameInput } from '../../../shared/midi';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { listCard } from '../ui/cards';
-import { cx } from '../ui/cx';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select } from '../ui/Field';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
+import type { MidiAction } from '../../../shared/controls/midi';
+import { inputName, MIDI_ACTION_NAMES, sameInput } from '../../../shared/controls/midi';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { listCard } from '../ui/lists/cards';
+import { cx } from '../ui/drawing/cx';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
 import { learn, openMidi, saveMidi, useMidi } from './midi-store';
 
 /*
@@ -36,7 +36,7 @@ export function MidiDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       title="MIDI controller"
-      subtitle="A pad, keyboard or foot switch plugged into this computer, mapped to Next, Back and more."
+      subtitle="Let a pad, keyboard or foot switch press Next, Back and more."
       size="md"
       onClose={onClose}
       closeLabel="Close MIDI"
@@ -71,11 +71,13 @@ export function MidiDialog({ onClose }: { onClose: () => void }) {
           ))}
       </div>
       <p className="text-xs text-muted" aria-live="polite" data-testid="midi-last">
-        {s.learning
-          ? 'Press a pad, key or button on the controller…'
-          : s.last
-            ? `Last from the controller: ${inputName(s.last)}`
-            : 'Nothing from the controller yet.'}
+        {s.settings.deviceName === null
+          ? 'Choose the device first, then press Set… beside what a pad should do.'
+          : s.learning
+            ? 'Press a pad, key or button on the controller…'
+            : s.last
+              ? `Last from the controller: ${inputName(s.last)}`
+              : 'Nothing from the controller yet.'}
       </p>
       <section className="space-y-2">
         <SectionTitle>What the controller does</SectionTitle>
@@ -93,7 +95,7 @@ export function MidiDialog({ onClose }: { onClose: () => void }) {
               >
                 <span className="min-w-0 flex-1 truncate text-sm">{t.name}</span>
                 <span className="text-xs text-muted" data-testid="midi-input">
-                  {mapped ? inputName(mapped.input) : 'Not mapped'}
+                  {mapped ? inputName(mapped.input) : 'Not set'}
                 </span>
                 <Button
                   size="sm"
@@ -104,7 +106,7 @@ export function MidiDialog({ onClose }: { onClose: () => void }) {
                     learn(learning ? null : t.action);
                   }}
                 >
-                  {learning ? 'Cancel' : 'Learn'}
+                  {learning ? 'Cancel' : 'Set…'}
                 </Button>
                 {mapped && (
                   <Button

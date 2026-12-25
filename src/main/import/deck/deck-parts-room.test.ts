@@ -2,11 +2,11 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatBytes } from '../../../shared/format';
-import type { ParsedPresentation } from '../model';
-import type { PptxDeck } from '../pictures';
+import { formatBytes } from '../../../shared/words/format';
+import type { ParsedPresentation } from '../work/model';
+import type { PptxDeck } from '../pictures/pictures';
 import { makeZip } from '../testing/zip-writer';
-import { type BakedDeck, KEEP_FREE_BYTES } from './bake';
+import { type BakedDeck, KEEP_FREE_BYTES } from './keynote/bake';
 import {
   addDeckMedia,
   addNativeDeckMedia,
@@ -17,7 +17,7 @@ import {
 
 // The disk as each import's own call sees it (media-store's diskFreeBytes), where a test says; the real one otherwise.
 const room = vi.hoisted(() => ({ free: null as (() => number) | null }));
-vi.mock('../media-store', async (importOriginal) => {
+vi.mock('../media/media-store', async (importOriginal) => {
   const real = await importOriginal<{ diskFreeBytes: (dir: string) => number }>();
   return { ...real, diskFreeBytes: (dir: string) => (room.free ? room.free() : real.diskFreeBytes(dir)) };
 });
@@ -51,7 +51,7 @@ beforeEach(() => {
 afterEach(() => {
   room.free = null;
   held.clear();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const KB = 1024;
@@ -102,7 +102,7 @@ const disk =
 
 /** media-store's sentence for a file it has no room to copy, word for word. */
 const sentence = (name: string, bytes: number) =>
-  `Not enough free disk space to copy ${name} (${formatBytes(bytes)}). Drashti keeps ${formatBytes(KEEP_FREE_BYTES)} free for the show.`;
+  `Not enough free space on the drive to copy ${name} (${formatBytes(bytes)}). Drashti keeps 2 GB free for the show.`;
 const NO_ROOM = (bytes: number) => sentence(OPERATOR, bytes);
 
 describe('a deck’s parts leave the 2 GB kept free (security PATH-5, X06)', () => {
@@ -139,7 +139,7 @@ describe('a deck’s parts leave the 2 GB kept free (security PATH-5, X06)', () 
     const others = () => (inFolder() > 0 ? PART : 0);
     await expect(
       takeParts(deck(), WANTED, dir, { fileName: OPERATOR, freeBytes: disk(700 * KB, others) }),
-    ).rejects.toThrow('Not enough free disk space to copy Placeholder deck.pptx');
+    ).rejects.toThrow('Not enough free space on the drive to copy Placeholder deck.pptx');
     expect(readdirSync(dir)).toEqual([]);
   });
 

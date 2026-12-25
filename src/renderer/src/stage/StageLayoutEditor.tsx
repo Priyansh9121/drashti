@@ -1,8 +1,8 @@
-import { Loading } from '../ui/States';
-import { lazy, Suspense, useRef, useState } from 'react';
-import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar';
-import { shortcutText } from '../../../shared/keymap';
-import type { StageBackgroundMedia, StageBox, StageBoxKind } from '../../../shared/stage-layouts';
+import { Loading } from '../ui/panels/States';
+import { useEffect, useRef, useState } from 'react';
+import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar/calendar';
+import { shortcutText } from '../../../shared/controls/keymap';
+import type { StageBackgroundMedia, StageBox, StageBoxKind } from '../../../shared/stage/stage-layouts';
 import {
   AUDIENCE_BOX_MIN,
   isPictureBox,
@@ -13,33 +13,36 @@ import {
   STAGE_HEIGHT,
   STAGE_WIDTH,
   typedFrame,
-} from '../../../shared/stage-layouts';
-import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
-import { countsDown } from '../../../shared/timers';
+} from '../../../shared/stage/stage-layouts';
+import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/controls/looks';
+import { countsDown } from '../../../shared/messages-and-timers/timers';
 import { BoxCanvas } from '../boxes/BoxCanvas';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
-import { StageLayoutView } from '../render/StageLayoutView';
-import { StageView } from '../render/StageView';
-import { PlacedInParent } from '../render/Placed';
+import { StageLayoutView } from '../render/stage-screen/StageLayoutView';
+import { StageView } from '../render/stage-screen/StageView';
+import { PlacedInParent } from '../render/slide/Placed';
 import { useFirstGroupLook } from '../screens/screens-store';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Dialog } from '../ui/Dialog';
-import { KeepChangesDialog, settingsChanged } from '../ui/KeepChanges';
-import { plural } from '../ui/text';
-import { ColorInput, Field, Select, Textarea, TextInput } from '../ui/Field';
-import { CopyPlus, FilePlus, LayoutTemplate, Pencil, Plus, Trash2, Undo2 } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Checkbox } from '../ui/Toggle';
-import { Truncate } from '../ui/Truncate';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { chunk31 } from '../ui/chunk';
+import { cx } from '../ui/drawing/cx';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { ownUndo } from '../ui/panels/edit-undo';
+import { KeepChangesDialog, settingsChanged } from '../ui/dialogs/KeepChanges';
+import { plural } from '../ui/drawing/text';
+import { ColorInput, Field, Select, Textarea, TextInput } from '../ui/panels/Field';
+import { CopyPlus, FilePlus, LayoutTemplate, Pencil, Plus, Trash2, Undo2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { Truncate } from '../ui/lists/Truncate';
 import { useHallPicture } from './hall-picture';
 import { BoxLookFields, BoxOrderButtons, ClockBoxFields, TimerBoxFields } from './StageBoxFields';
 import { StageTemplateDialog } from './StageTemplateDialog';
 import { TypedNumberField } from './TypedNumberField';
-import { MediaPicker } from '../editor/MediaPicker';
-import { useMedia } from '../library/library-store';
+import { MediaPicker } from '../editor/tools/MediaPicker';
+import { useMedia } from '../library/list/library-store';
+import { ImportFilesButton } from '../library/list/MediaList';
 import {
   addBox,
   bindStageTimerToBox,
@@ -70,8 +73,9 @@ import {
  * (Session 54) makes a ready-made layout and its timer, and chooses it for every stage screen at once.
  */
 
-const TimerForm = lazy(() =>
-  import('../operator/TimerForm').then((module) => ({ default: module.TimerForm })),
+const TimerForm = chunk31(() => import('../operator/timers/TimerForm')).part(
+  (m) => m.TimerForm,
+  () => <Loading immediate label="Loading the timer…" className="min-h-48" />,
 );
 
 /** The layout every stage screen shows now (Session 55, the engine's state): its id, or null for Standard. */
@@ -145,6 +149,7 @@ function BackgroundMediaSettings({ background }: { background: StageBackgroundMe
         <MediaPicker
           title="Stage background picture or video"
           playableOnly
+          importButton={<ImportFilesButton />}
           onChoose={(media) => {
             if (media.kind === 'audio' || media.missing || media.unplayable) return;
             const kind = media.kind;
@@ -203,18 +208,15 @@ function BoxSettings({ box }: { box: StageBox }) {
       {box.kind === 'audience' ? (
         // The hall's picture (Session 50): no words of its own, so no size, colour or alignment.
         <p className="text-xs text-muted" data-testid="stage-box-audience-note">
-          What the hall’s screens show now, as the first audience group shows it: the background, the slide,
-          messages, black-out and the Wallpaper too, at 16:9 with black around it. The boxes after it in the
-          list draw over it. Resized here, it goes no smaller than {AUDIENCE_BOX_MIN.width} ×{' '}
-          {AUDIENCE_BOX_MIN.height}, so “Audience off” and “No audience screens” can be read in it.
+          What the hall’s screens show now, at 16:9 with black around it, black-out and the wallpaper too.
+          Boxes lower in the list lie over it. Its smallest size is {AUDIENCE_BOX_MIN.width} ×{' '}
+          {AUDIENCE_BOX_MIN.height}.
         </p>
       ) : box.kind === 'videoInput' ? (
         // The chosen video input (Session 55): a picture too, with no words of its own.
         <p className="text-xs text-muted" data-testid="stage-box-input-note">
-          The video input chosen in the Stage screen panel, live, whatever the audience screens show: at the
-          mandir, the video mixer’s programme. When the audience shows it too, both use the same picture from
-          the device. A node’s screen and a stage tablet name it instead. The boxes after it in the list draw
-          over it.
+          The camera or mixer chosen in the Stage screen panel, live, whatever the hall’s screens show. A
+          node’s screen and a stage tablet show its name instead.
         </p>
       ) : (
         <Checkbox
@@ -301,18 +303,16 @@ function BoxSettings({ box }: { box: StageBox }) {
           </Field>
           {makingTimer ? (
             <div className="min-h-48">
-              <Suspense fallback={<Loading immediate label="Loading the timer…" className="min-h-48" />}>
-                <TimerForm
-                  initial={null}
-                  onCreated={(timerId) => {
-                    bindStageTimerToBox(makingTimer.layoutId, makingTimer.boxId, timerId);
-                  }}
-                  onDone={() => {
-                    returnTimerFocus.current = true;
-                    setMakingTimer(null);
-                  }}
-                />
-              </Suspense>
+              <TimerForm
+                initial={null}
+                onCreated={(timerId) => {
+                  bindStageTimerToBox(makingTimer.layoutId, makingTimer.boxId, timerId);
+                }}
+                onDone={() => {
+                  returnTimerFocus.current = true;
+                  setMakingTimer(null);
+                }}
+              />
             </div>
           ) : (
             <Button
@@ -333,8 +333,7 @@ function BoxSettings({ box }: { box: StageBox }) {
             </Button>
           )}
           <p className="text-xs text-muted">
-            This box has its own timer choice. A timer appears on audience screens only when you show it
-            there.
+            This is for the stage alone. The hall sees a timer only when you show it there.
           </p>
         </div>
       )}
@@ -495,6 +494,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
   const [renaming, setRenaming] = useState(false);
   // A box being dragged (Session 55): the layout as it was when the drag began, for one Undo step at its end.
   const dragFrom = useRef<typeof s.editing>(null);
+  useEffect(() => (s.open ? ownUndo({ undo: undoStage }) : undefined), [s.open]);
   if (!s.open) return null;
   const e = s.editing;
   const dirty = isDirty(s);
@@ -539,7 +539,10 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
                   icon={Undo2}
                   kbd={platform ? shortcutText('undo', platform) : undefined}
                   data-testid="stage-layout-undo"
-                  onClick={() => void undoStage()}
+                  onClick={(e) => {
+                    // Once for a double click, as the operator window's Undo line (library/undo/undo.ts pressLineUndo).
+                    if (e.detail <= 1) void undoStage();
+                  }}
                 >
                   Undo
                 </Button>
@@ -560,8 +563,8 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
         </>
       }
     >
-      <nav aria-label="Stage layouts" className="flex w-56 shrink-0 flex-col gap-2 overflow-y-auto">
-        <ul className="space-y-1" data-testid="stage-layout-list">
+      <nav aria-label="Stage layouts" className="ring-room flex w-56 shrink-0 flex-col gap-2 overflow-y-auto">
+        <ul className="space-y-1" data-testid="stage-layout-list" data-follow="">
           {[{ id: STANDARD, name: 'Standard (built in)' }, ...(s.layouts ?? [])].map((l) => {
             const on = (s.shownId || '') === l.id;
             const inUse = chosenId === l.id;
@@ -572,6 +575,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
                   aria-current={on ? 'true' : undefined}
                   aria-describedby={inUse ? 'stage-layout-in-use' : undefined}
                   data-in-use={inUse ? 'true' : undefined}
+                  data-follow-row=""
                   onClick={() => {
                     go(l.id);
                   }}
@@ -634,7 +638,10 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
               variant="danger"
               icon={Trash2}
               data-testid="stage-layout-delete"
-              onClick={() => void remove(chosenNow)}
+              onClick={(e) => {
+                // Once for a double click: the second found it gone, and said so as if Delete had not worked.
+                if (e.detail <= 1) void remove(chosenNow);
+              }}
             >
               Delete
             </Button>
@@ -689,9 +696,8 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
       ) : (
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <Notice tone="info">
-            Standard is the stage screen Drashti comes with: the slide and the next one, notes, the clock,
-            running timers and the stage message, making room as they come and go. It cannot be changed:
-            Duplicate it to make a layout of boxes to place as you like.
+            Standard is the stage screen Drashti comes with, and cannot be changed. Press Duplicate Standard
+            to make one of your own, with boxes to place as you like.
           </Notice>
           <div
             className="relative min-h-0 flex-1 overflow-hidden rounded-lg border border-line bg-black"
@@ -733,9 +739,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
               }}
             />
           </Field>
-          <p className="text-xs text-muted">
-            This background is for the stage screens. Audience screens keep their own background.
-          </p>
+          <p className="text-xs text-muted">For the stage alone: the hall’s screens keep their own.</p>
           <BackgroundMediaSettings key={s.shownId} background={e.backgroundMedia} />
           <section className="space-y-2">
             <SectionTitle>Boxes</SectionTitle>

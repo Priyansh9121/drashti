@@ -2,9 +2,9 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineCommand } from '../../shared/engine/commands';
 import { type EngineState, initialEngineState, type PipLayer } from '../../shared/engine/state';
-import { IPC } from '../../shared/ipc';
-import { builtInPipLayout, type PipLayout, type PipLayoutsState } from '../../shared/pip-layouts';
-import { DEFAULT_PIP_PLACE } from '../../shared/pip';
+import { IPC } from '../../shared/bridge/ipc';
+import { builtInPipLayout, type PipLayout, type PipLayoutsState } from '../../shared/pip/pip-layouts';
+import { DEFAULT_PIP_PLACE } from '../../shared/pip/pip';
 import { handlePipLayouts } from './pip-layouts-ipc';
 import { PipLayoutsLibrary } from './pip-layouts';
 

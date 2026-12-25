@@ -1,13 +1,13 @@
-import type { Size } from '../../../shared/scaling';
-import type { Corners } from '../../../shared/screen-geometry';
-import { frameBands } from '../../../shared/screen-geometry';
+import type { Size } from '../../../shared/screens/scaling';
+import type { Corners } from '../../../shared/screens/screen-geometry';
+import { frameBands } from '../../../shared/screens/screen-geometry';
 
 /** A number as an SVG path takes it, to a hundredth of a pixel. */
 const n = (v: number) => String(Math.round(v * 100) / 100);
 
 /*
  * Black over the window outside a pinned picture (x27, the owner's Q60-20): a screen warped out of square draws no clip
- * at its picture's edges (each would cost a surface drawn again every frame: render/canvas-clip.ts), so whatever the
+ * at its picture's edges (each would cost a surface drawn again every frame: render/slide/canvas-clip.ts), so whatever the
  * show draws past its canvas (a picture filling a screen of another shape, a slide moving in) is covered here instead.
  * Four bands along the window's edges, each an SVG of the window less the picture's quad (even-odd), in the window's own
  * pixels: drawn once, unwarped, over the picture, small enough to cost nothing while the show moves under them.

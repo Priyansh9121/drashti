@@ -5,22 +5,22 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type DeckSlide, stepCount } from '../../../shared/deck';
-import type { ConflictChoice } from '../../../shared/import';
-import type { PicturesResult } from '../../../shared/pictures';
-import { readInfo } from '../../convert/read-info';
-import { openDatabase } from '../../db/database';
-import { ImportRepo } from '../../db/imports';
-import { MediaRepo } from '../../db/media';
-import { PresentationRepo } from '../../db/presentations';
-import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
-import { MediaStore, UPLOADS_DIR } from '../media-store';
-import { runImport } from '../pipeline';
-import * as bake from './bake';
+import { type DeckSlide, stepCount } from '../../../shared/decks/deck';
+import type { ConflictChoice } from '../../../shared/library/import';
+import type { PicturesResult } from '../../../shared/slides/pictures';
+import { readInfo } from '../../convert/plan/read-info';
+import { openDatabase } from '../../db/base/database';
+import { ImportRepo } from '../../db/media/imports';
+import { MediaRepo } from '../../db/media/media';
+import { PresentationRepo } from '../../db/library/presentations';
+import { ffmpegHere, testFfmpeg } from '../../testing/processes/ffmpeg-here';
+import { MediaStore, UPLOADS_DIR } from '../media/media-store';
+import { runImport } from '../work/pipeline';
+import * as bake from './keynote/bake';
 import { makeDeckMedia, makeTestDeck, type TestDeckSlide, TRIAL_SLIDES } from '../testing/make-deck';
 import { placeholderSlides } from '../testing/timing-placeholders';
-import { readZipEntries } from '../zip';
-import { copyZipReplacing } from './zip-copy';
+import { readZipEntries } from '../files/zip';
+import { copyZipReplacing } from './powerpoint/zip-copy';
 
 /*
  * A deck imported "with its animations" (Session 54, C2), end to end in the import: C1's trial deck, its media made
@@ -409,6 +409,60 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
       ]);
     }, 240_000);
 
+    it.each([
+      ['changed', 'UPDATE presentations SET content_rev = content_rev + 1', 'imported'],
+      ['deleted', "UPDATE presentations SET deleted_at = '2026-12-24T00:00:00.000Z'", 'skipped'],
+    ])(
+      'its slides %s in the last moment, while the deck’s media is put away, are left as they are too (alpha.31)',
+      async (_how, change, outcome) => {
+        const t = setup();
+        const deckFile = join(dir, `Placeholder last moment ${outcome}.pptx`);
+        writeFileSync(deckFile, makeTestDeck(placeholderSlides(6), makeDeckMedia(ffmpeg, join(dir, 'made'))));
+        let shown: string | null = null;
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own store below, with apply()
+        const { stage } = MediaStore.prototype;
+        const spy = vi.spyOn(MediaStore.prototype, 'stage').mockImplementation(function (
+          this: MediaStore,
+          ...args
+        ) {
+          if (shown !== null) t.db.prepare(`${change} WHERE id = ?`).run(shown);
+          shown = null;
+          return stage.apply(this, args);
+        });
+        const summary = await t
+          .run(
+            {
+              baker: 'stand-in',
+              converters: 'stand-in',
+              pages: 6,
+              onWrote: (w) => {
+                shown ??= w.presentationId;
+              },
+            },
+            [deckFile],
+          )
+          .finally(() => {
+            spy.mockRestore();
+          });
+        const items = t.report(summary.id)?.items;
+        expect(items).toHaveLength(1);
+        expect(items?.[0]).toMatchObject({
+          outcome,
+          message: expect.stringMatching(/while its animations were being made/u) as string,
+        });
+        if (outcome === 'imported')
+          expect(decksNow(t, items?.[0]?.target?.id ?? '')).toEqual([
+            'picture',
+            'picture',
+            '1 steps',
+            'picture',
+            'picture',
+            'picture',
+          ]);
+      },
+      240_000,
+    );
+
     it('an edit wins but its marks cannot be cleared: the log says so by the presentation’s id, never a path (S31’s NIT-1)', async () => {
       const t = setup();
       const deckFile = join(dir, 'Placeholder edited, not cleared.pptx');
@@ -529,7 +583,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
       const summary = await t.run({ baker: 'stand-in', converters: 'stand-in' }, [file]);
       const item = t.report(summary.id)?.items[0];
       const [auto, click] = t.slidesOf(item?.target?.id ?? '');
-      // The deck's own, with its slide and at its click, each across its three slides (main/engine/across-slides.ts):
+      // The deck's own, with its slide and at its click, each across its three slides (main/engine/videos/across-slides.ts):
       // never a slide's sound cue.
       expect([auto?.cues, click?.cues]).toEqual([[], []]);
       const mediaOf = (s: typeof auto) =>
@@ -841,7 +895,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
       expect(item?.outcome).toBe('imported');
       expect(t.slidesOf(item?.target?.id ?? '').every((s) => !s.slide.deck)).toBe(true);
       expect(item?.issues.find((i) => i.code === 'deck-pictures')?.message).toMatch(
-        /^There is not enough free disk space to make this deck’s animations \(it needs about [\d.]+ [MG]B more than the 2 GB Drashti keeps free\): its slides came in as pictures, without their animations\.$/u,
+        /^There is not enough free space on the drive to make this deck’s animations \(it needs about [\d.]+ [MG]B more than the 2 GB Drashti keeps free\): its slides came in as pictures, without their animations\.$/u,
       );
     }, 120_000);
 

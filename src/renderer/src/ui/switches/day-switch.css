@@ -1,0 +1,200 @@
+/*
+ * The sun switch (DaySwitch.tsx, drawn by DayGlass.tsx): everything in parts of its height, so the small one in the
+ * top bar and the large one in Appearance are one thing. How the parts stand is day-look.ts's.
+ */
+[data-day-switch] {
+  --day-high: 32px;
+  /* The small one's signs are larger in their glass, or they could not be told apart. */
+  --day-sign: 1.5;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: calc(var(--day-high) * 4.1);
+  height: var(--day-high);
+  border-radius: 999px;
+  user-select: none;
+  touch-action: none;
+
+  &[data-day-size='large'] {
+    --day-high: 104px;
+    --day-sign: 1.06;
+  }
+}
+[data-day-glass] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  & > svg:not([data-day-sign]),
+  & > span > svg:is([data-day-part^='glass'], [data-day-part='evening']),
+  & [data-day-part='knob'] > svg:not([data-day-sign]) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* With none of its four colours chosen, in the bar: no glass, a place in the bar's own colour with an edge that is seen. */
+  & [data-day-part='plain'] {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--day-plain-ink) 14%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day-plain-ink) 55%, transparent);
+  }
+  /* The evening's light, along the foot of the pill. */
+  & svg[data-day-part='evening'] {
+    inset: calc(var(--day-high) * 0.6) auto auto 0;
+    width: calc(var(--day-high) * 2);
+    height: calc(var(--day-high) * 0.375);
+  }
+  & [data-day-part='knob'] {
+    position: absolute;
+    left: calc(var(--day-high) * 0.06);
+    top: calc(var(--day-high) * 0.06);
+    width: calc(var(--day-high) * 1.08);
+    height: calc(var(--day-high) * 0.88);
+  }
+  & [data-day-far] {
+    position: absolute;
+    top: calc(var(--day-high) * (0.5 - 0.3 * var(--day-sign)));
+    left: calc(var(--day-high) * (0.6 + 0.96667 * var(--day-stop, 0) - 0.3 * var(--day-sign)));
+    width: calc(var(--day-high) * 0.6 * var(--day-sign));
+    height: calc(var(--day-high) * 0.6 * var(--day-sign));
+    &[data-day-far='1'] {
+      --day-stop: 1;
+    }
+    &[data-day-far='2'] {
+      --day-stop: 2;
+    }
+    &[data-day-far='3'] {
+      --day-stop: 3;
+    }
+  }
+  /* The shade the knob casts on the pill: a gradient under it, never a blur. */
+  & [data-day-cast] {
+    position: absolute;
+    inset: 4% -7% -11%;
+    border-radius: 999px;
+    background: radial-gradient(closest-side, rgb(20 12 8 / 55%) 62%, rgb(20 12 8 / 18%) 84%, transparent);
+  }
+  & [data-day-part='bead'] {
+    position: absolute;
+    /* As far from the disc as from the sun, whose rays go out further. */
+    left: calc(50% - var(--day-high) * (0.13 - 0.01 * var(--day-sign)));
+    top: calc(var(--day-high) * 0.37);
+    width: calc(var(--day-high) * 0.26);
+    height: calc(var(--day-high) * 0.26);
+    border-radius: 50%;
+    background:
+      radial-gradient(60% 60% at 36% 28%, rgb(255 255 255 / 85%), transparent 70%),
+      var(--day-bead, var(--color-primary));
+  }
+}
+[data-day-glass] [data-day-sign] {
+  position: absolute;
+  left: calc(50% - var(--day-high) * 0.3 * var(--day-sign));
+  top: calc(50% - var(--day-high) * 0.3 * var(--day-sign));
+  width: calc(var(--day-high) * 0.6 * var(--day-sign));
+  height: calc(var(--day-high) * 0.6 * var(--day-sign));
+}
+
+/* Its four stops, a quarter each, over the drawing. */
+[data-day-stops] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+
+  & [role='radio'] {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: radial-gradient(closest-side, rgb(255 255 255 / 26%), transparent);
+    background-size: 0 0;
+  }
+  & [role='radio'][aria-checked='false']:hover {
+    background-size: 100% 100%;
+  }
+}
+[data-day-switch] [data-day-part='knob'] {
+  transition: scale var(--dur-press) var(--ease-out);
+}
+[data-day-switch]:has([aria-checked='true']:active) [data-day-part='knob'] {
+  scale: 0.96;
+}
+/*
+ * In the top bar: a round key, clear of the keys beside it, whose tray goes 3 px past them. Open, it is as wide as the pill
+ * (day-bar.ts says how it gets there), and nothing is under it but the bar.
+ */
+[data-day-small] {
+  --day-plain-ink: var(--console-hdt, var(--color-on-header));
+  --day-bead: var(--console-bar-bead, var(--day-plain-ink));
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  justify-content: flex-end;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: 3px;
+
+  & [data-day-key] {
+    --day-high: 36.36px;
+    --day-sign: 1.46;
+    position: relative;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+  }
+}
+[data-day-wide] [data-day-small] {
+  width: 132px;
+
+  & [data-day-key] {
+    z-index: 1;
+    pointer-events: none;
+  }
+  &:not([data-day-moving]) [data-day-key] {
+    visibility: hidden;
+  }
+  /* Over the place it will have the keys are still on their way out: only what is drawn of the pill takes a press. */
+  &[data-day-moving] {
+    pointer-events: none;
+  }
+}
+/* What is drawn of the pill on its way out of the key; it stands still in it, where each of its signs can be pressed. */
+[data-day-grows] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  [data-day-moving] > & {
+    overflow: hidden;
+    border-radius: 999px;
+
+    /* Its end that is still on the way has an edge too. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 16px;
+      border-style: solid;
+      border-width: 1.5px 0 1.5px 1.5px;
+      border-color: color-mix(in srgb, var(--day-plain-ink) 45%, transparent);
+      border-radius: 16px 0 0 16px;
+      pointer-events: none;
+    }
+  }
+  & > * {
+    position: absolute;
+    top: 0;
+    right: 0;
+    pointer-events: auto;
+  }
+}
+/* Open, Audience and Stage go on saying what they said (day-bar.ts): a press on one moves no key under the hand. */
+[data-day-wide] [data-day-says='none'] {
+  display: none !important;
+}
+[data-day-wide] [data-day-says='word'] {
+  display: inline-grid !important;
+}

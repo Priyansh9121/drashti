@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserWindow, WebContents } from 'electron';
 import { expect, it, vi } from 'vitest';
-import type { PreparedSource } from '../../shared/editable-source';
+import type { PreparedSource } from '../../shared/decks/editable-source';
 import { EditablePdfSessions } from '../pictures/editable-pdf-session';
 import { clippedDeckPdf } from './testing/pdf-native-effects';
 
@@ -102,6 +102,6 @@ it('returns only fully accepted PDF pages when the preparation budget ends', asy
     session.stop();
     await reading;
     vi.useRealTimers();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

@@ -1,14 +1,14 @@
 import type { DragEvent } from 'react';
-import type { NewItem } from '../../../shared/playlists';
-import { useConvert } from '../library/convert-store';
-import { copyFor } from '../library/converting';
-import { importPaths } from '../library/import-store';
+import type { NewItem } from '../../../shared/playlists/playlists';
+import { useConvert } from '../library/videos/convert-store';
+import { copyFor } from '../library/videos/converting';
+import { importFromButton31, importPaths } from '../library/import/import-store';
 import { useNotice } from '../operator/actions';
-import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag';
+import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/rows/drag';
 import { musicAction, useMusic } from './music-store';
 
 /*
- * Bringing sounds into Audio (Session 44; Priyansh: "I can add by drag and drop, in audio and import audio via
+ * Bringing sounds into Audio (Session 44; the owner: "I can add by drag and drop, in audio and import audio via
  * a small plus sign which says create playlist and import, only 2 options"). Audio's + makes an audio
  * playlist or imports sounds into the one shown; sound files dragged from the Finder or Explorer, or sounds
  * dragged from the library's sheet, go into the audio playlist they are dropped on. Only sounds go into an
@@ -67,7 +67,9 @@ export async function importSoundsInto(playlistId: string | null, paths: readonl
 
 /** Import (Audio's +): the system's dialog for sounds, then into the audio playlist shown (a new one when none). */
 export async function importSounds(playlistId: string | null): Promise<void> {
-  await importSoundsInto(playlistId, await window.drashti.library.pickImportPaths('sounds'));
+  const paths = await window.drashti.library.pickImportPaths('sounds');
+  if (paths.length === 0) return;
+  await importFromButton31('audio-import', paths, (made) => addSoundsMade(playlistId, made));
 }
 
 /** Whether a drag is something an audio playlist takes: files, or media from the library. */

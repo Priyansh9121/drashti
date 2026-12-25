@@ -1,18 +1,18 @@
 import { useId, useState } from 'react';
-import type { BoxOrder, StageBox, StageTimerFormat, StageVAlign } from '../../../shared/stage-layouts';
+import type { BoxOrder, StageBox, StageTimerFormat, StageVAlign } from '../../../shared/stage/stage-layouts';
 import {
   arrangeBoxes,
   MAX_OUTLINE,
   STAGE_BOX_NAMES,
   STAGE_TIMER_FORMATS,
   STAGE_VALIGNS,
-} from '../../../shared/stage-layouts';
-import { FLASH_FOR_MS } from '../../../shared/stage-timer';
-import { parseDuration, timerDuration } from '../../../shared/timers';
-import { IconButton } from '../ui/Button';
-import { ColorInput, Field, Select, Slider, TextInput } from '../ui/Field';
-import { ArrowDown, ArrowUp, BringToFront, SendToBack } from '../ui/icons';
-import { Checkbox, Toggle } from '../ui/Toggle';
+} from '../../../shared/stage/stage-layouts';
+import { FLASH_FOR_MS } from '../../../shared/stage/stage-timer';
+import { parseDuration, timerDuration } from '../../../shared/messages-and-timers/timers';
+import { IconButton } from '../ui/buttons/Button';
+import { ColorInput, Field, Select, Slider, TextInput } from '../ui/panels/Field';
+import { ArrowDown, ArrowUp, BringToFront, SendToBack } from '../ui/drawing/icons';
+import { Checkbox, Toggle } from '../ui/buttons/Toggle';
 import { change } from './stage-layouts-store';
 import { TypedNumberField } from './TypedNumberField';
 
@@ -74,7 +74,7 @@ export function BoxOrderButtons({ box }: { box: StageBox }) {
   ];
   return (
     <div className="space-y-1">
-      <p className="text-xs font-medium text-muted">In front or behind</p>
+      <p className="d-label">In front or behind</p>
       <div className="flex flex-wrap gap-1" data-testid="stage-box-order">
         {buttons.map(([how, label, icon]) => (
           <IconButton

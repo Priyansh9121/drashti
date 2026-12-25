@@ -3,7 +3,7 @@ import type { EngineState } from '../../../shared/engine/state';
 import { initialEngineState } from '../../../shared/engine/state';
 import type { FileTarget } from '../files/file-menu';
 import { fileMenuEntries } from '../files/file-menu';
-import { usePlaylists } from '../playlists/playlist-store';
+import { usePlaylists } from '../playlists/panel/playlist-store';
 import { wrapWords } from './quote-pictures';
 import { addWhenEndsToMenu, lastSecondsOf, whenEndsEntries } from './when-ends';
 

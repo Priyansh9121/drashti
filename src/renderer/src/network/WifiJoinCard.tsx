@@ -1,18 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Ref } from 'react';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
 import {
   encodeWifiQr,
   readWifiJoin,
   WIFI_ENTERPRISE_REFUSAL,
   type WifiJoinDetails,
   type WifiJoinResult,
-} from '../../../shared/wifi-qr';
-import { Button } from '../ui/Button';
-import { Field, Select, TextInput } from '../ui/Field';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Checkbox } from '../ui/Toggle';
+} from '../../../shared/phones/wifi-qr';
+import { Button } from '../ui/buttons/Button';
+import { Field, Select, TextInput } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { WaitWords } from '../ui/numbers/Waiting';
 import { QrCode } from './QrCode';
 
 const PRIVATE = { [REPORT_PRIVATE_ATTR]: '' };
@@ -37,7 +38,7 @@ export function WifiJoinSummary({ details }: { details: WifiJoinDetails }) {
           {details.hidden ? ' · hidden network' : ''}
         </p>
         <p className="text-sm text-muted">
-          Scan this first to join the Wi-Fi. Then scan the separate pairing QR below to connect to Drashti.
+          Scan this first to join the Wi-Fi. Then scan the pairing code below to connect to Drashti.
         </p>
       </div>
     </div>
@@ -70,7 +71,6 @@ export function WifiJoinForm({
       {...PRIVATE}
       onSubmit={(event) => {
         event.preventDefault();
-        if (busy) return;
         const parsed = readWifiJoin({ ssid, password, authentication, hidden });
         if (!parsed.ok) {
           setError(parsed.message);
@@ -80,7 +80,7 @@ export function WifiJoinForm({
         onSave(parsed.details);
       }}
     >
-      <Field label="Network name" hint="Type it exactly as the Wi-Fi shows it; up to 32 bytes.">
+      <Field label="Network name" hint="Type it exactly as the phone’s Wi-Fi list shows it.">
         <TextInput
           ref={nameRef}
           value={ssid}
@@ -142,12 +142,11 @@ export function WifiJoinForm({
         {...PRIVATE}
       />
       {error && <Notice tone="warning">{error}</Notice>}
-      <p className="text-xs text-muted">
-        Remembered only for this OS user on this computer. Anyone who photographs the QR can join this Wi-Fi.
-        Pairing with Drashti is a separate step.
+      <p className="text-sm text-muted">
+        Kept on this computer only. Anyone who photographs the code can join this Wi-Fi.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy || enterprise}>
+        <Button type="submit" busy={busy} disabled={enterprise}>
           Remember on this computer
         </Button>
         <Button onClick={onCancel} disabled={busy}>
@@ -207,6 +206,8 @@ function WifiJoinState({ editable }: { editable: boolean }) {
       if (result.ok) {
         setDetails(result.details);
         setEditing(false);
+        // Forget goes with its answer, as the form does: the keyboard to Edit from both.
+        wasEditing.current = true;
       } else setError(result.message);
     } catch {
       setError(FAILED);
@@ -219,7 +220,9 @@ function WifiJoinState({ editable }: { editable: boolean }) {
       <SectionTitle>1. Join the Wi-Fi</SectionTitle>
       {error && <Notice tone="warning">{error}</Notice>}
       {!loaded ? (
-        <p className="text-sm text-muted">Reading Wi-Fi details…</p>
+        <p role="status" className="text-sm text-muted">
+          <WaitWords>Reading Wi-Fi details…</WaitWords>
+        </p>
       ) : editable && editing ? (
         <WifiJoinForm
           details={details ?? EMPTY}
@@ -234,8 +237,8 @@ function WifiJoinState({ editable }: { editable: boolean }) {
             <WifiJoinSummary details={details} />
           ) : (
             <p className="text-sm text-muted">
-              No Wi-Fi QR configured. Join the computer’s Wi-Fi in the phone’s settings, then pair with
-              Drashti.{!editable && ' Set up the QR in Pro Mode.'}
+              In the phone’s settings, join the same Wi-Fi as this computer. A code to scan can do it for you
+              {editable ? '.' : ': it is set up in Pro Mode.'}
             </p>
           )}
           {editable && (
@@ -246,14 +249,10 @@ function WifiJoinState({ editable }: { editable: boolean }) {
         </>
       )}
       {editable && loaded && (details !== null || error !== null) && (
-        <Button onClick={() => void change(() => window.drashti.wifiJoin.forget())} disabled={busy}>
+        <Button onClick={() => void change(() => window.drashti.wifiJoin.forget())} busy={busy}>
           Forget Wi-Fi details
         </Button>
       )}
-      <p className="text-xs text-muted">
-        Joining Wi-Fi grants no Drashti permissions and does not turn on phone access. If the pairing page
-        cannot open, use a Wi-Fi network that lets phones reach this computer.
-      </p>
     </section>
   );
 }

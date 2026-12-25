@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { Words31 } from '../ui/movement/Answers31';
 import {
   EDIT_WORDS,
   editsFor,
@@ -12,22 +13,24 @@ import {
   updatedWords,
   type AccessEdit,
   type StatusFilter,
-} from '../../../shared/access-list';
-import { gmailKey, type AccessPerson } from '../../../shared/access-protocol';
-import { plural } from '../../../shared/text';
-import { shortcutKey } from '../operator/useKeymap';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { TextInput } from '../ui/Field';
-import { Download, ListFilter, Search, UserPlus, Users } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { radioKeys, radioTabIndex } from '../ui/radio';
-import { EmptyState, ErrorState, Loading } from '../ui/States';
-import { AddGmailDialog, LengthDialog, ModeDialog, NoteDialog, RevokeDialog } from './AccessDialogs';
+} from '../../../shared/access/access-list';
+import { gmailKey, type AccessPerson } from '../../../shared/access/access-protocol';
+import { plural } from '../../../shared/words/text';
+import { shortcutKey } from '../operator/keys/useKeymap';
+import { Button } from '../ui/buttons/Button';
+import { chunk31 } from '../ui/chunk';
+import { cx } from '../ui/drawing/cx';
+import { useDeviceNow } from '../ui/device-now';
+import { TextInput } from '../ui/panels/Field';
+import { ListFilter, Search, Upload, UserPlus, Users } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
+import { EmptyState, ErrorState, Loading } from '../ui/panels/States';
 import { AccessTable } from './AccessTable';
 import {
   choose,
   connectAccessList,
+  couldNotOpen,
   dismissSaid,
   edit,
   exportShown,
@@ -46,19 +49,8 @@ import {
  * status typed into the Sheet shows here within seconds.
  */
 
-/** This computer's clock, ticking: for "Updated just now" and "Last seen". */
-function useNow(everyMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => {
-      setNow(Date.now());
-    }, everyMs);
-    return () => {
-      clearInterval(t);
-    };
-  }, [everyMs]);
-  return now;
-}
+/** The dialogs, and all that a dialog needs, once the list has been drawn: no part of the window's start. */
+const dialogs = chunk31(() => import('./AccessDialogs'));
 
 const FILTERS: readonly StatusFilter[] = ['all', ...STATUS_ORDER];
 const FILTER_WORDS: Record<StatusFilter, string> = { all: 'All', ...STATUS_WORDS };
@@ -109,14 +101,14 @@ function ChosenBar({ person }: { person: AccessPerson | null }) {
             </p>
           </div>
           <span role="status" className="text-xs text-muted">
-            {busy ? 'Asking the access list…' : ''}
+            {busy && <Words31>Asking the access list…</Words31>}
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {editsFor(person).map((kind) => (
               <Button
                 key={kind}
                 variant={kind === 'revoke' ? 'danger' : 'secondary'}
-                disabled={busy}
+                busy={busy}
                 data-testid={`access-${kind}`}
                 onClick={() => {
                   act(kind, person.gmail);
@@ -134,7 +126,7 @@ function ChosenBar({ person }: { person: AccessPerson | null }) {
             again, change how long access lasts or what they may use, or a note.
           </p>
           <span role="status" className="text-xs text-muted">
-            {busy ? 'Asking the access list…' : ''}
+            {busy && <Words31>Asking the access list…</Words31>}
           </span>
         </>
       )}
@@ -152,6 +144,7 @@ function StatusChoice({ counts }: { counts: Record<StatusFilter, number> }) {
     <div
       role="radiogroup"
       aria-label="Show"
+      data-keys31=""
       className="inline-flex flex-wrap items-center gap-0.5 rounded-md border border-field bg-panel-2 p-0.5"
       onKeyDown={radioKeys(FILTERS, status, pick)}
     >
@@ -165,6 +158,7 @@ function StatusChoice({ counts }: { counts: Record<StatusFilter, number> }) {
             aria-checked={on}
             tabIndex={radioTabIndex(on, i, true)}
             data-testid={`access-show-${f}`}
+            data-key31=""
             className={cx(
               'inline-flex h-7 items-center gap-1.5 rounded-sm border px-2.5 text-xs',
               on
@@ -197,7 +191,9 @@ export function AccessListApp() {
   const busy = useAccessList((s) => s.busy);
   const said = useAccessList((s) => s.said);
   const dialog = useAccessList((s) => s.dialog);
-  const now = useNow(5_000);
+  const asks = dialogs.useCode(dialog !== null, couldNotOpen);
+  // For "Updated just now" and "Last seen".
+  const now = useDeviceNow(5_000);
   const searchBox = useRef<HTMLInputElement>(null);
 
   const people = view?.people ?? null;
@@ -302,6 +298,7 @@ export function AccessListApp() {
       <header
         className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line bg-panel px-4 py-2.5"
         data-testid="access-header"
+        data-window-bar=""
       >
         <h1 className="text-lg font-bold">Access List</h1>
         <p className="text-sm text-muted" data-testid="access-summary">
@@ -349,8 +346,9 @@ export function AccessListApp() {
               Add a Gmail…
             </Button>
             <Button
-              icon={Download}
-              disabled={busy || shown.length === 0}
+              icon={Upload}
+              busy={busy}
+              disabled={shown.length === 0}
               title="Saves the rows shown, in their order, as a CSV file"
               data-testid="access-export"
               onClick={() => void exportShown(shown.map((p) => p.gmail))}
@@ -386,13 +384,13 @@ export function AccessListApp() {
         </div>
         <ChosenBar person={chosenPerson} />
       </main>
-      {dialog?.kind === 'add' && <AddGmailDialog />}
-      {dialog?.kind === 'note' && <NoteDialog key={dialog.gmail} gmail={dialog.gmail} />}
-      {dialog?.kind === 'revoke' && <RevokeDialog gmail={dialog.gmail} done={keyboardBack} />}
-      {dialog?.kind === 'length' && (
-        <LengthDialog key={`${dialog.edit}:${dialog.gmail}`} kind={dialog.edit} gmail={dialog.gmail} />
+      {asks && dialog?.kind === 'add' && <asks.AddGmailDialog />}
+      {asks && dialog?.kind === 'note' && <asks.NoteDialog key={dialog.gmail} gmail={dialog.gmail} />}
+      {asks && dialog?.kind === 'revoke' && <asks.RevokeDialog gmail={dialog.gmail} done={keyboardBack} />}
+      {asks && dialog?.kind === 'length' && (
+        <asks.LengthDialog key={`${dialog.edit}:${dialog.gmail}`} kind={dialog.edit} gmail={dialog.gmail} />
       )}
-      {dialog?.kind === 'mode' && <ModeDialog key={dialog.gmail} gmail={dialog.gmail} />}
+      {asks && dialog?.kind === 'mode' && <asks.ModeDialog key={dialog.gmail} gmail={dialog.gmail} />}
     </div>
   );
 }

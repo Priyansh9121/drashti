@@ -1,15 +1,16 @@
+import { useWorkProps30 } from '../operator/start/operator-work';
 import { useState } from 'react';
 import {
   WALLPAPER_FADE_MAX_MS,
   WALLPAPER_SECONDS_MAX,
   WALLPAPER_SECONDS_MIN,
-} from '../../../shared/wallpapers';
-import { MediaStill } from '../render/MediaStill';
-import { Button, IconButton } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, NumberInput } from '../ui/Field';
-import { ArrowDown, ArrowUp, ImagePlus, X } from '../ui/icons';
-import { Truncate } from '../ui/Truncate';
+} from '../../../shared/wallpapers/wallpapers';
+import { MediaStill } from '../render/video/MediaStill';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, NumberInput } from '../ui/panels/Field';
+import { ArrowDown, ArrowUp, ImagePlus, X } from '../ui/drawing/icons';
+import { Truncate } from '../ui/lists/Truncate';
 import { importWallpapers, saveWallpaper, useWallpapers } from './wallpaper-store';
 
 /*
@@ -21,6 +22,7 @@ import { importWallpapers, saveWallpaper, useWallpapers } from './wallpaper-stor
 const secondsOf = (ms: number) => String(Math.round(ms / 100) / 10);
 
 export function WallpaperEditor() {
+  const work = useWorkProps30('wallpaper-edit-import');
   const id = useWallpapers((s) => s.editing);
   const wallpaper = useWallpapers((s) => s.view?.wallpapers.find((w) => w.id === s.editing) ?? null);
   // The fields as typed (kept when Done is pressed); null: as the wallpaper has them.
@@ -60,7 +62,7 @@ export function WallpaperEditor() {
   return (
     <Dialog
       title={`Edit “${wallpaper.name}”`}
-      subtitle="Its pictures go round in this order, each up for its seconds, fading into the next."
+      subtitle="Its pictures go round in this order, each fading into the next."
       size="md"
       onClose={close}
       testId="wallpaper-editor"
@@ -77,13 +79,16 @@ export function WallpaperEditor() {
               });
             }}
           >
-            Done
+            Save
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3">
-        <ol aria-label="Its pictures, in order" className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+        <ol
+          aria-label="Its pictures, in order"
+          className="ring-room flex max-h-64 flex-col gap-1 overflow-y-auto"
+        >
           {wallpaper.pictures.map((p, i) => (
             <li
               key={`${String(i)}:${p.mediaId}`}
@@ -131,12 +136,17 @@ export function WallpaperEditor() {
           ))}
         </ol>
         <div>
-          <Button size="sm" icon={ImagePlus} onClick={() => void importWallpapers(wallpaper.id)}>
+          <Button
+            {...work}
+            size="sm"
+            icon={ImagePlus}
+            onClick={() => void importWallpapers(wallpaper.id, 'wallpaper-edit-import')}
+          >
             Add pictures…
           </Button>
         </div>
         <div className="flex flex-wrap gap-4">
-          <Field label="Seconds each" error={secondsWrong}>
+          <Field label="Each picture stays (seconds)" error={secondsWrong}>
             <NumberInput
               data-testid="wallpaper-seconds"
               min={WALLPAPER_SECONDS_MIN}
@@ -148,7 +158,7 @@ export function WallpaperEditor() {
               }}
             />
           </Field>
-          <Field label="Fade (seconds)" error={fadeWrong}>
+          <Field label="Fade into the next (seconds)" error={fadeWrong}>
             <NumberInput
               data-testid="wallpaper-fade"
               min={0}

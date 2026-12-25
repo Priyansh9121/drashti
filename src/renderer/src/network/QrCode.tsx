@@ -1,6 +1,14 @@
 import { useMemo } from 'react';
 import { encode } from 'uqr';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
+import { insetCard } from '../ui/lists/cards';
+
+/** A code with what to do beside it: a card that leans toward the mouse, the code sharp on it (motion/cards/card-tilt.ts). */
+export const QR_CARD31 = {
+  ...insetCard('flex flex-wrap items-center gap-4 shadow-card'),
+  'data-tilt': '',
+  'data-tilt-code': '',
+};
 
 /**
  * A QR code, drawn as one SVG path from uqr's modules (black on white, with

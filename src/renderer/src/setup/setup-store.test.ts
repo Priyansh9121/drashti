@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DisplayInfo, ScreenGroupConfig, ScreensSnapshot, ScreenStatus } from '../../../shared/screens';
+import type {
+  DisplayInfo,
+  ScreenGroupConfig,
+  ScreensSnapshot,
+  ScreenStatus,
+} from '../../../shared/screens/screens';
 
 /*
  * Set Up Screens… and Keep these screens? (Session 50): what each display shows, whether what Done or Finish set
@@ -85,7 +90,7 @@ async function fresh() {
   return {
     setup: await import('./setup-store'),
     screens: await import('../screens/screens-store'),
-    keep: await import('../operator/keep-screens-store'),
+    keep: await import('../operator/top-bar/keep-screens-store'),
   };
 }
 

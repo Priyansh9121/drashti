@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PicturesResult } from '../../shared/pictures';
-import type { QuickLookPreview } from '../import/deck/quicklook';
+import type { PicturesResult } from '../../shared/slides/pictures';
+import type { QuickLookPreview } from '../import/deck/keynote/quicklook';
 import { quickLookPictures } from './quicklook-pictures';
 
 /*
@@ -14,7 +14,8 @@ import { quickLookPictures } from './quicklook-pictures';
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 const folder = () => {
   const root = mkdtempSync(join(tmpdir(), 'drashti-quicklook-pictures-'));

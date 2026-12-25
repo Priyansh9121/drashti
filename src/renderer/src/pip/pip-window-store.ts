@@ -1,25 +1,29 @@
 import { create } from 'zustand';
 import type { CommandResult, EngineCommand } from '../../../shared/engine/commands';
 import type { PipPlace } from '../../../shared/engine/state';
-import type { MediaSummary } from '../../../shared/playlists';
-import type { VideoInput } from '../../../shared/video-inputs';
+import type { MediaSummary } from '../../../shared/playlists/playlists';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
 import type { PipLayoutsView } from './pip-layouts-seam';
 import { CLASSIC_ONLY, layoutsBridge, layoutsView } from './pip-layouts-seam';
 
 /*
  * What Picture in Picture's own window (alpha.28 P8) reads, and its one way of sending. Its bridge is its own
- * (preload/page-groups.ts `pip`, shared/ipc-policy.ts): the cameras' list and Media's (read only, to choose from), the
- * place the next box goes (read only), and the box's four commands through tools.command, which the main process
- * checks are the box's (shared/tool-windows.ts). Nothing here reaches the operator window's stores: those reach much more
- * of the bridge than this window is given (release-checks/page-groups.test.ts walks what each page's code reaches).
+ * (preload/page-groups.ts `pip`, shared/bridge/ipc-policy.ts): the cameras' list and Media's (read only, to choose from), the
+ * place the next box goes (read only), the mode (read only), and the box's four commands through tools.command, which
+ * the main process checks are the box's (shared/controls/tool-windows.ts). Nothing here reaches the operator window's stores: those reach much more
+ * of the bridge than this window is given (tests/rules/releasing/page-groups.test.ts walks what each page's code reaches).
  */
 
 export interface PipWindowView {
+  /** Simple Mode now: what sets things up (the layout editor) is Pro Mode's, and its words name Simple Mode's places. */
+  simple: boolean;
   /** The cameras named on this computer (null: still looking), and the one the main window chose. */
   inputs: VideoInput[] | null;
   chosenInput: string | null;
   /** Media's list (null: still looking). */
   media: MediaSummary[] | null;
+  /** How often the keyboard has brought this window forward since it opened. */
+  askedAgain: number;
   /** Where the next box goes, as the main process remembers it (null until read). */
   remembered: PipPlace | null;
   /** The PiP layouts to choose from (P10, through pip-layouts-seam.ts): the classic box alone without them. */
@@ -27,9 +31,11 @@ export interface PipWindowView {
 }
 
 export const usePipWindow = create<PipWindowView>(() => ({
+  simple: false,
   inputs: null,
   chosenInput: null,
   media: null,
+  askedAgain: 0,
   remembered: null,
   layouts: CLASSIC_ONLY,
 }));
@@ -46,7 +52,7 @@ async function readPlace(): Promise<void> {
   try {
     usePipWindow.setState({ remembered: await window.drashti.pip.place() });
   } catch {
-    // The window's own default stands (shared/pip.ts DEFAULT_PIP_PLACE).
+    // The window's own default stands (shared/pip/pip.ts DEFAULT_PIP_PLACE).
   }
 }
 
@@ -60,6 +66,19 @@ let started = false;
 export function connectPipWindow(boxUp: (listener: (up: boolean) => void) => void): void {
   if (started) return;
   started = true;
+  // The window stays open through a change of mode (with Picture in Picture chosen for Simple Mode), so it follows it.
+  void window.drashti.app.getMode().then(
+    (mode) => {
+      usePipWindow.setState({ simple: mode === 'simple' });
+    },
+    () => undefined,
+  );
+  window.drashti.app.onModeChanged((mode) => {
+    usePipWindow.setState({ simple: mode === 'simple' });
+  });
+  window.drashti.tools.onByKeyboard(() => {
+    usePipWindow.setState((s) => ({ askedAgain: s.askedAgain + 1 }));
+  });
   void window.drashti.videoInputs.list().then(
     (view) => {
       usePipWindow.setState({ inputs: view.inputs, chosenInput: view.chosenId ?? null });

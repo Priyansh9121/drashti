@@ -1,8 +1,9 @@
 import { EventEmitter } from 'node:events';
 import { BrowserWindow } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { IPC } from '../../shared/ipc';
-import { STUDIO_CLOSED_SIMPLE, type StudioClosing } from '../../shared/lower-thirds';
+import { IPC } from '../../shared/bridge/ipc';
+import type { StudioClosing } from '../../shared/lower-thirds/lower-thirds';
+import { STUDIO_CLOSED_SIMPLE } from '../../shared/lower-thirds/lower-third-words';
 import { LowerThirdsStudio, studioLetsSimpleMode } from './studio-window';
 
 vi.mock('electron', () => ({ BrowserWindow: vi.fn() }));
@@ -12,6 +13,7 @@ vi.mock('../windows/web-preferences', () => ({ secureWebPreferences: () => ({}) 
 const sent: [string, unknown][] = [];
 vi.mock('../windows/send', () => ({
   pageAlive: (win: { isDestroyed(): boolean } | null) => win !== null && !win.isDestroyed(),
+  stillOpen: (win: { isDestroyed(): boolean } | null) => win !== null && !win.isDestroyed(),
   sendToPage: (win: { isDestroyed(): boolean } | null, channel: string, payload: unknown) => {
     if (win === null || win.isDestroyed()) return false;
     sent.push([channel, payload]);
@@ -81,9 +83,11 @@ const turn = () =>
 
 let win: FakeWindow;
 let studio: LowerThirdsStudio;
+const lost = vi.fn();
 
 beforeEach(() => {
   sent.length = 0;
+  lost.mockClear();
   win = fakeWindow();
   vi.mocked(BrowserWindow).mockImplementation(function made() {
     return win as unknown as BrowserWindow;
@@ -93,6 +97,7 @@ beforeEach(() => {
     background: () => '#000000',
     track: () => undefined,
     log: () => undefined,
+    lost,
   });
 });
 
@@ -181,9 +186,19 @@ describe('the Lower Thirds studio closed for practice or Simple Mode', () => {
     studio.open(null);
     studio.setDirty(true);
     const answer = watched(studio.closeFor('practice'));
-    win.webContents.emit('render-process-gone');
+    win.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
     await turn();
     expect(answer()).toBe('closed');
     expect(win.destroyed).toBe(true);
+    expect(lost, 'said as closed, never as opening again').toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('its page gone with changes not saved: said once, as opening again', () => {
+    studio.open(null);
+    studio.setDirty(true);
+    win.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+    win.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+    expect(win.destroyed).toBe(false);
+    expect(lost).toHaveBeenCalledExactlyOnceWith(false);
   });
 });

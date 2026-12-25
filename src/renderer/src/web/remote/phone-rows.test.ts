@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { PresentationDoc, SlideInfo } from '../../../../shared/library';
-import type { RenderSlide } from '../../../../shared/model';
-import type { PlaylistItemInfo } from '../../../../shared/playlists';
-import type { QuickPin } from '../../../../shared/quick-bar';
-import { pinKey } from '../../../../shared/quick-bar';
-import type { MiddleRow } from '../../playlists/rows';
+import type { PresentationDoc, SlideInfo } from '../../../../shared/library/library';
+import type { RenderSlide } from '../../../../shared/slides/model';
+import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
+import type { QuickPin } from '../../../../shared/controls/quick-bar';
+import { pinKey } from '../../../../shared/controls/quick-bar';
+import type { MiddleRow } from '../../playlists/rows/rows';
 import { phoneRows, rowMenu, rowTap } from './phone-rows';
 
 /*
@@ -192,6 +192,8 @@ describe('the playlist’s rows on a phone (Session 55, Part 9)', () => {
       body: {
         presentationId: 'talk',
         slideIndex: 1,
+        // Its own slide, wherever another helper's change has moved it since the phone read the list (alpha.31).
+        slideId: 't2',
         arrangementId: null,
         playlist: { playlistId: 'pl', itemId: 'i-talk' },
       },

@@ -1,13 +1,13 @@
-import type { ImportItemReport } from '../../shared/import';
-import type { NewItem } from '../../shared/playlists';
-import { folderOf, kindRank, partsInFolderOrder, partTitle } from '../../shared/folder-order';
-import type { PlaylistRepo } from '../db/playlists';
+import type { ImportItemReport } from '../../shared/library/import';
+import type { NewItem } from '../../shared/playlists/playlists';
+import { kindRank, partsInFolderOrder, partTitle } from '../../shared/playlists/folder-order';
+import type { PlaylistRepo } from '../db/playlists/playlists';
 
 /*
  * A folder as one playlist (Session 26c; PLAN §7 "Media and playlists"): a
  * Dropbox folder link's import ends in a new playlist named after the folder
  * (" (2)" when taken), at the top of the list, in the folder's order
- * (shared/folder-order.ts): folder by folder, depth first, each folder's
+ * (shared/playlists/folder-order.ts): folder by folder, depth first, each folder's
  * videos then its decks, A→Z, with a header before each subfolder's part.
  * Its PDFs and pictures wait for one button; then each goes at the end of
  * its folder's part.
@@ -125,6 +125,3 @@ export function addToFolderParts(
   }
   return added;
 }
-
-/** A path's folder as its part's header names it (for the dialog's list). */
-export const partOf = (relative: string): string => partTitle(folderOf(relative));

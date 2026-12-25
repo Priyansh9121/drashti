@@ -1,7 +1,7 @@
 /**
  * Migration 29: the idle rotation's quotes (Session 12).
  *
- * The admin's list of quotes (src/shared/idle.ts): words per language as
+ * The admin's list of quotes (src/shared/wallpapers/idle.ts): words per language as
  * JSON and an attribution, in the admin's order. The rotation's pictures
  * and timing are a setting (`idleRotation`); which groups show it is in each
  * Look. Drashti ships no quotes.

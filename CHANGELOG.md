@@ -2,6 +2,45 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
+## 1.0.0-alpha.31 (25 Dec 2026)
+
+- Untried on show hardware (an older Intel Mac, a Windows PC, a projector): test before going live.
+- Update the computers of one hall together, before a sabha, never during one. Phones and web pages left open load themselves again, but not a tab in a private window. A phone paired as Remote or Stage on the secure address may need to scan a new code once.
+- A new look, in 74 colours and seven families: Day and night (glass over still silk), Made for a purpose (each says what for), Signature, Jewels and metals, Classic, Shiny and Simple. A colour from alpha.30 opens as the nearest new one. Colours of your own are kept.
+- Four of them are on one round key at the top right, from sunrise to night. Press it: it opens, and the keys beside it make room.
+- 3D buttons go down when pressed. The light over the top bar rests during a show. To stop it, turn Moving off in View › Appearance….
+- Slide changes is a key of its own, beside Edit slides. Point at a picture to see the change move, then press one for all the slides. The hall plays it too; with reduced motion or on a slow computer most are a Fade. New: Liquid, Fluted glass, Ink in water, Lens, Silk curtain, Dawn, Curved reveal, and two not for a murti or a saint’s photo: Whirlwind and Through the universes.
+- Twenty-nine big animated timers, full screen or in a corner, among them Mandir rises (Swaminarayan Akshardham, Robbinsville, stone by stone), Flight to sunrise, Rangoli, Thousand diyas, and six for children. The last ten seconds are one large number, and each has an end of its own. In Timers, press Style… to see them play. On a slow computer they move less or stand still.
+- Lower thirds stand in five kinds: Simple, Standard, Premium, Festive and Playful. Twelve are new, of metal, glass, silk, paper and water.
+- Edit slides… is simpler: it shows what you need for the thing you chose; the rest is under All tools. In a PDF, click a printed line and type: only that line changes. Cut a page’s edges, swap a page or split one in two. Save keeps the window open; Save and close closes it.
+- Slides of a PowerPoint that an older Drashti brought in as small films come with a Fade in place of some slide changes. Bring the PowerPoint in again, and every one plays.
+- The page for the access code has the Earth turning behind it (pictures: NASA), still on a slow computer.
+- Quicker to open and work in, most of all with a long playlist on a slow computer. Joining videos is far quicker.
+- Bigger movements, only while nothing is live: what you delete goes as gold dust, and Undo gathers it back. They need Motion on Bold in View › Appearance…. Next, Back, Oops, Black-out and Clear all stay in their place.
+- Make a background… paints 22 kinds of picture for a slide or a wallpaper.
+- Simple Mode: Picture in Picture is in the top bar, and the right column no longer shakes.
+- Pro Mode: Audio and Video are sliders, each with a − and a + key. With no tool open, what is on the screens is listed under LIVE.
+- Oops takes back music started by mistake, and a short video too. Quitting asks first about slides and lower thirds you have not saved.
+- Safer in a sabha: on a Mac, Command+H no longer hides the hall’s picture. Next goes on rightly when another helper takes away the live slide, and after a crash. Recordings, videos and countdowns stay right when the computer’s clock is set. A bad Wi-Fi no longer costs a phone or a screen computer its pairing. A damaged library is never backed up over good copies.
+- Mended: a first press while the window opens is no longer lost; a long text without an empty line comes in whole; when something cannot be saved or brought in, Drashti says why.
+- Taken out: alpha.30’s 51 colours, and parts that no key opened any more.
+- Still open: rare quit crashes seen on test computers, an occasional slow Next, and sound and picture timing. Some older graphics lower thirds can pause briefly the first time: open all hall screens and take each once before a show.
+
+## 1.0.0-alpha.30 (21 Dec 2026)
+
+- Untried on show hardware: test before going live. The longer show runs and full combinations checks follow in alpha.31.
+- Pro Mode now uses the approved Console surfaces and soft controls, with 51 colour sets and shiny gold foil where chosen. Saved layouts and retired colours open on the nearest kept choice. Header controls keep their own readable background in Pro and Simple Mode.
+- Lower Thirds: 94 new three-dimensional designs appear first; the previous designs remain under Older designs. Names, three lines, Gujarati, a logo and editable style controls work with the new designs. The 36 Standard, Pro and Max designs change a name in at most 2.5 seconds.
+- More room between controls, visible Audio and Video level rails, and a next-slide picture that stays clear of Back. Name plates grow before long names shrink; unused third bars disappear. Dates and clocks use this computer's time zone.
+- Optional interface motion adds clear progress, filling favourites, gentle card and drag feedback, and Undo that returns a row to its place. Motion Off and reduced motion stay respected; Next, Back, Oops, Black-out and Clear all keep their immediate actions.
+- Four optional Big moments slide changes: Gold dust, Photo tunnel, Through a letter and Line drawing. New slides still use Fade. Stage changes immediately; reduced motion and computers outside the existing Max requirements use Fade.
+- Stream and recording completion messages confirm what ended; saved recordings have their duration, file name and one Open action.
+- Switching Pro and Simple Mode keeps the same LIVE picture mounted. The reported blanking was not reproduced locally; the suspected remount has been removed, with identity checks for LIVE, hall and stream.
+- Loudness changes settle smoothly. Interface states glide and loading screens follow the selected colours.
+- Live speech captions, AI translation, model packs and Read Words from a Page have been removed. Video caption files, their editable word filters and hand-written translations remain. Existing library data and database migrations are retained.
+- Diagnostics can include bounded numeric show-health reports for stalls, dropped video frames, long tasks and output delays. This does not measure blank pixels, audio underruns or sound-picture drift.
+- Still open: rare quit crashes seen on CI virtual Macs, occasional slow Next, and unsettled sound-picture timing. Some older graphics-based lower thirds can pause briefly on a first take. Open all hall screens and take each lower third once before a show. Existing phone-network, document-link and computer-access cautions from alpha.29 still apply.
+
 ## 1.0.0-alpha.29 (17 Dec 2026)
 
 - Untried on show hardware: test before going live.

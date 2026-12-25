@@ -1,9 +1,9 @@
 import type { BrowserWindow, WebContents } from 'electron';
-import type { PdfJob, PdfPageReceipt, PreparedSource } from '../../shared/editable-source';
+import type { PdfJob, PdfPageReceipt, PreparedSource } from '../../shared/decks/editable-source';
 import type { SourceRead } from '../documents/source-reader';
 import { EditablePdfSessions } from './editable-pdf-session';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { availableParallelism, constants, setPriority, tmpdir } from 'node:os';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { availableParallelism, constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import type {
   DrawnPicturePage,
@@ -14,19 +14,20 @@ import type {
   PicturePage,
   PicturesDone,
   PicturesResult,
-} from '../../shared/pictures';
+} from '../../shared/slides/pictures';
 import {
   inShare,
   MAX_PAGE_TEXT,
   MAX_PICTURE_PAGES,
   PICTURE_ASSET_NAME,
   tidyNotes,
-} from '../../shared/pictures';
-import type { PagePart } from '../../shared/page-part';
-import { sabhaFlowReadingSchema, type SabhaFlowReading } from '../../shared/sabha-flow';
-import type { ScreenConfig } from '../../shared/screens';
+} from '../../shared/slides/pictures';
+import type { PagePart } from '../../shared/pdf/page-part';
+import { makeWorkFolder } from '../import/deck/leftovers';
+import { sabhaFlowReadingSchema, type SabhaFlowReading } from '../../shared/sabha-flow/sabha-flow';
+import type { ScreenConfig } from '../../shared/screens/screens';
 import { fileProblem } from '../plain-errors';
-import { cutText } from '../../shared/text';
+import { cutText } from '../../shared/words/text';
 
 /*
  * Drawing a PDF's pages as pictures (Session 15), in the main process's
@@ -200,7 +201,7 @@ export class PdfPictures {
     const run = this.turn.then(async (): Promise<PartPicture> => {
       if (data.length > MAX_PDF_BYTES)
         return { ok: false, message: 'The page is too big to draw: save the PDF in parts and import those.' };
-      const outDir = await mkdtemp(join(tmpdir(), 'drashti-page-part-'));
+      const outDir = await makeWorkFolder('page-part');
       try {
         const drawn = await this.drawData(Buffer.from(data), outDir, signal, { part });
         if (!drawn.ok) return drawn;

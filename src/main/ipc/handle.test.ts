@@ -1,15 +1,15 @@
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { STOPPED_REFUSAL } from '../../shared/access';
-import type { AudioOutputStatus } from '../../shared/audio';
-import { IPC, type InvokeChannel } from '../../shared/ipc';
-import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
-import { DEFAULT_PIP_PLACE } from '../../shared/pip';
-import type { SimpleFeature } from '../../shared/simple-features';
-import type { SimpleScope } from '../simple-mode';
-import { simpleModeBounds, simpleModeRefusals } from '../simple-mode';
+import { STOPPED_REFUSAL } from '../../shared/access/access';
+import type { AudioOutputStatus } from '../../shared/video-and-sound/audio';
+import { IPC, type InvokeChannel } from '../../shared/bridge/ipc';
+import { SIMPLE_MODE_REFUSAL } from '../../shared/controls/mode';
+import { DEFAULT_PIP_PLACE } from '../../shared/pip/pip';
+import type { SimpleFeature } from '../../shared/controls/simple-features';
+import type { SimpleScope } from '../modes/simple-mode';
+import { simpleModeBounds, simpleModeRefusals } from '../modes/simple-mode';
 import { assignIpcPage } from '../security/ipc-authority';
-import type { IpcPage } from '../../shared/ipc-policy';
+import type { IpcPage } from '../../shared/bridge/ipc-policy';
 import {
   gateChannels,
   handle,
@@ -17,6 +17,7 @@ import {
   lockChannels,
   refusedLater,
   refusedNow,
+  sayUnsaved,
   setGiveWay,
   tellRequests,
 } from './handle';
@@ -58,6 +59,8 @@ const from = (page: string, id = 1): IpcMainInvokeEvent => {
 afterEach(() => {
   gateChannels(null);
   tellRequests(null);
+  sayUnsaved(null);
+  setGiveWay(null);
   lockChannels(() => false, new Map());
 });
 
@@ -183,6 +186,95 @@ describe('the log of every operator request (alpha.21, logs for 100+ installs (a
       ok: true,
       ids: [],
     });
+  });
+});
+
+/*
+ * The library full, held by another program or read-only in the middle of a sabha (alpha.31): every save threw the
+ * database's own words, which no window hears. The slide editor stood at "Saving…" for ever and nothing said why.
+ */
+describe('a change the library refused', () => {
+  const page = from('index.html');
+  const full = () => {
+    throw new Error('placeholder: database or disk is full');
+  };
+  const ready = () => {
+    const said: string[] = [];
+    const logged: string[] = [];
+    tellRequests({
+      logged: (channel) => channel !== IPC.library.listPresentations,
+      tell: (channel, outcome) => {
+        logged.push(`${channel} ${outcome}`);
+      },
+    });
+    sayUnsaved({
+      words: (error) => (String(error).includes('full') ? 'Placeholder: the drive is full.' : null),
+      tell: (words) => {
+        said.push(words);
+      },
+    });
+    // Pro Mode: nothing is locked, but each channel's own way to say no is known.
+    lockChannels(
+      () => false,
+      simpleModeRefusals(() => ({}) as AudioOutputStatus),
+    );
+    return { said, logged };
+  };
+
+  it('is answered as not done, in words, at once or after a wait, never thrown, and told to the operator', async () => {
+    const { said, logged } = ready();
+    for (const later of [false, true]) {
+      handle(IPC.library.saveSlides, () => (later ? Promise.resolve().then(full) : full()));
+      expect(await handlers.get(IPC.library.saveSlides)?.(page, 'p-1')).toEqual({
+        ok: false,
+        message: 'Placeholder: the drive is full.',
+        // Only for now: an Undo keeps its step for this one (library/undo/undo.ts), not for one refused for good.
+        again: true,
+      });
+    }
+    // Some never look at their answer: the operator is told whatever the page does with it.
+    expect(said).toEqual(['Placeholder: the drive is full.', 'Placeholder: the drive is full.']);
+    expect(logged).toEqual([`${IPC.library.saveSlides} failed`, `${IPC.library.saveSlides} failed`]);
+  });
+
+  it('is told where the answer has no place for words too; reading is not', async () => {
+    const { said } = ready();
+    handle(IPC.flow.remove, () => full());
+    expect(() => handlers.get(IPC.flow.remove)?.(page, 'f-1')).toThrow('full');
+    handle(IPC.library.listPresentations, () => Promise.resolve().then(full));
+    await expect(handlers.get(IPC.library.listPresentations)?.(page)).rejects.toThrow('full');
+    expect(said).toEqual(['Placeholder: the drive is full.']);
+  });
+
+  it('tells the operator of one whose window closed while it waited for the library', async () => {
+    const { said } = ready();
+    let turn: () => void = () => undefined;
+    setGiveWay(
+      () =>
+        new Promise((go) => {
+          turn = () => {
+            go(() => undefined);
+          };
+        }),
+    );
+    const ran = vi.fn(() => ({ ok: true }) as never);
+    handle(IPC.library.saveSlides, ran);
+    const closing = from('index.html');
+    const answer = handlers.get(IPC.library.saveSlides)?.(closing, 'p-1');
+    Object.assign(closing.sender, { isDestroyed: () => true });
+    turn();
+    await expect(answer).rejects.toThrow('Refused');
+    expect(ran).not.toHaveBeenCalled();
+    expect(said).toEqual([
+      'A change was not saved: its window closed while the library was busy. Make it again.',
+    ]);
+  });
+
+  it('leaves a fault of Drashti’s own thrown, unsaid', async () => {
+    const { said } = ready();
+    handle(IPC.library.saveSlides, () => Promise.reject(new TypeError('placeholder fault')));
+    await expect(handlers.get(IPC.library.saveSlides)?.(page, 'p-1')).rejects.toThrow('placeholder fault');
+    expect(said).toEqual([]);
   });
 });
 

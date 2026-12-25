@@ -1,0 +1,154 @@
+/*
+ * The playlists' column folded to its rail (LeftRail.tsx, left-fold.ts). The list keeps its own width under it, unseen, so
+ * that folding and opening lay out the window once and the list not at all.
+ */
+.arrangement-left-edge {
+  position: absolute;
+  z-index: 21;
+  /* In the middle of the row of the Library and Sabha flow, half on each side of the column's line. */
+  top: calc(var(--room-gap, 8px) + 2px);
+  left: -12px;
+  width: 24px;
+  height: 24px;
+}
+/* The column's divider begins under that key and what is hit round it, so each has every press on its own length. */
+.arrangement-divider[data-below-left-edge] {
+  box-sizing: border-box;
+  padding-top: calc(var(--room-gap, 8px) + 33px);
+}
+
+.arrangement-slot[data-left-folded] {
+  position: relative;
+  z-index: 4;
+  overflow: visible;
+  box-shadow: 1px 0 0 var(--console-ln);
+
+  & > .arrangement-list-column {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: var(--left-open);
+    visibility: hidden;
+    pointer-events: none;
+  }
+  /* The list on its way out (left-fold-motion.ts): it lies over the slides, so its pane is not see-through meanwhile. */
+  &[data-left-going] > .arrangement-list-column {
+    background: color-mix(in srgb, var(--console-s1) var(--console-pa, 100%), var(--console-bg)) !important;
+  }
+}
+
+.left-rail {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-block: calc(var(--room-gap, 8px) - 4px) 4px;
+
+  & > ul {
+    display: flex;
+    min-height: 0;
+    width: 100%;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    /* A tile's ring, 2 px out, whole at both ends. */
+    padding-block: 4px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  & li {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+
+    /* A folder and what is in it, as one: a hairline beside all their keys (over the 4 px between two of them). */
+    &[data-folder-line]::before {
+      position: absolute;
+      top: -4px;
+      bottom: 0;
+      left: 5px;
+      width: 1px;
+      background: color-mix(in srgb, var(--color-muted) 60%, transparent);
+      content: '';
+      pointer-events: none;
+    }
+    &[data-folder-line='begins']::before {
+      top: 6px;
+    }
+    &[data-folder-line='ends']::before {
+      bottom: 6px;
+    }
+  }
+}
+
+.left-rail-line {
+  width: 24px;
+  height: 1px;
+  flex-shrink: 0;
+  margin-block: 4px;
+  background: var(--console-ln);
+}
+
+.left-rail-tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: var(--console-tx);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+
+  & > * {
+    pointer-events: none;
+  }
+  &[data-testid='left-rail-playlist'] {
+    --follow-ground: var(--console-s2);
+    background-color: var(--console-s2);
+  }
+  &[aria-current='true'] {
+    background-color: var(--console-selected);
+    box-shadow: inset 0 0 0 2px var(--console-ac);
+  }
+}
+.left-rail .left-rail-new {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+/* What was just taken away, and Undo, at the rail's foot: its words lie beside it, over the slides, and let every press
+   through. */
+.left-rail [data-testid='undo-removal'] {
+  position: relative;
+  width: 100%;
+  justify-content: center;
+  padding: 6px 0 2px;
+
+  & > span:first-child {
+    position: absolute;
+    bottom: 4px;
+    left: calc(100% + 10px);
+    width: max-content;
+    max-width: 240px;
+    padding: 8px 12px;
+    border: 1px solid var(--console-ln);
+    border-radius: 10px;
+    background: var(--console-s2);
+    color: var(--console-tx);
+  }
+  & button {
+    margin: 0;
+    padding-inline: 5px;
+  }
+  & :is(kbd, button svg) {
+    display: none;
+  }
+}

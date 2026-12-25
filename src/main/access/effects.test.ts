@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { initialEngineState } from '../../shared/engine/state';
-import type { StreamStatus } from '../../shared/stream';
-import { STOP_FADE_MS } from '../../shared/access';
+import type { StreamStatus } from '../../shared/stream/stream';
+import { STOP_FADE_MS } from '../../shared/access/access';
 import { followAccess, showCounter, streamCounter, TELL_NODES_EVERY_MS } from './effects';
 import { type AccessState, setAccessState } from './gate';
 import type { ActivityKind } from './service';

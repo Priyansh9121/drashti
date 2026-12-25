@@ -26,7 +26,7 @@ export function isAppUrl(
   }
   path = path.replace(/\\/g, '/').replace(/^\/([A-Za-z]:)/, '$1');
   // The address parser leaves an encoded separator inside its segment ("..%2F"), but decoded it is a step
-  // out: no dot segment and no NUL once decoded, as the phones' server refuses them (network/web-files.ts).
+  // out: no dot segment and no NUL once decoded, as the phones' server refuses them (network/server/web-files.ts).
   if (path.includes('\0') || path.split('/').some((part) => part === '..' || part === '.')) return false;
   const dir = opts.rendererDir.replace(/\\/g, '/').replace(/\/+$/, '');
   return path.startsWith(dir + '/');

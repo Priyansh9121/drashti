@@ -1,0 +1,283 @@
+/* Private paint only. The pointer target and the native show-command path never move or wait. */
+/*
+ * A press lands on the button itself, never on the words or icon in it. The first press in a window still opening opens
+ * it (ui/movement/motion.ts), and every button then draws its words and icon anew before that press's mousedown comes: Chromium
+ * gives no click once what the pointer went down on has left the page by then, so the press did nothing (alpha.31).
+ */
+[data-console-button] > * {
+  pointer-events: none;
+}
+body:is(.operator, .editor, [data-console-private])
+  [data-console-button]:not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
+[data-console-shine],
+[data-console-work] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-console-ring] {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--console-divider-active, var(--color-primary));
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-console-shine] > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 220%;
+  opacity: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    110deg,
+    transparent 38%,
+    oklch(from currentColor calc(1 - l) 0 0 / 0.24) 50%,
+    transparent 62%
+  );
+}
+[data-console-work-label] {
+  display: inline-grid;
+  position: relative;
+}
+[data-console-work-label]::before {
+  content: attr(data-console-work-measure);
+  visibility: hidden;
+  grid-area: 1 / 1;
+  white-space: pre;
+}
+[data-console-work-current] {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+[data-console-work-current] > * {
+  flex-shrink: 0;
+}
+[data-console-work-label] > span {
+  grid-area: 1 / 1;
+}
+[data-console-work-label] > span:last-child {
+  visibility: hidden;
+}
+[data-console-work-label][data-done] > span:first-child {
+  visibility: hidden;
+}
+[data-console-work-label][data-done] > span:last-child {
+  visibility: visible;
+}
+[data-console-work] {
+  z-index: 0;
+}
+[data-console-work] > span {
+  position: absolute;
+  inset: 0;
+  background: oklch(from currentColor clamp(0, calc((0.5 - l) * 1000), 1) 0 0);
+  opacity: 0.09;
+  transform-origin: left;
+}
+[data-console-work='unknown'] > span {
+  width: 45%;
+  opacity: 0.07;
+  transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @container style(--a30-hand: yes) {
+    [data-console-button][data-hand31]:enabled:hover
+      > [data-console-shine]
+      > span:not([data-show-control] *) {
+      animation: console-shine var(--a30-shine) var(--a30-out) both;
+    }
+  }
+  html[data-console-motion='on'] body:is(.operator, .editor, [data-console-private]) [data-console-ring] {
+    animation: console-ring var(--a30-ring) var(--a30-out) both;
+  }
+  @container style(--a30-hand: yes) {
+    [data-console-work='known'] > span {
+      transition: transform var(--a30-progress) linear;
+    }
+  }
+  @container style(--a30-hand: yes) {
+    [data-console-work='unknown'] > span {
+      animation: console-work var(--a30-sheen) linear infinite;
+    }
+  }
+}
+@keyframes console-shine {
+  0% {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(55%);
+  }
+}
+@keyframes console-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--a30-ring-x), var(--a30-ring-y));
+  }
+}
+@keyframes console-work {
+  to {
+    transform: translateX(325%);
+  }
+}
+
+[data-console-icon-done] {
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+/* A running task is still the primary action's paint; disabled only prevents duplicate work. */
+body:is(.operator, .editor, [data-console-private]) [data-console-button][data-console-work-state] {
+  isolation: isolate;
+}
+body:is(.operator, .editor, [data-console-private])
+  [data-console-button]:is([data-console-work-state='busy'], [data-console-work-state='done']) {
+  opacity: 1;
+}
+body:is(.operator, .editor, [data-console-private])
+  [data-console-button][data-console-work-state]
+  > :is([data-console-work-label], [data-console-icon], svg, kbd) {
+  position: relative;
+  z-index: 1;
+}
+
+/* V2: the stationary native target keeps taking presses; only its private painted face becomes the bar. */
+[data-console-work-face] {
+  position: absolute;
+  inset: -1px;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  clip-path: inset(0 round 11px);
+}
+[data-console-work-percent] {
+  font-variant-numeric: tabular-nums;
+}
+/*
+ * How much is done is there for everyone (alpha.31): for the keyboard, with movement off, with no graphics chip and in a
+ * contrast theme the button stays as it is, and the same true count fills a bar at its foot, in its words' own colour.
+ */
+[data-console-button][data-console-work-morph='count'] [data-console-work] {
+  inset: auto 10px 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+  forced-color-adjust: none;
+}
+[data-console-button][data-console-work-morph='count'] [data-console-work] > span {
+  background: currentColor;
+  opacity: 1;
+  forced-color-adjust: none;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-arrangement='console'][data-console-motion='on']
+    body:is(.operator, .editor, [data-console-private])
+    [data-console-button][data-console-work-morph='bar'] {
+    background-color: transparent;
+    background-image: none;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--color-fg);
+  }
+  html[data-console-motion='on'] [data-console-work-face] {
+    transition: clip-path var(--a30-move) var(--a30-out);
+  }
+  html[data-console-motion='on'] [data-console-work-morph='bar'] > [data-console-work-face] {
+    --console-work-face-ground: var(--color-panel-3);
+    --console-work-face-image: none;
+    clip-path: inset(75% 0 5% round 4px);
+    background: var(--color-panel-3);
+  }
+  @container style(--a30-hand: yes) {
+    [data-console-work-morph='bar'] [data-console-work] > span {
+      background-color: var(--color-primary);
+      background-image: var(--console-primary-image, none);
+      opacity: 1;
+    }
+  }
+  @container style(--a30-hand: yes) {
+    [data-console-work-morph='bar'] > :is([data-console-work-label], [data-console-icon], svg) {
+      transform: translate(var(--console-work-label-x, 0px), -7px) scale(0.88);
+      color: var(--color-fg);
+      transition: transform var(--a30-move) var(--a30-out);
+    }
+  }
+}
+
+/* The private face owns the opaque ground throughout both directions of the morph. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-arrangement='console'][data-window-look='depth'][data-console-motion='on']
+    body:is(.operator, .editor, [data-console-private])
+    [data-console-button][data-console-work-face-owner] {
+    background-color: transparent;
+    background-image: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @container style(--a30-hand: yes) {
+    [data-console-work-face-owner] > :is([data-console-work-label], [data-console-icon], svg) {
+      transition: transform var(--a30-move) var(--a30-out);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @container style(--a30-hand: yes) {
+    [data-console-work-morph='bar'] > :is([data-console-icon], svg) {
+      opacity: 0;
+    }
+  }
+  @container style(--a30-hand: yes) {
+    [data-console-work-face-owner] > :is([data-console-icon], svg) {
+      transition:
+        opacity var(--a30-swap) var(--a30-out),
+        transform var(--a30-move) var(--a30-out);
+    }
+  }
+}
+[data-console-shine] {
+  z-index: 1;
+}
+[data-console-ring] {
+  z-index: 2;
+}
+
+/*
+ * Nothing moves for a key, and saying so costs next to nothing: <html data-console-pointer> changes each time the hand
+ * goes from the mouse to the keys, so no rule hangs on it (scripts read it), or every button of the window and all in it
+ * were styled again before a key was drawn (alpha.31: 14,511 parts at first, 1,806 then). A button that swells, shines or
+ * gives is the one the mouse is on, marked data-hand31 (use-console-motion.ts); what opens or turns by itself asks
+ * <body data-by-key>. The style query keeps a rule that ends in a bare tag, or in nothing but :not(), to what is in these.
+ */
+html[data-console-motion='on']
+  :is([data-console-button], .today-tile, [role='separator'][aria-valuenow], [data-console-choice-toggle]) {
+  --a30-hand: yes;
+}
+body[data-by-key] [data-console-work] {
+  --a30-hand: no;
+}

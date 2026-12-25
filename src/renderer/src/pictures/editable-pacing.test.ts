@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EDITABLE_SOURCE_LIMITS, type EditablePdfJob } from '../../../shared/editable-source';
+import { EDITABLE_SOURCE_LIMITS, type EditablePdfJob } from '../../../shared/decks/editable-source';
 import { drawEditablePdf } from './editable-main';
 
 /*
  * Edit slides on a PDF reads every page's words and shapes in the hidden pictures window before the editor shows
- * (src/main/library/imported-slides.ts). Session 57: on CI's Mac the generated 100-page placeholder PDF stayed at
- * "Opening the slides…" past the editor's 30 s (tests/e2e/import-timing.spec.ts): the window gave way for 10 ms and
+ * (src/main/library/slides/imported-slides.ts). Session 57: on CI's Mac the generated 100-page placeholder PDF stayed at
+ * "Opening the slides…" past the editor's 30 s (tests/e2e/import/import-timing.spec.ts): the window gave way for 10 ms and
  * then asked Main whether it might go on at each of a page's small steps (about ten a page), so most of the opening
  * was waiting, and on a busy Mac each of those waits takes far longer than 10 ms. Here the window runs against a
  * stand-in PDF and a stand-in page reader whose steps take only the time the test says, on a clock of the test's own.
@@ -24,6 +24,7 @@ const clock = vi.hoisted(() => ({
 const core = vi.hoisted(() => ({
   steps: 10,
   stepMs: (_page: number): number => 0,
+  waits: (_page: number): Promise<void> | undefined => undefined,
   assetBytes: 0,
   budgets: [] as number[],
 }));
@@ -39,7 +40,7 @@ vi.mock('pdfjs-dist', () => ({
   }),
 }));
 
-vi.mock('../../../shared/pdf-edit-page', () => ({
+vi.mock('../../../shared/pdf/pdf-edit-page', () => ({
   editablePdfPage: async (
     _doc: unknown,
     page: { index: number },
@@ -47,6 +48,7 @@ vi.mock('../../../shared/pdf-edit-page', () => ({
     control: { checkpoint?: () => Promise<void>; maxAssetBytes: number },
   ) => {
     core.budgets.push(control.maxAssetBytes);
+    await core.waits(page.index);
     for (let step = 0; step < core.steps; step++) {
       const ms = core.stepMs(page.index);
       clock.now += ms;
@@ -96,6 +98,7 @@ beforeEach(() => {
   core.budgets = [];
   skipped = null;
   core.stepMs = () => 0;
+  core.waits = () => undefined;
   sent = [];
   finished = null;
   vi.spyOn(performance, 'now').mockImplementation(() => clock.now);
@@ -212,6 +215,25 @@ describe('preparing a PDF for Edit slides in the hidden window (Session 57)', ()
     await drawEditablePdf(job(1), Assets);
     expect(pages()).toEqual([0]);
     expect(finished).toMatchObject({ total: 100, failed: [] });
+  });
+
+  it('leaves the pages as their saved pictures when PDF.js goes round for ever in a damaged one', async () => {
+    let tick: () => void = () => undefined;
+    vi.stubGlobal('setInterval', (act: () => void) => {
+      tick = act;
+      return 0;
+    });
+    const quiet = new Promise<void>(() => undefined);
+    core.waits = (page) => (page === 1 ? quiet : undefined);
+    const drawn = drawEditablePdf(job(4), Assets);
+    await vi.waitFor(() => expect(core.budgets).toHaveLength(2));
+    clock.now += 19_000;
+    tick();
+    clock.now += 2_000;
+    tick();
+    await drawn;
+    expect(pages()).toEqual([0]);
+    expect(finished).toMatchObject({ total: 100, failed: [1, 2, 3] });
   });
 
   it('still leaves a page past its fair share as its saved picture when only a few pages are asked', async () => {

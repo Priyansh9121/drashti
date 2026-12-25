@@ -13,13 +13,13 @@ import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
 import type { MkvCluster } from './mkv';
 import { MkvSplitter } from './mkv';
 import { StreamPipeline } from './pipeline';
 import type { WorkerStatus } from './protocol';
-import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
-import { killAndWait } from '../../testing/killed-children';
+import { ffmpegHere, testFfmpeg } from '../../testing/processes/ffmpeg-here';
+import { killAndWait } from '../../testing/processes/killed-children';
 import { standInPort, standInPorts } from '../testing/stand-in-ports';
 
 /*
@@ -36,7 +36,7 @@ const preset = { ...STREAM_PRESETS.weak, width: 320, height: 180, videoKbps: 800
 let dir = '';
 const children: ChildProcess[] = [];
 afterEach(async () => {
-  // Each FFmpeg killed and gone before its folder goes (testing/killed-children.ts: at most 10 s), then retries for a
+  // Each FFmpeg killed and gone before its folder goes (testing/processes/killed-children.ts: at most 10 s), then retries for a
   // moment more. The folder is this test's, taken before the wait, so a late hook never removes the next test's. The
   // hook's own limit (30 s) is above the wait's cap, so the wait can finish.
   const d = dir;
@@ -390,7 +390,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stream pipeline, with FFmpeg', () => {
       free = 1.5 * 1024 ** 3;
       await until('the recording stopped', () => current()?.recording.state === 'off');
       expect(current()?.recording.message).toBe(
-        'The recording stopped: only 1.5 GB is free on that disk, and Drashti keeps 2 GB free. The stream goes on.',
+        'The recording stopped: only 1.5 GB is free on that drive, and Drashti keeps 2 GB free. The stream goes on.',
       );
       await sleep(2000);
       expect(current()?.live.state).toBe('live');

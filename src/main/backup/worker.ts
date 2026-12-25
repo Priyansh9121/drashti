@@ -1,8 +1,13 @@
-import { statfsSync } from 'node:fs';
+import Database from 'better-sqlite3';
 import { constants, setPriority } from 'node:os';
-import { RateGate } from '../rate-gate';
+import { RateGate } from '../app/rate-gate';
+import { diskFreeBytes } from '../logs/disk-free';
+import { indexesAnew } from '../db/library/background-rebuild';
+import { restoreInTurn } from '../library/backup/backup';
+import { mendLibrary, readPages } from '../library/pdf/pages';
+import { driveFull, errorCode, isFull } from '../plain-errors';
 import { BackupStopped, pooledBackup } from './pooled';
-import type { FromBackupWorker, ToBackupWorker } from './protocol';
+import { type FromBackupWorker, HURRY, type ToBackupWorker } from './protocol';
 
 /*
  * The backup worker: an Electron utility process started for each scheduled
@@ -13,7 +18,8 @@ import type { FromBackupWorker, ToBackupWorker } from './protocol';
 
 const port = process.parentPort;
 try {
-  setPriority(constants.priority.PRIORITY_LOW);
+  // One that somebody waits for goes at its full speed.
+  if (!process.argv.includes(HURRY)) setPriority(constants.priority.PRIORITY_LOW);
 } catch {
   // Not allowed on this system: run at normal priority (the speed limit still holds).
 }
@@ -47,10 +53,54 @@ port.on('message', (event: { data: ToBackupWorker }) => {
   } else if (message.type === 'cancel') {
     cancelled = true;
     resumeAll();
+  } else if (message.type === 'read') {
+    once(() => ({ type: 'read', pages: readPages(message.file, { readonly: message.readonly }) }));
+  } else if (message.type === 'mend') {
+    once(() => {
+      // An earlier start's own, still going on after Drashti alone died, ends first: then there is nothing left to do.
+      const db = new Database(message.file, { fileMustExist: true, timeout: 120_000 });
+      try {
+        indexesAnew(db, mendLibrary);
+      } finally {
+        db.close();
+      }
+      return { type: 'mended' };
+    });
+  } else if (message.type === 'restore') {
+    const { userData, schema, app } = message;
+    once(() => ({
+      type: 'restore-done',
+      outcome: restoreInTurn(userData, { schema, app, now: new Date() }),
+    }));
   } else {
     void run(message);
   }
 });
+
+/** One thing asked, and its answer. */
+function once(answer: () => FromBackupWorker): void {
+  try {
+    post(answer());
+  } catch (error) {
+    failed(error);
+  }
+}
+
+/** Said by its code and a plain message only: an error's own text can hold a path. */
+function failed(error: unknown): void {
+  const code = errorCode(error) ?? 'error';
+  const message =
+    error instanceof BackupStopped
+      ? error.message
+      : isFull(error)
+        ? driveFull('or choose another drive', 'The backup drive')
+        : code === 'EACCES' || code === 'EPERM'
+          ? 'Drashti may not write to the backup folder: choose another folder, or ask the admin.'
+          : code === 'ENOENT'
+            ? 'The backup folder went away while it was being written (was the drive taken out?): connect it again, and back up again.'
+            : 'The backup stopped. Back up again; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).';
+  post({ type: 'failed', code, message });
+}
 
 async function run(message: Extract<ToBackupWorker, { type: 'start' }>): Promise<void> {
   const rate = new RateGate(message.bytesPerSecond);
@@ -71,31 +121,11 @@ async function run(message: Extract<ToBackupWorker, { type: 'start' }>): Promise
           post({ type: 'progress', done, total });
         },
         cancelled: () => cancelled,
-        freeBytes: (dir) => {
-          const s = statfsSync(dir);
-          return s.bavail * s.bsize;
-        },
+        freeBytes: diskFreeBytes,
       },
     );
     post({ type: 'done', ...result });
   } catch (error) {
-    // The code and a plain message only: an error's own text can hold a path.
-    const code =
-      error instanceof BackupStopped
-        ? error.code
-        : error instanceof Error && 'code' in error && typeof error.code === 'string'
-          ? error.code
-          : 'error';
-    const message =
-      error instanceof BackupStopped
-        ? error.message
-        : code === 'ENOSPC'
-          ? 'The backup drive is full: free some space on it, or choose another drive.'
-          : code === 'EACCES' || code === 'EPERM'
-            ? 'Drashti may not write to the backup folder: choose another folder, or ask the admin.'
-            : code === 'ENOENT'
-              ? 'The backup folder went away while it was being written (was the drive taken out?): connect it again, and back up again.'
-              : 'The backup stopped. Back up again; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).';
-    post({ type: 'failed', code, message });
+    failed(error);
   }
 }

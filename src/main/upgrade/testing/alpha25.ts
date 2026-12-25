@@ -1,19 +1,19 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Db } from '../../db/database';
-import { openDatabase } from '../../db/database';
-import { MIGRATIONS } from '../../db/migrate';
-import { NodeRepo } from '../../db/nodes';
-import { PlaylistRepo } from '../../db/playlists';
-import { PresentationRepo } from '../../db/presentations';
-import { ScreenRepo } from '../../db/screens';
-import { seedLibrary } from '../../db/seed';
-import { SettingsRepo } from '../../db/settings';
-import { LookRepo } from '../../db/looks';
+import type { Db } from '../../db/base/database';
+import { openDatabase } from '../../db/base/database';
+import { MIGRATIONS } from '../../db/base/migrate';
+import { NodeRepo } from '../../db/show/nodes';
+import { PlaylistRepo } from '../../db/playlists/playlists';
+import { PresentationRepo } from '../../db/library/presentations';
+import { ScreenRepo } from '../../db/show/screens';
+import { seedLibrary } from '../../db/base/seed';
+import { SettingsRepo } from '../../db/base/settings';
+import { LookRepo } from '../../db/show/looks';
 import { placeholderPresentation } from '../../db/testing/big-library';
-import { hashToken } from '../../network/tokens';
-import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import { hashToken } from '../../network/server/tokens';
+import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds/lower-thirds';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip/pip';
 
 /*
  * For tests only: what a computer running 1.0.0-alpha.25 (published 2 Dec 2026) left behind, so the release after it

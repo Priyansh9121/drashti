@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RowTrimResult } from '../../../shared/trim';
+import type { RowTrimResult } from '../../../shared/video-and-sound/trim';
 
 const notice = vi.hoisted(() => vi.fn());
-vi.mock('../operator/actions', () => ({ useNotice: { setState: notice } }));
+vi.mock('../operator/notices/notice-store', () => ({ useNotice: { setState: notice } }));
 beforeEach(() => {
   vi.resetModules();
   notice.mockReset();
@@ -14,8 +14,8 @@ afterEach(() => {
 async function fixture() {
   const bridge = vi.fn<(itemId: string, token: string) => Promise<RowTrimResult>>();
   vi.stubGlobal('window', { drashti: { media: { undoRowTrim: bridge } } });
-  const history = await import('../library/undo'),
-    { useMode } = await import('../operator/mode-store');
+  const history = await import('../library/undo/undo'),
+    { useMode } = await import('../operator/top-bar/mode-store');
   const { rememberAudioTrim } = await import('./audio-trim-undo');
   useMode.setState({ mode: 'pro' });
   const texts = () => history.useUndo.getState().stack.map((step) => step.text);
@@ -55,7 +55,7 @@ describe('the actual audio Trim renderer Undo closure', () => {
     );
     x.rememberAudioTrim('Placeholder audio', 'audio-row', 'accepted-token');
     const tried = x.undoRemoval();
-    x.pushRemoval({ text: 'Placeholder newer change', restore: () => Promise.resolve(true) });
+    x.pushRemoval({ text: 'Placeholder newer change', restore: () => Promise.resolve({ ok: true }) });
     const said = x.useUndo.getState().said;
     finish({ ok: false, retryable: true, message: 'Take the audio off before undoing this Trim.' });
     await expect(tried).resolves.toBe(false);

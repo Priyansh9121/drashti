@@ -1,7 +1,7 @@
 import { join } from 'node:path';
-import { log } from '../log';
-import type { FromBackupWorker, ToBackupWorker } from './protocol';
-import { forkUtility } from '../utility-fork';
+import { log } from '../logs/log';
+import { type FromBackupWorker, HURRY, type ToBackupWorker } from './protocol';
+import { forkUtility } from '../app/utility-fork';
 
 export interface BackupWorker {
   post(message: ToBackupWorker): void;
@@ -10,9 +10,9 @@ export interface BackupWorker {
   kill(): void;
 }
 
-/** A backup worker as an Electron utility process (the built worker sits beside the main bundle). */
-export function spawnBackupWorker(): BackupWorker {
-  const child = forkUtility(join(__dirname, 'backup-worker.js'), [], {
+/** A backup worker as an Electron utility process (the built worker sits beside the main bundle); `hurry`: somebody waits. */
+export function spawnBackupWorker(hurry = false): BackupWorker {
+  const child = forkUtility(join(__dirname, 'backup-worker.js'), hurry ? [HURRY] : [], {
     serviceName: 'Drashti backup',
     stdio: 'pipe',
   });

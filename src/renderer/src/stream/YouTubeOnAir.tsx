@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { YOUTUBE_STATE_WORDS, type YouTubeLink } from '../../../shared/youtube';
-import { Button } from '../ui/Button';
-import { Notice } from '../ui/Notice';
+import { YOUTUBE_STATE_WORDS, type YouTubeLink } from '../../../shared/stream/youtube';
+import { Button } from '../ui/buttons/Button';
+import { Notice } from '../ui/dialogs/Notice';
 import { useStream } from './stream-store';
 import { connectYouTube, useYouTube, youtubeAction } from './youtube-store';
 import { linkWords } from './youtube-words';
@@ -55,7 +55,7 @@ export function YouTubeOnAir({ on }: { on: boolean }) {
           actions={
             <Button
               size="sm"
-              disabled={busy}
+              busy={busy}
               data-testid="youtube-end-there"
               onClick={() => void youtubeAction(() => window.drashti.youtube.endBroadcast(activeId))}
             >

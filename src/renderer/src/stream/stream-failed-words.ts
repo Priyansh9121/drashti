@@ -4,6 +4,8 @@
  * O29 A's fuller line. Never the error's own text. A refusal Main answers in words keeps its own words.
  */
 export const STREAM_FAILED = {
+  openRecording: 'Open recording did not work. Try Open recording again.',
+  openStream: 'Open stream did not work. Try Open stream again.',
   goLive: 'Go live did not work. Try Go live again.',
   end: 'End the stream did not work. Try End the stream again.',
   stopWaiting: 'Stop waiting did not work. Try Stop waiting again.',

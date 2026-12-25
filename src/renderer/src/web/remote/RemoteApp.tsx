@@ -1,39 +1,46 @@
+import { RollNumber30 } from '../../ui/numbers/RollNumber';
+import { UnreadBadge30, useUnreadSource30 } from '../../ui/drawing/UnreadBadge';
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { EngineState } from '../../../../shared/engine/state';
-import { backgroundCueOf, type PresentationDoc } from '../../../../shared/library';
-import { itemPlayOrder, type OrderedSlide, ownOrderItem, playOrder } from '../../../../shared/order';
-import type { PlaylistItemInfo } from '../../../../shared/playlists';
-import { isRunning } from '../../../../shared/timers';
+import { backgroundCueOf, type PresentationDoc } from '../../../../shared/library/library';
+import {
+  itemPlayOrder,
+  type OrderedSlide,
+  ownOrderItem,
+  playOrder,
+} from '../../../../shared/playlists/order';
+import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
+import { isRunning } from '../../../../shared/messages-and-timers/timers';
 import { useEngine } from '../../engine/engine-store';
 import { PhoneStopped } from '../Stopped';
-import { preloadFonts } from '../../render/fonts';
-import { PlacedInParent } from '../../render/Placed';
-import { PreviewPicture, PreviewsContext } from '../../render/previews';
-import { LiveVideoLinks } from '../../render/live-video';
+import { preloadFonts } from '../../render/letters/fonts';
+import { PlacedInParent } from '../../render/slide/Placed';
+import { PreviewPicture, PreviewsContext } from '../../render/slide/previews';
+import { LiveVideoLinks } from '../../render/video/live-video';
 import { liveVideoLink } from '../live-video';
-import { pipName } from '../../render/pip';
+import { pipName } from '../../render/pip-box/pip';
 import { Scene } from '../../render/Scene';
-import { textLang } from '../../render/lang';
-import { useNow } from '../../render/useNow';
-import { groupLookIn, type LiveGroupLook } from '../../../../shared/looks';
+import { textLang } from '../../render/letters/lang';
+import { useTimeOfDay } from '../../render/timer/useNow';
+import { groupLookIn, type LiveGroupLook } from '../../../../shared/controls/looks';
 import {
   SCREEN_SWITCHES,
   type ScreenSwitch,
   type ScreenSwitches,
   SWITCH_NAMES,
-} from '../../../../shared/screen-switches';
-import { languageView } from '../../../../shared/language-view';
-import { deckSlideAt } from '../../../../shared/deck-show';
-import { nextCaption } from '../../../../shared/next-caption';
-import { isPhoneDeck } from '../../../../shared/phone-decks';
-import { PHONE_REFUSAL } from '../../../../shared/phone-rule';
-import { SlideView } from '../../render/SlideView';
-import { TimerText } from '../../render/TimerText';
-import { Mark } from '../../ui/Mark';
-import { Badge, LiveBadge } from '../../ui/Badge';
-import { Button } from '../../ui/Button';
-import { cx } from '../../ui/cx';
+} from '../../../../shared/screens/screen-switches';
+import { languageView } from '../../../../shared/words/language-view';
+import { deckSlideAt } from '../../../../shared/decks/deck-show';
+import { nextCaption } from '../../../../shared/captions/next-caption';
+import { isPhoneDeck } from '../../../../shared/phones/phone-decks';
+import { PHONE_REFUSAL } from '../../../../shared/phones/phone-rule';
+import { SlideView } from '../../render/slide/SlideView';
+import { TimerText } from '../../render/timer/TimerText';
+import { Mark } from '../../ui/drawing/Mark';
+import { Badge, LiveBadge } from '../../ui/drawing/Badge';
+import { Button } from '../../ui/buttons/Button';
+import { cx } from '../../ui/drawing/cx';
 import {
   ChevronLeft,
   ChevronRight,
@@ -47,27 +54,27 @@ import {
   Repeat2,
   Timer,
   Video,
-} from '../../ui/icons';
-import { Notice } from '../../ui/Notice';
-import { Loading } from '../../ui/States';
-import { api, current } from '../device';
+} from '../../ui/drawing/icons';
+import { Notice } from '../../ui/dialogs/Notice';
+import { Loading } from '../../ui/panels/States';
+import { current } from '../device';
 import { startFeed, useFeed } from '../feed';
 import { ConnectionChip } from '../Connection';
 import { MoveToSecure } from '../MoveToSecure';
 import { networkPreviews } from '../previews';
 import { PhoneEmpty } from '../PhoneStates';
 import { HOVER_TAB, PRESS_EDGE, PRESS_SHOW, PRESS_TAB } from '../press';
-import { tap, useTapNotice } from '../taps';
+import { press, tap, useTapNotice } from '../taps';
 import { DeviceViewer } from '../viewer/DeviceViewer';
 import { LookCloser, LookOverlay, LookThrough } from '../viewer/LookCloser';
 import { slideTitle } from '../viewer/pages';
 import { type RemoteTab, setNotesOpen, startRemote, useRemote, type Viewing } from './remote-store';
-import { ClockStyleContext } from '../../render/clock-style';
-import { namedBackground } from '../../render/named-background';
-import { formatClock, validClockStyle } from '../../../../shared/format';
-import { Clears } from './Clears';
-import { LiveLines } from './LiveLines';
-import type { RemoteSimple } from '../../../../shared/network-phone';
+import { ClockStyleContext } from '../../render/timer/clock-style';
+import { namedBackground } from '../../render/wallpaper/named-background';
+import { formatClock, validClockStyle } from '../../../../shared/words/format';
+import { Clears } from './playing/Clears';
+import { LiveLines } from './playing/LiveLines';
+import type { RemoteSimple } from '../../../../shared/phones/network-phone';
 import { FlowLayer, FlowSection } from './FlowSheet';
 import { type RemoteLayout, useLayout } from './layout';
 import {
@@ -78,9 +85,9 @@ import {
   type PhoneControls,
   TIMER_ALONE_WORDS,
 } from './phone-mode';
-import { PlaylistTab } from './PlaylistTab';
+import { PlaylistTab } from './playing/PlaylistTab';
 import { useSimple } from './simple';
-import { Swipes, type SwipeWay } from './swipe';
+import { Swipes, type SwipeWay } from './playing/swipe';
 import { ChatBanner, ChatPanel, useUnread } from '../chat/ChatView';
 import { chatShowOnScreen, startChat, useChat } from '../chat/chat-store';
 
@@ -97,13 +104,10 @@ import { chatShowOnScreen, startChat, useChat } from '../chat/chat-store';
  * pictures are small previews. Each tap takes effect after the one before it (taps.ts). Until alpha.23 the remote
  * also had the library, More (the computer's screens, music, the stage screen, messages, timers, the books and the
  * lower thirds), the quick bar, every clear, black-out, the wallpaper, the time bar and what plays: the network refuses
- * them from a phone now. Their files went out of the repository in alpha.24, all but Clears' other clears,
- * RemotePlaying, Playing, PhoneFiles and StageTimers, which are still here and no longer drawn.
+ * them from a phone now. Their files are gone, all but Clears' other clears, which are no longer drawn.
  */
 
 const CANVAS = { width: 1920, height: 1080 };
-
-const post = (path: string, body?: unknown) => () => api<{ rev?: number }>(path, { method: 'POST', body });
 
 /** The first line of a slide's words, for its name read out. */
 const firstLine = (s: OrderedSlide): string =>
@@ -189,7 +193,7 @@ function useSwipes(enabled: boolean): {
         if (!way || !enabled) return;
         setSwiped(way);
         if (way === 'next') void next();
-        else void tap(post('/api/v1/trigger/back'));
+        else void tap(press('/api/v1/trigger/back'));
       },
       onPointerCancel: (e) => {
         swipes.current.cancel(e);
@@ -397,7 +401,7 @@ function NextLine({ state }: { state: EngineState | null }) {
  * running timer, beside the notes, in figures that do not jump (Sessions 31–36, SLD-6).
  */
 function ClockAndTimer({ state }: { state: EngineState | null }) {
-  const now = useNow();
+  const now = useTimeOfDay();
   const clock = useContext(ClockStyleContext);
   const timer = state?.timers.find((t) => t.kind !== 'clock' && isRunning(t)) ?? null;
   return (
@@ -455,6 +459,7 @@ function Notes({ state }: { state: EngineState | null }) {
           <p
             className={cx('text-lg whitespace-pre-wrap', live ? 'text-fg' : 'text-muted')}
             data-testid="remote-notes-live"
+            dir="auto"
             lang={live ? textLang(live) : undefined}
           >
             {live || (state?.layers.slide ? 'No notes on this slide.' : 'No slide on the screens.')}
@@ -467,7 +472,13 @@ function Notes({ state }: { state: EngineState | null }) {
               data-testid="remote-notes-next"
             >
               <span className="font-bold">Next: </span>
-              {next ? <span lang={textLang(next)}>{next}</span> : 'no notes'}
+              {next ? (
+                <span dir="auto" lang={textLang(next)}>
+                  {next}
+                </span>
+              ) : (
+                'no notes'
+              )}
             </p>
           )}
         </div>
@@ -591,7 +602,7 @@ function Slides() {
   const live = useEngine((s) => s.state?.live ?? null);
   const shownIndex = useEngine((s) => {
     const shown = s.state?.layers.slide;
-    return shown && !shown.timer ? shown.slideIndex : null;
+    return shown && !shown.timer && s.state?.live.goneAt === undefined ? shown.slideIndex : null;
   });
   const timerAlone = useEngine((s) => Boolean(s.state?.layers.slide?.timer));
   // A slide a search found, once its presentation is open: into view.
@@ -675,7 +686,7 @@ export function SlidesView({ viewing, doc, items, focusSlideId, live, shownIndex
             icon={Play}
             data-testid="remote-start-item"
             onClick={() =>
-              void tap(post('/api/v1/trigger/item', { playlistId: item.playlistId, itemId: item.itemId }))
+              void tap(press('/api/v1/trigger/item', { playlistId: item.playlistId, itemId: item.itemId }))
             }
           >
             Start this item
@@ -707,9 +718,10 @@ export function SlidesView({ viewing, doc, items, focusSlideId, live, shownIndex
             dimmed={!tappable}
             onTap={() =>
               void tap(
-                post('/api/v1/trigger/slide', {
+                press('/api/v1/trigger/slide', {
                   presentationId: doc.id,
                   slideIndex: s.position,
+                  slideId: s.slide.id,
                   arrangementId: order.arrangementId,
                   playlist: item ? { playlistId: item.playlistId, itemId: item.itemId } : null,
                 }),
@@ -807,13 +819,7 @@ function SimpleNote({ className }: { className: string }) {
  * having just restarted, does nothing either. Until alpha.23, with nothing live it started the shown playlist.
  */
 function next(): Promise<void> {
-  return tap(() => {
-    const { rev, session } = useEngine.getState();
-    return api<{ rev?: number }>('/api/v1/trigger/next', {
-      method: 'POST',
-      body: { rev, ...(session !== undefined ? { session } : {}) },
-    });
-  });
+  return tap(press('/api/v1/trigger/next'));
 }
 
 /**
@@ -822,9 +828,12 @@ function next(): Promise<void> {
  * tab's own corner it stood 20-40 px off the icon on a phone, and a tablet's side tab, alone).
  */
 function UnreadCount({ count, inline = false }: { count: number; inline?: boolean }) {
+  useUnreadSource30(count);
   if (count === 0) return null;
   return (
-    <span
+    <UnreadBadge30
+      count={count}
+      phone
       data-badge
       data-testid="chat-unread"
       className={cx(
@@ -832,9 +841,12 @@ function UnreadCount({ count, inline = false }: { count: number; inline?: boolea
         inline ? 'inline-block' : 'absolute top-0.5 left-[calc(50%+0.25rem)]',
       )}
     >
-      {count > 99 ? '99+' : count}
-      <span className="sr-only"> not read</span>
-    </span>
+      <span aria-hidden="true">
+        <RollNumber30 value={Math.min(99, count)} phone />
+        {count > 99 ? '+' : null}
+      </span>
+      <span className="sr-only">{count > 99 ? '99+' : count} not read</span>
+    </UnreadBadge30>
   );
 }
 
@@ -930,7 +942,7 @@ export function BackNext({ layout, controls }: { layout: RemoteLayout; controls:
             size="xl"
             instant
             icon={ChevronLeft}
-            onClick={() => void tap(post('/api/v1/trigger/back'))}
+            onClick={() => void tap(press('/api/v1/trigger/back'))}
             data-testid="remote-back"
           >
             Back
@@ -1002,16 +1014,14 @@ export function ShowColumn({
 const SLIDE_ONLY = ['slide'] as const;
 
 /**
- * A tap's notice. In a sideways phone's middle, which scrolls, it is brought into view as it comes (a23-review-phoneui
- * S2: with the middle scrolled down to the pages, a refused tap's words were off the screen).
+ * A tap's notice, over the header as a chat message's banner is: it says to press again, so no button may move under the
+ * finger (alpha.31). A long one reaches down over the live picture; held sideways, never over Next beside it.
  */
-function TapNotice({ text, className, inMiddle }: { text: string; className: string; inMiddle: boolean }) {
-  const at = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (inMiddle) at.current?.scrollIntoView({ block: 'nearest' });
-  }, [text, inMiddle]);
+function TapNotice({ sideways }: { sideways: boolean }) {
+  const text = useTapNotice((s) => s.text);
+  if (!text) return null;
   return (
-    <div ref={at} className={className}>
+    <div className={cx('absolute top-0 left-0 z-20 p-2', sideways ? 'right-52' : 'right-0')}>
       <Notice tone="warning" onDismiss={() => useTapNotice.setState({ text: null })}>
         {text}
       </Notice>
@@ -1022,7 +1032,6 @@ function TapNotice({ text, className, inMiddle }: { text: string; className: str
 function Layout() {
   const chosen = useRemote((s) => s.tab);
   const state = useEngine((s) => s.state);
-  const notice = useTapNotice((s) => s.text);
   const device = useFeed((s) => s.device);
   const simple = useSimple();
   const doc = useRemote((s) => s.doc);
@@ -1071,17 +1080,6 @@ function Layout() {
   const show = (
     <ShowColumn state={state} simple={simple} controls={controls} sideways={sideways} withSlides />
   );
-  // A tap's notice and Simple Mode's note: over the middle; on a phone held sideways, at the top of the middle itself,
-  // which scrolls (CI run 45610620870: over it they left the middle shorter than the live picture at 740 x 360).
-  const notes = (inMiddle: boolean) => {
-    const place = inMiddle ? 'mb-4' : 'shrink-0 px-4 pt-3';
-    return (
-      <>
-        {notice && <TapNotice text={notice} className={place} inMiddle={inMiddle} />}
-        <SimpleNote className={place} />
-      </>
-    );
-  };
   const tabbed = (
     <>
       {tab === 'show' && show}
@@ -1121,9 +1119,12 @@ function Layout() {
             }}
           />
         )}
+        <TapNotice sideways={sideways} />
       </header>
       <MoveToSecure className="mx-4 mt-2 shrink-0" />
-      {!sideways && notes(false)}
+      {/* Held sideways, at the top of the middle itself, which scrolls: over it, the middle was shorter than the live
+          picture at 740 x 360. */}
+      {!sideways && <SimpleNote className="shrink-0 px-4 pt-3" />}
       {layout === 'landscape' ? (
         // Held sideways: the live picture, the notes and what comes next beside the slides, the playlist or the chat.
         <main className="grid min-h-0 flex-1 grid-cols-[minmax(20rem,40%)_minmax(0,1fr)] gap-6 p-4">
@@ -1163,7 +1164,7 @@ function Layout() {
               role="tabpanel"
               aria-label={TAB[tab].label}
             >
-              {notes(true)}
+              <SimpleNote className="mb-4" />
               {tabbed}
             </main>
           </div>

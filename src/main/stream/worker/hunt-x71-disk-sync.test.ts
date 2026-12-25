@@ -49,16 +49,46 @@ describe('H6 recording durability failures', () => {
           pipeline.status().recording.state,
           'never claims recording after the disk cannot keep its bytes',
         ).toBe('off');
-        expect(pipeline.status().recording.message).toContain('disk');
+        const said = code === 'ENOSPC' ? 'its drive is full' : 'the drive could not keep what was written';
+        expect(pipeline.status().recording.message).toContain(said);
         expect(reports.at(-1)?.recording.state, 'the operator receives the failure immediately').toBe('off');
-        expect(reports.at(-1)?.recording.message).toContain('disk');
+        expect(reports.at(-1)?.recording.message).toContain(said);
         await finished(out);
         expect(readFileSync(file)).toEqual(content);
       } finally {
         pipeline.stop();
         await finished(out);
-        rmSync(dir, { recursive: true, force: true });
+        rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       }
     });
+  }
+});
+
+it('a recording is still kept on the disk every few seconds after the computer’s clock is set back (alpha.31)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-x7-sync-'));
+  let asked = 0;
+  const pipeline = new StreamPipeline({
+    status: () => undefined,
+    log: () => undefined,
+    freeBytes: () => 10 * 1024 ** 3,
+    datasync: (_fd, done) => {
+      asked++;
+      done(null);
+    },
+  });
+  const internals = pipeline as unknown as RecordingInternals;
+  pipeline.record(join(dir, 'Placeholder recording.mkv'), 2 * 1024 ** 3);
+  const out = internals.recordFile;
+  if (!out) throw new Error('The recording file did not open');
+  try {
+    internals.writeRecording([Buffer.from('generated recording bytes')]);
+    const back = Date.now() - 3_600_000;
+    internals.keepOnDisk(back);
+    internals.keepOnDisk(back + 9000);
+    expect(asked, 'a power cut would lose the hour').toBe(2);
+  } finally {
+    pipeline.stop();
+    await finished(out);
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

@@ -2,7 +2,7 @@ import type { MessagePortMain } from 'electron';
 import { join } from 'node:path';
 import { redact } from './redact';
 import type { FromStreamWorker, ToStreamWorker } from './worker/protocol';
-import { forkUtility } from '../utility-fork';
+import { forkUtility } from '../app/utility-fork';
 
 /** The built worker sits next to the main bundle (see electron.vite.config.ts). */
 export const streamWorkerPath = (): string => join(__dirname, 'stream-worker.js');

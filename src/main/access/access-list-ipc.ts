@@ -1,13 +1,13 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
-import { NO_VIEW, type AccessListResult, type AccessListSaved } from '../../shared/access-list';
+import { NO_VIEW, type AccessListResult, type AccessListSaved } from '../../shared/access/access-list';
 import {
   ACCESS_ERROR_TEXT,
   ACCESS_LENGTH_MAX_DAYS,
   ACCESS_MODES,
   ACCESS_UNLIMITED,
-} from '../../shared/access-protocol';
-import { IPC } from '../../shared/ipc';
+} from '../../shared/access/access-protocol';
+import { IPC } from '../../shared/bridge/ipc';
 import { handle } from '../ipc/handle';
 import type { AccessList } from './access-list';
 

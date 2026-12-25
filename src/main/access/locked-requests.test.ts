@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IPC } from '../../shared/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 import { mayRunWhileLocked } from './locked-requests';
 
 /*

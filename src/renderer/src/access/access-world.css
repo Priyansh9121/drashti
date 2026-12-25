@@ -1,0 +1,36 @@
+/* The access page's living ground (AccessWorld.tsx): the still, and the moving world that fades in over it. */
+.access-world {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #05070d;
+}
+.access-world > img,
+.access-world > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.access-world > img {
+  object-fit: cover;
+}
+.access-world[data-mood='still'] > img {
+  filter: brightness(0.5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .access-world > img,
+  .access-world > canvas {
+    transition: opacity 900ms ease-out;
+  }
+  .access-world > img {
+    transition-duration: 300ms;
+  }
+  @starting-style {
+    .access-world > img,
+    .access-world > canvas {
+      opacity: 0;
+    }
+  }
+}

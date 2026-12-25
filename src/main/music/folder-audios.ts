@@ -1,8 +1,8 @@
-import type { AudioPlaylistRepo } from '../db/audio-playlists';
-import type { PlaylistRepo } from '../db/playlists';
+import type { AudioPlaylistRepo } from '../db/media/audio-playlists';
+import type { PlaylistRepo } from '../db/playlists/playlists';
 
 /*
- * A folder's sounds in Audio too (Session 44; Priyansh: "all audios if imported via smart playlist should also
+ * A folder's sounds in Audio too (Session 44; the owner: "all audios if imported via smart playlist should also
  * come up in audio part under a folder which is created with the same name as master folder-audios"). A
  * playlist made from a folder (a smart playlist, a Dropbox folder link's) that holds sounds has an audio
  * playlist beside it, "<the playlist's name> - Audios", with those sounds in the playlist's order: the same

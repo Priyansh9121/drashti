@@ -9,7 +9,7 @@ import { loadPage, type RendererPage } from './renderer';
 
 const settings = vi.hoisted(() => ({ packaged: false, asked: false }));
 vi.mock('electron', () => ({ app: { runningUnderARM64Translation: false } }));
-vi.mock('../switches', () => ({
+vi.mock('../app/switches', () => ({
   packaged: () => settings.packaged,
   sw: (name: string) => (name === 'DRASHTI_TEST_UNDO_LINE' && settings.asked ? '1' : undefined),
 }));

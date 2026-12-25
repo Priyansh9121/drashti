@@ -1,5 +1,6 @@
-import type { ChatMessage } from '../../../shared/chat';
-import { cutText } from '../../../shared/text';
+import type { ChatMessage } from '../../../shared/phones/chat';
+import { cutText } from '../../../shared/words/text';
+import { LINE_AFTER_HOLD_MS } from '../library/undo/undo';
 
 export const CHAT_POP_MS = 10_000;
 /** Its fade uses the operator transient exit token, read by ChatPop.tsx and its CSS. */
@@ -10,6 +11,8 @@ export interface ChatPop {
   message: ChatMessage;
   more: number;
   at: number;
+  /** While the pointer rests on it: since when. Its time stands still, as the Undo line's does (alpha.31). */
+  held?: number | undefined;
 }
 
 export type PopPhase = 'up' | 'leaving' | 'gone';
@@ -26,13 +29,14 @@ export function arrivals(
 
 /** `fade`: the fade's length in ms (0 with reduced motion or interface motion Off). */
 export function popPhase(pop: ChatPop | null, now: number, fade: number): PopPhase {
+  if (pop?.held !== undefined) return 'up';
   if (!pop || now >= pop.at + CHAT_POP_MS + fade) return 'gone';
   return now < pop.at + CHAT_POP_MS ? 'up' : 'leaving';
 }
 
 export function popChangesAt(pop: ChatPop | null, now: number, fade: number): number | null {
   const phase = popPhase(pop, now, fade);
-  if (!pop || phase === 'gone') return null;
+  if (!pop || phase === 'gone' || pop.held !== undefined) return null;
   return pop.at + CHAT_POP_MS + (phase === 'leaving' ? fade : 0);
 }
 
@@ -48,7 +52,16 @@ export function popAfter(
     message,
     more: came.length - 1 + (pop && popPhase(pop, now, fade) !== 'gone' ? pop.more + 1 : 0),
     at: now,
+    held: pop?.held === undefined ? undefined : now,
   };
+}
+
+/** The pointer on it, or gone from it: it goes on with what it had left then, and at least the Undo line's 2 s. */
+export function popHeld(pop: ChatPop | null, on: boolean, now: number): ChatPop | null {
+  if (!pop || on === (pop.held !== undefined)) return pop;
+  if (on) return { ...pop, held: now };
+  const left = pop.at + CHAT_POP_MS - (pop.held ?? now);
+  return { ...pop, held: undefined, at: now - CHAT_POP_MS + Math.max(left, LINE_AFTER_HOLD_MS) };
 }
 
 /**

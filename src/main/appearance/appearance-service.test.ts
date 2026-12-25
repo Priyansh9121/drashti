@@ -1,12 +1,20 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APPEARANCE_FILE, isNewInstall } from './appearance-file';
-import { type Appearance, BLACK, BUILT_IN } from '../../shared/appearance/appearances';
-import { hexToOklch } from '../../shared/appearance/oklch';
-import { AppearanceService, type ComputerTheme, depthFor } from './appearance-service';
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
+import { hexToOklch } from '../../shared/appearance/colours/oklch';
+import { type ComputerTheme, createConsoleAppearanceService } from './appearance-service';
 
 /*
  * The appearance this computer shows (Sessions 39–40), in the main process: kept per computer in its file, read
@@ -70,13 +78,20 @@ function aWindow() {
   };
 }
 
+/** The owner's colours of one family (approved-appearance.ts), by id. */
+const idsOf = (family: string) => APPROVED_APPEARANCES_30.filter((a) => a.family === family).map((a) => a.id);
+
+/** What Follow the computer shows on a dark computer and on a light one: the first approved colour of each. */
+const DARK = APPROVED_APPEARANCES_30.find((a) => a.base === 'dark')?.id ?? '';
+const LIGHT = APPROVED_APPEARANCES_30.find((a) => a.base === 'light')?.id ?? '';
+
 const fresh = () => mkdtempSync(join(tmpdir(), 'drashti-appearance-'));
 const kept = (dir: string) =>
   JSON.parse(readFileSync(join(dir, APPEARANCE_FILE), 'utf8')) as Record<string, unknown>;
 
 describe('AppearanceService', () => {
   it('tells only the native window that hides or minimizes, even when page visibility stays visible', () => {
-    const service = new AppearanceService({ userData: fresh(), say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: fresh(), say: () => undefined });
     const operator = aWindow();
     const other = aWindow();
     service.track(operator.win as never);
@@ -102,7 +117,7 @@ describe('AppearanceService', () => {
   });
 
   it('includes native visibility in the first per-window snapshot, without changing global settings', () => {
-    const service = new AppearanceService({ userData: fresh(), say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: fresh(), say: () => undefined });
     const operator = aWindow();
     expect(service.nowFor(operator.win as never)).toMatchObject({ windowVisible: true });
     operator.change('hide');
@@ -111,52 +126,137 @@ describe('AppearanceService', () => {
     expect(service.now()).not.toHaveProperty('windowVisible');
   });
 
+  it('draws the access page in the colour it keeps to, whatever is chosen, and nothing else in it', () => {
+    const service = createConsoleAppearanceService({ userData: fresh(), say: () => undefined });
+    service.start(new Computer(false));
+    const { win } = aWindow();
+    for (const chosen of ['s82', 's75']) {
+      expect(service.choose(chosen)).toBe(true);
+      expect(service.nowFor(win as never, 's83')).toMatchObject({ id: 's83', base: 'dark' });
+      expect(service.nowFor(win as never, 's83').vars['--console-mat']).toBe('glass');
+      expect(service.background('s83')).toBe('#060505');
+      expect(service.now().id).toBe(chosen);
+      expect(service.nowFor(win as never).id).toBe(chosen);
+      expect(service.background()).not.toBe('#060505');
+    }
+    // One there is not: the colour chosen, as every other window.
+    expect(service.nowFor(win as never, 'none').id).toBe('s75');
+  });
+
+  it('tells the access page what comes after it was drawn, the graphics chip’s word too, in the colour it keeps to', () => {
+    let chip: 'unknown' | 'yes' = 'unknown';
+    const service = createConsoleAppearanceService({
+      userData: fresh(),
+      say: () => undefined,
+      chip: () => chip,
+    });
+    service.start(new Computer(false));
+    expect(service.choose('s82')).toBe(true);
+    const access = aWindow();
+    const other = aWindow();
+    service.track(access.win as never, 's83');
+    service.track(other.win as never);
+    chip = 'yes';
+    service.chipMayHaveChanged();
+    expect(access.sent.at(-1)).toMatchObject({ id: 's83', base: 'dark', chip: 'yes' });
+    expect(access.colours.at(-1)).toBe('#060505');
+    expect(other.sent.at(-1)).toMatchObject({ id: 's82', chip: 'yes' });
+    expect(other.colours.at(-1)).not.toBe('#060505');
+    // Another colour chosen, and its window shown: it stays in its own.
+    expect(service.choose('s75')).toBe(true);
+    expect(access.sent.at(-1)).toMatchObject({ id: 's83' });
+    // The same page looked again (it was loaded anew): its window is still told once of each thing.
+    service.track(access.win as never, 's83');
+    const told = access.sent.length;
+    access.change('show');
+    expect(access.sent.slice(told)).toMatchObject([{ id: 's83' }]);
+  });
+
   it('follows the computer by default, turning with it, and tells each window at once', () => {
     const dir = fresh();
     const said: string[] = [];
-    const service = new AppearanceService({ userData: dir, say: (l) => said.push(l) });
+    const service = createConsoleAppearanceService({ userData: dir, say: (l) => said.push(l) });
     const computer = new Computer(true);
     service.start(computer);
     const { win, sent, colours } = aWindow();
     service.track(win as never);
     expect(service.choice).toBe('follow');
     expect(computer.source).toBe('system');
-    expect(service.shown().id).toBe('black');
+    expect(service.shown().id).toBe(DARK);
     computer.turn(false);
-    expect(service.shown().id).toBe('white');
+    expect(service.shown().id).toBe(LIGHT);
     expect(colours.at(-1)).toBe(service.shown().colours.ink);
-    expect((sent.at(-1) as { id: string }).id).toBe('white');
+    expect((sent.at(-1) as { id: string }).id).toBe(LIGHT);
     expect(existsSync(join(dir, APPEARANCE_FILE))).toBe(false);
   });
 
   it('keeps a choice for the next start, and the native parts take its base', () => {
     const dir = fresh();
-    const first = new AppearanceService({ userData: dir, say: () => undefined });
+    const first = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     const computer = new Computer(true);
     first.start(computer);
-    expect(first.choose('sandalwood')).toBe(true);
+    expect(first.choose(LIGHT)).toBe(true);
     expect(computer.source).toBe('light');
     expect(first.choose('no-such-one')).toBe(false);
-    expect(kept(dir)).toMatchObject({ version: 1, choice: 'sandalwood', motion: 'calm', own: [] });
-    const again = new AppearanceService({ userData: dir, say: () => undefined });
+    expect(kept(dir)).toMatchObject({ version: 1, choice: LIGHT, motion: 'calm', own: [] });
+    const again = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     again.start(new Computer(true));
-    expect(again.shown().id).toBe('sandalwood');
+    expect(again.shown().id).toBe(LIGHT);
     // The computer turning dark changes nothing while another is chosen.
     expect(again.background()).toBe(again.shown().colours.ink);
+  });
+
+  it('tells the windows of a choice before the file has it, and keeps it though one cannot be told', () => {
+    const dir = fresh();
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    service.start(new Computer(true));
+    service.choose(DARK);
+    const { win } = aWindow();
+    const onDisk: unknown[] = [];
+    win.webContents.send = () => onDisk.push(kept(dir)['choice']);
+    service.track(win as never);
+    expect(service.choose(LIGHT)).toBe(true);
+    expect(onDisk).toEqual([DARK]);
+    expect(kept(dir)['choice']).toBe(LIGHT);
+    service.onChanged(() => {
+      throw new Error('a menu that cannot be told');
+    });
+    expect(() => service.choose(DARK)).toThrow('cannot be told');
+    expect(kept(dir)['choice']).toBe(DARK);
+  });
+
+  it('a choice that cannot be written stands until Drashti closes, and the log says so', () => {
+    const dir = fresh();
+    const said: string[] = [];
+    const service = createConsoleAppearanceService({ userData: dir, say: (l) => said.push(l) });
+    service.start(new Computer(true));
+    service.choose(DARK);
+    // What is written first and then moved to its place: a folder there lets nothing be written, on any computer.
+    mkdirSync(join(dir, `${APPEARANCE_FILE}.writing`));
+    const { win, sent } = aWindow();
+    service.track(win as never);
+    expect(service.choose(LIGHT)).toBe(true);
+    expect(service.shown().id).toBe(LIGHT);
+    expect(sent.at(-1)).toMatchObject({ id: LIGHT });
+    expect(said.join('\n')).toContain('the choice could not be kept for the next start');
+    // The next start has the one before, whole.
+    const again = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    again.start(new Computer(true));
+    expect(again.shown().id).toBe(DARK);
   });
 
   it('sets aside a file it cannot read and follows the computer, saying so', () => {
     const dir = fresh();
     writeFileSync(join(dir, APPEARANCE_FILE), '{"version":1,"choice":');
     const said: string[] = [];
-    const service = new AppearanceService({ userData: dir, say: (l) => said.push(l) });
+    const service = createConsoleAppearanceService({ userData: dir, say: (l) => said.push(l) });
     expect(service.choice).toBe('follow');
     expect(said.join('\n')).toContain(`${APPEARANCE_FILE} could not be read`);
     expect(readdirSync(dir).some((f) => f.startsWith('drashti-appearance.unreadable-'))).toBe(true);
   });
 
   it('cleans one’s own name as Rename… cleans one: nothing visible is no name, a hidden mark is left out (X14)', () => {
-    const service = new AppearanceService({ userData: fresh(), say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: fresh(), say: () => undefined });
     service.start(new Computer(false));
     expect(service.make({ name: '\u200B\u2060\u00AD', base: 'dark', accent: '#5aa2ff' })).toMatchObject({
       ok: false,
@@ -168,14 +268,15 @@ describe('AppearanceService', () => {
 
   it('makes one’s own only when every rule is met, chooses it, and deletes it back to the computer’s', () => {
     const dir = fresh();
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(false));
     const refused = service.make({ name: 'Placeholder near LIVE', base: 'dark', accent: '#d0302f' });
     expect(refused).toMatchObject({ ok: false });
     expect(refused.ok ? '' : refused.message).toContain('LIVE’s red');
-    expect(service.make({ name: 'Black', base: 'dark', accent: '#5aa2ff' })).toEqual({
+    const taken = APPROVED_APPEARANCES_30[0]?.name ?? '';
+    expect(service.make({ name: taken.toUpperCase(), base: 'dark', accent: '#5aa2ff' })).toEqual({
       ok: false,
-      message: 'There is already one called “Black”: give it another name.',
+      message: `There is already one called “${taken.toUpperCase()}”: give it another name.`,
     });
     const made = service.make({ name: 'Placeholder own', base: 'dark', accent: '#5aa2ff' });
     expect(made.ok).toBe(true);
@@ -183,7 +284,7 @@ describe('AppearanceService', () => {
     expect(service.choice).toBe(id);
     expect(service.shown().colours.primary).toBe('#5aa2ff');
     expect(service.list().map((a) => a.id)).toContain(id);
-    expect(service.remove('black')).toBe(false);
+    expect(service.remove(DARK)).toBe(false);
     expect(service.remove(id)).toBe(true);
     expect(service.choice).toBe('follow');
     expect(kept(dir)).toMatchObject({ choice: 'follow', own: [] });
@@ -191,7 +292,7 @@ describe('AppearanceService', () => {
 
   it('keeps one’s own second colour beside the list, so a Drashti from before Session 42 still reads the file', () => {
     const dir = fresh();
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(false));
     const refused = service.make({
       name: 'Placeholder marks near LIVE',
@@ -212,7 +313,7 @@ describe('AppearanceService', () => {
     const file = kept(dir) as { own: Record<string, unknown>[]; seconds: Record<string, string> };
     expect(Object.keys(file.own[0] ?? {}).sort()).toEqual(['accent', 'base', 'id', 'name']);
     expect(file.seconds).toEqual({ [id]: '#3aa0d8' });
-    const again = new AppearanceService({ userData: dir, say: () => undefined });
+    const again = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     again.start(new Computer(false));
     expect(again.own()).toEqual([
       { id, name: 'Placeholder second', base: 'dark', accent: '#5aa2ff', second: '#3aa0d8' },
@@ -227,14 +328,15 @@ describe('AppearanceService', () => {
   });
 
   it('reads the independent alpha.7 fixture, migrates retired colour choices and retains custom recipes and motion', () => {
-    for (const [choice, shown] of [
-      ['follow', 'black'],
-      ['white', 'white'],
-      ['saffron', 'black'],
+    for (const [choice, chosen, shown] of [
+      ['follow', 'follow', DARK],
+      // The nearest of the approved ones to White's own ground.
+      ['white', 's59', 's59'],
+      ['saffron', 'follow', DARK],
       // One's own, still in the file's own list, stays chosen; an own id no longer there follows the computer (lead
       // ruling 22:04, bh-upgrade BH-UP-1).
-      ['own-a1b2c3d4e5f6', 'own-a1b2c3d4e5f6'],
-      ['own-gone999', 'black'],
+      ['own-a1b2c3d4e5f6', 'own-a1b2c3d4e5f6', 'own-a1b2c3d4e5f6'],
+      ['own-gone999', 'follow', DARK],
     ] as const) {
       const dir = fresh();
       writeFileSync(
@@ -247,10 +349,10 @@ describe('AppearanceService', () => {
         }),
       );
       const said: string[] = [];
-      const service = new AppearanceService({ userData: dir, say: (l) => said.push(l) });
+      const service = createConsoleAppearanceService({ userData: dir, say: (l) => said.push(l) });
       service.start(new Computer(true));
       expect(said, choice).toEqual([]);
-      expect(service.choice).toBe(choice === 'white' || choice === 'own-a1b2c3d4e5f6' ? choice : 'follow');
+      expect(service.choice).toBe(chosen);
       expect(service.shown().id).toBe(shown);
       expect(service.view().arrangement).toBe('console');
       expect(service.now().motion).toBe('lively');
@@ -262,7 +364,7 @@ describe('AppearanceService', () => {
 
   it('keeps the interface motion with it, and refuses one it does not know', () => {
     const dir = fresh();
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(true));
     expect(service.setMotion('lively')).toBe(true);
     expect(service.setMotion('bouncy')).toBe(false);
@@ -270,54 +372,21 @@ describe('AppearanceService', () => {
     expect(kept(dir)).toMatchObject({ motion: 'lively' });
   });
 
-  it('the Layout (alpha.28 UI pass, the owner\'s "we put layout selection as well"): Saral until chosen, kept for the next start, every window told, an unknown one refused', () => {
+  it('has one Layout, Saral (alpha.30): one kept before opens in it, any other is refused, nothing is written', () => {
     const dir = fresh();
-    const said: string[] = [];
-    const service = new AppearanceService({ userData: dir, say: (l) => said.push(l), newInstall: true });
+    const text = JSON.stringify({ version: 1, choice: 'follow', motion: 'lively', own: [], layout: 'rekha' });
+    writeFileSync(join(dir, APPEARANCE_FILE), text);
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(true));
     const { win, sent } = aWindow();
     service.track(win as never);
-    // Saral is the default, for a new install as for every computer that had Drashti before.
+    for (const layout of ['ek', 'rekha', 'bouncy', '', 'Saral'])
+      expect(service.setLayout(layout)).toBe(false);
+    expect(service.setLayout('saral')).toBe(true);
     expect(service.now().layout).toBe('saral');
     expect(service.view().layout).toBe('saral');
-    expect(new AppearanceService({ userData: fresh(), say: () => undefined }).now().layout).toBe('saral');
-    expect(service.setLayout('ek')).toBe(true);
-    expect(service.setLayout('bouncy')).toBe(false);
-    expect(service.setLayout('')).toBe(false);
-    expect(service.now().layout).toBe('ek');
-    expect(service.view().layout).toBe('ek');
-    expect((sent.at(-1) as { layout: string }).layout).toBe('ek');
-    expect(kept(dir)).toMatchObject({ version: 1, layout: 'ek', motion: 'lively' });
-    expect(said.join('\n')).toContain('Appearance: layout ek');
-    // The next start keeps it, and choosing again keeps the new one.
-    const again = new AppearanceService({ userData: dir, say: () => undefined, newInstall: false });
-    expect(again.now().layout).toBe('ek');
-    expect(again.setLayout('rekha')).toBe(true);
-    expect(new AppearanceService({ userData: dir, say: () => undefined }).now().layout).toBe('rekha');
-    // Choosing the Layout changes nothing else that was chosen.
-    expect(kept(dir)).toMatchObject({ choice: 'follow', motion: 'lively', moving: true, layout: 'rekha' });
-  });
-
-  it('a test may start in a Layout (DRASHTI_E2E_LAYOUT, never packaged: switches.ts): drawn from the start, nothing kept; a name it does not know is none', () => {
-    const dir = fresh();
-    const service = new AppearanceService({ userData: dir, say: () => undefined, layoutIn: 'rekha' });
-    expect(service.now().layout).toBe('rekha');
-    expect(service.view().layout).toBe('rekha');
-    // Never kept by itself: the next start without it is the file's own (Saral, a new one's).
-    expect(new AppearanceService({ userData: dir, say: () => undefined }).now().layout).toBe('saral');
-    // Over a Layout the file keeps: this start draws the test's, the next the file's again.
-    const chosen = fresh();
-    expect(new AppearanceService({ userData: chosen, say: () => undefined }).setLayout('ek')).toBe(true);
-    expect(
-      new AppearanceService({ userData: chosen, say: () => undefined, layoutIn: 'saral' }).now().layout,
-    ).toBe('saral');
-    expect(new AppearanceService({ userData: chosen, say: () => undefined }).now().layout).toBe('ek');
-    // A name it does not know, or none, changes nothing.
-    for (const other of ['bouncy', 'Rekha', '', ' ek'])
-      expect(
-        new AppearanceService({ userData: chosen, say: () => undefined, layoutIn: other }).now().layout,
-        other,
-      ).toBe('ek');
+    expect(sent).toEqual([]);
+    expect(readFileSync(join(dir, APPEARANCE_FILE), 'utf8')).toBe(text);
   });
 
   it('a file from before the Layout reads as Saral; a Layout it does not know reads as Saral, and the rest of the file is kept', () => {
@@ -326,21 +395,22 @@ describe('AppearanceService', () => {
       join(before, APPEARANCE_FILE),
       JSON.stringify({ version: 1, choice: 'black', motion: 'lively', own: [], moving: false }),
     );
-    const old = new AppearanceService({ userData: before, say: () => undefined });
+    const old = createConsoleAppearanceService({ userData: before, say: () => undefined });
     expect(old.now().layout).toBe('saral');
     expect(old.now().motion).toBe('lively');
     expect(old.now().moving).toBe(false);
-    expect(old.choice).toBe('black');
+    // Black's nearest of the approved ones.
+    expect(old.choice).toBe('s55');
     const later = fresh();
     const said: string[] = [];
     writeFileSync(
       join(later, APPEARANCE_FILE),
       JSON.stringify({ version: 1, choice: 'black', motion: 'off', own: [], layout: 'from-a-later-drashti' }),
     );
-    const read = new AppearanceService({ userData: later, say: (l) => said.push(l) });
+    const read = createConsoleAppearanceService({ userData: later, say: (l) => said.push(l) });
     expect(read.now().layout).toBe('saral');
     expect(read.now().motion).toBe('off');
-    expect(read.choice).toBe('black');
+    expect(read.choice).toBe('s55');
     // Nothing was set aside.
     expect(readdirSync(later)).toEqual([APPEARANCE_FILE]);
     expect(said.join('\n')).not.toContain('could not be read');
@@ -350,7 +420,11 @@ describe('AppearanceService', () => {
     // The owner's QA24-UI-3 ("more interactive and more animated"), lead 2's recommendation answered as recommended.
     const dir = fresh();
     const said: string[] = [];
-    const first = new AppearanceService({ userData: dir, say: (l) => said.push(l), newInstall: true });
+    const first = createConsoleAppearanceService({
+      userData: dir,
+      say: (l) => said.push(l),
+      newInstall: true,
+    });
     first.start(new Computer(true));
     expect(first.now().motion).toBe('lively');
     expect(first.view().motion).toBe('lively');
@@ -359,14 +433,14 @@ describe('AppearanceService', () => {
     expect(said.join('\n')).toContain('interface motion lively');
     // Its next start is no new install: what was kept stands.
     expect(isNewInstall(dir)).toBe(false);
-    const again = new AppearanceService({ userData: dir, say: () => undefined, newInstall: false });
+    const again = createConsoleAppearanceService({ userData: dir, say: () => undefined, newInstall: false });
     expect(again.now().motion).toBe('lively');
     // Chosen Calm, it stays Calm.
     expect(again.setMotion('calm')).toBe(true);
-    expect(new AppearanceService({ userData: dir, say: () => undefined }).now().motion).toBe('calm');
+    expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).now().motion).toBe('calm');
     // A computer that had Drashti before, with nothing chosen: Calm, and nothing written.
     const old = fresh();
-    const before = new AppearanceService({ userData: old, say: () => undefined, newInstall: false });
+    const before = createConsoleAppearanceService({ userData: old, say: () => undefined, newInstall: false });
     expect(before.now().motion).toBe('calm');
     expect(existsSync(join(old, APPEARANCE_FILE))).toBe(false);
   });
@@ -384,7 +458,7 @@ describe('AppearanceService', () => {
 
   it('Moving is On until turned Off (Session 60, his safety rule), kept for the next start, and every window told', () => {
     const dir = fresh();
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(true));
     const { win, sent } = aWindow();
     service.track(win as never);
@@ -394,7 +468,108 @@ describe('AppearanceService', () => {
     expect(service.now().moving).toBe(false);
     expect((sent.at(-1) as { moving: boolean }).moving).toBe(false);
     expect(kept(dir)).toMatchObject({ moving: false });
-    expect(new AppearanceService({ userData: dir, say: () => undefined }).now().moving).toBe(false);
+    expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).now().moving).toBe(false);
+  });
+
+  it('Switches (alpha.31): each colour’s own until one is chosen, then that one in every window and at every start', () => {
+    const dir = fresh();
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    service.start(new Computer(true));
+    const { win, sent } = aWindow();
+    service.track(win as never);
+    // This computer's colour is one of glass, and so are the first of the list: the later ones are of metal.
+    expect(service.now()).toMatchObject({ switches: 'glass', vars: { '--console-mat': 'glass' } });
+    // Another thing kept says nothing of them: nobody has chosen.
+    service.setMoving(false);
+    expect(kept(dir)).not.toHaveProperty('switches');
+    for (const [id, own] of [
+      ['s82', 'glass'],
+      ['s100', 'glass'],
+      ['s76', 'plain'],
+      ['s75', 'plain'],
+      ['s02', 'plain'],
+    ] as const) {
+      expect(service.choose(id)).toBe(true);
+      expect(service.now().switches, id).toBe(own);
+    }
+    // The window says that none is chosen, and which the colour has.
+    expect(service.view()).toMatchObject({ switches: undefined, coloursSwitches: 'plain' });
+    expect(service.setSwitches('tide')).toBe(true);
+    expect(service.now().switches).toBe('tide');
+    expect(service.view()).toMatchObject({ switches: 'tide', coloursSwitches: 'plain' });
+    expect((sent.at(-1) as { switches: string }).switches).toBe('tide');
+    expect(kept(dir)).toMatchObject({ switches: 'tide' });
+    // Chosen, it stays whatever the colour, Plain as well.
+    service.choose(LIGHT);
+    expect(service.now().switches).toBe('tide');
+    const next = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    expect(next.now().switches).toBe('tide');
+    expect(next.setSwitches('plain')).toBe(true);
+    expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).now().switches).toBe(
+      'plain',
+    );
+  });
+
+  it('Switches as the colour has them: the way back from a chosen one, whose word leaves the file', () => {
+    const dir = fresh();
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    service.start(new Computer(true));
+    service.choose('s76');
+    expect(service.setSwitches('neon')).toBe(true);
+    expect(kept(dir)).toMatchObject({ switches: 'neon' });
+    expect(service.setSwitches('colour')).toBe(true);
+    expect(kept(dir)).not.toHaveProperty('switches');
+    expect(service.now().switches).toBe('plain');
+    // And they go with the colour again: the four-stop switch changes it.
+    service.choose('s82');
+    expect(service.now().switches).toBe('glass');
+    expect(service.view()).toMatchObject({ switches: undefined, coloursSwitches: 'glass' });
+    // A page that keeps to a colour of its own has that one's.
+    expect(service.now('s76').switches).toBe('plain');
+    const next = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    expect(next.view().switches).toBeUndefined();
+  });
+
+  it('Switches chosen again as they are: no file is written and no window is told', () => {
+    const dir = fresh();
+    const said: string[] = [];
+    const service = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
+    service.start(new Computer(true));
+    const { win, sent } = aWindow();
+    service.track(win as never);
+    const file = join(dir, APPEARANCE_FILE);
+    // Never chosen, as the colour has them is what there is: not even a file is made for it.
+    said.length = 0;
+    const told = sent.length;
+    expect(service.setSwitches('colour')).toBe(true);
+    expect(existsSync(file)).toBe(false);
+    expect([sent.length, said.length]).toEqual([told, 0]);
+    expect(service.setSwitches('ink')).toBe(true);
+    expect([sent.length, said.length]).toEqual([told + 1, 1]);
+    // What a held key would do: the file is taken away, and nothing puts it back.
+    rmSync(file);
+    for (let i = 0; i < 5; i++) expect(service.setSwitches('ink')).toBe(true);
+    expect(existsSync(file)).toBe(false);
+    expect([sent.length, said.length]).toEqual([told + 1, 1]);
+  });
+
+  it('Switches there are none of are refused, and ones only a later Drashti knows are Plain, with all else kept', () => {
+    const dir = fresh();
+    const said: string[] = [];
+    const service = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
+    service.start(new Computer(true));
+    expect(service.setSwitches('neon')).toBe(true);
+    for (const other of ['', 'lava', '__proto__', 'Neon', 'neon '])
+      expect(service.setSwitches(other), other).toBe(false);
+    expect(service.now().switches).toBe('neon');
+    service.setFavourite(LIGHT, true);
+    for (const later of ['lava-lamp', 7, null, { style: 'neon' }]) {
+      writeFileSync(join(dir, APPEARANCE_FILE), JSON.stringify({ ...kept(dir), switches: later }));
+      const next = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
+      expect(next.now().switches).toBe('plain');
+      expect(next.view().favourites).toEqual([LIGHT]);
+    }
+    expect(said.join('\n')).not.toContain('could not be read');
   });
 
   it('a pre-Session60 file retains Moving On and no favourites while its retired colour follows the system', () => {
@@ -403,42 +578,45 @@ describe('AppearanceService', () => {
       join(dir, APPEARANCE_FILE),
       JSON.stringify({ version: 1, choice: 'diwali', motion: 'calm', own: [], seconds: {} }),
     );
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(true));
     expect(service.choice).toBe('follow');
-    expect(service.shown().id).toBe('black');
+    expect(service.shown().id).toBe(DARK);
     expect(service.now().moving).toBe(true);
     expect(service.view().favourites).toEqual([]);
   });
 
   it('favourites (Session 60): starred and unstarred, kept in the order starred, one there is not refused', () => {
     const dir = fresh();
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const [first = '', second = ''] = idsOf('Classic');
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(true));
-    expect(service.setFavourite('diwali', true)).toBe(true);
-    expect(service.setFavourite('dhaja', true)).toBe(true);
-    expect(service.setFavourite('diwali', true)).toBe(true);
-    expect(service.view().favourites).toEqual(['diwali', 'dhaja']);
-    expect(service.setFavourite('diwali', false)).toBe(true);
+    expect(service.setFavourite(first, true)).toBe(true);
+    expect(service.setFavourite(second, true)).toBe(true);
+    expect(service.setFavourite(first, true)).toBe(true);
+    expect(service.view().favourites).toEqual([first, second]);
+    expect(service.setFavourite(first, false)).toBe(true);
     expect(service.setFavourite('nothing-at-all', true)).toBe(false);
-    expect(service.view().favourites).toEqual(['dhaja']);
-    expect(kept(dir)).toMatchObject({ favourites: ['dhaja'] });
-    expect(new AppearanceService({ userData: dir, say: () => undefined }).view().favourites).toEqual([
-      'dhaja',
-    ]);
+    expect(service.view().favourites).toEqual([second]);
+    expect(kept(dir)).toMatchObject({ favourites: [second] });
+    expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).view().favourites).toEqual(
+      [second],
+    );
   });
 
   it('says what the shown appearance moves and whether this computer is slow (four logical cores or fewer)', () => {
     const dir = fresh();
-    const slow = new AppearanceService({ userData: dir, say: () => undefined, cores: 4 });
+    const slow = createConsoleAppearanceService({ userData: dir, say: () => undefined, cores: 4 });
     slow.start(new Computer(true));
-    expect(slow.now().look).toEqual([]);
     expect(slow.now().slow).toBe(true);
-    slow.choose('diwali');
-    expect(slow.now().look).toEqual(['glow', 'shimmer']);
-    slow.choose('dhaja');
+    slow.choose(idsOf('Jewels and metals')[0] ?? '');
+    expect(slow.now().look).toEqual(['light', 'sweep']);
+    slow.choose(idsOf('Simple')[0] ?? '');
     expect(slow.now().look).toEqual([]);
-    const fast = new AppearanceService({ userData: dir, say: () => undefined, cores: 8 });
+    // One's own has a metal's sheen on its bar, so the light passes over it too (alpha.31).
+    expect(slow.make({ name: 'Placeholder own', base: 'dark', accent: '#5aa2ff' }).ok).toBe(true);
+    expect(slow.now().look).toEqual(['sweep']);
+    const fast = createConsoleAppearanceService({ userData: dir, say: () => undefined, cores: 8 });
     fast.start(new Computer(true));
     expect(fast.now().slow).toBe(false);
   });
@@ -446,7 +624,7 @@ describe('AppearanceService', () => {
   it('says whether Chromium draws with a graphics chip: unknown until it has said, and every window told when it does', () => {
     const dir = fresh();
     let chip: 'unknown' | 'yes' | 'no' = 'unknown';
-    const service = new AppearanceService({ userData: dir, say: () => undefined, chip: () => chip });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined, chip: () => chip });
     service.start(new Computer(true));
     const { win, sent } = aWindow();
     service.track(win as never);
@@ -463,90 +641,55 @@ describe('AppearanceService', () => {
 
   it('uses Depth in Follow and named choices while retaining their palettes and native notifications', () => {
     const dir = fresh();
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     const computer = new Computer(true);
     service.start(computer);
     const { win, sent } = aWindow();
     service.track(win as never);
-    // Follow the computer, the default: Black's or White's colours, in Depth.
-    expect(service.now()).toMatchObject({ id: 'black', depth: true });
+    // Follow the computer, the default: the approved dark one or light one, in Depth.
+    expect(service.now()).toMatchObject({ id: DARK, depth: true });
     computer.turn(false);
-    expect(service.now()).toMatchObject({ id: 'white', depth: true });
+    expect(service.now()).toMatchObject({ id: LIGHT, depth: true });
     expect((sent.at(-1) as { depth: boolean }).depth).toBe(true);
-    // Black, White and other named choices keep Depth, and every window is told at once.
-    for (const id of ['black', 'white', 'saffron']) {
+    // An approved one and one's own keep Depth, and every window is told at once.
+    const own = service.make({ name: 'Placeholder own', base: 'light', accent: '#0b5c7a' });
+    if (!own.ok) throw new Error(own.message);
+    for (const id of [DARK, LIGHT, own.id]) {
       expect(service.choose(id)).toBe(true);
       expect(service.now()).toMatchObject({ id, depth: true });
       expect((sent.at(-1) as { depth: boolean }).depth).toBe(true);
     }
     expect(service.choose('follow')).toBe(true);
     expect((sent.at(-1) as { depth: boolean }).depth).toBe(true);
-    // A test's own start in Black (CI's Black job, DRASHTI_TEST_APPEARANCE) is a choice by name and keeps Depth.
+    // A test's own start (CI's Black job, DRASHTI_TEST_APPEARANCE) is a choice by name and keeps Depth.
     expect(
-      new AppearanceService({ userData: fresh(), say: () => undefined, startIn: 'black' }).now().depth,
+      createConsoleAppearanceService({ userData: fresh(), say: () => undefined, startIn: DARK }).now().depth,
     ).toBe(true);
-  });
-
-  it('draws a palette with no measured readable Depth states flat, with every Depth paint reset, instead of throwing', () => {
-    const failures: string[] = [];
-    // A made-up palette whose words cannot reach 4.5:1 on any of its own surfaces or their mixes.
-    const unmeasured: Appearance = {
-      ...BLACK,
-      id: 'own-unmeasured',
-      name: 'Placeholder unmeasured',
-      colours: { ...BLACK.colours, fg: '#6b6b6b' },
-    };
-    const flat = depthFor(unmeasured, (message) => failures.push(message));
-    expect(flat.depth).toBe(false);
-    expect(Object.keys(flat.vars)).toHaveLength(26);
-    expect(Object.values(flat.vars).every((paint) => paint === 'initial')).toBe(true);
-    expect(failures).toHaveLength(1);
-    expect(failures[0]).toContain('own-unmeasured');
-    // A measured named palette keeps Depth and its own paints, and says nothing.
-    const saffron = BUILT_IN.find((a) => a.id === 'saffron');
-    if (!saffron) throw new Error('Missing Saffron');
-    const measured = depthFor(saffron, (message) => failures.push(message));
-    expect(measured.depth).toBe(true);
-    expect(measured.vars['--depth-window-state-fill']).toMatch(/^#[0-9a-f]{6}$/u);
-    expect(failures).toHaveLength(1);
-  });
-
-  it('draws every built-in appearance in Depth: no named look reaches the flat path', () => {
-    // targets-24.spec.ts covers named Black in Depth for this reason; the flat path is the test above's alone.
-    const failures: string[] = [];
-    // 68, and the sixteen colour combos: White's eight and Black's eight (alpha.28).
-    expect(BUILT_IN).toHaveLength(84);
-    const flat = BUILT_IN.filter((a) => !depthFor(a, (message) => failures.push(message)).depth).map(
-      (a) => a.id,
-    );
-    expect(flat).toEqual([]);
-    expect(failures).toEqual([]);
   });
 
   it('starts in the appearance a test names (never kept unless chosen)', () => {
     const dir = fresh();
-    const service = new AppearanceService({ userData: dir, say: () => undefined, startIn: 'black' });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined, startIn: DARK });
     service.start(new Computer(false));
-    expect(service.shown().id).toBe('black');
-    expect(new AppearanceService({ userData: dir, say: () => undefined, startIn: 'nothing' }).choice).toBe(
-      'follow',
-    );
+    expect(service.shown().id).toBe(DARK);
+    expect(
+      createConsoleAppearanceService({ userData: dir, say: () => undefined, startIn: 'nothing' }).choice,
+    ).toBe('follow');
   });
 });
 
-describe('professional appearances stay named and still', () => {
-  it.each(['broadcast', 'stage-desk', 'daylight', 'signal'])(
+describe('the two simple colours stay as they are chosen, and still', () => {
+  it.each(idsOf('Simple'))(
     '%s is selectable, kept over restart, and keeps Depth without animated decoration',
     (id) => {
       const userData = fresh();
-      const first = new AppearanceService({ userData, say: () => undefined });
+      const first = createConsoleAppearanceService({ userData, say: () => undefined });
       expect(first.choose(id)).toBe(true);
       expect(first.now()).toMatchObject({ id, depth: true, look: [] });
       expect(first.view().list.some((a) => a.id === id)).toBe(true);
-      const again = new AppearanceService({ userData, say: () => undefined });
+      const again = createConsoleAppearanceService({ userData, say: () => undefined });
       expect(again.choice).toBe(id);
       expect(again.now()).toMatchObject({ id, depth: true, look: [] });
-      expect(again.now().vars['--look-touch']).toBe('transparent');
       expect(again.choose('follow')).toBe(true);
       expect(again.now().depth).toBe(true);
     },

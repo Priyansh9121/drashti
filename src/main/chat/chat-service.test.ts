@@ -10,8 +10,8 @@ import {
   CHAT_REFUSAL,
   CHAT_TEXT_MAX,
   type ChatEvent,
-} from '../../shared/chat';
-import type { DeviceKind } from '../../shared/network';
+} from '../../shared/phones/chat';
+import type { DeviceKind } from '../../shared/phones/network';
 import { ChatService, type ChatDeviceLike } from './chat-service';
 import { ChatStore } from './chat-store';
 
@@ -23,7 +23,8 @@ import { ChatStore } from './chat-store';
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const MORNING = Date.UTC(2026, 10, 25, 10, 0);

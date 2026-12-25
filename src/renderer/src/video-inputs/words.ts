@@ -4,8 +4,8 @@ import {
   inputNamed,
   type VideoInput,
   type VideoInputStatus,
-} from '../../../shared/video-inputs';
-import type { InputCaptureState, StopReason } from '../render/video-input-state';
+} from '../../../shared/video-and-sound/video-inputs';
+import type { InputCaptureState, StopReason } from '../render/video/video-input-state';
 
 /*
  * Video inputs in the operator window (Session 50): Add a Video Input…, Media's Video inputs and the notice when
@@ -138,7 +138,7 @@ export const NOT_ITS_OWN_PICTURE =
 
 /**
  * Changing one (Session 53): what a new name does. This computer's playlist items and slides that name the input
- * take the new name (Session 52, main/db/input-renames.ts), but another computer finds its own input by the name,
+ * take the new name (Session 52, main/db/show/input-renames.ts), but another computer finds its own input by the name,
  * so the other computer's needs the same one or there they say Not on this computer. "The other computer’s" since
  * Session 54: "the spare computer’s" read oddly when renaming on the spare, as both run as Main.
  */

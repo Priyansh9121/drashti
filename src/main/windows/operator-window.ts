@@ -1,29 +1,39 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, screen } from 'electron';
 import { windowIcon } from './app-icon';
 import { diagnosticsMarked, keepTitleMarked } from './diagnostics-mark';
 import { loadPage } from './renderer';
 import { secureWebPreferences } from './web-preferences';
 import { quietTests } from './quiet';
-import { sw } from '../switches';
+import { sw } from '../app/switches';
 import { operatorShownByTest } from '../opening/opening-start';
-import { openingPhotoArg, openingStartArg } from '../../shared/opening-light';
+import { openingPhotoArg, openingStartArg } from '../../shared/wallpapers/opening-light';
+
+/** What is wanted, or all the room there is; never under 400, whatever a remote session with no screen says it has. */
+const within = (wanted: number, room: number): number => Math.max(400, Math.min(wanted, room));
 
 /**
  * The operator window, opening on its appearance's window colour (Sessions 39–40), so it never flashes another; or,
  * when the opening plays at this start (`openingField`), on the lamp-light reveal's warm field, which its page draws
- * first too (alpha.28: shared/opening-light.ts, preload/opening-start.ts), so its first frame is never black; with
- * the photo it plays (`openingPhoto`), which its page paints from the first frame it can.
+ * first too (alpha.28: shared/wallpapers/opening-light.ts, preload/opening-start.ts), so its first frame is never black; with
+ * the photo it plays (`openingPhoto`), which its page paints from the first frame it can. Ready, it shows; `firstShow`
+ * may hold that a moment (access/lock-goes.ts).
  */
 export function createOperatorWindow(
   background: string,
   openingField?: string,
   openingPhoto?: string | null,
+  firstShow: (show: () => void) => void = (show) => {
+    show();
+  },
 ): BrowserWindow {
+  // Never larger than the desktop, nor its least size (alpha.31): a 1366 × 768 laptop at 125 % has about 1093 × 570 of
+  // it, and the covers and clears at the window's foot lay under Windows' taskbar, with no way to make it shorter.
+  const area = screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1024,
-    minHeight: 640,
+    width: within(1440, area.width),
+    height: within(900, area.height),
+    minWidth: within(1024, area.width),
+    minHeight: within(640, area.height),
     show: false,
     title: 'Drashti',
     backgroundColor: openingField ?? background,
@@ -55,7 +65,10 @@ export function createOperatorWindow(
   // start, alpha.28 a-openshown). Off unless a test asks; never a packaged Drashti.
   const shownByTest = operatorShownByTest(sw('DRASHTI_TEST_SHOW_OPERATOR'));
   win.once('ready-to-show', () => {
-    if (!shownByTest) win.show();
+    if (shownByTest) return;
+    firstShow(() => {
+      if (!win.isDestroyed()) win.show();
+    });
   });
   void loadPage(win, 'index');
   return win;

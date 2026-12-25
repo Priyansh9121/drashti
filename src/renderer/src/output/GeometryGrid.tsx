@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { Size } from '../../../shared/scaling';
-import type { ScreenBlend, ScreenPart } from '../../../shared/screen-geometry';
+import type { Size } from '../../../shared/screens/scaling';
+import type { ScreenBlend, ScreenPart } from '../../../shared/screens/screen-geometry';
 
 /*
  * The grid over a screen's picture while it is adjusted in Screens (x27): square cells, sixteen across this screen's

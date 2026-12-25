@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { InputCarried } from '../db/input-renames';
+import type { InputCarried } from '../db/show/input-renames';
 import { whenInputRenamed } from './input-renamed';
 
 /*

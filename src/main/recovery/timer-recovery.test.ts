@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EngineState } from '../../shared/engine/state';
 import { initialEngineState } from '../../shared/engine/state';
-import { BUILT_IN_TIMER_LOOK, timerAloneSlide } from '../../shared/timer-slides';
-import { ShowEngine } from '../engine/show-engine';
-import { makeSource, RecordingTransport } from '../engine/testing';
+import { BUILT_IN_TIMER_LOOK, timerAloneSlide } from '../../shared/messages-and-timers/timer-slides';
+import { ShowEngine } from '../engine/show/show-engine';
+import { makeSource, RecordingTransport } from '../engine/show/testing';
 import type { RecoveryFiles } from './live-state';
 import { savedFrom, toRestore } from './live-state';
 
@@ -23,7 +23,7 @@ beforeEach(() => {
   files = { state: join(dir, 'live-state.json'), cleanMark: join(dir, 'live-state.clean') };
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const SAVED_AT = new Date('2026-09-01T10:00:00.000Z');
@@ -71,7 +71,7 @@ describe('a timer shown alone, after an unexpected stop', () => {
     expect(toRestore(files, STARTED)).toBeNull();
   });
 
-  it('comes back over that slide, still, and Next goes on from there; its timer gone, only the slide', () => {
+  it('comes back over that slide, still, and Next goes on from there; its timer gone, nothing goes up, and Next goes on all the same', () => {
     let clock = 50_000;
     const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => clock);
     engine.setTimers([
@@ -109,8 +109,11 @@ describe('a timer shown alone, after an unexpected stop', () => {
       blackout: false,
       timer: { timerId: 'gone' },
     });
-    expect(back.slide).toBe(true);
+    // That slide was under the timer, not on the screens: it never goes up by itself (alpha.31).
+    expect(back.slide).toBe(false);
     expect(back.timer).toBeUndefined();
-    expect(again.current.layers.slide?.slide.id).toBe('p1s2');
+    expect(again.current.layers.slide).toBeNull();
+    again.dispatch({ type: 'next' });
+    expect(again.current.layers.slide?.slide.id).toBe('p1s3');
   });
 });

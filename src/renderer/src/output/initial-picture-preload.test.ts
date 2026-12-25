@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { initialEngineState, type EngineState } from '../../../shared/engine/state';
-import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
-import type { MediaElement, RenderSlide, TextElement } from '../../../shared/model';
+import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/controls/looks';
+import type { MediaElement, RenderSlide, TextElement } from '../../../shared/slides/model';
 import {
   initialPictureReadyToHandOver,
   initialPicturesFor,

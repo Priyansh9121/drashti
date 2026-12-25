@@ -1,4 +1,4 @@
-import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
+import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/wallpapers/opening';
 
 /*
  * Drashti's start in the operator window with the opening over it (Session 57, item 6: the opening starts on time and
@@ -13,10 +13,15 @@ import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
  * before the animation so the first visible frame starts near the start of the timeline.
  *
  * And until the window's own GPU warm-up is over (Session 58, C4: Q57-32): its LIVE picture draws every kind of the
- * show's drawing, unseen, as it starts (render/WarmUp.tsx), so the GPU makes each "pipeline" before the show needs it,
+ * show's drawing, unseen, as it starts (render/warm-up/WarmUp.tsx), so the GPU makes each "pipeline" before the show needs it,
  * and while the GPU makes one every window waits (100-600 ms each on CI's Mac, some twenty after the window had opened:
  * the opening's first move came 0.3-3 s late and it lost that much of its two seconds; on this Mac a few ms each, and
  * on a computer without a graphics chip none). Its two seconds then never share the GPU with it.
+ *
+ * But not for the LIVE picture's (alpha.31): it takes seconds on a slow computer, some 1.5 s on a quick one, and the
+ * opening stood over the finished controls for all of it, 15 s at worst. That warm-up now begins once the opening has
+ * gone and nobody presses or types, a little at a time (LivePreview.tsx, render/warm-up/warm-groups.ts): its two seconds still
+ * never share the GPU with it, and the opening goes as soon as the window is ready.
  *
  * Its two waits have their own limits: the screens' OPENING_HOLD_MS, then it plays still; the window's
  * OPENING_START_HOLD_MS (longer: the window's warm-up is over by its own limits before then, its cap and its last
@@ -35,11 +40,11 @@ export interface StartFacts {
   covered: boolean;
   /** The hall's screens are still getting ready (the plan's hold, until they have all drawn). */
   screensWarming: boolean;
-  /** The window underneath has opened: its controls drawn with their first data, the page then idle (ui/motion.ts). */
+  /** The window underneath has opened: its controls drawn with their first data, the page then idle (ui/movement/motion.ts). */
   windowOpened: boolean;
   /** The renderer has drawn frames in a row without a long gap after opening, its own GPU warm-up over, fonts idle. */
   windowFrameReady: boolean;
-  /** The window's own GPU warm-up (its LIVE picture's, render/WarmUp.tsx) is still drawing. */
+  /** The window's own GPU warm-up (its LIVE picture's, render/warm-up/WarmUp.tsx) is still drawing. */
   windowWarming: boolean;
   /** It has held for OPENING_HOLD_MS: the screens' limit. */
   waitedOut: boolean;
@@ -66,6 +71,31 @@ export function openingHolds(f: StartFacts): boolean {
   const screens = f.screensWarming && !f.waitedOut;
   const starting = !f.startWaitedOut && (!f.windowOpened || f.windowWarming || !f.windowFrameReady);
   return screens || starting;
+}
+
+/** The LIVE picture's mark (data-warm-up) while its warm-up waits: for a hall screen's, and for the opening's end. */
+export const LIVE_WAITS = 'waits';
+
+/** Whether the window's own GPU warm-up holds the opening, from the LIVE picture's marks: not one that waits for it. */
+export function windowWarms(marks: readonly (string | null)[]): boolean {
+  return marks.some((mark) => mark !== null && mark !== LIVE_WAITS);
+}
+
+/**
+ * Once no opening is over the window (its cover, on the page's body: OpeningAtStart.tsx); at once where none is. Says
+ * whether there was one.
+ */
+export function openingGone(): Promise<boolean> {
+  const gone = () => document.querySelector('[data-testid="opening-start"]') === null;
+  if (gone()) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const watch = new MutationObserver(() => {
+      if (!gone()) return;
+      watch.disconnect();
+      resolve(true);
+    });
+    watch.observe(document.body, { childList: true });
+  });
 }
 
 /** What let it go, for its figures: everything it waits for ready, or a limit with something still not. */

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import type { PipLayout, PipLayoutBoxKind } from '../../../shared/pip-layouts';
-import { cx } from '../ui/cx';
+import type { PipLayout, PipLayoutBoxKind } from '../../../shared/pip/pip-layouts';
+import { cx } from '../ui/drawing/cx';
 
 /*
  * A Picture in Picture layout, small (alpha.28, P10): a 16:9 picture of where its boxes sit, the slides light and the

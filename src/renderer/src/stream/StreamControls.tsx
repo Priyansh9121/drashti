@@ -1,14 +1,20 @@
-import { useEffect, useState } from 'react';
-import type { StreamStatus } from '../../../shared/stream';
-import { placeName, STREAM_PRESETS } from '../../../shared/stream';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ConfirmDialog } from '../ui/Dialog';
-import { HardDrive, Radio, Square, Wifi, WifiOff } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
+import { useState } from 'react';
+import { Words31 } from '../ui/movement/Answers31';
+import type { StreamStatus } from '../../../shared/stream/stream';
+import { placeName, STREAM_PRESETS } from '../../../shared/stream/stream';
+import { Button } from '../ui/buttons/Button';
+import { ConsoleIcon30 } from '../ui/buttons/ConsoleButtonPaint';
+import { cx } from '../ui/drawing/cx';
+import { useDeviceNow } from '../ui/device-now';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
+import { Faces } from '../ui/drawing/Faces';
+import { HardDrive, Radio, Square, Wifi, WifiOff } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Waiting } from '../ui/numbers/Waiting';
 import { RecordButton } from './RecordButton';
-import { streamAction, useStream } from './stream-store';
+import { useWorkHold30, useWorkProps30 } from '../operator/start/operator-work';
+import { beginGoLiveWork30, settleGoLiveRequest30, streamAction, useStream } from './stream-store';
 import { STREAM_FAILED } from './stream-failed-words';
 import { YouTubeEndLine, YouTubeGoLiveLine, YouTubeOnAir } from './YouTubeOnAir';
 
@@ -19,20 +25,6 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * public. No key starts or ends one. Recording can go with the stream or
  * without it, and a dropped connection never stops it.
  */
-
-/** Now, once a second (for the time on air). */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => {
-      clearInterval(t);
-    };
-  }, []);
-  return now;
-}
 
 /** 1:02:03, or 2:03 under an hour. */
 export function clock(ms: number): string {
@@ -85,7 +77,10 @@ function GoLiveConfirm({ status, onDone }: { status: StreamStatus; onDone: () =>
       onCancel={onDone}
       onConfirm={() => {
         onDone();
-        void streamAction(() => window.drashti.stream.goLive({ confirmed: true }), STREAM_FAILED.goLive);
+        const workId = beginGoLiveWork30();
+        void streamAction(() => window.drashti.stream.goLive({ confirmed: true }), STREAM_FAILED.goLive).then(
+          (result) => settleGoLiveRequest30(workId, result),
+        );
       }}
     >
       <p>Everyone with the stream’s link will see and hear it, from now until you end it.</p>
@@ -119,7 +114,9 @@ function EndConfirm({ onDone }: { onDone: () => void }) {
 
 export function OnAirControls({ status }: { status: StreamStatus }) {
   const [asking, setAsking] = useState<'live' | 'end' | null>(null);
-  const now = useNow();
+  const work = useWorkProps30('stream-go-live');
+  const holdOrigin = useWorkHold30('stream-go-live');
+  const now = useDeviceNow();
   const profile = useStream((s) => s.profiles?.profiles.find((p) => p.id === s.profiles?.activeId));
   const live = status.live;
   const on = live.state !== 'off';
@@ -150,7 +147,7 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
         </Notice>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {on ? (
+        {on && (
           <Button
             variant="danger"
             size="lg"
@@ -162,31 +159,44 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
           >
             End the stream…
           </Button>
-        ) : (
+        )}
+        {(!on || holdOrigin) && (
           <Button
+            {...work}
             variant="primary"
             size="lg"
             icon={Radio}
             data-testid="go-live"
-            disabled={noKey || !status.ffmpeg.available}
+            disabled={on || work.workState === 'busy' || noKey || !status.ffmpeg.available}
             onClick={() => setAsking('live')}
           >
             Go live…
           </Button>
         )}
         <span className="text-sm text-muted" data-testid="stream-live-state" aria-live="polite">
-          {live.state === 'live'
-            ? 'On air'
-            : live.state === 'starting'
-              ? 'Starting…'
-              : live.state === 'reconnecting'
-                ? 'Reconnecting…'
-                : live.state === 'ending'
-                  ? // End lets each place take what was encoded before it and send it (endtail27; the owner's ruling
-                    // of 10 Dec 2026): up to 30 s, or until Stop waiting.
-                    'Finishing the recording…'
-                  : 'Not on air'}
+          {(live.state === 'starting' || live.state === 'reconnecting') && (
+            <Waiting kind="joining" className="mr-1.5" />
+          )}
+          <Words31>
+            {live.state === 'live'
+              ? 'On air'
+              : live.state === 'starting'
+                ? 'Starting…'
+                : live.state === 'reconnecting'
+                  ? 'Reconnecting…'
+                  : live.state === 'ending'
+                    ? // End lets each place take what was encoded before it and send it (endtail27; the owner's ruling
+                      // of 10 Dec 2026): up to 30 s, or until Stop waiting.
+                      'Finishing the recording…'
+                    : 'Not on air'}
+          </Words31>
         </span>
+        {on && live.destinations.length > 1 && (
+          <Faces
+            what="On air"
+            names={live.destinations.filter((d) => d.state === 'live').map((d) => capitalize(d.name))}
+          />
+        )}
         {live.state === 'ending' && (
           <Button
             size="sm"
@@ -229,11 +239,11 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
               data-testid="stream-place"
               data-state={d.state}
             >
-              {d.state === 'live' ? (
-                <Wifi size={14} aria-hidden="true" className="text-success-fg" />
-              ) : (
-                <WifiOff size={14} aria-hidden="true" className="text-warning-fg" />
-              )}
+              <ConsoleIcon30
+                icon={d.state === 'live' ? Wifi : WifiOff}
+                size={14}
+                className={d.state === 'live' ? 'text-success-fg' : 'text-warning-fg'}
+              />
               <span className="font-medium">{capitalize(d.name)}</span>
               <span className="text-muted">
                 {d.state === 'live'
@@ -256,11 +266,7 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
           <div className="rounded-md border border-line bg-panel-2 px-2.5 py-1.5">
             <div className="text-2xs font-bold tracking-wide text-muted uppercase">Connection</div>
             <div className={cx('flex items-center gap-1 text-sm', healthTone)} data-testid="stream-health">
-              {live.health === 'good' ? (
-                <Wifi size={14} aria-hidden="true" />
-              ) : (
-                <WifiOff size={14} aria-hidden="true" />
-              )}
+              <ConsoleIcon30 icon={live.health === 'good' ? Wifi : WifiOff} size={14} />
               {healthWords[live.health]}
             </div>
           </div>
@@ -286,7 +292,7 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
 }
 
 export function RecordingControls({ status }: { status: StreamStatus }) {
-  const now = useNow();
+  const now = useDeviceNow();
   const rec = status.recording;
   const on = rec.state !== 'off';
   return (
@@ -315,7 +321,7 @@ export function RecordingControls({ status }: { status: StreamStatus }) {
             testId="recording-for"
           />
           <div className="rounded-md border border-line bg-panel-2 px-2.5 py-1.5">
-            <div className="text-2xs font-bold tracking-wide text-muted uppercase">Disk free</div>
+            <div className="text-2xs font-bold tracking-wide text-muted uppercase">Drive free</div>
             <div
               className="flex items-center gap-1 text-sm text-fg tabular-nums"
               data-testid="recording-free"

@@ -2,9 +2,9 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 import { win32 } from 'node:path';
-import type { AccessComputer } from '../../shared/access-protocol';
-import { cutText } from '../../shared/text';
-import type { Switches } from '../switches';
+import type { AccessComputer } from '../../shared/access/access-protocol';
+import { cutText } from '../../shared/words/text';
+import type { Switches } from '../app/switches';
 import { windowsRoot } from '../system/helper-paths';
 
 /*
@@ -88,6 +88,19 @@ export async function computerId(o: {
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/**
+ * The answer asked for while Chromium started (alpha.31), or, with none asked for or none in it, the question asked
+ * now: Main held for longer than runFile's limit then loses an answer that had come, and the lock would say that it
+ * cannot tell which computer this is.
+ */
+export async function earlyOrNow(
+  early: Promise<ComputerIdResult> | null,
+  ask: () => Promise<ComputerIdResult>,
+): Promise<ComputerIdResult> {
+  const said = await early;
+  return said?.ok ? said : ask();
 }
 
 /** This computer's name as the Access List shows it: its host name, without ".local", at most 60 letters. */

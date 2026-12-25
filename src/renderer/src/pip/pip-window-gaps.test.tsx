@@ -2,14 +2,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState, type PipLayer } from '../../../shared/engine/state';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
-import { PANEL_HELP } from '../../../shared/panel-help';
-import type { VideoInput } from '../../../shared/video-inputs';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip/pip';
+import { PANEL_HELP } from '../../../shared/help/panel-help';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
 import type * as EngineStore from '../engine/engine-store';
 import { useEngine } from '../engine/engine-store';
 import type * as WindowStore from './pip-window-store';
 import { usePipWindow } from './pip-window-store';
-import { CLASSIC_ONLY } from './pip-layouts-seam';
+import { CLASSIC_ONLY, layoutsView } from './pip-layouts-seam';
 import { PipWindow } from './PipWindow';
 
 /*
@@ -42,7 +42,7 @@ const BOX: PipLayer = {
   shownAt: 1,
 };
 
-/** The window's storage, shared with the operator window's (ui/persist.ts keeps its things under drashti.ui.). */
+/** The window's storage, shared with the operator window's (ui/panels/persist.ts keeps its things under drashti.ui.). */
 function storage(kept: Record<string, unknown>): Storage {
   const items = new Map(Object.entries(kept).map(([k, v]) => [`drashti.ui.${k}`, JSON.stringify(v)]));
   return {
@@ -61,6 +61,7 @@ beforeEach(() => {
     media: [],
     remembered: DEFAULT_PIP_PLACE,
     layouts: CLASSIC_ONLY,
+    simple: false,
   });
 });
 afterEach(() => {
@@ -106,5 +107,44 @@ describe('the Picture in Picture window’s ?', () => {
   it('is not drawn while Help is off, as no ? is', () => {
     expect(draw({ 'help.on': false })).not.toContain('what-is-this-pip');
     expect(draw({})).not.toContain('what-is-this-pip');
+  });
+});
+
+/*
+ * Simple Mode's too, while Picture in Picture is chosen for it (its section under LIVE did this until alpha.31): the same
+ * window, without what sets things up, which stays Pro Mode's as everywhere in Simple Mode.
+ */
+describe('the Picture in Picture window in Simple Mode', () => {
+  it('does the whole job, and leaves out Edit layouts… alone; Pro Mode has it', () => {
+    usePipWindow.setState({ layouts: layoutsView({ own: [], chosenId: 'slides-big' }) });
+    const JOB = [
+      'pip-window-kind',
+      'pip-window-input',
+      'pip-window-preview',
+      'pip-window-layout-choice',
+      'pip-window-corner',
+      'pip-window-size',
+      'pip-window-go-live',
+      'pip-window-go-off',
+      'pip-window-swap',
+      'pip-window-more',
+    ];
+    const pro = draw({}, BOX);
+    usePipWindow.setState({ simple: true });
+    const simple = draw({}, BOX);
+    for (const id of JOB) {
+      expect(pro, `Pro Mode: ${id}`).toContain(`data-testid="${id}"`);
+      expect(simple, `Simple Mode: ${id}`).toContain(`data-testid="${id}"`);
+    }
+    expect(pro).toContain('data-testid="pip-window-edit-layouts"');
+    expect(simple).not.toContain('pip-window-edit-layouts');
+    // With no editor on the page at all, no line about it either.
+    usePipWindow.setState({ layouts: CLASSIC_ONLY });
+    expect(draw({}, BOX)).not.toContain('layout editor');
+  });
+
+  it('has no ? there, the Help switch left on or not, as Simple Mode has none anywhere', () => {
+    usePipWindow.setState({ simple: true });
+    expect(draw({ 'help.on': true })).not.toContain('what-is-this-pip');
   });
 });

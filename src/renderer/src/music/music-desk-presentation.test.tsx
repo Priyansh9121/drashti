@@ -6,12 +6,11 @@ import { useEngine } from '../engine/engine-store';
 import type * as EngineStore from '../engine/engine-store';
 import { useMusic } from './music-store';
 import type * as MusicStore from './music-store';
-import { MusicPanel, type MusicPanelProps } from './MusicPanel';
+import { MusicPanel } from './MusicPanel';
 import { AudioToolLevels } from '../sound/SoundLevels';
 import { AudioGroup } from './AudioGroup';
-import { AudioTimeOptions } from '../markers/AudioTimeOptions';
-import { useMode } from '../operator/mode-store';
-import type * as ModeStore from '../operator/mode-store';
+import { useMode } from '../operator/top-bar/mode-store';
+import type * as ModeStore from '../operator/top-bar/mode-store';
 
 vi.mock('../engine/engine-store', async (original) => {
   const actual = await original<typeof EngineStore>();
@@ -35,7 +34,7 @@ vi.mock('./music-store', async (original) => {
     ),
   };
 });
-vi.mock('../operator/mode-store', async (original) => {
+vi.mock('../operator/top-bar/mode-store', async (original) => {
   const actual = await original<typeof ModeStore>();
   return {
     ...actual,
@@ -112,7 +111,7 @@ function setup(playing = true) {
 describe('Audio body when Sounddesk supplies current playback', () => {
   it('retains the original MusicPanel track, time and Play/Pause controls in Audio', () => {
     setup();
-    const html = renderToStaticMarkup(createElement<MusicPanelProps>(MusicPanel, { presentation: 'desk' }));
+    const html = renderToStaticMarkup(createElement(MusicPanel));
     for (const id of ['music-now', 'music-time-bar', 'music-pause'])
       expect(html).toContain(`data-testid="${id}"`);
   });
@@ -132,7 +131,7 @@ describe('Audio body when Sounddesk supplies current playback', () => {
 
   it('keeps a way to start the selected playlist when nothing plays', () => {
     setup(false);
-    const html = renderToStaticMarkup(createElement<MusicPanelProps>(MusicPanel, { presentation: 'desk' }));
+    const html = renderToStaticMarkup(createElement(MusicPanel));
     expect(html).toContain('data-testid="music-play"');
     expect(html).toContain('Play');
   });
@@ -150,8 +149,6 @@ describe('Audio body when Sounddesk supplies current playback', () => {
     const html = renderToStaticMarkup(
       createElement<Parameters<typeof AudioGroup>[0]>(AudioGroup, {
         platform: 'darwin',
-        presentation: 'desk',
-        secondary: createElement(AudioTimeOptions),
       }),
     );
     for (const id of [
@@ -180,7 +177,6 @@ describe('Audio body when Sounddesk supplies current playback', () => {
     const simple = renderToStaticMarkup(
       createElement<Parameters<typeof AudioGroup>[0]>(AudioGroup, {
         platform: 'darwin',
-        presentation: 'desk',
       }),
     );
     expect(simple).not.toContain('data-testid="audio-time-options"');

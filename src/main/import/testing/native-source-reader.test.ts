@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { afterEach, expect, it } from 'vitest';
-import { readEditablePptx } from '../deck/editable-pptx';
+import { readEditablePptx } from '../deck/powerpoint/editable-pptx';
 import { editablePptxFixture, slideXml, wordsShape } from './editable-pptx-fixture';
 import { nativeSourceReader } from './native-source-reader';
 
@@ -13,7 +13,8 @@ const pdfRequire = createRequire(require.resolve('pdfjs-dist/package.json'));
 const canvasLoadedAtCollection = Boolean(pdfRequire.cache[pdfRequire.resolve('@napi-rs/canvas')]);
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 // C23's review LOW-3: the unit seam answers as the document reader does, a page over a limit with its own note, so

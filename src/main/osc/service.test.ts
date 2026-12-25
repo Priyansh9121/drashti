@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import type { Socket } from 'node:dgram';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_OSC_SETTINGS } from '../../shared/osc';
+import { DEFAULT_OSC_SETTINGS } from '../../shared/controls/osc';
 import { OscService, parseOscSettings } from './service';
 import type { OscAction } from './mapping';
 

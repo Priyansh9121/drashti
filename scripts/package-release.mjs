@@ -38,7 +38,7 @@ const writeSecret = (name, data) => {
   writeFileSync(file, data, { mode: 0o600 });
   return file;
 };
-// Which certificate signs, if any: scripts/signing-plan.mjs (its tests: src/main/release-checks/signing-plan.test.ts).
+// Which certificate signs, if any: scripts/signing-plan.mjs (its tests: tests/rules/releasing/signing-plan.test.ts).
 const { env, extra, how, record } = signingPlan({
   platform: process.platform,
   given: process.env,

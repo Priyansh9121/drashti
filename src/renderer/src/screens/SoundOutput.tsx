@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { Select } from '../ui/Field';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Loading } from '../ui/States';
+import { Select } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Loading } from '../ui/panels/States';
+import { WaitWords } from '../ui/numbers/Waiting';
 import { chooseOutput, connectSound, useSound } from './sound-store';
 
 /**
@@ -52,7 +53,11 @@ export function SoundOutput() {
           ))}
         </Select>
       </label>
-      {!checked && <p className="text-xs text-muted">Looking for sound outputs…</p>}
+      {!checked && (
+        <p role="status" className="text-xs text-muted">
+          <WaitWords>Looking for sound outputs…</WaitWords>
+        </p>
+      )}
       {missing && (
         <Notice tone="warning">
           {`"${chosen.label}" is not connected. Sound is playing on the system default until it is back.`}

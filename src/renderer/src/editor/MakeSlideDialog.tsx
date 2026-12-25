@@ -1,25 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
-import { slideCanvas } from '../../../shared/document-page';
-import type { MadeSlidePlace, SlidePlace } from '../../../shared/page-part';
-import type { CropRect, CropShape } from '../../../shared/picture-look';
-import { FULL_CROP } from '../../../shared/picture-look';
-import { renderEditedSlide } from '../../../shared/slide-design';
-import type { EditDoc } from '../../../shared/slide-edit';
+import { memo, useEffect, useRef, useState } from 'react';
+import { slideCanvas } from '../../../shared/pdf/document-page';
+import type { MadeSlidePlace, SlidePlace } from '../../../shared/pdf/page-part';
+import type { CropRect, CropShape } from '../../../shared/slides/picture-look';
+import { FULL_CROP } from '../../../shared/slides/picture-look';
+import { renderEditedSlide } from '../../../shared/slides/slide-design';
+import type { EditDoc } from '../../../shared/decks/slide-edit';
 import { CropBox, cropForShape, CropShapes } from '../pictures/CropBox';
+import { plural } from '../ui/drawing/text';
 import { cropReadout } from '../pictures/crop-box';
-import { PlacedInParent } from '../render/Placed';
-import { SlideView } from '../render/SlideView';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select } from '../ui/Field';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import { PlacedInParent } from '../render/slide/Placed';
+import { SlideView } from '../render/slide/SlideView';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { dragsOver } from '../ui/lists/drags-over';
+import { Field, Select } from '../ui/panels/Field';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 import { findSlide } from './ops';
 
 /*
  * Make a slide… (alpha.21, the owner's "add a slide button to create a slide in drashti"): a PDF page as the editor has
  * it now, with the Picture editor's box over it (the whole page to begin with): drag it, its sides or corners, or use
  * the arrows; a shape keeps it 16:9 for the screens. Make the slide draws that part from the page itself at the hall's
- * picture size (main/library/pdf-editor.ts makeSlide), and keeps it as a presentation of one slide, in the open
+ * picture size (main/library/pdf/pdf-editor.ts makeSlide), and keeps it as a presentation of one slide, in the open
  * playlist or the library only. The PDF's own slides are not changed; the operator window's Undo takes the slide away.
  */
 
@@ -47,7 +49,7 @@ export function MakeSlideDialog({
   const [slideId, setSlideId] = useState(base.slideId);
   const [parts, setParts] = useState<{ id: number; slideId: string; part: CropRect }[]>([]);
   const nextPart = useRef(1);
-  const dragging = useRef<number | null>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
   const slide = findSlide(base.doc, slideId);
   const canvas = slide ? renderEditedSlide(base.doc, slide) : slideCanvas(slide, base.doc);
   const [part, setPart] = useState<CropRect>(FULL_CROP);
@@ -103,8 +105,8 @@ export function MakeSlideDialog({
       }
       onMade(
         made.playlist !== null
-          ? `Made “${made.name}” in the playlist “${made.playlist}”. Undo in the operator window takes it away.`
-          : `Made “${made.name}” in the library. Undo in the operator window takes it away.`,
+          ? `Made “${made.name}” in the playlist “${made.playlist}”. Undo in the main window takes it away.`
+          : `Made “${made.name}” in the library. Undo in the main window takes it away.`,
       );
       onClose();
     } catch {
@@ -118,7 +120,7 @@ export function MakeSlideDialog({
   return (
     <Dialog
       title="Make a slide"
-      subtitle="This page, or parts collected across pages, as slides of their own"
+      subtitle="This page, or a part of it, as a slide of its own"
       size="md"
       testId="make-slide"
       onClose={busy ? null : onClose}
@@ -127,7 +129,12 @@ export function MakeSlideDialog({
           <Button disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={busy || !slide || place === null} onClick={() => void make()}>
+          <Button
+            variant="primary"
+            waits={busy}
+            disabled={!slide || place === null}
+            onClick={() => void make()}
+          >
             {busy
               ? 'Making the slides…'
               : parts.length
@@ -138,8 +145,7 @@ export function MakeSlideDialog({
       }
     >
       <p className="mb-2 text-sm text-muted">
-        Drag the frame, or its sides and corners, over the part to show. It is drawn from the page itself, as
-        sharp as the hall’s screens show.
+        Drag the corners round the part to show. For several slides, add each part, then make them together.
       </p>
       <div className="mb-2 flex flex-wrap items-end gap-2">
         <Field label="PDF page">
@@ -163,7 +169,7 @@ export function MakeSlideDialog({
           Add this part
         </Button>
         <p role="status" className="text-xs text-muted">
-          {parts.length ? `${String(parts.length)} parts collected` : 'Enter on the frame adds this part.'}
+          {parts.length > 0 && `${plural(parts.length, 'part')} added`}
         </p>
       </div>
       <div
@@ -234,9 +240,7 @@ export function MakeSlideDialog({
       </div>
       {parts.length > 0 && (
         <section aria-label="Collected parts" className="mt-3">
-          <p className="mb-1 text-xs text-muted">
-            Drag parts into reading order, or use Move earlier and Move later. Up to 400 parts.
-          </p>
+          <p className="mb-1 text-xs text-muted">Drag them into the order they are shown in.</p>
           <ol className="max-h-40 space-y-1 overflow-y-auto" aria-label="Parts in reading order">
             {parts.map((picked, index) => {
               const page = findSlide(base.doc, picked.slideId);
@@ -247,14 +251,14 @@ export function MakeSlideDialog({
                   key={picked.id}
                   data-testid="collected-part"
                   className="flex flex-wrap items-center gap-2 rounded-md border border-line p-1.5"
-                  onDragOver={(e) => {
-                    if (!busy && dragging.current !== null) e.preventDefault();
-                  }}
+                  {...dragsOver((e) => {
+                    if (!busy && dragging !== null) e.preventDefault();
+                  })}
                   onDrop={(e) => {
                     e.preventDefault();
-                    const from = parts.findIndex((p) => p.id === dragging.current);
+                    const from = parts.findIndex((p) => p.id === dragging);
                     if (!busy && from >= 0) reorder(from, index);
-                    dragging.current = null;
+                    setDragging(null);
                   }}
                 >
                   <button
@@ -264,12 +268,12 @@ export function MakeSlideDialog({
                     aria-label={`Drag part ${String(index + 1)}`}
                     title="Drag to reorder"
                     onDragStart={(e) => {
-                      dragging.current = picked.id;
+                      setDragging(picked.id);
                       e.dataTransfer.effectAllowed = 'move';
                       e.dataTransfer.setData('text/plain', String(picked.id));
                     }}
                     onDragEnd={() => {
-                      dragging.current = null;
+                      setDragging(null);
                     }}
                     className="shrink-0 cursor-grab rounded-sm border border-line bg-black"
                   >
@@ -327,6 +331,7 @@ export function MakeSlideDialog({
               aria-checked={into === choice}
               tabIndex={radioTabIndex(into === choice, i, true)}
               data-testid={`make-slide-${choice}`}
+              data-key31=""
               className={`rounded-md border px-2.5 py-1 text-sm ${into === choice ? 'border-primary bg-primary text-on-primary' : 'border-line text-fg hover:bg-panel-3'}`}
               onClick={() => {
                 setInto(choice);
@@ -337,9 +342,7 @@ export function MakeSlideDialog({
           ))}
         </div>
         {place !== null && !playlist && (
-          <p className="mt-1 text-xs text-muted">
-            No playlist is open in the operator window: the slide goes into the library.
-          </p>
+          <p className="mt-1 text-xs text-muted">No playlist is open, so the slide goes into the library.</p>
         )}
       </div>
       {problem && (
@@ -351,8 +354,19 @@ export function MakeSlideDialog({
   );
 }
 
-/** The collected part as it will look, clipped from the edited page, without the crop handles. */
-function PartPreview({ doc, slideId, part }: { doc: EditDoc; slideId: string; part: CropRect }) {
+/**
+ * The collected part as it will look, clipped from the edited page, without the crop handles. Drawn again only when it
+ * has changed itself: there may be 400 of them, and one being dragged.
+ */
+const PartPreview = memo(function PartPreview({
+  doc,
+  slideId,
+  part,
+}: {
+  doc: EditDoc;
+  slideId: string;
+  part: CropRect;
+}) {
   const slide = findSlide(doc, slideId);
   if (!slide) return null;
   const canvas = renderEditedSlide(doc, slide);
@@ -360,7 +374,7 @@ function PartPreview({ doc, slideId, part }: { doc: EditDoc; slideId: string; pa
   return (
     <span
       data-a11y-picture
-      className="pointer-events-none relative block overflow-hidden"
+      className="pointer-events-none relative block overflow-hidden bg-black"
       style={{ width: canvas.width * part.w * scale, height: canvas.height * part.h * scale }}
     >
       <span
@@ -378,4 +392,4 @@ function PartPreview({ doc, slideId, part }: { doc: EditDoc; slideId: string; pa
       </span>
     </span>
   );
-}
+});

@@ -1,6 +1,6 @@
-import { nativeDeckMotion } from '../deck';
+import { nativeDeckMotion } from '../decks/deck';
 import type { UpNext } from './state';
-import { deckStep, stepMedia } from '../deck-show';
+import { deckStep, stepMedia } from '../decks/deck-show';
 
 /** An image or video an output loads before it is needed. */
 export interface PreloadMedia {

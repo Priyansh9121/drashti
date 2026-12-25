@@ -1,4 +1,4 @@
-import { downloadHostAllowed } from '../../shared/links';
+import { downloadHostAllowed } from '../../shared/library/links';
 
 /*
  * The download process's requests (Session 25b). Redirects are never
@@ -51,7 +51,7 @@ const MESSAGES: Record<LinkErrorCode, string> = {
   page: 'Dropbox showed a web page instead of the file: the link may need signing in or a password. Ask for a link anyone can download.',
   short: 'The download stopped before the end. Try again.',
   space:
-    'The disk is nearly full: Drashti keeps 2 GB free for the show. Free up some space, or choose another drive, then try again.',
+    'The drive is nearly full: Drashti keeps 2 GB free for the show. Free up some space, or choose another drive, then try again.',
   stopped: 'Stopped. Nothing was kept.',
 };
 

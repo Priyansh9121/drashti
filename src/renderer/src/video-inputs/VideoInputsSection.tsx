@@ -1,16 +1,16 @@
 import { useId, useState } from 'react';
-import type { NewItem } from '../../../shared/playlists';
-import type { VideoInput } from '../../../shared/video-inputs';
+import type { NewItem } from '../../../shared/playlists/playlists';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
 import { useEngine } from '../engine/engine-store';
-import { AddToPlaylistButton, rowMenu } from '../playlists/AddToPlaylist';
-import { startDrag } from '../playlists/drag';
-import { LiveDot, LiveEdge } from '../ui/Badge';
-import { ConfirmDialog } from '../ui/Dialog';
-import { Pencil } from '../ui/icons';
-import { rowClass } from '../ui/ListRow';
-import { Notice } from '../ui/Notice';
-import { RowAction, RowDelete } from '../ui/RowDelete';
-import { Truncate } from '../ui/Truncate';
+import { AddToPlaylistButton, rowMenu } from '../playlists/add/AddToPlaylist';
+import { startDrag } from '../playlists/rows/drag';
+import { LiveDot, LiveEdge } from '../ui/drawing/Badge';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
+import { Pencil } from '../ui/drawing/icons';
+import { rowClass } from '../ui/lists/ListRow';
+import { Notice } from '../ui/dialogs/Notice';
+import { RowAction, RowDelete } from '../ui/buttons/RowDelete';
+import { Truncate } from '../ui/lists/Truncate';
 import { InputPicture, useSmallPicture } from './InputPicture';
 import { openChangeInput, removeInput, showInput, useVideoInputs } from './video-inputs-store';
 import { inputRowNote } from './words';
@@ -155,6 +155,7 @@ export function VideoInputsSection() {
         <ConfirmDialog
           title={`Delete the video input “${removing.name}”?`}
           confirmLabel="Delete"
+          forGood
           testId="video-input-remove"
           onCancel={() => {
             setRemoving(null);

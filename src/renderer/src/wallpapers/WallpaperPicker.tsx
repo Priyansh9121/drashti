@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type Ref } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
+import { onPagePress } from '../ui/buttons/page-press';
 import type { WallpaperPickerBox } from './wallpaper-picker';
 import {
   dismissWallpaperPicker,
@@ -17,10 +18,12 @@ export interface WallpaperPickerProps {
   zone?: 'left' | 'right';
   panelRef?: Ref<HTMLDivElement>;
   opener?: () => HTMLElement | null;
+  /** Under the wallpapers. */
+  foot?: ReactNode;
 }
 
 /** The approved non-modal view, using the existing panel’s commands, dialogs and undo paths. */
-export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef }: WallpaperPickerProps) {
+export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef, foot }: WallpaperPickerProps) {
   return (
     <div
       ref={panelRef}
@@ -59,6 +62,7 @@ export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef }: W
       }}
     >
       <WallpapersPanel fill picker onClose={onClose} onChosen={onClose} />
+      {foot}
     </div>
   );
 }
@@ -76,12 +80,16 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
     };
   }, [returnFocus]);
   useEffect(() => {
-    const outside = (event: MouseEvent) => {
-      const target = event.target;
+    const stopHearing = onPagePress((target) => {
       // The existing file menu, wallpaper editor/confirmation and its ?'s card are portals: usable over this picker.
-      if (!(target instanceof Element) || pickerKeeps(target, ref.current, opener?.() ?? null)) return;
+      const asked = document.querySelector('[aria-modal="true"]') !== null;
+      if (!(target instanceof Element) || pickerKeeps(target, ref.current, opener?.() ?? null, asked)) return;
       onClose();
-    };
+      // A press on what takes no keyboard (an empty place, a heading) leaves it nowhere: then the key has it back.
+      setTimeout(() => {
+        if (document.activeElement === document.body) returnFocus?.();
+      });
+    });
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       const target = event.target;
@@ -90,12 +98,11 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
       event.preventDefault();
       onClose();
     };
-    document.addEventListener('mousedown', outside, true);
     window.addEventListener('keydown', escape);
     return () => {
-      document.removeEventListener('mousedown', outside, true);
+      stopHearing();
       window.removeEventListener('keydown', escape);
     };
-  }, [onClose, opener]);
+  }, [onClose, opener, returnFocus]);
   return createPortal(<WallpaperPickerView {...props} onClose={onClose} panelRef={ref} />, document.body);
 }

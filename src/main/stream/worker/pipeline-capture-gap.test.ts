@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type * as ChildProcess from 'node:child_process';
 import type * as Fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
 import { AUDIO_TRACK, MkvWriter } from './mkv';
 import { StreamPipeline } from './pipeline';
 
@@ -144,7 +144,9 @@ function inStep(from: number, to: number, late = 5): Frame[] {
 
 describe('the stream keeps the capture’s time when the capture’s queue dropped sound (P1)', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    vi.useFakeTimers({
+      toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
     vi.setSystemTime(new Date('2026-12-09T08:00:00Z'));
   });
   afterEach(() => {

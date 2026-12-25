@@ -1,14 +1,19 @@
 import { useEffect, useMemo } from 'react';
-import { formatBytes } from '../../../shared/format';
-import type { LogPeriod } from '../../../shared/log-period';
-import { REPORT_LIMITS, reportStateWords, reportWhen, type ReportStateView } from '../../../shared/report';
-import { featureGroups } from '../../../shared/report-features';
-import { useMode } from '../operator/mode-store';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select, Textarea, TextInput } from '../ui/Field';
-import { Checkbox } from '../ui/Toggle';
+import { formatBytes } from '../../../shared/words/format';
+import type { LogPeriod } from '../../../shared/help/log-period';
+import {
+  REPORT_LIMITS,
+  reportStateWords,
+  reportWhen,
+  type ReportStateView,
+} from '../../../shared/help/report';
+import { featureGroups } from '../../../shared/help/report-features';
+import { useMode } from '../operator/top-bar/mode-store';
+import { SectionTitle } from '../ui/panels/SectionTitle';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, Textarea, TextInput } from '../ui/panels/Field';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { CrashFilesChoice } from './CrashFilesChoice';
 import {
   backToWrite,
@@ -67,11 +72,8 @@ function WritePage() {
   return (
     <div className="flex min-h-0 flex-col gap-4">
       <section aria-labelledby="report-where" className="flex flex-col gap-2">
-        <DialogSectionTitle id="report-where">Where is the problem?</DialogSectionTitle>
-        <p className="text-xs text-muted">
-          Tick each feature it is in, from the Manual’s chapters, or find one by its name. Several may be
-          ticked.
-        </p>
+        <SectionTitle id="report-where">Where is the problem?</SectionTitle>
+        <p className="text-sm text-muted">Tick what it is about, one or more, or find it by its name.</p>
         <TextInput
           type="search"
           aria-label="Find a feature"
@@ -124,7 +126,7 @@ function WritePage() {
       </section>
       {s.chosen.length > 0 && (
         <section aria-labelledby="report-what" className="flex flex-col gap-3">
-          <DialogSectionTitle id="report-what">What happened?</DialogSectionTitle>
+          <SectionTitle id="report-what">What happened?</SectionTitle>
           {s.chosen.map((c) => (
             <div key={c.feature.id} className="flex flex-col gap-2">
               <Field label={`What went wrong with ${c.feature.name}?`}>
@@ -162,9 +164,20 @@ function WritePage() {
         </div>
       )}
       <section aria-labelledby="report-with" className="flex flex-col gap-2">
-        <DialogSectionTitle id="report-with">Send with it</DialogSectionTitle>
+        <SectionTitle id="report-with">Send with it</SectionTitle>
+        {opened?.via != null && (
+          <p className="text-sm text-muted">
+            It goes to the admin through Main (“{opened.via}”), with Main’s Gmail and this node’s name (
+            {opened.computer}).
+          </p>
+        )}
+        {opened?.via === null && (
+          <p className="text-sm text-muted">
+            Your Gmail ({opened.gmail}) and this computer’s name ({opened.computer}) go with it.
+          </p>
+        )}
         <Checkbox
-          label="Diagnostics: the versions, the setup, the graphics, counts and the log, never words from the library."
+          label="Diagnostics and show health: the versions, setup, graphics, counts and log, never words from the library."
           checked={s.diagnostics}
           onChange={(e) => {
             setTick('diagnostics', e.target.checked);
@@ -205,22 +218,17 @@ function WritePage() {
                 setTick('picture', e.target.checked);
               }}
             />
-            <img src={opened.picture.thumb} alt="" className="w-32 shrink-0 rounded-sm border border-line" />
+            {/* Its place, kept at its size: nothing moves as it comes. */}
+            <span
+              className="box-content w-[7.875rem] shrink-0 overflow-hidden rounded-sm border border-line"
+              style={{ aspectRatio: `${String(opened.picture.width)} / ${String(opened.picture.height)}` }}
+              data-testid="report-picture"
+            >
+              {s.thumb && <img src={s.thumb} alt="" className="size-full" />}
+            </span>
           </div>
         )}
       </section>
-      {opened?.via != null && (
-        <p className="text-xs text-muted">
-          It goes to the admin through Main (“{opened.via}”), with Main’s Gmail and this node’s name (
-          {opened.computer}), so the admin can answer.
-        </p>
-      )}
-      {opened?.via === null && (
-        <p className="text-xs text-muted">
-          Your Gmail ({opened.gmail}) and this computer’s name ({opened.computer}) go with it, so the admin
-          can answer you.
-        </p>
-      )}
     </div>
   );
 }
@@ -366,12 +374,15 @@ export function ReportDialog() {
     s.page === 'write' ? (
       <>
         <Button onClick={() => void showReports()}>Your reports</Button>
-        <span className="flex-1" />
+        {/* Why Review… cannot be pressed yet, beside it. */}
+        <p className="min-w-0 flex-1 text-right text-sm text-pretty text-muted">
+          {cannot === null && problem}
+        </p>
         <Button onClick={closeReport}>Cancel</Button>
         <Button
           variant="primary"
-          disabled={Boolean(problem) || s.busy || cannot !== null || s.opened?.full === true}
-          title={problem ?? undefined}
+          busy={s.busy}
+          disabled={Boolean(problem) || cannot !== null || s.opened?.full === true}
           onClick={() => void review()}
         >
           Review…
@@ -389,7 +400,8 @@ export function ReportDialog() {
       <>
         {s.page !== 'reports' && <Button onClick={() => void showReports()}>Your reports</Button>}
         <span className="flex-1" />
-        <Button variant="primary" onClick={closeReport}>
+        {/* In Send's place, with the keyboard it had: a second Enter never closes this before the answer. */}
+        <Button variant="primary" busy={s.page === 'sending'} onClick={closeReport}>
           Done
         </Button>
       </>

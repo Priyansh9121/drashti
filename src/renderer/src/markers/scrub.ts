@@ -7,11 +7,11 @@ import type { PlayingRef } from '../../../shared/engine/playing';
  * video's picture follows the finger: once the pointer held on the bar has moved, the video waits, paused (so silent),
  * at the time under it on every screen, the second computer, the stream and key and fill, a move at most every
  * SCRUB_EVERY_MS (each screen has the time to show it; none is sent more than a screen can draw); let go, it moves there
- * once more and plays on from there (paused before, it stays paused). Esc, or the pointer taken away, puts it back where
- * it would be had it never been moved. A click (a press let go with no move between) moves it once, as before. A sound
+ * once more and plays on from there (paused before, it stays paused); so too, from where it was last held, when the hand is
+ * gone with no release heard (ui/numbers/TimeBar.tsx). Esc puts it back where it would be had it never been moved. A click (a press let go with no move between) moves it once, as before. A sound
  * jumps where it is let go, as an ordinary player's sound plays on while its bar is dragged: its row has no scrub.
  * The engine's own commands (the time bar's Pause, move and Play), sent in turn: a move never lands before the Pause
- * before it.
+ * before it. Its Pause and Play say they are a drag's: Oops takes back neither (alpha.31).
  */
 
 /** The least time between two moves while dragging (ms). */
@@ -63,7 +63,8 @@ export class Scrub {
     if (this.gone) return;
     if (!this.started) {
       this.started = start();
-      if (!this.started.paused) this.queue({ type: 'pausePlaying', playing: this.started.ref });
+      if (!this.started.paused)
+        this.queue({ type: 'pausePlaying', playing: this.started.ref, dragged: true });
     }
     this.latest = toMs;
     const wait = this.lastSent + SCRUB_EVERY_MS - this.deps.now();
@@ -86,16 +87,16 @@ export class Scrub {
     const started = this.end();
     this.queue({ type: 'moveTo', playing: started?.ref ?? ref, toMs });
     if (started && !started.paused && (started.endMs === null || toMs < started.endMs))
-      this.queue({ type: 'resumePlaying', playing: started.ref });
+      this.queue({ type: 'resumePlaying', playing: started.ref, dragged: true });
   }
 
-  /** The drag let go of with no move (Esc, the pointer taken away): back where it would be had it never moved. */
+  /** The drag let go of with no move (Esc): back where it would be had it never moved. */
   cancel(): void {
     if (this.gone) return;
     const started = this.end();
     if (!started) return;
     this.queue({ type: 'moveTo', playing: started.ref, toMs: Math.max(0, Math.round(started.at())) });
-    if (!started.paused) this.queue({ type: 'resumePlaying', playing: started.ref });
+    if (!started.paused) this.queue({ type: 'resumePlaying', playing: started.ref, dragged: true });
   }
 
   /** Its row gone (another file, another showing): nothing more is sent, not even what is waiting its turn. */

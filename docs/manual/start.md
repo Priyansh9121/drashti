@@ -4,7 +4,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## The window at a glance
 
-**What it is.** The operator window, where you run the show. Since alpha.29 it comes in twenty arrangements, A to T, each with the same parts in its own places (**Settings and appearance › Arrangement**). In every one: along the top, **Drashti** (back to **Today**), the day's date (the calendar), what is live, then **Stream**, **Phones**, **Picture in Picture**, the number of screens showing and **Screens**, **Audience** and **Stage**. Then the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpaper** button; the open playlist; **LIVE**, **Back** and **Next**, the **Sound** strip, and the named tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). The arrangement puts the tool buttons in the top bar, in a rail down the side or in a grid above LIVE. Press one to open that tool’s panel, one at a time; none is open when Drashti starts. Along the bottom: the show controls, then **Help** and **Black-out**. Notices come as status cards.
+**What it is.** The operator window, where you run the show. Along the top: **Drashti** (back to **Today**), the day's date (the calendar), what is live, then **Stream**, **Phones**, **Picture in Picture**, the number of screens showing and **Screens**, **Audience**, **Stage** and the **Pro** and **Simple** switch. On the left: the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpaper** button. In the middle: the open playlist. On the right: **LIVE**, **Up next**, then **Back**, **Next** and **Oops** in one row. Under them, **On screen** says what is on the screens now, and the **Sound** strip is at the foot. At the far right, the tool buttons: **Audio**, **Stage**, **Messages**, **Chat**, **Timers** and one for each other tool (**Lower 3rds**, **QR** and more). Press one to open that tool’s panel, one at a time; none is open when Drashti starts. Along the bottom: the show controls, then **Help** and **Black-out**. Notices come as cards at the foot of the right column.
 
 **When you would use it.** Every time you run a sabha.
 
@@ -15,7 +15,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 3. Press **Next** (or **Space**) for each row after it.
 4. Watch **LIVE** on the right: it shows what the hall sees.
 
-![The operator window with a placeholder sabha running](../screenshots/operator-1920x1080.png)
+![The operator window with a sabha running](../screenshots/operator-1920x1080.png)
 
 ## The first start
 
@@ -34,7 +34,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## Today
 
-**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. A new library has the three first steps there instead. Nothing in it moves, and it never covers a show that is on the screens.
+**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. **Continue** shows a picture of that slide. A new library has the three first steps there instead: the first one's **Import…** brings in files, or lets you type the words yourself (**Type the Words…**). It never covers a show that is on the screens.
 
 **When you would use it.** At the start of a sabha, to pick up where you left off.
 
@@ -45,7 +45,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 3. Press **Esc**, or choose anything on the left, to go to your work. The show keys work at once.
 4. Press **Drashti** (top left) to come back to Today.
 
-![Today in a new library: the greeting, the date and the three first steps](../screenshots/start-here.png)
+![Today in a new library: the greeting and the three first steps](../screenshots/start-here.png)
 
 ## Letting this computer in
 
@@ -55,31 +55,41 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 **How:**
 
-1. Under **Request Access**, type your Gmail and press **Request Access**.
-2. Wait for the email with your token, once access is approved.
-3. Under **I Have a Token**, type the same Gmail and the token.
+1. Type your Gmail and press **Request Access**.
+2. Wait for the email with your token, once access is approved. The page asks by itself every 30 seconds, then opens the token's boxes.
+3. Type the token, or paste it whole. With a token already, press **I Have a Token** first.
 4. Press **Let This Computer In**. A token works once, on one computer, for 3 days.
 
-![The lock screen: Request Access with a placeholder Gmail](../screenshots/lock-request.png)
+![The lock screen once access is asked for with a placeholder Gmail: waiting for approval](../screenshots/lock-request.png)
 
 ## Ready? before the sabha
 
-**What it is.** **Ready?**, in the **Tools** menu at the top of the screen (Pro Mode), checks eight things at once: the screens, the sound output, the video input, access, the playlist's files, the charger, sleep and notifications. Each line is green, or amber with what to do.
+**What it is.** **Ready?**, in the **Tools** menu at the top of the screen (Pro Mode), checks eight things at once: the screens, the sound output, the video input, access, the playlist's files, the charger, sleep and notifications. What needs a look comes first, in an amber box with what to do. The rest is a plain list with ticks.
 
 **When you would use it.** About 30 minutes before the sabha, as the last check.
 
 **How:**
 
 1. Choose **Tools › Ready? Check Before the Sabha…** in the menu bar (on Windows, tap **Alt** first to show it).
-2. Put right each amber line, as it says.
-3. Press **Check again** until every line is green.
+2. Put right each amber box, as it says.
+3. Press **Check again** until no amber box is left. Then the slip is stamped **Ready**.
 4. Read **What Ready? can’t check** and look at those yourself.
 
-![Ready? before the sabha: each line green, or amber with what to do](../screenshots/ready.png)
+![Ready? before the sabha: what needs a look first, in amber boxes, then the rest with ticks](../screenshots/ready.png)
 
 ## Notices and the screens' count
 
-**What it is.** Since alpha.29 there is no status bar along the bottom: what it said is in the places you look anyway. In the top bar, the number before **Screens** is how many screens are showing; it turns yellow or red when a screen is in trouble, and a click on it opens the screens dashboard. With no internet, after about 2 minutes **No access list · 14 days** shows last in the top bar's states, with the days left (the hours in the last day, the minutes in the last hour); rest the mouse on it (or let a screen reader read it) for the whole line, **Can’t reach the access list: Drashti keeps working for … more.** Everything else comes as a status card: **Audience off** or **Stage off** with **Turn on**, a new or missing screen with **Change…** or **Set up Stage screen…**, **Audio muted** or **Video muted**, imports, downloads, backups and updates. The **Sound** button beside the levels says where the sound goes, with a yellow ⚠ when its output is not connected. **Help** is in the bar along the bottom, before **Black-out**, and Drashti's version is in **Help › About Drashti**.
+**What it is.** Where Drashti tells you that all is well, or that something needs a look.
+
+- **The number before Screens**, in the top bar: how many screens are showing. It turns yellow or red when a screen is in trouble.
+- **Status cards** say what to look at, with a button that helps: **Audience off** or **Stage off** with **Turn on**, a new or missing screen with **Change…** or **Set up Stage screen…**, **Audio muted** or **Video muted**, imports, downloads, backups and updates.
+- **The Sound button**, beside the levels: where the sound goes. A yellow ⚠ on it means that its output is not connected.
+- **No access list · 14 days**, last in the top bar: there has been no internet for a while. It counts the days left, then the hours, then the minutes. Rest the mouse on it to read the whole line: **Can’t reach the access list: Drashti keeps working for … more.**
+- **A red notice**, such as a hall screen that has stopped, stands over the slides in the middle. **LIVE**, **Back**, **Next** and **Oops** never move for it.
+
+Several notices at once lie as a stack of cards: the newest in front, with how many more wait behind it (**3 more**). Status cards stay under the stack. In a very low window the notices stand one under another: scroll to each.
+
+**When Drashti cannot do what you pressed**, it says why, and what to do about it. In a window with boxes to fill in, the keyboard goes to the box to put right.
 
 **When you would use it.** Whenever you want to know at a glance that all is well.
 
@@ -87,10 +97,11 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 1. Look at the number before **Screens** in the top bar: how many screens are showing.
 2. A yellow or red status card says what to look at.
-3. Click the number to open the screens dashboard.
-4. Press **Turn on** on an **Audience off** or **Stage off** card to bring those screens back.
+3. Point at a stack of notices, or press its count, to open it. Read and answer each one.
+4. Click the number to open the screens dashboard.
+5. Press **Turn on** on an **Audience off** or **Stage off** card to bring those screens back.
 
-![An earlier view of the bottom of the window, from before alpha.29: the show controls, Lower Thirds and the status bar that has since gone](../screenshots/bottom-strip.png)
+![Several notices at once lie as a stack of cards](../screenshots/notices-stack.png)
 
 ## Using this manual
 

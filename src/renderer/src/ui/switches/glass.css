@@ -1,0 +1,96 @@
+/*
+ * The glass switch (alpha.31): a groove seen through, with a hairline of light along its foot, and a bead of glass in it.
+ * Off, the bead is smoked and lies at the left. On, it is clear and full of light at the right, and the groove is the
+ * colour's one loud paint. One light from above on the left, no filter, and no way of drawing the windows did not have
+ * before (tests/e2e/helpers/seeing/measured-ways.ts): the bead is drawn as a plain switch's ball is, in glass.
+ */
+[data-switch-face='glass'] {
+  --u: calc(var(--switch-h) / 24);
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  width: calc(44 * var(--u));
+  height: calc(24 * var(--u));
+  border-radius: calc(infinity * 1px);
+  background: linear-gradient(
+    light-dark(rgb(38 40 52 / 30%), rgb(0 0 0 / 46%)),
+    light-dark(rgb(38 40 52 / 12%), rgb(255 255 255 / 13%))
+  );
+  box-shadow:
+    inset 0 var(--u) calc(2.5 * var(--u)) light-dark(rgb(30 30 44 / 34%), rgb(0 0 0 / 60%)),
+    inset 0 0 0 1px light-dark(rgb(30 32 44 / 40%), rgb(255 255 255 / 26%)),
+    0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 14%));
+
+  /* What is lit when it is on. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: transparent;
+    box-shadow:
+      inset 0 0 0 1px transparent,
+      inset 0 calc(5 * var(--u)) calc(5 * var(--u)) calc(-3 * var(--u)) transparent,
+      inset 0 calc(-3 * var(--u)) calc(4 * var(--u)) calc(-2 * var(--u)) transparent,
+      0 0 0 1px transparent;
+  }
+
+  & > span {
+    position: absolute;
+    top: calc(3 * var(--u));
+    left: calc(3 * var(--u));
+    width: calc(18 * var(--u));
+    height: calc(18 * var(--u));
+    border-radius: calc(infinity * 1px);
+    background: radial-gradient(
+      62% 62% at 38% 26%,
+      light-dark(rgb(255 255 255 / 92%), rgb(255 255 255 / 70%)),
+      light-dark(rgb(214 217 227 / 66%), rgb(196 199 210 / 36%)) 45%,
+      light-dark(rgb(132 136 152 / 50%), rgb(150 154 168 / 30%)) 100%
+    );
+    box-shadow:
+      inset 0 var(--u) 0 rgb(255 255 255 / 55%),
+      inset 0 calc(-1 * var(--u)) calc(1.5 * var(--u)) rgb(0 0 0 / 26%),
+      0 0 0 1px light-dark(rgb(40 42 56 / 46%), rgb(0 0 0 / 55%)),
+      0 2px 4px rgb(0 0 0 / 38%);
+  }
+
+  &[data-on]::before {
+    background-color: var(--console-tg, var(--color-primary));
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 30%),
+      inset 0 calc(5 * var(--u)) calc(5 * var(--u)) calc(-3 * var(--u)) rgb(255 255 255 / 42%),
+      inset 0 calc(-3 * var(--u)) calc(4 * var(--u)) calc(-2 * var(--u)) rgb(0 0 0 / 34%),
+      0 0 0 1px light-dark(rgb(20 22 30 / 34%), rgb(0 0 0 / 60%));
+  }
+  /* Its place is `translate`: `transform` is the movement's own (use-console-toggle.ts). */
+  &[data-on] > span {
+    translate: calc(20 * var(--u)) 0;
+    background: radial-gradient(
+      62% 62% at 38% 26%,
+      #ffffff,
+      rgb(255 255 255 / 94%) 45%,
+      rgb(255 255 255 / 66%) 100%
+    );
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 80%),
+      0 0 0 1px rgb(0 0 0 / 40%),
+      0 2px 4px rgb(0 0 0 / 42%);
+  }
+  &[data-moves]::before {
+    transition:
+      background-color var(--a30-move) var(--a30-out),
+      box-shadow var(--a30-move) var(--a30-out);
+  }
+}
+/* Its bead widens under the finger and travels from that width, as a plain switch's knob does (smooth.css). */
+@container style(--a30-hand: yes) {
+  [data-console-choice-toggle][data-hand31]:is([data-hand31='yes'], [data-hand31='down']):not(
+      :disabled
+    ):active
+    [data-switch-face='glass']
+    > span {
+    scale: var(--a31-knob-pressed) 1;
+    transition: scale var(--a30-press) var(--a30-out);
+  }
+}

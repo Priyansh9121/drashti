@@ -1,14 +1,17 @@
+import { HumanDate30 } from '../ui/numbers/HumanDate';
 import { useEffect, useState } from 'react';
-import type { CalendarDay, CalendarInfo } from '../../../shared/calendar';
-import { CALENDAR_LANGS, festivalsLine, samvatLine } from '../../../shared/calendar';
-import { importWithDialog } from '../library/import-store';
+import type { CalendarDay, CalendarInfo } from '../../../shared/calendar/calendar';
+import { CALENDAR_LANGS, festivalsLine, samvatLine } from '../../../shared/calendar/calendar';
+import { importWithDialog } from '../library/import/import-store';
 import { useEngine } from '../engine/engine-store';
-import { Button } from '../ui/Button';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { CalendarDays, Trash2, Upload } from '../ui/icons';
-import { SectionTitle } from '../ui/Panel';
-import { EmptyState } from '../ui/States';
+import { Button } from '../ui/buttons/Button';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { Import, Trash2 } from '../ui/drawing/icons';
+import { SectionTitle } from '../ui/panels/Panel';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState } from '../ui/panels/States';
 import { connectCalendar, openCalendar, useCalendar } from './calendar-store';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
  * The Calendar dialog (Pro Mode; Timers › Calendar): today's Samvat date and
@@ -39,7 +42,7 @@ function CalendarRow({ c, onRemove }: { c: CalendarInfo; onRemove: () => void })
     <tr data-testid="calendar-row" className="border-t border-line">
       <td className="py-1.5 pr-3 font-medium">{c.name}</td>
       <td className="py-1.5 pr-3 whitespace-nowrap text-muted tabular-nums">
-        {c.firstDate} to {c.lastDate}
+        <HumanDate30 value={c.firstDate} /> to <HumanDate30 value={c.lastDate} />
       </td>
       <td className="py-1.5 pr-3 text-right text-muted tabular-nums">{c.dayCount.toLocaleString('en')}</td>
       <td className="py-1.5 text-right">
@@ -67,77 +70,84 @@ export function CalendarDialog() {
     setProblem(null);
   };
   const calendars = view?.calendars ?? [];
+  const load = (
+    <Button
+      variant={calendars.length > 0 ? 'secondary' : 'primary'}
+      icon={Import}
+      data-testid="load-calendar"
+      onClick={() => void importWithDialog('files')}
+    >
+      Load a calendar…
+    </Button>
+  );
   return (
     <Dialog
       title="Calendar"
-      subtitle="Load only a calendar that BAPS or the mandir has authorised. Drashti computes no tithi: it shows what the calendar gives for each date."
+      subtitle="The tithi and festivals of each date, from the mandir’s own calendar."
       onClose={close}
       closeLabel="Close the calendar"
       size="lg"
       testId="calendar-dialog"
-      headerActions={
-        <Button icon={Upload} data-testid="load-calendar" onClick={() => void importWithDialog('files')}>
-          Load a calendar…
-        </Button>
-      }
+      headerActions={calendars.length > 0 && load}
     >
       <div className="space-y-5">
-        <section className="space-y-2" aria-labelledby="calendar-today-title">
-          <SectionTitle>
-            <span id="calendar-today-title">Today</span>
-          </SectionTitle>
-          {today ? (
-            <TodayLines day={today} />
-          ) : (
-            <p className="text-sm text-muted" data-testid="calendar-no-today">
-              No loaded calendar gives today’s date, so nothing shows for it.
-            </p>
-          )}
-          <p className="text-xs text-muted">
-            It shows under the operator window’s controls; on stage screens with a Samvat box (or a clock box
-            with the date) in their layout; and on the audience screens in a message with a Samvat field.
-          </p>
-        </section>
-        <section className="space-y-2" aria-labelledby="calendar-list-title">
-          <SectionTitle>
-            <span id="calendar-list-title">Loaded calendars</span>
-          </SectionTitle>
-          {calendars.length > 0 ? (
-            <table className="w-full text-sm" data-testid="calendar-table">
-              <thead>
-                {/* Each heading on its column's words: the cells' own pr-3 (alpha.27, ui-flows12: "Days" stood 12 px
+        {calendars.length > 0 ? (
+          <>
+            <section className="space-y-2" aria-labelledby="calendar-today-title">
+              <SectionTitle id="calendar-today-title">Today</SectionTitle>
+              {today ? (
+                <TodayLines day={today} />
+              ) : (
+                <p className="text-sm text-muted" data-testid="calendar-no-today">
+                  No loaded calendar gives today’s date, so nothing shows for it.
+                </p>
+              )}
+            </section>
+            <section className="space-y-2" aria-labelledby="calendar-list-title">
+              <SectionTitle id="calendar-list-title">Loaded calendars</SectionTitle>
+              <table className="w-full text-sm" data-testid="calendar-table">
+                <thead>
+                  {/* Each heading on its column's words: the cells' own pr-3 (alpha.27, ui-flows12: "Days" stood 12 px
                     right of its numbers). */}
-                <tr className="text-left text-xs text-muted">
-                  <th className="pr-3 pb-1 font-medium">Name</th>
-                  <th className="pr-3 pb-1 font-medium">Dates</th>
-                  <th className="pr-3 pb-1 text-right font-medium">Days</th>
-                  <th className="pb-1">
-                    <span className="sr-only">Remove</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {calendars.map((c) => (
-                  <CalendarRow key={c.id} c={c} onRemove={() => setRemoving(c)} />
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <EmptyState icon={CalendarDays} title="No calendars yet" compact>
-              Load the mandir’s calendar file with Load a calendar… above, or drag it onto the library.
-            </EmptyState>
-          )}
-          {problem && (
-            <p role="alert" className="text-sm text-danger-fg">
-              {problem}
-            </p>
-          )}
-        </section>
+                  <tr className="text-left text-xs text-muted">
+                    <th className="pr-3 pb-1 font-medium">Name</th>
+                    <th className="pr-3 pb-1 font-medium">Dates</th>
+                    <th className="pr-3 pb-1 text-right font-medium">Days</th>
+                    <th className="pb-1">
+                      <span className="sr-only">Remove</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {calendars.map((c) => (
+                    <CalendarRow key={c.id} c={c} onRemove={() => setRemoving(c)} />
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          </>
+        ) : (
+          <EmptyState figure={<LineFigure name="calendar" />} title="No calendars yet" first action={load}>
+            Load the calendar file that BAPS or the mandir has authorised, or drag it onto the library.
+          </EmptyState>
+        )}
+        {problem && (
+          <p role="alert" className="text-sm text-danger-fg">
+            {problem}
+          </p>
+        )}
+        <MoreAbout label="Where it shows">
+          <p>In Drashti’s own window: point at the date at the top.</p>
+          <p>On a stage screen whose layout has a Samvat box, or a clock box with the date.</p>
+          <p>On the hall’s screens, in a message with a Samvat field.</p>
+          <p>Drashti works out no tithi itself: it shows what the calendar gives for each date.</p>
+        </MoreAbout>
       </div>
       {removing && (
         <ConfirmDialog
-          title={`Remove ${removing.name}?`}
+          title={`Remove “${removing.name}”?`}
           confirmLabel="Remove"
+          forGood
           testId="calendar-remove-confirm"
           onConfirm={() => {
             void window.drashti.calendar.remove(removing.id).then((r) => {

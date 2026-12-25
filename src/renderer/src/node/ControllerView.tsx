@@ -1,26 +1,26 @@
 import { useEffect } from 'react';
 import { ControllerActions } from './ControllerActions';
-import type { NodeView } from '../../../shared/nodes';
+import type { NodeView } from '../../../shared/nodes/nodes';
 import type { EngineState, UpNext } from '../../../shared/engine/state';
 import { mediaToPreload } from '../../../shared/engine/preload';
-import { deckSlideAt } from '../../../shared/deck-show';
-import { languageView } from '../../../shared/language-view';
-import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
-import { nextCaption } from '../../../shared/next-caption';
+import { deckSlideAt } from '../../../shared/decks/deck-show';
+import { languageView } from '../../../shared/words/language-view';
+import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/controls/looks';
+import { nextCaption } from '../../../shared/captions/next-caption';
 import { connectEngine, useEngine } from '../engine/engine-store';
-import { setClockOffset } from '../render/clock';
-import { preloadFonts } from '../render/fonts';
-import { LiveHere } from '../render/live-here';
-import { watchGpuRestarts, watchMediaReady } from '../render/media-attempts';
-import { MediaStill } from '../render/MediaStill';
-import { PlacedInParent } from '../render/Placed';
-import { ScreenPictures } from '../render/picture-looks';
+import { setClockOffset } from '../render/timer/clock';
+import { preloadFonts } from '../render/letters/fonts';
+import { LiveHere } from '../render/slide/live-here';
+import { watchGpuRestarts, watchMediaReady } from '../render/video/media-attempts';
+import { MediaStill } from '../render/video/MediaStill';
+import { PlacedInParent } from '../render/slide/Placed';
+import { ScreenPictures } from '../render/slide/picture-looks';
 import { Scene } from '../render/Scene';
 import { SceneBoundary } from '../render/SceneBoundary';
-import { SlideView } from '../render/SlideView';
-import { useStopFade } from '../render/StopFade';
-import { retryFailedStill } from '../render/stills';
-import { Badge } from '../ui/Badge';
+import { SlideView } from '../render/slide/SlideView';
+import { useStopFade } from '../render/video/StopFade';
+import { retryFailedStill } from '../render/video/stills';
+import { Badge } from '../ui/drawing/Badge';
 
 type SharedView = NonNullable<NodeView['controller']>;
 
@@ -74,8 +74,8 @@ export function ControllerView({ view }: { view: SharedView }) {
     return window.drashti.output.onMediaReady(retryFailedStill);
   }, []);
   useEffect(() => {
-    setClockOffset(view.clockOffsetMs);
-  }, [view.clockOffsetMs]);
+    setClockOffset(view.clockOffsetMs, view.clockAt);
+  }, [view.clockOffsetMs, view.clockAt]);
   useEffect(() => {
     if (!view.connected) return;
     for (const media of mediaToPreload(state?.next ?? null)) retryFailedStill(media.mediaId);
@@ -150,7 +150,9 @@ export function ControllerView({ view }: { view: SharedView }) {
                       : state.wallpaper
                         ? 'Wallpaper'
                         : state.live.slideIndex !== null
-                          ? `Slide ${String(state.live.slideIndex + 1)} of ${String(state.live.slideCount)}`
+                          ? state.live.goneAt === undefined
+                            ? `Slide ${String(state.live.slideIndex + 1)} of ${String(state.live.slideCount)}`
+                            : 'A slide taken out since'
                           : 'No slide up'}
                 </p>
                 {state.layers.background?.kind === 'input' && (

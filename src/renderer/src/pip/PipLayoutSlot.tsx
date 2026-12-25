@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import type { PipCorner, PipPlace, PipSize } from '../../../shared/engine/state';
 import { PIP_CORNERS, PIP_SIZES } from '../../../shared/engine/state';
-import { PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../shared/pip';
-import { Button } from '../ui/Button';
+import { PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../shared/pip/pip';
+import { Button } from '../ui/buttons/Button';
 import { WINDOW_WORDS } from './pip-window';
 import type { PipLayoutsView } from './pip-layouts-seam';
 import { showsPlace } from './pip-layouts-seam';
@@ -14,10 +14,11 @@ import { Choices } from './Choices';
  * and chosen through the window's one seam to P10 (pip-layouts-seam.ts); then, for the classic box (Slides big,
  * speaker small), where it goes and how big, as the engine places it (a corner and Small, Medium or Large). Without
  * P10's layouts on the page (this branch alone) the classic box is the one layout and Edit layouts… cannot open.
+ * In Simple Mode a layout is only chosen: Edit layouts… is not there, as the editor is Pro Mode's.
  * Nothing else of the window depends on what is drawn here.
  */
 
-/** The box's share of the screen's width by size (render/pip.ts PIP_WIDTHS: a quarter, a third, two fifths). */
+/** The box's share of the screen's width by size (render/pip-box/pip.ts PIP_WIDTHS: a quarter, a third, two fifths). */
 const SIZE_SHARE: Record<PipSize, number> = { small: 0.25, medium: 1 / 3, large: 0.4 };
 
 /** A small picture of the screen with the box in a corner at a size, in the words' colour (forced colours too). */
@@ -40,6 +41,7 @@ export function PipLayoutSlot({
   disabled = false,
   onChange,
   layouts,
+  simple = false,
   onChooseLayout,
   onEditLayouts,
 }: {
@@ -51,6 +53,8 @@ export function PipLayoutSlot({
   onChange: (next: Partial<PipPlace>) => void;
   /** The layouts to choose from, the chosen one, and whether Edit layouts… can open (pip-layouts-seam.ts). */
   layouts: PipLayoutsView;
+  /** In Simple Mode: no Edit layouts…. */
+  simple?: boolean;
   onChooseLayout: (id: string) => void;
   onEditLayouts: () => void;
 }) {
@@ -72,24 +76,26 @@ export function PipLayoutSlot({
         onChoose={onChooseLayout}
         choices={layouts.options.map((o) => ({ id: o.id, label: o.name, picture: null }))}
       />
-      <Button
-        size="sm"
-        variant="ghost"
-        className="-ml-2 self-start"
-        data-testid="pip-window-edit-layouts"
-        disabled={disabled || !layouts.canEdit}
-        aria-describedby={layouts.canEdit ? undefined : noEditorId}
-        onClick={onEditLayouts}
-      >
-        {WINDOW_WORDS.editLayouts}
-      </Button>
-      {!layouts.canEdit && (
+      {!simple && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="-ml-2 self-start"
+          data-testid="pip-window-edit-layouts"
+          disabled={disabled || !layouts.canEdit}
+          aria-describedby={layouts.canEdit ? undefined : noEditorId}
+          onClick={onEditLayouts}
+        >
+          {WINDOW_WORDS.editLayouts}
+        </Button>
+      )}
+      {!simple && !layouts.canEdit && (
         <p id={noEditorId} className="text-xs text-muted">
           {WINDOW_WORDS.noEditor}
         </p>
       )}
       {showsPlace(layouts.chosenId) && (
-        <div role="group" aria-labelledby={whereId} className="space-y-2" data-testid="pip-window-place">
+        <div role="group" aria-labelledby={whereId} className="space-y-2 pt-2" data-testid="pip-window-place">
           <h3 id={whereId} className="text-sm font-semibold">
             {WINDOW_WORDS.where}
           </h3>

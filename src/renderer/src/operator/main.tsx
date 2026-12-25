@@ -1,28 +1,88 @@
+import { installCollapseGlide30 } from '../ui/panels/collapse-glide';
+import '../ui/panels/collapse-glide.css';
+import '../ui/buttons/hit-areas';
+import { installFocus31 } from '../motion/answers/focus';
+import { installRubber31 } from '../motion/cards/rubber';
+import { installHeldPress } from '../ui/buttons/held-press';
+import { installScrollEdges30 } from '../ui/lists/scroll-edges';
+import '../ui/lists/scroll-edges.css';
+import { tellShowOn31 } from '../engine/show-on';
+import { startLiveHealth } from '../engine/start-live-health';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../render/fonts.css';
+import '../render/letters/fonts.css';
 import '../styles/app.css';
 // B · Depth (alpha.24, QA24-UI-4): this window's look while it follows the computer; this window alone loads it.
 import '../styles/look-depth.css';
-// The colour combos' line under the top bar and one detail each (alpha.28, shared/appearance/combos.ts).
-import '../styles/looks-combos.css';
+import '../styles/metal.css';
+import '../styles/look.css';
+import '../styles/buttons.css';
+import '../styles/fields.css';
+import '../styles/ticks.css';
+import '../styles/icons.css';
+import '../styles/shine.css';
+import '../styles/calm.css';
+import '../styles/glass-material.css';
 import { App } from './App';
 import { AccessGate } from '../access/AccessGate';
 import { OpeningAtStart } from '../opening/OpeningAtStart';
-import { WindowBoundary } from '../ui/WindowBoundary';
-import { installFocusKeeper } from '../ui/focus-keeper';
-import { reportRenderError } from '../ui/render-errors';
-import { reportFitFailuresTo } from '../render/shrink-to-fit';
-import { installFitFailureTestIfAsked } from '../render/fit-failure-test';
-import { installUndoLineTestIfAsked } from '../library/undo-line-test';
-import { installPutBackTestIfAsked } from './put-back-offer-test';
-import { installRowPathTestIfAsked } from '../playlists/row-path-test';
-import { holdClock } from '../render/clock';
-import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe';
-import { connectSlowVideoNotice } from './slow-video-notice';
-import { watchMediaReady } from '../render/media-attempts';
-import { installOperatorMotion } from '../motion/operator-bindings';
-import { followCapability } from '../render/capability';
+import { WindowBoundary } from '../ui/dialogs/WindowBoundary';
+import { installFocusKeeper } from '../ui/dialogs/focus-keeper';
+import { reportRenderError } from '../ui/panels/render-errors';
+import { reportFitFailuresTo } from '../render/letters/shrink-to-fit';
+import { installFitFailureTestIfAsked } from '../render/letters/fit-failure-test';
+import { installUndoLineTestIfAsked } from '../library/undo/undo-line-test';
+import { installPutBackTestIfAsked } from './keys/put-back-offer-test';
+import { installRowPathTestIfAsked } from '../playlists/rows/row-path-test';
+import { holdClock } from '../render/timer/clock';
+import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/transition/big-moments/motion-probe';
+import { connectSlowVideoNotice } from './notices/slow-video-notice';
+import { watchMediaReady } from '../render/video/media-attempts';
+import { installOperatorMotion } from '../motion/operator/operator-bindings';
+import { followCapability, KEPT_WEBGL } from '../render/warm-up/capability';
+import { connectAccess, useAccess } from '../access/access-store';
+import { installCardTilt31 } from '../motion/cards/card-tilt';
+import { installGroupLift31 } from '../motion/cards/group-lift';
+import { subscribe as followConsoleMotion30 } from '../ui/buttons/use-console-motion';
+import { readPersisted, writePersisted } from '../ui/panels/persist';
+import { preloadFirstFonts } from './start/first-fonts';
+import { connectMode } from './top-bar/mode-store';
+import { connectSingleKeys } from './keys/single-keys-store';
+
+// What the first draw waits for, asked for as soon as it can be (a31, the owner's older computers): whether this
+// computer is let in; then, once it is, the two answers the App draws nothing without (each used to wait for the one
+// before); and the fonts and the store it draws from. The first read of that store waits for the main process, holding
+// the page (65 ms here): done while the page waits for that process anyway, the window's own reads then come at once.
+const stopAsking = useAccess.subscribe(({ view }) => {
+  if (view?.phase !== 'in' && view?.phase !== 'warning') return;
+  stopAsking();
+  connectMode();
+  connectSingleKeys();
+});
+connectAccess();
+preloadFirstFonts();
+tellShowOn31();
+// Before what draws a key aside to the pointer (ui/buttons/use-console-motion.ts): a tile that leans is not drawn aside too.
+installCardTilt31(document);
+installGroupLift31(document);
+followConsoleMotion30(() => undefined);
+readPersisted('', null, (v): v is null => v === null);
+
+const stopCollapseGlide30 = installCollapseGlide30(document);
+window.addEventListener('pagehide', stopCollapseGlide30, { once: true });
+if (import.meta.hot) import.meta.hot.dispose(stopCollapseGlide30);
+
+const stopScrollEdges30 = installScrollEdges30(document);
+window.addEventListener('pagehide', stopScrollEdges30, { once: true });
+if (import.meta.hot) import.meta.hot.dispose(stopScrollEdges30);
+
+installHeldPress(window);
+const stopRubber31 = installRubber31(document);
+const stopFocus31 = installFocus31(document);
+for (const stop of [stopRubber31, stopFocus31]) {
+  window.addEventListener('pagehide', stop, { once: true });
+  if (import.meta.hot) import.meta.hot.dispose(stop);
+}
 
 // Verified file repairs also reach the page's still cache while its thumbnails are unmounted.
 watchMediaReady();
@@ -61,7 +121,9 @@ installUndoLineTestIfAsked();
 installPutBackTestIfAsked();
 // Tests only (a test switch's, never an installed Drashti's): slide rows drawn as today's or alpha.25's, to time both.
 installRowPathTestIfAsked();
-// How much this computer can draw, read once it is idle: its previews' Max effects follow it (render/capability.ts).
+// How much this computer can draw, read once it is idle: its previews' Max effects follow it (render/warm-up/capability.ts).
+// It asks anew each time, and the windows opened after it take its answer: an earlier run's may be another chip's.
+writePersisted(KEPT_WEBGL, null);
 followCapability();
 createRoot(root, {
   onUncaughtError: reportRenderError('operator window', 'uncaught', sendError),
@@ -78,3 +140,5 @@ createRoot(root, {
     </WindowBoundary>
   </StrictMode>,
 );
+
+startLiveHealth();

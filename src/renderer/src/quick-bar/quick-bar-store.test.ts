@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EngineCommand } from '../../../shared/engine/commands';
 import { initialEngineState } from '../../../shared/engine/state';
-import type { MessageTemplate } from '../../../shared/messages';
-import type { QuickPin } from '../../../shared/quick-bar';
+import type { MessageTemplate } from '../../../shared/messages-and-timers/messages';
+import type { QuickPin } from '../../../shared/controls/quick-bar';
 import { useEngine } from '../engine/engine-store';
 import type { FileTarget } from '../files/file-menu';
 import { useNotice } from '../operator/actions';

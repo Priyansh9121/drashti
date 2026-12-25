@@ -1,95 +1,76 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { GUIDE_ANSWERS, searchAnswers } from '../../../shared/guide-answers';
-import { type GuideId, indexGuide, type IndexedGuide, searchGuides } from '../../../shared/guides';
-import { type Block, parseMarkdown, passagesOf } from '../../../shared/markdown';
-import { cx } from '../ui/cx';
-import { Dialog } from '../ui/Dialog';
-import { TextInput } from '../ui/Field';
-import { Loading } from '../ui/States';
-import { TabPanel, Tabs } from '../ui/Tabs';
+import { useEffect, useMemo, useRef } from 'react';
+import { GUIDE_ANSWERS, searchAnswers } from '../../../shared/help/guide-answers';
+import { type GuideId, searchGuides } from '../../../shared/help/guides';
+import { parseMarkdown } from '../../../shared/words/markdown';
+import { useMode } from '../operator/top-bar/mode-store';
+import { cx } from '../ui/drawing/cx';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { TextInput } from '../ui/panels/Field';
+import { Loading } from '../ui/panels/States';
+import { TabPanel, Tabs } from '../ui/panels/Tabs';
+import { whenFree } from '../ui/panels/when-free';
+import { Found, snippet } from './Found';
 import { GuideText } from './GuideText';
-import { closeGuides, useGuides } from './guides-store';
-import { cutText } from '../../../shared/text';
+import { closeGuides, guideIndex, readGuides, useGuides } from './guides-store';
 
 /*
  * The guides inside Drashti (Sessions 31–36): Help › Guides…, in Pro Mode and Simple Mode (which is given
  * the operator's and the presenter's guides only). The guides are read from the files that came with this
  * Drashti, through the bridge, and drawn by Drashti's own Markdown reader: nothing is fetched, and nothing
  * in a guide can open anything. A search finds the passages holding every word typed, by section, after
- * up to three curated answers ("When …, what do I do?", in the guide's own words: shared/guide-answers.ts);
+ * up to three curated answers ("When …, what do I do?", in the guide's own words: shared/help/guide-answers.ts);
  * a result opens its guide there, marked. It is a dialog like the keys sheet: Esc closes it, and the show's
  * keys wait while it is open.
  */
-
-interface Loaded {
-  blocks: Block[];
-  index: IndexedGuide;
-  sizes: Record<string, [number, number]>;
-}
 
 export function GuidesDialog() {
   const open = useGuides((s) => s.open);
   return open ? <GuidesWindow /> : null;
 }
 
-/** A passage's words, short enough for a result. */
-const snippet = (text: string) => (text.length > 220 ? `${cutText(text, 217).trimEnd()}…` : text);
-
 function GuidesWindow() {
   const guide = useGuides((s) => s.guide);
   const passage = useGuides((s) => s.passage);
   const query = useGuides((s) => s.query);
-  const [list, setList] = useState<{ id: GuideId; tab: string }[] | null>(null);
-  const [loaded, setLoaded] = useState<Partial<Record<GuideId, Loaded | string>>>({});
+  const mode = useMode((s) => s.mode);
+  const list = useGuides((s) => (s.list?.mode === mode ? s.list.guides : null));
+  const texts = useGuides((s) => s.texts);
   const content = useRef<HTMLDivElement>(null);
-  // The guides this mode may read, each read once as the window opens (they are small).
   useEffect(() => {
-    let live = true;
-    void window.drashti.guides.list().then(async (guides) => {
-      const read = await Promise.all(
-        guides.map(async (g) => [g.id, await window.drashti.guides.read(g.id)] as const),
-      );
-      if (!live) return;
-      setList(guides);
-      const next: Partial<Record<GuideId, Loaded | string>> = {};
-      for (const [id, r] of read) {
-        if (!r.ok) next[id] = r.message;
-        else {
-          const blocks = parseMarkdown(r.text);
-          next[id] = { blocks, index: indexGuide(id, passagesOf(blocks)), sizes: r.sizes };
-        }
-      }
-      setLoaded(next);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
+    void readGuides();
+  }, [mode]);
   // The guide shown: the one asked for, if this mode may read it; else the first.
   const shown: GuideId = list?.some((g) => g.id === guide) ? guide : (list?.[0]?.id ?? guide);
-  const doc = loaded[shown];
+  const doc = list ? texts[shown] : undefined;
+  const text = doc?.ok ? doc.text : null;
+  const blocks = useMemo(() => parseMarkdown(text ?? ''), [text]);
   const tabOf = (id: GuideId) => list?.find((g) => g.id === id)?.tab ?? id;
-  const indexed = useMemo(
+  // The search's words of every guide, each as the window is free.
+  const readable = useMemo(
     () =>
-      (list ?? []).flatMap((g) => {
-        const l = loaded[g.id];
-        return typeof l === 'object' ? [l.index] : [];
+      (list ?? []).flatMap(({ id }) => {
+        const read = texts[id];
+        return read?.ok ? [() => guideIndex(id, read.text)] : [];
       }),
-    [list, loaded],
+    [list, texts],
   );
+  useEffect(() => {
+    const waiting = readable.map((index) => whenFree(index));
+    return () => {
+      for (const forget of waiting) forget();
+    };
+  }, [readable]);
+  const indexed = useMemo(() => (query === '' ? [] : readable.map((index) => index())), [readable, query]);
   const results = useMemo(() => searchGuides(indexed, query), [indexed, query]);
   const answers = useMemo(() => searchAnswers(GUIDE_ANSWERS, indexed, query).slice(0, 3), [indexed, query]);
-  const sections =
-    typeof doc === 'object'
-      ? doc.blocks.flatMap((b) => (b.kind === 'heading' && b.level === 2 ? [b] : []))
-      : [];
+  const sections = blocks.flatMap((b) => (b.kind === 'heading' && b.level === 2 ? [b] : []));
   // The passage asked for (a result, an answer, a section) brought into view.
   useEffect(() => {
-    if (passage === null || typeof doc !== 'object' || query !== '') return;
+    if (passage === null || text === null || query !== '') return;
     content.current
       ?.querySelector(`[data-passage="${String(passage)}"]`)
       ?.scrollIntoView({ block: 'center' });
-  }, [passage, doc, query]);
+  }, [passage, text, query]);
   const go = (id: GuideId, at: number | null) => {
     useGuides.setState({ guide: id, passage: at, query: '' });
   };
@@ -137,17 +118,24 @@ function GuidesWindow() {
             aria-label="Sections"
             className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
           >
-            <ul className="space-y-0.5 text-sm">
+            <ul className="space-y-0.5 text-sm" data-follow="">
               {sections.map((h) => (
                 <li key={h.pid}>
                   <button
                     type="button"
+                    data-help-text-link=""
+                    aria-current={h.pid === passage ? 'true' : undefined}
                     onClick={() => {
                       go(shown, h.pid);
                     }}
-                    className="w-full rounded-md px-2 py-1 text-left text-muted hover:bg-panel-2 hover:text-fg"
+                    className={cx(
+                      'w-full rounded-md px-2 py-1 text-left hover:bg-panel-2 hover:text-fg',
+                      h.pid === passage ? 'bg-panel-2 font-semibold text-fg' : 'text-muted',
+                    )}
                   >
-                    {h.children.map((c) => (c.kind === 'text' ? c.text : '')).join('')}
+                    <span data-help-link-words="">
+                      {h.children.map((c) => (c.kind === 'text' ? c.text : '')).join('')}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -195,42 +183,27 @@ function GuidesWindow() {
                   it.
                 </p>
               )}
-              {results.map((r) => (
-                <section key={`${r.guide} ${r.section}`} aria-label={`${tabOf(r.guide)}: ${r.section}`}>
-                  <h3 className="mb-1 text-sm font-semibold text-muted">
-                    {tabOf(r.guide)} · {r.section}
-                  </h3>
-                  <ul className="space-y-1">
-                    {r.hits.slice(0, 8).map((p) => (
-                      <li key={p.id}>
-                        <button
-                          type="button"
-                          data-testid="guide-hit"
-                          onClick={() => {
-                            go(r.guide, p.id);
-                          }}
-                          className="w-full rounded-md border border-line px-3 py-2 text-left text-sm hover:bg-panel-2"
-                        >
-                          <span className="block text-xs text-muted">
-                            {tabOf(r.guide)} · {r.section}
-                          </span>
-                          {snippet(p.text)}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+              <Found
+                key={query}
+                parts={results.map((r) => ({
+                  where: `${tabOf(r.guide)} · ${r.section}`,
+                  hits: r.hits,
+                  onChoose: (at) => {
+                    go(r.guide, at);
+                  },
+                }))}
+                testId="guide-hit"
+              />
             </div>
           )}
           {/* Kept while a search shows (hidden), so the chosen tab always names a panel that is there. */}
           <TabPanel group="guides" id={shown} className={cx('max-w-[46rem]', query !== '' && 'hidden')}>
             {doc === undefined ? (
               <Loading label="Opening the guide…" />
-            ) : typeof doc === 'string' ? (
-              <p role="alert">{doc}</p>
+            ) : doc.ok ? (
+              <GuideText of={shown} blocks={blocks} current={passage} sizes={doc.sizes} />
             ) : (
-              <GuideText blocks={doc.blocks} current={passage} sizes={doc.sizes} />
+              <p role="alert">{doc.message}</p>
             )}
           </TabPanel>
         </div>

@@ -1,5 +1,5 @@
-import { CHAT_PAGE } from '../../../shared/chat';
-import { type DeviceKind, PHONE_UNREACHABLE } from '../../../shared/network';
+import { CHAT_PAGE } from '../../../shared/phones/chat';
+import { type DeviceKind, PHONE_UNREACHABLE } from '../../../shared/phones/network';
 import { heardStopped, isStoppedAnswer } from './stopped-store';
 
 /*
@@ -61,7 +61,7 @@ export const PAGE_OF: Record<DeviceKind, string> = {
 };
 
 /** Back to pairing (the pairing was removed in Drashti). */
-export function toPairing(): void {
+function toPairing(): void {
   forgetPairing();
   if (location.pathname !== '/pair') location.replace('/pair');
 }

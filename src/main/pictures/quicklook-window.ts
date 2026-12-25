@@ -1,16 +1,16 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BrowserWindow, session } from 'electron';
-import { packaged } from '../switches';
+import { packaged } from '../app/switches';
 import {
   quickLookLayout,
   quickLookMayLoad,
   quickLookShow,
   quickLookWebPreferences,
-} from '../import/deck/quicklook-slides';
+} from '../import/deck/keynote/quicklook-slides';
 
 /*
- * alpha.28: each slide of a checked Quick Look page (import/deck/quicklook.ts, quickLookPage) drawn as a PNG, in a
+ * alpha.28: each slide of a checked Quick Look page (import/deck/keynote/quicklook.ts, quickLookPage) drawn as a PNG, in a
  * hidden window of its own: no script (its page's or Drashti's), no preload, sandboxed, drawn off screen, in a session
  * of its own that loads nothing but files of the preview's folder and is asked for no permission. The slides are laid
  * out and shown one at a time by style sheets alone; each picture is the window's own next frame.

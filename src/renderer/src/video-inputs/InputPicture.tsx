@@ -1,9 +1,9 @@
-import { KeptVideo } from '../render/KeptVideo';
-import { type InputCapture, useInputCapture } from '../render/video-input';
-import { cx } from '../ui/cx';
+import { KeptVideo } from '../render/video/KeptVideo';
+import { type InputCapture, useInputCapture } from '../render/video/video-input';
+import { cx } from '../ui/drawing/cx';
 import { mayOpenInputs } from './words';
 import { useVideoInputs } from './video-inputs-store';
-import { wirelessCameraId } from '../../../shared/wireless-camera';
+import { wirelessCameraId } from '../../../shared/phones/wireless-camera';
 
 /*
  * A small live picture of one of this computer's inputs (Session 50), in Add a Video Input… and Media's Video

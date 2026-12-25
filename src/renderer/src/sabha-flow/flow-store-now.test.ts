@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SabhaFlow, SabhaFlowNowResult } from '../../../shared/sabha-flow';
+import type { SabhaFlow, SabhaFlowNowResult } from '../../../shared/sabha-flow/sabha-flow';
 import { flowBack, flowNext, NOW_NOT_MARKED, setFlowNow, useFlow } from './flow-store';
 
 /*

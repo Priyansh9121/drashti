@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Badge, LiveBadge, MissingBadge, UnplayableBadge } from '../ui/Badge';
-import type { ButtonSize, ButtonVariant } from '../ui/Button';
-import { Button, IconButton } from '../ui/Button';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { KeepChangesDialog, savesLive } from '../ui/KeepChanges';
-import { ColorInput, Field, NumberInput, Select, Slider, Textarea, TextInput } from '../ui/Field';
+import { Badge, LiveBadge, MissingBadge, UnplayableBadge } from '../ui/drawing/Badge';
+import type { ButtonSize, ButtonVariant } from '../ui/buttons/Button';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { ComingIn } from '../ui/numbers/ComingIn';
+import { DateInput } from '../ui/numbers/DateInput';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { HoldButton } from '../ui/buttons/HoldButton';
+import { KeepChangesDialog, savesLive } from '../ui/dialogs/KeepChanges';
+import { ColorInput, Field, NumberInput, Select, Slider, Textarea, TextInput } from '../ui/panels/Field';
 import {
   BlackOut,
   Eraser,
@@ -23,22 +26,24 @@ import {
   Wallpaper,
   Trash2,
   X,
-} from '../ui/icons';
-import { Kbd, WordsOverKeys } from '../ui/Kbd';
-import { ListRow } from '../ui/ListRow';
-import { Menu, MenuButton, menuPlace } from '../ui/Menu';
-import type { MenuEntry, MenuPlace } from '../ui/Menu';
-import { Notice } from '../ui/Notice';
-import { Panel, SectionTitle } from '../ui/Panel';
-import { Progress } from '../ui/Progress';
-import { Splitter } from '../ui/Splitter';
-import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/States';
-import { TabPanel, Tabs } from '../ui/Tabs';
-import { Checkbox, Toggle } from '../ui/Toggle';
-import { Tooltip } from '../ui/Tooltip';
-import { Truncate } from '../ui/Truncate';
-import type { OperatorAction } from '../../../shared/keymap';
-import { KEYMAP, keyText, shortcutText } from '../../../shared/keymap';
+} from '../ui/drawing/icons';
+import { Kbd } from '../ui/drawing/Kbd';
+import { ListRow } from '../ui/lists/ListRow';
+import { Menu, MenuButton, menuPlace } from '../ui/dialogs/Menu';
+import type { MenuEntry, MenuPlace } from '../ui/dialogs/Menu';
+import { TimeInput } from '../ui/numbers/TimeInput';
+import { Notice } from '../ui/dialogs/Notice';
+import { Panel, SectionTitle } from '../ui/panels/Panel';
+import { Progress } from '../ui/numbers/Progress';
+import { Splitter } from '../ui/panels/Splitter';
+import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/panels/States';
+import { TabPanel, Tabs } from '../ui/panels/Tabs';
+import { Checkbox, Toggle } from '../ui/buttons/Toggle';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { Truncate } from '../ui/lists/Truncate';
+import type { WaitingKind } from '../ui/numbers/Waiting';
+import { Waiting } from '../ui/numbers/Waiting';
+import { shortcutText } from '../../../shared/controls/keymap';
 
 /**
  * The computer the gallery is open on, as the app names it (darwin, Apple silicon or Intel alike, or win32), so its key
@@ -47,10 +52,6 @@ import { KEYMAP, keyText, shortcutText } from '../../../shared/keymap';
  */
 const PLATFORM = typeof navigator !== 'undefined' && /\bMac/u.test(navigator.userAgent) ? 'darwin' : 'win32';
 
-/** Simple Mode's keys as its buttons show them, from the keymap itself (only the keymap names a key). */
-const keysOf = (action: OperatorAction): string[] =>
-  KEYMAP.find((b) => b.action === action)?.keys.map((k) => keyText(k, PLATFORM)) ?? [];
-
 /* Placeholder words only: never real kirtan or scripture text. */
 const NAMES = {
   en: 'Placeholder Kirtan',
@@ -58,6 +59,18 @@ const NAMES = {
   hi: 'नमूना कीर्तन',
   long: 'A very long placeholder presentation name that does not fit · નમૂના કીર્તન લાંબું નામ · नमूना कीर्तन',
 };
+
+/** The signs of waiting, the two that can say how far it is also so. */
+const WAITS: readonly (readonly [WaitingKind, number?])[] = [
+  ['short'],
+  ['files'],
+  ['files', 0.42],
+  ['making'],
+  ['joining'],
+  ['searching'],
+  ['long'],
+  ['long', 0.42],
+];
 
 const COLOURS: { name: string; job: string }[] = [
   { name: 'ink', job: 'The window, behind panels' },
@@ -111,8 +124,7 @@ function ButtonsSection() {
         <Row key={size} label={`Size ${size}`}>
           {VARIANTS.map((variant) => (
             <Button key={variant} variant={variant} size={size}>
-              {variant[0]?.toUpperCase()}
-              {variant.slice(1)}
+              {`${variant.charAt(0).toUpperCase()}${variant.slice(1)}`}
             </Button>
           ))}
           <Button size={size} disabled>
@@ -156,10 +168,10 @@ function ButtonsSection() {
           Next
         </Button>
         <Button size="xl" variant="secondary" instant icon={BlackOut}>
-          <WordsOverKeys words="Black-out" keys={[shortcutText('toggleBlackout', PLATFORM)]} />
+          Black-out
         </Button>
         <Button size="xl" variant="live" icon={Wallpaper}>
-          <WordsOverKeys words="Wallpaper is on" keys={keysOf('toggleWallpaper')} />
+          Wallpaper is on
         </Button>
       </Row>
     </Section>
@@ -275,6 +287,7 @@ function OverlaysSection() {
           Ask before removing
         </Button>
         <Button onClick={() => setDialog('keep')}>Ask before losing changes</Button>
+        <HoldButton to="delete" onHeld={() => undefined} />
       </Row>
       <Row label="Menus">
         <MenuButton label="Playlist" entries={entries} icon={MoreHorizontal} title="Playlist actions" />
@@ -359,6 +372,8 @@ function FieldsSection() {
   const [size, setSize] = useState(72);
   const [colour, setColour] = useState('#ffffff');
   const [volume, setVolume] = useState(0.8);
+  const [time, setTime] = useState('19:30');
+  const [date, setDate] = useState('2027-01-03');
   return (
     <Section id="fields" title="Form fields">
       <div className="grid max-w-3xl grid-cols-2 gap-4">
@@ -397,6 +412,12 @@ function FieldsSection() {
             onChange={(e) => setVolume(Number(e.target.value))}
           />
         </Field>
+        <Field label="Starts at" hint="Click it and type: 730p">
+          <TimeInput value={time} onChange={setTime} />
+        </Field>
+        <Field label="Date">
+          <DateInput value={date} onChange={setDate} />
+        </Field>
         <Field label="Words" className="col-span-2">
           <Textarea rows={4} defaultValue={'[Verse 1]\nPlaceholder line one\nનમૂના પંક્તિ\n\nनमूना पंक्ति'} />
         </Field>
@@ -425,7 +446,7 @@ function StatesSection() {
           Sound is playing on the system default until it is back.
         </Notice>
         <Notice tone="danger" role="none" compact>
-          The import stopped: the disk is full.
+          The import stopped: the drive is full.
         </Notice>
       </div>
       <Row label="Badges">
@@ -439,6 +460,17 @@ function StatesSection() {
       </Row>
       <Row label="Progress">
         <Progress value={0.4} label="Copying the media" className="w-64" />
+        <ComingIn share={0.4} />
+        <ComingIn done />
+      </Row>
+      <Row label="Waiting">
+        {WAITS.map(([kind, done]) => (
+          <span key={`${kind} ${String(done)}`} className="flex items-center gap-2">
+            <Waiting kind={kind} done={done} />
+            <Waiting kind={kind} done={done} size={40} />
+            {kind}
+          </span>
+        ))}
       </Row>
       <div className="grid max-w-3xl grid-cols-3 gap-4">
         <div className="rounded-lg border border-line bg-panel">

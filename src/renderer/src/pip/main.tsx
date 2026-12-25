@@ -1,12 +1,19 @@
+import { startLiveHealth } from '../engine/start-live-health';
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../render/fonts.css';
+import '../render/letters/fonts.css';
 import '../styles/app.css';
+import '../styles/windows.css';
 import { connectEngine, useEngine } from '../engine/engine-store';
-import { reportRenderError } from '../ui/render-errors';
-import { WindowBoundary } from '../ui/WindowBoundary';
-import { installWindowEscape } from '../ui/window-escape';
+import { tellShowUp31 } from '../engine/show-up';
+import { followCapability } from '../render/warm-up/capability';
+import { reportRenderError } from '../ui/panels/render-errors';
+import { WindowBoundary } from '../ui/dialogs/WindowBoundary';
+import { installHeldPress } from '../ui/buttons/held-press';
+import { installWindowEscape } from '../ui/dialogs/window-escape';
+import { handShowKeys31 } from '../operator/keys/handed-keys';
 import { PipWindow } from './PipWindow';
+import { byKeyboardFrom } from './pip-window';
 import { connectPipWindow } from './pip-window-store';
 
 /*
@@ -15,6 +22,16 @@ import { connectPipWindow } from './pip-window-store';
  */
 
 installWindowEscape(window);
+installHeldPress(window);
+handShowKeys31(
+  window,
+  () => Boolean(useEngine.getState().state?.layers.pip),
+  byKeyboardFrom(window.location.search),
+  (listener) => window.drashti.tools.onByKeyboard(listener),
+);
+tellShowUp31();
+// How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
+followCapability();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing Picture in Picture window root');
@@ -50,3 +67,5 @@ createRoot(root, {
     </WindowBoundary>
   </StrictMode>,
 );
+
+startLiveHealth();

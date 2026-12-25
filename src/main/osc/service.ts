@@ -1,9 +1,14 @@
 import { createSocket, type Socket } from 'node:dgram';
 import { isIP } from 'node:net';
 import { z } from 'zod';
-import { DEFAULT_OSC_SETTINGS, type OscResult, type OscSettings, type OscStatus } from '../../shared/osc';
-import { isLocalAddress, isLoopback } from '../network/addresses';
-import { RateLimiter } from '../network/limits';
+import {
+  DEFAULT_OSC_SETTINGS,
+  type OscResult,
+  type OscSettings,
+  type OscStatus,
+} from '../../shared/controls/osc';
+import { isLocalAddress, isLoopback } from '../network/server/addresses';
+import { RateLimiter } from '../network/server/limits';
 import { mapOsc, type OscAction } from './mapping';
 import { OSC_LIMITS, readOsc } from './reader';
 

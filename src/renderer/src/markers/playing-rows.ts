@@ -1,10 +1,10 @@
 import { type Playing, type PlayingRef, playingNow } from '../../../shared/engine/playing';
 import type { EngineState } from '../../../shared/engine/state';
-import { playbackAtMs, playbackSpanMs } from '../../../shared/media';
+import { playbackAtMs, playbackSpanMs } from '../../../shared/video-and-sound/media';
 
 /*
  * The time bar's rows (Session 54), for LIVE, Music and a phone alike: what each thing playing is called, and where it
- * is at a moment, from the engine's state and time, as every screen has it (shared/media.ts playbackAtMs).
+ * is at a moment, from the engine's state and time, as every screen has it (shared/video-and-sound/media.ts playbackAtMs).
  */
 
 /** One thing playing, as a row of the time bar shows it. */

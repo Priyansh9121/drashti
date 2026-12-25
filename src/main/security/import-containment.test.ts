@@ -4,18 +4,22 @@ import { rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { scanPaths } from '../import/scan';
+import { scanPaths } from '../import/files/scan';
 import { isInside } from '../media/contained';
-import { openDatabase } from '../db/database';
-import { ImportRepo } from '../db/imports';
-import { VideoCaptionsRepo } from '../db/video-captions';
-import { MediaStore } from '../import/media-store';
-import { runImport } from '../import/pipeline';
+import { openDatabase } from '../db/base/database';
+import { ImportRepo } from '../db/media/imports';
+import { VideoCaptionsRepo } from '../db/media/video-captions';
+import { MediaStore } from '../import/media/media-store';
+import { runImport } from '../import/work/pipeline';
 import { pp6Playlist, pp6Presentation, cocoaRtf } from '../import/testing/pp6-fixtures';
 
 const fixtures: string[] = [];
 afterEach(async () => {
-  await Promise.all(fixtures.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(
+    fixtures
+      .splice(0)
+      .map((root) => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })),
+  );
 });
 
 async function fixture() {

@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { powerPointPlan } from '../deck/plan';
-import { readEditablePptx } from '../deck/editable-pptx';
-import { readPptxDeck } from '../pictures';
-import { readZipEntries } from '../zip';
+import { readEditablePptx } from '../deck/powerpoint/editable-pptx';
+import { readPptxDeck } from '../pictures/pictures';
+import { readZipEntries } from '../files/zip';
 import { COMPARISON_RUN6_MOTION, writeComparisonDeck } from './powerpoint-comparison-deck';
 import {
   POWERPOINT_TABLE_STYLES,
@@ -27,7 +27,7 @@ import {
  */
 const where = mkdtempSync(join(tmpdir(), 'drashti-comparison-run6-'));
 afterAll(() => {
-  rmSync(where, { recursive: true, force: true });
+  rmSync(where, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 /** A new folder of `where` for one deck. */
 const folder = (name: string) => {

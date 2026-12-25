@@ -1,10 +1,10 @@
 import { app, type BrowserWindow, dialog, type MessageBoxOptions } from 'electron';
-import { log } from '../log';
-import { packaged, sw } from '../switches';
+import { log } from '../logs/log';
+import { packaged, sw } from '../app/switches';
 
 /*
  * Quiet test mode, for end-to-end tests on a computer someone is using
- * (tests/e2e/helpers.ts sets DRASHTI_TEST_QUIET=1 for local runs; CI runs
+ * (tests/e2e/helpers/helpers.ts sets DRASHTI_TEST_QUIET=1 for local runs; CI runs
  * Drashti as an operator would). A packaged Drashti ignores it.
  *
  * Drashti then stays out of that person's way:

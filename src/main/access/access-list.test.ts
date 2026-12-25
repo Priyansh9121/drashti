@@ -8,13 +8,13 @@ import {
   formatDay,
   NO_ANSWER_TEXT,
   ownerErrorText,
-} from '../../shared/access-list';
+} from '../../shared/access/access-list';
 import {
   ACCESS_ERROR_TEXT,
   type AccessLength,
   type AccessMode,
   type AccessPerson,
-} from '../../shared/access-protocol';
+} from '../../shared/access/access-protocol';
 import {
   AccessList,
   ownerCalls,
@@ -592,7 +592,7 @@ describe('the CSV', () => {
     await full.list.refresh();
     expect(await full.list.exportCsv([PERSON])).toEqual({
       ok: false,
-      message: 'The drive is full: free some space, or choose another drive.',
+      message: 'The drive is full. Free some space on it, or choose another drive.',
     });
     expect(r.saved).toEqual([]);
   });

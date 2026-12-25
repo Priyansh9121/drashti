@@ -1,5 +1,5 @@
-import type { PlayOrder, PlayedSlide } from '../engine/slide-source';
-import type { PresentationDoc, SlideCue, SlideInfo } from '../../shared/library';
+import type { PlayOrder, PlayedSlide } from '../engine/show/slide-source';
+import type { PresentationDoc, SlideCue, SlideInfo } from '../../shared/library/library';
 import type {
   PassageInfo,
   PassageKey,
@@ -7,19 +7,19 @@ import type {
   ShastraHit,
   ShastraTextInfo,
   ShastraTree,
-} from '../../shared/shastra';
-import { parsePassageId, passageId, referenceLine, resolveReference } from '../../shared/shastra';
-import type { FitTargets, PassageSlide } from '../../shared/shastra-slides';
-import { passageSlides } from '../../shared/shastra-slides';
-import type { ThemeFields } from '../../shared/themes';
-import type { ShastraRepo } from '../db/shastra';
+} from '../../shared/library/shastra';
+import { parsePassageId, passageId, referenceLine, resolveReference } from '../../shared/library/shastra';
+import type { FitTargets, PassageSlide } from '../../shared/library/shastra-slides';
+import { passageSlides } from '../../shared/library/shastra-slides';
+import type { ThemeFields } from '../../shared/slides/themes';
+import type { ShastraRepo } from '../db/library/shastra';
 
 /*
  * The Shastra module in the main process (Session 12). A passage plays like
- * a presentation: its id (shared/shastra.ts) stands where a presentation's
+ * a presentation: its id (shared/library/shastra.ts) stands where a presentation's
  * would, and this service gives the engine its play order and the operator
  * window's slide grid its document, made from the text with the text's
- * theme, cut to fit where the live Look shows it (shared/shastra-slides.ts).
+ * theme, cut to fit where the live Look shows it (shared/library/shastra-slides.ts).
  * A passage is made again when its text is loaded again, its theme changes
  * or the live Look does; otherwise the same slides (and objects) come back.
  */
@@ -31,7 +31,7 @@ export interface ShastraServiceDeps {
   /** Where passages must fit, from the live Look. */
   targets(): FitTargets;
   /**
-   * A background picture or video as a slide's background cue reads it (Session 52: db/media.ts asCue): its name,
+   * A background picture or video as a slide's background cue reads it (Session 52: db/media/media.ts asCue): its name,
    * whether it is missing (not found, or deleted from the library) and what it is when Drashti cannot play it; null
    * for no such item. For the engine (a missing one is never put up) and the slide grid.
    */
@@ -84,7 +84,7 @@ export class ShastraService {
       texts: it.texts,
     }));
     const slides = passageSlides(items, theme, id, targets);
-    // As a slide's background cue (db/presentations.ts cueFromRow): none for a file the library has no item of.
+    // As a slide's background cue (db/library/presentations.ts cueFromRow): none for a file the library has no item of.
     const cues: SlideCue[] =
       bg.kind === 'media' && media !== null
         ? [

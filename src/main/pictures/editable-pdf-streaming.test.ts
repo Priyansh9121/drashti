@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserWindow, WebContents } from 'electron';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EDITABLE_SOURCE_LIMITS, type PreparedSourcePage } from '../../shared/editable-source';
+import { EDITABLE_SOURCE_LIMITS, type PreparedSourcePage } from '../../shared/decks/editable-source';
 import type { SourceRead } from '../documents/source-reader';
 import { EditablePdfSessions } from './editable-pdf-session';
 
@@ -74,7 +74,8 @@ function setup(
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 async function jobOf(t: ReturnType<typeof setup>): Promise<string> {

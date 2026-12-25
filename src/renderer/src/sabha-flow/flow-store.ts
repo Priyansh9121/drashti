@@ -1,4 +1,4 @@
-import { flowDrop } from '../../../shared/sabha-flow-drop';
+import { flowDrop } from '../../../shared/sabha-flow/sabha-flow-drop';
 import { create } from 'zustand';
 import type {
   SabhaFlow,
@@ -6,13 +6,13 @@ import type {
   SabhaFlowItem,
   SabhaFlowSnapshot,
   SabhaFlowState,
-} from '../../../shared/sabha-flow';
-import { nextUpIndex, nowWithin, SABHA_FLOW_LIMITS } from '../../../shared/sabha-flow';
-import { FLOW_SEPARATOR } from '../../../shared/sabha-flow-lines';
-import { cutText } from '../../../shared/text';
-import { closeLibrary, useLibraryTab } from '../library/library-store';
-import { pushRemoval } from '../library/undo';
-import { readPersisted, writePersisted } from '../ui/persist';
+} from '../../../shared/sabha-flow/sabha-flow';
+import { nextUpIndex, nowWithin, SABHA_FLOW_LIMITS } from '../../../shared/sabha-flow/sabha-flow';
+import { FLOW_SEPARATOR } from '../../../shared/sabha-flow/sabha-flow-lines';
+import { cutText } from '../../../shared/words/text';
+import { closeLibrary, useLibraryTab } from '../library/list/library-store';
+import { pushRemoval } from '../library/undo/undo';
+import { readPersisted, writePersisted } from '../ui/panels/persist';
 
 /*
  * Sabha flow in the operator window (alpha.23, QA23-FLOW-1 and QA23-FLOW-2): the current flow and Now, as the main
@@ -38,7 +38,7 @@ interface FlowStore {
   dropped: DroppedFlow | null;
 }
 
-/** A PDF dropped on the panel and taken from the files dropped (shared/sabha-flow-drop.ts). */
+/** A PDF dropped on the panel and taken from the files dropped (shared/sabha-flow/sabha-flow-drop.ts). */
 export interface DroppedFlow {
   file: string;
   name: string;
@@ -242,21 +242,13 @@ export function flowBack(): void {
 export const EDIT_NOT_MADE = 'Drashti couldn’t change the Sabha flow’s list. Try again.';
 
 /** A change asked of Main: the flow as it now stands, or why not (said in the panel too). */
-async function askEdit(flowId: string, edit: SabhaFlowEdit): Promise<string | null> {
-  let message: string;
-  try {
-    const result = await window.drashti.flow.edit(flowId, edit);
-    if (result.ok) {
-      apply(result.snapshot);
-      useFlow.setState({ problem: null });
-      return null;
-    }
-    message = result.message;
-  } catch {
-    message = EDIT_NOT_MADE;
-  }
-  useFlow.setState({ problem: message });
-  return message;
+async function askEdit(flowId: string, edit: SabhaFlowEdit) {
+  const result = await window.drashti.flow
+    .edit(flowId, edit)
+    .catch(() => ({ ok: false as const, message: EDIT_NOT_MADE }));
+  if (result.ok) apply(result.snapshot);
+  useFlow.setState({ problem: result.ok ? null : result.message });
+  return result;
 }
 
 /** The change that takes `edit` back (its Undo). `wasNow`: the item removed was Now, so Now goes back to it too. */
@@ -303,12 +295,12 @@ export async function editFlow(edit: SabhaFlowEdit): Promise<string | null> {
   if (flow === null) return EDIT_NOT_MADE;
   const wasNow = edit.kind === 'remove' && now === edit.at;
   const flowId = flow.id;
-  const problem = await askEdit(flowId, edit);
-  if (problem !== null) return problem;
+  const made = await askEdit(flowId, edit);
+  if (!made.ok) return made.message;
   const back = undoOf(edit, wasNow);
   pushRemoval({
     text: editWords(edit),
-    restore: async () => (await askEdit(flowId, back)) === null,
+    restore: () => askEdit(flowId, back),
   });
   return null;
 }

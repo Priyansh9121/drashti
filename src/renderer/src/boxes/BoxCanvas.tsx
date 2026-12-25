@@ -4,12 +4,14 @@ import type {
   ReactNode,
 } from 'react';
 import { useRef, useState } from 'react';
-import type { Rect } from '../../../shared/model';
-import { Trash2 } from '../ui/icons';
-import type { Size } from '../../../shared/scaling';
-import type { Guides, Handle, Point, SnapLines } from '../editor/geometry';
-import { HANDLE_AT, HANDLES, resizeFrame, snapLines, snapMove, snapResize } from '../editor/geometry';
-import { useElementSize } from '../render/useElementSize';
+import type { Rect } from '../../../shared/slides/model';
+import { Trash2 } from '../ui/drawing/icons';
+import type { Size } from '../../../shared/screens/scaling';
+import type { Guides, Handle, Point, SnapLines } from '../editor/canvas/geometry';
+import { HANDLE_AT, HANDLES, resizeFrame, snapLines, snapMove, snapResize } from '../editor/canvas/geometry';
+import { useElementSize } from '../render/slide/useElementSize';
+import { guideLine } from './guide-line';
+import { stillHeld } from '../ui/lists/still-held';
 
 /*
  * Boxes on a canvas, placed by hand: the stage layout editor's boxes and the
@@ -163,6 +165,8 @@ export function BoxCanvas({
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
+    // Let go where this never heard it: the box stays where it is.
+    if (!stillHeld(e, onPointerUp)) return;
     const p = pointOf(e);
     const within = e.altKey ? 0 : SNAP_PX / scale;
     if (d.kind === 'move') {
@@ -283,6 +287,7 @@ export function BoxCanvas({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onLostPointerCapture={onPointerUp}
         onKeyDown={onKeyDown}
       >
         <div
@@ -386,7 +391,7 @@ export function BoxCanvas({
                 top: 0,
                 width: px,
                 height: size.height,
-                background: 'var(--color-guide)',
+                ...guideLine(px),
                 pointerEvents: 'none',
               }}
             />
@@ -401,7 +406,7 @@ export function BoxCanvas({
                 left: 0,
                 height: px,
                 width: size.width,
-                background: 'var(--color-guide)',
+                ...guideLine(px),
                 pointerEvents: 'none',
               }}
             />

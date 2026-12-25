@@ -1,9 +1,10 @@
-import type { OutputWarmUpEnd } from '../../shared/screens';
+import type { OutputWarmUpEnd } from '../../shared/screens/screens';
+import { drewEveryScene } from '../outputs/warm-up/warm-up-choice';
 
 /*
  * The stream's page's own GPU warm-up as it opens (Session 60, X21; C19's finding; the owner's answer A to Q60-1).
  * Opened mid-show (the Stream panel's preview, or going live or recording while a show plays), the stream's page warmed
- * its graphics chip up as every page does (render/WarmUp.tsx), and that drawing held the hall's frames: a trace on CI's
+ * its graphics chip up as every page does (render/warm-up/WarmUp.tsx), and that drawing held the hall's frames: a trace on CI's
  * Mac showed the GPU process's main thread 94-98% busy for the 5.5-7.8 s of its warm-up, the hall's longest frame 1-3
  * s, while the new drawing pipelines it made were few and quick (5-25, 13-72 ms in all, even on a new CI Mac): the
  * hall's screens' own warm-ups had made them. So once a hall screen on this computer has drawn its warm-up whole at
@@ -34,9 +35,9 @@ export class StreamPageWarmUp {
 
   constructor(private readonly log: (line: string) => void) {}
 
-  /** A hall screen on this computer said how its warm-up ended (Session 58, WU-2): only one drawn whole counts. */
-  hallEnded(how: OutputWarmUpEnd['how']): void {
-    if (how === 'drawn') this.hallDrew = true;
+  /** A hall screen on this computer said how its warm-up ended (Session 58, WU-2): counted as for the outputs. */
+  hallEnded(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce' | 'whole'>): void {
+    if (drewEveryScene(end)) this.hallDrew = true;
   }
 
   /** The GPU process stopped: the pipelines the warm-ups made went with it (a page's answer stays its own). */

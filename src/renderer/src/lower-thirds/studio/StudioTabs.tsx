@@ -1,83 +1,63 @@
+import { isLowerThirdStyle30 } from '../../../../shared/lower-thirds/templates/lower-third-identity';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { animationById } from '../../../../shared/lower-third-animations';
-import { fontChoice, LOWER_THIRD_FONT_CHOICES, nearestWeight } from '../../../../shared/lower-third-fonts';
-import { ANIMATION_QUICK_WORDS, findAnimations } from '../../../../shared/lower-third-search';
+import { animationById } from '../../../../shared/lower-thirds/designs/lower-third-animations';
+import {
+  fontChoice,
+  LOWER_THIRD_FONT_CHOICES,
+  nearestWeight,
+} from '../../../../shared/lower-thirds/templates/lower-third-fonts';
+import {
+  ANIMATION_QUICK_WORDS,
+  findAnimations,
+} from '../../../../shared/lower-thirds/templates/lower-third-search';
 import {
   findReviewedPicks29,
   reviewedPickNote29,
   studioAnimationName,
-} from '../../../../shared/lower-third-picker-29';
+} from '../../../../shared/lower-thirds/templates/lower-third-picker';
 import {
   OFFERED_MOTIONS,
   outName,
   styleChoices,
   withTemplateOwn,
-} from '../../../../shared/lower-third-studio';
-import { DEFAULT_ACCENT, MOTION_NAMES, STYLE_NAMES } from '../../../../shared/lower-third-styles';
-import type { LowerThirdAlign, LowerThirdFont, LowerThirdWeight } from '../../../../shared/lower-thirds';
+} from '../../../../shared/lower-thirds/templates/lower-third-studio';
+import {
+  DEFAULT_ACCENT,
+  MOTION_NAMES,
+  STYLE_NAMES,
+} from '../../../../shared/lower-thirds/templates/lower-third-styles';
+import type {
+  LowerThirdAlign,
+  LowerThirdFont,
+  LowerThirdWeight,
+} from '../../../../shared/lower-thirds/lower-thirds';
 import {
   LOWER_THIRD_ALIGNS,
   LOWER_THIRD_BOTTOM,
-  LOWER_THIRD_LINE_MAX,
   LOWER_THIRD_SECONDS,
   LOWER_THIRD_SIZE,
-  LOWER_THIRD_WHERE,
-  WHERE_NAMES,
-} from '../../../../shared/lower-thirds';
-import { mediaUrl } from '../../../../shared/media';
-import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
-import { Button } from '../../ui/Button';
-import { cx } from '../../ui/cx';
-import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../../ui/Field';
+} from '../../../../shared/lower-thirds/lower-thirds';
+import { mediaUrl } from '../../../../shared/video-and-sound/media';
+import { systemPrefersReducedMotion } from '../../motion/policy';
+import { useReviewedEnvironment } from '../../render/lower-third/lower-third-environment';
+import { Button } from '../../ui/buttons/Button';
+import { cx } from '../../ui/drawing/cx';
+import { ColorInput, Field, NumberInput, Select, Slider } from '../../ui/panels/Field';
 import { Choices } from './Choices';
 import { FindBox } from './FindBox';
 import { change, changeLook, leaveOut, playAgain, useStudio } from './studio-store';
 
 /*
- * The studio's tabs (Session 55, Part 16): the words and where they show; the style they sit in, their colours, font,
- * size and place; how it comes in and goes out, each found by its plain words; the moving background behind them;
- * and whether it stays up until hidden or goes by itself after the seconds chosen (Part 8's R). Every change shows
- * at once in the preview; Save keeps it.
+ * The studio's tabs after Words (Session 55, Part 16): the style the words sit in, their colours, font, size and place;
+ * how it comes in and goes out, each found by its plain words; the moving background behind them; and whether it stays
+ * up until hidden or goes by itself after the seconds chosen (Part 8's R). Every change shows at once in the preview;
+ * Save keeps it. The window opens on Words (WordsTab.tsx): these are read once it is drawn (StudioApp.tsx).
  */
 
-const LINE_LABELS = ['First line (a name, say)', 'Second line (a title)', 'Third line (a place)'];
 const ALIGN_NAMES: Record<LowerThirdAlign, string> = { left: 'Left', centre: 'Centre', right: 'Right' };
 const WEIGHT_NAMES: Record<LowerThirdWeight, string> = { 400: 'Regular', 500: 'Medium', 700: 'Bold' };
 const SCRIPT_NAMES = { latin: 'English', gujarati: 'ગુજરાતી', devanagari: 'हिन्दी' } as const;
-
-export function WordsTab() {
-  const draft = useStudio((s) => s.draft);
-  return (
-    <div className="space-y-3">
-      {LINE_LABELS.map((label, i) => (
-        <Field key={label} label={label}>
-          <TextInput
-            value={draft.lines[i] ?? ''}
-            maxLength={LOWER_THIRD_LINE_MAX}
-            data-testid="lower-third-line"
-            placeholder={i === 0 ? 'Placeholder name' : ''}
-            onChange={(e) => {
-              const lines = [...draft.lines];
-              lines[i] = e.target.value;
-              change({ lines });
-            }}
-          />
-        </Field>
-      ))}
-      <Choices
-        label="Where it shows"
-        choices={LOWER_THIRD_WHERE}
-        value={draft.where}
-        names={WHERE_NAMES}
-        testId="lower-third-where"
-        onChoose={(where) => {
-          change({ where });
-        }}
-      />
-    </div>
-  );
-}
 
 export function StyleTab() {
   const look = useStudio((s) => s.draft.look);
@@ -95,13 +75,23 @@ export function StyleTab() {
           changeLook({ style });
         }}
       />
+      {isLowerThirdStyle30(look.style) && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={look.designColours !== false}
+            onChange={(e) => changeLook({ designColours: e.target.checked })}
+          />
+          Use design colours
+        </label>
+      )}
       <div className="flex flex-wrap gap-3">
         <Field label="Words">
           <ColorInput
             value={look.text}
             data-testid="lower-third-text-colour"
             onChange={(e) => {
-              changeLook({ text: e.target.value });
+              changeLook({ designColours: false, text: e.target.value });
             }}
           />
         </Field>
@@ -110,7 +100,7 @@ export function StyleTab() {
             value={look.band}
             data-testid="lower-third-band-colour"
             onChange={(e) => {
-              changeLook({ band: e.target.value });
+              changeLook({ designColours: false, band: e.target.value });
             }}
           />
         </Field>
@@ -119,7 +109,7 @@ export function StyleTab() {
             value={look.accent ?? DEFAULT_ACCENT}
             data-testid="lower-third-accent-colour"
             onChange={(e) => {
-              changeLook({ accent: e.target.value });
+              changeLook({ designColours: false, accent: e.target.value });
             }}
           />
         </Field>
@@ -136,6 +126,16 @@ export function StyleTab() {
           }}
         />
       </Field>
+      {isLowerThirdStyle30(look.style) && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={look.designTypography !== false}
+            onChange={(e) => changeLook({ designTypography: e.target.checked })}
+          />
+          Use design font and weight
+        </label>
+      )}
       {/* The Font a row of its own, the Weight under it (alpha.27 A, ui-editor12: beside the Weight, every font's
           languages were cut, "Noto Sans (English, ગુજરાતી, …" at every size of the window). */}
       <div className="flex flex-wrap gap-3">
@@ -146,6 +146,7 @@ export function StyleTab() {
             onChange={(e) => {
               const next = fontChoice(e.target.value);
               changeLook({
+                designTypography: false,
                 font: next.name as LowerThirdFont,
                 weight: nearestWeight(next, look.weight),
               });
@@ -162,7 +163,7 @@ export function StyleTab() {
           <Select
             value={String(nearestWeight(font, look.weight))}
             onChange={(e) => {
-              changeLook({ weight: Number(e.target.value) as LowerThirdWeight });
+              changeLook({ designTypography: false, weight: Number(e.target.value) as LowerThirdWeight });
             }}
           >
             {font.weights.map((w) => (
@@ -237,7 +238,7 @@ function LogoField() {
   };
   return (
     <div className="flex flex-col gap-1" data-testid="lower-third-logo">
-      <span className="text-xs font-medium text-muted" id="lower-third-logo-label">
+      <span className="d-label" id="lower-third-logo-label">
         Logo
       </span>
       <div role="group" aria-labelledby="lower-third-logo-label" className="flex items-center gap-2">
@@ -252,7 +253,7 @@ function LogoField() {
         )}
         <Button
           size="sm"
-          disabled={choosing}
+          busy={choosing}
           data-testid="lower-third-logo-choose"
           onClick={() => {
             void choose();
@@ -382,13 +383,13 @@ function AnimationList({
 const ways = (n: number, way: 'in' | 'out') => `${String(n)} way${n === 1 ? '' : 's'} ${way}`;
 const designs = (n: number) => `${String(n)} design${n === 1 ? '' : 's'}`;
 
-/** What the preview can show here (render/lower-third-29-environment.ts decides from the same), for the note. */
+/** What the preview can show here (render/lower-third/lower-third-environment.ts decides from the same), for the note. */
 function previewFacts() {
   const root = typeof document === 'undefined' ? undefined : document.documentElement.dataset;
   return {
     motion: root?.['interfaceMotion'] ?? 'calm',
     chip: root?.['chip'],
-    reduced: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+    reduced: systemPrefersReducedMotion(),
   };
 }
 
@@ -450,7 +451,7 @@ export function AnimationTab() {
         />
       </div>
       <section aria-label="Comes in" className="space-y-1.5">
-        <p className="text-xs font-medium text-muted">
+        <p className="d-label">
           Comes in:{' '}
           <span data-testid="lower-third-animation-chosen" className="text-fg">
             {studioAnimationName(draft.animation)}
@@ -479,7 +480,7 @@ export function AnimationTab() {
         />
       </section>
       <section aria-label="Goes out" className="space-y-1.5">
-        <p className="text-xs font-medium text-muted">
+        <p className="d-label">
           Goes out:{' '}
           <span data-testid="lower-third-out-chosen" className="text-fg">
             {draft.outAnimation ? outName(draft.outAnimation) : asCameIn}
@@ -503,8 +504,8 @@ export function AnimationTab() {
         />
       </section>
       <section aria-label="Designs with their own way in and out" className="space-y-1.5">
-        <p className="text-xs font-medium text-muted">
-          Designs with their own way in, while up and out (Pro and Max):{' '}
+        <p className="d-label">
+          Designs with their own way in, while up and out:{' '}
           <span data-testid="lower-third-designs-count" className="text-fg">
             {String(own.length)}
           </span>
@@ -533,8 +534,7 @@ export function BackgroundTab() {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted">
-        Calm ones first, then livelier ones. Each moves while the lower third is up, in the band’s colour, the
-        second colour (Style) and white.
+        Calm ones first, then livelier ones. Each moves while the lower third is up.
       </p>
       <Choices
         label="Moving behind the words"
@@ -578,7 +578,7 @@ export function TimingTab() {
       {seconds !== undefined && (
         <Field
           label="Seconds"
-          hint={`It goes by itself, playing its out, this long after it went up: ${String(LOWER_THIRD_SECONDS.min)} to ${String(LOWER_THIRD_SECONDS.max)} seconds.`}
+          hint={`It goes by itself after this long: ${String(LOWER_THIRD_SECONDS.min)} to ${String(LOWER_THIRD_SECONDS.max)} seconds.`}
         >
           <NumberInput
             min={LOWER_THIRD_SECONDS.min}

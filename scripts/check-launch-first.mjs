@@ -1,4 +1,4 @@
-// D16 (alpha.27, lead 16:1x): the launch guard (src/main/launch-guard.ts) runs before any other module's own
+// D16 (alpha.27, lead 16:1x): the launch guard (src/main/app/launch-guard.ts) runs before any other module's own
 // code in the BUILT main bundle, not only in index.ts's source (launch-policy.test.ts). The main bundle is
 // CommonJS from Rollup: index.js requires its chunks at its top, and a chunk's top-level code runs as it is
 // required, before index.js's own. So the first thing index.js requires that is not Node's own or Electron
@@ -7,7 +7,7 @@
 // modules are inside it); and no worker may require it, directly or through other chunks (the guard asks
 // Electron's app, which a utility process does not have). Run after a build, in CI's app job:
 //   node scripts/check-launch-first.mjs out/main
-// Unit test: src/main/release-checks/launch-first.test.ts (made-up bundles).
+// Unit test: tests/rules/releasing/launch-first.test.ts (made-up bundles).
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';

@@ -1,11 +1,12 @@
 import { BrowserWindow, type Rectangle, type WebContents } from 'electron';
-import type { EventChannel, EventContract } from '../../shared/ipc';
+import { IPC, type EventChannel, type EventContract } from '../../shared/bridge/ipc';
 import { windowIcon } from './app-icon';
 import { loadPage } from './renderer';
-import { pageAlive, sendToPage } from './send';
+import { pageAlive, sendToPage, stillOpen } from './send';
 import { secureWebPreferences } from './web-preferences';
 import { ownWindowKey } from '../access/access-list-window';
-import { toolCommandAllowed, type ToolWindowKind, toolWindowPage } from '../../shared/tool-windows';
+import type { RendererWatchdog } from '../app/selftest/watchdog';
+import { toolCommandAllowed, type ToolWindowKind, toolWindowPage } from '../../shared/controls/tool-windows';
 
 /**
  * Each window's size (Picture in Picture's, alpha.28 P8: about the mockup's 600 × 640; Messages' and Timers', alpha.28
@@ -23,6 +24,13 @@ function windowTitle(kind: ToolWindowKind, edit: string | null): string {
   return `${edit === null ? 'New' : 'Edit'} ${kind === 'messages' ? 'message' : 'timer'}`;
 }
 
+/** Each window as the watchdog names it, in the log and in diagnostics. */
+const WATCHED_AS: Readonly<Record<ToolWindowKind, string>> = {
+  messages: 'Messages window',
+  timers: 'Timers window',
+  pip: 'Picture in Picture window',
+};
+
 /**
  * One independent control window per tool; closing it never stops its messages, timers or the box on the screens.
  * Since alpha.28 (P11) Messages and Timers are on the side, as Lower Thirds is, and their window is a small one to
@@ -38,6 +46,8 @@ export class OperatorToolWindows {
       workArea(): Rectangle;
       background(): string;
       track(win: BrowserWindow): void;
+      /** Loads one whose process died again, as every window of Drashti's (alpha.31). */
+      watchdog: Pick<RendererWatchdog, 'watch'>;
       /**
        * The kind last put in Picture in Picture's box while Drashti runs (main/pip/pip-places.ts lastKind): its window
        * opens on it, told in its page's address, as Messages and Timers are told which.
@@ -46,10 +56,19 @@ export class OperatorToolWindows {
     },
   ) {}
 
-  /** Open, or bring forward; another one while it is open waits for it, so nothing written there is lost. */
-  open(kind: ToolWindowKind, edit: string | null = null): { ok: true } | { ok: false; message: string } {
+  /**
+   * Open, or bring forward; another one while it is open waits for it, so nothing written there is lost. `byKeyboard`:
+   * Picture in Picture's page is told so, and puts the keyboard on the chosen kind (alpha.31).
+   */
+  open(
+    kind: ToolWindowKind,
+    edit: string | null = null,
+    byKeyboard = false,
+  ): { ok: true } | { ok: false; message: string } {
     const existing = this.windows.get(kind);
-    if (pageAlive(existing)) {
+    if (stillOpen(existing)) {
+      // Told first, so that no key there is the show's before the page knows.
+      if (byKeyboard) sendToPage(existing, IPC.tools.byKeyboard, null);
       if (existing.isMinimized()) existing.restore();
       existing.show();
       existing.focus();
@@ -81,6 +100,8 @@ export class OperatorToolWindows {
     this.windows.set(kind, win);
     this.editing.set(kind, edit);
     this.deps.track(win);
+    // One that only hangs is left: ending it has Main write its crash file, and every slide change would wait for that.
+    this.deps.watchdog.watch(win.webContents, WATCHED_AS[kind], { hangMs: null });
     win.once('ready-to-show', () => win.show());
     win.on('closed', () => {
       if (this.windows.get(kind) === win) this.windows.delete(kind);
@@ -94,11 +115,12 @@ export class OperatorToolWindows {
       else if (key === 'redo') win.webContents.redo();
     });
     const page = toolWindowPage(kind);
-    // Picture in Picture's page is its own, told only the kind last put in, if any (it opens on it). Messages and
-    // Timers share the Tools page, told which and, editing one, which.
+    // Picture in Picture's page is its own, told only the kind last put in, if any (it opens on it), and whether the
+    // keyboard asked for it. Messages and Timers share the Tools page, told which and, editing one, which.
     const last = kind === 'pip' ? (this.deps.pipLast?.() ?? null) : null;
     if (page === 'tools') void loadPage(win, page, edit === null ? { tool: kind } : { tool: kind, edit });
-    else if (last !== null) void loadPage(win, page, { last });
+    else if (last !== null || byKeyboard)
+      void loadPage(win, page, { ...(last !== null && { last }), ...(byKeyboard && { by: 'keyboard' }) });
     else void loadPage(win, page);
     return { ok: true };
   }
@@ -127,8 +149,12 @@ export class OperatorToolWindows {
     sendToPage(this.windows.get(kind), channel, payload);
   }
 
-  close(): void {
-    for (const win of this.windows.values()) if (!win.isDestroyed()) win.destroy();
-    this.windows.clear();
+  /** Every tool window, or one kind's alone (Picture in Picture's, as Simple Mode comes without it). */
+  close(only?: ToolWindowKind): void {
+    for (const [kind, win] of this.windows) {
+      if (only !== undefined && only !== kind) continue;
+      if (!win.isDestroyed()) win.destroy();
+      this.windows.delete(kind);
+    }
   }
 }

@@ -1,15 +1,17 @@
 import { app, type BrowserWindow, type IpcMainInvokeEvent, net, powerMonitor } from 'electron';
+import { ClockSetInAll } from '../engine/timers/clock-step';
 import { gateChannels } from '../ipc/handle';
-import { log } from '../log';
-import { installLockedMenu } from '../menu';
-import { LOCK_REASON_TEXT } from '../../shared/access';
-import { packaged, sw, swMs } from '../switches';
+import { log } from '../logs/log';
+import { installLockedMenu } from '../menu/menu';
+import { LOCK_REASON_TEXT } from '../../shared/access/access';
+import { packaged, sw, swMs } from '../app/switches';
 import { createLockWindow, registerAccessIpc } from './access-ipc';
 import { AccessClient, accessSwitches, accessTarget } from './client';
 import { electronTransport } from './electron-transport';
 import { isLetIn, onAccessChange } from './gate';
+import { closeOnceShown, onceTheLightIsUp } from './lock-goes';
 import { mayRunWhileLocked } from './locked-requests';
-import { accessComputer, computerId } from './identity';
+import { accessComputer, computerId, type ComputerIdResult, earlyOrNow } from './identity';
 import { networkAddresses, networkFromFile, type NetworkNow, watchNetwork } from './network-watch';
 import { AccessService, AskedFile, keptAt, performanceAccessFolder } from './service';
 import { AccessStore } from './store';
@@ -34,6 +36,27 @@ export interface BehindTheLock {
   shut(): boolean;
   /** Check, and open once let in (a self-test opens at once, its controls locked). */
   begin(): void;
+  /** The operator window is ready: `show` it now, or once the light of a token just taken is up (lock-goes.ts). */
+  firstShow: (show: () => void) => void;
+}
+
+/** This computer's id, worked out (never the keychain, E6). */
+const thisComputer = (): Promise<ComputerIdResult> =>
+  computerId({
+    platform: process.platform,
+    packaged: packaged(),
+    switches: accessSwitches,
+    // Windows' own folder, where reg.exe is (its MachineGuid), wherever Windows is installed.
+    systemRoot: process.env['SystemRoot'],
+  });
+
+let early: Promise<ComputerIdResult> | null = null;
+/**
+ * A program of the system's own says the id, so index.ts asks as soon as Drashti knows it is the only one running,
+ * while Chromium starts (alpha.31): the lock waits for this answer, and asks again when it brings none.
+ */
+export function askThisComputer(): void {
+  early = thisComputer();
 }
 
 /** The lock made ready: this computer's id, the list's calls, the requests' gate, the menu with Quit only. */
@@ -48,8 +71,12 @@ export async function prepareTheLock(o: {
   fromOperator: (event: IpcMainInvokeEvent) => boolean;
   /** The operator window, once Drashti has opened: it shows the stop and the countdown. */
   operatorWindow: () => BrowserWindow | null;
+  /** No light is to come: nothing is to move, by Drashti's own choice or this computer's, or it is slow. */
+  still: () => boolean;
   /** Drashti opens (index.ts's start). */
   open: () => void;
+  /** Opening stopped in the middle (index.ts's startFailed): nothing else would say so. */
+  openFailed: (error: unknown) => void;
   /**
    * The performance check (Session 54, E review): it runs only on a computer let in. Its access is checked with the
    * list as any start's is, from this computer's own data folder (`home`), never its throwaway one; and only once let
@@ -72,13 +99,7 @@ export async function prepareTheLock(o: {
   // Never the keychain at start (E6): the access is a file in the data folder; the computer's id is worked out.
   const computer = selfTest
     ? { ok: false as const, reason: 'a self-test asks nothing' }
-    : await computerId({
-        platform: process.platform,
-        packaged: packaged(),
-        switches: accessSwitches,
-        // Windows' own folder, where reg.exe is (its MachineGuid), wherever Windows is installed.
-        systemRoot: process.env['SystemRoot'],
-      });
+    : await earlyOrNow(early, thisComputer);
   const target = selfTest ? null : accessTarget({ packaged: packaged(), switches: accessSwitches });
   let calls: AccessClient | null = null;
   if (target && computer.ok)
@@ -104,6 +125,14 @@ export async function prepareTheLock(o: {
       log.warn('Access: the access list’s key could not be read', error);
     }
   if (target?.local) log.info('Access: asking the stand-in list on 127.0.0.1 (a test switch)');
+  // This computer's clock set while it is awake; what goes by as it sleeps is time without an answer, as before.
+  const clockSet = new ClockSetInAll();
+  powerMonitor.on('suspend', () => {
+    clockSet.sleeps();
+  });
+  powerMonitor.on('resume', () => {
+    clockSet.wakes();
+  });
   const service = new AccessService({
     calls,
     kept: store,
@@ -116,6 +145,7 @@ export async function prepareTheLock(o: {
     // The monotonic clock: the hour without an answer never follows the computer's clock.
     monotonic: () => performance.now(),
     now: () => Date.now(),
+    clockSet: () => clockSet.now(),
     setTimer: (ms, run) => {
       const t = setTimeout(run, ms);
       return () => {
@@ -130,6 +160,9 @@ export async function prepareTheLock(o: {
 
   let lockWindow: BrowserWindow | null = null;
   let opened = false;
+  let firstShow = (show: () => void) => {
+    show();
+  };
   registerAccessIpc({
     service,
     quit: () => {
@@ -138,14 +171,16 @@ export async function prepareTheLock(o: {
     windows: () => [lockWindow, o.operatorWindow()],
   });
   // Every request from a window, from now on: while not let in, the lock screen's and Quit, and Drashti's own screens'
-  // reads and reports (locked-requests.ts), never the operator window's.
+  // reads and reports (locked-requests.ts), never the operator window's. Once Drashti opens, the lock window is only
+  // looked at until it goes (lock-goes.ts): whatever its page still asks is refused, as if it were gone.
   gateChannels(
     (channel, event) =>
-      isLetIn() ||
-      mayRunWhileLocked(channel, {
-        url: event.senderFrame?.url ?? '',
-        operatorWindow: o.fromOperator(event),
-      }),
+      !(opened && event.sender === lockWindow?.webContents) &&
+      (isLetIn() ||
+        mayRunWhileLocked(channel, {
+          url: event.senderFrame?.url ?? '',
+          operatorWindow: o.fromOperator(event),
+        })),
   );
   installLockedMenu();
 
@@ -177,10 +212,17 @@ export async function prepareTheLock(o: {
     app.once('will-quit', stopWatching);
   }
 
+  const open = () => {
+    try {
+      o.open();
+    } catch (error) {
+      o.openFailed(error);
+    }
+  };
   const begin = () => {
     if (selfTest) {
       service.start();
-      o.open();
+      open();
       return;
     }
     if (perfCheck) {
@@ -197,7 +239,7 @@ export async function prepareTheLock(o: {
       if (state.phase === 'in' || state.phase === 'warning') {
         opened = true;
         log.info('Access: let in: the performance check runs');
-        o.open();
+        open();
       } else if (state.phase === 'locked') {
         said = true;
         notLetIn(
@@ -220,23 +262,39 @@ export async function prepareTheLock(o: {
       });
     };
     app.on('second-instance', () => {
-      if (!lockWindow || lockWindow.isDestroyed()) return;
+      if (opened || !lockWindow || lockWindow.isDestroyed()) return;
       if (lockWindow.isMinimized()) lockWindow.restore();
       lockWindow.focus();
     });
     const lockAfter = setTimeout(showLock, LOCK_WINDOW_AFTER_MS);
+    // Never at an ordinary start, however long the list takes to answer it: only a token typed now has a light to see.
+    let byToken = false;
+    const stopHearing = service.onView(({ busy, message, reason }) => {
+      byToken = busy === 'redeeming' || (byToken && message === null && reason === null);
+    });
     onAccessChange((state) => {
       if (opened) return;
       if (state.phase === 'in' || state.phase === 'warning') {
         opened = true;
         clearTimeout(lockAfter);
         log.info('Access: let in: Drashti opens');
-        o.open();
+        stopHearing();
+        if (byToken && lockWindow) firstShow = onceTheLightIsUp(lockWindow, o.still);
+        open();
         // Once the operator window is there: closing the last window would quit.
-        const was = lockWindow;
-        setTimeout(() => {
-          if (was && !was.isDestroyed()) was.close();
-        }, 0);
+        if (lockWindow)
+          closeOnceShown({
+            lock: lockWindow,
+            operator: o.operatorWindow(),
+            quits: (run) => {
+              app.once('before-quit', run);
+              return () => app.off('before-quit', run);
+            },
+            accessEnds: (run) =>
+              onAccessChange(() => {
+                if (!isLetIn()) run();
+              }),
+          });
       } else if (state.phase === 'locked') {
         clearTimeout(lockAfter);
         showLock();
@@ -244,7 +302,15 @@ export async function prepareTheLock(o: {
     });
     service.start();
   };
-  return { service, client: calls, shut: () => !selfTest && !isLetIn(), begin };
+  return {
+    service,
+    client: calls,
+    shut: () => !selfTest && !isLetIn(),
+    begin,
+    firstShow: (show) => {
+      firstShow(show);
+    },
+  };
 }
 
 /** Tests only (never a packaged Drashti): each call's time limit, shorter. */

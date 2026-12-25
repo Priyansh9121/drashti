@@ -22,15 +22,15 @@ import {
   chatReadSchema,
   chatSendSchema,
   chatTextSchema,
-} from '../../shared/chat';
-import type { DeviceKind } from '../../shared/network';
-import { parsePlain } from '../../shared/plain-parse';
-import { RateLimiter } from '../network/limits';
+} from '../../shared/phones/chat';
+import type { DeviceKind } from '../../shared/phones/network';
+import { parsePlain } from '../../shared/words/plain-parse';
+import { RateLimiter } from '../network/server/limits';
 import type { ChatKeep } from './chat-logs';
 import type { ChatDevice, ChatStore } from './chat-store';
 
 /*
- * The chat's rules in Main (alpha.23, QA23-CHAT-1, shared/chat.ts), the same for every way in (a phone's request,
+ * The chat's rules in Main (alpha.23, QA23-CHAT-1, shared/phones/chat.ts), the same for every way in (a phone's request,
  * the operator window's): who is in it, the sizes and rates (refused in plain words here, whatever a page does), the
  * names, a message deleted for everyone (alpha.27: the operator any, a person their own), Clear chat, a person
  * removed, and the day's change. What changed goes to the phones in the chat (the network's feed) and to the operator
@@ -162,7 +162,7 @@ export class ChatService {
     this.tick();
     const input = chatSendSchema.safeParse(raw);
     if (!input.success) return refuse(400, CHAT_REFUSAL.empty);
-    // The schema's own words (CHAT_REFUSAL), never zod's (shared/plain-parse.ts).
+    // The schema's own words (CHAT_REFUSAL), never zod's (shared/words/plain-parse.ts).
     const text = parsePlain(chatTextSchema, input.data.text, CHAT_REFUSAL.empty);
     if (!text.success) return refuse(400, text.message);
     const from = this.deps.store.person(device.id);

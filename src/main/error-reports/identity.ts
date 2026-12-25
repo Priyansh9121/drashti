@@ -1,4 +1,4 @@
-import type { DiagnosticsWho } from '../log-who';
+import type { DiagnosticsWho } from '../logs/log-who';
 import { identitySchema, type ErrorIdentity } from './protocol';
 
 /**

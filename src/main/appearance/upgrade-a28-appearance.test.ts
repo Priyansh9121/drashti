@@ -1,3 +1,7 @@
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
+import { nearestApprovedColour30 } from '../../shared/appearance/colours/approved-look';
+import { createCombinationProvider } from '../../shared/appearance/combinations/combination-provider.fixture';
+import { BUNDLED_CATALOGUES } from './bundled-catalogues';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,16 +9,15 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { APPEARANCE_FILE } from './appearance-file';
-import { createBundledAppearanceService, type ComputerTheme } from './appearance-service';
-import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './bundled-catalogue-texts';
+import { createConsoleAppearanceService, type ComputerTheme } from './appearance-service';
 import legacy from './legacy-appearance-ids.v1.json';
 
 /*
  * bh-upgrade (alpha.29 bug hunt): an owner upgrading alpha.28 -> alpha.29 loses nothing of how this computer's
  * Drashti looks. The file is written here byte for byte as alpha.28 wrote it (writeAppearance at d516cc4d0a), and
- * alpha.29's appearance service is made as Main makes it (createBundledAppearanceService with the bundled
- * catalogues, src/main/index.ts). alpha.28's file schema is copied below as it was, so a step back to alpha.28 is
- * judged by what alpha.28 itself accepted, not by today's reader. Placeholder names only.
+ * the appearance service is made as Main makes it (createConsoleAppearanceService, src/main/index.ts). alpha.28's file
+ * schema is copied below as it was, so a step back to alpha.28 is judged by what alpha.28 itself accepted, not by
+ * today's reader. Placeholder names only.
  */
 
 class Computer extends EventEmitter implements ComputerTheme {
@@ -23,6 +26,12 @@ class Computer extends EventEmitter implements ComputerTheme {
     super();
   }
 }
+
+const legacyProvider = createCombinationProvider(BUNDLED_CATALOGUES);
+const migrated = (id: string) =>
+  nearestApprovedColour30(id, legacyProvider.preview('console', id).vars['--zone-left-surface'] ?? '').id;
+const followed = (dark: boolean) =>
+  APPROVED_APPEARANCES_30.find((entry) => entry.base === (dark ? 'dark' : 'light'))?.id;
 
 const OWN = [
   { id: 'own-abc123', name: 'Placeholder own', base: 'dark' as const, accent: '#5aa2ff' },
@@ -74,11 +83,7 @@ function upgraded(file: string, dark = false) {
   const dir = mkdtempSync(join(tmpdir(), 'bh-upgrade-'));
   writeFileSync(join(dir, APPEARANCE_FILE), file);
   const said: string[] = [];
-  const service = createBundledAppearanceService(
-    { userData: dir, say: (line) => said.push(line) },
-    BUNDLED_CATALOGUE_TEXTS,
-    BUILD_CHECKED_CATALOGUES,
-  );
+  const service = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
   service.start(new Computer(dark));
   return { dir, service, said, onDisk: () => readFileSync(join(dir, APPEARANCE_FILE), 'utf8') };
 }
@@ -105,13 +110,13 @@ describe('alpha.28 -> alpha.29: this computer’s appearance file (bh-upgrade)',
           const { service } = upgraded(alpha28File('black', layout, motion, moving));
           const view = service.view();
           expect(view, evidence('kept', { layout, motion, moving })).toMatchObject({
-            layout,
+            layout: 'saral',
             motion,
             moving,
           });
           expect(service.own()).toEqual([{ ...OWN[0], second: '#e0a040' }, OWN[1]]);
-          expect(view.favourites).toEqual(['white', 'own-abc123']);
-          expect(service.choice).toBe('black');
+          expect(view.favourites).toEqual(['own-abc123']);
+          expect(service.choice).toBe(migrated('black'));
         }
   });
 
@@ -140,8 +145,8 @@ describe('alpha.28 -> alpha.29: this computer’s appearance file (bh-upgrade)',
         const before = alpha28File(id, 'saral', 'calm', true);
         const { service, onDisk } = upgraded(before, dark);
         const kept = id === 'black' || id === 'white';
-        expect(service.choice, evidence('built-in', { id, dark })).toBe(kept ? id : 'follow');
-        expect(service.shown().id).toBe(kept ? id : dark ? 'black' : 'white');
+        expect(service.choice, evidence('built-in', { id, dark })).toBe(kept ? migrated(id) : 'follow');
+        expect(service.shown().id).toBe(kept ? migrated(id) : followed(dark));
         expect(onDisk()).toBe(before);
       }
   });
@@ -161,10 +166,10 @@ describe('alpha.28 -> alpha.29: this computer’s appearance file (bh-upgrade)',
           2,
         );
         const { service, onDisk } = upgraded(before, dark);
-        const expected = selection.mode === 'chosen' ? selection.id : 'follow';
+        const expected = selection.mode === 'chosen' ? migrated(selection.id) : 'follow';
         expect(service.choice, evidence('colour-state-overridden', { selection, dark })).toBe(expected);
         expect(service.shown().id).toBe(
-          selection.mode === 'chosen' ? selection.id : dark ? 'black' : 'white',
+          selection.mode === 'chosen' ? migrated(selection.id) : followed(dark),
         );
         expect(onDisk()).toBe(before);
       }
@@ -177,9 +182,9 @@ describe('alpha.28 -> alpha.29: this computer’s appearance file (bh-upgrade)',
     const back = alpha28Schema.safeParse(written);
     expect(back.success, evidence('alpha28-refuses', { issues: back.error?.issues })).toBe(true);
     expect(back.data).toMatchObject({
-      choice: 'white',
+      choice: migrated('white'),
       motion: 'lively',
-      layout: 'rekha',
+      layout: 'saral',
       moving: false,
       own: OWN,
       seconds: { 'own-abc123': '#e0a040' },

@@ -14,8 +14,9 @@
 2. Press **Show** (or Enter in the field).
 3. Change the words and press **Update** to put them up.
 4. Press **Take off** to remove it. In the main Drashti window, **F6** removes every message.
+5. Press the pin beside a message to put it on the quick bar and at the top of this list. Press it again to take it off (Pro Mode).
 
-![Earlier Messages window; its list is now on the side](../screenshots/messages-window.png)
+![The Messages panel: a message up on the screens, with its field, Update and Take off](../screenshots/messages-panel.png)
 
 ## A message's look
 
@@ -34,32 +35,97 @@
 
 ## Timers
 
-**What it is.** Countdowns, count ups and clocks, one line each: start or pause, reset, show for the audience, and Edit. The default stage view shows every running timer; a custom layout shows the timers assigned to its boxes.
+**What it is.** Countdowns, count ups and clocks, one line each: start or pause, reset, show for the audience, and Edit.
 
 **When you would use it.** To keep a talk to time, or count down to an activity's end.
 
 **How:**
 
 1. Press the **Timers** tool button to open its list, then **Start** on a timer. **Pause** stops it; **Reset** starts it over.
-2. Press **Edit** to change its kind, length or name.
+2. Press **Edit** to change its kind, length or name, or to delete it. **Undo** brings a deleted timer back.
 3. The default stage view shows running timers. A custom stage layout shows the timers assigned to its boxes.
 4. **Calendar** opens the calendar in the main Drashti window.
 
-![Earlier Timers window; its list is now on the side](../screenshots/timers-window.png)
+![The Timers panel: a timer going, with Pause, Reset, Show and Style…](../screenshots/timers-panel.png)
 
 ## A timer for the audience
 
-**What it is.** A timer on the hall's screens, in its own look: full screen or a corner, over the wallpaper or over what is up, with a label, a ring or a bar, and a warning colour near the end.
+**What it is.** A timer on the hall's screens, in its own look: full screen or a corner, over the wallpaper or over what is up, with a label, a ring or a bar, and a warning colour near the end. It can also be animated: see the next part.
 
 **When you would use it.** For a break, or an activity the whole hall times together.
 
 **How:**
 
-1. Press **How it looks for the audience…** to set its look.
-2. Press **Start**, then **Show for the audience**.
+1. Press **Style…** under the timer. Choose a picture: **Letters**, **Dots** (like a board of lamps) or an animation. Set the rest, then press **Save**.
+2. Press **Start**, then **Show**.
 3. Press **Hide** to take it off. **Clear all** takes it off too.
 
-![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
+With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. A timer lies over the slides as long as it is up. Press **Hide** when you want the hall to see a slide again.
+
+![How it looks for the audience: the time as it will show, its label, where it sits, and how its numbers move](../screenshots/manual-timers.png)
+
+## An animated timer
+
+**What it is.** Twenty-nine moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
+
+**When you would use it.** For a countdown the whole hall watches, such as the end of a break. The children's ones are for a children's sabha.
+
+**How:**
+
+1. In **Timers**, press **Style…** under the timer.
+2. Point at a picture to see its last seconds and its end. Press one to choose it.
+3. For a countdown, **See how it ends** plays your own timer's last ten seconds, larger. Then press **Save**.
+4. Press **Start**, then **Show**. **Hide** takes it off.
+
+![Style…: the pictures for a timer, with those for children under their own heading](../screenshots/timer-style.png)
+
+For everyone:
+
+- **Volcano**: lava rises inside a mountain. At zero it erupts.
+- **Rocket launch**: a rocket stands on its pad while its fuel rises. At zero it flies away.
+- **Fuse and fireworks**: a spark burns along a golden rope round the time. At zero there are fireworks.
+- **Golden sparks**: numbers of gold dust. At zero a flower of light opens behind them.
+- **Liquid gold**: glass numbers whose gold runs out with the time. At zero the gold splashes up.
+- **Glass cubes**: blue glass blocks that turn over. At zero the last one breaks, and its pieces make a jewel.
+- **Flip board**: a clock of flaps in a gold frame. At zero the wall behind it turns into a golden sun.
+- **Rolling drums**: numbers on rolling drums, with gold wheels behind. At zero the drums spin and stop on flowers and stars.
+- **Ring of light**: gold and blue rings round the time. At zero they open like a flower.
+- **Neon**: neon tubes on a brick wall. At zero they draw fireworks.
+- **Sand glass**: sand runs down as the time goes. At zero the glass turns over.
+- **Old film**: the countdown of an old cinema film. At zero the film runs out and a gold star shines.
+- **Lotus**: a lotus opens on dark water. At zero it glows and lamps light round it.
+- **Mandir rises**: Swaminarayan Akshardham in Robbinsville, New Jersey, is built stone by stone before dawn. In the last ten seconds its kalashes turn to gold and its flags go up. At zero all ten flags fly, petals fall and the sun shines on the stone.
+- **Flight to sunrise**: one flight as long as your timer, from the stars over a sea of cloud, down over a dark valley with lit villages, and along its river toward the morning. In the last ten seconds the edge of the land burns brighter each second. At zero the sun comes up and its light runs down the valley.
+- **Garland**: marigolds, jasmine and red roses are threaded one by one on a gold string, on blue silk with a woven border. Half of the time, half of the garland. In the last ten seconds ten great lotuses close it. At zero it swings, and petals fall.
+- **Rangoli**: on dark polished stone a great rangoli grows ring by ring in coloured powder. At half the time, half of it is made. In the last ten seconds a lamp is lit beside it each second. At zero it glows, and petals fall on it.
+- **Thousand diyas**: a thousand clay lamps stand on wide steps by still water. They are lit row by row while night comes down. In the last ten seconds their light gathers in the number. At zero every flame rises at once, and their sparks go up and stay as stars.
+- **Journey through universes**: up through the clouds and away from the Earth, then on into other worlds: land rolled up all round you, a drop of water with a galaxy in it, great planets with rings. About once a minute the hall is flung from one into the next, against a skin of light that stretches and lets go. In the last ten seconds that happens every second. At zero it is still, and the sun comes up over the edge of the Earth. The time stands calm in dark glass all the while.
+- **Mercury**: numbers of liquid metal on black glass. Each digit flows into the next one, and drops run along the glass to the number beside it. At zero the metal draws together into one ball, which falls and spreads to a still, bright line.
+- **Crystal**: numbers cut into a block of clear crystal on dark velvet. In the last ten seconds one more of its faces lights up each second. At zero the whole block shines, then it is calm.
+- **Circle of light**: a ring of golden light runs round a disc of deep blue glass and closes as the time goes, over the first light of the morning. With the last minute the sky in the glass turns light, and the sun rises in it until it fills it at ten seconds. Then a point of light is lit on the ring each second. At zero the ring is whole round a golden sun; with a message, the sun goes up out of the ring into the morning sky.
+- **Grand watch**: the open works of a fine watch, its wheels turning together. In the last ten seconds it moves one clean step a second. At zero both hands meet at twelve and a light runs round its gold rim.
+
+**For children**, under a heading of their own:
+
+- **Ten little chicks**: ten eggs lie in a nest beside a sleepy hen. One small chick is out already, its shell still on its head like a hat. In the last ten seconds a chick hatches each second. At zero the biggest egg opens, and out comes the smallest chick of all. They all lean on the hen, and the smallest falls asleep on her head.
+- **Sleepy lion**: a lion cub sleeps with the time lying on him, and a butterfly teases him. At zero he roars out leaves and confetti, and then comes a tiny hiccup. He hides behind a paw, then waves, the butterfly on his head.
+- **Popcorn**: corn kernels take a bath in a hot pot. In the last ten seconds one pops and flies out each second. At zero the lid goes and the rest pop. One sleeps through it all, and pops last.
+- **Elephant’s bath**: a little elephant hangs out over the side of a bath that is far too small, a duck on his head. The bath has a steamed-up window, and the water in it rises as the time goes. In the last ten seconds he drinks it all. At zero he blows it out again, over everything.
+- **Tortoise and hare**: the tortoise walks on and never stops. The hare plays about, then falls asleep. At zero the tortoise stretches his neck and wins by a nose. The cup is far too large for him, and the hare lifts him onto his head.
+- **Penguin slide**: ten penguins wait at the top of an ice slide, and nobody dares. In the last ten seconds they go, one by one. At zero the smallest hops in with the greatest splash, and all ten wear golden sunglasses.
+
+Good to know:
+
+- In a countdown's last ten seconds, one large number stands alone.
+- The end at zero lasts about three seconds. It plays also when the timer goes by itself. If you put up a slide then, the end stops and the slide is seen at once. A clock and a count up have no end.
+- Full screen, the picture covers the slide completely until the timer goes. In a corner it covers only what is under it.
+- You can change its colour, font or size in **Style…** while it is up. The time goes on, and the new look comes a moment later.
+- An animation has no ring, bar or flash. With **Time colour** on white it keeps its own colours.
+- A slow computer draws it less smoothly, or as a still picture whose time still changes. On a computer set to reduce motion it always stands still.
+- On a slow Wi-Fi, a page shows the time in plain letters until the picture has come.
+- Another computer with an older Drashti shows the same timer in letters.
+
+![An animated timer on the hall’s screens](../screenshots/timer-on-screens.png)
 
 ## A countdown to the start
 
@@ -70,11 +136,11 @@
 **How:**
 
 1. In **Timers**, press **Countdown to the start…**
-2. Set **The sabha’s time**.
+2. Set **The sabha’s time**: click it and type, for example `730p` for 7:30 in the evening. You can also turn its figures with the mouse wheel or drag them, and the two small arrows go a quarter of an hour at a time.
 3. Press **Show the countdown**.
 4. **Hide the countdown** takes it off sooner.
 
-![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
+![Countdown to the start…: type the sabha’s time, then show it](../screenshots/countdown-to-start.png)
 
 ## A timer on a slide
 
@@ -89,4 +155,4 @@
 3. Press **Add the slide**. **Undo** takes it back.
 4. Put the slide up: only the digits that change move, once a second.
 
-![The slide editor's Insert group, with Timer among its tools](../screenshots/editor-insert-1280x720.png)
+![The slide editor's Insert group, with Timer among its tools](../screenshots/editor-insert-1024x645.png)

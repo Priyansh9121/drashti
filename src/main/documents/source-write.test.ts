@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from '../db/database';
+import { LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from '../db/base/database';
 import { sourceWrite } from './source-write';
 
 describe('prepared-source hidden-media writes', () => {
@@ -39,7 +39,7 @@ describe('prepared-source hidden-media writes', () => {
       if (importer.inTransaction) importer.exec('ROLLBACK');
       importer.close();
       main.close();
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

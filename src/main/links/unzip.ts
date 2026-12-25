@@ -1,9 +1,9 @@
 import { mkdir, mkdtemp, rename, rm, rmdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { entryPath, withZip, writeEntry, type ZipEntry } from '../import/zip';
-import { throughLockLater } from '../state-file';
-import { formatBytes } from '../../shared/format';
-import { savedKind } from '../../shared/links';
+import { entryPath, withZip, writeEntry, type ZipEntry } from '../import/files/zip';
+import { throughLockLater } from '../files/state-file';
+import { formatBytes } from '../../shared/words/format';
+import { savedKind } from '../../shared/library/links';
 import { claimFolder, safeName } from './names';
 import { markFromInternet } from './zone';
 
@@ -130,7 +130,7 @@ function refusal(entries: ZipEntry[], limits: UnpackLimits, parent: string): Ref
   if (free - bytes < limits.keepFree)
     return {
       rule: 'space',
-      message: `Unpacking the folder (${formatBytes(bytes)}) would leave less than ${formatBytes(limits.keepFree)} free on the disk, which Drashti keeps free for the show. Free up some space, then try again.`,
+      message: `Unpacking the folder (${formatBytes(bytes)}) would leave less than ${formatBytes(limits.keepFree)} free on the drive, which Drashti keeps free for the show. Free up some space, then try again.`,
     };
   const odd = files.find((e) => e.method !== 0 && e.method !== 8);
   if (odd) return { rule: 'method', message: 'The folder’s zip is packed in a way Drashti cannot unpack.' };

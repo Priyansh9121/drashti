@@ -252,7 +252,7 @@ describe('the Windows installer runs only the bytes its release names, hashed la
       expect(i.atQuit(file, release)).toEqual({ ok: false, message: FILE_CHANGED });
       expect(ran).toEqual([file]);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });
@@ -327,7 +327,7 @@ describe('the Mac installer’s feed', () => {
       await preparing;
       feed.closeAllConnections();
       await new Promise((resolve) => feed.close(resolve));
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -380,7 +380,7 @@ describe('the Mac installer’s feed', () => {
       await preparing;
       feed.closeAllConnections();
       await new Promise((resolve) => feed.close(resolve));
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -424,7 +424,7 @@ describe('the Mac installer’s feed', () => {
       await preparing;
       feed.closeAllConnections();
       await new Promise((resolve) => feed.close(resolve));
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

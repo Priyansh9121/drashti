@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAT_NAME_MAX, CHAT_REFUSAL, CHAT_TEXT_MAX, type ChatMessage } from '../../../../shared/chat';
+import { CHAT_NAME_MAX, CHAT_REFUSAL, CHAT_TEXT_MAX, type ChatMessage } from '../../../../shared/phones/chat';
 import { chatNameProblem, chatTextProblem, newFromOthers, tidyChatName, unreadStill } from './chat-words';
 
 const message = (id: string, from: string, text = `Placeholder message ${id}`): ChatMessage => ({

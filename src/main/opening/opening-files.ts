@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   OPENING_COPY_MAX_BYTES,
@@ -12,11 +12,12 @@ import {
   packSoundOf,
   packSoundProblem,
   packSoundsMessage,
-} from '../../shared/opening';
-import { probeMedia } from '../import/probe';
+} from '../../shared/wallpapers/opening';
+import { probeMedia } from '../import/media/probe';
 import { fileProblem } from '../plain-errors';
 import { openingCopyPath, openingSoundPath } from '../media/media-protocol';
-import { isJpeg } from '../media/stills';
+import { isJpeg } from '../media/pictures/stills';
+import { writeWhole } from '../files/write-whole';
 
 export { openingCopyPath, openingSoundPath };
 
@@ -28,7 +29,7 @@ export { openingCopyPath, openingSoundPath };
  *   enough: an alpha.15 pack's photos 2 to 8 and its words.txt are left alone. Read whole for Load the opening pack…: a
  *   pack without its photo 1, or whose sound Drashti cannot take, says why, and nothing changes. Drashti only reads
  *   the folder.
- * - The opening's own copy of its photo, at most the operator window's size (shared/opening.ts), so the opening never
+ * - The opening's own copy of its photo, at most the operator window's size (shared/wallpapers/opening.ts), so the opening never
  *   decodes a photo's whole original as Drashti starts. The operator window draws it (as it draws a video's still) and
  *   main keeps it in the media folder's opening/, under the photo's sha256, beside the stills.
  * - The copy of the pack's sound Drashti keeps, in the same folder under its own sha256 and kind, so the pack's folder
@@ -71,18 +72,6 @@ export async function readPack(dir: string): Promise<PackRead> {
   const problem = packSoundProblem({ name: sound.name, bytes, ...probe });
   if (problem) return { ok: false, message: problem };
   return { ok: true, photo: photoPath, sound: { path, name: sound.name, kind: sound.kind } };
-}
-
-/** Write a file whole, by a temporary file renamed into place, so a half-written one never takes its name. */
-async function writeWhole(file: string, bytes: Uint8Array): Promise<void> {
-  const part = `${file}.${randomUUID()}.part`;
-  try {
-    await writeFile(part, bytes);
-    await rename(part, file);
-  } catch (error) {
-    await rm(part, { force: true }).catch(() => undefined);
-    throw error;
-  }
 }
 
 /** Keep a copy of the pack's sound in the media folder's opening/, named by its sha256: what the opening keeps. */

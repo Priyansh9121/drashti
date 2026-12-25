@@ -1,8 +1,8 @@
-import type { NodeVideoCueReport } from '../../shared/nodes';
-import { PAIRED_SEATS_NOTICE } from '../network/paired-seats';
+import type { NodeVideoCueReport } from '../../shared/nodes/nodes';
+import { PAIRED_SEATS_NOTICE } from '../network/phones/paired-seats';
 import { randomInt } from 'node:crypto';
-import type { NodeReportAnswer } from '../../shared/report';
-import { cutText } from '../../shared/text';
+import type { NodeReportAnswer } from '../../shared/help/report';
+import { cutText } from '../../shared/words/text';
 import { z } from 'zod';
 import {
   controllerArea,
@@ -10,12 +10,12 @@ import {
   controllerRequestSchema,
   type ControllerArea,
   type ControllerReply,
-} from '../../shared/controller-actions';
+} from '../../shared/controls/controller-actions';
 import type { EngineCommand } from '../../shared/engine/commands';
-import type { DeviceAnswer } from '../../shared/network-api';
-import type { EngineMessage, EngineSnapshotMessage } from '../../shared/engine/protocol';
+import type { DeviceAnswer } from '../../shared/phones/network-api';
+import { type EngineMessage, type EngineSnapshotMessage, isClockWord } from '../../shared/engine/protocol';
 import type { EngineState } from '../../shared/engine/state';
-import type { PointedClip } from '../../shared/point-ahead';
+import type { Pointed } from '../../shared/playlists/point-ahead';
 import type { EngineTransport } from '../../shared/engine/transport';
 import {
   DEFAULT_NODE_PORT,
@@ -30,19 +30,19 @@ import {
   type NodesResult,
   type NodesStatus,
   type ScreenThumb,
-} from '../../shared/nodes';
-import { nodeNameSchema } from '../../shared/nodes-schema';
-import { idSchema } from '../../shared/model-schema';
-import type { NodeDisplays, ScreenConfig, ScreenStatus } from '../../shared/screens';
-import type { NodeRepo, NodeRow } from '../db/nodes';
-import type { ScreenRepo } from '../db/screens';
+} from '../../shared/nodes/nodes';
+import { nodeNameSchema } from '../../shared/nodes/nodes-schema';
+import { idSchema } from '../../shared/slides/model-schema';
+import type { NodeDisplays, ScreenConfig, ScreenStatus } from '../../shared/screens/screens';
+import type { NodeRepo, NodeRow } from '../db/show/nodes';
+import type { ScreenRepo } from '../db/show/screens';
 import type { LinkWorker } from './link-worker';
 import type { LinkOptions, LinkStats } from './link-server';
 import type { FromLinkWorker } from './worker/protocol';
-import { hashToken, newToken } from '../network/tokens';
-import type { ClockStyle } from '../../shared/format';
-import type { HallPicture } from '../../shared/stage-layouts';
-import { drawnGeometry, type ScreenGeometry } from '../../shared/screen-geometry';
+import { hashToken, newToken } from '../network/server/tokens';
+import type { ClockStyle } from '../../shared/words/format';
+import type { HallPicture } from '../../shared/stage/stage-layouts';
+import { drawnGeometry, type ScreenGeometry } from '../../shared/screens/screen-geometry';
 
 /*
  * Output nodes, as Main runs them (Session 13). It keeps the code on offer
@@ -50,7 +50,7 @@ import { drawnGeometry, type ScreenGeometry } from '../../shared/screen-geometry
  * being paired, hands it each engine message, tells each node which screens
  * it shows and which media to copy, and keeps each node's state (online
  * since when, its health, its pictures) for the screens dashboard. Every
- * change here is Pro Mode only (src/main/simple-mode.ts). The log names
+ * change here is Pro Mode only (src/main/modes/simple-mode.ts). The log names
  * nodes, never a token or a code.
  */
 
@@ -60,8 +60,10 @@ export interface NodeServiceDeps {
   write?: (key: string, run: () => void) => void;
   screens: ScreenRepo;
   settings: { get(name: string): unknown; set(name: string, value: unknown): void };
+  /** The ports that are this computer's phones' (network-service.ts). Left out: none. */
+  phonePorts?(): number[];
   /** What a node joining after the last pointed message should load. */
-  pointed(): PointedClip | null;
+  pointed(): Pointed;
   spawn(): LinkWorker;
   /**
    * Main's certificate and id, made the first time a node is paired; or, when the kept one could
@@ -121,6 +123,7 @@ export interface NodeServiceDeps {
   copyRateOverride?: number | null;
 }
 
+/** Where this computer's nodes were paired, when that is not DEFAULT_NODE_PORT. */
 const PORT_SETTING = 'nodes.port';
 /** Copies go at most this fast, and slower while Main is on air or recording. */
 export const COPY_RATE = 30 * 1024 * 1024;
@@ -203,6 +206,19 @@ export class NodeService implements EngineTransport {
     return parsed.success ? parsed.data : DEFAULT_NODE_PORT;
   }
 
+  /** The port nodes use here now: where they are paired, or where a first one is being paired; null: none. */
+  get portInUse(): number | null {
+    return this.deps.nodes.list().length > 0 ? this.port : this.boundPort;
+  }
+
+  /** The ports to try, in turn: paired nodes know theirs only; before the first is paired, any but the phones'. */
+  private ports(): number[] {
+    const { port } = this;
+    if (this.deps.portOverride || this.deps.nodes.list().length > 0) return [port];
+    const phones = this.deps.phonePorts?.() ?? [];
+    return Array.from({ length: 10 }, (_, n) => port + n).filter((p) => p <= 65535 && !phones.includes(p));
+  }
+
   /** At start: listen again if nodes are paired. */
   resume(): void {
     this.updateWorker();
@@ -262,8 +278,10 @@ export class NodeService implements EngineTransport {
     worker.send({ type: 'offer', offer: this.offer });
     for (const n of this.deps.nodes.list()) this.pushScreens(n.id);
     this.pushWanted(true);
+    const [port = this.port, ...orElse] = this.ports();
     const options: LinkOptions = {
-      port: this.port,
+      port,
+      orElse,
       bind: this.deps.bind,
       cert: identity.cert,
       key: identity.key,
@@ -368,7 +386,7 @@ export class NodeService implements EngineTransport {
         worker.send({
           type: 'to-node',
           nodeId: m.nodeId,
-          message: { type: 'pointed', clip: this.deps.pointed() },
+          message: { type: 'pointed', ...this.deps.pointed() },
         });
         this.pushWanted(true);
         this.changed();
@@ -568,7 +586,16 @@ export class NodeService implements EngineTransport {
 
   // ---- engine messages ----------------------------------------------------------------------
 
+  /** Whether a node is linked now. */
+  get linked(): boolean {
+    return [...this.live.values()].some((node) => node.online);
+  }
+
   broadcast(message: EngineMessage): void {
+    if (isClockWord(message)) {
+      this.worker?.send({ type: 'engine', message });
+      return;
+    }
     const at = this.deps.now();
     this.revs.push({ at, rev: message.rev });
     while (this.revs.length > 2 && (this.revs[1]?.at ?? at) < at - 10_000) this.revs.shift();
@@ -657,6 +684,8 @@ export class NodeService implements EngineTransport {
       const names = new Set(this.deps.nodes.list().map((n) => n.name));
       let name = node.name;
       for (let n = 2; names.has(name); n++) name = `${node.name} ${n}`;
+      if (this.boundPort !== null && this.boundPort !== this.port)
+        this.deps.settings.set(PORT_SETTING, this.boundPort);
       const row = this.deps.nodes.add({ ...node, name });
       this.deps.log('info', `Nodes: paired “${row.name}” from ${node.address}`);
       this.offer = null;
@@ -903,12 +932,12 @@ export class NodeService implements EngineTransport {
   }
 
   /**
-   * The deck slide's first clip the operator points at (C3, Session 58: Q57-26), or null: every node connected loads
-   * it ahead on its outputs, as Main's outputs do.
+   * What the operator points at (C3, Session 58: Q57-26): every node connected makes it ready on its outputs, as Main's
+   * outputs do.
    */
-  tellPointed(clip: PointedClip | null): void {
+  tellPointed(pointed: Pointed): void {
     for (const [nodeId, l] of this.live)
-      if (l.online) this.worker?.send({ type: 'to-node', nodeId, message: { type: 'pointed', clip } });
+      if (l.online) this.worker?.send({ type: 'to-node', nodeId, message: { type: 'pointed', ...pointed } });
   }
 
   reload(nodeId: string, screenId: string): NodesResult {
@@ -979,7 +1008,7 @@ export class NodeService implements EngineTransport {
               code: this.offer.code,
               expiresAt: this.offer.expiresAt,
               addresses: this.deps.addresses(),
-              port: this.boundPort ?? this.port,
+              port: this.boundPort ?? this.ports()[0] ?? this.port,
             }
           : null,
     };

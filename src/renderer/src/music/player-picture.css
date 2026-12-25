@@ -1,0 +1,298 @@
+/*
+ * How the music's player looks (alpha.31): a cassette's shell of smoked plastic, or a record's deck, its label, its window
+ * and its foot with the keys sunk in it. One light, from above; the colours are the chosen appearance's own. What turns is
+ * the two hubs, or the record's label, and only with `data-state='playing'`, nothing up beside the music (`data-calm`),
+ * Lively chosen and a computer that draws fast: else they stand as they were.
+ */
+.music-player {
+  --mp-black: #0e0e11;
+  --mp-ivory: #f1ede4;
+  --mp-tape: #35241b;
+  --mp-loud: var(--console-ac, var(--color-accent));
+  --mp-metal: var(--console-set-ring, #9a9aa2);
+}
+.music-picture svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The cassette's window, its two hubs over their tape. */
+.music-window {
+  position: relative;
+  grid-area: 1 / 1;
+  width: 176px;
+  height: 42px;
+}
+.mp-glass {
+  fill: var(--mp-black);
+  stroke: rgb(255 255 255 / 22%);
+  stroke-width: 1.5;
+}
+.mp-tape {
+  fill: var(--mp-tape);
+  stroke: rgb(255 255 255 / 16%);
+}
+.mp-wound {
+  fill: none;
+  stroke: rgb(255 255 255 / 7%);
+  stroke-width: 1.5;
+}
+.mp-marks {
+  fill: none;
+  stroke: rgb(255 255 255 / 55%);
+}
+.mp-shine {
+  fill: rgb(255 255 255 / 7%);
+}
+.music-hub {
+  position: absolute;
+  top: 50%;
+  width: 14.77%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  &[data-side='left'] {
+    left: 20.45%;
+  }
+  &[data-side='right'] {
+    left: 79.55%;
+  }
+}
+.mp-hub {
+  fill: var(--mp-black);
+  stroke-width: 4.6;
+  stroke: var(--mp-ivory);
+}
+.mp-tooth {
+  fill: none;
+  stroke-width: 2.2;
+  stroke: var(--mp-ivory);
+}
+.mp-dot {
+  fill: var(--mp-loud);
+}
+
+/* The colour's own three paints, run behind the window from side to side. */
+.music-stripes {
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: stretch;
+  height: 26px;
+  margin-inline: -10px;
+  border-block: 6px solid var(--mp-metal);
+  border-bottom-color: var(--mp-loud);
+  &::before {
+    content: '';
+    display: block;
+    height: 6px;
+    margin-top: 4px;
+    background: var(--console-sl, var(--mp-loud));
+  }
+}
+
+/* The record, its label the one part that turns, and its arm. */
+.music-record {
+  position: relative;
+  width: 103px;
+  height: 81px;
+  & > svg:first-child {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 81px;
+  }
+}
+.mp-disc {
+  fill: var(--mp-black);
+  stroke: rgb(255 255 255 / 22%);
+}
+.mp-groove {
+  fill: none;
+  stroke: rgb(255 255 255 / 9%);
+  stroke-width: 2.5;
+}
+.music-record-label {
+  position: absolute;
+  top: 50%;
+  left: 40.5px;
+  width: 27px;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+/* Its edge is seen where the loud colour is as black as the record. */
+.mp-label {
+  fill: var(--mp-loud);
+  stroke: rgb(255 255 255 / 40%);
+}
+.mp-label-ring {
+  fill: none;
+  stroke: rgb(0 0 0 / 28%);
+}
+.mp-label-words {
+  fill: none;
+  stroke: rgb(0 0 0 / 45%);
+  stroke-width: 1.4;
+}
+.mp-hole {
+  fill: var(--mp-ivory);
+}
+.music-picture .music-arm {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 14.5px;
+  height: 72.5px;
+  transform-origin: 7.25px 8.2px;
+}
+.mp-pivot {
+  fill: var(--mp-metal);
+  stroke: rgb(0 0 0 / 45%);
+}
+.mp-pin {
+  fill: rgb(0 0 0 / 55%);
+}
+.mp-rod {
+  fill: none;
+  stroke-width: 2.5;
+  stroke: var(--mp-metal);
+}
+.mp-head {
+  fill: var(--mp-ivory);
+  stroke: rgb(0 0 0 / 35%);
+}
+.music-player[data-state='rest'] .music-arm {
+  rotate: 0deg !important;
+}
+
+/* Four small screws in the shell's corners. */
+.music-picture .music-screw {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  &[data-corner^='n'] {
+    top: 3px;
+  }
+  &[data-corner^='s'] {
+    bottom: 3px;
+  }
+  &[data-corner$='w'] {
+    left: 3px;
+  }
+  &[data-corner$='e'] {
+    right: 3px;
+  }
+}
+.mp-screw {
+  fill: var(--mp-metal);
+  stroke: rgb(0 0 0 / 50%);
+}
+.mp-slot {
+  fill: none;
+  stroke: rgb(0 0 0 / 60%);
+  stroke-width: 1.2;
+}
+
+/* Nothing plays: it lies in its clear case, the light across its lid. */
+.music-case {
+  display: none;
+}
+.music-player[data-state='rest'][data-deck='cassette'] .music-case {
+  z-index: 1;
+  display: block;
+  grid-area: 1 / 1;
+  place-self: stretch;
+  border: 1px solid color-mix(in srgb, var(--color-fg), transparent 62%);
+  border-radius: 6px;
+  background: linear-gradient(
+    110deg,
+    transparent 38%,
+    light-dark(rgb(255 255 255 / 62%), rgb(255 255 255 / 26%)) 50%,
+    transparent 62%
+  );
+}
+
+/* In a short tool drawer it is as small as the name's own line: the window alone, or the record without its arm. */
+@container (height < 280px) {
+  .music-player :is(.music-stripes, .music-arm) {
+    display: none;
+  }
+  .music-player .music-window {
+    width: 76px;
+    height: 20px;
+  }
+  .music-player .music-record,
+  .music-player .music-record > svg:first-child {
+    width: 22px;
+    height: 22px;
+  }
+  .music-player .music-record-label {
+    left: 11px;
+    width: 9px;
+  }
+}
+
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] .music-player {
+    --mp-shell: light-dark(
+      color-mix(in oklab, var(--console-tx), #ffffff 16%),
+      color-mix(in oklab, var(--console-s2), #000000 42%)
+    );
+    border-color: light-dark(var(--console-tx), rgb(255 255 255 / 14%));
+    /* The bead of the time line, the song's own colour through it (buttons.css, 10). */
+    --live-level-fill: var(--mp-loud);
+    background: linear-gradient(
+      color-mix(in oklab, var(--mp-shell), #ffffff 12%) 0%,
+      var(--mp-shell) 48%,
+      color-mix(in oklab, var(--mp-shell), #000000 22%) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 20%),
+      0 8px 12px -8px rgb(0 0 0 / 60%);
+
+    /* The label is paper on the shell; the foot is sunk in it, and the keys stand in that. */
+    & .music-label {
+      background-color: light-dark(var(--console-s1), var(--console-s2));
+      box-shadow:
+        inset 0 0 0 1px var(--console-ln),
+        0 1px 0 rgb(255 255 255 / 12%);
+    }
+    & .music-foot {
+      background-color: light-dark(var(--console-s2), var(--console-bg));
+      box-shadow:
+        inset 0 2px 4px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%)),
+        0 1px 0 rgb(255 255 255 / 12%);
+    }
+  }
+}
+
+@keyframes music-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+/* Flat, from <html> on: whether a leaving copy could start it is read rule by rule (copy-look-styles.test.ts). */
+:root[data-console-motion='on'][data-interface-motion='lively']:not(
+    [data-perf='light'],
+    [data-perf='minimal']
+  )
+  .music-player:is([data-state='playing'], [data-state='paused'])
+  [data-turns] {
+  animation: music-turn var(--mp-turn, 3600ms) steps(72) infinite paused;
+}
+/* The tape runs from the left to the right, so both hubs go the one way round, against the clock. */
+:root[data-console-motion='on'][data-interface-motion='lively']:not(
+    [data-perf='light'],
+    [data-perf='minimal']
+  )
+  .music-player:is([data-state='playing'], [data-state='paused'])
+  .music-hub[data-turns] {
+  animation-direction: reverse;
+}
+:root[data-console-motion='on'][data-interface-motion='lively']:not(
+    [data-perf='light'],
+    [data-perf='minimal']
+  )
+  .music-player[data-state='playing']:not([data-calm])
+  [data-turns] {
+  animation-play-state: running;
+}

@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
-import { animationById } from '../../shared/lower-third-animations';
-import { NEW_LOWER_THIRD_TEMPLATES_29 } from '../../shared/lower-third-designs-29';
-import { templateDesign29 } from '../../shared/lower-third-template-data-29';
-import { REVIEWED_LOWER_THIRD_TIERS_29 } from '../../shared/lower-third-tier-data-29';
-import { resolveLowerThirdTier } from '../../shared/lower-third-tier-29';
-import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdSchema } from '../../shared/lower-thirds';
-import { ltMotion29 } from '../../shared/lt-motion-29';
-import { isPerfScenario, PERF_SCENARIOS, startScenario } from '../perf-scenarios';
+import { animationById } from '../../shared/lower-thirds/designs/lower-third-animations';
+import { NEW_LOWER_THIRD_TEMPLATES_29 } from '../../shared/lower-thirds/designs/lower-third-designs-29';
+import { templateDesign29 } from '../../shared/lower-thirds/templates/lower-third-template-data';
+import { REVIEWED_LOWER_THIRD_TIERS_29 } from '../../shared/lower-thirds/lifecycle/lower-third-tier-data';
+import { resolveLowerThirdTier } from '../../shared/lower-thirds/lifecycle/lower-third-tier';
+import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdSchema } from '../../shared/lower-thirds/lower-thirds';
+import { ltMotion29 } from '../../shared/lower-thirds/motion/kit';
+import { isPerfScenario, PERF_SCENARIOS, startScenario } from '../performance/perf-scenarios';
 import {
   COUNT,
   drawnLine,
@@ -40,7 +40,7 @@ const screens = [
 
 describe('the alpha.29 Pro and Max lower-thirds scenarios', () => {
   it('are scenarios of the check, and the Performance workflow offers them', () => {
-    for (const name of ['lower-thirds-29-pro', 'lower-thirds-29-max', 'transitions-29'])
+    for (const name of ['lower-thirds-29-pro', 'lower-thirds-29-max', 'transitions-29', 'transitions-more'])
       expect(isPerfScenario(name), name).toBe(true);
     const workflow = readFileSync(join(APP, '.github', 'workflows', 'performance.yml'), 'utf8');
     const offered = /options:\s*\[([^\]]*)\]\s*default: none/u.exec(workflow)?.[1] ?? '';
@@ -129,7 +129,7 @@ describe('the alpha.29 Pro and Max lower-thirds scenarios', () => {
       const { from, to } = TAKEOVER_PAIRS[as];
       expect(p?.before?.lowerThird.animation).toBe(from);
       expect(p?.lowerThird.animation).toBe(to);
-      // Two lower thirds of their own: the engine's takeover is one going up over another (engine/reducer.ts).
+      // Two lower thirds of their own: the engine's takeover is one going up over another (engine/show/reducer.ts).
       expect(p?.before?.lowerThird.id).not.toBe(p?.lowerThird.id);
       expect(resolveLowerThirdTier(p?.lowerThird).tier).toBe(as);
       expect(resolveLowerThirdTier(p?.before?.lowerThird).tier).toBe(as);

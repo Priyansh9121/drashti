@@ -7,19 +7,22 @@ import {
   type EventsOutResult,
   type EventsOutView,
   WORDY_KINDS,
-} from '../../../shared/events-out';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import { insetCard } from '../ui/cards';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, TextInput } from '../ui/Field';
-import { Copy, Lock } from '../ui/icons';
-import { emptyOnceKept } from '../ui/kept-draft';
-import { Notice } from '../ui/Notice';
-import { useSavedSetting } from '../ui/saved-setting';
-import { Checkbox } from '../ui/Toggle';
+} from '../../../shared/controls/events-out';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
+import { insetCard } from '../ui/lists/cards';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, TextInput } from '../ui/panels/Field';
+import { HoldButton } from '../ui/buttons/HoldButton';
+import { Check, Copy, Lock } from '../ui/drawing/icons';
+import { emptyOnceKept } from '../ui/dialogs/kept-draft';
+import { Notice } from '../ui/dialogs/Notice';
+import { useSavedSetting } from '../ui/dialogs/saved-setting';
+import { SendButton, useSending } from '../ui/buttons/SendButton';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { closeEventsOut, connectEventsOut, useEventsOut } from './events-store';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
  * File › Events Out… (Session 28, decision 20): the addresses Drashti tells what happens in the show, what
@@ -87,7 +90,8 @@ function Address({
   index: number;
   onResult: (r: Promise<EventsOutResult> | EventsOutResult, note: string) => void;
 }) {
-  const [testing, setTesting] = useState<string | null>(null);
+  const test = useSending();
+  const [answer, setAnswer] = useState<string | null>(null);
   // What it gets, as ticked (Session 54): a second tick before the first is saved is made to the first.
   const update = (patch: { kinds: EventKind[] } | { words: EventKind[] }) => {
     const answer = window.drashti.events.update(a.id, patch);
@@ -122,7 +126,7 @@ function Address({
       </div>
       <StatusLine a={a} index={index} />
       <fieldset className="space-y-1">
-        <legend className="mb-1 text-xs font-medium text-muted">It gets</legend>
+        <legend className="mb-1 d-label">It gets</legend>
         {EVENT_KINDS.map((kind) => (
           <div key={kind} className="flex flex-wrap items-center gap-x-4">
             <Checkbox
@@ -148,19 +152,22 @@ function Address({
         ))}
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        <Button
+        <SendButton
           size="sm"
           data-testid={`events-test-${String(index)}`}
-          disabled={testing === '…'}
+          sending={test}
+          busy={test.says === 'sending'}
           onClick={() => {
-            setTesting('…');
-            void window.drashti.events.test(a.id).then((r) => {
-              setTesting(r.message);
+            setAnswer(null);
+            void test.send(async () => {
+              const { ok, message } = await window.drashti.events.test(a.id);
+              setAnswer(message);
+              return ok;
             });
           }}
         >
           Send a test
-        </Button>
+        </SendButton>
         <Button
           size="sm"
           data-testid={`events-rotate-${String(index)}`}
@@ -184,21 +191,17 @@ function Address({
             Turn on again
           </Button>
         )}
-        <Button
+        <HoldButton
+          to="remove"
           size="sm"
-          variant="danger"
           className="ml-auto"
           data-testid={`events-remove-${String(index)}`}
-          onClick={() => {
-            onResult(window.drashti.events.remove(a.id), '');
-          }}
-        >
-          Remove
-        </Button>
+          onHeld={() => onResult(window.drashti.events.remove(a.id), '')}
+        />
       </div>
-      {testing !== null && testing !== '…' && (
+      {answer !== null && (
         <p className="text-sm" role="status" data-testid={`events-test-result-${String(index)}`}>
-          {testing}
+          {answer}
         </p>
       )}
     </li>
@@ -235,6 +238,7 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [secret, setSecret] = useState<{ value: string; note: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copySuccess, setCopySuccess] = useState(0);
   const take = (pending: Promise<EventsOutResult> | EventsOutResult, note: string) => {
     void Promise.resolve(pending).then((r) => {
       if (!r.ok) {
@@ -252,6 +256,7 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
   return (
     <Dialog
       title="Events out"
+      subtitle="Tells another program, such as the lights, what happens in the show."
       size="lg"
       onClose={closeEventsOut}
       closeLabel="Close events out"
@@ -259,11 +264,6 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
       footer={<Button onClick={closeEventsOut}>Close</Button>}
     >
       <div className="space-y-4">
-        <p className="text-sm text-muted">
-          Drashti can tell another program what happens in the show (n8n on this computer or this network,
-          say) by a signed request to each address added here. Nothing is sent until you tick what an address
-          gets, and then only ids and kinds, unless you tick Include the words.
-        </p>
         {!view.available && view.message && <Notice tone="warning">{view.message}</Notice>}
         {secret && (
           <Notice tone="info" title="The secret, shown once" data-testid="events-secret">
@@ -273,14 +273,19 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
             </p>
             <div className="mt-2 flex items-center gap-2">
               <SecretValue value={secret.value} />
+              {/* Done stands beside it: the room of its longer word is kept. */}
               <Button
                 size="sm"
+                icon={copied ? Check : Copy}
+                className="min-w-20"
                 data-testid="events-secret-copy"
+                successKey={copySuccess}
                 onClick={() => {
                   // By the main process (alpha.20): Drashti refuses a page its own clipboard (windows/security.ts).
                   void window.drashti.events.copySecret(secret.value).then(
                     (done) => {
                       setCopied(done);
+                      if (done) setCopySuccess((n) => n + 1);
                       setProblem(
                         done
                           ? null
@@ -291,7 +296,6 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
                   );
                 }}
               >
-                <Copy size={14} aria-hidden="true" />
                 {copied ? 'Copied' : 'Copy'}
               </Button>
               <Button
@@ -360,12 +364,18 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
               variant="primary"
               className="ml-auto"
               data-testid="events-add"
-              disabled={sending || url.trim() === ''}
+              busy={sending}
+              disabled={url.trim() === ''}
             >
               Add
             </Button>
           </div>
         </form>
+        <MoreAbout label="What is sent">
+          <p>Nothing, until you tick what an address gets.</p>
+          <p>Then only which thing happened, never its words, unless you tick Include the words.</p>
+          <p>Each one is signed with the address’s secret, so the other program knows it is from Drashti.</p>
+        </MoreAbout>
       </div>
     </Dialog>
   );

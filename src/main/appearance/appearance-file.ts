@@ -8,19 +8,20 @@ import {
   LAYOUTS,
   type InterfaceMotion,
   type Layout,
-} from '../../shared/appearance/appearances';
-import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/derive';
-import { readStateTwice, setAside } from '../state-file';
+} from '../../shared/appearance/colours/appearances';
+import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/colours/derive';
+import { SWITCH_STYLES, type SwitchStyle } from '../../shared/appearance/switches/switches';
+import { readStateTwice, setAside } from '../files/state-file';
 import {
   ARRANGEMENT_IDS,
   DEFAULT_ARRANGEMENT,
   arrangementOrDefault,
   type ArrangementId,
-} from '../../shared/appearance/arrangements';
+} from '../../shared/appearance/arrangements/arrangements';
 import {
   readArrangementColourState,
   type ArrangementColourState,
-} from '../../shared/appearance/arrangement-colour-state';
+} from '../../shared/appearance/colours/arrangement-colour-state';
 
 /*
  * The appearance this computer shows (Sessions 39–40): kept in the data folder beside the role, never in the
@@ -51,6 +52,8 @@ export interface AppearanceSettings {
   moving: boolean;
   /** The appearances starred on this computer (Session 60). */
   favourites: string[];
+  /** How the on/off switches are drawn (alpha.31); none until one is chosen, and each colour then has its own. */
+  switches?: SwitchStyle;
 }
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
@@ -76,26 +79,42 @@ export const ownSchema = z
   })
   .strict();
 
+/** The things of a list that read, up to `max`: one this Drashti cannot read never takes the others with it. */
+const each = <T>(one: z.ZodType<T>, max: number) =>
+  z
+    .array(z.unknown())
+    .default([])
+    .catch([])
+    .transform((all) =>
+      all
+        .flatMap((value) => {
+          const read = one.safeParse(value);
+          return read.success ? [read.data] : [];
+        })
+        .slice(0, max),
+    );
+
+// Each thing in it is read by itself (alpha.31): a value only a later Drashti knows is this one's default, and the rest
+// of the file is kept, one's own colours and stars above all. Only a file that is no such file at all is set aside.
 const fileSchema = z.object({
   version: z.literal(1),
   choice: z.string().min(1).max(80),
-  motion: z.enum(INTERFACE_MOTIONS as [InterfaceMotion, ...InterfaceMotion[]]),
+  motion: z.enum(INTERFACE_MOTIONS as [InterfaceMotion, ...InterfaceMotion[]]).catch('calm'),
   // Session 40: absent in a file written before it.
-  own: z.array(ownSchema).max(OWN_MAX).default([]),
+  own: each(ownSchema, OWN_MAX),
   // Session 42: one's own second colours, by id; absent in a file written before it.
-  seconds: z.record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/u)).default({}),
+  seconds: z.record(z.string(), z.unknown()).default({}).catch({}),
   // Session 60: Moving: On or Off, and the appearances starred; absent in a file written before it (Moving On).
-  moving: z.boolean().default(true),
-  favourites: z
-    .array(z.string().regex(/^[a-z0-9-]{1,80}$/u))
-    .max(FAVOURITES_MAX)
-    .default([]),
+  moving: z.boolean().default(true).catch(true),
+  favourites: each(z.string().regex(/^[a-z0-9-]{1,80}$/u), FAVOURITES_MAX),
   // alpha.28 UI pass: the Layout; absent in a file written before it (Saral). One this Drashti does not know (a later
   // Drashti's) reads as Saral, and the rest of the file is kept: never set aside for it.
   layout: z
     .enum(LAYOUTS as [Layout, ...Layout[]])
     .default(DEFAULT_LAYOUT)
     .catch(DEFAULT_LAYOUT),
+  // alpha.31: how the switches are drawn; absent until chosen. One only a later Drashti knows is Plain.
+  switches: z.enum(SWITCH_STYLES).optional().catch('plain'),
   arrangement: z.enum(ARRANGEMENT_IDS).default(DEFAULT_ARRANGEMENT).catch(DEFAULT_ARRANGEMENT),
   // Validate memories individually; an unknown future arrangement never discards unrelated settings.
   colourState: z.unknown().optional(),
@@ -107,7 +126,7 @@ export function readAppearance(userData: string, say: (line: string) => void): A
   const read = readStateTwice(file, (raw) => {
     const parsed = fileSchema.safeParse(raw);
     if (!parsed.success) return null;
-    const { choice, motion, layout, arrangement, own, seconds, moving, favourites } = parsed.data;
+    const { choice, motion, layout, arrangement, own, seconds, moving, favourites, switches } = parsed.data;
     // A file from before alpha.29 (no colourState) kept the choice alone. One's own appearance named there is still
     // offered, so it stays chosen ("your own ones too", bh-upgrade BH-UP-1); a retired built-in one, or an own id no
     // longer in the list, follows the computer.
@@ -128,9 +147,10 @@ export function readAppearance(userData: string, say: (line: string) => void): A
       colourState,
       moving,
       favourites: [...new Set(favourites)],
+      ...(switches === undefined ? {} : { switches }),
       own: own.map((o) => {
         const second = seconds[o.id];
-        return second === undefined ? o : { ...o, second };
+        return typeof second === 'string' && /^#[0-9a-f]{6}$/u.test(second) ? { ...o, second } : o;
       }),
     };
   });
@@ -194,6 +214,7 @@ export function writeAppearance(userData: string, settings: AppearanceSettings):
         seconds,
         moving: settings.moving,
         favourites: settings.favourites,
+        switches: settings.switches,
       },
       null,
       2,

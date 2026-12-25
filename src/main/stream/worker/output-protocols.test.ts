@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
+import { ffmpegHere, testFfmpeg } from '../../testing/processes/ffmpeg-here';
 import { connectionArgs } from './pipeline';
 
 /*
@@ -52,7 +52,7 @@ describe('a stream connection’s output (security PROC-1)', () => {
       mkv = made.stdout;
     });
     afterAll(() => {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     });
 
     /** Run a connection's FFmpeg on the Matroska; its exit code and what it said. */

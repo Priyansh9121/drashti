@@ -1,9 +1,9 @@
 import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PipLayer, PipPlace, PipSource } from '../../../shared/engine/state';
-import type { MediaSummary } from '../../../shared/playlists';
-import type { VideoInput } from '../../../shared/video-inputs';
-import { boxLine, PANEL_KINDS, type PanelKind } from '../operator/pip-panel';
-import { pipName } from '../render/pip';
+import type { MediaSummary } from '../../../shared/playlists/playlists';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
+import { boxLine, PANEL_KINDS, type PanelKind } from '../operator/pip/pip-panel';
+import { pipName } from '../render/pip-box/pip';
 
 /*
  * Picture in Picture's own window (alpha.28 P8; the owner, 10 Dec 2026: "a simpler window. not on right side, only on
@@ -11,7 +11,7 @@ import { pipName } from '../render/pip';
  * pure functions: the state line at its top, what is chosen to go in the box, and its two big buttons, Go live in
  * Picture in Picture and Go off. PipWindow.tsx draws them.
  *
- * The rule is the panel's (operator/pip-panel.ts): WHAT is in the box waits for the big button (Go live, or Put this in
+ * The rule is the panel's (operator/pip/pip-panel.ts): WHAT is in the box waits for the big button (Go live, or Put this in
  * instead while a box is up), so a stray click on a choice never changes the hall; WHERE and HOW BIG move a box that is
  * up at once, and with none up are where the next one goes.
  *
@@ -31,6 +31,10 @@ export function lastKindFrom(search: string): PanelKind | null {
   const last = new URLSearchParams(search).get('last');
   return PANEL_KINDS.find((k) => k.id === last)?.id ?? null;
 }
+
+/** Whether the keyboard asked for this window, as its page's address says it (`?by=keyboard`). */
+export const byKeyboardFrom = (search: string): boolean =>
+  new URLSearchParams(search).get('by') === 'keyboard';
 
 /** The words of the window (shared with nothing: its own). */
 export const WINDOW_WORDS = {
@@ -122,7 +126,8 @@ export interface GoLive {
 
 /**
  * The big button and its line. `ready`: the show's state has come (until then nothing can be put up). Counts: how
- * many cameras, and pictures or videos, there are to choose from (null: still looking).
+ * many cameras, and pictures or videos, there are to choose from (null: still looking). `simple`: in Simple Mode, whose
+ * window has no Media and no Library: with none to choose, its line says where there one comes from.
  */
 export function goLive(o: {
   ready: boolean;
@@ -131,6 +136,7 @@ export function goLive(o: {
   choice: PipChoice | null;
   inputs: number | null;
   media: number | null;
+  simple?: boolean;
 }): GoLive {
   const up = o.box !== null;
   if (o.box !== null && o.choice !== null && sameSource(o.box.source, o.choice))
@@ -142,11 +148,17 @@ export function goLive(o: {
   if (o.kind === 'input' && o.inputs === null) return why('Looking for cameras…');
   if (o.kind === 'input' && o.inputs === 0)
     return why(
-      'No camera yet: add one in Drashti’s main window (Media, Video inputs), or choose a picture or video.',
+      o.simple
+        ? 'No camera yet: one is added in Pro Mode. Or choose a picture or video.'
+        : 'No camera yet: add one in Drashti’s main window (Media, Video inputs), or choose a picture or video.',
     );
   if (o.kind === 'media' && o.media === null) return why('Looking for pictures and videos…');
   if (o.kind === 'media' && o.media === 0)
-    return why('No pictures or videos yet: import some in the Library first.');
+    return why(
+      o.simple
+        ? 'No pictures or videos yet: add some to the playlist first.'
+        : 'No pictures or videos yet: import some in the Library first.',
+    );
   if (o.choice === null) return why('Choose what to show small first.');
   return up
     ? {

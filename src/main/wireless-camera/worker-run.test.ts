@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { CAMERA_SESSION_PROTOCOL, type WirelessCameraView } from '../../shared/wireless-camera';
+import { CAMERA_SESSION_PROTOCOL, type WirelessCameraView } from '../../shared/phones/wireless-camera';
 import { makeAuthority } from '../stream/testing/made-up-ca';
 import { CameraSecureServer } from './secure-server';
-import { runCameraWorker } from './worker-run';
+import { outlive, runCameraWorker } from './worker-run';
 import type { CameraWorkerAnswer, FromCameraWorker, ToCameraWorker } from './worker-protocol';
 
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -18,7 +18,7 @@ afterEach(async () => {
 });
 function fixture(firstStartGate?: Promise<void>) {
   const directory = mkdtempSync(join(tmpdir(), 'drashti-camera-runtime-'));
-  cleanups.push(() => rmSync(directory, { recursive: true, force: true }));
+  cleanups.push(() => rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   mkdirSync(join(directory, 'assets'));
   writeFileSync(join(directory, 'camera.html'), '<title>Generated camera test</title>');
   const identity = makeAuthority();
@@ -186,4 +186,15 @@ describe('the production camera utility runtime over generated TLS', () => {
     const phone = await f.pair(cameraId);
     expect(phone.readyState).toBe(WebSocket.OPEN);
   });
+});
+
+it('an error nobody handled is told by its kind alone, only so many times, and ends nothing (alpha.31)', () => {
+  const process = new EventEmitter();
+  const told: FromCameraWorker[] = [];
+  outlive(process, (message) => told.push(message));
+  process.emit('uncaughtException', new RangeError('Invalid frame: placeholder words of a phone'));
+  expect(told).toEqual([{ type: 'trouble', error: 'RangeError' }]);
+  for (let i = 0; i < 1000; i++) process.emit('uncaughtException', 'placeholder');
+  expect(told).toHaveLength(20);
+  expect(JSON.stringify(told)).not.toContain('placeholder');
 });

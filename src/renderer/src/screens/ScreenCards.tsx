@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { LiveGroupLook } from '../../../shared/looks';
-import { groupLookIn } from '../../../shared/looks';
-import type { Lang } from '../../../shared/model';
-import { programPicture } from '../../../shared/program';
-import type { ScreenGroupConfig } from '../../../shared/screens';
-import type { DeviceChoice, StreamLayout, StreamStatus } from '../../../shared/stream';
-import { LANG_NAMES } from '../../../shared/themes';
+import { CountWords31 } from '../ui/numbers/CountWords';
+import type { LiveGroupLook } from '../../../shared/controls/looks';
+import { groupLookIn } from '../../../shared/controls/looks';
+import type { Lang } from '../../../shared/slides/model';
+import { programPicture } from '../../../shared/screens/program';
+import type { ScreenGroupConfig } from '../../../shared/screens/screens';
+import type { DeviceChoice, StreamLayout, StreamStatus } from '../../../shared/stream/stream';
+import { LANG_NAMES } from '../../../shared/slides/themes';
 import { useEngine } from '../engine/engine-store';
-import { StagePreview } from '../operator/StageControls';
+import { StagePreview } from '../operator/tools/StageControls';
 import { ProgramView } from '../program/ProgramView';
-import { PlacedInParent } from '../render/Placed';
+import { PlacedInParent } from '../render/slide/Placed';
 import { Scene } from '../render/Scene';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { openSetup } from '../setup/setup-store';
@@ -19,13 +20,13 @@ import { LAYOUT_SHOWS, LayoutSwitch } from '../stream/LayoutSwitch';
 import { usePreview } from '../stream/preview';
 import { connectStream, openStreamPanel, streamAction, useStream } from '../stream/stream-store';
 import { STREAM_FAILED } from '../stream/stream-failed-words';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { Field, Select } from '../ui/Field';
-import type { Icon } from '../ui/icons';
-import { Camera, LayoutTemplate, Monitor, Radio, Search, Settings, Tv, Wand2 } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { Loading } from '../ui/States';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { Field, Select } from '../ui/panels/Field';
+import type { Icon } from '../ui/drawing/icons';
+import { Camera, LayoutTemplate, Monitor, Radio, Search, Settings, Tv, Wand2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { Loading } from '../ui/panels/States';
 import { GroupLanguages } from './GroupLanguages';
 import { useScreens } from './screens-store';
 
@@ -117,7 +118,7 @@ function useShowing(groups: readonly ScreenGroupConfig[]): Map<string, number> {
 function ShowingBadge({ count }: { count: number }) {
   return (
     <Badge tone={count > 0 ? 'success' : 'neutral'} data-testid="card-showing">
-      {count > 0 ? `${String(count)} showing` : 'Not showing'}
+      <CountWords31 words={count > 0 ? `${String(count)} showing` : 'Not showing'} />
     </Badge>
   );
 }
@@ -349,7 +350,7 @@ function StillProgram({ groupId, layout }: { groupId: string | null; layout: Str
         </SceneBoundary>
       )}
       {picture?.kind === 'camera' && !picture.full && (
-        <div className="pointer-events-none absolute inset-x-0 top-1/4 flex flex-col items-center gap-1 text-xs text-faint">
+        <div className="pointer-events-none absolute inset-x-0 top-1/4 flex flex-col items-center gap-1 text-sm text-white/80">
           <Camera size={20} aria-hidden="true" />
           The camera
         </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BUILT_IN_PIP_LAYOUTS, DEFAULT_PIP_LAYOUT_ID } from '../../../shared/pip-layouts';
+import { BUILT_IN_PIP_LAYOUTS, DEFAULT_PIP_LAYOUT_ID } from '../../../shared/pip/pip-layouts';
 import {
   BUILT_IN_LAYOUT_OPTIONS,
   CLASSIC_ONLY,
@@ -10,7 +10,7 @@ import {
 } from './pip-layouts-seam';
 
 /*
- * The Picture in Picture window's one seam to P10's layouts (alpha.28; a28-ui-pipl owns shared/pip-layouts.ts, the
+ * The Picture in Picture window's one seam to P10's layouts (alpha.28; a28-ui-pipl owns shared/pip/pip-layouts.ts, the
  * engine's layoutId and the editor; its API is at the top of reports/ui29/HANDOVER-pipl.md). The window reads the
  * layouts and chooses one, and opens the editor, only through this; with no such bridge on its page (before the two
  * join) it offers the classic box alone, Slides big, speaker small, and nothing to edit.

@@ -1,15 +1,15 @@
 import type { IpcMainInvokeEvent } from 'electron';
-import { IPC } from '../../shared/ipc';
-import type { RenderSlide } from '../../shared/model';
-import { importPathsSchema } from '../../shared/import-schema';
+import { IPC } from '../../shared/bridge/ipc';
+import type { RenderSlide } from '../../shared/slides/model';
+import { importPathsSchema } from '../../shared/library/import-schema';
 import type {
   FolderPlaylistResult,
   PlaylistResult,
   SmartFromDrop,
   SmartPlaylistView,
-} from '../../shared/playlists';
-import { repeatSettingsSchema } from '../../shared/repeat';
-import type { ContinueAt, TodayFacts } from '../../shared/today';
+} from '../../shared/playlists/playlists';
+import { repeatSettingsSchema } from '../../shared/playlists/repeat';
+import type { ContinueAt, TodayFacts } from '../../shared/calendar/today';
 import {
   idListSchema,
   itemOrderSchema,
@@ -20,9 +20,9 @@ import {
   slotSchema,
   timerCuesSchema,
   templateRequestSchema,
-} from '../../shared/playlists';
-import { whenEndsSchema } from '../../shared/wallpapers';
-import type { PlaylistRepo } from '../db/playlists';
+} from '../../shared/playlists/playlists';
+import { whenEndsSchema } from '../../shared/wallpapers/wallpapers';
+import type { PlaylistRepo } from '../db/playlists/playlists';
 import { handle } from '../ipc/handle';
 import type { StartupReads } from '../ipc/startup-reads';
 
@@ -67,7 +67,7 @@ const refused: Extract<PlaylistResult, { ok: false }> = { ok: false, message: ON
 const failed = (message: string): Extract<PlaylistResult, { ok: false }> => ({ ok: false, message });
 
 /**
- * The playlists' changes a phone makes too (Session 54, the phone as a full Drashti: network/desktop-answers.ts),
+ * The playlists' changes a phone makes too (Session 54, the phone as a full Drashti: network/phones/desktop-answers.ts),
  * each as the operator window's request makes it, every argument checked alike; the windows told when something
  * changed. Simple Mode's lock and the phone's own checks are the network's.
  */
@@ -124,17 +124,6 @@ export function registerPlaylistIpc({
   // A read only: nothing is stamped or saved to answer it.
   handle(IPC.playlists.today, (e): TodayFacts =>
     fromOperator(e) ? { continueAt: continueAt(), recent: repo.recent() } : { continueAt: null, recent: [] },
-  );
-  // Shared with phones and tablets, or not (Session 54): a playlist (a folder playlist too), never a folder of
-  // playlists or a template. The phones hear of it as of any change to the playlists.
-  handle(IPC.playlists.share, (e, playlistId, on) =>
-    change(e, () => {
-      const id = playlistIdSchema.safeParse(playlistId);
-      if (!id.success || typeof on !== 'boolean') return failed('Share it, or stop sharing it?');
-      return repo.setShared(id.data, on)
-        ? { ok: true, ids: [id.data] }
-        : failed('Only a playlist can be shared with phones and tablets.');
-    }),
   );
   // The changes themselves, the operator window's and a phone's alike (Session 54).
   const changes: PlaylistChanges = {

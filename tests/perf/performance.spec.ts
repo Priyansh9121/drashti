@@ -5,19 +5,25 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { constants, getPriority, setPriority, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { letInBeforeStart } from '../e2e/access';
-import { launchApp, operatorPage, operatorReady, QUIET, relaunchApp } from '../e2e/helpers';
-import { freePort, testFfmpeg } from '../e2e/stream-helpers';
-import { recoveryAgainstBudget } from '../e2e/recovery-figure';
-import { caseLine, caseRow, framePeriod, measureRun, type MotionRun } from '../../src/shared/motion-measure';
-import { OPENING_MS } from '../../src/shared/opening';
-import { PERF_STOP_MS } from '../../src/shared/perf-limits';
+import { letInBeforeStart } from '../e2e/helpers/access';
+import { launchApp, operatorPage, operatorReady, QUIET, relaunchApp } from '../e2e/helpers/helpers';
+import { freePort, testFfmpeg } from '../e2e/helpers/shows/stream-helpers';
+import { recoveryAgainstBudget } from '../e2e/helpers/shows/recovery-figure';
+import {
+  caseLine,
+  caseRow,
+  framePeriod,
+  measureRun,
+  type MotionRun,
+} from '../../src/shared/slides/motion-measure';
+import { OPENING_MS } from '../../src/shared/wallpapers/opening';
+import { PERF_STOP_MS } from '../../src/shared/help/perf-limits';
 
 /*
  * The performance check, started by hand (pnpm test:perf, or the
  * "Performance" workflow): the app's own performance self-test, headless.
  * Not part of CI's runs, where virtual machines stall now and then. On the
- * mandir's machines run the installed app instead (README, "Performance check").
+ * mandir's machines run the installed app instead (docs/reference/performance.md).
  * It opens a real output, so on a computer someone is using it waits for
  * their agreement (DRASHTI_E2E_LOUD=1); otherwise run the workflow.
  */
@@ -28,7 +34,7 @@ interface PerfResult {
   passed: boolean;
   checks: { name: string; ok: boolean; detail: string }[];
   summary: string;
-  /** Each slide change's raw times (src/main/perftest.ts, RawChange). */
+  /** Each slide change's raw times (src/main/performance/perftest.ts, RawChange). */
   raw?: unknown[];
   /** The operator window's first drawing before anything is measured (Session 26h): never judged. */
   coldStart?: string;
@@ -44,7 +50,7 @@ const HANDICAP = process.env['DRASHTI_PERF_HANDICAP'] === '1';
 const SLOW = HANDICAP || (process.env['DRASHTI_PERF_SCENARIO'] ?? '') !== '';
 /**
  * Drashti is stopped this long after its start: on a heavy run, its set-up and import's 14 minutes, the animations
- * scenario's cases' own 8 on top and 2 for the figures (src/shared/perf-limits.ts; Session 58: on two slow cores while
+ * scenario's cases' own 8 on top and 2 for the figures (src/shared/help/perf-limits.ts; Session 58: on two slow cores while
  * streaming the import took 9 to 11 minutes and left the cases 10 to 156 s of the 14 the whole check had then).
  */
 const STOP_AFTER_MS = SLOW ? PERF_STOP_MS : 240_000;
@@ -245,7 +251,7 @@ test('after a crash the screens come back: the recovery figure (Sessions 31–36
   });
 });
 
-/** The motion probe's record of the operator window (render/motion-probe.ts), as the page gives it. */
+/** The motion probe's record of the operator window (render/transition/big-moments/motion-probe.ts), as the page gives it. */
 interface ProbeRead {
   frames: number[];
   changes: Record<string, number[]>;

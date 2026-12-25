@@ -1,6 +1,6 @@
-import type { SoundState } from '../../../shared/stream';
-import { PREVIEW_FPS, PREVIEW_WIDTH } from '../../../shared/stream';
-import { cutText } from '../../../shared/text';
+import type { SoundState } from '../../../shared/stream/stream';
+import { PREVIEW_FPS, PREVIEW_WIDTH } from '../../../shared/stream/stream';
+import { cutText } from '../../../shared/words/text';
 import { useProgram } from './program-store';
 
 /*
@@ -57,7 +57,7 @@ let sending: Promise<void> = Promise.resolve();
  * encoder came gives it its frames as they are (as before): never a stream without a picture for long.
  *
  * Why 15 s (Session 59): the longest a page takes to put its show on screen when nothing is wrong: its warm-up's cap
- * (render/WarmUp.tsx CAP_MS, 8 s), the warm-up's last step (SETTLE_MS, 6 s) and about a second for its frames to come
+ * (render/warm-up/WarmUp.tsx CAP_MS, 8 s), the warm-up's last step (SETTLE_MS, 6 s) and about a second for its frames to come
  * on time. Meanwhile a stream or recording that is starting sends nothing (no FFmpeg until the first frame), and one
  * whose page started again while on air repeats its last real frame, with the page's sound or silence: never black,
  * never nothing. Main's picture watch giving the page a new port meanwhile (at 5 s, then 10 s) never restarts the wait.
@@ -67,8 +67,8 @@ let sending: Promise<void> = Promise.resolve();
  * encoder at 13.2 s, the warm-up stopped at 18.2 s, its last step over at ~24 s, the software compositor still drawing
  * it: the page as it was at 28.2 s, black, went to the encoder, and its show was on screen at 31.0 s). From the warm-up's
  * end the page still draws the show, its pictures (3 s at most) and its frames on time (2 s at most each time); the
- * longest any stream waits for its first frame is then the warm-up's own longest (render/WarmUp.tsx
- * WARM_UP_LONGEST_MS, 14 s) and SHOW_WAIT_MS.
+ * longest any stream waits for its first frame is then the warm-up's own longest (render/warm-up/WarmUp.tsx
+ * WARM_UP_LONGEST_MS, 14.9 s) and SHOW_WAIT_MS.
  *
  * Captured, not read, after it (alpha.22's third gate, stream-pictures.spec.ts:303 on CI's Mac): a capture can give its
  * frames well after it took them (its first ones ~0.2 s late there), so a frame read just after the show came on screen

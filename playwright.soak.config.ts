@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 /**
- * The soak test, started by hand (the Soak workflow; README, "Soak test"): one test, for
+ * The soak test, started by hand (the Soak workflow; docs/reference/performance.md): one test, for
  * DRASHTI_SOAK_MINUTES (180) with time to spare. No traces or screenshots: hours of them would
  * fill the runner; the test writes its own report to test-results/soak.
  */

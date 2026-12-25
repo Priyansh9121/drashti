@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { ShastraHit } from '../../../shared/shastra';
-import { Button } from '../ui/Button';
-import { Field, TextInput } from '../ui/Field';
-import { Search } from '../ui/icons';
-import { rowClass } from '../ui/ListRow';
-import { EmptyState } from '../ui/States';
-import { nothingHas } from '../ui/text';
+import type { ShastraHit } from '../../../shared/library/shastra';
+import { Button } from '../ui/buttons/Button';
+import { Field, TextInput } from '../ui/panels/Field';
+import { Search } from '../ui/drawing/icons';
+import { rowClass } from '../ui/lists/ListRow';
+import { EmptyState } from '../ui/panels/States';
+import { nothingHas } from '../ui/drawing/text';
 
 /*
  * Choosing a passage from a book (Session 12), for a slot that asks for one: by

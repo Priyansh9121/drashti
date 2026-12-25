@@ -1,31 +1,36 @@
 // First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
-import './launch-guard';
+import './app/launch-guard';
+import { LiveHealth } from './system/live-health';
+import { parseLiveHealthReport } from '../shared/stream/live-health-report';
+import { pageOf } from '../shared/bridge/bridge-page';
+import { keyboardStays } from './windows/keyboard-stays';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
+import { OwnWindowWords } from './windows/own-window-words';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
-import { isToolWindowKind } from '../shared/tool-windows';
+import { isToolWindowKind } from '../shared/controls/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
-import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
-import { editPlan } from './convert/edit-plan';
-import { editedClipSource } from './convert/clip-edited-source';
-import { withSceneMarkers } from './convert/scene-marker-save';
-import { VideoEditsRepo } from './db/video-edits';
-import { prepareVideoEdits } from './engine/video-edit-ready';
-import { prepareVideoProxies } from './convert/proxy-showing';
-import { registerEditVideoIpc } from './convert/edit-video-ipc';
+import { ONLY_A_PDF } from '../shared/sabha-flow/sabha-flow-drop';
+import { editPlan } from './convert/edit/edit-plan';
+import { editedClipSource } from './convert/clips/clip-edited-source';
+import { withSceneMarkers } from './convert/edit/scene-marker-save';
+import { VideoEditsRepo } from './db/media/video-edits';
+import { prepareVideoEdits } from './engine/videos/video-edit-ready';
+import { prepareVideoProxies } from './convert/lighter-copies/proxy-showing';
+import { registerEditVideoIpc } from './convert/edit/edit-video-ipc';
 
-import { copiesTestComputer, registerVideoCopies } from './convert/video-copies-ipc';
-import { VideoAnalysisService } from './convert/video-analysis';
-import { EditService } from './convert/edit-service';
-import { registerEditedFile } from './convert/edit-files';
-import { videoEditTimes } from '../shared/video-edit-time';
-import { soundForEditedVideo } from '../shared/video-edit-sound';
-import { type PlaybackSettings, playbackSettingsSchema, toneOf } from '../shared/playback-settings';
-import { shapeOverride } from '../shared/video-shape';
-import { fileProblem } from './plain-errors';
+import { copiesTestComputer, registerVideoCopies } from './convert/edit/video-copies-ipc';
+import { VideoAnalysisService } from './convert/edit/video-analysis';
+import { EditService } from './convert/edit/edit-service';
+import { registerEditedFile } from './convert/edit/edit-files';
+import { videoEditTimes } from '../shared/video-and-sound/video-edit-time';
+import { soundForEditedVideo } from '../shared/video-and-sound/video-edit-sound';
+import { type PlaybackSettings, playbackSettingsSchema, toneOf } from '../shared/playlists/playback-settings';
+import { shapeOverride } from '../shared/video-and-sound/video-shape';
+import { driveFull, fileProblem, isFull } from './plain-errors';
 import { importM3u, M3uError, writeM3u, type M3uExportRow } from './playlists/m3u';
-import { playlistPlayOptionsSchema } from '../shared/playlist-playback';
-import type { M3uResult, M3uNotTaken } from '../shared/m3u';
-import { itemsMadeBy } from '../shared/import-items';
+import { playlistPlayOptionsSchema } from '../shared/playlists/playlist-playback';
+import type { M3uResult, M3uNotTaken } from '../shared/playlists/m3u';
+import { itemsMadeBy } from '../shared/playlists/import-items';
 import { isInside } from './media/contained';
 import type { IpcMainInvokeEvent, Rectangle } from 'electron';
 import {
@@ -38,7 +43,6 @@ import {
   crashReporter,
   dialog,
   globalShortcut,
-  nativeImage,
   nativeTheme,
   powerMonitor,
   powerSaveBlocker,
@@ -59,17 +63,18 @@ import {
   promises as fsPromises,
 } from 'node:fs';
 import { release as osRelease, tmpdir } from 'node:os';
-import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
+import { isDeepStrictEqual } from 'node:util';
+import { type ELDHistogram, monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
-import type { AppInfo } from '../shared/app-info';
-import type { SpeechLanguage } from '../shared/speech';
-import { formatBytes, formatClock } from '../shared/format';
-import type { ImportOptions, ImportResult } from '../shared/import';
-import { loadedBooks } from '../shared/import';
-import { type LibraryChange, listedKirtan, type NewFromWordsResult } from '../shared/library';
-import { importOptionsSchema, importPathsSchema, runIdSchema } from '../shared/import-schema';
-import { type EventChannel, type EventContract, IPC } from '../shared/ipc';
-import { acceleratorFor, SINGLE_KEYS_TEXT } from '../shared/keymap';
+import type { AppInfo, TaskProgress } from '../shared/help/app-info';
+
+import { formatBytes, formatClock } from '../shared/words/format';
+import type { ImportOptions, ImportResult } from '../shared/library/import';
+import { loadedBooks } from '../shared/library/import';
+import { type LibraryChange, listedKirtan, type NewFromWordsResult } from '../shared/library/library';
+import { importOptionsSchema, importPathsSchema, runIdSchema } from '../shared/library/import-schema';
+import { type EventChannel, type EventContract, IPC } from '../shared/bridge/ipc';
+import { acceleratorFor, SINGLE_KEYS_TEXT } from '../shared/controls/keymap';
 import {
   blurMediaId,
   blurOfId,
@@ -81,113 +86,140 @@ import {
   MEDIA_ID_PATTERN,
   MEDIA_SCHEME,
   unreadPictureWords,
-} from '../shared/media';
-import type { SlidePictureResult } from '../shared/slide-picture';
-import { NOT_USED } from '../shared/media-removal';
-import { mediaUpNow } from '../shared/node-media';
-import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media-removal';
-import { hashOffMain } from './library/hash-off-main';
-import { FileActions } from './library/file-actions';
-import { extOf, importableExtensions, mediaKindOf, SOUND_EXTENSIONS } from './import/scan';
-import { importPickerOptions } from './import/import-picker';
+  VIDEO_EXTENSIONS,
+} from '../shared/video-and-sound/media';
+import { NOT_USED } from '../shared/video-and-sound/media-removal';
+import { mediaUpNow } from '../shared/nodes/node-media';
+import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media/media-removal';
+import { hashOffMain } from './library/media/hash-off-main';
+import { FileActions } from './library/media/file-actions';
+import { extOf, importableExtensions, mediaKindOf, SOUND_EXTENSIONS } from './import/files/scan';
+import { importPickerOptions } from './import/files/import-picker';
 import { addToFolderParts, freeName, makeFolderPlaylist } from './playlists/folder-playlist';
 import { syncFolderAudios } from './music/folder-audios';
-import { idSchema } from '../shared/model-schema';
+import { idSchema } from '../shared/slides/model-schema';
 import { z } from 'zod';
-import type { OutputContext, ScreenRole, ScreensSaid } from '../shared/screens';
-import { missingFontsIn } from '../shared/screens';
-import { drawnGeometry } from '../shared/screen-geometry';
-import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } from '../shared/screen-switches';
-import type { MessageResult } from '../shared/messages';
-import { keptTemplateSchema, messageTemplateSchema } from '../shared/messages';
-import type { TimerResult } from '../shared/timers';
-import { timerFieldsSchema } from '../shared/timers';
-import { startCountdownFields, startTimeGone } from '../shared/audience-timer';
-import { START_COUNTDOWN_NAME, startTimeSchema } from '../shared/timer-look';
-import type { RecoveryNotice } from '../shared/recovery';
-import { audioDeviceSchema } from '../shared/audio';
-import type { SetupResult } from '../shared/setup';
-import { setupPlanSchema } from '../shared/setup';
-import type { ModeResult, OperatorMode } from '../shared/mode';
-import { isOperatorMode, simpleModeRefuses, simplePhoneRefusalText, simpleRefusalText } from '../shared/mode';
-import { ModeKeeper } from './mode-keeper';
-import { SimpleFeaturesKeeper } from './simple-features';
-import type { SimpleFeature } from '../shared/simple-features';
-import { SimplePlaylist, simplePlaylistName } from './simple-playlist';
-import type { SimplePhoneScope } from './simple-mode-phones';
-import { groupLookIn, type Movement, NO_LOOK } from '../shared/looks';
-import { hallPicture, type StageLayout } from '../shared/stage-layouts';
-import { DEFAULT_THEME } from '../shared/themes';
-import type { SlideSource } from './engine/slide-source';
-import type { Db } from './db/database';
-import { LATEST_VERSION, leaveCopyingToImports, LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from './db/database';
-import { ImportRepo } from './db/imports';
-import { carryInputName } from './db/input-renames';
+import type { OutputContext, ScreenRole, ScreensSaid } from '../shared/screens/screens';
+import { missingFontsIn } from '../shared/screens/screens';
+import { saidWith } from '../shared/screens/screens-said';
+import { drawnGeometry } from '../shared/screens/screen-geometry';
+import {
+  NO_STAGE_SCREEN,
+  type ScreenSwitch,
+  stageDevicesPaired,
+  switchFor,
+} from '../shared/screens/screen-switches';
+import type { MessageResult } from '../shared/messages-and-timers/messages';
+import { keptTemplateSchema, messageTemplateSchema } from '../shared/messages-and-timers/message-checks';
+import type { TimerResult } from '../shared/messages-and-timers/timers';
+import { keptTimerSchema, timerFieldsSchema } from '../shared/messages-and-timers/timers';
+import { startCountdownFields, startTimeGone } from '../shared/messages-and-timers/audience-timer';
+import { START_COUNTDOWN_NAME, startTimeSchema } from '../shared/messages-and-timers/timer-look';
+import type { RecoveryNotice } from '../shared/library/recovery';
+import { audioDeviceSchema } from '../shared/video-and-sound/audio';
+import type { SetupResult } from '../shared/help/setup';
+import { setupPlanSchema } from '../shared/help/setup';
+import type { ModeResult, OperatorMode } from '../shared/controls/mode';
+import {
+  isOperatorMode,
+  simpleModeRefuses,
+  simplePhoneRefusalText,
+  simpleRefusalText,
+} from '../shared/controls/mode';
+import { ModeKeeper } from './modes/mode-keeper';
+import { SimpleFeaturesKeeper } from './modes/simple-features';
+import type { SimpleFeature } from '../shared/controls/simple-features';
+import { SimplePlaylist, simplePlaylistName } from './playlists/simple-playlist';
+import type { SimplePhoneScope } from './modes/simple-mode-phones';
+import { groupLookIn, type Movement, NO_LOOK } from '../shared/controls/looks';
+import { hallPicture, type StageLayout } from '../shared/stage/stage-layouts';
+import { DEFAULT_THEME } from '../shared/slides/themes';
+import { CLOCK_LOOK_MS, CLOCK_WORD_MS, ClockSteps } from './engine/timers/clock-step';
+import type { SlideSource } from './engine/show/slide-source';
+import type { Db } from './db/base/database';
+import { LATEST_VERSION, leaveCopyingToImports, openDatabase } from './db/base/database';
+import { ImportRepo } from './db/media/imports';
+import { carryInputName } from './db/show/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
-import { MediaRepo } from './db/media';
-import { PlaylistRepo } from './db/playlists';
-import { SearchIndex } from './db/search';
-import { TimerRepo } from './db/timers';
-import { ThemeRepo } from './db/themes';
-import { ShastraRepo } from './db/shastra';
+import { MediaRepo } from './db/media/media';
+import { PlaylistRepo } from './db/playlists/playlists';
+import { indexesAnew, indexesAnewAtStart } from './db/library/background-rebuild';
+import { SearchIndex } from './db/library/search';
+import { TimerRepo } from './db/show/timers';
+import { ThemeRepo } from './db/library/themes';
+import { ShastraRepo } from './db/library/shastra';
 import { ShastraService } from './shastra/shastra-service';
-import { isPassageId, passageIdSchema, referenceInputSchema, shastraSearchSchema } from '../shared/shastra';
-import { FIT_EVERYWHERE, type FitTargets, fitTargets } from '../shared/shastra-slides';
-import { MessageRepo } from './db/messages';
-import { SettingsRepo } from './db/settings';
-import { DbSlideSource, PresentationRepo } from './db/presentations';
-import { ScreenRepo } from './db/screens';
-import { LookRepo } from './db/looks';
+import {
+  isPassageId,
+  passageIdSchema,
+  referenceInputSchema,
+  shastraSearchSchema,
+} from '../shared/library/shastra';
+import { FIT_EVERYWHERE, type FitTargets, fitTargets } from '../shared/library/shastra-slides';
+import { MessageRepo } from './db/show/messages';
+import { SettingsRepo } from './db/base/settings';
+import { DbSlideSource, PresentationRepo } from './db/library/presentations';
+import { ScreenRepo } from './db/show/screens';
+import { LookRepo } from './db/show/looks';
 import { LookService } from './looks/look-service';
-import { StageLayoutRepo } from './db/stage-layouts';
+import { StageLayoutRepo } from './db/show/stage-layouts';
 import { StageLayoutService } from './stage/stage-layout-service';
-import { givenSwitches, keyLogNote, startedWith } from './launch-policy';
-import { anyTestSwitch, packaged, sw, swMs, swOn } from './switches';
-import { readTestWav, streamTestSoundFile } from './stream-test-sound';
-import { scheduleClock } from './schedule-clock';
+import { givenSwitches, keyLogNote, startedWith } from './app/launch-policy';
+import { anyTestSwitch, packaged, sw, swMs, swOn } from './app/switches';
+import { readTestWav, streamTestSoundFile } from './sound/stream-test-sound';
+import { scheduleClock } from './engine/schedule-clock';
 import {
   CHROMIUM_FAKE_DEVICES,
   CHROMIUM_FAKE_SOUND_FILE,
   fakeMediaSelfTest,
   fakeSoundFeatures,
   fakeSoundSwitch,
-} from './fake-sound';
-import { CalendarRepo } from './db/calendar';
+} from './sound/fake-sound';
+import { CalendarRepo } from './db/show/calendar';
 import { CalendarService } from './calendar/calendar-service';
-import { QuoteRepo } from './db/quotes';
+import { QuoteRepo } from './db/library/quotes';
 import { oldIdleRotation, QuoteOfTheDay } from './idle/idle-service';
 import { registerWallpapers } from './wallpapers/wallpaper-ipc';
 import type { WallpaperService } from './wallpapers/wallpaper-service';
-import { calendarIdSchema } from '../shared/calendar';
-import { AudioPlaylistRepo } from './db/audio-playlists';
-import { LowerThirdRepo } from './db/lower-thirds';
+import { calendarIdSchema } from '../shared/calendar/calendar';
+import { AudioPlaylistRepo } from './db/media/audio-playlists';
+import { LowerThirdRepo } from './db/show/lower-thirds';
 import { handleStudio, LowerThirdsStudio, studioLetsSimpleMode } from './lower-thirds/studio-window';
 import { hallScreenOf, livePictureOf, StudioLive } from './lower-thirds/studio-live';
 import { LiveCopy, liveCopyContext, stoppedHallHere, unseenInCopy, WAITING } from './lower-thirds/live-copy';
 import { createLiveCopyWindow } from './lower-thirds/live-copy-window';
-import { handleSlideEditor, SlideEditorWindow } from './library/slide-editor-window';
+import { handleSlideEditor, SlideEditorWindow } from './library/slides/slide-editor-window';
 import { MusicService } from './music/music-service';
 import { startPerfMusic, startPerfSoundCue } from './music/perf-music';
-import { musicPlaySchema } from '../shared/music';
+import { musicPlaySchema } from '../shared/video-and-sound/music';
 import type { MediaMarkers } from '../shared/markers';
 import { mediaMarkersInputSchema, NO_MARKERS } from '../shared/markers';
-import { evenGainDb, type SoundLevelsResult } from '../shared/sound';
+import { evenGainDb, type SoundLevelsResult } from '../shared/video-and-sound/sound';
+import {
+  QUIT_DEADLINE_MS,
+  type QuitDeadline,
+  quitDeadline,
+  UPDATE_DEADLINE_MS,
+  watchQuit,
+} from './app/quit-deadline';
+import { SHOW_FAULT, UncaughtErrors } from './app/uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
-import { UPDATE_BASE } from '../shared/updates';
-import { lowerThirdInputSchema, STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../shared/lower-thirds';
+import { UPDATE_BASE } from '../shared/help/updates';
+import { lowerThirdInputSchema } from '../shared/lower-thirds/lower-thirds';
+import { STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../shared/lower-thirds/lower-third-words';
 import {
   type MidiLearnable,
   type MidiSeen,
   midiSeenSchema,
   midiSettingsNow,
   midiSettingsSchema,
-} from '../shared/midi';
-import { seedLibrary, seedOptions } from './db/seed';
+} from '../shared/controls/midi';
+import { seedLibrary, seedOptions } from './db/base/seed';
 import { removeUntouchedPlaceholders } from './library/placeholders';
-import { removeUpgradeCopies } from './library/upgrade-copies';
-import { ShowEngine } from './engine/show-engine';
+import { removeUpgradeCopies } from './library/backup/upgrade-copies';
+import { ShowEngine } from './engine/show/show-engine';
 import {
   CueAcks,
   cuePagesChanged,
@@ -196,8 +228,8 @@ import {
   nodeScreenCueWord,
   type CuePage,
   pageCueWord,
-} from './engine/cue-participants';
-import { cueReadyWord } from './engine/cue-ready-word';
+} from './engine/videos/cue-participants';
+import { cueReadyWord } from './engine/videos/cue-ready-word';
 import { runEngineCommand } from './ipc/engine-ipc';
 import {
   handle,
@@ -207,39 +239,62 @@ import {
   lockChannels,
   refusalFor,
   refusedLater,
+  sayUnsaved,
+  giveWayFor,
   setGiveWay,
   tellRequests,
 } from './ipc/handle';
 import { readOrDefault } from './ipc/read-or-default';
-import { MainWatch, PerfProfile, watchedMedia } from './perf-watch';
-import { LockWatch } from './perf-lock';
-import { isPerfScenario, scenarioFor } from './perf-scenarios';
-import { LaterWrites } from './db/later-writes';
-import { SoundRepo } from './db/sound';
+import { MainWatch, PerfProfile, watchedMedia } from './performance/perf-watch';
+import { LockWatch } from './performance/perf-lock';
+import { isPerfScenario, scenarioFor } from './performance/perf-scenarios';
+import { isBusy, LaterWrites } from './db/base/later-writes';
+import { SoundRepo } from './db/media/sound';
 import { SoundLevelsKeeper } from './sound/levels';
 import { SoundPass } from './sound/sound-pass';
-import { automaticImportNotices, loadsOperatorPageAgain } from './import/automatic-notices';
-import { ImportService } from './import/import-service';
-import { spawnImportWorker } from './import/spawn-worker';
+import { automaticImportNotices, loadsOperatorPageAgain } from './import/work/automatic-notices';
+import { ImportService } from './import/work/import-service';
+import { spawnImportWorker } from './import/work/spawn-worker';
 import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/deck/leftovers';
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
-import { libraryProblem } from './library-problem';
-import { ChangedPresentations, wroteNames } from './library-changes';
-import { parsePlain } from '../shared/plain-parse';
-import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
+import {
+  isComputersProblem,
+  folderRefusal,
+  isLibraryProblem,
+  journalsWritable,
+  libraryEmptied,
+  libraryProblem,
+  otherDrive,
+  unsavedWords,
+} from './library/library-problem';
+import { ChangedPresentations, wroteNames } from './library/library-changes';
+import { parsePlain } from '../shared/words/plain-parse';
+import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/library/links';
 import { spawnDownloadWorker } from './links/spawn-worker';
+import { AfterFirstWindow } from './app/after-first-window';
 import { AudioOutput } from './audio/audio-output';
-import { CrashJournal, childGoneWords, JOURNAL_FILE, journalNotice, watchdogJournal } from './crash-journal';
-import { GPU_STOPPED_TWICE, GpuStops } from './gpu-stops';
+import {
+  CrashJournal,
+  childGoneWords,
+  JOURNAL_FILE,
+  journalNotice,
+  watchdogJournal,
+} from './logs/crash-journal';
+import { GPU_STOPPED_TWICE, GpuStops } from './performance/gpu-stops';
 import {
   crashFiles,
   KEEP_CRASH_FILES,
   keepNewestCrashFiles,
   SAVE_DIAGNOSTICS_DETAIL,
   startCrashReporter,
-} from './crash-files';
-import { type CrashFilesChoice, type GraphicsInfo, libraryNames, writeDiagnosticsFile } from './diagnostics';
+} from './logs/crash-files';
+import {
+  type CrashFilesChoice,
+  type GraphicsInfo,
+  libraryNames,
+  writeDiagnosticsFile,
+} from './logs/diagnostics';
 import {
   flushLog,
   log,
@@ -249,14 +304,19 @@ import {
   setLogHeader,
   startLogCopy,
   startLogFile,
-} from './log';
-import { CommandLog, requestLogged } from './log-commands';
-import { logPower } from './power-log';
-import { ShowStill } from './show-still';
-import { type DiagnosticsWho, installId } from './log-who';
-import { type LogPeriod, periodDays, periodText } from '../shared/log-period';
+} from './logs/log';
+import { CommandLog, requestLogged } from './logs/log-commands';
+import { logPower } from './logs/power-log';
+import { ShowStill } from './engine/show-still';
+import { type DiagnosticsWho, installId } from './logs/log-who';
+import { type LogPeriod, periodDays, periodText } from '../shared/help/log-period';
 import { computerName } from './access/identity';
-import { cannotPlayNotice, NO_FIRST_FRAME, NO_START_IN_TIME, noPictureNotice } from '../shared/no-picture';
+import {
+  cannotPlayNotice,
+  NO_FIRST_FRAME,
+  NO_START_IN_TIME,
+  noPictureNotice,
+} from '../shared/screens/no-picture';
 import {
   CannotPlay,
   type CannotPlayWhere,
@@ -264,12 +324,12 @@ import {
   HallWords,
   NodeCannotPlay,
   whereWords,
-} from './media/cannot-play';
-import { stillUp } from '../shared/not-on-screens';
-import { LiveLinesFollow } from './media/not-on-screens-follow';
-import { phaseLine, windowStartLine } from './start-phases';
-import { parseStartMarks } from '../shared/start-marks';
-import { heapAfterCollection } from './heap-after-gc';
+} from './media/playing/cannot-play';
+import { stillUp } from '../shared/screens/not-on-screens';
+import { LiveLinesFollow } from './media/playing/not-on-screens-follow';
+import { phaseLine, windowStartLine } from './app/start-phases';
+import { parseStartMarks } from '../shared/controls/start-marks';
+import { heapAfterCollection } from './performance/heap-after-gc';
 import { LiveStateWriter, quitOnPurpose, startupRecovery, type StartupRecovery } from './recovery/live-state';
 import {
   handleMediaRequest,
@@ -282,28 +342,28 @@ import { openingMotionPlace, openingPhotoPlace, openingPhotoThere } from './open
 import { OpeningService } from './opening/opening-service';
 import { OpeningSoundSeen, type SoundAsksRead } from './opening/opening-sound-seen';
 import { OpeningKeys, openingKeysLimitMs, openingWaitsToBeSeen } from './opening/opening-start';
-import { MediaDetailsService } from './media/media-details';
-import { PlayHistory } from './media/play-history';
-import { editedPlayHistory } from './media/edit-play-history';
-import { editedSoundSettings } from './media/edit-sound-settings';
-import { takeSnapshot } from './media/snapshot';
+import { MediaDetailsService } from './media/playing/media-details';
+import { PlayHistory } from './media/playing/play-history';
+import { editedPlayHistory } from './media/playing/edit-play-history';
+import { editedSoundSettings } from './media/playing/edit-sound-settings';
+import { takeSnapshot } from './media/pictures/snapshot';
 import { playingSchema } from '../shared/engine/playing';
-import { saveStill } from './media/stills';
-import { SharpenedCopies } from './media/sharpened';
-import { DisplayCopies } from './media/display-copies';
+import { saveStill } from './media/pictures/stills';
+import { SharpenedCopies } from './media/pictures/sharpened';
+import { DisplayCopies } from './media/pictures/display-copies';
 import { DisplayBlobFiles } from './pictures/display-blob-file';
-import { handleDisplaySourceRequest } from './media/display-worker-source';
-import { DEFAULT_DISPLAY_SIZE } from '../shared/picture-display';
-import { BlurredCopies, ffmpegBlurRun } from './media/blurred';
-import { pictureCannotSeeThrough } from './media/see-through';
-import { savedName, savePicture, savesAsJpeg } from './media/save-picture';
-import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu } from './menu';
-import { helpMenu } from './help-menu';
-import { choiceGuard, REPEAT_CHOICE_MS } from './shown-keys';
-import { runPerformanceTest, seedPerfLibrary } from './perftest';
+import { handleDisplaySourceRequest } from './media/pictures/display-worker-source';
+import { DEFAULT_DISPLAY_SIZE } from '../shared/slides/picture-display';
+import { BlurredCopies, ffmpegBlurRun } from './media/pictures/blurred';
+import { pictureCannotSeeThrough } from './media/pictures/see-through';
+import { savedName, savePicture, savesAsJpeg } from './media/pictures/save-picture';
+import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu, menuFollows } from './menu/menu';
+import { helpMenu } from './menu/help-menu';
+import { choiceGuard, REPEAT_CHOICE_MS } from './menu/shown-keys';
+import { runPerformanceTest, seedPerfLibrary } from './performance/perftest';
 import { type PlaylistChanges, registerPlaylistIpc } from './playlists/playlist-ipc';
 import { ContinueKeeper } from './playlists/continue-keeper';
-import { CONTINUE_SETTING } from '../shared/today';
+import { CONTINUE_SETTING } from '../shared/calendar/today';
 import { startupReads } from './ipc/startup-reads';
 import { nodeWatch, SmartFolders } from './playlists/smart-folders';
 import { RepeatSlides } from './playlists/repeat-slides';
@@ -314,60 +374,70 @@ import {
   pictureLookSchema,
   type PixelSize,
   sharpenStep,
-} from '../shared/picture-look';
-import { lookOnSlide, onSlideSchema } from '../shared/picture-on-slide';
-import { audienceScreenSizes, type LocalOutput } from './media/copy-screen';
-import { TrimSaves } from './convert/trim-saves';
-import { rowTrimRequestSchema, saveRequestSchema, trimSavedNotice } from '../shared/trim';
-import { TrimmedVideos } from './db/trimmed';
-import { PlaylistTrims } from './convert/playlist-trims';
-import { conversionsLookAt, SaveWake } from './convert/save-wake';
-import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim-records';
-import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim-copy';
-import { exportMediaFile } from './convert/export-file';
-import { frameAtOrBefore } from './convert/frame-at';
-import { isRepeatId, repeatPresentationId } from '../shared/repeat';
+} from '../shared/slides/picture-look';
+import { lookOnSlide, onSlideSchema } from '../shared/slides/picture-on-slide';
+import { audienceScreenSizes, type LocalOutput } from './media/pictures/copy-screen';
+import { TrimSaves } from './convert/trim/trim-saves';
+import { rowTrimRequestSchema, saveRequestSchema, trimSavedNotice } from '../shared/video-and-sound/trim';
+import { TrimmedVideos } from './db/media/trimmed';
+import { PlaylistTrims } from './convert/trim/playlist-trims';
+import { conversionsLookAt, SaveWake } from './convert/edit/save-wake';
+import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim/trim-records';
+import { PIECES_FOLDER } from './convert/making/pieced-video';
+import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim/trim-copy';
+import { exportMediaFile } from './convert/edit/export-file';
+import { frameAtOrBefore } from './convert/edit/frame-at';
+import { isRepeatId, repeatPresentationId } from '../shared/playlists/repeat';
 import {
   applyPendingRestore,
   backupLibrary,
   LIBRARY_FILE,
   requestRestore,
+  type RestoreOutcome,
+  restoreNotShown,
+  restoreSettled,
   rollBackRestore,
   sameDisk,
-} from './library/backup';
-import { keepAccessAfterRestore } from './library/restore-access';
-import type { BackupUi } from './library/backup-ui';
-import { backUp, handBackupRunning, restore } from './library/backup-ui';
+  withdrawRestore,
+} from './library/backup/backup';
+import { openInOrder } from './library/backup/in-order';
+import { mendLibrary } from './library/pdf/pages';
+import { keepAccessAfterRestore } from './library/backup/restore-access';
+import type { BackupUi } from './library/backup/backup-ui';
+import { backUp, handBackupRunning, restore } from './library/backup/backup-ui';
 import { ScheduledBackups } from './backup/scheduled-backups';
-import type { ScheduledBackupsView } from '../shared/backups';
+import type { ScheduledBackupsView } from '../shared/library/backups';
+import { readInWorker } from './backup/read-in-worker';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
-import { Revisions } from './library/revisions';
-import { styleNewText, themeLook } from './library/themes';
-import { defaultTransition, registerSlidesIpc } from './library/slides-ipc';
-import { registerWordsIpc } from './library/words-ipc';
-import { READING_PAGE } from './ocr/read-words';
-import { registerReadWordsIpc } from './ocr/read-words-ipc';
-import { startReader } from './ocr/reader-process';
-import { builtOcrFiles } from './ocr/ocr-files';
-import { ocrSelfTest } from './ocr/ocr-selftest';
-import { READ_WORDS_PICTURES } from '../shared/read-words';
-import { KirtanBundleExporter } from './import/kirtan-bundle-export-service';
-import { registerKirtanBundleIpc } from './library/kirtan-bundle-ipc';
-import { registerKirtansIpc } from './library/kirtans-ipc';
+import { Revisions } from './library/slides/revisions';
+import { styleNewText, themeLook } from './library/slides/themes';
+import { defaultTransition, registerSlidesIpc } from './library/slides/slides-ipc';
+import { registerWordsIpc } from './library/words/words-ipc';
+
+import { KirtanBundleExporter } from './import/kirtans/kirtan-bundle-export-service';
+import { registerKirtanBundleIpc } from './library/kirtans/kirtan-bundle-ipc';
+import { registerKirtansIpc } from './library/kirtans/kirtans-ipc';
 import { registerArrangementIpc } from './library/arrangement-ipc';
-import { runRelaunchSelfTest } from './relaunch-selftest';
-import { createdGroupId, runWatchdogSelfTest, type SelfTestResult } from './selftest';
+import { runRelaunchSelfTest } from './app/relaunch-selftest';
+import { createdGroupId, runWatchdogSelfTest, type SelfTestResult } from './app/selftest/selftest';
 import {
+  ACCESS_LIST_EDITS,
   SIMPLE_MODE_BOUNDED,
   SIMPLE_MODE_LOCKED,
   type SimpleScope,
   aPlaylistsPresentation,
   simpleModeBounds,
   simpleModeRefusals,
-} from './simple-mode';
-import { applyPriority, describePriorities, describePriority, readPriority, writePriority } from './priority';
-import { whenFree, writeLockFree } from './db/write-lock';
-import { writeOldLibrary } from './old-library-selftest';
+} from './modes/simple-mode';
+import {
+  applyPriority,
+  describePriorities,
+  describePriority,
+  readPriority,
+  writePriority,
+} from './app/priority';
+import { LibraryTurns, writeLockFree } from './db/base/write-lock';
+import { writeOldLibrary } from './app/selftest/old-library-selftest';
 import {
   createOutputWindow,
   createStagePreviewWindow,
@@ -380,29 +450,29 @@ import {
   changeExtraDisplays,
   showDisplayNumber,
   watchDisplays,
-} from './outputs/electron-outputs';
-import { DisplayIds, standInReader, systemReader } from './outputs/display-ids';
-import { AutoScreens, NotUsedDisplays } from './outputs/auto-screens';
+} from './outputs/setup/electron-outputs';
+import { DisplayIds, readAtOnce, standInReader, systemReader } from './outputs/setup/display-ids';
+import { AutoScreens, NotUsedDisplays } from './outputs/setup/auto-screens';
 import {
   type ControlsPlace,
   controlsToPutBack,
   COULD_NOT_GO_BACK,
   coveringScreens,
   KeepScreens,
-} from './outputs/keep-screens';
-import { placeOperator } from './outputs/operator-guard';
+} from './outputs/setup/keep-screens';
+import { placeOperator } from './outputs/watch/operator-guard';
 import { DISPLAY_DROP_MS, OutputManager } from './outputs/output-manager';
-import { onQuitRefused, resumeAfterRefusal, type QuitResume } from './outputs/quit-refused';
-import { ScreensService } from './outputs/screens-service';
-import type { ScreensSetup } from './outputs/screens-setup';
-import { afterStop, WaitingFile } from './outputs/screens-setup';
-import { ScreenSwitchService, SwitchQuestion, switchOffBox } from './outputs/screen-switches';
-import { liveAnswer, revealPreview } from './outputs/stage-preview';
-import { keepStage, STAGE_SETTING, stageStartsOn } from './outputs/stage-switch-setting';
-import { coverBox } from './network/desktop-consent';
-import type { DesktopLibrary } from './network/desktop-answers';
-import { cameraNamesIn } from '../shared/network-desktop';
-import { SleepGuard } from './outputs/sleep-guard';
+import { onQuitRefused, resumeAfterRefusal, type QuitResume } from './outputs/watch/quit-refused';
+import { ScreensService } from './outputs/setup/screens-service';
+import type { ScreensSetup } from './outputs/setup/screens-setup';
+import { afterStop, WaitingFile } from './outputs/setup/screens-setup';
+import { ScreenSwitchService, SwitchQuestion, switchOffBox } from './outputs/setup/screen-switches';
+import { liveAnswer, revealPreview } from './outputs/setup/stage-preview';
+import { keepStage, STAGE_SETTING, stageStartsOn } from './outputs/setup/stage-switch-setting';
+import { coverBox } from './network/phones/desktop-consent';
+import type { DesktopLibrary } from './network/phones/desktop-answers';
+import { cameraNamesIn } from '../shared/phones/network-desktop';
+import { SleepGuard } from './outputs/watch/sleep-guard';
 import { IpcTransport } from './transport/ipc-transport';
 import { AUDIO_PARTITION, createAudioWindow } from './windows/audio-window';
 import { createPicturesWindow } from './pictures/pictures-window';
@@ -419,21 +489,20 @@ import { sourceWrite } from './documents/source-write';
 import { SourceQuitGate } from './documents/source-quit-gate';
 import { PdfPrintGeometry } from './documents/pdf-geometry-service';
 import { systemFontFamilies } from './documents/system-fonts';
-import { PdfCopySession } from './library/pdf-copy-session';
-import { capturedPixelOrder } from './library/pixel-order';
-import { PdfEditor } from './library/pdf-editor';
-import { createPdfCopyWindow } from './library/pdf-copy-window';
+import { PdfCopySession } from './library/pdf/pdf-copy-session';
+import { capturedPixelOrder } from './library/qr/pixel-order';
+import { PdfEditor } from './library/pdf/pdf-editor';
+import { createPdfCopyWindow } from './library/pdf/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
-import { createBundledAppearanceService } from './appearance/appearance-service';
-import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './appearance/bundled-catalogue-texts';
+import { createConsoleAppearanceService } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
-import { performanceMode } from './windows/web-preferences';
+import { performanceMode, profileHere } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
-import { StopList, stopAtSessionEnd, stopTimes } from './lifecycle';
+import { StopList, stopAtSessionEnd, stopTimes } from './app/lifecycle';
 import { killAllLetGo } from './system/let-go';
-import { hearRenderErrors } from './render-errors-ipc';
+import { hearRenderErrors } from './logs/render-errors-ipc';
 import {
   CHECK_EVERY_MS,
   OPEN_GRACE_MS,
@@ -441,11 +510,12 @@ import {
   REPORT_STALE_MS,
   TEST_GRACES,
   hearReport,
-} from './outputs/heartbeat';
-import { judgedOutputs } from './outputs/judged-outputs';
-import { deckClipsIn } from './outputs/deck-clip-starting';
-import { HEARTBEAT_KEEPS_A_PAGE } from '../shared/screens-summary';
-import { keepsRestartingLine, keptLine, restartsWords } from './outputs/heartbeat-words';
+  videosIn,
+} from './outputs/watch/heartbeat';
+import { judgedOutputs } from './outputs/watch/judged-outputs';
+import { deckClipsIn } from './outputs/warm-up/deck-clip-starting';
+import { HEARTBEAT_KEEPS_A_PAGE } from '../shared/screens/screens-summary';
+import { keepsRestartingLine, keptLine, restartsWords } from './outputs/watch/heartbeat-words';
 import {
   quitDetail,
   RendererWatchdog,
@@ -454,14 +524,14 @@ import {
   whyText,
   type WatchdogEvent,
   type WatchTarget,
-} from './watchdog';
-import { filesUp, KeepsFailing, keptFailingNotice, stillUpOn } from './keeps-failing';
+} from './app/selftest/watchdog';
+import { filesUp, KeepsFailing, keptFailingNotice, stillUpOn } from './app/keeps-failing';
 import { allowHangStacks, applySessionSecurity, secureWebContents } from './windows/security';
 import { installElectronHardening } from './windows/electron-hardening';
 import { openSafeExternal } from './windows/external-url';
-import { StreamProfileRepo } from './db/stream-profiles';
+import { StreamProfileRepo } from './db/show/stream-profiles';
 import { keptBy, NO_SECURE_STORAGE, StreamKeyStore } from './stream/key-store';
-import { YOUTUBE_WORDS } from '../shared/youtube';
+import { YOUTUBE_WORDS } from '../shared/stream/youtube';
 import { electronGoogleTransport } from './youtube/electron-google-transport';
 import { GOOGLE_ENDPOINTS, standInEndpoints } from './youtube/google-transport';
 import { YouTubeService } from './youtube/youtube-service';
@@ -469,20 +539,21 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 import { EventsOut, NO_SECURE_STORAGE_EVENTS } from './events/events-service';
 import { backupEvents, engineEvents, type ScreenState, screenEvents, streamEvents } from './events/sources';
 import { spawnEventsWorker } from './events/spawn-worker';
-import { DropFolder } from './import/drop-folder';
-import { DROP_SETTLE_MS } from '../shared/drop-folder';
-import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow';
-import { OPENING_SOUND_MAX_BYTES } from '../shared/opening';
-import { openingLightFor } from '../shared/opening-light';
+import { DropFolder } from './import/files/drop-folder';
+import { DROP_SETTLE_MS } from '../shared/playlists/drop-folder';
+import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow/sabha-flow';
+import { OPENING_SOUND_MAX_BYTES } from '../shared/wallpapers/opening';
+import { openingLightFor } from '../shared/wallpapers/opening-light';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
-import { createStreamSoundWindow } from './stream/stream-sound-window';
+import { createStreamSoundWindow } from './stream/sound/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
-import { OutputsWarmedHere } from './outputs/outputs-warm';
+import { OutputsWarmedHere } from './outputs/warm-up/outputs-warm';
+import { chipOf, drawingCode, WarmedBefore } from './outputs/warm-up/warmed-before';
 import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { PipLayoutsLibrary } from './pip/pip-layouts';
 import { handlePipLayouts } from './pip/pip-layouts-ipc';
-import type { PipLayoutsState } from '../shared/pip-layouts';
+import type { PipLayoutsState } from '../shared/pip/pip-layouts';
 import { randomUUID } from 'node:crypto';
 import { VideoInputsService } from './video-inputs/video-inputs-service';
 import { electronCamera } from './video-inputs/electron-camera';
@@ -491,44 +562,41 @@ import { CameraTlsStore } from './wireless-camera/tls-config';
 import { pickCameraTls } from './wireless-camera/tls-picker';
 import { CameraReceiverOwners } from './wireless-camera/receiver-owners';
 import { registerCameraIpc } from './wireless-camera/ipc';
-import { ZoomWindow } from './stream/zoom-window';
+import { ZoomWindow } from './stream/zoom/zoom-window';
 import { videoOutSender } from './video-out/sender';
 import { spawnVideoOutWorker, videoOutChannel } from './video-out/spawn';
 import { VideoOutService } from './video-out/video-out-service';
 import { startAccessList } from './access/access-list-main';
 import { StreamService } from './stream/stream-service';
 import { endStream } from './stream/end-stream';
-import { onFat } from './stream/recording-drive';
+import { onFat } from './stream/recording/recording-drive';
 import { Leftovers, leftoversFile } from './system/leftovers';
 import { runPowerShell } from './system/powershell';
 import { type ReadyDeps, readyReport } from './ready/ready-facts';
-import type { ReadyOutput } from '../shared/ready';
+import type { ReadyOutput } from '../shared/help/ready';
 import {
   QUICK_BAR_MAX,
   type QuickBarResult,
   type QuickPin,
   quickPinsSchema,
   readQuickBar,
-} from '../shared/quick-bar';
-import { QR_TEXT_MAX, qrSlideName, qrSlidePresentation, qrWords } from './library/qr-slide';
-import { pageSlidePresentation } from './library/page-slide';
-import type { MadeSlidePlace, MakeSlideResult, SlidePlace } from '../shared/page-part';
-import { QrService } from './library/qr-service';
-import { runQrJob } from './library/qr-worker-run';
-import { nfc } from '../shared/nfc';
-import { GuideFiles, guidesDir } from './guides';
-import { ManualPrinter, readManual } from './manual-service';
-import { RunningOrderPrinter, runningOrderLines } from './running-order';
-import { printWaits } from '../shared/print-waits';
-import { WordsPrinter } from './words-print';
-import { isReportId, readReportDraft } from '../shared/report';
-import { type HeldPicture, ReportService } from './report/report-service';
-import {
-  blankPrivateParts,
-  blankPrivatePartsInBlocks,
-  PRIVATE_PARTS_SCRIPT,
-  takePrivately,
-} from './report/private-parts';
+} from '../shared/controls/quick-bar';
+import { LibraryPictures } from './library/media/library-pictures';
+import { registerMadeBackgrounds } from './library/media/made-backgrounds';
+import { QR_TEXT_MAX, qrSlideName, qrSlidePresentation, qrWords } from './library/qr/qr-slide';
+import { pageSlidePresentation } from './library/pdf/page-slide';
+import type { MadeSlidePlace, MakeSlideResult, SlidePlace } from '../shared/pdf/page-part';
+import { QrService } from './library/qr/qr-service';
+import { runQrJob } from './library/qr/qr-worker-run';
+import { nfc } from '../shared/words/nfc';
+import { GuideFiles, guidesDir } from './guides/guides';
+import { ManualPrinter, readManual } from './guides/manual-service';
+import { RunningOrderPrinter, runningOrderLines } from './playlists/running-order';
+import { printWaits } from '../shared/words/print-waits';
+import { WordsPrinter } from './guides/words-print';
+import { isReportId, readReportDraft } from '../shared/help/report';
+import { ReportService } from './report/report-service';
+import { takeWindow } from './report/window-picture';
 import { ErrorReports } from './error-reports/service';
 import { ErrorReportRuntime } from './error-reports/runtime';
 import { automaticIdentity } from './error-reports/identity';
@@ -537,10 +605,10 @@ import { sendErrorReport } from './error-reports/transport';
 import { electronTransport as errorReportTransport } from './access/electron-transport';
 import { AccessStore as ErrorReportAccessStore } from './access/store';
 import { runDiagnosticsText, runReportIntake, runReportJob } from './report/report-worker-run';
-import { GUIDES, guideIdSchema, type GuideRead } from '../shared/guides';
-import { watchLoadFailures } from './outputs/load-failures';
+import { GUIDES, guideIdSchema, type GuideRead } from '../shared/help/guides';
+import { watchLoadFailures } from './outputs/watch/load-failures';
 import { screenOfPage } from './outputs/output-of-page';
-import { screenLabels } from '../shared/screen-labels';
+import { screenLabels } from '../shared/screens/screen-labels';
 import {
   followOutputs,
   WarmUpChoices,
@@ -549,108 +617,86 @@ import {
   warmUpEndOf,
   warmUpFact,
   warmsUp,
-} from './outputs/warm-up-choice';
-import { findFfmpeg } from './stream/ffmpeg-path';
-import { ffmpegSelfTest } from './stream/ffmpeg-selftest';
+} from './outputs/warm-up/warm-up-choice';
+import { findFfmpeg } from './stream/ffmpeg/ffmpeg-path';
+import { ffmpegSelfTest } from './stream/ffmpeg/ffmpeg-selftest';
 import { youtubeSelfTest } from './links/youtube-selftest';
 import { findYoutubeTools, toolFolders, youtubeLaunch } from './links/youtube-tools';
 import { spawnStreamWorker } from './stream/stream-worker';
-import { AFTER_START_MS, ConvertService, readInfo } from './convert/convert-service';
-import { HevcAnswer, hevcKindsScript, playsHevcScript } from './convert/plays-hevc';
-import { askInOwnPage, type HevcPage } from './convert/hevc-page';
+import { AFTER_START_MS, ConvertService, readInfo } from './convert/plan/convert-service';
+import { HevcAnswer, hevcKindsScript, playsHevcScript } from './convert/plan/plays-hevc';
+import { askInOwnPage, type HevcPage } from './convert/plan/hevc-page';
 import { transitionsEndAt } from '../shared/engine/transitions-running';
-import { diskFreeBytes, UPLOADS_DIR } from './import/media-store';
+import { diskFreeBytes, UPLOADS_DIR } from './import/media/media-store';
+import { removeStoppedImports } from './import/work/stopped-imports';
 import { startPerfStream } from './stream/perf-stream';
 import { type StreamQuitEnd, streamQuitHold } from './stream/quit-hold';
-import { confirmedSchema } from '../shared/stream-schema';
-import type { StreamStatus } from '../shared/stream';
-import type { FrameGrid } from '../shared/video-cue';
+import { confirmedSchema } from '../shared/stream/stream-schema';
+import type { StreamStatus } from '../shared/stream/stream';
+import { CROSSFADE_HOLD_MS, type FrameGrid } from '../shared/video-and-sound/video-cue';
 import { FanoutTransport, type EngineTransport } from '../shared/engine/transport';
 import { stateWithoutCaptions, withoutCaptions } from '../shared/engine/captions-filter';
-import { CaptionsService } from './speech/captions-service';
-import { CaptionCoordinator } from './speech/caption-coordinator';
-import { LiveTranslation, translationChoosable } from './speech/live-translation';
-import { normalizeSpokenTimes } from '../shared/spoken-times';
-import { ownModelCaptionAi } from './speech/caption-routes';
-import { registerCaptionPrototypeIpc } from './speech/caption-prototype-ipc';
-import { createWhisperEngine } from './speech/whisper-engine';
-import { sizesContext, whisperModelFor } from './speech/whisper-context';
-import { createStandInEngine } from './speech/stand-in-engine';
-import { findWhisper, whisperProblem } from './speech/engine-place';
-import { downloadModel, MODEL_SOURCES, modelFile, modelReady } from './speech/models';
-import { knownLanguageModels } from './speech/language-models';
-import { packFileFor, packLanguageModelStore } from './speech/pack-language-models';
-import { createWhisperRoute } from './speech/whisper-route';
-import { createIndicRoute } from './speech/indic-route';
-import { handleModelPacks } from './model-packs/ipc';
-import { findTranslateHelper } from './translation/helper-place';
-import { handleTranslation } from './translation/ipc';
-import { TranslationEngine } from './translation/translation-engine';
-import { StandInTranslator } from '../shared/prepared-translations';
-import { ModelPackStore } from './model-packs/store';
-import { whisperSelfTest } from './speech/whisper-selftest';
-import { findIndic, indicProblem } from './speech/indic-place';
-import { indicSelfTest } from './speech/indic-selftest';
-import windowsRuntimeLibraries from '../shared/whisper-windows-runtime.json';
-import { CaptionSettingsRepo } from './db/captions';
-import { CaptionWordsRepo } from './db/caption-words';
-import { CAPTION_HINTS_ON } from '../shared/caption-words';
-import { CaptionWordsService } from './speech/caption-words-service';
-import { CaptionCleanWordsRepo } from './db/caption-clean-words';
-import { CaptionCleanService } from './speech/caption-clean-service';
-import type { VideoCaptionTrack } from '../shared/video-captions';
-import { VideoCaptionsRepo } from './db/video-captions';
+
+import { CaptionSettingsRepo } from './db/library/captions';
+
+import { CaptionCleanWordsRepo } from './db/library/caption-clean-words';
+import { registerCaptionCleanIpc } from './video-captions/caption-clean-ipc';
+import { CaptionCleanService } from './video-captions/caption-clean-service';
+import type { VideoCaptionTrack } from '../shared/captions/video-captions';
+import { VideoCaptionsRepo } from './db/media/video-captions';
 import { CaptionFileReader } from './video-captions/reader';
 import { registerVideoCaptionIpc } from './video-captions/ipc';
+
 import {
-  isCaptionModel,
-  isLanguageModelLanguage,
-  parseCaptionSettings,
-  parseCaptionTiming,
-  type CaptionsShown,
-} from '../shared/captions';
-import { type EngineState, nothingUp, rowVideoLive, rowAudioLive } from '../shared/engine/state';
-import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/save-waits';
-import { beginMediaRepointSession, resolveMediaRepoint } from './library/media-repoints';
-import { verifiedRecoveredMedia } from './media/recovered-media';
-import { DeviceRepo } from './db/devices';
+  type EngineState,
+  nothingUp,
+  nothingUpButMusic,
+  rowVideoLive,
+  rowAudioLive,
+} from '../shared/engine/state';
+import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/library/save-waits';
+import { beginMediaRepointSession, resolveMediaRepoint } from './library/media/media-repoints';
+import { verifiedRecoveredMedia } from './media/playing/recovered-media';
+import { DeviceRepo } from './db/show/devices';
 import { NetworkService } from './network/network-service';
-import { WifiCredentialStore } from './network/wifi-credential-store';
-import { registerWifiJoinIpc } from './network/wifi-join';
+import { WifiCredentialStore } from './network/wifi/wifi-credential-store';
+import { registerWifiJoinIpc } from './network/wifi/wifi-join';
 import { OscService } from './osc/service';
-import { captureWithShowAbort } from './network/slide-picture';
-import { PhoneFiles } from './network/phone-files';
+import { captureWithShowAbort } from './network/pictures/slide-picture';
+import { PhoneFiles } from './network/phones/phone-files';
 import { ChatLogs } from './chat/chat-logs';
 import { ChatService } from './chat/chat-service';
 import { ChatStore } from './chat/chat-store';
 import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-worker';
 import { startPerfDevices } from './network/perf-devices';
-import { localName } from './network/local-name';
-import { addressesFromFile, localInterfaceAddresses } from './network/addresses';
-import { phoneNames, PhoneTlsStore } from './network/phone-tls';
-import { previewSource } from './network/preview-source';
-import { sharedSoundFile } from './network/shared-sound';
-import { devServerUrl, rendererDir } from './windows/renderer';
+import { askLocalName, localName } from './network/server/local-name';
+import { addressesFromFile, localInterfaceAddresses } from './network/server/addresses';
+import { phoneNames, PhoneTlsStore } from './network/phones/phone-tls';
+import { previewSource } from './network/pictures/preview-source';
+import { sharedSoundFile } from './network/sound/shared-sound';
+import { devServerUrl, pagesSkipWarmUp, rendererDir } from './windows/renderer';
+import { bringForward } from './windows/quit-question';
 import { pageAlive, sendToPage } from './windows/send';
 import { quietTests, startQuietTests } from './windows/quiet';
-import { readRole, startingRole, writeRole } from './role';
-import { removeOldRoles } from './old-roles';
+import { readRole, startingRole, writeRole } from './app/role';
+import { removeOldRoles } from './app/old-roles';
 import { startNode } from './node-mode/node-app';
-import { narrowPrivateFiles } from './private-files';
-import { NodeRepo } from './db/nodes';
+import { narrowPrivateFiles } from './files/private-files';
+import { NodeRepo } from './db/show/nodes';
 import { NodeService } from './nodes/node-service';
-import { PointAhead } from './point-ahead';
-import { roomToLoadAhead } from '../shared/point-ahead';
+import { PointAhead } from './playlists/point-ahead';
+import { NOTHING_POINTED, roomToLoadAhead } from '../shared/playlists/point-ahead';
 import { spawnLinkWorker } from './nodes/link-worker';
 import { type IdentityLoad, loadIdentity, makeNewIdentity } from './nodes/identity';
 import { RECENT_DAYS, WantedMedia } from './nodes/wanted-media';
 import { startPerfNodes } from './nodes/perf-nodes';
-import type { NodeOutputStatus, ScreenThumb } from '../shared/nodes';
+import type { NodeOutputStatus, ScreenThumb } from '../shared/nodes/nodes';
 import { hostname } from 'node:os';
-import { cutText } from '../shared/text';
-import { mainClockStyle } from './clock-style';
-import { STOPPED_REFUSAL } from '../shared/access';
-import { type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
+import { cutText } from '../shared/words/text';
+import { mainClockStyle } from './engine/clock-style';
+import { STOPPED_REFUSAL } from '../shared/access/access';
+import { createOpeningWindow } from './access/access-ipc';
+import { askThisComputer, type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
 import { followAccess, showCounter, streamCounter } from './access/effects';
 import { accessState, isLetIn, onAccessChange, simpleAccess } from './access/gate';
 
@@ -675,12 +721,30 @@ const userDataOverride = sw('DRASHTI_USER_DATA_DIR');
 const homeData = app.getPath('userData');
 if (userDataOverride) app.setPath('userData', userDataOverride);
 else if (perfTest) app.setPath('userData', mkdtempSync(join(tmpdir(), 'drashti-perf-')));
+/** Said before anything is written, and Drashti goes (as launch-guard: safe before ready). */
+const cannotStart = (why: string): void => {
+  dialog.showErrorBox('Drashti could not start', `${why}\n\nFolder: ${app.getPath('userData')}`);
+  app.exit(0);
+};
+// Before the log and everything else that is written there: with that drive away its folder cannot even be made, and
+// the start would end in the system's own words for a fault in the program.
+const libraryDrive = otherDrive(app.getPath('userData'));
+if (libraryDrive?.connected === false)
+  cannotStart('The drive with your library is not connected. Connect it, then open Drashti again.');
 // Tests only (never a packaged Drashti): every line into the test's own folder as well, kept when it fails (alpha.21).
 const testLogCopy = packaged() ? undefined : sw('DRASHTI_TEST_LOG_COPY');
 // The log goes to a rotating file in the data folder too (see log.ts), from the start, written in the background
 // (B016): a busy disk never holds up the main process, which carries every slide change and lower third. The
 // end-to-end tests read it as Drashti runs (each keeping a copy of it), so theirs is written at once.
-startLogFile(join(app.getPath('userData'), 'logs'), { background: testLogCopy === undefined });
+try {
+  startLogFile(join(app.getPath('userData'), 'logs'), { background: testLogCopy === undefined });
+} catch {
+  // Its folder cannot be made: nothing else can be written there either.
+  cannotStart(
+    folderRefusal(app.getPath('userData')) ??
+      'Drashti cannot write in its folder. Ask the person who looks after this computer.',
+  );
+}
 // This install's own id (alpha.21, logs for 100+ installs (b)), kept in the data folder; each new log file names it,
 // with the version, the system and this computer, at its head.
 const install = installId(app.getPath('userData'));
@@ -731,16 +795,29 @@ const crashJournal = new CrashJournal(join(app.getPath('userData'), JOURNAL_FILE
 const errorWords = (what: string, error: unknown) =>
   `${what}: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`;
 let automaticErrorRuntime: ErrorReportRuntime | null = null;
-// The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them.
+// Whoever started Drashti (a terminal, a helper) may go first, and the log's lines written there then fail: uncaught, each
+// failure would be a line of its own, without end, and Drashti would never quit.
+for (const out of [process.stdout, process.stderr]) out.on('error', () => undefined);
+/** The log and the crash journal first; an automatic report (off unless the owner turned it on) only after them. */
+const uncaught = (line: string, what: string) =>
+  new UncaughtErrors((error, more) => {
+    log.error(more > 0 ? `${line} (and ${String(more)} more times since it was last said)` : line, error);
+    crashJournal.add(errorWords(what, error));
+    automaticErrorRuntime?.crash();
+  });
+const uncaughtErrors = uncaught(
+  'Uncaught exception in the main process',
+  'an error in the main process that nothing caught',
+);
+const unhandledRejections = uncaught(
+  'Unhandled promise rejection in the main process',
+  'a promise in the main process failed and nothing caught it',
+);
 process.on('uncaughtException', (error) => {
-  log.error('Uncaught exception in the main process', error);
-  crashJournal.add(errorWords('an error in the main process that nothing caught', error));
-  automaticErrorRuntime?.crash();
+  uncaughtErrors.came(error);
 });
 process.on('unhandledRejection', (reason) => {
-  log.error('Unhandled promise rejection in the main process', reason);
-  crashJournal.add(errorWords('a promise in the main process failed and nothing caught it', reason));
-  automaticErrorRuntime?.crash();
+  unhandledRejections.came(reason);
 });
 // What stops as Drashti quits, in one ordered list (lifecycle.ts, Session 23): run at will-quit, or
 // before an exit that skips it (app.exit).
@@ -752,10 +829,17 @@ const stops = new StopList((name, error) => {
 stops.addLast('children let go', () => {
   killAllLetGo();
 });
+/** The last deadline of the quit under way (quit-deadline.ts). */
+let lastDeadline: QuitDeadline | null = null;
+/** Ends the watch over a quit's first part, while its windows close (watchQuit, quit-deadline.ts). */
+let unwatchQuit: () => void = () => undefined;
+/** A restart asked for: what it does once nothing can refuse its quit any more, or once that was refused. */
+let restarting: { sure: () => void; refused: () => void } | null = null;
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
 const exitNow = (code: number) => {
   quitting = true;
   const finish = () => {
+    lastDeadline = quitDeadline(null);
     stops.run();
     app.exit(code);
   };
@@ -808,17 +892,17 @@ app.on('child-process-gone', (_event, details) => {
 const gpuStops = new GpuStops();
 /**
  * A video whose element failed on a page that draws the show (Q60-31): taken off after a short wait, unless a GPU
- * process stopped then (its videos load again by themselves). main/media/cannot-play.ts.
+ * process stopped then (its videos load again by themselves). main/media/playing/cannot-play.ts.
  */
 /** A paired computer's screen that could not play a video (Q60-44): told once for each node and showing. */
 const nodeCannotPlay = new NodeCannotPlay();
 /**
  * What the operator was told of, and LIVE names, for each showing up that one of this computer's screens could not play
- * (alpha.23, a22-halldrop; media/cannot-play.ts): told again to the operator window as it changes.
+ * (alpha.23, a22-halldrop; media/playing/cannot-play.ts): told again to the operator window as it changes.
  */
 const hallWords = new HallWords();
 let hallWordsChanged: (() => void) | null = null;
-/** What Main does with LIVE's lines as things happen around them (media/not-on-screens-follow.ts). */
+/** What Main does with LIVE's lines as things happen around them (media/playing/not-on-screens-follow.ts). */
 const liveLines = new LiveLinesFollow(hallWords, () => {
   hallWordsChanged?.();
 });
@@ -837,8 +921,9 @@ app.on('child-process-gone', (_event, details) => {
   if (details.type !== 'GPU' || quitting) return;
   cannotPlay.gpuGone();
   liveLines.gpuStopped();
-  // What the outputs' warm-ups made went with it: an output opened from now warms up again (outputs/outputs-warm.ts).
+  // What the outputs' warm-ups made went with it: an output opened from now warms up again (outputs/warm-up/outputs-warm.ts).
   outputsWarmed.gpuGone();
+  warmedBefore.gpuGone();
   log.warn(
     `The GPU process stopped (${details.reason}); its features now: ${JSON.stringify(app.getGPUFeatureStatus())}`,
   );
@@ -850,7 +935,7 @@ app.on('child-process-gone', (_event, details) => {
 /** Tests only (never a packaged Drashti): Chromium's gpu_compositing as if it said this (warm-up.spec.ts). */
 const testCompositing = sw('DRASHTI_TEST_GPU_COMPOSITING');
 /**
- * Whether each output warms its graphics chip up (Session 57, outputs/warm-up-choice.ts): not where Chromium draws
+ * Whether each output warms its graphics chip up (Session 57, outputs/warm-up/warm-up-choice.ts): not where Chromium draws
  * without one. Its status means nothing until its GPU process has said how it draws, so it is read from then.
  */
 /** Chromium's feature status now (a test switch's in the tests): how it draws, once its GPU process has said. */
@@ -864,11 +949,49 @@ const warmUps = new WarmUpChoices({
 });
 /**
  * No warm-up of its own for an output once a hall screen here has drawn its warm-up whole since the GPU process last
- * started (bh-outputs, the lead's ruling of 16 Dec: X21 extended to the outputs, outputs/outputs-warm.ts): a projector
+ * started (bh-outputs, the lead's ruling of 16 Dec: X21 extended to the outputs, outputs/warm-up/outputs-warm.ts): a projector
  * turned on again, a screen moved, or a Stage screen given the Audience job draws the show at once, not black 3-7 s.
  */
-const outputsWarmed = new OutputsWarmedHere((line) => {
-  log.info(line);
+const outputsWarmed = new OutputsWarmedHere(
+  (line) => {
+    log.info(line);
+  },
+  undefined,
+  // Pages that draw at once, never warming up (translated, a test switch), take no turn (O47, sc-review-2).
+  () => !pagesSkipWarmUp(),
+);
+/**
+ * No warm-up at a start whose drawing an earlier one already made (alpha.31, outputs/warm-up/warmed-before.ts): the same Drashti,
+ * Chromium, system, graphics chip and driver, drawn the same way on displays of the same colours.
+ * Off for now: every start warms up, but in its own test (warmed-before.spec.ts, DRASHTI_TEST_WARMED_BEFORE=1). The
+ * system's own store of what the chip made can be emptied with Chromium's kept (Windows disk clean-up), which only
+ * timing the chip shows: measured on an M5, 810 ms to make a few kinds of drawing again, 16 ms to read them back.
+ */
+const skipsProven = !packaged() && sw('DRASHTI_TEST_WARMED_BEFORE') === '1';
+const warmedBefore = new WarmedBefore({
+  folder: app.getPath('userData'),
+  kind: async () => {
+    if (!skipsProven) return null;
+    // On a Mac the complete details name the driver, and cost no more than the basic ones (windows/rendering-gpu.ts).
+    const chip = chipOf(await app.getGPUInfo(process.platform === 'darwin' ? 'complete' : 'basic'));
+    if (chip === null || !warmsUp(gpuStatus())) return null;
+    const { electron, chrome } = process.versions;
+    return JSON.stringify([
+      [app.getVersion(), await drawingCode(rendererDir())],
+      [electron, chrome, process.platform, osRelease(), process.getSystemVersion(), process.arch],
+      chip,
+      app.getGPUFeatureStatus(),
+      [
+        ...new Set(electronScreen.getAllDisplays().map((d) => `${d.colorSpace} ${String(d.colorDepth)}`)),
+      ].sort(),
+    ]);
+  },
+  log: (line) => {
+    log.info(line);
+  },
+});
+stops.add('warm-ups kept', () => {
+  warmedBefore.quits();
 });
 /**
  * Tests only (never a packaged Drashti; warm-up.spec.ts): with DRASHTI_TEST_GPU_SAID=late, Chromium's word reaches
@@ -890,6 +1013,7 @@ app.on('gpu-info-update', () => {
     });
   if (gpuSaidLate) return;
   warmUps.gpuSaid();
+  warmedBefore.gpuSaid();
   // A live appearance's touch waits for this word (Session 60).
   appearance.chipMayHaveChanged();
 });
@@ -961,7 +1085,7 @@ if (windowedOutputs) setExtraDisplays(Number(sw('DRASHTI_EXTRA_DISPLAYS') ?? 0) 
 if (windowedOutputs && !packaged() && sw('DRASHTI_TEST_DISPLAY_CHANGES') === '1')
   (globalThis as { drashtiTestDisplays?: (n: number) => void }).drashtiTestDisplays = changeExtraDisplays;
 /**
- * Screens that set themselves (Session 55, outputs/auto-screens.ts): a display plugged in is used at once. Always in
+ * Screens that set themselves (Session 55, outputs/setup/auto-screens.ts): a display plugged in is used at once. Always in
  * a packaged Drashti but in a self-test (which sets no screen of the library's by itself); tests not about it start
  * without it (DRASHTI_TEST_AUTO_SCREENS: '0', launchApp's own), and then no display's own identity is read either
  * (no child process at every test's start).
@@ -1098,36 +1222,94 @@ const ownFieldsSchema = ownSchema.omit({ id: true }).extend({
     .regex(/^#[0-9a-f]{6}$/u)
     .optional(),
 });
-// alpha.29: each arrangement's own colours come from its bundled catalogue (all twenty, at least 100 each, checked
-// strictly before any saved choice is read; bundled-catalogues.ts). sc-pstart: the build ran that check on these very
-// texts and gave their digest; texts with any other digest are checked in full here (appearance/catalogue-texts.ts).
-const appearance = createBundledAppearanceService(
-  {
-    userData: app.getPath('userData'),
-    // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
-    chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
-    startIn: sw('DRASHTI_TEST_APPEARANCE'),
-    // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
-    layoutIn: sw('DRASHTI_E2E_LAYOUT'),
-    // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
-    // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
-    // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
-    newInstall:
-      sw('DRASHTI_SELFTEST') === undefined &&
-      !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
-      isNewInstall(app.getPath('userData')),
-    // Tests only (never a packaged Drashti): how many logical cores this computer has, for the moving looks' pause.
-    ...(!packaged() && /^[0-9]{1,3}$/u.test(sw('DRASHTI_TEST_CORES') ?? '')
-      ? { cores: Number(sw('DRASHTI_TEST_CORES')) }
-      : {}),
-    say: (line) => {
-      log.info(line);
-    },
+/** Whether Chromium draws with a graphics chip, once its GPU process has said. */
+const chipSaid = () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown');
+// alpha.31: Console with its approved colours; one saved from alpha.29's twenty arrangements opens on the nearest of
+// them (appearance/earlier-colours.ts), and their catalogues are no longer read at any start.
+const appearance = createConsoleAppearanceService({
+  userData: app.getPath('userData'),
+  // Session 60: a live look waits for it.
+  chip: chipSaid,
+  startIn: sw('DRASHTI_TEST_APPEARANCE'),
+  // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
+  // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
+  // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers/helpers.ts).
+  newInstall:
+    sw('DRASHTI_SELFTEST') === undefined &&
+    !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
+    isNewInstall(app.getPath('userData')),
+  // Tests only (never a packaged Drashti): how many logical cores this computer has, for the moving looks' pause.
+  ...(!packaged() && /^[0-9]{1,3}$/u.test(sw('DRASHTI_TEST_CORES') ?? '')
+    ? { cores: Number(sw('DRASHTI_TEST_CORES')) }
+    : {}),
+  say: (line) => {
+    log.info(line);
   },
-  BUNDLED_CATALOGUE_TEXTS,
-  BUILD_CHECKED_CATALOGUES,
-);
-handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
+});
+/** Pearl Night, on every computer: behind the access page's card it is space (renderer access/LockCard.tsx). */
+const ACCESS_PAGE_COLOUR = 's83';
+handleSync(IPC.appearance.now, (event) => {
+  const url = event.senderFrame?.url ?? '';
+  // The same page with words of what is done to the library (createOpeningWindow) is in the colour chosen, as ever.
+  const access = pageOf(url) === 'lock' && !new URL(url).searchParams.has('doing');
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!access) return appearance.nowFor(win);
+  // Told of what comes later too: Chromium can say how it draws after this, and its card moves only once that is known.
+  if (win) appearance.track(win, ACCESS_PAGE_COLOUR);
+  return appearance.nowFor(win, ACCESS_PAGE_COLOUR);
+});
+
+const health = new LiveHealth((line) => log.info(line));
+const healthPages = new Map<number, { at: number; live: boolean }>();
+const healthContents = new Set<number>();
+const watchHealthContents = (contents: IpcMainInvokeEvent['sender']): boolean => {
+  if (healthContents.has(contents.id)) return true;
+  if (healthContents.size >= 128) return false;
+  const id = contents.id;
+  healthContents.add(id);
+  contents.once('destroyed', () => {
+    healthContents.delete(id);
+    healthPages.delete(id);
+    health.forget(`renderer:${id}`);
+    health.forget(`output:${id}`);
+  });
+  return true;
+};
+handle(IPC.health.report, (event, raw) => {
+  if (
+    event.sender.isDestroyed() ||
+    event.senderFrame !== event.sender.mainFrame ||
+    !BrowserWindow.fromWebContents(event.sender)
+  )
+    return null;
+  let local: boolean;
+  try {
+    const url = new URL(event.sender.getURL());
+    const dev = process.env['ELECTRON_RENDERER_URL'];
+    local =
+      url.protocol === 'file:' || (!packaged() && dev !== undefined && url.origin === new URL(dev).origin);
+  } catch {
+    return null;
+  }
+  if (!local || pageOf(event.sender.getURL()) === null) return null;
+  const at = Date.now();
+  const before = healthPages.get(event.sender.id);
+  if ((before && at - before.at < 1000) || (!before && healthPages.size >= 128)) return null;
+  const report = parseLiveHealthReport(raw);
+  if (!report) return null;
+  if (!watchHealthContents(event.sender)) return null;
+  healthPages.set(event.sender.id, { at, live: report.live });
+  const source = `renderer:${event.sender.id}` as const;
+  health.sample(source, 'audio-stalls', report.audioStalls, 0, at);
+  health.sample(source, 'audio-wait-ms', report.audioWaitingMs, 20, at);
+  health.sample(source, 'video-stalls', report.videoStalls, 0, at);
+  health.sample(source, 'video-wait-ms', report.videoWaitingMs, 100, at);
+  health.sample(source, 'video-dropped-frames', report.videoDropped, 0, at);
+  health.sample(source, 'video-corrupt-frames', report.videoCorrupt, 0, at);
+  health.sample(source, 'long-task-ms', report.longTaskMs, 100, at);
+  return null;
+});
+
 /** File > Run Ahead of Other Programs (Windows; a choice for this computer, kept and applied at once). */
 const priorityItem = (after: (text: string) => void) =>
   process.platform === 'win32'
@@ -1153,7 +1335,7 @@ const priorityItem = (after: (text: string) => void) =>
 const fakeDevices = sw('DRASHTI_TEST_FAKE_DEVICES') === '1';
 if (fakeDevices) app.commandLine.appendSwitch(CHROMIUM_FAKE_DEVICES);
 // Tests only (alpha.23, cap-realc): the fake microphone plays a generated WAV file once instead of its beep, so caption
-// AI's real recogniser hears generated speech through the stream's own sound graph (src/main/fake-sound.ts).
+// AI's real recogniser hears generated speech through the stream's own sound graph (src/main/sound/fake-sound.ts).
 const fakeSound = fakeSoundSwitch({
   fakeDevices,
   file: sw('DRASHTI_TEST_FAKE_SOUND_FILE'),
@@ -1168,7 +1350,7 @@ const fakeSoundSandbox = fakeSoundFeatures({
 });
 if (fakeSoundSandbox) app.commandLine.appendSwitch('disable-features', fakeSoundSandbox);
 // Tests only (alpha.23, cap-realc): the stream-clock seam. The stream's page plays this generated WAV file on its own
-// audio clock in place of its sound input (src/main/stream-test-sound.ts), never through Chromium's fake microphone.
+// audio clock in place of its sound input (src/main/sound/stream-test-sound.ts), never through Chromium's fake microphone.
 const streamTestSound = streamTestSoundFile({
   fakeDevices,
   file: sw('DRASHTI_TEST_STREAM_SOUND_FILE'),
@@ -1220,6 +1402,8 @@ if (!packaged() && sw('DRASHTI_TEST_ON_AIR_HOOK') === '1')
     testOnAir = on;
     testTrimActivityChanged?.();
   };
+// Tests only: a quit's last deadline comes this soon (quit-deadline.ts), ms.
+const testQuitDeadline = packaged() ? null : Number(sw('DRASHTI_TEST_QUIT_DEADLINE_MS') ?? 0) || null;
 // Tests only: scheduled backups copy at this rate (bytes a second), so a test can watch one wait.
 const testBackupRate = packaged() ? null : Number(sw('DRASHTI_TEST_BACKUP_RATE') ?? 0) || null;
 // The performance check only: so many devices connected while it measures, and (to compare) the
@@ -1312,6 +1496,8 @@ const watchdog = new RendererWatchdog(
   },
   undefined,
   crashFilesKept,
+  undefined,
+  keyboardStays,
 );
 // Screens never sleep or dim while an output is showing, or the stream is on air or recording (Session 31).
 const sleepGuard = new SleepGuard(powerSaveBlocker, (held) => {
@@ -1319,9 +1505,17 @@ const sleepGuard = new SleepGuard(powerSaveBlocker, (held) => {
     held ? 'Display sleep is blocked while outputs show or the stream is on' : 'Display sleep allowed again',
   );
 });
-// How long the main process's event loop stalls: everything the show does passes through it.
-const loopDelay = monitorEventLoopDelay({ resolution: 10 });
-loopDelay.enable();
+// How long the main process's event loop stalls: everything the show does passes through it. Measured from the first
+// time it is asked for (the performance check, the Soak, a test): its clock ticks every 10 ms, and from the start it woke
+// an idle computer about 80 times a second for a figure nobody read (alpha.31, for the owner's older Macs).
+let loopDelayFrom: ELDHistogram | null = null;
+const loopDelay = (): ELDHistogram => {
+  if (!loopDelayFrom) {
+    loopDelayFrom = monitorEventLoopDelay({ resolution: 10 });
+    loopDelayFrom.enable();
+  }
+  return loopDelayFrom;
+};
 // The longest garbage-collection pause in the main process.
 const gc = { max: 0 };
 new PerformanceObserver((list) => {
@@ -1355,7 +1549,9 @@ app.on('child-process-gone', (_event, details) => {
 (globalThis as { drashtiDiagnostics?: unknown }).drashtiDiagnostics = {
   watchdog,
   sleepGuard,
-  loopDelay,
+  get loopDelay() {
+    return loopDelay();
+  },
   handlerTimes,
   gc,
   processesGone,
@@ -1389,12 +1585,23 @@ function appInfo(): AppInfo {
 
 const libraryFile = () => join(app.getPath('userData'), 'drashti.sqlite');
 
-/** This start's open upgraded the library: never the start that removes its copy (library/upgrade-copies.ts). */
+/** This start's open upgraded the library: never the start that removes its copy (library/backup/upgrade-copies.ts). */
 let libraryUpgraded = false;
+
+/** What the opening of the library has to tell the operator, in the start notice. */
+let libraryNote: string | null = null;
+/** A process of its own tried to put the library in order at this start and could not (library/backup/in-order.ts). */
+let mendTried = false;
+const noRoomToMend = () => {
+  libraryNote = `The library needs mending. ${driveFull('then start Drashti again')}`;
+};
 
 /** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
 function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
   try {
+    if (libraryEmptied(libraryFile()))
+      throw Object.assign(new Error('The library file is empty'), { code: 'SQLITE_NOTADB' });
+    journalsWritable(libraryFile());
     const opened = openDatabase(libraryFile(), undefined, {
       warn: (line) => {
         log.warn(line);
@@ -1405,6 +1612,16 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
       cleanRun,
     });
     try {
+      try {
+        if (!mendTried && indexesAnew(opened, mendLibrary))
+          log.info('The library’s indexes were built again, as the last backup or restore asked');
+      } catch (error) {
+        log.warn(
+          'The library’s indexes could not be built again; the next backup looks at them once more',
+          error,
+        );
+        if (isFull(error)) noRoomToMend();
+      }
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
       // each only when unchanged and in no playlist (Session 50, library/placeholders.ts), before anything is
       // seeded. Never in the way of opening the library: if the look fails, they stay, and it is tried again
@@ -1439,25 +1656,40 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
   // What it means and what to do; the error itself is in the log ("Could not open the library").
   dialog.showErrorBox(
     'Drashti cannot open its library',
-    `${before}${libraryProblem(error)}\n\nFile: ${libraryFile()}`,
+    `${before}${libraryProblem(error, libraryFile())}\n\nFile: ${libraryFile()}`,
   );
 }
 
-/** Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). */
-function pendingRestore(): ReturnType<typeof applyPendingRestore> {
+/** The small window that says what is done to the library before Drashti opens (library/backup/in-order.ts). */
+let openingWindow: BrowserWindow | null = null;
+/**
+ * Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). `beforehand`: what
+ * came of it in a process of its own (library/backup/in-order.ts); without that, it is done here.
+ */
+function pendingRestore(beforehand?: () => RestoreOutcome): RestoreOutcome {
   try {
-    const outcome = applyPendingRestore(app.getPath('userData'), {
-      schema: LATEST_VERSION,
-      app: app.getVersion(),
-      now: new Date(),
-    });
+    const outcome =
+      beforehand?.() ??
+      applyPendingRestore(app.getPath('userData'), {
+        schema: LATEST_VERSION,
+        app: app.getVersion(),
+        now: new Date(),
+      });
     if (outcome.restored) {
       log.info(`Library restored from a backup (${outcome.media ? 'with' : 'without'} media)`);
       if (outcome.originalsNotKept)
         log.warn(
           `Restore: ${String(outcome.originalsNotKept)} original document(s) of the library from before were missing or damaged, so its kept copy lacks them`,
         );
-    } else if (outcome.code) log.warn(`A restore was asked for and not done (${outcome.code})`);
+    } else if (outcome.code === 'put-back') log.warn('A way back from a restore went on at this start');
+    else if (outcome.code) log.warn(`A restore was asked for and not done (${outcome.code})`);
+    else {
+      // The start that restored never showed its window: this one is still that start (alpha.31).
+      const before = restoreNotShown(app.getPath('userData'));
+      if (before)
+        log.info('The start after the last restore never showed its window: this one goes on as that one');
+      return before ?? outcome;
+    }
     return outcome;
   } catch (error) {
     // The code only: the error's message can hold a path.
@@ -1486,13 +1718,18 @@ const copyWords = async (event: IpcMainInvokeEvent, text: unknown): Promise<bool
   );
 };
 const idListSchema = z.array(idSchema).min(1).max(10_000);
-/** A slide's row the operator's pointer is on (C3, Session 58), or null. */
+/** A slide's row the operator's pointer is on (C3, Session 58), what else it came to (PointAtRow), or null. */
 const pointAtSchema = z
-  .object({
-    presentationId: idSchema,
-    slideIndex: z.number().int().min(0).max(100_000),
-    arrangementId: idSchema.nullable(),
-  })
+  .union([
+    z.object({
+      presentationId: idSchema,
+      slideIndex: z.number().int().min(0).max(100_000),
+      arrangementId: idSchema.nullable(),
+    }),
+    z.object({ lowerThirdId: idSchema }).strict(),
+    z.object({ timerId: idSchema }).strict(),
+    z.object({ presentationId: idSchema.nullable() }).strict(),
+  ])
   .nullable();
 /** What the import's file dialog offers: everything Drashti imports (one list, the scanner's). */
 const IMPORTABLE_EXTENSIONS = importableExtensions();
@@ -1636,6 +1873,18 @@ async function runPerformanceTestWithStream(ctx: PerfRun): ReturnType<typeof run
 const startNotes: string[] = [];
 
 function boot(): void {
+  let healthDue = Date.now() + 1000;
+  const healthTimer = setInterval(() => {
+    const at = Date.now();
+    health.sample('main', 'loop-lag-ms', Math.max(0, at - healthDue), 100, at);
+    healthDue = at + 1000;
+    health.summary(
+      at,
+      [...healthPages.values()].some((page) => page.live && at - page.at < 30_000),
+    );
+  }, 1000);
+  healthTimer.unref();
+  stops.add('live health', () => clearInterval(healthTimer));
   // Menus, dialogs and title bars as the appearance's base, or the computer's own (Follow the computer).
   appearance.start(nativeTheme);
   // What went wrong while Drashti last ran, said once (Sessions 31–36, ROB-6).
@@ -1690,6 +1939,48 @@ let behind: BehindTheLock | null = null;
 /** Not let in, nor a self-test: nothing may act. */
 const accessShut = (): boolean => behind?.shut() ?? false;
 
+/** The start stopped in the middle and Drashti goes: what stops then is no quit on purpose. */
+let startStopped = false;
+/** The backup restored at this start, once its library has opened. */
+let justRestored: { from: string; rollBack: () => ReturnType<typeof rollBackRestore> } | null = null;
+
+/** The restored library opened, and stopped the start, as it would every start (alpha.31): the one from before again. */
+function putBackFromBefore({ from, rollBack }: NonNullable<typeof justRestored>, error: unknown): void {
+  // Closed first, with all that uses it: Windows moves no open file.
+  stops.run();
+  db?.close();
+  const back = rollBack();
+  if (!back.ok) {
+    cannotOpenLibrary(error, `${back.message}\n\n`);
+    return;
+  }
+  log.info('The library from before the restore is back');
+  dialog.showErrorBox(
+    'The backup could not be used',
+    `Drashti could not start with the library from “${from}”, so it put back the library from before the restore. Start Drashti again; if you have another backup, restore that one.\n\nThe backup itself is unchanged. The copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.${back.but ? `\n\n${back.but}` : ''}`,
+  );
+}
+/**
+ * The start stopped in the middle (alpha.31): a library damaged past its first page opens, and fails at a later read.
+ * Before its window is there, nobody could tell: Drashti ran on with nothing on the screen, and starting it again only
+ * found that one running. So it says why, and goes. With the window there it goes on, as with any other error.
+ */
+function startFailed(error: unknown): void {
+  log.error('The start stopped in the middle', error);
+  crashJournal.add(errorWords('the start stopped in the middle', error));
+  if (operatorWindow) return;
+  // No quit on purpose: the show from before a crash still comes back once Drashti opens again.
+  startStopped = true;
+  if (justRestored && !isComputersProblem(error, libraryFile())) putBackFromBefore(justRestored, error);
+  else if (isLibraryProblem(error)) cannotOpenLibrary(error);
+  else
+    dialog.showErrorBox(
+      'Drashti could not start',
+      'Something stopped it as it opened. Start Drashti again; if this shows again, restart the computer, then ask the admin.',
+    );
+  exitNow(1);
+}
+
 async function startMain(selfTest: boolean): Promise<void> {
   let lock: BehindTheLock;
   try {
@@ -1697,10 +1988,40 @@ async function startMain(selfTest: boolean): Promise<void> {
       version: appVersion(),
       selfTest,
       ...(testComputerName === undefined ? {} : { computerName: testComputerName }),
-      background: () => appearance.background(),
+      background: () => appearance.background(ACCESS_PAGE_COLOUR),
       fromOperator,
       operatorWindow: () => operatorWindow,
-      open: start,
+      still: () =>
+        appearance.view().motion === 'off' ||
+        systemPreferences.getAnimationSettings().prefersReducedMotion ||
+        // Its page has no light on a slow computer (access/world/world-play.ts).
+        profileHere(chipSaid()) !== 'capable',
+      open: () => {
+        openInOrder({
+          file: libraryFile(),
+          schema: LATEST_VERSION,
+          app: app.getVersion(),
+          worker: () => spawnBackupWorker(true),
+          window: (work) => (openingWindow = createOpeningWindow(appearance.background(), work)),
+          start: (restored) => {
+            start(restored);
+            return operatorWindow;
+          },
+          startFailed,
+          quit: () => {
+            app.quit();
+          },
+          quitRefused: () => {
+            quitting = false;
+          },
+          notInOrder: (error) => {
+            mendTried = true;
+            if (isFull(error)) noRoomToMend();
+          },
+          log,
+        });
+      },
+      openFailed: startFailed,
       // The performance check (Session 54, E review): only on a computer let in, by the access in its own data folder.
       ...(perfTest
         ? {
@@ -1855,7 +2176,7 @@ function startNodeMode(): void {
     });
 }
 
-function start(): void {
+function start(restoredBefore?: () => RestoreOutcome): void {
   if (ffmpegCheck) {
     const path = findFfmpeg({
       packaged: packaged(),
@@ -1876,32 +2197,6 @@ function start(): void {
     void (async () => {
       const ffmpeg = await ffmpegSelfTest(path, process.platform);
       const youtube = await youtubeSelfTest(tools, process.platform);
-      const whisper = packaged()
-        ? await whisperSelfTest(
-            findWhisper({
-              packaged: true,
-              resourcesPath: process.resourcesPath,
-              appPath: app.getAppPath(),
-              platform: process.platform,
-              arch: process.arch,
-            }),
-            process.platform,
-          )
-        : null;
-      // Route C (alpha.22): its helper starts beside its own ONNX Runtime, without any model, pack or sound.
-      const indic = packaged()
-        ? await indicSelfTest({
-            path: findIndic({
-              packaged: true,
-              resourcesPath: process.resourcesPath,
-              appPath: app.getAppPath(),
-              platform: process.platform,
-              arch: process.arch,
-            }),
-            platform: process.platform,
-            windowsRuntime: Object.keys(windowsRuntimeLibraries),
-          })
-        : null;
       // The tests' seams (alpha.23, cap-realc): a packaged Drashti turns on none of Chromium's fake media switches,
       // whatever its environment asks (scripts/check-ffmpeg.mjs --packaged starts it asking for the fake microphone).
       const fakeMedia = packaged()
@@ -1911,28 +2206,12 @@ function start(): void {
             streamTestSound !== null,
           )
         : null;
-      // Book OCR (alpha.21): its reader and model are in this copy of Drashti, and it reads with them.
-      const ocr = await ocrSelfTest({
-        files: builtOcrFiles(__dirname),
-        tempDir: () => fsPromises.mkdtemp(join(tmpdir(), 'drashti-ocr-selftest-')),
-        startReader: (pages, said) =>
-          startReader(join(__dirname, 'ocr-worker.js'), builtOcrFiles(__dirname), pages, said),
-      });
       const result = {
         ...ffmpeg,
         ffmpegPassed: ffmpeg.passed,
         youtube,
-        whisper,
-        indic,
         fakeMedia,
-        ocr,
-        passed:
-          ffmpeg.passed &&
-          youtube.passed &&
-          (whisper?.passed ?? true) &&
-          (indic?.passed ?? true) &&
-          (fakeMedia?.passed ?? true) &&
-          ocr.passed,
+        passed: ffmpeg.passed && youtube.passed && (fakeMedia?.passed ?? true),
       };
       process.stdout.write(`DRASHTI_SELFTEST_RESULT ${JSON.stringify(result)}\n`);
       exitNow(result.passed ? 0 : 1);
@@ -1953,13 +2232,13 @@ function start(): void {
     // A camera for a video input (Session 50), video alone: the operator window's page (its LIVE picture, Media's
     // small live pictures) and every output of this computer (audience, stage, key and fill), each known by its
     // window and its address (windows/security.ts cameraAllowed). Nothing else in this session ever gets one (the
-    // Stage preview neither: alpha.23, outputs/stage-preview.ts); the stream's page has its own session, which
+    // Stage preview neither: alpha.23, outputs/setup/stage-preview.ts); the stream's page has its own session, which
     // already may.
     cameraPage: (contents) => {
       if (contents === null) return null;
       if (contents.id === operatorWindow?.webContents.id) return 'operator';
       if (manager.screenIdFor(contents.id) !== undefined) return 'output';
-      // The Stage preview: none (alpha.23, QA23-STAGE8-1's C; outputs/stage-preview.ts liveAnswer).
+      // The Stage preview: none (alpha.23, QA23-STAGE8-1's C; outputs/setup/stage-preview.ts liveAnswer).
       return liveAnswer('camera', { preview: isStagePreview(contents.id), screen: false }) === 'yes'
         ? 'output'
         : null;
@@ -2004,8 +2283,13 @@ function start(): void {
     }
     return;
   }
+  // What the operator window does not need waits until it has drawn (alpha.31), 10 s at most.
+  const afterFirstWindow = new AfterFirstWindow(10_000);
+  stops.add('work after the first window', () => {
+    afterFirstWindow.drop();
+  });
   // A restore asked for before a restart is done first, before the library opens.
-  const restored = pendingRestore();
+  const restored = pendingRestore(restoredBefore);
   /** The operator window has read the start notice: later news goes as an ordinary notice. */
   let startNoticeTaken = false;
   /**
@@ -2014,7 +2298,11 @@ function start(): void {
    */
   let operatorAsked = false;
   let startNotice = restored.restored
-    ? `Library restored from “${restored.from}”. The library from before is kept in Drashti’s data folder, in Backups/${restored.keptIn}.`
+    ? `Library restored from “${restored.from}”. The library from before is kept in Drashti’s data folder, in Backups/${restored.keptIn}.${
+        restored.damaged
+          ? '\n\nPart of it is damaged: some things may be missing, and Drashti makes no new backup of it until it is repaired. Ask the admin.'
+          : ''
+      }`
     : restored.message;
   for (const note of startNotes) startNotice = startNotice ? `${startNotice}\n\n${note}` : note;
   // The run before this one, if it quit on purpose: read before the library opens and before this run saves
@@ -2022,9 +2310,18 @@ function start(): void {
   // library's clean quit, even when this start stops before the copies' rule below (review3 S1r).
   const recoveryFiles = {
     state: join(app.getPath('userData'), 'live-state.json'),
+    kept: join(app.getPath('userData'), 'live-state.kept.json'),
     cleanMark: join(app.getPath('userData'), 'live-state.clean'),
   };
   const lastRun = quitOnPurpose(recoveryFiles);
+  // Warmed up again after a crash or a power cut: what the graphics chip's pipelines were kept in may be damaged.
+  if (lastRun === null) warmedBefore.forget();
+  if (warmedBefore.mayHave('hall')) {
+    outputsWarmed.asks();
+    void warmedBefore.answer('hall').then((counts) => {
+      outputsWarmed.before(counts);
+    });
+  }
   let opened = openLibrary(lastRun);
   // The library from before a restore, kept aside: who may connect is taken from it (once the restored
   // library has opened as it should).
@@ -2033,12 +2330,14 @@ function start(): void {
     : null;
   // The library restored at this start is the one in use (not put back for the one before it, below).
   let restoredInUse = restored.restored;
-  if ('error' in opened && restored.restored) {
+  const rollBack = (keptIn: string) => rollBackRestore(app.getPath('userData'), keptIn, { now: new Date() });
+  // What is the computer's doing (no room, another program) is only said: the restored library stays (alpha.31).
+  if ('error' in opened && restored.restored && !isComputersProblem(opened.error, libraryFile())) {
     keptAccess = null;
     restoredInUse = false;
     // The restored library will not open: put back the one from before the restore, and say so.
     log.error('The restored library cannot be opened; putting back the library from before the restore');
-    const back = rollBackRestore(app.getPath('userData'), restored.keptIn, { now: new Date() });
+    const back = rollBack(restored.keptIn);
     if (!back.ok) {
       cannotOpenLibrary(opened.error, `${back.message}\n\n`);
       app.quit();
@@ -2046,13 +2345,17 @@ function start(): void {
     }
     log.info('The library from before the restore is back');
     opened = openLibrary(lastRun);
-    startNotice = `The backup “${restored.from}” could not be opened after the restore, so Drashti put back the library from before it. The backup itself is unchanged; the copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.`;
+    startNotice = `The backup “${restored.from}” could not be opened after the restore, so Drashti put back the library from before it. The backup itself is unchanged; the copy that failed is in Drashti’s data folder, in Backups/${back.failedIn}.${back.but ? ` ${back.but}` : ''}`;
   }
   if ('error' in opened) {
-    cannotOpenLibrary(opened.error);
+    cannotOpenLibrary(opened.error, !restored.restored && restored.message ? `${restored.message}\n\n` : '');
     app.quit();
     return;
   }
+  db = opened.db;
+  if (libraryNote) startNotice = startNotice ? `${startNotice}\n\n${libraryNote}` : libraryNote;
+  if (restoredInUse && restored.restored)
+    justRestored = { from: restored.from, rollBack: () => rollBack(restored.keptIn) };
   if (keptAccess) {
     // Today's phones and node tokens, not the backup's (Sessions 31–36, SEC-6).
     const access = keepAccessAfterRestore(opened.db, keptAccess);
@@ -2067,7 +2370,6 @@ function start(): void {
       startNotice = `${startNotice ?? ''}\n\nWho was paired before the restore could not be read, so every phone and the node must be paired again (Phones in the header; Screens, then Pair a node).`;
     }
   }
-  db = opened.db;
   const libraryDb: Db = db;
   // Session Undo aliases never survive a restart or precede their owners/cleanup sweeps.
   beginMediaRepointSession(libraryDb);
@@ -2097,6 +2399,7 @@ function start(): void {
   const shastraRepo = new ShastraRepo(db);
   /** Where passages must fit: the live Look, the screen groups and the stream (set once they are made). */
   let passageTargets: () => FitTargets = () => FIT_EVERYWHERE;
+  let streamLowerThird: () => Parameters<typeof fitTargets>[2] = () => null;
   let mediaInfo: (id: string) => { name: string; missing: boolean; unplayable: string | null } | null = () =>
     null;
   const shastra = new ShastraService({
@@ -2176,10 +2479,19 @@ function start(): void {
   // Bookkeeping the show writes by itself (a file's length, the music played last, a playlist opened,
   // devices and nodes last seen, the mode) never waits for an import's write lock (Session 15).
   const later = new LaterWrites(db, {
-    busyTimeoutMs: LIBRARY_BUSY_TIMEOUT_MS,
     warn: (message) => {
       log.warn(message);
     },
+  });
+  // One line for both: a backup read meanwhile never takes away that a change waits to be saved.
+  const tasks: Record<'saving' | 'backup', TaskProgress | null> = { saving: null, backup: null };
+  const sayTask = (task: keyof typeof tasks, progress: TaskProgress | null) => {
+    tasks[task] = progress;
+    sendToOperator(IPC.app.progress, { progress: tasks.saving ?? tasks.backup });
+  };
+  const libraryTurns = new LibraryTurns(db, (on) => {
+    const why = importer?.activeRunId ? '' : ' (another program is using the library file)';
+    sayTask('saving', on ? { label: `Saving…${why}` } : null);
   });
   // Last as Drashti quits, in this order (lifecycle.ts): every service has stopped using the library.
   stops.addLast('later writes', () => {
@@ -2194,6 +2506,14 @@ function start(): void {
       settings.set(key, value);
     });
   };
+  // Once for each place: on Windows a second drive inside the computer is ordinary. Never of a self-test's throwaway
+  // folder, nor of a window test's (never packaged; CI's Windows keeps those on D:) unless it asks.
+  const driveSaid = selfTestRun || (!packaged() && sw('DRASHTI_TEST_LIBRARY_DRIVE') === 'said');
+  if (libraryDrive && !driveSaid && settings.get('libraryDriveSaid') !== app.getPath('userData')) {
+    const text = `Drashti’s library is on another drive (“${libraryDrive.name}”). Keep that drive connected: without it Drashti closes, and the screens with it.`;
+    startNotice = startNotice ? `${startNotice}\n\n${text}` : text;
+    laterSetting('libraryDriveSaid', app.getPath('userData'));
+  }
   // The local network gets every engine message too (once it is on); it is made further down.
   let network: NetworkService | null = null;
   /** The cameras the operator window last saw, by name (Session 54: a phone naming a video input); null until said. */
@@ -2283,7 +2603,7 @@ function start(): void {
   // Words left out of captions (alpha.24, the owner: "Yes, clean them too"): a video's caption track as the screens
   // show it, by the words-left-out service made further down; no video captions show before it is there.
   let cleanVideoCaptions: (track: VideoCaptionTrack | null) => VideoCaptionTrack | null = () => null;
-  let videoCaptionBand = new CaptionSettingsRepo(db).get();
+  const videoCaptionBand = new CaptionSettingsRepo(db).get();
   // Sound and picture… (alpha.20): each file's own playback settings, read once from the library and kept until changed.
   let proxySourceOf: (id: string) => string = (id) => id;
   let proxyReadyFor: (id: string) => { mediaId: string | null; message: string | null } = (id) => ({
@@ -2318,9 +2638,11 @@ function start(): void {
   const nodeCopies = new NodeCopies();
   /** The cue now, as the engine has it (set once it is made): a paired screen's copying is said for one cue. */
   let cueNowId: () => string | undefined = () => undefined;
-  /** A page as a cue's list sees it (engine/cue-participants.ts): none once its window is destroyed. */
+  /** A page as a cue's list sees it (engine/videos/cue-participants.ts): none once its window is destroyed. */
   const cuePage = (contents: Electron.WebContents | null | undefined): CuePage | null =>
     contents && !contents.isDestroyed() ? { contentsId: contents.id, crashed: contents.isCrashed() } : null;
+  // The computer's clock set to another time while the show runs (alpha.31, engine/timers/clock-step.ts).
+  const clockSteps = new ClockSteps();
   const engine = new ShowEngine(
     playable,
     new FanoutTransport([transport, networkTransport, nodesTransport]),
@@ -2331,6 +2653,10 @@ function start(): void {
       crossfadeMs: (id) => playlists.playOptions(id).crossfadeMs ?? 0,
     },
     {
+      clockStep: () => clockSteps.take(),
+      onFault: (step, error) => {
+        uncaught(`${SHOW_FAULT} (${step})`, `the show went on past a fault (${step})`).came(error);
+      },
       defaultTransition: () => defaultTransition(settings),
       looks: { start: () => lookService?.start() ?? NO_LOOK },
       // Simple Mode refuses Pro Mode's commands, from the window, a phone or the API alike.
@@ -2340,7 +2666,7 @@ function start(): void {
           : simpleNow() && simpleModeRefuses(command, state, simpleChosen())
             ? simpleRefusalText(simpleAccess())
             : null,
-      // The pages a cue waits for (engine/cue-participants.ts): a page that can say nothing is not waited for, its
+      // The pages a cue waits for (engine/videos/cue-participants.ts): a page that can say nothing is not waited for, its
       // renderer gone, a hall screen Stopped, the sound player given up on (bh-cuemain F1, alpha.29).
       videoCueParticipants: () => {
         const groups = screenRepo.groups();
@@ -2369,7 +2695,10 @@ function start(): void {
           sound: sound && { ...sound, givenUp: audioOutput.status.playerStopped === true },
           outputs: manager
             .windows()
-            .filter((entry) => !entry.window.isDestroyed())
+            // A page waiting for another's warm-up (O47) has no context and says no cue: not waited for.
+            .filter(
+              (entry) => !entry.window.isDestroyed() && !outputsWarmed.waits(entry.window.webContentsId),
+            )
             .map((entry) => ({
               screenId: entry.screenId,
               contentsId: entry.window.webContentsId,
@@ -2400,6 +2729,18 @@ function start(): void {
         if (!streamFrames || !program || program.isDestroyed() || Date.now() - streamFrames.told > 3000)
           return null;
         return { at: streamFrames.at, periodMs: streamFrames.periodMs };
+      },
+      // A Go held for the stream re-priming its cue that went late, or was refused when it went (alpha.30).
+      tellOperator: (text) => {
+        tellOperator(text);
+      },
+      // A playlist's next row cut in, its crossfade's cue not ready 2 s after the end (K24c, alpha.30): told on LIVE,
+      // and the pages it still waited for logged.
+      crossfadeCut: ({ text, waiting, error }) => {
+        log.warn(
+          `K24c: the automatic crossfade cue was not ready ${String(CROSSFADE_HOLD_MS)} ms after the video ended, so the next row cut in; still waiting for ${waiting.join(', ') || 'none'}${error ? `; a page said: ${error}` : ''}`,
+        );
+        tellOperator(text);
       },
 
       sourceMediaId: (id) => editedPlaying.sourceId(id),
@@ -2469,6 +2810,16 @@ function start(): void {
       videoShape: (mediaId) => shapeOverride(playbackOfFile(mediaId).shape),
     },
   );
+  const clockLook = setInterval(() => engine.lookAtClock(), CLOCK_LOOK_MS);
+  clockLook.unref();
+  const clockWord = setInterval(() => {
+    if (process.platform === 'win32' || nodeService?.linked) engine.sayClock();
+  }, CLOCK_WORD_MS);
+  clockWord.unref();
+  stops.add('clock steps', () => {
+    clearInterval(clockLook);
+    clearInterval(clockWord);
+  });
   cueNowId = () => engine.current.videoCue?.id;
   // Quitting: a slide moving on by itself, or an audio playlist's next track, never fires once the library
   // has closed (seen on CI Windows: "The database connection is not open" from an auto-advance at quit).
@@ -2594,6 +2945,7 @@ function start(): void {
         },
         allowed,
       ),
+    log: (line) => log.warn(line),
   });
   wirelessCameras = cameras;
   let revokeCameraSetup = (): void => undefined;
@@ -2659,6 +3011,9 @@ function start(): void {
   const userDataDir = app.getPath('userData');
   const mediaDir = join(userDataDir, 'Media');
   mkdirSync(mediaDir, { recursive: true });
+  removeStoppedImports(mediaDir, (line) => {
+    log.info(line);
+  });
   const media = new MediaRepo(db);
   registerEditVideoIpc({
     appendScenes: (id, times, save) => withSceneMarkers(libraryDb, media, id, times, save),
@@ -2766,12 +3121,14 @@ function start(): void {
   const displayCopies = new DisplayCopies({
     mediaDir,
     targets: displayTargets,
-    canStart: () => !sharpened.working && noTransitionRunning(),
+    // Never as Drashti quits: a worker window opened then (its first sweep, or the next picture once the quit had closed
+    // it) stops the quit, and Drashti ran on (alpha.31).
+    canStart: () => !quitStarted && !sharpened.working && noTransitionRunning(),
     // Held while a transition runs: a new picture's import says it waits for the screens' transitions (QA22-L8-1).
     held: (waiting) => {
       importDisplayHeld?.(waiting && transitionsEndAt(engine.current, Date.now()) !== null);
     },
-    canWork: () => nothingUp(engine.current.layers) && !displayOnAir(),
+    canWork: () => !quitStarted && nothingUp(engine.current.layers) && !displayOnAir(),
     open: (gone) => {
       const win = createSharpenWindow(gone, true, displaySession);
       const id = win.webContents.id;
@@ -2804,8 +3161,15 @@ function start(): void {
       fetchFile: (url, init) => displaySession.fetch(url, init),
     }),
   );
-  const refreshDisplayCopies = () =>
+  const sweepDisplayCopies = () =>
     db === null ? Promise.resolve() : displayCopies.refresh(media.displayCandidates());
+  // The start asks several times over: one sweep for them all, once the operator window has drawn (alpha.31): it loads
+  // the worker's hidden window and reads every display copy through. A new picture's import opens the worker by itself.
+  let firstDisplaySweep: Promise<void> | null = afterFirstWindow.wait().then(() => {
+    firstDisplaySweep = null;
+    return sweepDisplayCopies();
+  });
+  const refreshDisplayCopies = () => firstDisplaySweep ?? sweepDisplayCopies();
   displayWorkerBusy = () => displayCopies.working;
   stops.add('display copies', () => displayCopies.close());
   handle(IPC.displayCopies.next, (e) => displayCopies.next(e.sender.id));
@@ -2897,7 +3261,7 @@ function start(): void {
     );
   };
   pictureLook = (mediaId) => screenLook(mediaId);
-  // Which pictures can draw no see-through pixel (X11, media/see-through.ts), only where Chromium draws without a
+  // Which pictures can draw no see-through pixel (X11, media/pictures/see-through.ts), only where Chromium draws without a
   // graphics chip (only there do the screens back a moving slide; with one the state stays as it was): each file's first
   // bytes read once, by its contents, off the main thread's way; the screens hear of one as soon as it is read.
   const seeThrough = new Map<string, boolean | 'reading'>();
@@ -2991,8 +3355,9 @@ function start(): void {
   // ---- A picture's look (Session 26e): kept with the picture, the same wherever it shows ----
   const looksChanged = () => {
     engine.refreshPictures();
-    sendToOperator(IPC.media.looksChanged, shownLooks());
-    slideEditor?.send(IPC.media.looksChanged, shownLooks());
+    const looks = shownLooks();
+    sendToOperator(IPC.media.looksChanged, looks);
+    slideEditor?.send(IPC.media.looksChanged, looks);
   };
   handle(IPC.media.look, (_e, mediaId) =>
     typeof mediaId === 'string' && MEDIA_ID_PATTERN.test(mediaId) ? media.look(mediaId) : null,
@@ -3067,7 +3432,7 @@ function start(): void {
       ffmpegBlurRun(pictureFfmpeg),
     );
     if (!saved.ok) return saved;
-    settings.set('pictures.saveFolder', dirname(target));
+    laterSetting('pictures.saveFolder', dirname(target));
     log.info('Pictures: a picture was saved where the operator chose');
     return { ok: true as const, path: target };
   });
@@ -3156,7 +3521,7 @@ function start(): void {
    * (S1-1). Its window is found by its page (screenOfPage), never by this name.
    */
   const outputNames = new Map<string, string>();
-  // ---- each display's own identity (Session 55, outputs/display-ids.ts) --------------------------------------
+  // ---- each display's own identity (Session 55, outputs/setup/display-ids.ts) --------------------------------------
   // Read off the main thread (system_profiler on a Mac, PowerShell on Windows), at the start and after every change
   // of the displays, never waited for by the start: until it is read, displays are found as before.
   const noReading = () => Promise.resolve({ ids: new Map<number, string>(), mirroredOnto: [] });
@@ -3195,15 +3560,33 @@ function start(): void {
   let adjustingScreen: (screenId: string) => boolean = () => false;
   /**
    * An output's warm-up facts: no warm-up where Chromium draws without a graphics chip (Session 57); else none of its
-   * own once a hall screen here has drawn its warm-up whole since the GPU process last started (outputs/outputs-warm.ts),
+   * own once a hall screen here has drawn its warm-up whole since the GPU process last started (outputs/warm-up/outputs-warm.ts),
    * decided once a page.
    */
-  const outputWarmUpFact = (screenId: string, role: ScreenRole): { noGpu?: true; warmedHere?: true } => {
+  const outputWarmUpFact = (
+    screenId: string,
+    role: ScreenRole,
+  ): { noGpu?: true; warmedHere?: true } | 'waits' => {
     const win = outputWindows.get(screenId);
     const name = outputNames.get(screenId) ?? 'an output';
     const fact = warmUpFact(warmUps, win, name, role);
     if (fact.noGpu === true || !win || win.isDestroyed() || win.webContents.isDestroyed()) return fact;
-    return outputsWarmed.skips(win.webContents.id, name, role) ? { warmedHere: true } : fact;
+    // One warm-up at a time across this app's pages (O47): one decided while another warms waits, with no context,
+    // and leaves a waiting cue's pages (as a Stopped one does, cuePagesChanged) on Main's next turn.
+    const waitedBefore = outputsWarmed.waits(win.webContents.id);
+    // Its group: a key and fill group's pages share one turn (F3).
+    const decision = outputsWarmed.decide(
+      win.webContents.id,
+      name,
+      role,
+      screenRepo.screen(screenId)?.groupId,
+    );
+    if (decision === 'waits' && !waitedBefore)
+      setImmediate(() => {
+        cuePagesChanged(engine, cueAcks);
+      });
+    if (decision === 'warms' && role !== 'stage') warmedBefore.begins('hall');
+    return decision === 'waits' ? 'waits' : decision === 'skips' ? { warmedHere: true } : fact;
   };
   const contextFor = (screenId: string): OutputContext | null => {
     const s = screenRepo.screen(screenId);
@@ -3211,6 +3594,9 @@ function start(): void {
     const displayId = manager.status().find((st) => st.screenId === screenId)?.displayId;
     const d = listDisplays().find((x) => x.id === displayId);
     const role = screenRepo.groupRole(s.groupId) ?? 'audience';
+    // Waiting for another page's warm-up to end (O47): no context, so it cannot begin its own; sent as it is let go.
+    const warmUp = outputWarmUpFact(screenId, role);
+    if (warmUp === 'waits') return null;
     return {
       screenId: s.id,
       screenName: s.name,
@@ -3234,8 +3620,8 @@ function start(): void {
       // Audience off (Session 51; the switch's reconcile sends every output its context again).
       hall: hallHere(),
       // No warm-up where Chromium draws without a graphics chip (Session 57); none of its own once a hall screen here
-      // has drawn its warm-up whole at this start (outputs/outputs-warm.ts).
-      ...outputWarmUpFact(screenId, role),
+      // has drawn its warm-up whole at this start (outputs/warm-up/outputs-warm.ts).
+      ...warmUp,
       // Its picture's geometry (x27): a key and fill pair's key draws its fill's. The grid while it is adjusted.
       geometry: drawnGeometry(
         s,
@@ -3346,12 +3732,25 @@ function start(): void {
     if (liveCopyWindow && !liveCopyWindow.isDestroyed())
       sendToPage(liveCopyWindow, IPC.output.context, liveCopyContextNow());
   };
+  // Pages let go as the warm-up they waited for ended (O47): each still open is sent its context, so it is decided.
+  outputsWarmed.onRelease((pageIds) => {
+    for (const [screenId, win] of outputWindows) {
+      if (win.isDestroyed() || win.webContents.isDestroyed() || !pageIds.includes(win.webContents.id))
+        continue;
+      const context = contextFor(screenId);
+      if (context) sendToPage(win, IPC.output.context, context);
+    }
+    // Back among a waiting cue's pages, on Main's next turn (cuePagesChanged).
+    setImmediate(() => {
+      cuePagesChanged(engine, cueAcks);
+    });
+  });
   // An output open before Chromium said how it draws is sent its context again once it skips its warm-up (Session 57).
   followOutputs(warmUps, outputWindows, outputNames, (screenId, win) => {
     const context = contextFor(screenId);
     if (context) sendToPage(win, IPC.output.context, context);
   });
-  // ---- hung, stale and given-up outputs (Session 23; outputs/heartbeat.ts, watchdog.ts) ----------
+  // ---- hung, stale and given-up outputs (Session 23; outputs/watch/heartbeat.ts, watchdog.ts) ----------
   // Each output's 2-second report is its heartbeat: one that stops, or stops painting the show, is
   // crashed into the watchdog's reload. One the watchdog gave up on is shown as Stopped.
   /** The outputs the log said keep restarting (a23-heartbeat): said once each time it starts. */
@@ -3373,7 +3772,7 @@ function start(): void {
     // An output warms its GPU up as it opens with a graphics chip (sc-warm): judged as warming until it first reports.
     warmsUp: () => !warmUps.drawsWithoutChip(),
     // Showing, or stopped and tried again since (a retry that hangs is noticed too); never a page
-    // that has crashed and waits for the watchdog (outputs/judged-outputs.ts, a node's too).
+    // that has crashed and waits for the watchdog (outputs/watch/judged-outputs.ts, a node's too).
     judged: () => judgedOutputs(manager.status(), (id) => outputWindows.get(id)),
     ...(heartbeatFast ? { graces: TEST_GRACES } : {}),
     stuck: (screenId, reason, inARow) => {
@@ -3444,6 +3843,7 @@ function start(): void {
   gpuStoppedTwice = (text) => {
     sendToOperator(IPC.app.notice, { text });
   };
+  const ownWindowWords = new OwnWindowWords();
   outputWatchdogEvent = (e, page) => {
     // A window that went down, on Main's next turn once the watchdog has done its part: the video it keeps going down
     // on comes off, and it loads again at once without it (x53, below).
@@ -3464,7 +3864,11 @@ function start(): void {
       });
     // That window's own screen (S1-1): a window replaced or closed meanwhile is no screen's.
     const screenId = screenOfOutput(page);
-    if (screenId === undefined) return;
+    if (screenId === undefined) {
+      const text = ownWindowWords.of(e, page);
+      if (text) sendToOperator(IPC.app.notice, { text });
+      return;
+    }
     // A page loaded again gets its grace before it is judged; tried again (Try again, or by itself after giving up), its
     // heartbeat restarts are forgotten too (a23-heartbeat).
     if (e.kind === 'reloaded' || e.kind === 'retried') heartbeat.opened(screenId);
@@ -3482,7 +3886,7 @@ function start(): void {
    * operator window) going down each time it loads it, the sound player going down each time it loads its sound. Failing
    * again within a minute with a video up that was up the time before, the newest such comes off as a video that fails
    * does (x46's take-off: its sound with it, on the slide paused, the box off), said by its name and where, and the page
-   * loads again at once without it (main/keeps-failing.ts). With nothing to blame, the watchdog gives up on it as before.
+   * loads again at once without it (main/app/keeps-failing.ts). With nothing to blame, the watchdog gives up on it as before.
    */
   const keepsFailing = new KeepsFailing();
   /** The engine's revision when each screen's picture last failed as it drew (x53): drawn past it, it draws again. */
@@ -3564,12 +3968,13 @@ function start(): void {
       });
     };
   let eventsScreensWas: ScreenState[] | null = [];
-  const manager = new OutputManager({
+  const manager: OutputManager = new OutputManager({
     listDisplays,
     screens: () => screenRepo.screens(),
     saveDisplayKey: (id, key) => {
       screenRepo.setDisplayKey(id, key);
     },
+    others: (key) => screens.others(key),
     openWindow: (config, display) => {
       log.info(
         `Opening output "${config.name}" on ${display.label || display.id} (${display.pixelWidth}x${display.pixelHeight} @ ${display.refreshHz} Hz)`,
@@ -3587,6 +3992,10 @@ function start(): void {
         log: (message) => {
           log.warn(message);
         },
+        // Loaded afresh, it warms up as a new page: never let go as one loaded again (O47 F1).
+        afresh: () => {
+          outputsWarmed.afresh(h.webContentsId);
+        },
       });
       // A new window (made again on another display, say: its old one's 'closed' comes after this one is in
       // outputWindows) starts afresh: nothing of the old one carries over (a23-heartbeat, review S2).
@@ -3594,10 +4003,16 @@ function start(): void {
       heartbeat.opened(config.id);
       // However it loads again (the watchdog, the dashboard's Reload, a test), it gets its grace.
       window.webContents.on('did-start-loading', () => {
+        // Its page loaded again draws no warm-up and says no end: one warming lets the others go (O47).
+        outputsWarmed.loading(h.webContentsId);
         heartbeat.opened(config.id);
         loadedSinceStopped.add(config.id);
         // A screen whose page loads again draws its videos afresh: LIVE no longer names it (a22-halldrop).
         liveLines.pageLoading(config.id);
+      });
+      // Its renderer gone: one warming says no end, so the others are let go (O47).
+      window.webContents.on('render-process-gone', () => {
+        outputsWarmed.crashed(h.webContentsId);
       });
       window.on('closed', () => {
         liveLines.windowClosed(config.id);
@@ -3773,7 +4188,7 @@ function start(): void {
     notUsed,
   );
   adjustingScreen = (screenId) => screens.adjusting(screenId);
-  // ---- Audience and Stage (Session 50; outputs/screen-switches.ts): this computer's screens off and on --------
+  // ---- Audience and Stage (Session 50; outputs/setup/screen-switches.ts): this computer's screens off and on --------
   // Audience is on at every start; Stage (alpha.22) as it was left, kept in the library's settings as it changes.
   // The devices paired as Stage, read from the library as Stage goes on (alpha.23).
   const stageTablets = new DeviceRepo(libraryDb);
@@ -3912,17 +4327,20 @@ function start(): void {
   });
   if (afterStopSaid) startNotice = startNotice ? `${startNotice}\n\n${afterStopSaid}` : afterStopSaid;
 
-  // ---- screens that set themselves (Session 55, outputs/auto-screens.ts) -------------------------------------
+  // ---- screens that set themselves (Session 55, outputs/setup/auto-screens.ts) -------------------------------------
   // A display plugged in is used at once, asking nothing: the first not the controls' shows the audience picture,
   // the next the stage; what it did is said in one line, with Change… (and once, how to extend when the computer
   // mirrors). Kept for a window that opens after it was said.
-  let lastSaid: ScreensSaid | null = null;
+  let saidNow: readonly ScreensSaid[] = [];
   /** The lines said so far: each its own number, whoever said it (the displays plugged in, Stage: alpha.22). */
   let saidCount = 0;
+  const hearSaid = (next: ScreensSaid | null): void => {
+    saidNow = saidWith(saidNow, next);
+    sendToPage(operatorWindow, IPC.screens.said, next);
+  };
   const sayScreens = (said: Omit<ScreensSaid, 'id'>): void => {
     saidCount += 1;
-    lastSaid = { ...said, id: saidCount };
-    sendToPage(operatorWindow, IPC.screens.said, lastSaid);
+    hearSaid({ ...said, id: saidCount });
   };
   const autoScreens = new AutoScreens({
     on: autoScreensOn,
@@ -3943,15 +4361,21 @@ function start(): void {
     said: (said) => {
       sayScreens(said);
     },
+    mirroringEnded: () => {
+      hearSaid(null);
+    },
     mirroredOnto: () => displayIds.mirroredOnto(),
     platform: process.platform,
     log: (message) => {
       log.info(message);
     },
   });
-  /** The displays read again (their own identities), the outputs following, then each one plugged in given its job. */
-  const displaysRead = () => {
-    const read = displayIds.refresh();
+  /**
+   * The displays read again (their own identities), the outputs following, then each one plugged in given its job.
+   * `after`: what the reading waits for first (the start's).
+   */
+  const displaysRead = (after?: Promise<void>) => {
+    const read = after ? after.then(() => displayIds.refresh()) : displayIds.refresh();
     // Windows (a-displayfast): those the reading cannot change given their jobs now, not after it (up to 30 s there).
     if (windowsReading && db !== null && !quitStarted)
       autoScreens.checkAtOnce(screenRepo.screens().flatMap((s) => (s.displayKey ? [s.displayKey] : [])));
@@ -4036,6 +4460,8 @@ function start(): void {
   // ---- restart recovery --------------------------------------------------------
   // What is live is saved as it changes; after an unexpected stop it goes back on the screens.
   const liveWriter = new LiveStateWriter(recoveryFiles, {
+    clockSet: () => engine.clockSetNow(),
+    slideAt: () => engine.slideAt(),
     log: (message) => {
       log.warn(message);
     },
@@ -4079,8 +4505,10 @@ function start(): void {
     eventsOut.close();
   });
   // Engine listeners get the state after a change only: the one before is kept here.
-  let eventsEngineWas: EngineState | null = engine.current;
-  engine.onChange((state) => {
+  // As drawn: the computer's clock set moves when a slide went up, and is no slide going up (alpha.31).
+  let eventsEngineWas: EngineState | null = engine.drawn;
+  engine.onChange(() => {
+    const state = engine.drawn;
     eventsOut.emit(engineEvents(eventsEngineWas, state));
     eventsEngineWas = state;
   });
@@ -4137,7 +4565,7 @@ function start(): void {
       ? { cleanQuit: true, recentStop: false, putBack: null, tooOld: null }
       : startupRecovery(recoveryFiles);
   // The library's copy from before an upgrade goes once the upgraded library is known good (the owner's item 17,
-  // OLDBAK (B), D = 14 days; library/upgrade-copies.ts): never at the upgrading start, a restore's or a self-test's,
+  // OLDBAK (B), D = 14 days; library/backup/upgrade-copies.ts): never at the upgrading start, a restore's or a self-test's,
   // and only after a clean quit its files show, read before the library opened (lastRun, above; not
   // startup.cleanQuit, which a first start or an unreadable saved show also gives).
   removeUpgradeCopies({
@@ -4159,6 +4587,9 @@ function start(): void {
     },
   });
   const saved = startup.putBack;
+  // A passage fits where the live Look shows it: audience and key and fill groups, and the stream's lower third. Before
+  // the show is put back: a verse up in pieces is cut in the same pieces again, and comes back (alpha.31).
+  passageTargets = () => fitTargets(engine.snapshot().state.look, screenRepo.groupIds(), streamLowerThird());
   if (saved) {
     const put = engine.restore(saved);
     // A video input put back (Session 50; in the picture-in-picture box too, Session 51): the first screen to draw it
@@ -4171,7 +4602,9 @@ function start(): void {
         saved.slide && put.slide
           ? { presentationName: name ?? '', slideNumber: saved.slide.slideIndex + 1 }
           : null,
-      slideGone: saved.slide !== null && !put.slide,
+      // Under a timer shown alone it was not on the screens: nothing of it is said.
+      slideGone: saved.slide !== null && !put.slide && !saved.timer,
+      timerGone: Boolean(saved.timer) && !put.timer,
       background: put.background,
       blackout: put.blackout,
       wallpaper: put.wallpaper,
@@ -4374,9 +4807,26 @@ function start(): void {
       return { ok: false as const, message: 'Only the operator window can show a file.' };
     return revealed(fileActions.presentationFile(id.data), 'that presentation: it was made in Drashti');
   });
+  /** What says at the next start that this was a quit on purpose, when a deadline ends it. */
+  const quitMark = () => (startStopped ? null : liveWriter.forcedMark);
+  // Before every other step of will-quit: no question can refuse the quit any more, and none of them may hold it for ever.
+  // It comes twice when the first waits for the stream (quit-hold.ts): one deadline for both.
+  app.prependListener('will-quit', () => {
+    // First, as the watch's end looks at the disk.
+    lastDeadline ??= quitDeadline(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
+    unwatchQuit();
+    const restart = restarting;
+    restarting = null;
+    // Never thrown on: the library still closes after it.
+    try {
+      restart?.sure();
+    } catch (error) {
+      log.error('Drashti could not write what its restart is for', error);
+    }
+  });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
-    liveWriter.markClean();
+    if (!startStopped) liveWriter.markClean();
   });
 
   // Automatic error reports (alpha.21): their own consent and outbox, off until the owner turns them on; only the typed
@@ -4469,6 +4919,33 @@ function start(): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
+  /** Edit › Undo and Redo: asked in the slide editor's or the studio's window while it has the keyboard, else here. */
+  const askEditing = (channel: typeof IPC.app.undo | typeof IPC.app.redo) => () => {
+    sendToPage(slideEditor?.focused() ?? studio.focused() ?? operatorWindow, channel, { at: Date.now() });
+  };
+  /** A window went down with changes not saved: the watchdog loads it again, or it closes. */
+  const lostIn = (name: string, closes = false) => {
+    sendToOperator(IPC.app.notice, {
+      text: `${name} stopped by itself and ${closes ? 'closed' : 'opens again'}. What was not saved in it is gone.`,
+    });
+  };
+  // A change the library file or its drive refused: said once, not for every step of a slider.
+  let unsavedSaid = { words: '', at: -Infinity };
+  /** How many were refused since the start, said again or not. */
+  let unsavedCount = 0;
+  sayUnsaved({
+    words: (error) =>
+      importer?.activeRunId && isBusy(error)
+        ? 'Not saved: Drashti is still adding files. Try again in a moment.'
+        : unsavedWords(error, libraryFile()),
+    tell: (words) => {
+      unsavedCount++;
+      const at = performance.now();
+      if (words === unsavedSaid.words && at - unsavedSaid.at < 10_000) return;
+      unsavedSaid = { words, at };
+      sendToOperator(IPC.app.notice, { text: words });
+    },
+  });
   // A watched folder can finish its first look before the operator window subscribes.
   const importNotices = automaticImportNotices((notice) =>
     sendToPage(operatorWindow, IPC.library.automaticImportNotice, notice),
@@ -4480,10 +4957,11 @@ function start(): void {
   // Scheduling on YouTube (x31): told how the stream stands (YouTube's state of the broadcast while on air).
   // Given once the YouTube service is made, below the stream service.
   let youtubeService: YouTubeService | undefined = undefined;
-  let captionsStreamUseChanged: ((inUse: boolean) => void) | undefined;
   // File › Speaker's Language is built again when the language changes (alpha.22): set once the menu is made.
-  let captionsMenuChanged: () => void = () => undefined;
   let conversionActivityChanged: (() => void) | undefined;
+  let airChanged: (() => void) | undefined = undefined;
+  /** A presentation, or Drashti's default, may come with another slide change now. */
+  let changesMayDiffer: (() => void) | undefined = undefined;
   // Trim's background work (Session 57: finished cuts checked, accepted cuts carried on, unused cuts swept), told
   // when the stream changes.
   let trimActivityChanged: (() => void) | undefined;
@@ -4507,6 +4985,10 @@ function start(): void {
   app.on('child-process-gone', (_event, details) => {
     if (details.type === 'GPU') streamPageWarmUp.gpuGone();
   });
+  // A hall screen that needed no warm-up at this start (warmed-before.ts) drew an earlier start's: as one drawn now.
+  void warmedBefore.answer('hall').then((counts) => {
+    if (counts) streamPageWarmUp.hallEnded({ how: 'drawn' });
+  });
   stream = new StreamService({
     clockStyle: mainClockStyle,
     // No warm-up for the stream's page where Chromium draws without a graphics chip, as for the outputs (Session 58);
@@ -4520,6 +5002,7 @@ function start(): void {
     profiles: new StreamProfileRepo(db, (id) => streamKeys.has(id)),
     keys: streamKeys,
     settings,
+    write: laterSetting,
     screens: screenRepo,
     // At Drashti's own priority (File > Run Ahead of Other Programs), so decoding never holds the stream's sound (P1).
     createStreamSound: () =>
@@ -4556,13 +5039,15 @@ function start(): void {
         operatorWindow.setTitle(markedTitle(marks ? `Drashti — ${marks}` : 'Drashti', diagnosticsMarked()));
     },
     statusChanged: (status) => {
+      health.sample('stream', 'encoder-dropped-frames', status.live.droppedFrames, 0, Date.now());
+      health.sample('stream', 'reconnects', status.live.reconnects, 0, Date.now());
       slideEditor?.send(IPC.stream.changed, status);
       automaticErrorRuntime?.stream(status.live.state, status.live.message, status.live.planned === true);
       if (stream?.inUse()) automaticReports.cancel();
       else void automaticReports.wake();
       youtubeService?.streamChanged(status);
-      captionsStreamUseChanged?.(stream?.inUse() === true);
       conversionActivityChanged?.();
+      airChanged?.();
       if (nothingUp(engine.current.layers) && !displayOnAir()) void refreshDisplayCopies();
       trimActivityChanged?.();
       for (const check of [...pdfReadWaits]) check();
@@ -4589,6 +5074,12 @@ function start(): void {
     stateFile: join(app.getPath('userData'), 'stream-state.json'),
     notice: (text) => {
       sendToOperator(IPC.app.notice, { text });
+    },
+    completionWatchUrl: (profileId): string | null => {
+      const link = youtube.status().links[profileId];
+      return link && /^[a-zA-Z0-9_-]{1,100}$/u.test(link.broadcastId)
+        ? `https://www.youtube.com/watch?v=${link.broadcastId}`
+        : null;
     },
     now: Date.now,
     screensChanged: () => {
@@ -4622,7 +5113,8 @@ function start(): void {
       else log.info(message);
     },
   });
-  const streaming = stream;
+  const streaming: StreamService = stream;
+
   stops.add('stream', () => {
     streaming.close();
   });
@@ -4633,7 +5125,7 @@ function start(): void {
   // calls Google. Tests reach only the stand-in for Google on 127.0.0.1 (DRASHTI_TEST_GOOGLE_STANDIN, which a packaged
   // Drashti never reads), and under the tests' guard (DRASHTI_TEST_LINK_GUARD) nothing else, loudly.
   const googleStandIn = sw('DRASHTI_TEST_GOOGLE_STANDIN');
-  const youtube = new YouTubeService({
+  const youtube: YouTubeService = new YouTubeService({
     secrets: new StreamKeyStore(
       join(app.getPath('userData'), 'youtube-sign-in.json'),
       safeStorage,
@@ -4693,62 +5185,6 @@ function start(): void {
   };
   void refreshDisplayCopies();
 
-  // ---- live captions (Session 55, Part 10) ------------------------------------
-  // Off until an admin turns them on (File › Live Captions…, Pro Mode); the model downloads once into the data folder.
-  // Tests only (never a packaged Drashti): DRASHTI_TEST_SPEECH names placeholder phrases a stand-in engine "hears".
-  const testSpeech = packaged() ? undefined : sw('DRASHTI_TEST_SPEECH');
-  const whisperProgram = findWhisper({
-    packaged: packaged(),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-    platform: process.platform,
-    arch: process.arch,
-  });
-  // ---- caption and translation models (alpha.22, cap-pack) ---------------------------------------------------
-  // An offline pack an admin imports (Help › Caption and Translation Models…, Pro Mode), every file checked, kept in
-  // the data folder's model-packs/ (outside the library and its backups). Never fetched; nothing uses it until a
-  // caption or translation engine asks (modelPacks.model / acquire): today's captions are as they were.
-  const modelPacks = new ModelPackStore({ root: join(app.getPath('userData'), 'model-packs'), log });
-  modelPacks.start();
-  modelPacks.onChanged((status) => {
-    sendToOperator(IPC.modelPacks.changed, status);
-  });
-  stops.add('model packs', () => {
-    modelPacks.close();
-  });
-  const captionsData = app.getPath('userData');
-  // A model of its own per language (alpha.22): the ones this copy knows (tests: DRASHTI_TEST_SPEECH_MODELS), and
-  // only from the offline model pack above (the lead's Q-CAPI-2 A): no file comes in any other way.
-  const languageModels = packLanguageModelStore(
-    knownLanguageModels(packaged() ? undefined : sw('DRASHTI_TEST_SPEECH_MODELS')),
-    modelPacks,
-  );
-  // Caption words (alpha.22): the admin's names and terms, kept in the library (File › Live Captions… › Caption
-  // Words…, Pro Mode). The engine is given the first ones as hints; each phrase heard goes through the spelling fixer.
-  const captionWords = new CaptionWordsService({
-    repo: new CaptionWordsRepo(opened.db),
-    pickImport: async () => {
-      if (!operatorWindow || operatorWindow.isDestroyed()) return null;
-      const picked = await dialog.showOpenDialog(operatorWindow, {
-        title: 'Import Caption Words',
-        buttonLabel: 'Import',
-        properties: ['openFile'],
-        filters: [{ name: 'Caption words (CSV)', extensions: ['csv', 'txt'] }],
-      });
-      return picked.canceled ? null : (picked.filePaths[0] ?? null);
-    },
-    pickExport: async (defaultName) => {
-      if (!operatorWindow || operatorWindow.isDestroyed()) return null;
-      const picked = await dialog.showSaveDialog(operatorWindow, {
-        title: 'Export Caption Words',
-        defaultPath: defaultName,
-        buttonLabel: 'Export',
-        filters: [{ name: 'Caption words (CSV)', extensions: ['csv'] }],
-      });
-      return picked.canceled || !picked.filePath ? null : picked.filePath;
-    },
-    log,
-  });
   // Words left out of captions (alpha.24, QA24-CAPCLEAN-1; the owner: "do not show them"): Drashti's own list (hashes
   // only), the admin's own words in the library (File › Live Captions… › Words Left Out…, Pro Mode) and, in tests
   // only, DRASHTI_TEST_CAPTION_CLEAN's placeholder words (never packaged). Every phrase heard and every caption shown.
@@ -4776,367 +5212,17 @@ function start(): void {
       });
       return picked.canceled || !picked.filePath ? null : picked.filePath;
     },
-    changed: (count) => sendToOperator(IPC.captionClean.changed, count),
     // The admin's list changed: a video's captions on the screens are drawn again with it.
     listChanged: () => engine.refreshVideoCaptions(),
     log,
   });
-  // The seam's last half: every caption, today's, caption AI's or translated, with words left out just before the
-  // screens (the first half is the spell below, on every phrase heard).
-  const showCaptions = (shown: CaptionsShown | null): void => {
-    engine.setCaptions(captionClean.shown(shown));
-  };
   // And a video's caption files (the owner: "Yes, clean them too"), cue by cue, where a track is read for the screens.
+  registerCaptionCleanIpc({
+    fromOperator: (event) => fromOperator(event) && !simpleNow(),
+    service: captionClean,
+  });
   cleanVideoCaptions = (track) => captionClean.track(track);
   engine.refreshVideoCaptions();
-  const captionsEngineProblem =
-    testSpeech !== undefined
-      ? null
-      : (whisperProblem(process.platform, process.getSystemVersion()) ??
-        (whisperProgram === null ? 'This copy of Drashti has no captions engine.' : null));
-  let speakerLanguageTicked: SpeechLanguage | 'auto' | null = null;
-  // File › Caption Language's tick and whether translations can be chosen (alpha.24).
-  let captionLanguageTicked = '';
-  const captionSettingsRepo = new CaptionSettingsRepo(opened.db);
-  // The model today's engine loads, and the one QWC-1's sizing judges: one helper for both (whisper-context.ts).
-  // Only a whisper.cpp model is ever this engine's (another format is caption AI's own route).
-  const whisperModel = (language: SpeechLanguage | 'auto') =>
-    whisperModelFor(
-      captions.languageModelFor(language),
-      (own) => packFileFor(modelPacks, own)?.path,
-      captions.selectedModel(),
-      (id) => modelFile(captionsData, id),
-    );
-  const speechEngine =
-    testSpeech !== undefined
-      ? // DRASHTI_TEST_SPEECH_ONCE: each placeholder phrase heard one time (an end-to-end test corrects one).
-        // DRASHTI_TEST_SPEECH_HOLD=n (cap-threads): it rests after its first phrase, as a too-slow computer does, as the
-        // n-th rest in a row (3: captions then stop).
-        createStandInEngine(testSpeech.split('|'), undefined, {
-          once: sw('DRASHTI_TEST_SPEECH_ONCE') !== undefined,
-          hold: Number(sw('DRASHTI_TEST_SPEECH_HOLD') ?? 0),
-        })
-      : createWhisperEngine({
-          program: () => whisperProgram,
-          // The speaker's language's own model when one is chosen, here and checked (alpha.22); else the general one.
-          model: (language) => whisperModel(language).file,
-          // Asked before every start of the program: a language's own model not ready is never loaded.
-          modelProblem: (language) => captions.modelProblem(language),
-          // QWC-1 (the owner: "Yes, Windows small"): the audio context sized to the piece, fallback off, for the model model()
-          // gives, only on a CPU engine with a small model (Windows); every other engine asks as today.
-          sizedContext: (language) => sizesContext(process.platform, whisperModel(language).id),
-          fallback: (language) =>
-            captions.languageModelFor(language)?.fallback ?? captions.selectedModel() !== 'turbo',
-          // The tuned language models are decoded without timestamps (alpha.22).
-          timestamps: (language) => captions.languageModelFor(language)?.timestamps ?? true,
-          // While translating, phrases are cut at 8 s (alpha.24): the engines hear with the live timing.
-          timing: () => captions.liveTiming(),
-          // Captions that have shown a phrase whole are never stopped as too slow (cap-review-threads MUST-1b).
-          keptUp: () => captions.keptUp(),
-          sound: { open: (chunk) => streaming.listenSound(chunk) },
-          // The admin's caption words as hints (cap-glossary).
-          hints: captionWords.hints,
-          log,
-        });
-  // Route W (alpha.22, cap-integration): a Gujarati, Hindi or English model of its own from the pack, on Drashti's
-  // whisper engine (the stand-in in tests), decoded as that model needs (no timestamps for the tuned ones).
-  // QWC-1 (the owner: "Yes, Windows small"): Route W sizes whisper's audio context for a small model on Windows (the
-  // WeakSet marks which use is sized).
-  const sizedUses = new WeakSet<object>();
-  const whisperRoute = createWhisperRoute({
-    store: modelPacks,
-    known: (sha256) => {
-      const entry = languageModels.known().find((e) => e.sha256 === sha256);
-      if (!entry) return null;
-      const use = { fallback: entry.fallback, timestamps: entry.timestamps };
-      // QWC-1: whisper-route.ts hands this same object to engine() below, so the set says which use is sized.
-      if (sizesContext(process.platform, entry.id)) sizedUses.add(use);
-      return use;
-    },
-    // The pack's file is given back once whisper-server has exited (alpha.23); the stand-in runs no program.
-    engine: (file, use, exited) =>
-      testSpeech !== undefined
-        ? {
-            start: (language, to) => {
-              const stop = speechEngine.start(language, to);
-              return () => {
-                stop();
-                exited();
-              };
-            },
-          }
-        : createWhisperEngine({
-            program: () => whisperProgram,
-            model: () => file,
-            fallback: () => use.fallback,
-            timestamps: () => use.timestamps,
-            sizedContext: () => sizedUses.has(use),
-            timing: () => captions.liveTiming(),
-            keptUp: () => captions.keptUp(),
-            sound: { open: (chunk) => streaming.listenSound(chunk) },
-            hints: captionWords.hints,
-            log,
-            onExited: exited,
-          }),
-  });
-  // Route C (alpha.22, cap-ship-c / Codex x94): AI4Bharat's IndicConformer (CTC) from the pack on Drashti's helper
-  // and ONNX Runtime 1.23.2, below the show and without a transition gate (the lead's x94 gate A, as Route W).
-  const indicProgram = findIndic({
-    packaged: packaged(),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-    platform: process.platform,
-    arch: process.arch,
-  });
-  // What keeps Route C from running on this computer (a Mac before 13.4, no helper): its own reason, never whisper's.
-  const routeCProblem = (): string | null =>
-    indicProblem(process.platform, process.getSystemVersion()) ??
-    (indicProgram === null
-      ? 'This copy of Drashti has no IndicConformer captions engine: reinstall Drashti to restore it.'
-      : null);
-  const conformerRoute = createIndicRoute({
-    store: modelPacks,
-    program: () => indicProgram,
-    problem: () => routeCProblem(),
-    admission: 'below-show',
-    // Two threads (the lead, with cap-ship-c's measurement: a 2.4-3.7 s clip in 219-258 ms warm on arm64).
-    threads: 2,
-    // The dialog's live timing (step, pause, longest phrase, speech level), as Route W's (alpha.23, the review); 8 s
-    // phrases at most while translating (alpha.24).
-    timing: () => captions.liveTiming(),
-    sound: { open: (chunk) => streaming.listenSound(chunk) },
-    log,
-  });
-  // Caption AI (alpha.22, cap-integration): a speaker's language with a model of its own is heard through the
-  // captions coordinator (Codex x90): one clause at a time in at most two lines, provisional while heard, settled
-  // when final. As heard, Sanskrit and a language without its own model keep today's captions exactly.
-  // Translated live captions (alpha.24, QA24-CAPLANG-2, the owner's 2a-2f, all A): "Captions in" translates each
-  // settled phrase on this computer with the pack's IndicTrans2 through an engine of its own (greedy, two threads,
-  // below the show, the pair's model kept while captions run). Going on air never stops it: Prepare translations'
-  // engine (further down) is another, and still waits while on air. Tests only (never packaged):
-  // DRASHTI_TEST_TRANSLATE=1 stands in with x83's marked placeholder, so CI drives it without a model pack.
-  const liveTranslateProgram = findTranslateHelper({
-    packaged: packaged(),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-    platform: process.platform,
-    arch: process.arch,
-  });
-  const liveTranslationEngine = new TranslationEngine({
-    program: () => liveTranslateProgram,
-    models: modelPacks,
-    log,
-    beam: 1,
-    // Let go when captions stop (LiveTranslation.end), never while they run.
-    idleMs: 24 * 60 * 60_000,
-  });
-  const liveStandIn = !packaged() && sw('DRASHTI_TEST_TRANSLATE') === '1' ? new StandInTranslator() : null;
-  // Prepare translations' drafts stop when translated captions begin, and wait while they run (lead 2's decision a):
-  // set once its engine exists (further down).
-  let stopDraftsForLiveCaptions: () => void = () => undefined;
-  const liveTranslation = new LiveTranslation({
-    engine: liveStandIn
-      ? {
-          installed: () => true,
-          available: (from, to) => from !== to,
-          unknownModel: () => false,
-          prepare: () => Promise.resolve(),
-          translate: (source, from, to) => liveStandIn.translate(source, from, to),
-          stop: () => undefined,
-        }
-      : liveTranslationEngine,
-    // Spoken times into digits before translating (2e; a24-captime): "sava aath" -> 8:15. Never what the stage shows.
-    spokenTimes: normalizeSpokenTimes,
-    log,
-    changed: () => {
-      captions.translationChanged();
-    },
-    onBegin: () => {
-      stopDraftsForLiveCaptions();
-    },
-  });
-  const captionCoordinator = new CaptionCoordinator({
-    settings: () => parseCaptionSettings(captionSettingsRepo.get()),
-    show: (shown) => {
-      showCaptions(shown);
-    },
-    // The operator's review panel (Codex x90's) shows caption AI's phrase while it runs, for a correction.
-    changed: (review) => sendToOperator(IPC.captions.prototypeChanged, review),
-    // alpha.24: the translation slot, filled; the stage keeps the speaker's words; long translations as pages.
-    translation: liveTranslation,
-    output: 'translation',
-    stage: true,
-    pages: true,
-    mayTranslate: () => liveTranslation.may(),
-    onSkip: (why) => {
-      liveTranslation.skipped(why);
-    },
-    onTranslationShown: () => {
-      liveTranslation.shown();
-    },
-  });
-  const captions: CaptionsService = new CaptionsService({
-    userData: captionsData,
-    platform: process.platform,
-    arch: process.arch,
-    repo: captionSettingsRepo,
-    engine: speechEngine,
-    aiPath: {
-      ...ownModelCaptionAi({
-        language: () => parseCaptionSettings(captionSettingsRepo.get()).language,
-        ownModel: (language) => captions.languageModelFor(language),
-        // Route W: the pack's file, checked again by the pack when first heard and held while heard.
-        engineFor: (own) => {
-          const entry = languageModels.known().find((e) => e.id === own.id);
-          const found = entry ? packFileFor(modelPacks, entry) : null;
-          const packed = found ? modelPacks.model(found.modelId) : null;
-          if (!entry || !packed) return null;
-          // Route W runs whisper.cpp's files; Route C AI4Bharat's IndicConformer (the stand-in in tests).
-          if ((entry.format ?? 'whisper-ggml') === 'whisper-ggml')
-            return whisperRoute.make(packed, entry.language);
-          const routeC = conformerRoute.make(packed, entry.language);
-          return routeC && testSpeech !== undefined ? speechEngine : routeC;
-        },
-      }),
-      // Route C's own reason when it cannot run here (the review's S1); none for the stand-in in tests, as whisper's.
-      problem: () => (testSpeech !== undefined ? null : routeCProblem()),
-      coordinator: captionCoordinator,
-    },
-    engineProblem: () => captionsEngineProblem,
-    modelReady: (id) =>
-      testSpeech !== undefined || modelReady(modelFile(captionsData, id), MODEL_SOURCES[id]),
-    download: (id, progress, signal) =>
-      downloadModel({ dest: modelFile(captionsData, id), source: MODEL_SOURCES[id], progress, signal }),
-    show: (shown) => {
-      showCaptions(shown);
-    },
-    onFinalPhrase: (phrase) => streaming.recordCaption(phrase),
-    prototypeChanged: (review) => sendToOperator(IPC.captions.prototypeChanged, review),
-    spell: (phrase) => captionClean.heard(captionWords.fix(phrase)),
-    // And an operator's typed correction, where it comes in: never a listed word to the translator (review S1).
-    cleanCorrection: (text, apply) => captionClean.correction(text, apply),
-    changed: (view) => {
-      captionClean.captionsOn(view.on);
-      videoCaptionBand = view.settings;
-      engine.refreshVideoCaptions();
-      sendToOperator(IPC.captions.changed, view);
-      // File › Speaker's Language ticks the language as it is (alpha.22), and File › Caption Language its choice and
-      // whether a translation can be chosen here (alpha.24).
-      const captionLanguage = `${view.settings.captionLanguage ?? 'same'} ${String(view.translation ? translationChoosable(view.translation) : false)}`;
-      if (view.settings.language !== speakerLanguageTicked || captionLanguage !== captionLanguageTicked) {
-        speakerLanguageTicked = view.settings.language;
-        captionLanguageTicked = captionLanguage;
-        captionsMenuChanged();
-      }
-    },
-    languageModels,
-    log,
-    translation: liveTranslation,
-  });
-  captionsStreamUseChanged = (inUse) => captions.setStreamInUse(inUse);
-  captions.start();
-  stops.add('captions', () => {
-    captionsStreamUseChanged = undefined;
-    captions.close();
-  });
-  // The placeholder rehearsal's controls only where it is not packaged (tests): never in a shipped Drashti (review).
-  // A pack imported or removed chooses caption AI's path or today's again at once, and the dialog's rows follow
-  // (review S2): no turning captions off and on after importing mid-show.
-  let packsShown = '';
-  modelPacks.onChanged((status) => {
-    // Only when the packs themselves changed (an import's progress is not a change of model).
-    const packs = JSON.stringify(status.packs);
-    if (packs === packsShown) return;
-    packsShown = packs;
-    captions.aiPathChanged();
-  });
-  registerCaptionPrototypeIpc({
-    fromOperator: (e) => fromOperator(e) && !simpleNow(),
-    captions,
-    rehearsal: !packaged(),
-  });
-  handle(IPC.captions.view, () => captions.view());
-  handle(IPC.captions.setOn, (e, on) =>
-    fromOperator(e) && typeof on === 'boolean' ? captions.setOn(on) : captions.view(),
-  );
-  handle(IPC.captions.setModel, (e, model) =>
-    fromOperator(e) && isCaptionModel(model) ? captions.setModel(model) : captions.view(),
-  );
-  handle(IPC.captions.setSettings, (e, settings) =>
-    fromOperator(e) ? captions.setSettings(parseCaptionSettings(settings)) : captions.view(),
-  );
-  handle(IPC.captions.retry, (e) => (fromOperator(e) ? captions.retry() : captions.view()));
-  // A model of its own per language and the live timing (alpha.22).
-  handle(IPC.captions.setLanguageModel, (e, language, id) =>
-    fromOperator(e) && isLanguageModelLanguage(language) && (id === null || typeof id === 'string')
-      ? captions.setLanguageModel(language, id)
-      : captions.view(),
-  );
-  handle(IPC.captions.checkLanguageModel, (e, language) =>
-    fromOperator(e) && isLanguageModelLanguage(language)
-      ? captions.checkLanguageModel(language)
-      : captions.view(),
-  );
-  handle(IPC.captions.setTiming, (e, timing) =>
-    fromOperator(e) ? captions.setTiming(parseCaptionTiming(timing)) : captions.view(),
-  );
-
-  handleModelPacks({
-    handle,
-    fromOperator,
-    store: modelPacks,
-    pick: async (kind) => {
-      if (!operatorWindow) return null;
-      const picked = await dialog.showOpenDialog(operatorWindow, {
-        title: kind === 'zip' ? 'Import a Model Pack (Zip)' : 'Import a Model Pack (Folder)',
-        message: 'Choose the caption and translation model pack the admin was given.',
-        buttonLabel: 'Import',
-        properties: kind === 'zip' ? ['openFile'] : ['openDirectory'],
-        ...(kind === 'zip' ? { filters: [{ name: 'Zip', extensions: ['zip'] }] } : {}),
-      });
-      return picked.canceled ? null : (picked.filePaths[0] ?? null);
-    },
-  });
-  const captionWordsElsewhere = () => ({
-    ok: false,
-    view: captionWords.view(),
-    message: 'Only the operator window can do that.',
-  });
-  handle(IPC.captionWords.view, (e) =>
-    fromOperator(e)
-      ? captionWords.view()
-      : { words: [], hinted: { gu: 0, hi: 0, sa: 0, en: 0 }, hintsOn: { ...CAPTION_HINTS_ON } },
-  );
-  handle(IPC.captionWords.set, (e, words) =>
-    fromOperator(e) ? captionWords.set(words) : captionWordsElsewhere(),
-  );
-  handle(IPC.captionWords.import, (e) =>
-    fromOperator(e) ? captionWords.importFile() : captionWordsElsewhere(),
-  );
-  handle(IPC.captionWords.setHints, (e, language, on) =>
-    fromOperator(e) ? captionWords.setHints(language, on) : captionWordsElsewhere(),
-  );
-  handle(IPC.captionWords.export, (e) =>
-    fromOperator(e) ? captionWords.exportFile() : captionWordsElsewhere(),
-  );
-  // Words left out of captions (alpha.24): another window is told nothing of the admin's words.
-  const noCleanView = () => ({ words: [], own: { gu: 0, hi: 0, sa: 0, en: 0 }, leftOut: 0 });
-  const captionCleanElsewhere = () => ({
-    ok: false,
-    view: noCleanView(),
-    message: 'Only the operator window can do that.',
-  });
-  handle(IPC.captionClean.view, (e) => (fromOperator(e) ? captionClean.view() : noCleanView()));
-  handle(IPC.captionClean.set, (e, words) =>
-    fromOperator(e) ? captionClean.set(words) : captionCleanElsewhere(),
-  );
-  handle(IPC.captionClean.import, (e) =>
-    fromOperator(e) ? captionClean.importFile() : captionCleanElsewhere(),
-  );
-  handle(IPC.captionClean.export, (e) =>
-    fromOperator(e) ? captionClean.exportFile() : captionCleanElsewhere(),
-  );
-
   // Show a Stream Link… (alpha.20 to alpha.25) is gone (the owner's item 5). Its local streams' folders, which alpha.25
   // emptied at each start, go here at each start so an updated computer keeps nothing of them (with none, nothing
   // happens). Its FFmpeg, if a crash left one running, is stopped with the other leftovers further on
@@ -5148,6 +5234,7 @@ function start(): void {
 
   // ---- the window for Zoom (Session 48) -------------------------------------------
   const zoom = new ZoomWindow({
+    watchdog,
     program: () => streaming.programFrame(),
     holdProgram: (on) => {
       streaming.hold('window for Zoom', on);
@@ -5212,17 +5299,12 @@ function start(): void {
   stops.add('video out', () => {
     videoOut.close();
   });
-  // A passage fits where the live Look shows it: audience and key and fill groups, and the stream's
-  // lower third while it is on air or recording in its Camera layout.
-  passageTargets = () => {
-    const look = engine.snapshot().state.look;
-    const context = streaming.context();
-    const camera = context.layout === 'camera' && context.capturing;
-    return fitTargets(
-      look,
-      screenRepo.groupIds(),
-      camera ? { languages: groupLookIn(look, context.groupId).languages } : null,
-    );
+  // The stream's lower third, while it is on air or recording in its Camera layout: a passage fits there too.
+  streamLowerThird = () => {
+    const { layout, capturing, groupId } = streaming.context();
+    return layout === 'camera' && capturing
+      ? { languages: groupLookIn(engine.snapshot().state.look, groupId).languages }
+      : null;
   };
   // After an unexpected stop while on air or recording: go again (within 5 minutes) or offer to,
   // once the operator window is up (so the operator sees it happen).
@@ -5293,7 +5375,7 @@ function start(): void {
     },
   });
   // Simple Mode Features (alpha.22; the owner's "the features can be brought to simple mode, only 1-2 and max 3"): which
-  // of Pro Mode's tools Simple Mode has, kept with the library as the mode is, none to begin with. Simple Mode's lock
+  // of Pro Mode's tools Simple Mode has, kept with the library as the mode is (Picture in Picture to begin with). Simple Mode's lock
   // and the engine read it as each request comes, so a tool turned off ends at once.
   const simpleFeatures = new SimpleFeaturesKeeper({
     saved: settings.get('simpleFeatures'),
@@ -5327,12 +5409,12 @@ function start(): void {
         cameras.cancelPairings();
         if (closeStudio()) sendToOperator(IPC.app.notice, { text: STUDIO_CLOSED_SIMPLE });
         closeStagePreview();
+        // Picture in Picture's own window is Simple Mode's only while it is chosen for it: without it, the window's
+        // button is gone there, so the window goes too. What is on the screens stays (LIVE's line takes it off).
+        if (!simpleFeatures.chosen().includes('picture-in-picture')) toolWindows?.close('pip');
       }
       sendToOperator(IPC.app.modeChanged, { mode: next });
-      // A phone's Add photos (Session 55, Part 8) go to Pro Mode's open playlist, and in Simple Mode its pictures to
-      // Simple Mode's playlist (question 5): the phones hear of the change.
-      network?.uploadsChanged();
-      // And (Part 9) a phone shows only what Simple Mode allows, and opens its playlist: it reads the hall again.
+      // A phone shows only what Simple Mode allows, and opens its playlist (Session 55, Part 9): it reads the hall again.
       network?.hint('mode');
     },
     menu: () => {
@@ -5464,6 +5546,7 @@ function start(): void {
       if (musicService) sendToOperator(IPC.music.changed, musicService.view());
       // A wallpaper's picture may have been deleted, found or lost (Session 55, Part 6).
       wallpaperService?.mediaChanged();
+      changesMayDiffer?.();
     };
     if (now) {
       if (changedTimer) clearTimeout(changedTimer);
@@ -5635,36 +5718,6 @@ function start(): void {
     await flowLoaded;
     return flowStore.page(flowId, page);
   });
-  // ---- book OCR (alpha.21, the owner's Q60-58: "A, Tesseract inside") ----------------------------------
-  // New presentation's Read Words from a Page…: scanned pictures, or a PDF's pages drawn by the pictures window, read
-  // by Tesseract inside Drashti in a reading process of their own (src/main/ocr/), never on Main's thread.
-  const readWords = registerReadWordsIpc({
-    fromOperator,
-    choose: async () => {
-      if (!operatorWindow || operatorWindow.isDestroyed()) return null;
-      const picked = await dialog.showOpenDialog(operatorWindow, {
-        title: 'Choose scanned pages to read the words of',
-        buttonLabel: 'Read Words',
-        properties: ['openFile', 'multiSelections'],
-        filters: [{ name: 'Scanned pages (pictures or a PDF)', extensions: [...READ_WORDS_PICTURES, 'pdf'] }],
-      });
-      return picked.canceled ? null : picked.filePaths;
-    },
-    drawPages: (pdf, outDir, pages, signal) =>
-      pdfPictures.drawForReading(pdf, outDir, pages, READING_PAGE, signal),
-    startReader: (pages, said) =>
-      startReader(join(__dirname, 'ocr-worker.js'), builtOcrFiles(__dirname), pages, said),
-    tempDir: () => fsPromises.mkdtemp(join(tmpdir(), 'drashti-read-words-')),
-    progress: (progress) => {
-      sendToOperator(IPC.library.readWordsProgress, { progress });
-    },
-    log: (line) => {
-      log.info(line);
-    },
-  });
-  stops.add('reading words', () => {
-    readWords.stop();
-  });
   // ---- the guides inside Drashti (Sessions 31–36) -------------------------------------------------
   // Read from the files beside the app, for the operator window only. Simple Mode is given the operator's
   // and the presenter's guides: the admin's and the setup day's are about setting Drashti up, Pro Mode's.
@@ -5702,7 +5755,7 @@ function start(): void {
       ? readManual(guideFiles)
       : { ok: false, message: 'Only Drashti’s own window can read the manual: open it from Help.' },
   );
-  // Every printer's one test (the Manual's, a running order's, a kirtan's words'; shared/print-waits.ts): never while
+  // Every printer's one test (the Manual's, a running order's, a kirtan's words'; shared/words/print-waits.ts): never while
   // the show is live (the lead's call of 20 Nov 2026): anything up, or the stream on air or recording, as Trim's and
   // the conversions' background work waits; since alpha.22 also while a video waits at Cue or goes out in a crossfade
   // (a22-review-print S1). A test can say the stream is on air.
@@ -5905,7 +5958,12 @@ function start(): void {
     },
     onWrote: (wrote) => {
       perfWatch?.note('import wrote a presentation');
-      if (wrote.replaced) slides.invalidate(wrote.presentationId);
+      if (wrote.replaced) {
+        slides.invalidate(wrote.presentationId);
+        // Up next names its new slides at once: Next already puts them up, long before the whole import is over. What is
+        // up stays as it is: nobody pressed anything.
+        engine.refreshAfterImport(wrote.presentationId);
+      }
       // It names the presentation it wrote (F1, alpha.27), unless it changed media others show (wroteNames).
       libraryChanged(false, wroteNames(wrote));
     },
@@ -5943,7 +6001,10 @@ function start(): void {
       // It may have loaded a book (or loaded one again): its passages in playlists are there now, so the playlists
       // are read again, in the window and on the phones (alpha.15, the owner's answer of 4 Nov 2026).
       listChanged('shastra');
-      if (run && loadedBooks(importRepo.report(run.id))) {
+      // Its report is read once here: of an import of thousands of files, each reading holds this process a while.
+      const report = run ? importRepo.report(run.id) : null;
+      const items = report?.items ?? [];
+      if (loadedBooks(report)) {
         sendToOperator(IPC.playlists.changed, { at: Date.now() });
         network?.hint('playlists');
       }
@@ -5951,14 +6012,13 @@ function start(): void {
       calendarService?.refresh();
       // What it found Drashti's player cannot play is converted by itself (Session 50): one file at a time,
       // a moment after the import, never while the stream is on air or recording.
-      if (run) conversions.convertImported(importRepo.report(run.id));
+      if (run) conversions.convertImported(report);
       // The media it brought in are checked for a lighter playing copy now, not at the idle scan's next minute.
-      if (run && (importRepo.report(run.id)?.items ?? []).some((item) => item.target?.kind === 'media'))
-        proxiesNoticed();
+      if (items.some((item) => item.target?.kind === 'media')) proxiesNoticed();
       // The photos it brought in have their blurred copies made now, one at a time (Session 55, D).
       if (run)
         blurred.want(
-          (importRepo.report(run.id)?.items ?? []).flatMap((item) =>
+          items.flatMap((item) =>
             item.target?.kind === 'media' && fillsWithBlur(item.target.id, media.look(item.target.id))
               ? [item.target.id]
               : [],
@@ -5973,7 +6033,6 @@ function start(): void {
       // their black and silence too. Bytes it brought back may be new: every file's sound is read from the library again.
       if (run) {
         soundKnown.clear();
-        const items = importRepo.report(run.id)?.items ?? [];
         // By the files' own paths, known before the import began (its run's id comes to the link service after this).
         const media = (fromLink: boolean) =>
           items.flatMap((i) =>
@@ -6005,7 +6064,8 @@ function start(): void {
   stops.add('imports', () => {
     imports.stop();
   });
-  // An operator's edit during an import (Session 16) waits for the import to give way between files.
+  // An operator's edit during an import (Session 16) waits for the import to give way between files, and while another
+  // program holds the library (alpha.31), its turn: never in SQLite, where every slide change would wait with it.
   // Starting and stopping video recording had the same wait before Simple Mode gained Record.
   const edits = new Set<string>([
     ...SIMPLE_MODE_LOCKED,
@@ -6018,6 +6078,7 @@ function start(): void {
     edits.delete(c);
   // The slide editor's picture import joins the same queue, as does a lower third's logo (alpha.28).
   edits.delete(IPC.slideEditor.addPicture);
+  edits.delete(IPC.library.keepBackground);
   edits.delete(IPC.lowerThirds.pickLogo);
   // Its file reads and queued import finish before playlistFileWrite takes the library’s write lock.
   edits.delete(IPC.playlists.importM3u);
@@ -6033,23 +6094,51 @@ function start(): void {
   // These wait for the write lock themselves, after the file dialog and background reading have ended.
   edits.delete(IPC.videoCaptions.add);
   edits.delete(IPC.videoCaptions.select);
+  // On the hall's screens, a dialog, a stop, or a list that is not in the library: nothing to wait for.
+  for (const c of [
+    IPC.lowerThirds.show,
+    IPC.lowerThirds.hide,
+    IPC.wallpapers.pickFiles,
+    IPC.media.stopSave,
+    IPC.media.stopClipExport,
+    IPC.media.stopCombine,
+    IPC.links.stop,
+    IPC.chat.clear,
+    IPC.chat.delete,
+    IPC.youtube.endBroadcast,
+    ...ACCESS_LIST_EDITS,
+  ])
+    edits.delete(c);
+  // The Screens dialog's own two that Simple Mode does not lock.
+  edits.add(IPC.screens.widePicture);
+  edits.add(IPC.screens.separatePictures);
+  /** Heard at once, whatever another program does with the library: an import gives way within a moment. */
+  const onAirNow = new Set<string>([
+    IPC.stream.setLayout,
+    IPC.chat.remove,
+    IPC.chat.removeChatPhones,
+    IPC.stream.goLive,
+    IPC.stream.end,
+    IPC.stream.stopWaiting,
+    IPC.stream.startRecording,
+    IPC.stream.stopRecording,
+  ]);
   setGiveWay((channel) => {
-    if (imports.activeRunId === null || !edits.has(channel)) return null;
+    if (!edits.has(channel)) return null;
+    const importing = imports.activeRunId !== null;
+    if (!importing && (onAirNow.has(channel) || !requestLogged(channel))) return null;
     // Usually the lock is free (the import holds it only while it writes a group): go at once.
-    if (writeLockFree(libraryDb, LIBRARY_BUSY_TIMEOUT_MS)) {
-      imports.wayStats.free++;
+    const turn = libraryTurns.turn();
+    if (!turn) {
+      if (importing) imports.wayStats.free++;
       return null;
     }
-    // Taken: ask the import to give way, and go the moment the lock is free (its group's own commit
-    // may come first), never waiting for it here.
+    // Taken: ask the import to give way, and go the moment the lock is free (its group's own commit may come first).
     const way = imports.giveWay();
-    return whenFree(() => writeLockFree(libraryDb, LIBRARY_BUSY_TIMEOUT_MS), way.ready).then((how) => {
-      if (how === 'free') imports.wayStats.freedMeanwhile++;
-      return way.done;
-    });
+    return turn.then(() => way.done);
   });
 
-  // What holds a save the operator asked for (alpha.22, the owner's "Trim on a row"; shared/save-waits.ts): a row's
+  // What holds a save the operator asked for (alpha.22, the owner's "Trim on a row"; shared/library/save-waits.ts): a row's
   // Trim, Edit Video's Save and Export clip… wait only while a video or a sound plays, the stream is on air (the tests'
   // hook too) or a recording goes on, never for a still slide, a picture or the Wallpaper up; in the operator's words.
   // A video or a sound that does not go round no longer holds them once it has played to its end (alpha.23), by the
@@ -6092,7 +6181,8 @@ function start(): void {
       streaming.inUse() || testOnAir
         ? 'Waits while the stream is on air or recording, then carries on by itself.'
         : null,
-    showBusy: () => !nothingUp(engine.current.layers) || stageMediaHolds(engine.current),
+    showBusy: (butMusic = false) =>
+      !(butMusic ? nothingUpButMusic : nothingUp)(engine.current.layers) || stageMediaHolds(engine.current),
     saveBusy: saveWaits,
     freeBytes: diskFreeBytes,
     changed: (jobs) => {
@@ -6163,7 +6253,7 @@ function start(): void {
     // Export clip… (and Also add the clip to Media) is a save the operator asked for (alpha.22).
     saveIdle,
     gpuStatus,
-    // Tests only (never a packaged Drashti; tests/e2e/video-copies.spec.ts): DRASHTI_TEST_DECODE_HARDWARE=none.
+    // Tests only (never a packaged Drashti; tests/e2e/video-edit/video-copies.spec.ts): DRASHTI_TEST_DECODE_HARDWARE=none.
     testComputer: copiesTestComputer(packaged(), sw),
     freeBytes: diskFreeBytes,
     pickDest: async (name, container) => {
@@ -6256,7 +6346,7 @@ function start(): void {
     offConversionActivity();
     conversions.close();
   });
-  // ---- Drashti's own sound with everything else (Session 55, Part 7; main/sound/, shared/sound.ts) ----------------
+  // ---- Drashti's own sound with everything else (Session 55, Part 7; main/sound/, shared/video-and-sound/sound.ts) ----------------
   // Each video's and sound's loudness and length read once in the background (an import's first, the library's a
   // while after the start), and a From a Link… video's points set past its black and silence (never on air).
   /** The files a From a Link… download gave the import, by path, until the import has read them. */
@@ -6605,6 +6695,7 @@ function start(): void {
             conversions.saveCopy(source, dest, info, { ...copy, beforePublish }),
         },
         input,
+        join(mediaDir, PIECES_FOLDER),
       ),
     cancel: (id) => conversions.cancelFile(id),
     pendingChanged: (ids) => sendToOperator(IPC.media.preparingTrimsChanged, ids),
@@ -6812,7 +6903,10 @@ function start(): void {
   // The operator window's own start in the log (question 36 of Session 54): where a slow start's time went.
   handle(IPC.app.windowStarted, (e, raw) => {
     const marks = fromOperator(e) ? parseStartMarks(raw) : null;
-    if (marks) log.info(windowStartLine(marks));
+    if (marks) {
+      log.info(windowStartLine(marks));
+      afterFirstWindow.begin();
+    }
     return null;
   });
   handle(IPC.app.recovery, async () => {
@@ -6832,6 +6926,12 @@ function start(): void {
     const text = [startNotice, interruptedTrim].filter(Boolean).join(' ') || null;
     startNotice = null;
     startNoticeTaken = true;
+    // The window is there, and the operator is told: from here on the restore is over.
+    try {
+      restoreSettled(app.getPath('userData'));
+    } catch (error) {
+      log.warn('A restore could not be noted as over; the next start tells of it once more', error);
+    }
     operatorAsked = true;
     return text;
   });
@@ -6841,6 +6941,12 @@ function start(): void {
       sendToOperator(IPC.app.notice, { text });
     else startNotice = startNotice ? `${startNotice}\n\n${text}` : text;
   };
+  // Chromium's own list of what was typed, in the page that asks (ui/panels/edit-undo.ts).
+  handle(IPC.app.undoTyping, (e, how) => {
+    if (how === 'redo') e.sender.redo();
+    else e.sender.undo();
+    return null;
+  });
   handle(IPC.app.dismissRecovery, (e) => {
     if (fromOperator(e)) recovery = null;
     return null;
@@ -6887,16 +6993,19 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     track: (win) => appearance.track(win),
+    watchdog,
     // Picture in Picture's window opens on the kind last put in the box (pip/pip-places.ts), as its panel did.
     pipLast: () => pipPlaces.lastKind(),
   });
   stops.add('Messages and Timers windows', () => toolWindows?.close());
   // A small window to write a new message or timer in (edit null), or to change one (its id): alpha.28, P11.
-  handle(IPC.tools.open, (event, kind, edit) => {
+  handle(IPC.tools.open, (event, kind, edit, byKeyboard) => {
     const id = edit === null ? null : idSchema.safeParse(edit);
     if (!fromOperator(event) || !isToolWindowKind(kind) || (id !== null && !id.success))
       return { ok: false as const, message: 'This window cannot open that tool.' };
-    return toolWindows?.open(kind, id === null ? null : id.data) ?? { ok: true as const };
+    return (
+      toolWindows?.open(kind, id === null ? null : id.data, byKeyboard === true) ?? { ok: true as const }
+    );
   });
   handleToolWindowsClose({ fromOperator, windows: () => toolWindows });
   handle(IPC.tools.command, (event, command, seen) =>
@@ -6918,18 +7027,35 @@ function start(): void {
   );
   // The deck slide the operator points at (C3, Session 58: Q57-26): its first clip loaded ahead, where a click on its
   // row starts it, by every screen that loads what comes next (each output's Preloader, a node's too), never while
-  // this computer is short of memory (main/point-ahead.ts).
+  // this computer is short of memory (main/playlists/point-ahead.ts).
   const pointAhead = new PointAhead({
     deckAt: (t) => playable.order(t.presentationId, t.arrangementId)?.slides[t.slideIndex]?.slide.deck,
-    room: () => roomToLoadAhead(process.getSystemMemoryInfo(), process.platform),
-    tell: (clip) => {
+    styleOf: (id) => lowerThirds.get(id)?.look.style ?? null,
+    changesIn: function* ({ presentationId, playlistId }) {
+      // A slide without a change of its own comes with Drashti's default.
+      yield defaultTransition(settings).kind;
+      if (presentationId !== null) yield* presentations.changeKinds(presentationId);
+      if (playlistId !== null)
+        for (const id of playlists.presentationsIn(playlistId)) yield* presentations.changeKinds(id);
+    },
+    onAir: () => displayOnAir(),
+    room: (again) => roomToLoadAhead(process.getSystemMemoryInfo(), process.platform, again),
+    tell: (pointed) => {
       for (const w of BrowserWindow.getAllWindows())
-        if (!w.isDestroyed()) sendToPage(w, IPC.output.pointed, { clip });
-      nodeService?.tellPointed(clip);
+        if (!w.isDestroyed()) sendToPage(w, IPC.output.pointed, pointed);
+      nodeService?.tellPointed(pointed);
     },
   });
+  airChanged = () => {
+    pointAhead.update();
+  };
+  changesMayDiffer = () => {
+    void pointAhead.read();
+  };
   handle(IPC.output.getPointed, ({ sender }) =>
-    manager.screenIdFor(sender.id) !== undefined || streaming.isProgram(sender) ? pointAhead.current() : null,
+    manager.screenIdFor(sender.id) !== undefined || streaming.isProgram(sender)
+      ? pointAhead.current()
+      : NOTHING_POINTED,
   );
   stops.add('pointing ahead', () => {
     pointAhead.stop();
@@ -6942,8 +7068,7 @@ function start(): void {
   });
   handle(IPC.library.listPresentations, () => presentations.list());
   handle(IPC.library.listMedia, () => media.list());
-  // The words editor and themes: edited words and applied themes go back into the slides; Undo
-  // writes the kept copy back.
+  // Edited slides and applied themes go into the library; Undo writes the kept copy back.
   const revisions = new Revisions();
   const contentChanged = (ids: string[]) => {
     for (const id of ids) {
@@ -6964,8 +7089,18 @@ function start(): void {
       if (rows) presentations.setContent(styleNewText(rows, themes.themeOrDefault(null)));
     },
   });
+  /**
+   * A window's question that a quit waited for is answered, and the window closed: once that is done, on it goes. With a
+   * show begun meanwhile it is over: "Quit Drashti?" would open over the show, for a quit from before it.
+   */
+  const quitAgain = () => {
+    setImmediate(() => {
+      if (!shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse())) app.quit();
+    });
+  };
   // The slide editor (Session 55, Part 17a): a window of its own, so the show goes on in the operator window meanwhile.
   slideEditor = new SlideEditorWindow({
+    quitAgain,
     workArea: () =>
       (operatorWindow && !operatorWindow.isDestroyed()
         ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
@@ -6973,6 +7108,10 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     closed: () => cancelSourceEdits(),
+    watchdog,
+    lost: () => {
+      lostIn('The slide editor');
+    },
     track: (win) => {
       appearance.track(win);
     },
@@ -6984,7 +7123,7 @@ function start(): void {
   stops.add('slide editor', () => {
     editorWindow.close();
   });
-  // Simple Mode may edit presentations that its playlists hold. An unscoped read lists PDFs for Insert pages.
+  // Simple Mode may edit presentations that its playlists hold. An unscoped read lists PDFs for Add pages.
   const mayEditSlides = (presentationId?: string) =>
     !stops.done &&
     !quitStarted &&
@@ -6993,18 +7132,20 @@ function start(): void {
     (mode === 'pro'
       ? !simpleAccess()
       : presentationId === undefined || aPlaylistsPresentation(simpleScope(), presentationId));
-  /** One picture added to the library as Add files… adds it: its media id (a slide's picture, a lower third's logo). */
-  const importPicture = async (file: string): Promise<SlidePictureResult> => {
-    const done = await imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {});
-    if (!done.ok) return done;
-    const item = importRepo.report(done.run.id)?.items[0];
-    if (item?.target?.kind === 'media') return { ok: true, mediaId: item.target.id };
-    const issue = item?.issues.find((problem) => problem.severity === 'error');
-    return {
-      ok: false,
-      message: issue?.message ?? 'Drashti couldn’t add that picture. Choose another picture.',
-    };
-  };
+  /** One picture added to the library as Add files… adds it: a slide's, a lower third's logo, or one Drashti made. */
+  const pictures = new LibraryPictures({
+    start: (file, signal) => imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {}, signal),
+    report: (runId) => importRepo.report(runId),
+    isVideo: (mediaId) => media.kindAndName(mediaId)?.kind === 'video',
+    takeBack: (mediaId) => {
+      if (!isDeepStrictEqual(mediaRemoval.usage([mediaId]), NOT_USED)) return;
+      mediaRemoval.remove([mediaId]);
+      mediaRemovalChanged();
+    },
+    log: (message) => {
+      log.warn(message);
+    },
+  });
   handleSlideEditor({
     editor: editorWindow,
     fromOperator,
@@ -7015,14 +7156,19 @@ function start(): void {
         const parent = BrowserWindow.fromWebContents(e.sender);
         if (!parent) return null;
         const picked = await dialog.showOpenDialog(parent, {
-          title: 'Choose a picture for this slide',
-          buttonLabel: 'Add picture',
+          title: 'Choose a picture or video for this slide',
+          buttonLabel: 'Add',
           properties: ['openFile'],
-          filters: [IMAGE_FILE_FILTER],
+          filters: [
+            {
+              name: 'Pictures and videos',
+              extensions: [...IMAGE_FILE_FILTER.extensions, ...VIDEO_EXTENSIONS],
+            },
+          ],
         });
         return picked.canceled ? null : (picked.filePaths[0] ?? null);
       },
-      importFile: importPicture,
+      importFile: (file) => pictures.take(file),
     },
     // The show's F-keys from the editor's window: pressed in the operator window's page, which acts on them.
     showKey: (key) => {
@@ -7040,6 +7186,10 @@ function start(): void {
     prepareDisplay: (candidate, signal) => displayCopies.prepare(candidate, signal),
     // Media a deck's source preparation or Insert PDF pages brought back (review3's S1 on F1): told unnamed.
     mediaShown: mediaRemovalChanged,
+    defaultChanged: () => {
+      engine.refreshNext();
+      changesMayDiffer();
+    },
     mayChangeTranslations: () => mode === 'pro',
     choosePdfFile: async (e) => {
       const parent = BrowserWindow.fromWebContents(e.sender);
@@ -7079,7 +7229,7 @@ function start(): void {
     // After the requested PDF pages have opened, the reading behind ends its job whenever the show needs the computer
     // (anything up, or the stream on air or recording), and waits here, outside every queue, until the show is idle.
     showBusy: () => !pdfReadIdle(),
-    // Extract pages… to a new presentation and its Undo/Redo wait off air (x85); everything else here goes on.
+    // Copy pages out… to a new presentation and its Undo/Redo wait off air (x85); everything else here goes on.
     onAir: () => streaming.inUse() || testOnAir,
     waitForPdfIdle: (signal) => {
       if (signal.aborted || pdfReadIdle()) return Promise.resolve(!signal.aborted);
@@ -7103,9 +7253,10 @@ function start(): void {
     lookFor: (themeId, size) => themeLook(themes.themeOrDefault(themeId), size.width, size.height),
     changed: contentChanged,
     // A save in the editor's window: one change for the operator window's Undo.
-    saved: (saved) => {
-      sendToOperator(IPC.slideEditor.edited, saved);
+    saved: (saved, e) => {
+      if (editorWindow.isPage(e.sender)) sendToOperator(IPC.slideEditor.edited, saved);
     },
+    editorOpen: () => editorWindow.isOpen(),
   });
   sourcePreparing = () => slideEdits.sourcePreparing();
   /** Make a slide…'s keeping (set below, where the open playlist is known). */
@@ -7139,8 +7290,8 @@ function start(): void {
     chooseOutput: async (e, name) => {
       const parent = BrowserWindow.fromWebContents(e.sender);
       const options = {
-        title: 'Save a PDF copy',
-        buttonLabel: 'Save copy',
+        title: 'Save as PDF',
+        buttonLabel: 'Save',
         defaultPath: name.replace(/[\\/:*?"<>|]/gu, ' ').trim() + ' copy.pdf',
         filters: [{ name: 'PDF', extensions: ['pdf'] }],
       };
@@ -7154,7 +7305,7 @@ function start(): void {
     keepSlide: ({ png, name, place }, current) => keepPageSlide(png, name, place, current),
   });
   // Make a slide… (alpha.21, the owner's "add a slide button to create a slide in drashti"): the editor's window (or the
-  // operator window) asks; Pro Mode only, as Save a PDF copy is.
+  // operator window) asks; Pro Mode only, as Save as PDF is.
   handle(IPC.slideEditor.makeSlide, (e, request) => pdfEditor.makeSlide(e, request));
   handle(IPC.slideEditor.slidePlace, (e): SlidePlace => {
     if (!(fromOperator(e) || editorWindow.isPage(e.sender)) || mode !== 'pro') return { playlist: null };
@@ -7166,56 +7317,6 @@ function start(): void {
   pdfReadWaits.add(stopPdfOnAir);
   stops.add('PDF off-air guard', () => {
     pdfReadWaits.delete(stopPdfOnAir);
-  });
-  // Prepare translations (alpha.22, a22-mt): drafts from the offline engine (drashti-translate with a model pack's
-  // IndicTrans2 model) for the Translation… dialog only; a named reader checks each before it can show. Pro Mode, off
-  // air: what is under way stops when the stream goes on air. Nothing runs until the dialog asks.
-  const translateProgram = findTranslateHelper({
-    packaged: packaged(),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-    platform: process.platform,
-    arch: process.arch,
-  });
-  const translationEngine = new TranslationEngine({
-    program: () => translateProgram,
-    models: modelPacks,
-    log,
-  });
-  const translationOnAir = () => streaming.inUse() || testOnAir;
-  // Tests only (never a packaged Drashti): DRASHTI_TEST_TRANSLATE=1 stands in for the engine with x83's stand-in (a
-  // marked placeholder, never a translation), so the dialog's Prepare translations is driven without a model pack.
-  const testTranslate = !packaged() && sw('DRASHTI_TEST_TRANSLATE') === '1';
-  const standInTranslator = new StandInTranslator();
-  handleTranslation({
-    handle,
-    mayDraft: (e) =>
-      mayEditSlides() &&
-      mode === 'pro' &&
-      !e.sender.isDestroyed() &&
-      (fromOperator(e) || editorWindow.isPage(e.sender)),
-    onAir: translationOnAir,
-    liveCaptions: () => liveTranslation.running(),
-    engine: testTranslate
-      ? {
-          installed: () => true,
-          available: (from, to) => from !== to,
-          unknownModel: () => false,
-          translate: (source, from, to) => standInTranslator.translate(source, from, to),
-          cancel: () => undefined,
-        }
-      : translationEngine,
-  });
-  const stopTranslationOnAir = () => {
-    if (translationOnAir()) translationEngine.cancel();
-  };
-  stopDraftsForLiveCaptions = () => {
-    translationEngine.cancel();
-  };
-  pdfReadWaits.add(stopTranslationOnAir);
-  stops.add('translation engine', () => {
-    pdfReadWaits.delete(stopTranslationOnAir);
-    translationEngine.stop();
   });
   handle(IPC.library.exportPdf, (e, id, doc, stamp, pages) => pdfEditor.export(e, id, doc, stamp, pages));
   handle(
@@ -7238,7 +7339,7 @@ function start(): void {
   drainSourceEdits = () => slideEdits.drainSourcePreparation();
   stops.add('editor source generations', cancelSourceEdits);
   // The QR code… window's logo and Download… (Q60-28): Choose a Picture… and Download… are the system's own dialogs,
-  // and every picture of a code is made, and read back, in the QR worker, off Main's thread (library/qr-service.ts).
+  // and every picture of a code is made, and read back, in the QR worker, off Main's thread (library/qr/qr-service.ts).
   const qr = new QrService({
     settings,
     mediaDir,
@@ -7283,29 +7384,15 @@ function start(): void {
     if (done.ok) log.info('QR code: a code was saved where the operator chose');
     return done;
   });
-  /**
-   * A picture Drashti made (a QR code, a PDF page's part) kept in the library through an import as any picture is,
-   * from a temporary file: its media id, or null.
-   */
-  const keepMadePicture = async (
-    png: Uint8Array,
-    fileName: string,
-    prefix: string,
-  ): Promise<string | null> => {
-    const dir = await fsPromises.mkdtemp(join(tmpdir(), prefix));
-    try {
-      const file = join(dir, fileName);
-      await fsPromises.writeFile(file, png);
-      const done = await importPaths([file], {});
-      const made = done.ok
-        ? importRepo.report(done.run.id)?.items.find((i) => i.sourcePath === file)?.target
-        : undefined;
-      return made?.kind === 'media' ? made.id : null;
-    } finally {
-      // Gone once the import has its copy (Windows may hold it a moment: the system empties its temporary folder).
-      await fsPromises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
-    }
-  };
+  registerMadeBackgrounds({
+    allowed: (e, presentationId) =>
+      presentationId === null
+        ? fromOperator(e)
+        : editorWindow.isPage(e.sender) &&
+          mayEditSlides(presentationId) &&
+          presentations.content(presentationId) !== null,
+    keep: (jpeg, fileName, signal) => pictures.keep(jpeg, fileName, 'drashti-background-', signal),
+  });
   // New › QR code… (Session 55, Part 8, G): the code made offline, since alpha.20 in the QR worker and read back first
   // (with the logo in the middle when the window asks, Q60-28), kept as a picture in the library through an import as
   // any picture is, and one slide holding it large, with the words under it unless the window leaves them off.
@@ -7323,8 +7410,9 @@ function start(): void {
       typeof options === 'object' && options !== null ? options : {};
     const made = await qr.slidePicture(code, asked.logo === true);
     if (!made.ok) return { ok: false, message: made.message };
-    const mediaId = await keepMadePicture(made.png, 'QR code.png', 'drashti-qr-');
-    if (mediaId === null) return { ok: false, message: 'The code’s picture could not be kept: try again.' };
+    const kept = await pictures.keep(made.png, 'QR code.png', 'drashti-qr-');
+    if (!kept.ok) return kept;
+    await libraryTurns.turn();
     const libraryId = presentations.ensureLibrary('Default');
     const look = themeLook(themes.themeOrDefault(null), 1920, 1080);
     const id = presentations.insert(
@@ -7332,7 +7420,7 @@ function start(): void {
         libraryId,
         presentations.uniqueName(libraryId, qrSlideName(words)),
         words,
-        mediaId,
+        kept.mediaId,
         look,
         asked.words !== false,
       ),
@@ -7522,6 +7610,14 @@ function start(): void {
       if (level === 'warn') log.warn(message);
       else log.info(message);
     },
+    indexesDamaged: () => {
+      log.warn('An index of the library is damaged: all are built again at the next start');
+      try {
+        indexesAnewAtStart(libraryDb);
+      } catch (error) {
+        log.warn('The library could not be marked for it; the next backup looks at it once more', error);
+      }
+    },
     ...(testBackupRate ? { bytesPerSecond: testBackupRate } : {}),
   });
   eventsBackupsWas ??= scheduledBackups.view();
@@ -7558,7 +7654,7 @@ function start(): void {
     if (!fromOperator(e) || !operatorWindow) return notBackupsOperator;
     const picked = await dialog.showOpenDialog(operatorWindow, {
       title: 'Back Up Into',
-      message: 'Choose where scheduled backups go: a USB drive or another disk is best.',
+      message: 'Choose where scheduled backups go: a USB stick or another drive is best.',
       buttonLabel: 'Choose',
       properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
     });
@@ -7599,8 +7695,13 @@ function start(): void {
     ...(testUpdateRate ? { bytesPerSecond: testUpdateRate } : {}),
   });
   // The very last step: the installer may close Drashti as it starts, so everything else is done first.
+  // An install's checks can take a slow computer a minute, and the library is closed by now.
+  stops.addLast('longer for an install', () => {
+    lastDeadline?.later(UPDATE_DEADLINE_MS);
+  });
   stops.addLast('updates (an install at quit)', () => {
     updates.quit();
+    lastDeadline?.later(testQuitDeadline ?? QUIT_DEADLINE_MS);
   });
   const notUpdatesOperator = { ok: false as const, message: 'Only the operator window can update Drashti.' };
   handle(IPC.updates.view, () => updates.view());
@@ -7874,12 +7975,7 @@ function start(): void {
     fromOperator,
     operatorWindow: () => operatorWindow,
     pictureExtensions: () => IMPORTABLE_EXTENSIONS.filter((ext) => mediaKindOf(`x.${ext}`) === 'image'),
-    importPicture: async (file) => {
-      const done = await importPaths([file], {});
-      if (!done.ok) return null;
-      const made = importRepo.report(done.run.id)?.items.find((i) => i.sourcePath === file)?.target;
-      return made?.kind === 'media' ? made.id : null;
-    },
+    keepPicture: (png, name) => pictures.keep(png, `${name}.png`, 'drashti-quote-'),
     changed: (view) => {
       sendToOperator(IPC.wallpapers.changed, view);
       // The phones list them too (Session 55, Part 9).
@@ -7893,7 +7989,7 @@ function start(): void {
       log.info(line);
     },
   });
-  // ---- Lower Thirds (Session 44, shared/lower-thirds.ts): the library's, shown and hidden as engine commands --
+  // ---- Lower Thirds (Session 44, shared/lower-thirds/lower-thirds.ts): the library's, shown and hidden as engine commands --
   const lowerThirds = new LowerThirdRepo(db);
   // Those deleted before this start can no longer be undone.
   lowerThirds.purge();
@@ -7992,6 +8088,7 @@ function start(): void {
     };
   // The Lower Thirds studio (Session 55, Part 16): a window of its own, where they are made, shown and hidden.
   const studio = new LowerThirdsStudio({
+    quitAgain,
     workArea: () =>
       (operatorWindow && !operatorWindow.isDestroyed()
         ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
@@ -8006,6 +8103,10 @@ function start(): void {
     },
     minimized: (on) => {
       studioLive.pause(on);
+    },
+    watchdog,
+    lost: (closes) => {
+      lostIn('The Lower Thirds studio', closes);
     },
     log: (line) => {
       log.info(line);
@@ -8064,6 +8165,8 @@ function start(): void {
     if (shown && engine.current.layers.lowerThird?.id === saved)
       engine.dispatch({ type: 'showLowerThird', lowerThird: shown });
     log.info(`Lower thirds: ${which.data === null ? 'made' : 'changed'} one`);
+    // Just made or changed, it is the one that may be shown next: the screens make it ready.
+    pointAhead.point({ lowerThirdId: saved });
     return { ok: true as const, id: saved };
   });
   handle(IPC.lowerThirds.remove, (e, raw) => {
@@ -8102,7 +8205,7 @@ function start(): void {
         message: unreadPictureWords(extOf(file)) ?? 'Choose a picture such as JPEG or PNG.',
       };
     if (!fromLowerThirds(e)) return notLowerThirdOperator;
-    return importPicture(file);
+    return pictures.take(file);
   });
   // The MIDI controller's settings: which device, and what its notes and controllers do.
   const midiNow = () => midiSettingsNow(settings.get('midi'));
@@ -8135,12 +8238,9 @@ function start(): void {
   });
 
   // ---- the local network ----------------------------------------------------------
-  // Phones and tablets on the mandir's Wi-Fi, once paired (README "The local network"). Off until
+  // Phones and tablets on the mandir's Wi-Fi, once paired (docs/reference/phones.md). Off until
   // the operator turns it on (Pro Mode only); the server runs in a worker of its own.
-  // Files between Drashti and its phones (Session 54): playlists shared with them, and files a phone adds, sent into
-  // the media folder's uploads folder and imported as a dropped file is (network/phone-files.ts).
-  const phoneDevices = new DeviceRepo(db);
-  /** The playlist open in Pro Mode's window, as it says (Session 55, Part 8: a phone's Add photos go there). */
+  /** The playlist open in Pro Mode's window, as it says. */
   let openInPro: string | null = null;
   /** Make a slide… (alpha.21): the playlist a made slide can go into, Pro Mode's open one (a playlist, not a folder). */
   const openPlaylistForSlides = (): { id: string; name: string } | null => {
@@ -8169,18 +8269,17 @@ function start(): void {
     if (!canKeep()) return cancelled;
     // The picture's file is named as its slide is (Media lists it by that name).
     const file = `${cutText(name.replace(/[\\/:*?"<>|]/gu, ' ').trim(), 120) || 'Page'}.png`;
-    const pictures = Array.isArray(png) ? png : [png];
+    const pages = Array.isArray(png) ? png : [png];
     const mediaIds: string[] = [];
-    for (const [index, picture] of pictures.entries()) {
+    for (const [index, picture] of pages.entries()) {
       if (!canKeep()) return cancelled;
-      const mediaId = await keepMadePicture(
+      const kept = await pictures.keep(
         picture,
-        pictures.length === 1 ? file : `${String(index + 1)} ${file}`,
+        pages.length === 1 ? file : `${String(index + 1)} ${file}`,
         'drashti-page-slide-',
       );
-      if (mediaId === null)
-        return { ok: false, message: 'The slide’s picture could not be kept: try again.' };
-      mediaIds.push(mediaId);
+      if (!kept.ok) return kept;
+      mediaIds.push(kept.mediaId);
     }
     if (!canKeep()) return cancelled;
     const libraryId = presentations.ensureLibrary('Default');
@@ -8204,42 +8303,14 @@ function start(): void {
       playlist: itemId !== null && playlist ? playlist.name : null,
     };
   };
+  // The playlists an earlier Drashti shared with its phones, and what its phones left half sent (network/phones/phone-files.ts).
   const phoneFiles = new PhoneFiles({
-    db: libraryDb,
     settings,
     playlists,
-    presentations,
-    search,
-    device: (id) => phoneDevices.get(id),
-    mediaDir,
     dir: join(mediaDir, UPLOADS_DIR),
-    importFiles: async (paths) => {
-      const result = await imports.start(paths, {});
-      return result.ok ? { ok: true, runId: result.run.id } : { ok: false, message: result.message };
+    log: (message) => {
+      log.warn(message);
     },
-    report: (runId) => importRepo.report(runId),
-    onAir: () => streaming.inUse() || testOnAir,
-    simpleMode: () => mode === 'simple',
-    notice: (text) => {
-      sendToOperator(IPC.app.notice, { text });
-    },
-    changed: (renamed) => {
-      for (const id of renamed) slides.invalidate(id);
-      libraryChanged(true);
-      playlistsChanged();
-    },
-    log: (level, message) => {
-      if (level === 'warn') log.warn(message);
-      else log.info(message);
-    },
-    // Tests only (never a packaged Drashti): a smaller size limit.
-    maxBytes: Number(sw('DRASHTI_TEST_UPLOAD_MAX_BYTES') ?? 0) || undefined,
-    // No file is taken while Drashti is not let in (Session 54).
-    letIn: isLetIn,
-    // A phone's Add photos (Session 55, Part 8): the playlist open in Pro Mode's window; none in Simple Mode.
-    openPlaylist: () => (mode === 'pro' ? openInPro : null),
-    // Question 5 (3 Nov 2026): in Simple Mode a phone's pictures go to the end of its playlist (the open one, Session 56).
-    simplePlaylist: () => (mode === 'simple' ? simplePlaylist.current() : null),
   });
   // The library's changes a phone makes as the window does (Session 54, the phone as a full Drashti): filled in
   // below, where the window's own requests for them are registered.
@@ -8280,6 +8351,7 @@ function start(): void {
     chatViewWaiting = true;
     setTimeout(() => {
       chatViewWaiting = false;
+      if (stops.done) return;
       sendToOperator(IPC.chat.changed, net.chatView());
     }, 500);
   };
@@ -8304,6 +8376,7 @@ function start(): void {
       later.write(key, run);
     },
     settings,
+    nodePort: () => nodeService?.portInUse ?? null,
     spawn: () =>
       perfNetworkInMain
         ? inProcessNetworkWorker()
@@ -8325,7 +8398,6 @@ function start(): void {
       previewDir: join(app.getPath('userData'), 'Network', 'previews'),
       localName: localName(),
       refuseLoopback: networkRefuseLoopback,
-      uploads: { dir: join(mediaDir, UPLOADS_DIR), mediaDir },
     }),
     localName: () => networkShown?.localName ?? localName(),
     // Tests only: a file's addresses, so an end-to-end test moves this computer to another network (alpha.28).
@@ -8542,6 +8614,7 @@ function start(): void {
     },
     // With the window request's own arguments where a phone's has them (Session 55, Part 9: Simple Mode's bounds).
     refused: (channel, args) => refusalFor(channel, args) !== undefined,
+    giveWay: giveWayFor,
     // In words true for this computer's access (Session 55).
     refusal: () => simpleRefusalText(modes.simpleOnly()),
     // In Simple Mode a phone does only what its window does (Session 55, the owner's answer of 30 Oct 2026).
@@ -8578,7 +8651,6 @@ function start(): void {
     net.hint('flow');
   };
   void flowLoaded.then(flowToPhones);
-  net.resume();
   stops.add('network', () => net.close());
   // The chat's day (alpha.23): a new day empties it (and unpairs its phones) within a minute of midnight, even with no
   // one asking; what waits to be written is written as Drashti quits.
@@ -8613,13 +8685,6 @@ function start(): void {
       ? osc.configure(settings)
       : { ok: false as const, message: 'Only the operator window can change OSC settings.' },
   );
-  // On air or off, the phones' pieces come slower or at full speed again (Session 54).
-  phoneFiles.watch(() => {
-    net.uploadsChanged();
-  });
-  stops.add('files from phones', () => {
-    phoneFiles.close();
-  });
 
   // ---- output nodes (Session 13) ----------------------------------------------------------------
   const nodeRepo = new NodeRepo(db);
@@ -8704,6 +8769,7 @@ function start(): void {
     },
     screens: screenRepo,
     settings,
+    phonePorts: () => net.ports,
     pointed: () => pointAhead.current(),
     spawn: () =>
       spawnLinkWorker((line) => {
@@ -8780,7 +8846,7 @@ function start(): void {
       sendToOperator(IPC.nodes.thumbs, thumbs);
     },
     // A paired computer's screen could not play a video (Q60-44, the owner's answer A): it keeps what it showed; the
-    // video plays on everywhere else, and the operator is told, once for each node and showing (media/cannot-play.ts).
+    // video plays on everywhere else, and the operator is told, once for each node and showing (media/playing/cannot-play.ts).
     videoCue: (nodeId, report) => {
       if (
         screenRepo.screen(report.screenId)?.nodeId !== nodeId ||
@@ -8830,6 +8896,8 @@ function start(): void {
   });
   nodeService = nodes;
   nodes.resume();
+  // With the nodes known: the phones' secure address keeps off their port.
+  net.resume();
   stops.add('nodes', () => nodes.close());
   // Pictures of Main's own outputs for the dashboard, every few seconds while it is open.
   let localThumbs: NodeJS.Timeout | null = null;
@@ -8963,6 +9031,7 @@ function start(): void {
     if (screenId && heartbeatDeaf.has(screenId)) return null;
     const r = raw as {
       droppedFrames?: unknown;
+      commandMs?: unknown;
       paintedRev?: unknown;
       warming?: unknown;
       missingFonts?: unknown;
@@ -8979,10 +9048,12 @@ function start(): void {
       log.info(warmUpEndLine(name, warmUpEnd));
       // Which path it took at its cap: the rest drawn at once (sc-warm), on a line of its own.
       if (warmUpEnd.atOnce) log.info(warmUpAtOnceLine(name));
-      // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21), and
-      // so does an output (outputs/outputs-warm.ts).
-      streamPageWarmUp.hallEnded(warmUpEnd.how);
-      outputsWarmed.ended(warmUpEnd);
+      // One drawn whole: an output opened from now on draws without a warm-up of its own (outputs/warm-up/outputs-warm.ts), and
+      // so does the stream's page (Session 60, X21), never by one begun before the GPU process stopped (alpha.31).
+      const counted = outputsWarmed.ended(warmUpEnd, e.sender.id);
+      if (counted) streamPageWarmUp.hallEnded(warmUpEnd);
+      // Every pass of it drawn: none at the next start (outputs/warm-up/warmed-before.ts).
+      if (warmUpEnd.whole) warmedBefore.drewWhole('hall');
     }
     // Its page's first painted frame, once per page: the start's last phase line (Sessions 31–36, PERF-1).
     const first = r?.firstPaint;
@@ -9004,17 +9075,30 @@ function start(): void {
     if (screenId && typeof r?.droppedFrames === 'number' && typeof r.paintedRev === 'number') {
       const missingFonts = missingFontsIn(r.missingFonts);
       const before = localReports.get(screenId)?.missingFonts.join('|') ?? '';
+      if (typeof r.commandMs === 'number')
+        health.sample(`output:${e.sender.id}`, 'command-ms', r.commandMs, 250, Date.now());
+      watchHealthContents(e.sender);
+      health.sample(`output:${e.sender.id}`, 'late-frames', r.droppedFrames, 0, Date.now());
+      const videoHealth = videosIn(r.videos);
+      if (videoHealth)
+        health.sample(
+          `output:${e.sender.id}`,
+          'video-not-ready',
+          videoHealth.filter((v) => !v.paused && v.readyState < 2).length,
+          0,
+          Date.now(),
+        );
       localReports.set(screenId, { droppedFrames: r.droppedFrames, paintedRev: r.paintedRev, missingFonts });
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
       hearReport(heartbeat, screenId, r);
       // A deck's step clip with no first frame there yet (alpha.28, the owner's "Measure, then show"): LIVE says it is
-      // starting on that screen while its report says so, from 2 s after its step went up (outputs/deck-clip-starting.ts).
+      // starting on that screen while its report says so, from 2 s after its step went up (outputs/warm-up/deck-clip-starting.ts).
       const deckClipLog = liveLines.deckClipsHeard(
         screenId,
         deckClipsIn(r.deckClips),
-        engine.current,
-        Date.now(),
+        engine.drawn,
+        engine.drawnNow(),
         screenWords().get(screenId) ?? screenId,
       );
       if (deckClipLog !== null) log.info(deckClipLog);
@@ -9154,7 +9238,6 @@ function start(): void {
     fromOperator(e) ? net.renameDevice(id, name) : notNetworkOperator,
   );
   handle(IPC.network.revokeDevice, (e, id) => (fromOperator(e) ? net.revokeDevice(id) : notNetworkOperator));
-  handle(IPC.network.setAddFiles, (e, on) => (fromOperator(e) ? net.setAddFiles(on) : notNetworkOperator));
 
   // The chat (alpha.23): the operator window's Chat section only. Simple Mode's lock answers Clear chat, Remove and
   // the Chat QR (simple-mode.ts); sending as the operator is Simple Mode Features' (a22-chat-operator).
@@ -9253,10 +9336,19 @@ function start(): void {
   );
   handle(IPC.timers.remove, (e, timerId) =>
     timerChange(e, () => {
-      const id = idSchema.safeParse(timerId);
-      return id.success && timers.remove(id.data)
-        ? { ok: true, id: id.data }
-        : { ok: false, message: 'That timer no longer exists.' };
+      const before = timers.list().find((t) => t.id === timerId);
+      if (!before || !timers.remove(before.id)) return { ok: false, message: 'That timer no longer exists.' };
+      // Deleted in its own small window, which closes: Undo is the operator window's (alpha.31), as a message's is.
+      if (!fromOperator(e)) sendToPage(operatorWindow, IPC.tools.timerRemoved, before);
+      return { ok: true, id: before.id };
+    }),
+  );
+  handle(IPC.timers.restore, (e, timer) =>
+    timerChange(e, () => {
+      const t = keptTimerSchema.safeParse(timer);
+      if (!t.success) return badTimer;
+      timers.put(t.data);
+      return { ok: true, id: t.data.id };
     }),
   );
   /**
@@ -9267,9 +9359,9 @@ function start(): void {
     const at = startTimeSchema.safeParse(time);
     if (!at.success)
       return { ok: false, message: 'Write the sabha’s time as hours and minutes, for example 19:30.' };
-    // A time already come today would go at once.
+    // A time already come (just after midnight, last night's too) would go at once.
     if (startTimeGone(at.data, Date.now()))
-      return { ok: false, message: 'That time has already come today: write the sabha’s time later today.' };
+      return { ok: false, message: 'That time has already come: write one still to come.' };
     const fields = startCountdownFields(at.data);
     const was = timers.list().find((t) => t.name === START_COUNTDOWN_NAME);
     const id = was ? (timers.update(was.id, fields) ? was.id : null) : timers.create(fields);
@@ -9284,6 +9376,7 @@ function start(): void {
       : { ok: false, message: 'Only the operator window or Timers window can do that.' },
   );
   const playlistsChanged = () => {
+    changesMayDiffer();
     // A live item's order may have changed, and what comes next may be different.
     engine.reorderLive();
     engine.refreshNext();
@@ -9471,7 +9564,7 @@ function start(): void {
       return playlistFileFailure(error instanceof M3uError ? error.message : fileProblem(error, 'write'));
     }
   });
-  // ---- a playlist's running order (alpha.22; main/running-order.ts) ----------------------------------
+  // ---- a playlist's running order (alpha.22; main/playlists/running-order.ts) ----------------------------------
   // For the sanchalak, the anchor and the sound desk before a sabha: one of the operator's playlists (never a folder,
   // a template or an audio playlist), read as it is now. Copy running order puts its plain lines on the clipboard, by
   // the main process (a page's own clipboard is refused: windows/security.ts).
@@ -9492,7 +9585,7 @@ function start(): void {
       () => ({ ok: false, message: 'The running order could not be copied: try again.' }) as const,
     );
   });
-  // Print running order… and Save running order as PDF…: from a hidden window as the manual is (main/manual-print.ts),
+  // Print running order… and Save running order as PDF…: from a hidden window as the manual is (main/guides/manual-print.ts),
   // one page at a time across every printer, and never while the show is live (printingLive, the Manual's).
   const runningOrderPrinter = new RunningOrderPrinter({
     source: (playlistId) => runningOrderSource(playlistId),
@@ -9550,6 +9643,7 @@ function start(): void {
   const smartFolders = new SmartFolders({
     db: libraryDb,
     playlists,
+    turn: () => libraryTurns.turn(),
     importFiles: async (paths, options) => {
       const result = await imports.start(paths, options);
       return result.ok ? { ok: true, runId: result.run.id } : { ok: false, message: result.message };
@@ -9613,10 +9707,13 @@ function start(): void {
   // The computer asleep: the outputs' heartbeat counts none of that time against a page's limits (ALPHA30-DEFERRED #13).
   powerMonitor.on('suspend', () => {
     heartbeat.asleep();
+    clockSteps.sleeps();
   });
   // After the computer sleeps, the folder may have changed with no word of it.
   powerMonitor.on('resume', () => {
     heartbeat.awake();
+    clockSteps.wakes();
+    engine.sayClock();
     dropFolder.rescan();
     // The stream's encoder watchdog never counts a sleep as an encoder stuck (alpha.27 encwatch).
     stream.resumed();
@@ -9687,18 +9784,12 @@ function start(): void {
     },
     opened: (playlistId) => {
       continueKeeper.opened(playlistId);
+      pointAhead.opened({ playlistId });
       // The window says which it has open, or that it closed it: Simple Mode takes Pro Mode's as it comes (Session 55),
-      // and since Session 56 follows what its own window opens; a phone then opens that one (it reads the hall again),
-      // and its pictures go there.
-      if (simplePlaylist.opened(playlistId, mode)) {
-        network.uploadsChanged();
-        network.hint('mode');
-      }
-      // A phone's Add photos go to it (Session 55, Part 8): the phones hear which.
-      if (mode === 'pro' && playlistId !== openInPro) {
-        openInPro = playlistId;
-        network.uploadsChanged();
-      }
+      // and since Session 56 follows what its own window opens; a phone then opens that one (it reads the hall again).
+      if (simplePlaylist.opened(playlistId, mode)) network.hint('mode');
+      // Make a slide… puts its slide there (alpha.21).
+      if (mode === 'pro') openInPro = playlistId;
       if (playlistId === null) return;
       // Opened on Main, a playlist from an earlier week counts as this week's: nodes copy its media.
       const since = new Date(Date.now() - RECENT_DAYS * 24 * 3600 * 1000).toISOString();
@@ -9832,8 +9923,11 @@ function start(): void {
     return importNotices.take();
   });
   handle(IPC.media.saveStill, async (e, mediaId, jpeg) => {
-    if (!fromOperator(e) || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) {
-      return { ok: false as const, message: 'Only the operator window can keep still frames.' };
+    // The slide editor too: a video put on a slide from there has no still yet, and was a dark box without one. And
+    // the hidden page that prints slides, for a video no window has shown yet.
+    const from = fromOperator(e) || editorWindow.isPage(e.sender) || pdfCopies.prints(e.sender);
+    if (!from || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) {
+      return { ok: false as const, message: 'This window cannot keep still frames.' };
     }
     const file = media.file(mediaId);
     if (!file?.sha256 || file.missing) return { ok: false as const, message: 'That media item has no file.' };
@@ -9862,11 +9956,16 @@ function start(): void {
     renditionOf: (id) => editedPlaying.renditionOf(id),
   });
   const history = new PlayHistory(
-    { later: (key, run) => later.write(key, run), media: historyMedia, now: () => Date.now() },
-    engine.current,
+    {
+      later: (key, run) => later.write(key, run),
+      media: historyMedia,
+      now: () => engine.drawnNow(),
+      date: () => Date.now(),
+    },
+    engine.drawn,
   );
   engine.onChange((state) => {
-    history.changed(state);
+    history.changed(engine.drawn);
     music.follow(state);
   });
   stops.add('play history', () => {
@@ -9879,7 +9978,7 @@ function start(): void {
       : null,
   );
   // Snapshot (alpha.20, the time bar's ⋯; the owner's "Yes, all A" to Q60-39 P6 (d) A): the frame on the screens, made
-  // from the video's own file (media/snapshot.ts), a PNG in Media through the import, never put up. Pro Mode's.
+  // from the video's own file (media/pictures/snapshot.ts), a PNG in Media through the import, never put up. Pro Mode's.
   handle(IPC.media.snapshot, (e, playing) => {
     const ref = playingSchema.safeParse(playing);
     if (!fromOperator(e) || !ref.success)
@@ -10001,12 +10100,12 @@ function start(): void {
   };
   handle(IPC.media.notOnScreens, (e) => (fromOperator(e) ? notOnList() : []));
   // Play on a video a screen said it could not play is followed by the take-off (the owner's QA23-HALLDROP-1 (b),
-  // "Take it off at Play (Rec.)", as his Q60-31; media/not-on-screens-follow.ts).
+  // "Take it off at Play (Rec.)", as his Q60-31; media/playing/not-on-screens-follow.ts).
   liveLines.connectPlay({
     later: (run) => {
       setImmediate(run);
     },
-    state: () => engine.current,
+    state: () => engine.drawn,
     takeOff: (mediaId, startedAt) => engine.cannotPlay(mediaId, startedAt),
     tell: (text) => {
       sendToOperator(IPC.app.notice, { text });
@@ -10024,7 +10123,7 @@ function start(): void {
     if (screenId === undefined || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) return null;
     if (typeof startedAt !== 'number' || !Number.isFinite(startedAt)) return null;
     const file = media.kindAndName(mediaId);
-    if (file?.kind !== 'video' || !stillUp(engine.current, mediaId, startedAt)) return null;
+    if (file?.kind !== 'video' || !stillUp(engine.drawn, mediaId, startedAt)) return null;
     heartbeat.starting(screenId);
     const screenName = nameOfScreen(screenId) ?? screenId;
     if (liveLines.starting(mediaId, startedAt, screenId, screenName, file.name))
@@ -10042,8 +10141,8 @@ function start(): void {
     );
     return null;
   });
-  engine.onChange((state) => {
-    liveLines.showChanged(state);
+  engine.onChange(() => {
+    liveLines.showChanged(engine.drawn);
   });
   // A video whose element failed on a page that draws the show (Q60-31, the owner's own bug: the hall went black while
   // its sound played on, never taken off, nobody told): taken off as one whose picture cannot be drawn (its sound with
@@ -10070,7 +10169,7 @@ function start(): void {
     const kind = errorKindWords(code);
     const detail = words === '' ? '' : `: ${cutText(words, 300, '…')}`;
     // No first frame within FIRST_FRAME_MS (Q60-44): heeded from Main's own screens, what the hall sees; LIVE's or the
-    // stream's page alone only logs it (shared/no-picture.ts).
+    // stream's page alone only logs it (shared/screens/no-picture.ts).
     if ((code === NO_FIRST_FRAME || code === NO_START_IN_TIME) && screenId === undefined) {
       log.info(
         `A video had ${kind} on ${whereWords([where])}: ${mediaId}; left up (only a screen’s takes it off)`,
@@ -10093,7 +10192,7 @@ function start(): void {
             code,
             words,
             took,
-            stillUp: stillUp(engine.current, mediaId, startedAt),
+            stillUp: stillUp(engine.drawn, mediaId, startedAt),
           },
           startedAt,
         );
@@ -10150,7 +10249,7 @@ function start(): void {
     return screens.snapshot();
   });
   // The screens' changes, as the window's requests and a phone's make them alike (Session 54: the phone as a full
-  // Drashti, network/desktop-answers.ts). Only the window's own request ever says it agreed to cover the controls.
+  // Drashti, network/phones/desktop-answers.ts). Only the window's own request ever says it agreed to cover the controls.
   const screenChanges = {
     createGroup: (name: unknown) => screens.createGroup(name),
     setGroupRole: (id: unknown, role: unknown) => {
@@ -10233,14 +10332,14 @@ function start(): void {
     fromOperator(e) ? screens.setAdjusting(screenId, on) : notAllowed,
   );
   // What the screens did by themselves (Session 55), for a window that opened after it was said, until it is closed.
-  handle(IPC.screens.lastSaid, (e) => (fromOperator(e) ? lastSaid : null));
+  handle(IPC.screens.lastSaid, (e) => (fromOperator(e) ? saidNow : []));
   // The Stage preview (alpha.22): opened, or brought forward, from the Stage screen panel.
   handle(IPC.screens.openStagePreview, (e) => {
     if (fromOperator(e)) openStagePreview();
     return null;
   });
   handle(IPC.screens.saidClosed, (e, id) => {
-    if (fromOperator(e) && lastSaid?.id === id) lastSaid = null;
+    if (fromOperator(e)) saidNow = saidNow.filter((s) => s.id !== id);
     return null;
   });
   handle(IPC.screens.uncoverOperator, (e) => {
@@ -10331,6 +10430,24 @@ function start(): void {
   // ---- streaming (operator window; the stream's page for its own calls) ---------------
   const notOperator = { ok: false as const, message: 'Only the operator window can change the stream.' };
   handle(IPC.stream.status, () => streaming.status());
+  handle(IPC.stream.openCompletion, async (e, id) => {
+    if (!fromOperator(e)) return notOperator;
+    const target = typeof id === 'string' ? streaming.completionTarget(id) : null;
+    if (!target)
+      return { ok: false as const, message: 'That finished recording or stream is no longer available.' };
+    try {
+      if ('file' in target) {
+        const error = await shell.openPath(target.file);
+        if (error) throw new Error('Open failed');
+      } else await openSafeExternal(target.url);
+      return { ok: true as const, status: streaming.status() };
+    } catch {
+      return {
+        ok: false as const,
+        message: 'Could not open it. Check the recording folder or stream address.',
+      };
+    }
+  });
   handle(IPC.stream.setLayout, (e, layout) => (fromOperator(e) ? streaming.setLayout(layout) : notOperator));
   handle(IPC.stream.watchPreview, (e, on) => {
     if (fromOperator(e)) streaming.watchPreview(e.sender, on === true);
@@ -10412,7 +10529,7 @@ function start(): void {
     return null;
   });
   // The stream's page drew its warm-up whole (K15): a hall screen decided from then draws the show at once, never
-  // holding the stream's frames with a warm-up of its own (outputs/outputs-warm.ts). From the stream's page only, its
+  // holding the stream's frames with a warm-up of its own (outputs/warm-up/outputs-warm.ts). From the stream's page only, its
   // one word only: anything else, and a hall screen warms itself up as before.
   handle(IPC.stream.pageWarmUp, (e, word: unknown) => {
     if (streaming.isProgram(e.sender)) outputsWarmed.streamSaid(word);
@@ -10505,7 +10622,7 @@ function start(): void {
   // The screens' pages only: an output, the stream's page, and the operator window's pictures of them.
   const screenPage = (e: IpcMainInvokeEvent) =>
     fromOperator(e) || manager.screenIdFor(e.sender.id) !== undefined || streaming.isProgram(e.sender);
-  /** Who asks (outputs/stage-preview.ts liveAnswer): the Stage preview, or a screen's page. */
+  /** Who asks (outputs/setup/stage-preview.ts liveAnswer): the Stage preview, or a screen's page. */
   const livePage = (e: IpcMainInvokeEvent) => ({
     preview: isStagePreview(e.sender.id),
     screen: screenPage(e),
@@ -10581,7 +10698,12 @@ function start(): void {
     inputs.report(id, report);
     return null;
   });
-  handle(IPC.videoInputs.status, () => inputs.status());
+  // Asking macOS whether the cameras may be used holds the main process for a moment, the first time: never while the
+  // operator window is still drawing (alpha.31).
+  handle(IPC.videoInputs.status, async () => {
+    await afterFirstWindow.wait();
+    return inputs.status();
+  });
   // The cameras the operator window sees, by name (Session 54): a phone naming an input chooses among them.
   handle(IPC.videoInputs.cameras, (e, raw) => {
     const names = fromOperator(e) ? cameraNamesIn(raw) : null;
@@ -10634,7 +10756,7 @@ function start(): void {
     }
     return null;
   });
-  // ---- the opening (Session 55, the owner's brief of 3 Nov 2026; alpha.16, his words of 11 Nov: shared/opening.ts) ---
+  // ---- the opening (Session 55, the owner's brief of 3 Nov 2026; alpha.16, his words of 11 Nov: shared/wallpapers/opening.ts) ---
   // Two seconds as Drashti starts, over the operator window only, decided once (opening/opening-start.ts); its photo
   // and the pack's sound kept with the library and changed in File › Opening… (Pro Mode). Never their names in the log.
   const opening = new OpeningService({
@@ -10994,33 +11116,78 @@ function start(): void {
 
   // ---- windows --------------------------------------------------------------
   const showingCount = () => manager.status().filter((st) => st.state === 'showing').length;
+  /** The windows that have changes not saved. */
+  const unsavedWindows = () =>
+    [
+      { name: 'slide editor', win: slideEditor?.unsaved() },
+      { name: 'Lower Thirds studio', win: studio.unsaved() },
+    ].flatMap(({ name, win }) => (win ? [{ name, win }] : []));
+  /** Before a restart is asked about: gone to and said, when one has changes that the restart would throw away. */
+  const unsavedFirst = (): boolean => {
+    const [first] = unsavedWindows();
+    if (!first) return false;
+    sendToOperator(IPC.app.notice, {
+      text: `The ${first.name} has changes that are not saved. Save them or close it, then try again.`,
+    });
+    bringForward(first.win);
+    return true;
+  };
   /** Ask before anything that would black out the screens or end the stream. Returns true when it is fine to quit. */
   const confirmQuit = (): boolean => {
     // Stopped (Session 54): the screens are black and the stream has ended; Quit is the one thing that works.
     if (accessState().phase === 'stopped') return true;
-    if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse())) return true;
+    if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse()))
+      // With nothing on the screens that is not asked, and changes not saved ask for themselves, one window at a time.
+      return (
+        quitConfirmed || noQuitConfirm || ![slideEditor, studio].some((editor) => editor?.asksBeforeQuit())
+      );
+    // The question holds the main thread up for as long as it is open: no quit from before watches it.
+    unwatchQuit();
     const parent = operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : undefined;
+    const unsaved = unsavedWindows();
     const options = {
       type: 'warning' as const,
-      buttons: ['Keep showing', 'Quit Drashti'],
+      buttons: ['Keep showing', 'Quit Drashti', ...unsaved.map(({ name }) => `Go to the ${name}`)],
       defaultId: 0,
       cancelId: 0,
       message: 'Quit Drashti?',
-      detail: quitDetail(showingCount(), streaming.wanted()),
+      detail:
+        quitDetail(showingCount(), streaming.wanted()) +
+        unsaved
+          .map(({ name }) => ` The ${name} has changes that are not saved: quitting throws them away.`)
+          .join(''),
     };
     const choice = parent ? dialog.showMessageBoxSync(parent, options) : dialog.showMessageBoxSync(options);
     quitConfirmed = choice === 1;
+    const goTo = unsaved[choice - 2];
+    if (goTo && !goTo.win.isDestroyed()) bringForward(goTo.win);
     return quitConfirmed;
   };
 
   /** The operator window made again after a refused source stop (review S3): set where its listeners are known. */
   let reopenOperatorWindow: () => void = () => undefined;
+  /** The edits asked before this quit: waited for, or all gone; null: no quit now. */
+  let editsBeforeQuit: 'waits' | 'gone' | null = null;
+  /** When a quit last stayed open for one that could not be saved. */
+  let staysOpenAt = -Infinity;
   const quitResume: QuitResume = {
     libraryOpen: () => db !== null,
     reset: () => {
+      editsBeforeQuit = null;
       quitStarted = false;
       quitting = false;
       quitConfirmed = false;
+      unwatchQuit();
+      lastDeadline?.stop();
+      lastDeadline = null;
+      const restart = restarting;
+      restarting = null;
+      // Never thrown on: the screens still come back after it.
+      try {
+        restart?.refused();
+      } catch (error) {
+        log.error('Drashti could not take back what its restart was for', error);
+      }
     },
     // Told as the quit went ahead (before-quit, below), before the source stop's gate refused it (bughunt S3-2).
     partsBack: () => {
@@ -11042,8 +11209,69 @@ function start(): void {
   const resumeAfterQuitRefused = () => {
     resumeAfterRefusal(quitResume, false);
   };
+  /**
+   * The operator's edits that wait for the library (alpha.31) are made first, while every window is there (each waits
+   * 5 s at most), and the quit goes on by itself: once, never for what a phone goes on asking. One refused is said, and
+   * Drashti stays open: nothing is lost without a word. Quit pressed again within a minute quits, whatever is refused.
+   * Whether the quit is held for them.
+   */
+  const editsFirst = (event: { preventDefault: () => void }): boolean => {
+    if (editsBeforeQuit === 'gone') return false;
+    const made = editsBeforeQuit === 'waits' ? null : libraryTurns.drained();
+    if (made) {
+      const refused = unsavedCount;
+      void made.then(() => {
+        editsBeforeQuit = 'gone';
+        const said = performance.now() - staysOpenAt < 60_000;
+        if (unsavedCount === refused || said) {
+          app.quit();
+          return;
+        }
+        staysOpenAt = performance.now();
+        resumeAfterRefusal(quitResume, true);
+      });
+      editsBeforeQuit = 'waits';
+    } else if (!editsBeforeQuit) {
+      editsBeforeQuit = 'gone';
+      return false;
+    }
+    event.preventDefault();
+    return true;
+  };
+  /**
+   * Drashti quits and starts again, its question asked already. `sure` runs as nothing can refuse the quit any more
+   * (will-quit), `refused` as something did: until then nothing is written, and no later start or quit is another one
+   * for it (alpha.31: a crash after such a refusal was taken for a quit on purpose, and the show did not come back).
+   */
+  const quitAndRestart = (sure: () => void, refused: () => void) => {
+    restarting = {
+      sure: () => {
+        // Drashti starts again at once: an update waits for a quit of its own.
+        updates.holdForNextQuit();
+        if (!noRelaunch) app.relaunch();
+        sure();
+      },
+      refused: () => {
+        sendToOperator(IPC.app.notice, {
+          text: 'Drashti did not restart: something in it was still at work. Nothing was changed. Try again in a moment.',
+        });
+        refused();
+      },
+    };
+    quitConfirmed = true;
+    app.quit();
+  };
+  /** Windows close from here, and closing one can stand still for ever (a hung graphics process), before will-quit. */
+  const watchClosing = () => {
+    const before = unwatchQuit;
+    // First, as a watch's end looks at the disk.
+    unwatchQuit = watchQuit(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
+    before();
+  };
   const watchQuitRefusal = (window: BrowserWindow) => {
-    window.on('close', (event) => onQuitRefused(event, resumeAfterQuitRefused));
+    window.on('close', (event) =>
+      onQuitRefused(event, resumeAfterQuitRefused, false, () => editsBeforeQuit === 'waits'),
+    );
     window.webContents.on('will-prevent-unload', (event) =>
       onQuitRefused(event, resumeAfterQuitRefused, true),
     );
@@ -11052,15 +11280,19 @@ function start(): void {
   app.on('browser-window-created', (_event, window) => watchQuitRefusal(window));
 
   // Playing the opening, it opens on the lamp-light reveal's warm field, never black (alpha.28, the owner's look of
-  // 11 Dec 2026: shared/opening-light.ts); its own colour again once the opening is over (openingOver).
+  // 11 Dec 2026: shared/wallpapers/opening-light.ts); its own colour again once the opening is over (openingOver).
   operatorOnField = opening.coming();
   operatorWindow = createOperatorWindow(
     appearance.background(),
     operatorOnField ? openingLightFor(appearance.shown().base).field : undefined,
     // The photo it plays, painted from the window's first frame (the owner, 11 Dec ~23:54: "coulnt see the photo").
     operatorOnField ? opening.comingPhoto() : null,
+    // The opening plays from this window's first frame, so it is never kept waiting out of sight.
+    operatorOnField ? undefined : behind?.firstShow,
   );
   appearance.track(operatorWindow);
+  // Its page asks for the network's settings as it opens: this computer's name is asked for meanwhile.
+  askLocalName();
   // The appearance gives every window its own colour as it changes (the graphics chip said, at start): the field again.
   appearance.onChanged(() => {
     if (operatorOnField && operatorWindow && !operatorWindow.isDestroyed())
@@ -11145,7 +11377,10 @@ function start(): void {
       moveTimer = setTimeout(guardOperator, 250);
     });
     win.on('close', (event) => {
-      if (!confirmQuit()) event.preventDefault();
+      // Its own X is a quit too, on Windows the usual one, and before-quit comes only once it has closed.
+      if (editsFirst(event)) return;
+      if (confirmQuit()) watchClosing();
+      else event.preventDefault();
     });
     win.on('closed', () => {
       if (operatorWindow === win) operatorWindow = null;
@@ -11160,7 +11395,7 @@ function start(): void {
   // Whether this computer plays HEVC video (Session 51), unless a test gave the answer: asked once the operator window
   // has loaded, and again at its next load while it could not be told. Never of the operator window itself (question
   // 36): Chromium holds the page that asks until the GPU process has said which video decoders it has (about 15 s on
-  // CI's Mac late in a run), so a page of its own asks (convert/hevc-page.ts), made before the audio player. The
+  // CI's Mac late in a run), so a page of its own asks (convert/plan/hevc-page.ts), made before the audio player. The
   // imports waiting for the answer go on then, and the operator window is told (Media offers to convert HEVC only once
   // it knows this computer cannot play it).
   let hevcPage: HevcPage | null = null;
@@ -11242,6 +11477,10 @@ function start(): void {
     // Our bounded sound/source drains resume the quit themselves; preventDefault there is a hold, not refusal.
     let held = false;
     onQuitRefused(event, resumeAfterQuitRefused, false, () => held);
+    if (editsFirst(event)) {
+      held = true;
+      return;
+    }
     if (!confirmQuit()) {
       event.preventDefault();
       return;
@@ -11251,6 +11490,7 @@ function start(): void {
     // quit says whether Drashti or what came after was slow.
     if (!quitStarted) log.info('Quitting');
     quitStarted = true;
+    watchClosing();
     // No output opens or is put back now (QA24-QUITRACE-1: the start's display reading, ending 16 ms after Quitting,
     // opened again the output the quit had just closed, and Drashti ran on).
     manager.quitting();
@@ -11355,19 +11595,18 @@ function start(): void {
       sendToOperator(IPC.app.notice, { text });
     },
     progress: (progress) => {
-      sendToOperator(IPC.app.progress, { progress });
+      sayTask('backup', progress);
       if (operatorWindow && !operatorWindow.isDestroyed())
-        operatorWindow.setProgressBar(progress ? progress.fraction : -1);
+        operatorWindow.setProgressBar(progress?.fraction ?? -1);
     },
+    read: (file, readonly) => readInWorker(spawnBackupWorker(), file, readonly),
+    showing: () => shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse()),
     restart: () => {
-      // A clean quit, so the next start (with the restored library) puts nothing back on the
-      // screens; and the operator has already agreed to the screens going black.
-      liveWriter.markClean();
-      quitConfirmed = true;
-      // Drashti starts again at once: an update waits for a quit of its own.
-      updates.holdForNextQuit();
-      if (!noRelaunch) app.relaunch();
-      app.quit();
+      // The operator has already agreed to the screens going black.
+      quitAndRestart(
+        () => undefined,
+        () => withdrawRestore(userDataDir),
+      );
     },
     log: {
       info: (message) => {
@@ -11393,6 +11632,8 @@ function start(): void {
 
   /** File > Use This Computer as a Node…: asks, then restarts as a node (Pro Mode). */
   const useAsNode = () => {
+    if (unsavedFirst()) return;
+    unwatchQuit();
     const box = {
       type: 'question' as const,
       buttons: ['Cancel', 'Use as a node'],
@@ -11405,16 +11646,15 @@ function start(): void {
     const parent = operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : undefined;
     const choice = parent ? dialog.showMessageBoxSync(parent, box) : dialog.showMessageBoxSync(box);
     if (choice !== 1) return;
-    writeRole(userDataDir, 'node');
     log.info('Restarting as a node');
-    updates.holdForNextQuit();
-    liveWriter.markClean();
-    quitConfirmed = true;
-    if (!noRelaunch) app.relaunch();
-    app.quit();
+    quitAndRestart(
+      () => writeRole(userDataDir, 'node'),
+      () => undefined,
+    );
   };
   // ---- View › Access List… (Session 54, E4): the owner's computer only --------------------------------
   const accessList = startAccessList({
+    watchdog,
     workArea: () =>
       (operatorWindow && !operatorWindow.isDestroyed()
         ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
@@ -11520,79 +11760,14 @@ function start(): void {
     if (isLetIn() && !reportsLetIn) reports.wake();
     reportsLetIn = isLetIn();
   });
-  /**
-   * The operator window as it is now, before Report a Problem draws: its pixels and a small copy, with what the page
-   * marks private (the chat's words and names, alpha.23) blanked in both; no picture when the page cannot say where.
-   */
-  const captureOperator = async (): Promise<HeldPicture | null> => {
-    const win = operatorWindow;
-    if (!win || win.isDestroyed()) return null;
-    try {
-      const contents = win.webContents;
-      const held = await takePrivately(
-        () => contents.executeJavaScript(PRIVATE_PARTS_SCRIPT, true) as Promise<unknown>,
-        () => contents.capturePage(),
-      );
-      if (!held) return null;
-      const image = held.taken;
-      if (image.isEmpty()) return null;
-      // A Retina window's picture is at twice its size in points: its pixels at the scale they were taken.
-      for (const scaleFactor of [...image.getScaleFactors(), 1]) {
-        const { width, height } = image.getSize(scaleFactor);
-        const pixels = image.toBitmap({ scaleFactor });
-        if (width > 0 && height > 0 && pixels.length === width * height * 4) {
-          const picture = blankPrivateParts(
-            {
-              width,
-              height,
-              pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length),
-              order: capturedPixelOrder(),
-            },
-            held.parts,
-          );
-          // The small copy from the blanked pixels, never from the picture as taken.
-          const blanked = nativeImage.createFromBitmap(Buffer.from(picture.pixels), {
-            width,
-            height,
-            scaleFactor,
-          });
-          // Its private boxes blanked again in its own pixels, out to whole JPEG blocks, so each comes back exactly grey
-          // (private-parts.ts JPEG_BLOCK; rc1 run 48043492249, wifi-qr.spec.ts:361). Encoded from those pixels alone.
-          const resized = blanked.resize({ width: 320, quality: 'good' });
-          let small = resized;
-          for (const smallScale of [...resized.getScaleFactors(), 1]) {
-            const size = resized.getSize(smallScale);
-            const bitmap = resized.toBitmap({ scaleFactor: smallScale });
-            if (size.width > 0 && size.height > 0 && bitmap.length === size.width * size.height * 4) {
-              const again = blankPrivatePartsInBlocks(
-                {
-                  width: size.width,
-                  height: size.height,
-                  pixels: new Uint8Array(bitmap.buffer, bitmap.byteOffset, bitmap.length),
-                  order: capturedPixelOrder(),
-                },
-                held.parts,
-              );
-              small = nativeImage.createFromBitmap(Buffer.from(again.pixels), {
-                width: size.width,
-                height: size.height,
-                scaleFactor: smallScale,
-              });
-              break;
-            }
-          }
-          return { picture, thumb: `data:image/jpeg;base64,${small.toJPEG(70).toString('base64')}` };
-        }
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  };
+  /** The operator window as it is now, before Report a Problem draws (report/window-picture.ts). */
+  const captureOperator = async () =>
+    operatorWindow && !operatorWindow.isDestroyed() ? takeWindow(operatorWindow.webContents) : null;
   const notLetIn = { ok: false as const, message: 'Report a Problem works once this computer is let in.' };
   handle(IPC.report.open, async (e) =>
     fromOperator(e) && isLetIn() ? reports.opened(await captureOperator()) : notLetIn,
   );
+  handle(IPC.report.picture, (e) => (fromOperator(e) ? reports.picture() : null));
   handle(IPC.report.close, (e) => {
     if (fromOperator(e)) reports.closed();
     return true;
@@ -11648,11 +11823,6 @@ function start(): void {
     return (await shell.openPath(file)) === '';
   });
   reports.start();
-  captionsMenuChanged = () => {
-    setImmediate(() => {
-      rebuildMenu();
-    });
-  };
   rebuildMenu = () => {
     // Not let in (a self-test, or stopped, Session 54): Quit and the editing keys only.
     if (!isLetIn()) {
@@ -11701,6 +11871,19 @@ function start(): void {
       ? warmUpFact(warmUps, operatorWindow, 'the LIVE picture').noGpu === true
       : false,
   );
+  // Its warm-up from start to start (alpha.31, outputs/warm-up/warmed-before.ts): drawn whole; or asked, whether it needs none,
+  // answered no only once the hall's screens have warmed up, as it begins then.
+  handle(IPC.app.liveWarmUp, async (e, word) => {
+    if (!fromOperator(e)) return false;
+    if (word === 'whole') {
+      warmedBefore.drewWhole('live');
+      return true;
+    }
+    if (await warmedBefore.answer('live')) return true;
+    await outputsWarmed.settled();
+    warmedBefore.begins('live');
+    return false;
+  });
   warmUps.follow(() =>
     operatorWindow && !operatorWindow.isDestroyed() && !operatorWindow.webContents.isDestroyed()
       ? [
@@ -11789,9 +11972,17 @@ function start(): void {
       ? { ok: true as const }
       : { ok: false as const, message: 'That appearance is no longer here.' };
   });
-  // The menu's ticks follow the appearance shown (Follow the computer's changes too).
+  // How the on/off switches are drawn (alpha.31), this computer's, as the appearance is.
+  handle(IPC.appearance.setSwitches, (e, style) => {
+    if (!fromOperator(e) || typeof style !== 'string')
+      return { ok: false as const, message: 'Only the operator window can change the switches.' };
+    return appearance.setSwitches(style)
+      ? { ok: true as const }
+      : { ok: false as const, message: 'Those switches are not here: choose another.' };
+  });
+  // The menu's ticks follow the appearance chosen.
   appearance.onChanged(() => {
-    rebuildMenu();
+    menuFollows(appearanceChoices(appearance.list()), appearance.choice, rebuildMenu);
   });
   handle(IPC.app.setSingleKeys, (e, on) => {
     if (!fromOperator(e) || typeof on !== 'boolean')
@@ -11836,7 +12027,7 @@ function start(): void {
       if (mode === 'pro') void backUp(backupUi);
     },
     restoreLibrary: () => {
-      if (mode === 'pro') void restore(backupUi);
+      if (mode === 'pro' && !unsavedFirst()) void restore(backupUi);
     },
     importFromLink: () => {
       if (mode === 'pro') sendToOperator(IPC.links.open, { at: Date.now() });
@@ -11852,30 +12043,6 @@ function start(): void {
     },
     opening: () => {
       if (mode === 'pro') sendToOperator(IPC.opening.open, { at: Date.now() });
-    },
-    liveCaptions: () => {
-      if (mode === 'pro') sendToOperator(IPC.captions.open, { at: Date.now() });
-    },
-    // File › Speaker's Language (alpha.22): the language live captions listen for, chosen as the speakers change.
-    speakerLanguage: {
-      language: captions.view().settings.language,
-      choose: (language) => {
-        if (mode === 'pro') captions.setSettings({ ...captions.view().settings, language });
-        rebuildMenu();
-      },
-    },
-    // File › Caption Language (alpha.24, QA24-CAPLANG-2): "Captions in", a translation only where it is offered here.
-    captionLanguage: {
-      target: captions.view().settings.captionLanguage ?? 'same',
-      // Where offered, or where choosing again mends it (too slow, the engine's fault: a24-review F3).
-      offered: ((t) => (t ? translationChoosable(t) : false))(captions.view().translation),
-      choose: (target) => {
-        if (mode === 'pro') captions.setSettings({ ...captions.view().settings, captionLanguage: target });
-        rebuildMenu();
-      },
-    },
-    modelPacks: () => {
-      if (mode === 'pro') sendToOperator(IPC.modelPacks.open, { at: Date.now() });
     },
     checkForUpdates: () => {
       if (mode === 'pro') sendToOperator(IPC.updates.open, { at: Date.now() });
@@ -11987,35 +12154,9 @@ function start(): void {
     reloadOperator: () => {
       operatorWindow?.webContents.reload();
     },
-    undo: {
-      accelerator: acceleratorFor('undo'),
-      run: () => {
-        // The slide editor's window, when it has the keyboard (Session 55, Part 17a): its typing, or its last change.
-        const editing = slideEditor?.focused();
-        if (editing) {
-          editing.webContents.undo();
-          slideEditor?.send(IPC.app.undo, { at: Date.now() });
-          return;
-        }
-        // Undo typing in a text field (as the standard Edit menu would); the page ignores the
-        // message then, and otherwise undoes the last removal.
-        operatorWindow?.webContents.undo();
-        sendToOperator(IPC.app.undo, { at: Date.now() });
-      },
-    },
-    redo: {
-      run: () => {
-        const editing = slideEditor?.focused();
-        if (editing) {
-          editing.webContents.redo();
-          slideEditor?.send(IPC.app.redo, { at: Date.now() });
-          return;
-        }
-        // As Undo: redo typing in a text field.
-        operatorWindow?.webContents.redo();
-        sendToOperator(IPC.app.redo, { at: Date.now() });
-      },
-    },
+    // The window with the keyboard takes back its own: what is typed in its field, or its last change (ui/panels/edit-undo.ts).
+    undo: { accelerator: acceleratorFor('undo'), run: askEditing(IPC.app.undo) },
+    redo: { run: askEditing(IPC.app.redo) },
     uncoverControls: { accelerator: uncoverAccelerator, run: uncover },
     logDays,
     automaticErrorReports:
@@ -12117,7 +12258,7 @@ function start(): void {
         ensureOutput: () => ensureTestOutput('Performance test', perfScenario === 'three-outputs' ? 3 : 1),
         workerRunning: () =>
           app.getAppMetrics().some((m) => m.type === 'Utility' && m.name === 'Drashti import'),
-        diagnostics: { loopDelay, handlerTimes, gc },
+        diagnostics: { loopDelay: loopDelay(), handlerTimes, gc },
         stream: streaming,
         network: net,
         nodes,
@@ -12158,7 +12299,7 @@ function start(): void {
           }),
         cpu: () => app.getAppMetrics().reduce((sum, m) => sum + m.cpu.percentCPUUsage, 0),
         // The library's write lock as Main sees it while measured (Session 58): a write then would have waited so long.
-        lock: new LockWatch({ free: () => writeLockFree(libraryDb, LIBRARY_BUSY_TIMEOUT_MS) }),
+        lock: new LockWatch({ free: () => writeLockFree(libraryDb) }),
         // Each page's warm-up marks (Session 58, WU-1): the LIVE picture's, the stream's page's and each output's.
         warmUps: async () => {
           const pages: [string, Electron.WebContents | null][] = [
@@ -12282,7 +12423,6 @@ function start(): void {
     followAccess({
       stopShow: () => {
         // The captions rehearsal ends first, without starting live captions again (Codex x90's access-stop rule).
-        captions.cancelPrototype();
         engine.stop();
       },
       stream: streaming,
@@ -12344,8 +12484,10 @@ function start(): void {
 
   // Restore the saved screen assignments, and follow display changes: at once, then again once each display's own
   // identity has been read (Session 55), when a display plugged in is given its job.
+  // The reading starts a program of the system's own (on Windows, PowerShell compiling a script), so a start with no
+  // screen to open reads once the operator window has drawn (alpha.31).
   manager.reconcile();
-  displaysRead();
+  displaysRead(readAtOnce(saved !== null, screenRepo.screens()) ? undefined : afterFirstWindow.wait());
   watchDisplays(() => {
     // A display change noticed as Drashti quits (QA24-QUITRACE-1), or after the library has closed: nothing to do.
     if (db === null || quitStarted) return;
@@ -12355,12 +12497,18 @@ function start(): void {
 }
 
 if (!app.requestSingleInstanceLock()) {
+  const refused = folderRefusal(app.getPath('userData'));
+  if (refused !== null) {
+    log.error('The data folder cannot be written');
+    dialog.showErrorBox('Drashti could not start', `${refused}\n\nFolder: ${app.getPath('userData')}`);
+  }
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (!operatorWindow) return;
-    if (operatorWindow.isMinimized()) operatorWindow.restore();
-    operatorWindow.focus();
+    const window = operatorWindow ?? openingWindow;
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.focus();
   });
 
   installElectronHardening(app);
@@ -12371,6 +12519,9 @@ if (!app.requestSingleInstanceLock()) {
 
   // Each service tidies up as Drashti quits (well over Node's default of 10 listeners).
   app.setMaxListeners(50);
+  // The lock's first question, asked while Chromium starts instead of after it (alpha.31). A node and a self-test have
+  // no lock.
+  if (!selfTestRun && readRole(app.getPath('userData')) === 'main') askThisComputer();
   void app.whenReady().then(boot);
 
   app.on('window-all-closed', () => {

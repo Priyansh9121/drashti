@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { lstat, realpath } from 'node:fs/promises';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import {
   EDITABLE_SOURCE_LIMITS,
   pptxAssetTokens,
   type PreparedSource,
   type PreparedSourcePage,
-} from '../../shared/editable-source';
+} from '../../shared/decks/editable-source';
 import { sourceCheckpoint, sourceTimeLeft, type SourceReader } from './source-reader';
 import { pptxPageSchema, type PptxReaderChild } from './pptx-reader-protocol';
+import { isInside } from '../media/contained';
 
 const resultSchema = z
   .object({
@@ -206,15 +207,7 @@ export function pptxReader(spawn: () => PptxReaderChild, options: ReaderOptions 
                 const file = join(root, asset.relative);
                 const metadata = await lstat(file);
                 const actual = await realpath(file);
-                const inside = relative(root, actual);
-                if (
-                  !inside ||
-                  isAbsolute(inside) ||
-                  inside === '..' ||
-                  inside.startsWith(`..${sep}`) ||
-                  !metadata.isFile() ||
-                  metadata.isSymbolicLink()
-                ) {
+                if (!isInside(root, actual) || !metadata.isFile() || metadata.isSymbolicLink()) {
                   publish(failed());
                   return;
                 }

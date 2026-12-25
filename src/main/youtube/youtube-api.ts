@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { YouTubeBroadcast, YouTubeBroadcastState, YouTubePrivacy } from '../../shared/youtube';
-import { cutText } from '../../shared/text';
+import type { YouTubeBroadcast, YouTubeBroadcastState, YouTubePrivacy } from '../../shared/stream/youtube';
+import { cutText } from '../../shared/words/text';
 import { callGoogle, type CallOptions, type GoogleEndpoints } from './google-transport';
 
 /*

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { handleMediaRequest, mediaRequestOf, type MediaProtocolDeps } from './media-protocol';
-import { handleDisplaySourceRequest } from './display-worker-source';
+import { handleDisplaySourceRequest } from './pictures/display-worker-source';
 
 let root: string;
 let mediaDir: string;
@@ -26,7 +26,7 @@ beforeAll(() => {
   symlinkSync(join(root, 'outside'), join(mediaDir, 'escape'), 'junction');
   symlinkSync(join(root, 'outside'), join(guides, 'escape'), 'junction');
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 const deps = (path = 'placeholder.png'): MediaProtocolDeps => ({
   mediaDir,

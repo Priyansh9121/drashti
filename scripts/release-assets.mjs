@@ -3,7 +3,7 @@
 // jobs made, write what a release carries besides them:
 //
 //   drashti-update.json   what Drashti's update check reads: the version, notes, and each platform's
-//                         file with its size and SHA-512 (src/shared/updates.ts)
+//                         file with its size and SHA-512 (src/shared/help/updates.ts)
 //   SHA256SUMS.txt        every file's SHA-256, for checking a download by hand
 //   ffmpeg-9.0.2.tar.xz   FFmpeg's source (GPL: offered with every release; pinned and checked here)
 //   yt-dlp-2026.11.23.tar.gz, mutagen-1.48.1.tar.gz
@@ -54,7 +54,7 @@ const hash = async (file, algorithm, encoding) => {
 };
 
 // The repository Drashti's update check reads (build/downloads.json's: UPDATE_BASE's path in
-// src/shared/updates.ts) is the only one a release is for (D13). Every address below is built from --repo, and a
+// src/shared/help/updates.ts) is the only one a release is for (D13). Every address below is built from --repo, and a
 // packaged Drashti refuses an update's file from any other, so a release for another stops here, before anything
 // is written.
 const listed = JSON.parse(readFileSync(join('build', 'downloads.json'), 'utf8'));
@@ -144,7 +144,6 @@ writeFileSync(
 - **FFmpeg 9.0.2**, bundled as a separate program (GPL version 3): \`${FFMPEG_SOURCE.name}\` attached here (SHA-256 \`${FFMPEG_SOURCE.sha256}\`), from ${FFMPEG_SOURCE.url}. The builds Drashti ships, and the libraries in them, come from their builders' published scripts: macOS from https://git.martin-riedl.de/ffmpeg/build-script, Windows from https://www.gyan.dev/ffmpeg/builds/ (the exact downloads are pinned in \`scripts/fetch-ffmpeg.mjs\`). See \`LICENSES/ffmpeg/README.md\` in the app.
 - **yt-dlp 2026.11.23**, bundled as a separate program for YouTube in Import from a Link (its own code is under the Unlicense; its standalone builds bundle GPL code, so as built they are GPL version 3 or later): its source, \`${YT_DLP_SOURCE.name}\` attached here (SHA-256 \`${YT_DLP_SOURCE.sha256}\`), from ${YT_DLP_SOURCE.url}, built by the scripts in its repository at tag \`2026.11.23\` (https://github.com/yt-dlp/yt-dlp: \`bundle/pyinstaller.py\`, \`bundle/requirements/\` and \`.github/workflows/build.yml\`); and the source of the GPL code its Mac and Windows builds bundle, mutagen 1.48.1 (GPL version 2 or later): \`${MUTAGEN_SOURCE.name}\` attached here (SHA-256 \`${MUTAGEN_SOURCE.sha256}\`), from ${MUTAGEN_SOURCE.url}. Every other part those builds bundle, and its licence, is listed in \`LICENSES/yt-dlp/THIRD_PARTY_LICENSES.txt\` in the app (the exact downloads are pinned in \`scripts/fetch-youtube-tools.mjs\`). See \`LICENSES/yt-dlp/README.md\`.
 - **Deno 2.9.7**, bundled as a separate program that yt-dlp starts (MIT): its source is https://github.com/denoland/deno at tag \`v2.9.7\` (\`deno_src.tar.gz\` on its release page). See \`LICENSES/deno/README.md\` in the app.
-- **whisper.cpp 1.9.5**, bundled as a separate program for live captions (MIT): its source is https://github.com/ggml-org/whisper.cpp at tag \`v1.9.5\` (the builds Drashti bundles are its release \`b5454\`'s; on a Mac, with Drashti's own small program on its library, \`tools/whisper-server/drashti-whisper.c\` in this repository). See \`LICENSES/whisper/README.md\` in the app.
 - **Written offer:** for at least three years after this release, the maintainers of Drashti will provide anyone who asks with the complete corresponding source of the FFmpeg builds in it (FFmpeg and the libraries those builds contain, among them x264) and of the yt-dlp builds in it (yt-dlp and what those builds bundle), on request through this repository's issues.
 `,
 );

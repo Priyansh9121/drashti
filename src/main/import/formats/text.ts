@@ -1,22 +1,21 @@
-import type { ImportIssue } from '../../../shared/import';
-import type { TextElement, TextRun, TextStyle } from '../../../shared/model';
-import { mainLang, mergeRuns, withDetectedLangs } from '../../../shared/text-runs';
-import { decodeText } from '../decode';
-import type { LegacyFontUse } from '../legacy-fonts';
-import { parseLyrics } from '../../../shared/lyrics';
-import type { ParsedArrangement, ParsedGroup, ParsedPresentation, ParsedSlide } from '../model';
+import type { ImportIssue } from '../../../shared/library/import';
+import { SLIDES_MOST, type TextElement, type TextRun, type TextStyle } from '../../../shared/slides/model';
+import { mainLang, mergeRuns, withDetectedLangs } from '../../../shared/words/text-runs';
+import { decodeText } from '../media/decode';
+import type { LegacyFontUse } from '../decks/legacy-fonts';
+import { parseLyrics } from '../../../shared/words/lyrics';
+import type { ParsedArrangement, ParsedGroup, ParsedPresentation, ParsedSlide } from '../work/model';
 
 /*
- * Plain-text lyrics (the format is in src/shared/lyrics.ts): [Verse 1]
+ * Plain-text lyrics (the format is in src/shared/words/lyrics.ts): [Verse 1]
  * lines start groups, blank lines split slides, and a header again with no
  * words repeats that group, so the presentation gets an arrangement. A Word
  * file's lyrics (Session 26f, ./docx.ts) go through the same code, their
  * paragraphs as the lines, with the runs each line was typed in.
  */
 
-/** Longest slide text kept (the model's limit for one text element). */
-const MAX_SLIDE_CHARS = 20_000;
-const MAX_SLIDES = 2_000;
+/** Groups without text named one by one; a file of nothing but headings would fill the report. */
+const EMPTY_GROUPS_NAMED = 20;
 
 export const LYRICS_STYLE: TextStyle = {
   fontFamily: null,
@@ -30,10 +29,10 @@ export const LYRICS_STYLE: TextStyle = {
   shadow: true,
 };
 
-// The usual colours for the usual group names: shared/group-colors.ts (Session 26g: Chorus teal).
-import { groupColor } from '../../../shared/group-colors';
-import { NEW_TEXT_LINE_HEIGHT } from '../../../shared/model';
-import { cutText } from '../../../shared/text';
+// The usual colours for the usual group names: shared/slides/group-colors.ts (Session 26g: Chorus teal).
+import { groupColor } from '../../../shared/slides/group-colors';
+import { NEW_TEXT_LINE_HEIGHT } from '../../../shared/slides/model';
+import { cutText, slidesHave } from '../../../shared/words/text';
 export { groupColor };
 
 /**
@@ -45,36 +44,21 @@ export interface TypedLines {
   legacy: LegacyFontUse;
 }
 
-function slideFromLines(lines: string[], issues: ImportIssue[], typed?: TypedLines): ParsedSlide {
-  // Every line is taken in turn, kept or not, so the lines after it find their own runs.
-  const typedRuns = typed ? lines.map((line) => typed.runsOf(line)) : null;
-  let text = lines.join('\n');
-  const cut = text.length > MAX_SLIDE_CHARS;
-  if (cut) {
-    text = cutText(text, MAX_SLIDE_CHARS);
-    issues.push({
-      severity: 'warning',
-      code: 'text-cut',
-      message: `A slide had more than ${MAX_SLIDE_CHARS.toLocaleString('en')} characters; the rest was left out.`,
-      fix: null,
-    });
-  }
+function slideFromLines(kept: string[], typed?: TypedLines): ParsedSlide {
   // One run per line (a Word file's: its runs as typed, a legacy font's marked), each with the language of
   // its script; neighbours in the same language merge.
-  const kept = text.split('\n');
-  const asTyped = typed && typedRuns && !cut;
   const lineRuns = kept.flatMap((line, i): TextRun[] => {
-    const own = (asTyped ? typedRuns[i] : null) ?? [{ text: line }];
+    const own = typed?.runsOf(line) ?? [{ text: line }];
     if (i === kept.length - 1) return own;
     const last = own.length - 1;
     return own.map((r, j) => (j === last ? { ...r, text: `${r.text}\n` } : r));
   });
-  const runs: TextRun[] = mergeRuns(withDetectedLangs(asTyped ? typed.legacy.apply(lineRuns) : lineRuns));
+  const runs: TextRun[] = mergeRuns(withDetectedLangs(typed ? typed.legacy.apply(lineRuns) : lineRuns));
   const element: TextElement = {
     id: 'text',
     kind: 'text',
     frame: { x: 96, y: 96, width: 1728, height: 888 },
-    text,
+    text: kept.join('\n'),
     lang: mainLang(runs),
     style: LYRICS_STYLE,
   };
@@ -95,7 +79,7 @@ export function parseLyricsText(bytes: Uint8Array, fileName: string): ParsedPres
 }
 
 /**
- * Lyrics as text made into a presentation, by the format's rules (src/shared/lyrics.ts); `issues` so far
+ * Lyrics as text made into a presentation, by the format's rules (src/shared/words/lyrics.ts); `issues` so far
  * (the file's own) are kept. `typed`: a Word file's lines as typed.
  */
 export function lyricsPresentation(
@@ -104,16 +88,23 @@ export function lyricsPresentation(
   issues: ImportIssue[],
   typed?: TypedLines,
 ): ParsedPresentation {
-  const parsed = parseLyrics(text, MAX_SLIDES);
+  const parsed = parseLyrics(text, undefined, true);
   if (parsed.droppedSlides > 0) {
     issues.push({
       severity: 'warning',
       code: 'too-many-slides',
-      message: `Only the first ${MAX_SLIDES.toLocaleString('en')} slides were imported; ${parsed.droppedSlides} more were left out.`,
+      message: `Only the first ${SLIDES_MOST.toLocaleString('en')} slides were imported; ${parsed.droppedSlides} more were left out.`,
       fix: null,
     });
   }
-  for (const name of parsed.emptyGroups) {
+  if (parsed.goOn.length > 0)
+    issues.push({
+      severity: 'warning',
+      code: 'goes-on',
+      message: `${slidesHave(parsed.goOn)} more words than one slide can hold, so they go on in the next${parsed.droppedSlides > 0 ? '' : ': none is left out'}. To choose where a slide ends, put an empty line there in the file, then import it again.`,
+      fix: null,
+    });
+  for (const name of parsed.emptyGroups.slice(0, EMPTY_GROUPS_NAMED)) {
     issues.push({
       severity: 'info',
       code: 'empty-group',
@@ -121,10 +112,19 @@ export function lyricsPresentation(
       fix: null,
     });
   }
+  const unnamed = parsed.emptyGroups.length - EMPTY_GROUPS_NAMED;
+  if (unnamed > 0) {
+    issues.push({
+      severity: 'info',
+      code: 'empty-group',
+      message: `${unnamed.toLocaleString('en')} more ${unnamed === 1 ? 'group has no text, so it was' : 'groups have no text, so they were'} left out.`,
+      fix: null,
+    });
+  }
   const groups: ParsedGroup[] = parsed.groups.map((g) => ({
     name: g.name,
     color: groupColor(g.name),
-    slides: g.slides.map((lines) => slideFromLines(lines, issues, typed)),
+    slides: g.slides.map((lines) => slideFromLines(lines, typed)),
   }));
   // The song as written (with its repeats) is how it is sung: that arrangement is the one played.
   const arrangements: ParsedArrangement[] = parsed.repeats
@@ -135,7 +135,8 @@ export function lyricsPresentation(
     issues.push({
       severity: 'error',
       code: 'no-slides',
-      message: 'The file has no text to make slides from.',
+      message:
+        'The file has no text to make slides from. If its words should be there, copy it again, then import it again.',
       fix: null,
     });
   }

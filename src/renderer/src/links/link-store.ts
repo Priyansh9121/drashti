@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { kindRank, partsInFolderOrder } from '../../../shared/folder-order';
-import type { ImportReport } from '../../../shared/import';
-import { itemsMadeBy } from '../../../shared/import-items';
+import { kindRank, partsInFolderOrder } from '../../../shared/playlists/folder-order';
+import type { ImportReport } from '../../../shared/library/import';
+import { itemsMadeBy } from '../../../shared/playlists/import-items';
 import {
   checkLink,
   DEFAULT_LINK_MAX_HEIGHT,
@@ -10,13 +10,13 @@ import {
   type LinkDownloadOptions,
   type YouTubeType,
   waitingKind,
-} from '../../../shared/links';
-import type { NewItem } from '../../../shared/playlists';
-import { showImportFailures, showImportNotice } from '../library/import-notices';
-import { importPaths, relinkMedia } from '../library/import-store';
+} from '../../../shared/library/links';
+import type { NewItem } from '../../../shared/playlists/playlists';
+import { showImportFailures, showImportNotice } from '../library/import/import-notices';
+import { importPaths, relinkMedia } from '../library/import/import-store';
 import { addSoundsMade } from '../music/audio-actions';
-import { nameAfter } from '../playlists/add-made';
-import { importIntoPlaylist, loadTree, openPlaylist, usePlaylists } from '../playlists/playlist-store';
+import { nameAfter } from '../playlists/add/add-made';
+import { importIntoPlaylist, loadTree, openPlaylist, usePlaylists } from '../playlists/panel/playlist-store';
 import { landInPlaylist, linkPlaylistId } from './link-playlist';
 
 interface AudioTarget {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 /*
- * A dialog's body has px-5 and py-4 of its own (ui/Dialog.tsx). A bodyClassName that asks for less only gets it marked
+ * A dialog's body has px-5 and py-4 of its own (ui/dialogs/Dialog.tsx). A bodyClassName that asks for less only gets it marked
  * important (alpha.27, ui-dialogs11's second pass): Tailwind writes p-* before px-* and py-* in the sheet, and smaller
  * values before larger ones, so a plain p-0, px-3 or py-2 loses to the body's own whatever its order in the class list.
  * The manual and the guides asked for p-0 and kept 20 px either side until alpha.27: their toolbar's line stopped 20 px

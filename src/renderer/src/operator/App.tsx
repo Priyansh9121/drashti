@@ -1,58 +1,65 @@
-import { closeToolWindowsAsPracticeBegins, connectToolWindowChanges } from './tool-windows';
+import { MovingLight31 } from '../appearance/MovingLight';
+import { CaptionCleanHost } from '../video-captions/CaptionCleanHost';
+import { PersistentLive } from './live/PersistentLive';
+import { closeToolWindowsAsPracticeBegins, connectToolWindowChanges } from './tools/tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
-import { useCallback, useEffect, useState } from 'react';
-import type { AppInfo } from '../../../shared/app-info';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import type { AppInfo } from '../../../shared/help/app-info';
 import { connectEngine } from '../engine/engine-store';
-import { importPaths, watchImports } from '../library/import-store';
-import { loadLibrary, watchLibrary } from '../library/library-store';
-import { connectExtras } from '../library/extras-store';
-import { connectSmart } from '../playlists/smart-store';
+import { importPaths, watchImports } from '../library/import/import-store';
+import { loadLibrary, watchLibrary } from '../library/list/library-store';
+import { connectExtras } from '../library/import/extras-store';
+import { connectSmart } from '../playlists/panel/smart-store';
 import { connectSaves } from '../markers/save-store';
-import { connectPictureLooks } from '../render/picture-looks';
-import { PictureEditor } from '../pictures/PictureEditor';
-import { MediaInfoDialog } from '../library/MediaInfoDialog';
-import { RemoveConfirm, RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/RemoveConfirm';
-import { MediaRemoveConfirm } from '../library/media-removal';
-import { UndoBar } from '../library/UndoBar';
-import { WordsEditor } from '../library/WordsEditor';
-import { addWordsPrintToMenu } from '../library/words-print';
+import { connectPictureLooks } from '../render/slide/picture-looks';
+import { MediaInfoDialog } from '../library/list/MediaInfoDialog';
+import { RemoveConfirm, RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/list/RemoveConfirm';
+import { MediaRemoveConfirm } from '../library/list/media-removal';
+import { UndoBar } from '../library/undo/UndoBar';
+import { WordsEditor } from '../library/words/WordsEditor';
+import { addWordsPrintToMenu } from '../library/words/words-print';
 import { connectSlideEditorSaves } from '../editor/open-editor';
 import { connectAppearance, useArrangementSelection } from '../appearance/appearance-store';
-import { undoRemoval } from '../library/undo';
+import { undoRemoval } from '../library/undo/undo';
 import { ArrangementWallpapers } from '../wallpapers/ArrangementWallpapers';
-import { dropFolders, loadTree, openImportDestination, watchPlaylists } from '../playlists/playlist-store';
-import { ScreensPanel } from '../screens/ScreensPanel';
-import { ScreensDashboard } from '../nodes/ScreensDashboard';
+import {
+  dropFolders,
+  loadTree,
+  openImportDestination,
+  watchPlaylists,
+} from '../playlists/panel/playlist-store';
+import { Flying31 } from '../playlists/rows/Flying31';
 import { closeDashboard, useNodes } from '../nodes/nodes-store';
 import { connectScreens, useScreens } from '../screens/screens-store';
-import { cancelAsk, connectScreenSwitches } from './screen-switches-store';
+import { cancelAsk, connectScreenSwitches } from './top-bar/screen-switches-store';
 import { runAction, undoSimple, useNotice, useTaskProgress } from './actions';
-import type { OperatorAction } from '../../../shared/keymap';
-import { shortcutText } from '../../../shared/keymap';
+import type { OperatorAction } from '../../../shared/controls/keymap';
+import { shortcutText } from '../../../shared/controls/keymap';
 import { addFileMenuItems } from '../files/file-menu';
 import { QuickBar } from '../quick-bar/QuickBar';
 import { connectQuickBar, pressQuick, quickMenuItems, useQuickBar } from '../quick-bar/quick-bar-store';
-import { Header } from './Header';
-import { LayerBar } from './LayerBar';
+import { Header } from './top-bar/Header';
+import { LayerBar } from './live/LayerBar';
 import { PracticeShow } from '../practice/PracticeShow';
 import { practiceKey, stopPractice, usePractice } from '../practice/practice-store';
 import { closeWelcome, openWelcome, Welcome } from '../setup/Welcome';
-import { Middle } from './Middle';
-import { ArrangementListColumn } from './ArrangementLeftColumn';
-import { ArrangementLiveTools } from './ArrangementLiveTools';
-import { useArrangementColumnState } from './arrangement-column-state';
-import { JumpBox } from './JumpBox';
+import { Middle } from './layout/Middle';
+import { ArrangementListColumn } from './layout/columns/ArrangementLeftColumn';
+import { ArrangementLiveTools } from './layout/columns/ArrangementLiveTools';
+import { useArrangementColumnState } from './layout/columns/arrangement-column-state';
+import { toggleLeftColumn } from './layout/columns/left-fold';
+import { JumpBox } from './keys/JumpBox';
 import { FileMenu } from '../files/FileMenu';
-import { holdOpening } from '../ui/motion';
+import { answerUndo } from '../ui/panels/edit-undo';
+import { holdOpening } from '../ui/movement/motion';
 import { StoppedScreens } from '../screens/StoppedScreens';
-import { EngineUnread } from './EngineUnread';
+import { EngineUnread } from './start/EngineUnread';
 import { NoSoundNotice } from '../stream/NoSoundNotice';
 import { StreamPageStopped } from '../stream/StreamPageStopped';
-import { SoundPlayerStopped } from './SoundPlayerStopped';
-import { ReadyDialog } from './ReadyDialog';
-import { QrSlideDialog } from '../library/QrSlideDialog';
-import { M3uReport } from '../playlists/m3u-actions';
-import { PipDialog } from './PipDialog';
+import { SoundPlayerStopped } from './notices/SoundPlayerStopped';
+import { ReadyDialog } from './tools/ReadyDialog';
+import { QrSlideDialog } from '../library/import/QrSlideDialog';
+import { M3uReport } from '../playlists/add/m3u-actions';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { connectVideoInputs } from '../video-inputs/video-inputs-store';
 import { GuidesDialog } from '../help/GuidesDialog';
@@ -60,16 +67,24 @@ import { showGuides } from '../help/guides-store';
 import { ManualDialog } from '../help/ManualDialog';
 import { AboutDialog } from '../help/AboutDialog';
 import { showAbout } from '../help/about-store';
+import { connectKeyHints } from '../help/help-store';
 import { ReportDialog } from '../help/LazyReportDialog';
 import { NetworkPanel } from '../network/LazyNetworkPanel';
 import {
   AppearanceDialog,
-  CaptionsDialog,
+  BackupsDialog,
   CombineVideosDialog,
   EditVideoDialog,
   EventsOutDialog,
-  ModelPacksDialog,
+  KeysSheet,
+  MarkersDialog,
   OpeningDialog,
+  PictureEditor,
+  PipDialog,
+  PipLayoutEditor,
+  ScreensDashboard,
+  ScreensPanel,
+  SetupWizard,
   SoundPictureDialog,
   StreamPanel,
   StreamSettings,
@@ -78,58 +93,55 @@ import {
 } from './LazyDialogs';
 import { showReport } from '../help/report-store';
 import { showManual } from '../help/manual-store';
-import { toolDockStore } from './tool-dock-store';
-import { toolForMenu } from './live-tools';
-import { RecoveryBanner } from './RecoveryBanner';
+import { toggleToolPanel } from './tools/tool-panel-store';
+import { toolDockStore } from './tools/tool-dock-store';
+import { toolForMenu } from './live/live-tools';
+import { RecoveryBanner } from './start/RecoveryBanner';
 import { AccessEndsNotice } from '../access/AccessEndsNotice';
-import { StageMessageControl } from './StageControls';
-import { InputOnAudience } from './InputOnAudience';
-import { AppInfoMark, NoticeArea } from './StatusBar';
-import { ScreenSwitchAsk } from './ScreenSwitches';
-import { TimersPanel } from './TimersPanel';
-import { MessagesPanel } from './MessagesSection';
+import { StageMessageControl } from './tools/StageControls';
+import { InputOnAudience } from './live/InputOnAudience';
+import { AppInfoMark, NoticeArea } from './notices/StatusBar';
+import { ScreenSwitchAsk } from './top-bar/ScreenSwitches';
+import { TimersPanel } from './timers/TimersPanel';
+import { MessagesPanel } from './messages/MessagesSection';
 import { StageLayoutEditor } from '../stage/LazyStageLayoutEditor';
-import { PipLayoutEditor } from '../pip-layouts/PipLayoutEditor';
-import { undoStage, useStageLayouts } from '../stage/stage-layouts-store';
 import { connectSound } from '../sound/sound-store';
 import { setMidiHandler, startMidi } from '../midi/midi-store';
 import { MidiDialogHost } from '../midi/MidiTool';
-import { MidiSection, OscSection, openTool, QrCodeSection, VideoInputsSection } from './SetupTools';
-import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
+import { MidiSection, OscSection, openTool, QrCodeSection, VideoInputsSection } from './start/SetupTools';
+import { askWhereFilesGo, DropNewDialog } from '../playlists/add/DropNewDialog';
 import { OscControl } from '../osc/OscControl';
 import { connectOsc } from '../osc/osc-store';
 import { LowerThirdsPanel } from '../lower-thirds/LowerThirdsPanel';
 import { closeStudioAsPracticeBegins } from '../lower-thirds/lower-thirds-store';
 import { runBack } from './actions';
+import { confirmWork31 } from './keys/confirm-work';
 import { CalendarDialog } from '../calendar/CalendarDialog';
-import { openCalendar } from '../calendar/calendar-store';
-import { isTyping, useKeymap } from './useKeymap';
-import { KeepScreensQuestion } from './KeepScreens';
-import { connectKeepScreens } from './keep-screens-store';
-import { connectMode, useMode } from './mode-store';
-import { connectSingleKeys, useSingleKeys } from './single-keys-store';
-import { useStartMarks } from './start-marks';
-import { BackupsDialog } from '../backups/BackupsDialog';
+import { isTyping, useKeymap } from './keys/useKeymap';
+import { KeepScreensQuestion } from './top-bar/KeepScreens';
+import { connectKeepScreens } from './top-bar/keep-screens-store';
+import { connectMode, useMode } from './top-bar/mode-store';
+import { connectSingleKeys, useSingleKeys } from './keys/single-keys-store';
+import { useStartMarks } from './start/start-marks';
 import { DropFolderDialog } from '../drop/DropFolderDialog';
 import { UpdatesDialog } from '../updates/UpdatesDialog';
 import { LinkDialog } from '../links/LinkDialog';
-import { KeysSheet, showKeysSheet } from './KeysSheet';
-import { MarkersDialog } from '../markers/MarkersDialog';
+import { showKeysSheet } from './keys/keys-sheet-store';
 import { SimpleApp } from '../simple/SimpleApp';
 import { SimpleFeaturesDialog } from '../simple/SimpleFeaturesDialog';
 import { connectSimpleFeatures } from '../simple/simple-features-store';
-import { connectStageColours } from './stage-colours';
-import { SetupWizard } from '../setup/SetupWizard';
+import { connectStageColours } from './tools/stage-colours';
 import { openSetup } from '../setup/setup-store';
 import { connectNetwork, useNetwork } from '../network/network-store';
 import { ChatSection } from '../chat/ChatSection';
 import { connectStream, useStream } from '../stream/stream-store';
 
-// The window is still opening until its first data is in: taken as this code loads (ui/motion.ts).
+// The window is still opening until its first data is in: taken as this code loads (ui/movement/motion.ts).
 const firstData = holdOpening();
 
 /** Everything that keeps the window up to date, connected once as it opens. */
 function useConnections(setInfo: (info: AppInfo) => void): void {
+  useEffect(confirmWork31, []);
   useEffect(() => {
     // These two answers let the operator window draw. Ask before the other startup work.
     connectMode();
@@ -160,22 +172,20 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     // The quick bar's pins (Session 55, Part 8): Pro Mode shows them; kept with the library.
     connectQuickBar();
     void startMidi();
-    // The window opens settled with what its first data shows (ui/motion.ts).
+    // The window opens settled with what its first data shows (ui/movement/motion.ts).
     void Promise.allSettled([loadLibrary(), loadTree()]).then(firstData);
-    // Edit > Undo: in a text field the window undoes the typing itself; elsewhere it brings back
+    // Edit > Undo: in a field with something typed, the typing (ui/panels/edit-undo.ts); elsewhere it brings back
     // the last removal, or in Simple Mode puts back what Clear all took down while Put it back is offered, else (Session
     // 55, Part 18: Simple Mode deletes, renames and drags its playlist's rows too) brings back the last of those.
-    const offUndo = window.drashti.app.onUndo(() => {
-      if (isTyping(document.activeElement)) return;
-      // The stage layout editor's own steps (Session 55). (The slide editor has a window of its own since Session 55,
-      // Part 17a, its Undo its own.)
-      if (useStageLayouts.getState().open) void undoStage();
-      else if (useMode.getState().mode === 'simple') void undoSimple();
-      else void undoRemoval();
+    const offUndo = answerUndo({
+      undo: () => {
+        // From a field never the hall: what Clear all took down comes back by its own button there.
+        if (useMode.getState().mode === 'simple' && !isTyping(document.activeElement)) void undoSimple();
+        else void undoRemoval();
+      },
     });
     // Slides saved in the slide editor's window (Session 55, Part 17a): one change for Undo here.
     const offEditorSaves = connectSlideEditorSaves();
-    const offToolCalendar = window.drashti.tools.onCalendar(openCalendar);
     // Things the main process tells the operator (for example where diagnostics were saved).
     const offNotice = window.drashti.app.onNotice((text, mediaId) => {
       useNotice.setState({ text, media: mediaId === undefined ? null : { text, mediaId } });
@@ -204,17 +214,17 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
       if (text) useNotice.setState({ text });
     });
     // Files dropped where nothing takes them are never opened as a page (Pro Mode imports them,
-    // below; Simple Mode into its one playlist, Session 55, Part 18).
+    // below; Simple Mode into its one playlist, Session 55, Part 18). Heard as they come, too: ui/lists/drags-over.ts.
     const ignoreDrop = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
     };
+    window.addEventListener('dragenter', ignoreDrop);
     window.addEventListener('dragover', ignoreDrop);
     window.addEventListener('drop', ignoreDrop);
     void window.drashti.app.getInfo().then(setInfo);
     return () => {
       offUndo();
       offEditorSaves();
-      offToolCalendar();
       offNotice();
       offReport();
       offAbout();
@@ -222,6 +232,7 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
       offKeys();
       offGuides();
       offManual();
+      window.removeEventListener('dragenter', ignoreDrop);
       window.removeEventListener('dragover', ignoreDrop);
       window.removeEventListener('drop', ignoreDrop);
     };
@@ -235,14 +246,29 @@ export function App() {
   // Both always come: a request that fails takes the safe default (Session 38), never a blank window.
   const keysKnown = useSingleKeys((s) => s.on !== null);
   useConnections(setInfo);
+  // Before the window's first drawing: a key never shows and then goes as it opens. Here, for as long as the window is
+  // there: from the bar, which each mode draws for itself, its mark on <html> went and came back at every change of Pro
+  // and Simple, and each time every icon, key and button was styled again.
+  useLayoutEffect(() => connectKeyHints(window), []);
+  // The mode may be known already (main.tsx asks): drawn only once the rest is asked for too, so its answers come
+  // while the window draws, not after.
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the draw waits for the questions above, not for time
+    setAsked(true);
+  }, []);
   // Rare dialogs' and panels' chunks once the window has drawn and is idle (LazyDialogs.tsx).
   useDialogsWarm();
   // Where its start's time went, for the log (question 36 of Session 54).
-  useStartMarks(mode !== null, keysKnown, info !== null);
-  if (mode === null || !keysKnown) return null;
+  useStartMarks(mode !== null, keysKnown, info !== null, asked);
+  if (mode === null || !keysKnown || !asked) return null;
   return (
     <>
-      {mode === 'simple' ? <SimpleApp info={info} /> : <ProApp info={info} />}
+      <PersistentLive>
+        {mode === 'simple' ? <SimpleApp info={info} /> : <ProApp info={info} />}
+      </PersistentLive>
+      <CaptionCleanHost />
+      <Flying31 />
       <OscControl />
       {/* Keep these screens? (Session 50): in either mode, after a change that put an output on a display. */}
       <KeepScreensQuestion platform={info?.platform ?? 'darwin'} />
@@ -288,6 +314,14 @@ function ProApp({ info }: { info: AppInfo | null }) {
         if (slot !== undefined) void pressQuick(slot);
         return;
       }
+      if (action === 'foldPlaylists') {
+        toggleLeftColumn();
+        return;
+      }
+      if (action === 'allTools') {
+        toggleToolPanel();
+        return;
+      }
       void runAction(action, { openScreens, showKeys: showKeysSheet });
     },
     [openScreens],
@@ -322,7 +356,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
   // Files dropped anywhere on the window are imported, as on the presentation list (which takes
   // its own drops): an operator drags a deck onto Drashti, wherever it lands (Session 16). A folder becomes a smart
   // playlist following it, at once, nothing asked (Session 56, the owner's item 5). Into the open playlist; with none
-  // open, a small window asks for a new playlist or folder for them (Session 60, x36: playlists/DropNewDialog.tsx).
+  // open, a small window asks for a new playlist or folder for them (Session 60, x36: playlists/add/DropNewDialog.tsx).
   useEffect(() => {
     const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') === true;
     const over = (e: DragEvent) => {
@@ -344,9 +378,11 @@ function ProApp({ info }: { info: AppInfo | null }) {
           return undefined;
         });
     };
+    window.addEventListener('dragenter', over);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
     return () => {
+      window.removeEventListener('dragenter', over);
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };
@@ -412,17 +448,21 @@ function ProApp({ info }: { info: AppInfo | null }) {
   );
 
   return (
-    <div className="flex h-full bg-ink min-h-[540px] min-w-[960px] flex-col">
+    <div
+      className="relative flex h-full bg-ink min-h-[540px] [@media(min-height:480px)]:min-h-[480px] min-w-[960px] flex-col"
+      data-light-ground=""
+    >
+      <MovingLight31 bar={practising ? 'practice' : 'show'} />
       {practising ? <Header platform={platform} onOpenScreens={openScreens} /> : null}
-      {practising ? alerts : null}
       {practising ? (
-        <PracticeShow platform={platform} run={run} />
+        <PracticeShow platform={platform} run={run} alerts={alerts} />
       ) : (
         <ArrangementLiveTools
           arrangement={arrangement}
           platform={platform}
           run={run}
           onOpenScreens={openScreens}
+          screensOpen={screensOpen}
           onOpenSound={openScreens}
           columnSizes={columnSizes}
           onColumnResize={onColumnResize}
@@ -452,9 +492,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
                 return <LowerThirdsPanel platform={platform} />;
               case 'video-inputs':
                 return <VideoInputsSection />;
-              // Native PiP remains in the top bar, outside the Pro tool inventory.
-              case 'picture-in-picture':
-                return null;
               case 'qr-code':
                 return <QrCodeSection />;
               case 'midi':
@@ -514,10 +551,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <DropFolderDialog />
       {/* File › Opening… (Session 55). */}
       <OpeningDialog />
-      {/* File › Live Captions… (Session 55, Part 10). */}
-      <CaptionsDialog />
-      {/* Help › Caption and Translation Models… (alpha.22, cap-pack). */}
-      <ModelPacksDialog />
       <UpdatesDialog />
       <KeysSheet platform={platform} />
       <ScreenSwitchAsk platform={platform} />

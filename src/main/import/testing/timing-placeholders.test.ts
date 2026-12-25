@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { readPptxDeck } from '../pictures';
+import { readPptxDeck } from '../pictures/pictures';
 import { powerPointPlan } from '../deck/plan';
 import { placeholderDeckMedia } from './make-deck';
 import { jpegSize, kindOf, placeholderDeck, placeholderPdf } from './timing-placeholders';
@@ -14,7 +14,7 @@ import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-timing-placeholders-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A small JPEG's bytes as FFmpeg writes one: SOI, a JFIF APP0, then SOF0 with its size. */

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { ffmpegEnv } from './ffmpeg-env';
-import type { StreamPreset } from '../../../shared/stream';
+import type { StreamPreset } from '../../../shared/stream/stream';
 
 /*
  * H.264 encoders, best first: the computer's hardware where it has one that

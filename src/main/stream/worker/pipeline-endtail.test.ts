@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
-import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
+import { type ExitFirstChild, exitFirstChild } from '../../testing/processes/exit-first-child';
 import { MkvWriter } from './mkv';
 import { STOP_TERM_MS, StreamPipeline } from './pipeline';
 import { DRAIN_MS } from './protocol';
@@ -17,7 +17,7 @@ import { DRAIN_MS } from './protocol';
  * and then lets it go as before. A cluster that starts after the mark never reaches a place; one that starts at or
  * before it is sent whole (the lead's ruling 2, 4 Dec 08:19). With a recording on, the encoder
  * goes on for it. The worker says when the drain is over (hooks.drained, with End's own number). Every FFmpeg is a
- * stand-in (testing/exit-first-child.ts) on a made-up clock: nothing is started and nothing goes anywhere. The key and
+ * stand-in (testing/processes/exit-first-child.ts) on a made-up clock: nothing is started and nothing goes anywhere. The key and
  * the addresses are put together from words when the test runs.
  */
 
@@ -88,7 +88,7 @@ afterEach(async () => {
           }),
       ),
   );
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   dir = '';
 });
 

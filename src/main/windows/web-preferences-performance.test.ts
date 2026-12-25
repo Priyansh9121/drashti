@@ -1,6 +1,7 @@
+import type * as Os from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forgetRenderingGpu, readRenderingGpu } from './rendering-gpu';
-import { performanceMode, secureWebPreferences } from './web-preferences';
+import { performanceMode, profileHere, secureWebPreferences } from './web-preferences';
 
 /*
  * Every window's page is told how to draw (sc-plow): a packaged Drashti's read their computer; development, the tests
@@ -11,7 +12,13 @@ const run = vi.hoisted((): { packaged: boolean; switches: Record<string, string 
   packaged: false,
   switches: {},
 }));
-vi.mock('../switches', () => ({
+const computer = vi.hoisted(() => ({ cores: 8, gb: 16 }));
+vi.mock('node:os', async (original) => ({
+  ...(await original<typeof Os>()),
+  availableParallelism: () => computer.cores,
+  totalmem: () => computer.gb * 2 ** 30,
+}));
+vi.mock('../app/switches', () => ({
   packaged: () => run.packaged,
   sw: (name: string) => run.switches[name],
 }));
@@ -19,6 +26,7 @@ vi.mock('../switches', () => ({
 afterEach(() => {
   run.packaged = false;
   run.switches = {};
+  Object.assign(computer, { cores: 8, gb: 16 });
   forgetRenderingGpu();
 });
 
@@ -66,7 +74,7 @@ describe('how Main tells each page to draw', () => {
   it('DRASHTI_PERF_MODE is honoured packaged only under the performance check (the DRASHTI_PERF_* rule); DRASHTI_TEST_PERFORMANCE never', async () => {
     const { honouredPackaged } = await vi.importActual<{
       honouredPackaged: (name: string, performance: boolean) => boolean;
-    }>('../switches');
+    }>('../app/switches');
     expect(honouredPackaged('DRASHTI_PERF_MODE', true)).toBe(true);
     expect(honouredPackaged('DRASHTI_PERF_MODE', false)).toBe(false);
     expect(honouredPackaged('DRASHTI_TEST_PERFORMANCE', true)).toBe(false);
@@ -100,6 +108,38 @@ describe('how Main tells each page to draw', () => {
     run.packaged = false;
     run.switches = {};
     expect(secureWebPreferences().additionalArguments).toEqual(['--drashti-performance=capable']);
+  });
+
+  it('knows a slow computer by the pages’ own rule, from what Main holds: the chip, a Mac’s GPU, the cores, the memory', async () => {
+    run.packaged = true;
+    expect(profileHere('yes')).toBe('capable');
+    // As a computer's very first start: nothing said yet.
+    expect(profileHere('unknown')).toBe('capable');
+    expect(profileHere('no')).toBe('minimal');
+    Object.assign(computer, { cores: 4 });
+    expect(profileHere('yes')).toBe('light');
+    // Chromium rounds what it tells a page: a 4 GB computer says a little less, and one of 6 GB says 4.
+    for (const [gb, profile] of [
+      [3.8, 'light'],
+      [4, 'light'],
+      [5.9, 'light'],
+      [7.8, 'capable'],
+      [16, 'capable'],
+    ] as const) {
+      Object.assign(computer, { cores: 8, gb });
+      expect(profileHere('yes'), String(gb)).toBe(profile);
+    }
+    await readRenderingGpu({
+      platform: 'darwin',
+      gpuInfo: () => Promise.resolve({ gpuDevice: [{ active: true, vendorId: 0x8086, deviceId: 0x3e9b }] }),
+      log: () => undefined,
+    });
+    expect(profileHere('yes')).toBe('light');
+    // A test, or the Performance check, says how.
+    run.packaged = false;
+    expect(profileHere('no')).toBe('capable');
+    run.switches = { DRASHTI_TEST_PERFORMANCE: 'light' };
+    expect(profileHere('yes')).toBe('light');
   });
 
   it('keeps every page isolated and sandboxed', () => {

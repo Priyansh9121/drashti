@@ -1,6 +1,6 @@
 import type { Ref, UIEventHandler } from 'react';
-import { cx } from '../ui/cx';
-import { Trash2 } from '../ui/icons';
+import { cx } from '../ui/drawing/cx';
+import { Trash2 } from '../ui/drawing/icons';
 import type { ChatRow } from './chat-view';
 
 /*
@@ -70,13 +70,13 @@ export function ChatList({
                 {r.name}
               </span>
             )}
-            <span className={cx('text-fg', WRAP)} data-testid="chat-text">
+            <span className={cx('text-fg', WRAP)} data-testid="chat-text" dir="auto">
               {r.text}
             </span>
             <span className="flex items-center justify-end gap-1.5">
               {/* Always there, faint, never see-through (alpha.28, a28-hidden): NVDA's and JAWS's browse mode, which move
                   no focus, read out only what can be seen. Faint is the quietest words' colour, 4.5:1 on every surface
-                  in every appearance (appearance/rules.ts), above a control's 3:1; muted under the pointer or with the
+                  in every appearance (appearance/colours/rules.ts), above a control's 3:1; muted under the pointer or with the
                   focus in its message, the words' own colour under the pointer itself. A contrast theme's colours draw
                   it whole. */}
               {onDelete && (

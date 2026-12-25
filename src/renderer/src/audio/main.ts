@@ -1,17 +1,19 @@
+import { startLiveHealth } from '../engine/start-live-health';
+import { loudnessEase } from './loudness-ease';
 import { retainCueSounds } from './cue-start-sounds';
-import { CuedStartKeeper } from '../render/cued-start';
+import { CuedStartKeeper } from '../render/video/start/cued-start';
 import { applyVideoEnvelope } from './video-envelope';
-import { reportVideoCue, reportLoadedVideoCue } from '../render/video-cue-report';
+import { reportVideoCue, reportLoadedVideoCue } from '../render/video/start/video-cue-report';
 import { videoSoundGain } from './sounds';
 import { bandsText, type ToneChain, toneThrough } from './tone-chain';
-import type { AudioDevice } from '../../../shared/audio';
-import { resolveOutput } from '../../../shared/audio';
+import type { AudioDevice } from '../../../shared/video-and-sound/audio';
+import { resolveOutput } from '../../../shared/video-and-sound/audio';
 import type { EngineState } from '../../../shared/engine/state';
-import { playbackSpanMs, SOUND_LIMITS } from '../../../shared/media';
-import { kindLevel, musicAside, soundGain, StepAside } from '../../../shared/sound';
+import { playbackSpanMs, SOUND_LIMITS } from '../../../shared/video-and-sound/media';
+import { kindLevel, musicAside, soundGain, StepAside } from '../../../shared/video-and-sound/sound';
 import { connectEngine, useEngine } from '../engine/engine-store';
-import { engineNow } from '../render/clock';
-import { startPlayback } from '../render/playback';
+import { engineNow } from '../render/timer/clock';
+import { startPlayback } from '../render/video/playback';
 import { type Sound, soundMoved, soundsOf } from './sounds';
 
 /*
@@ -20,11 +22,11 @@ import { type Sound, soundMoved, soundsOf } from './sounds';
  * show engine like an output and plays every sound on the output the
  * operator chose, in step with the pictures.
  *
- * Session 55, Part 7 (shared/sound.ts): every sound goes through Web Audio, each through a gain of its own, so a file
+ * Session 55, Part 7 (shared/video-and-sound/sound.ts): every sound goes through Web Audio, each through a gain of its own, so a file
  * plays at its even loudness (a quiet one made louder than an element's volume can) and the music steps aside under a
  * video with sound, fading over about a second. Its element's volume still carries its own volume and fades.
  *
- * X33: the operator's Audio and Video levels and mutes are in that gain too (shared/sound.ts soundGain, the one sum the
+ * X33: the operator's Audio and Video levels and mutes are in that gain too (shared/video-and-sound/sound.ts soundGain, the one sum the
  * stream's page plays by as well). Moving one only eases each gain there, in a few tens of milliseconds, so it never
  * clicks, and never stops, starts again or moves a sound in its file.
  */
@@ -69,11 +71,28 @@ let contextTried = false;
 const CONTEXT_STALL_MS = 150;
 let contextProgress: { time: number; at: number } | null = null;
 let contextRecovering = false;
-/** What every sound goes through on its way out, and a meter on it (for the self-tests and the tests: data-level). */
+/**
+ * With nothing playing for this long, the way out rests until the next sound (alpha.31): once a sound had played, the
+ * page went on working out silence some hundreds of times a second for the rest of the service. Chromium lets go of the
+ * output itself after 30 s of silence, so the next sound has no more to start than it had before.
+ */
+const REST_MS = 30_000;
+let rest: ReturnType<typeof setTimeout> | null = null;
+let resting = false;
+/** What every sound goes through on its way out, and a meter on it, in the tests alone (data-level: audio-window.ts). */
 let master: GainNode | null = null;
 let meter: AnalyserNode | null = null;
+const METERED =
+  new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('meter') === '1';
 
 function audioContext(): AudioContext | null {
+  // A sound is about to play (one cued too, well before its Go): no rest now, and none any more.
+  if (rest) clearTimeout(rest);
+  rest = null;
+  if (resting) {
+    resting = false;
+    void context?.resume().catch(() => undefined);
+  }
   if (contextTried) return context;
   contextTried = true;
   try {
@@ -83,13 +102,16 @@ function audioContext(): AudioContext | null {
       return null;
     }
     master = made.createGain();
-    meter = made.createAnalyser();
-    meter.fftSize = 2048;
     master.connect(made.destination);
-    master.connect(meter);
+    if (METERED) {
+      meter = made.createAnalyser();
+      meter.fftSize = 2048;
+      master.connect(meter);
+    }
     // Never left waiting: the page plays without a gesture, and an output that came back carries on.
     made.addEventListener('statechange', () => {
-      if (made.state === 'suspended' && !contextRecovering) void made.resume().catch(() => undefined);
+      if (made.state === 'suspended' && !contextRecovering && !resting)
+        void made.resume().catch(() => undefined);
     });
     void made.resume().catch(() => undefined);
     context = made;
@@ -132,9 +154,9 @@ const meterSpectrum = new Float32Array(1024);
 
 /**
  * Give a player's gain its level: its file's even gain, times the music's step aside for the music, times its kind's
- * level (Audio's or Video's, X33: 0 while muted).
+ * level (Audio's or Video's, X33: 0 while muted). `now`: the engine's time its caller read once for every player.
  */
-function setLevel(player: Player, musicLevel: number): void {
+function setLevel(player: Player, musicLevel: number, now: number): void {
   const c = context;
   if ((player.sound.prepared || player.sound.envelope) && !player.videoLevel && player.level && c && master) {
     player.videoLevel = c.createGain();
@@ -143,9 +165,12 @@ function setLevel(player: Player, musicLevel: number): void {
   }
   const state = useEngine.getState().state;
   const envelope = videoSoundGain(player.sound, engineNow());
+  // For the tests and diagnostics: its crossfade gain at the moment every player's is read for (as the stream's page
+  // does, a22-review-fade R2-S3), so a fade's two gains are of one moment, never split by a pause of this page's thread
+  // between two players (GA29l's Mac: the two summed to 1.013). The sound itself is untouched.
   if (player.sound.envelope) {
-    player.el.dataset['crossfadeGain'] = String(Math.round(envelope * 1e6) / 1e6);
-    player.el.dataset['crossfadeAt'] = String(engineNow());
+    player.el.dataset['crossfadeGain'] = String(Math.round(videoSoundGain(player.sound, now) * 1e6) / 1e6);
+    player.el.dataset['crossfadeAt'] = String(now);
   } else delete player.el.dataset['crossfadeGain'];
   if (player.videoLevel) applyVideoEnvelope(player.videoLevel, player.sound, engineNow());
   const value = Math.round(soundGain(player.sound, musicLevel, state) * 1000) / 1000;
@@ -155,6 +180,16 @@ function setLevel(player: Player, musicLevel: number): void {
     player.el.muted = kindLevel(state, player.sound.kind) === 0;
     if (player.sound.envelope || player.sound.prepared) player.el.volume = player.volume * envelope;
   }
+  const ease =
+    player.level && c
+      ? loudnessEase(
+          player.level.gain,
+          player.sound.gain ?? 1,
+          kindLevel(state, player.sound.kind),
+          value,
+          c.currentTime,
+        )
+      : 0;
   if (player.levelSet === value) return;
   const first = player.levelSet < 0;
   player.levelSet = value;
@@ -163,7 +198,7 @@ function setLevel(player: Player, musicLevel: number): void {
   // Its first level at once; after that, smoothly (a few milliseconds), so no change clicks.
   if (player.level && c) {
     if (first) player.level.gain.value = value;
-    else player.level.gain.setTargetAtTime(value, c.currentTime, 0.015);
+    else player.level.gain.setTargetAtTime(value, c.currentTime, ease);
   }
 }
 
@@ -171,7 +206,7 @@ function setLevel(player: Player, musicLevel: number): void {
 function applyLevels(): void {
   const now = engineNow();
   const musicLevel = aside.levelAt(musicAside(cueState.at(useEngine.getState().state, now), now), now);
-  for (const player of [...players.values(), ...fadingOut]) setLevel(player, musicLevel);
+  for (const player of [...players.values(), ...fadingOut]) setLevel(player, musicLevel, now);
   keepContextPlaying();
   document.body.dataset['aside'] = String(musicLevel < 1);
   if (meter) {
@@ -186,9 +221,15 @@ function applyLevels(): void {
     // And how loud it is low down and high up (alpha.20, Sound and picture…'s tones): "low,high" in dB.
     document.body.dataset['bands'] = bandsText(meter, meterSpectrum);
   }
-  if (players.size === 0 && fadingOut.size === 0 && levels) {
-    clearInterval(levels);
+  if (players.size === 0 && fadingOut.size === 0) {
+    if (levels) clearInterval(levels);
     levels = null;
+    if (context && !resting)
+      rest ??= setTimeout(() => {
+        rest = null;
+        resting = true;
+        void context?.suspend().catch(() => undefined);
+      }, REST_MS);
   }
 }
 
@@ -424,7 +465,7 @@ function play(state: EngineState | null): void {
     };
     // Its level before it makes a sound: the music already aside under a video playing, a file at its even loudness.
     const now = engineNow();
-    setLevel(player, aside.levelAt(musicAside(cueState.at(useEngine.getState().state, now), now), now));
+    setLevel(player, aside.levelAt(musicAside(cueState.at(useEngine.getState().state, now), now), now), now);
     const playback = startPlayback(el, {
       mediaId: sound.mediaId,
       startedAt: sound.startedAt,
@@ -569,3 +610,5 @@ void window.drashti.audio.getOutput().then((status) => {
   chosen = status.chosen;
   return findOutputs();
 });
+
+startLiveHealth();

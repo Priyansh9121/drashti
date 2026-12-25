@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readPptxDeck } from '../pictures';
-import { readZipEntries } from '../zip';
+import { readPptxDeck } from '../pictures/pictures';
+import { readZipEntries } from '../files/zip';
 import { COMPARISON_RUN7_DECK13, writeComparisonDeck } from './powerpoint-comparison-deck';
 
 /*
@@ -13,7 +13,8 @@ import { COMPARISON_RUN7_DECK13, writeComparisonDeck } from './powerpoint-compar
  */
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('run 7: the owner’s own effects on the comparison box', () => {

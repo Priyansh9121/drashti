@@ -3,7 +3,6 @@ productName: Drashti
 directories:
   buildResources: build
   output: release/${version}
-afterPack: scripts/copy-whisper-windows-runtime.mjs
 files:
   - out/**/*
   - package.json
@@ -23,8 +22,8 @@ extraResources:
       - default.jpg
       - default-motion.webm
   # The guides inside Drashti (Sessions 31–36) and the Drashti Manual's chapters (x37, Session 60, in manual/): the
-  # four guides, the chapters and only the pictures they show, read by the main process (src/main/guides.ts) and never
-  # served to phones. src/main/guides.test.ts keeps this list the same as what the guides and the chapters show.
+  # four guides, the chapters and only the pictures they show, read by the main process (src/main/guides/guides.ts) and never
+  # served to phones. src/main/guides/guides.test.ts keeps this list the same as what the guides and the chapters show.
   - from: docs
     to: guides
     filter:
@@ -55,47 +54,45 @@ extraResources:
       - screenshots/access-revoke.png
       - screenshots/access-stopped.png
       - screenshots/add-video-dialog.png
+      - screenshots/appearance-motion.png
+      - screenshots/appearance-switches.png
       - screenshots/appearance-window.png
       - screenshots/audio-save-m4a.png
       - screenshots/audio-trim-dialog.png
-      - screenshots/bottom-strip.png
+      - screenshots/back-next-oops.png
       - screenshots/calendar-dialog.png
-      - screenshots/captions-gujarati-trial.png
-      - screenshots/captions-off.png
-      - screenshots/captions-program.png
-      - screenshots/captions-stage.png
       - screenshots/chat-delete.png
       - screenshots/chat-section.png
+      - screenshots/combine-videos.png
       - screenshots/convert-media-list-done.png
       - screenshots/convert-media-list.png
+      - screenshots/countdown-to-start.png
       - screenshots/deck-live-click.png
       - screenshots/deck-transitions.png
       - screenshots/dropbox-playlist.png
+      - screenshots/editor-all-tools.png
       - screenshots/editor-arrange-1024x645.png
-      - screenshots/editor-arrange-1280x720.png
       - screenshots/editor-design-1024x645.png
-      - screenshots/editor-design-1280x720.png
+      - screenshots/editor-first-tools.png
       - screenshots/editor-insert-1024x645.png
-      - screenshots/editor-insert-1280x720.png
       - screenshots/editor-motion-1024x645.png
-      - screenshots/editor-motion-1280x720.png
+      - screenshots/editor-safe-areas.png
       - screenshots/editor-slides-1024x645.png
-      - screenshots/editor-slides-1280x720.png
       - screenshots/editor-words-1024x645.png
-      - screenshots/editor-words-1280x720.png
       - screenshots/first-start-welcome.png
       - screenshots/import-link-dropbox.png
       - screenshots/import-link-report.png
       - screenshots/import-link-youtube-explicit-mp3-best.png
-      - screenshots/import-link-youtube-saved.png
       - screenshots/import-link-youtube.png
       - screenshots/keep-changes.png
       - screenshots/keys-sheet.png
+      - screenshots/live-column.png
       - screenshots/live-zoom.png
       - screenshots/lock-request.png
       - screenshots/lock-token.png
       - screenshots/lower-thirds-studio.png
       - screenshots/lower-thirds.png
+      - screenshots/make-a-background.png
       - screenshots/manual-adjust-picture.png
       - screenshots/manual-captions.png
       - screenshots/manual-drop-folder.png
@@ -121,59 +118,69 @@ extraResources:
       - screenshots/manual-youtube.png
       - screenshots/marker-jumps.png
       - screenshots/markers-dialog.png
-      - screenshots/messages-window.png
+      - screenshots/media-frames.png
+      - screenshots/messages-panel.png
       - screenshots/midi-dialog.png
+      - screenshots/mode-switch.png
       - screenshots/music-bar.png
       - screenshots/music-panel.png
       - screenshots/new-from-words.png
       - screenshots/node-diagnostics-saved.png
       - screenshots/node-update-offer.png
       - screenshots/node-window.png
+      - screenshots/notices-stack.png
       - screenshots/operator-1280x720.png
       - screenshots/operator-1920x1080.png
       - screenshots/output-play-bar.png
       - screenshots/output-stage-layout.png
       - screenshots/output-stage-timer.png
+      - screenshots/own-appearance.png
+      - screenshots/pdf-all-pages.png
       - screenshots/pdf-animated-approval.png
       - screenshots/pdf-edit-source.png
       - screenshots/pdf-insert.png
       - screenshots/pdf-legacy-link.png
+      - screenshots/pdf-line-changed.png
       - screenshots/pdf-marks-pages.png
       - screenshots/pdf-mixed-paper.png
       - screenshots/pdf-save-copy.png
+      - screenshots/pdf-write-anew.png
       - screenshots/phone-pair.png
       - screenshots/phone-remote-notes.png
       - screenshots/phone-simple-controls-375x812.png
-      - screenshots/phones-panel-files.png
       - screenshots/phones-panel.png
       - screenshots/picture-editor.png
       - screenshots/playlist-cards.png
+      - screenshots/playlist-menu.png
       - screenshots/playlist-up-down.png
       - screenshots/playlist-view-grid.png
       - screenshots/playlist-view-menu.png
       - screenshots/practice-show.png
       - screenshots/quick-bar.png
       - screenshots/ready.png
-      - screenshots/repeat-slides-1280x720.png
+      - screenshots/repeat-slides.png
+      - screenshots/row-undo.png
       - screenshots/sabha-flow-item.png
       - screenshots/sabha-flow-menu.png
       - screenshots/scheduled-backups.png
       - screenshots/screen-stopped-notice.png
-      - screenshots/screens-cards-1280x720.png
       - screenshots/screens-cards.png
       - screenshots/screens-dashboard-1280x720.png
       - screenshots/screens-pair-node.png
       - screenshots/screens-with-node.png
       - screenshots/screens.png
       - screenshots/setup-wizard.png
-      - screenshots/share-with-phones.png
       - screenshots/shastra-tab.png
       - screenshots/shastra-texts.png
+      - screenshots/show-controls.png
       - screenshots/simple-mode-1280x720.png
       - screenshots/simple-mode-music.png
       - screenshots/simple-mode-put-it-back.png
       - screenshots/simple-mode-time-bar.png
-      - screenshots/slide-editor-1280x720.png
+      - screenshots/simple-mode-tools.png
+      - screenshots/slide-changes-key.png
+      - screenshots/slide-changes.png
+      - screenshots/slide-editor.png
       - screenshots/smart-playlist.png
       - screenshots/stage-layout-editor.png
       - screenshots/stage-panel-timers.png
@@ -182,10 +189,14 @@ extraResources:
       - screenshots/start-here.png
       - screenshots/stream-panel.png
       - screenshots/stream-settings.png
+      - screenshots/sun-switch.png
       - screenshots/tablet-stage-display.png
       - screenshots/templates.png
       - screenshots/time-bar.png
-      - screenshots/timers-window.png
+      - screenshots/timer-on-screens.png
+      - screenshots/timer-style.png
+      - screenshots/timers-panel.png
+      - screenshots/top-bar.png
       - screenshots/updates-offer.png
       - screenshots/video-timeline.png
       - screenshots/wallpapers.png
@@ -248,30 +259,16 @@ mac:
     - from: vendor/deno/darwin-${arch}
       to: deno
       filter: [deno]
-    # Live captions' engine (scripts/fetch-whisper.mjs, Session 55, Part 10): whisper.cpp's library and our small
-    # program on it, its framework's links kept: LICENSES/whisper/. Signed with the rest of the app.
-    # Native Gujarati/Hindi recognition, Microsoft ONNX Runtime MIT; acoustic models stay in imported packs.
-    - from: vendor/indic/darwin-${arch}
-      to: indic
-      filter: [ic-ctc, libonnxruntime.dylib, LICENSE, ThirdPartyNotices.txt]
-    - from: vendor/whisper/darwin-${arch}
-      to: whisper
-      filter: ['**/*', '!SOURCE.txt']
-    # Prepare translations' engine (scripts/fetch-translate.mjs, alpha.22): drashti-translate, CTranslate2 and
-    # SentencePiece built from their pinned sources: LICENSES/translation/. Signed with the rest of the app.
-    - from: vendor/translate/darwin-${arch}
-      to: translate
-      filter: [drashti-translate]
     # Video out (x30): drashti-video-out, Drashti's small Syphon sender with Syphon's sources compiled in
     # (scripts/fetch-video-out.mjs): LICENSES/syphon/. The sender alone: the tests' receiver beside it never ships.
     - from: vendor/video-out/darwin-${arch}
       to: video-out
       filter: [drashti-video-out]
   # macOS asks the operator before Drashti may use a camera (for the stream, and Session 50's video inputs on the
-  # screens) or a sound input (for the stream, and live captions).
+  # screens) or a sound input (for the stream).
   extendInfo:
     NSCameraUsageDescription: Drashti uses the camera or capture card you choose for the stream to YouTube, and to show a video input on the screens.
-    NSMicrophoneUsageDescription: Drashti uses the sound input you choose (the mixer’s line in) for the stream to YouTube, and for live captions when you turn them on.
+    NSMicrophoneUsageDescription: Drashti uses the sound input you choose (the mixer’s line in) for the stream to YouTube.
     NSAppleEventsUsageDescription: Drashti asks Keynote or PowerPoint to save a presentation you import as PDF, to show its slides as pictures.
 dmg:
   # The disk image's own icon when it is opened in Finder.
@@ -281,7 +278,7 @@ dmg:
   # Open Anyway. Made from build/background.svg, drawn at the window's size in points, with its Retina
   # background@2x.png beside it (scripts/make-dmg-background.mjs); electron-builder joins the two and sizes
   # the window by the picture. The app and the Applications link sit at the two ends of its arrow, x and y
-  # each icon's centre in points from the top left (src/main/release-checks/dmg-background.test.ts).
+  # each icon's centre in points from the top left (dmg-background.test.ts).
   background: build/background.png
   window:
     width: 660
@@ -316,26 +313,6 @@ win:
     - from: vendor/deno/win32-${arch}
       to: deno
       filter: [deno.exe]
-    # Prepare translations' engine (scripts/fetch-translate.mjs, alpha.22): drashti-translate.exe, its C++ runtime
-    # linked in: LICENSES/translation/.
-    - from: vendor/translate/win32-${arch}
-      to: translate
-      filter: [drashti-translate.exe]
-    # Live captions' engine (scripts/fetch-whisper.mjs, Session 55, Part 10): whisper.cpp's whisper-server.exe and its
-    # DLLs: LICENSES/whisper/.
-    - from: vendor/indic/win32-${arch}
-      to: indic
-      filter: [ic-ctc.exe, onnxruntime.dll, onnxruntime_providers_shared.dll, LICENSE, ThirdPartyNotices.txt]
-    - from: vendor/whisper/win32-${arch}
-      to: whisper
-      # afterPack copies these four Microsoft files with their original signatures intact.
-      filter:
-        - '**/*'
-        - '!SOURCE.txt'
-        - '!msvcp140.dll'
-        - '!vcruntime140.dll'
-        - '!vcruntime140_1.dll'
-        - '!vcomp140.dll'
     # Video out (x30): drashti-video-out.exe, Drashti's small Spout sender with SpoutDX's sources compiled in
     # (scripts/fetch-video-out.mjs): LICENSES/spout/. The sender alone: the tests' receiver beside it never ships.
     - from: vendor/video-out/win32-${arch}

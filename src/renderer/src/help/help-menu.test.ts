@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * is. Unit tests run without a page: the window's storage and the main process are stand-ins.
  */
 
-/** The window's own storage, as ui/persist.ts reads it, holding Help's switch as this computer remembers it. */
+/** The window's own storage, as ui/panels/persist.ts reads it, holding Help's switch as this computer remembers it. */
 function storage(helpOn: boolean | null) {
   const items = new Map<string, string>(
     helpOn === null ? [] : [['drashti.ui.help.on', JSON.stringify(helpOn)]],

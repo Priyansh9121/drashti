@@ -1,21 +1,21 @@
-import { useEffect, useId } from 'react';
-import { describeDisplay } from '../../../shared/display-match';
-import { shortcutText } from '../../../shared/keymap';
-import { DISPLAY_JOB_WORDS } from '../../../shared/screens';
-import { LANG_NAMES } from '../../../shared/themes';
+import { useEffect, useId, useRef } from 'react';
+import { describeDisplay } from '../../../shared/screens/display-match';
+import { shortcutText } from '../../../shared/controls/keymap';
+import { DISPLAY_JOB_WORDS } from '../../../shared/screens/screens';
+import { LANG_NAMES } from '../../../shared/slides/themes';
 import { CONTROLS_HERE } from '../screens/DisplayRow';
 import { LanguagePicker } from '../screens/LanguagePicker';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { Field, Select } from '../ui/Field';
-import { Monitor, ScanEye, Volume2 } from '../ui/icons';
-import { Kbd } from '../ui/Kbd';
-import { Notice } from '../ui/Notice';
-import { Loading } from '../ui/States';
-import { plural } from '../ui/text';
-import type { DeviceChoice } from '../../../shared/stream';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select } from '../ui/panels/Field';
+import { Monitor, ScanEye, Volume2 } from '../ui/drawing/icons';
+import { Kbd } from '../ui/drawing/Kbd';
+import { Notice } from '../ui/dialogs/Notice';
+import { Loading } from '../ui/panels/States';
+import { plural } from '../ui/drawing/text';
+import type { DeviceChoice } from '../../../shared/stream/stream';
 import { useFirstGroupLook } from '../screens/screens-store';
 import { LAYOUT_SHOWS, LayoutSwitch } from '../stream/LayoutSwitch';
 import { useStream, watchProgram } from '../stream/stream-store';
@@ -31,6 +31,9 @@ import {
   STEPS,
   useSetup,
 } from './setup-store';
+import { burst31 } from '../motion/showpieces/burst';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { Truncate } from '../ui/lists/Truncate';
 
 const useStreamStatus = () => useStream((s) => s.status);
 
@@ -72,11 +75,7 @@ function ScreensStep() {
   const wentBack = useSetup((s) => s.wentBack);
   return (
     <div className="space-y-3">
-      <p className="text-sm">
-        Each display plugged in sets itself: the first extra screen shows the audience picture; the next shows
-        the stage. Each remembers its job. Change any here, one click each: Audience (what the hall sees),
-        Stage (the performers’ view) or Not used. Audience and Stage can show a kirtan in their own languages.
-      </p>
+      <p className="text-sm">Audience: what the hall sees. Stage: the performers’ view.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           icon={ScanEye}
@@ -85,10 +84,7 @@ function ScreensStep() {
         >
           Show each display’s number on it
         </Button>
-        <span className="text-xs text-muted">
-          Volunteers can then see which output feeds which screens. The display with the controls is left as
-          it is.
-        </span>
+        <span className="text-sm text-muted">So you can tell which is which.</span>
       </div>
       {skipped && (
         <Notice tone="info">
@@ -124,9 +120,10 @@ function ScreensStep() {
                   {i + 1}
                 </span>
                 <Monitor size={16} aria-hidden="true" className="text-muted" />
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                  Display {i + 1}: {describeDisplay(d)}
-                </span>
+                <Truncate
+                  text={`Display ${i + 1}: ${describeDisplay(d)}`}
+                  className="flex-1 text-sm font-medium"
+                />
                 {controls && (
                   <span id={markId} data-testid="setup-controls-here">
                     <Badge tone="warning">{CONTROLS_HERE}</Badge>
@@ -170,7 +167,7 @@ function ScreensStep() {
               </div>
               {covers && choice.use !== 'none' && (
                 <p className="text-xs text-warning-fg">
-                  An output here covers the Drashti controls. Finish asks before it does.
+                  A picture here covers these controls. Finish asks before it does.
                 </p>
               )}
               {choice.use !== 'none' && (
@@ -199,23 +196,23 @@ function SoundStep() {
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        Where the sound goes: usually the mixer. Play a test tone to hear which output is which.
+        Where the sound goes, usually the mixer. Play the test tone to hear which is which.
       </p>
       {sound === 'skip' && <Notice tone="info">Skipped: the sound output stays as it is.</Notice>}
-      {/* Each output a 28 px row to press (alpha.27, ui-flows12: 20 px, under the 24 px target), its radio on the
-          words' first line when a long name wraps (the shared Checkbox's way); the rows as far apart as before. */}
-      <fieldset className="space-y-0.5">
+      {/* Each output a 32 px row to press, its radio on the words' first line when a long name wraps (the shared
+          Checkbox's way). */}
+      <fieldset>
         <legend className="sr-only">Sound output</legend>
         {options.map((d) => (
           <label
             key={d.id || 'default'}
-            className="flex min-h-7 items-start gap-2 py-1 text-sm"
+            className="flex min-h-8 items-start gap-2 py-1.5 text-sm"
             data-testid="setup-sound"
           >
             <input
               type="radio"
               name={name}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
               checked={chosenId === d.id}
               onChange={() => {
                 useSetup.setState({ sound: d.id === '' ? null : { id: d.id, label: d.label } });
@@ -293,10 +290,7 @@ function StreamStep() {
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        Only for the computer that streams the sabha to YouTube. These are YouTube’s settings in Screens,
-        where they can be changed at any time: what the stream shows, the camera (or capture card), the sound
-        input (the mixer’s line in) and a kirtan’s languages. The stream key can be added later, in Stream
-        settings.
+        Only for the computer that streams the sabha to YouTube. You can change it later in Screens.
       </p>
       {stream === 'skip' && (
         <Notice tone="info">Nothing chosen here yet: the stream’s settings stay as they are.</Notice>
@@ -341,14 +335,20 @@ function FinishStep() {
   const plan = planOf(state);
   const controlsDisplayId = state.controlsDisplayId;
   const finished = state.finished;
+  const done = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (finished) burst31('confetti', done.current);
+  }, [finished]);
   if (finished)
     return (
-      <Notice tone="success" data-testid="setup-done">
-        Done.{' '}
-        {finished.showing > 0
-          ? `${plural(finished.showing, 'screen')} ${finished.showing === 1 ? 'shows' : 'show'} now.`
-          : 'No screen is showing yet.'}
-      </Notice>
+      <div ref={done}>
+        <Notice tone="success" data-testid="setup-done">
+          Done.{' '}
+          {finished.showing > 0
+            ? `${plural(finished.showing, 'screen')} ${finished.showing === 1 ? 'shows' : 'show'} now.`
+            : 'No screen is showing yet.'}
+        </Notice>
+      </div>
     );
   return (
     <div className="space-y-3 text-sm">
@@ -398,13 +398,11 @@ function FinishStep() {
  * changes until Finish.
  */
 export function SetupWizard({ platform }: { platform: string }) {
-  const open = useSetup((s) => s.open);
   const step = useSetup((s) => s.step);
   const busy = useSetup((s) => s.busy);
   const problem = useSetup((s) => s.problem);
   const askCover = useSetup((s) => s.askCover);
   const finished = useSetup((s) => s.finished);
-  if (!open) return null;
   const name = STEPS[step] ?? 'Welcome';
   const last = step === STEPS.length - 1;
   const skippable = name === 'Screens' || name === 'Sound' || name === 'Stream';
@@ -435,21 +433,21 @@ export function SetupWizard({ platform }: { platform: string }) {
                 </Button>
               )}
               {skippable && (
-                <Button data-testid="setup-skip" onClick={skipStep}>
+                <Button variant="ghost" data-testid="setup-skip" onClick={skipStep}>
                   Skip this step
                 </Button>
               )}
               {/* The displays first (Session 44): Done shows them as chosen; sound and the stream come after,
-                  with More setup. */}
+                  with Sound and stream. */}
               {name === 'Screens' && (
                 <>
                   <Button data-testid="setup-next" disabled={busy} onClick={() => goTo(step + 1)}>
-                    More setup…
+                    Sound and stream…
                   </Button>
                   <Button
                     variant="primary"
                     data-testid="setup-screens-done"
-                    disabled={busy}
+                    busy={busy}
                     onClick={() => void finishScreens()}
                   >
                     Done
@@ -460,7 +458,7 @@ export function SetupWizard({ platform }: { platform: string }) {
                 <Button
                   variant="primary"
                   data-testid="setup-finish"
-                  disabled={busy}
+                  busy={busy}
                   onClick={() => void finishSetup()}
                 >
                   Finish
@@ -489,16 +487,15 @@ export function SetupWizard({ platform }: { platform: string }) {
           <FinishStep />
         ) : name === 'Welcome' ? (
           <div className="space-y-2 text-sm">
-            <p>
-              A few steps to set Drashti up on this computer: which output feeds which screens, the languages
-              each shows, where the sound goes, and the stream’s camera and sound (if this computer streams).
-            </p>
+            <p>What each display shows, where the sound goes, and the stream’s camera and sound.</p>
             <p className="text-muted">
-              The screens set themselves as displays are plugged in; here they can be changed. Done on the
-              displays sets the screens at once; the other steps change nothing until you press Finish at the
-              end. Each step can be skipped to keep things as they are, and the setup can be run again from
-              View › Set Up Screens… Drashti never changes a display’s resolution.
+              Any step can be skipped, and the setup can be run again from View › Set Up Screens…
             </p>
+            <MoreAbout label="When it changes something">
+              <p>Plugged in, the first extra screen shows the audience picture; the next shows the stage.</p>
+              <p>Done on the displays sets them at once. The other steps wait until you press Finish.</p>
+              <p>Drashti never changes a display’s resolution.</p>
+            </MoreAbout>
           </div>
         ) : name === 'Screens' ? (
           <ScreensStep />
@@ -523,8 +520,8 @@ export function SetupWizard({ platform }: { platform: string }) {
           testId="setup-cover-confirm"
         >
           <p>
-            An output is set to show on the display the Drashti controls are on. It will cover them
-            completely. Nothing has changed yet.
+            A picture is set to show on the display these controls are on. It will cover them completely.
+            Nothing has changed yet.
           </p>
           <p>
             To get the controls back, press{' '}

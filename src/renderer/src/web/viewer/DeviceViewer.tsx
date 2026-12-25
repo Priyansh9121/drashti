@@ -1,14 +1,15 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { ZOOM } from '../../../../shared/picture-look';
+import { ZOOM } from '../../../../shared/slides/picture-look';
 import { useEngine } from '../../engine/engine-store';
-import { PictureScaleContext } from '../../render/previews';
-import { useElementSize } from '../../render/useElementSize';
-import { LiveBadge } from '../../ui/Badge';
-import { Button, IconButton } from '../../ui/Button';
-import { useFocusTrap } from '../../ui/Dialog';
-import { ChevronLeft, ChevronRight, Maximize2, X, ZoomIn, ZoomOut } from '../../ui/icons';
-import { Notice } from '../../ui/Notice';
+import { PictureScaleContext } from '../../render/slide/previews';
+import { useElementSize } from '../../render/slide/useElementSize';
+import { LiveBadge } from '../../ui/drawing/Badge';
+import { Button, IconButton } from '../../ui/buttons/Button';
+import { useFocusTrap } from '../../ui/dialogs/Dialog';
+import { ChevronLeft, ChevronRight, Maximize2, X, ZoomIn, ZoomOut } from '../../ui/drawing/icons';
+import { Notice } from '../../ui/dialogs/Notice';
+import { arrowSteps } from '../../motion/answers/arrows';
 import { useTapNotice } from '../taps';
 import { liveFramingOf, viewForLive } from './live-zoom';
 import { backCloses, closeOnStop, closeViewer, turnPage, useViewer, type ViewerPage } from './viewer-store';
@@ -174,12 +175,11 @@ export function ViewerView({
             onView={setView}
             onSettle={settle}
           >
-            {/* Each page its own: a video looked at stops as another page comes. */}
+            {/* Each page its own. */}
             <Fragment key={page.key}>{drawn}</Fragment>
           </ZoomSurface>
         </PictureScaleContext.Provider>
       </div>
-      {page.below?.()}
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line bg-panel pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-1" role="group" aria-label="Zoom on this device">
           <IconButton
@@ -232,8 +232,9 @@ export function ViewerView({
               variant="secondary"
               data-testid="viewer-previous"
               disabled={index === 0}
-              onClick={() => {
+              onClick={(event) => {
                 turnPage(-1);
+                arrowSteps(event, surface.current, -1);
               }}
             />
             <IconButton
@@ -243,8 +244,9 @@ export function ViewerView({
               variant="secondary"
               data-testid="viewer-next"
               disabled={index >= pages.length - 1}
-              onClick={() => {
+              onClick={(event) => {
                 turnPage(1);
+                arrowSteps(event, surface.current, 1);
               }}
             />
           </div>

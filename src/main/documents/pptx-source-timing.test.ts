@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readEditablePptx } from '../import/deck/editable-pptx';
-import * as nativeImport from '../import/deck/native-deck-import';
+import { readEditablePptx } from '../import/deck/powerpoint/editable-pptx';
+import * as nativeImport from '../import/deck/powerpoint/native-deck-import';
 import { makeTestDeck, placeholderDeckMedia, type TestDeckSlide } from '../import/testing/make-deck';
 import { makeTestPptx } from '../import/testing/make-pptx';
 import { readEditableWithTiming } from './pptx-source-timing';
@@ -50,7 +50,8 @@ const folder = () => {
   return dir;
 };
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function deckFile(bytes: Buffer): string {
   const file = join(folder(), 'Placeholder deck.pptx');

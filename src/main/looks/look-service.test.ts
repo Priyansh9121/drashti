@@ -7,13 +7,13 @@ import {
   NO_LOOK,
   readGroupLook,
   storedGroupLook,
-} from '../../shared/looks';
-import { openDatabase } from '../db/database';
-import { LookRepo } from '../db/looks';
-import { ScreenRepo } from '../db/screens';
-import { NO_PLAYLISTS } from '../engine/playlist-source';
-import { ShowEngine } from '../engine/show-engine';
-import { makeSource, RecordingTransport } from '../engine/testing';
+} from '../../shared/controls/looks';
+import { openDatabase } from '../db/base/database';
+import { LookRepo } from '../db/show/looks';
+import { ScreenRepo } from '../db/show/screens';
+import { NO_PLAYLISTS } from '../engine/show/playlist-source';
+import { ShowEngine } from '../engine/show/show-engine';
+import { makeSource, RecordingTransport } from '../engine/show/testing';
 import { LookService } from './look-service';
 
 /*

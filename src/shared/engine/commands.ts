@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { CALENDAR_LANGS } from '../calendar';
-import { lowerThirdSchema } from '../lower-thirds';
-import { MESSAGE_SECONDS, messageLookSchema } from '../message-look';
-import { STAGE_MESSAGE_SIZES, stageColorSchema } from '../stage-message';
-import { hexColorSchema, idSchema } from '../model-schema';
+import { CALENDAR_LANGS } from '../calendar/calendar';
+import { lowerThirdSchema } from '../lower-thirds/lower-thirds';
+import { MESSAGE_SECONDS } from '../messages-and-timers/message-look';
+import { messageLookSchema } from '../messages-and-timers/message-checks';
+import { STAGE_MESSAGE_SIZES, stageColorSchema } from '../stage/stage-message';
+import { hexColorSchema, idSchema } from '../slides/model-schema';
 import { playingSchema } from './playing';
 import {
   type AudioChoice,
@@ -80,7 +81,7 @@ const pipSourceChoice = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('input'), inputId: id }),
 ]);
 
-/** A Picture in Picture layout's id (alpha.28, P10: shared/pip-layouts.ts), never the layout itself. */
+/** A Picture in Picture layout's id (alpha.28, P10: shared/pip/pip-layouts.ts), never the layout itself. */
 const pipLayoutId = z.string().min(1).max(128);
 
 /** An audio playlist as the main process reads it from the library (its tracks in play order). */
@@ -95,6 +96,17 @@ export const musicStartSchema = z.object({
   shuffle: z.boolean(),
 });
 
+/**
+ * What a phone had seen when it was pressed: the revision, and the run of the engine it is from. Once what it acts on (the
+ * slide, or a Clear's own layer) is another, the press is not done (ShowEngine.movedOn): over a Wi-Fi that broke it can
+ * come many seconds late, after the operator has gone on (alpha.31). Left out (the operator's own, Companion, an older
+ * phone), it always acts.
+ */
+const pressSeen = {
+  rev: z.number().int().nonnegative().optional(),
+  session: z.string().min(1).max(128).optional(),
+};
+
 export const engineCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('cueVideo'), mediaId: id, playlist: playlistCursor.optional() }),
   z.object({ type: z.literal('goVideoCue'), cueId: z.string().min(1).max(128) }),
@@ -104,13 +116,16 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
     presentationId: id,
     /** Position in the playing order. */
     slideIndex: z.number().int().min(0).max(100_000),
+    /** The slide meant there: put up wherever it is by now, when another helper has changed the order since. */
+    slideId: id.optional(),
     /** The order: an arrangement, null for every slide in order, left out for the presentation's own choice. */
     arrangementId: id.nullable().optional(),
     /** The playlist item it is played from, so Next carries on into the next item. */
     playlist: playlistCursor.nullable().optional(),
+    ...pressSeen,
   }),
   /** Start a playlist item: a presentation at its first slide, or a picture, video or sound. */
-  z.object({ type: z.literal('playItem'), playlistId: id, itemId: id }),
+  z.object({ type: z.literal('playItem'), playlistId: id, itemId: id, ...pressSeen }),
   /**
    * Repeat Slides (Session 26d): start a Repeat Slides playlist going round, from its first slide or the
    * one given; stop it, leaving the slide on the screens.
@@ -146,8 +161,7 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
    */
   z.object({
     type: z.literal('next'),
-    rev: z.number().int().nonnegative().optional(),
-    session: z.string().min(1).max(128).optional(),
+    ...pressSeen,
     /**
      * A phone's (alpha.23, QA23-PHONE-1: "Only PPT and PDF"), which the main process adds, the PowerPoint or PDF live:
      * Next, Previous and Back stay inside this presentation, its clicks and slides only (never what was cued, a video
@@ -156,23 +170,23 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
      */
     within: id.optional(),
   }),
-  z.object({ type: z.literal('previous'), within: id.optional() }),
+  z.object({ type: z.literal('previous'), within: id.optional(), ...pressSeen }),
   /**
    * Back: undoes the last Next exactly (the slide, background and sound as
    * they were) while nothing else has changed since; otherwise Previous.
    * With `within` (a phone's, QA23-PHONE-1), always Previous inside it.
    */
-  z.object({ type: z.literal('back'), within: id.optional() }),
+  z.object({ type: z.literal('back'), within: id.optional(), ...pressSeen }),
   /** The first slide of the next (or previous) playlist item that can play. */
   z.object({ type: z.literal('nextItem') }),
   z.object({ type: z.literal('previousItem') }),
-  z.object({ type: z.literal('clearLayer'), layer: z.enum(LAYER_NAMES) }),
+  z.object({ type: z.literal('clearLayer'), layer: z.enum(LAYER_NAMES), ...pressSeen }),
   z.object({ type: z.literal('clearAll') }),
   /** Put back what Clear all took down, while nothing else has gone up since. */
   z.object({ type: z.literal('putBack') }),
   /**
    * Put it back no longer offered (alpha.27, the owner's review of 8 Dec, item 7: it lingered): the operator window
-   * sends it 10 s after Clear all (operator/put-back-offer.ts, its time held while the pointer or keyboard is on Put it
+   * sends it 10 s after Clear all (operator/keys/put-back-offer.ts, its time held while the pointer or keyboard is on Put it
    * back), and Clear all is back in its place. Only the offer ends: nothing is put back or taken down.
    */
   z.object({ type: z.literal('dropPutBack') }),
@@ -287,8 +301,17 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
       .min(0)
       .max(24 * 3600 * 1000),
   }),
-  z.object({ type: z.literal('pausePlaying'), playing: playingSchema }),
-  z.object({ type: z.literal('resumePlaying'), playing: playingSchema }),
+  // `dragged`: the time bar's own, while a hand drags it (scrub.ts): a move, and so no step for Oops (alpha.31).
+  z.object({
+    type: z.literal('pausePlaying'),
+    playing: playingSchema,
+    dragged: z.literal(true).optional(),
+  }),
+  z.object({
+    type: z.literal('resumePlaying'),
+    playing: playingSchema,
+    dragged: z.literal(true).optional(),
+  }),
   /**
    * A-B repeat (alpha.20: the owner's Q60-34, his "Yes, all A" to Q60-39 P4 A; the time bar's ⋯ in Pro Mode): the
    * background video or the sound (an audio playlist's track too) goes round from A to B (ms into its file, kept between
@@ -354,6 +377,8 @@ export type EngineErrorCode =
   | 'forbidden'
   | 'unknown-presentation'
   | 'slide-out-of-range'
+  /** The slide asked for by its id is no longer in its presentation (alpha.31). */
+  | 'unknown-slide'
   | 'nothing-live'
   | 'unknown-item'
   | 'not-playable'
@@ -370,7 +395,9 @@ export type EngineErrorCode =
   | 'nothing-playing'
   | 'no-length'
   /** Next on a deck's slide still being prepared (Session 56): it waits, saying so. */
-  | 'preparing';
+  | 'preparing'
+  /** A phone's press that came once the show had moved on (alpha.31). */
+  | 'moved-on';
 
 export type CommandResult =
   { ok: true; changed: boolean; rev: number } | { ok: false; error: EngineErrorCode; message: string };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openingPhotoArg, openingStartArg } from '../shared/opening-light';
+import { openingPhotoArg, openingStartArg } from '../shared/wallpapers/opening-light';
 import { markOpeningStart, type OpeningStartRoot } from './opening-start';
 
 const root = (): OpeningStartRoot => ({

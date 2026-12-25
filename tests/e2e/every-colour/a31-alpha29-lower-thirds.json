@@ -1,0 +1,6695 @@
+[
+  {
+    "id": "name-title",
+    "name": "Name and title",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#101828",
+        "bandOpacity": 0.85,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box"
+      },
+      "where": "both",
+      "animation": "slide-left-steady"
+    }
+  },
+  {
+    "id": "news-band",
+    "name": "News band",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0b1f3a",
+        "bandOpacity": 0.92,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "band",
+        "accent": "#e11d48",
+        "motion": "line"
+      },
+      "where": "both",
+      "animation": "wipe-right-steady"
+    }
+  },
+  {
+    "id": "pill",
+    "name": "Soft pill",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", ""],
+      "look": {
+        "text": "#1f2937",
+        "band": "#ffffff",
+        "bandOpacity": 0.95,
+        "font": "Baloo",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "pill"
+      },
+      "where": "both",
+      "animation": "pop-steady",
+      "outAnimation": "fade-quick"
+    }
+  },
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", ""],
+      "look": {
+        "text": "#fff7ed",
+        "band": "#7c2d12",
+        "bandOpacity": 0.95,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "ribbon",
+        "accent": "#fbbf24",
+        "motion": "shine"
+      },
+      "where": "both",
+      "animation": "reveal-up-steady"
+    }
+  },
+  {
+    "id": "glass",
+    "name": "Glass",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0f172a",
+        "bandOpacity": 0.6,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "glass"
+      },
+      "where": "both",
+      "animation": "fade-steady"
+    }
+  },
+  {
+    "id": "two-colours",
+    "name": "Two colours",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", "Placeholder place"],
+      "look": {
+        "text": "#ffffff",
+        "band": "#1e3a8a",
+        "bandOpacity": 0.95,
+        "font": "Hind",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "split",
+        "accent": "#b45309"
+      },
+      "where": "both",
+      "animation": "line-reveal-band-fade-steady"
+    }
+  },
+  {
+    "id": "outline",
+    "name": "Outline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#000000",
+        "bandOpacity": 0.35,
+        "font": "Libre Baskerville",
+        "weight": 400,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "outline",
+        "accent": "#ffffff"
+      },
+      "where": "both",
+      "animation": "letter-type-band-fade-steady"
+    }
+  },
+  {
+    "id": "accent-bar",
+    "name": "Accent bar",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#111827",
+        "bandOpacity": 0.9,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "accent",
+        "accent": "#f97316"
+      },
+      "where": "both",
+      "animation": "slide-left-steady"
+    }
+  },
+  {
+    "id": "gujarati",
+    "name": "Gujarati title",
+    "input": {
+      "lines": ["નમૂના નામ", "Placeholder title", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#7f1d1d",
+        "bandOpacity": 0.9,
+        "font": "Shrikhand",
+        "weight": 400,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "stacked",
+        "motion": "sparkles"
+      },
+      "where": "both",
+      "animation": "word-rise-band-fade-steady"
+    }
+  },
+  {
+    "id": "hindi",
+    "name": "Hindi title",
+    "input": {
+      "lines": ["नमूना नाम", "Placeholder title", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#1f2937",
+        "bandOpacity": 0.85,
+        "font": "Yatra One",
+        "weight": 400,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "underline",
+        "accent": "#fbbf24"
+      },
+      "where": "both",
+      "animation": "line-rise-band-fade-steady"
+    }
+  },
+  {
+    "id": "gold-underline",
+    "name": "Gold underline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#282014",
+        "bandOpacity": 0.85,
+        "font": "Libre Baskerville",
+        "weight": 400,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "underline",
+        "accent": "#e2b96f"
+      },
+      "where": "both",
+      "animation": "design-draw-rise"
+    }
+  },
+  {
+    "id": "white-nameplate",
+    "name": "White nameplate",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#102643",
+        "band": "#f7fafc",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#4b72e3"
+      },
+      "where": "both",
+      "animation": "design-lift"
+    }
+  },
+  {
+    "id": "blue-speaker-strip",
+    "name": "Blue speaker strip",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#173a77",
+        "bandOpacity": 0.85,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 6.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "accent",
+        "accent": "#75ccff"
+      },
+      "where": "both",
+      "animation": "design-slide-right"
+    }
+  },
+  {
+    "id": "copper-ribbon",
+    "name": "Copper ribbon",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#703b30",
+        "bandOpacity": 0.85,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 5.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "ribbon",
+        "accent": "#f7c09c"
+      },
+      "where": "both",
+      "animation": "design-draw-drop"
+    }
+  },
+  {
+    "id": "slate-labels",
+    "name": "Slate labels",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#354256",
+        "bandOpacity": 0.85,
+        "font": "Noto Sans",
+        "weight": 500,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "stacked",
+        "accent": "#adbbcc"
+      },
+      "where": "both",
+      "animation": "design-reveal-up"
+    }
+  },
+  {
+    "id": "soft-blue-pill",
+    "name": "Soft blue pill",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#173556",
+        "band": "#d8ecff",
+        "bandOpacity": 0.85,
+        "font": "Baloo",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "pill",
+        "accent": "#24588c"
+      },
+      "where": "both",
+      "animation": "design-centre-pop"
+    }
+  },
+  {
+    "id": "charcoal-glass",
+    "name": "Charcoal glass",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#111827",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 400,
+        "size": 5,
+        "align": "right",
+        "bottom": 8,
+        "style": "glass",
+        "accent": "#a2d8e7"
+      },
+      "where": "both",
+      "animation": "design-draw-drop"
+    }
+  },
+  {
+    "id": "ivory-caption",
+    "name": "Ivory caption",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff9ed",
+        "band": "#24212b",
+        "bandOpacity": 0.85,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "words",
+        "accent": "#faf4de"
+      },
+      "where": "both",
+      "animation": "design-centre-wipe"
+    }
+  },
+  {
+    "id": "plum-underline",
+    "name": "Plum underline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#3f253d",
+        "bandOpacity": 0.85,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "underline",
+        "accent": "#efa5c3"
+      },
+      "where": "both",
+      "animation": "design-reveal-down"
+    }
+  },
+  {
+    "id": "red-broadcast-band",
+    "name": "Red broadcast band",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#791e33",
+        "bandOpacity": 1,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 5,
+        "align": "right",
+        "bottom": 4,
+        "style": "band",
+        "accent": "#ffb5a0"
+      },
+      "where": "both",
+      "animation": "design-slide-right"
+    }
+  },
+  {
+    "id": "amber-side-bar",
+    "name": "Amber side bar",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#352714",
+        "bandOpacity": 0.85,
+        "font": "Noto Serif",
+        "weight": 400,
+        "size": 5,
+        "align": "left",
+        "bottom": 10,
+        "style": "accent",
+        "accent": "#f0b752"
+      },
+      "where": "both",
+      "animation": "design-draw-rise"
+    }
+  },
+  {
+    "id": "indigo-slant",
+    "name": "Indigo slant",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#233075",
+        "bandOpacity": 0.85,
+        "font": "Hind",
+        "weight": 700,
+        "size": 6.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "slant",
+        "accent": "#96a5ff"
+      },
+      "where": "both",
+      "animation": "design-slide-right"
+    }
+  },
+  {
+    "id": "lime-slant",
+    "name": "Lime slant",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#23300d",
+        "band": "#d5f46d",
+        "bandOpacity": 1,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "slant",
+        "accent": "#557023"
+      },
+      "where": "both",
+      "animation": "design-slide-left"
+    }
+  },
+  {
+    "id": "teal-band",
+    "name": "Teal band",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#103e47",
+        "bandOpacity": 0.85,
+        "font": "Mukta",
+        "weight": 400,
+        "size": 5,
+        "align": "centre",
+        "bottom": 5,
+        "style": "band",
+        "accent": "#47c8ca"
+      },
+      "where": "both",
+      "animation": "design-lower"
+    }
+  },
+  {
+    "id": "blue-and-ivory",
+    "name": "Blue and ivory labels",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#152642",
+        "band": "#f6f4eb",
+        "bandOpacity": 1,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "right",
+        "bottom": 8,
+        "style": "split",
+        "accent": "#a8cef2"
+      },
+      "where": "both",
+      "animation": "design-lift"
+    }
+  },
+  {
+    "id": "sand-pill",
+    "name": "Sand pill",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#3a2a1d",
+        "band": "#efe0c5",
+        "bandOpacity": 0.85,
+        "font": "Noto Serif",
+        "weight": 400,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "pill",
+        "accent": "#a06a3f"
+      },
+      "where": "both",
+      "animation": "design-reveal-up"
+    }
+  },
+  {
+    "id": "smoke-glass",
+    "name": "Smoke glass",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#273040",
+        "bandOpacity": 0.85,
+        "font": "Hind",
+        "weight": 400,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "glass",
+        "accent": "#cad2d8"
+      },
+      "where": "both",
+      "animation": "design-reveal-down"
+    }
+  },
+  {
+    "id": "cream-ribbon",
+    "name": "Cream ribbon",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#312718",
+        "band": "#f6ecd5",
+        "bandOpacity": 1,
+        "font": "Libre Baskerville",
+        "weight": 400,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "ribbon",
+        "accent": "#9c6634"
+      },
+      "where": "both",
+      "animation": "design-centre-wipe"
+    }
+  },
+  {
+    "id": "royal-blue-ribbon",
+    "name": "Royal blue ribbon",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#182d70",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 6.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "ribbon",
+        "accent": "#91baff"
+      },
+      "where": "both",
+      "animation": "design-lower"
+    }
+  },
+  {
+    "id": "coral-nameplate",
+    "name": "Coral nameplate",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#4a2020",
+        "band": "#ffd4c9",
+        "bandOpacity": 0.85,
+        "font": "Baloo",
+        "weight": 700,
+        "size": 6,
+        "align": "centre",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#9a4540"
+      },
+      "where": "both",
+      "animation": "design-centre-pop"
+    }
+  },
+  {
+    "id": "midnight-accent",
+    "name": "Midnight accent",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#141a35",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "right",
+        "bottom": 6,
+        "style": "accent",
+        "accent": "#a4aafa"
+      },
+      "where": "both",
+      "animation": "design-draw-drop"
+    }
+  },
+  {
+    "id": "turquoise-underline",
+    "name": "Turquoise underline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#14383d",
+        "bandOpacity": 0.85,
+        "font": "Hind",
+        "weight": 700,
+        "size": 6,
+        "align": "left",
+        "bottom": 8,
+        "style": "underline",
+        "accent": "#77ede1"
+      },
+      "where": "both",
+      "animation": "design-lift"
+    }
+  },
+  {
+    "id": "classic-white-caption",
+    "name": "Classic white caption",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#171717",
+        "bandOpacity": 0.85,
+        "font": "Noto Sans",
+        "weight": 500,
+        "size": 5,
+        "align": "left",
+        "bottom": 12,
+        "style": "words",
+        "accent": "#ffffff"
+      },
+      "where": "both",
+      "animation": "design-draw-rise"
+    }
+  },
+  {
+    "id": "forest-labels",
+    "name": "Forest labels",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#194537",
+        "bandOpacity": 0.85,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 6,
+        "align": "right",
+        "bottom": 8,
+        "style": "stacked",
+        "accent": "#a8dfb6"
+      },
+      "where": "both",
+      "animation": "design-lower"
+    }
+  },
+  {
+    "id": "amber-outline",
+    "name": "Amber outline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#2a231b",
+        "bandOpacity": 0.85,
+        "font": "Libre Baskerville",
+        "weight": 400,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "outline",
+        "accent": "#e9b764"
+      },
+      "where": "both",
+      "animation": "design-reveal-up"
+    }
+  },
+  {
+    "id": "white-side-bar",
+    "name": "White side bar",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#19304e",
+        "band": "#f8fafc",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "right",
+        "bottom": 8,
+        "style": "accent",
+        "accent": "#334e71"
+      },
+      "where": "both",
+      "animation": "design-slide-right"
+    }
+  },
+  {
+    "id": "crimson-slant",
+    "name": "Crimson slant",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#852d40",
+        "bandOpacity": 0.85,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 6,
+        "align": "centre",
+        "bottom": 8,
+        "style": "slant",
+        "accent": "#fab2ac"
+      },
+      "where": "both",
+      "animation": "design-draw-rise"
+    }
+  },
+  {
+    "id": "slate-band",
+    "name": "Slate band",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#273447",
+        "bandOpacity": 0.85,
+        "font": "Noto Sans",
+        "weight": 500,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 3,
+        "style": "band",
+        "accent": "#b2c7d9"
+      },
+      "where": "both",
+      "animation": "design-reveal-down"
+    }
+  },
+  {
+    "id": "copper-and-charcoal",
+    "name": "Copper and charcoal labels",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#743e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 400,
+        "size": 5,
+        "align": "right",
+        "bottom": 8,
+        "style": "split",
+        "accent": "#2d292b"
+      },
+      "where": "both",
+      "animation": "design-draw-drop"
+    }
+  },
+  {
+    "id": "deep-blue-glass",
+    "name": "Deep blue glass",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#122648",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "glass",
+        "accent": "#9ed5ff"
+      },
+      "where": "both",
+      "animation": "design-centre-pop"
+    }
+  },
+  {
+    "id": "berry-pill",
+    "name": "Berry pill",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#722a50",
+        "bandOpacity": 0.85,
+        "font": "Baloo",
+        "weight": 700,
+        "size": 6,
+        "align": "left",
+        "bottom": 8,
+        "style": "pill",
+        "accent": "#f6abcc"
+      },
+      "where": "both",
+      "animation": "design-lift"
+    }
+  },
+  {
+    "id": "mint-name-and-role",
+    "name": "Mint name and role",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#153b32",
+        "band": "#d9fae9",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "stacked",
+        "accent": "#35746a"
+      },
+      "where": "both",
+      "animation": "design-centre-pop"
+    }
+  },
+  {
+    "id": "pale-blue-caption",
+    "name": "Pale blue caption",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#e4efff",
+        "band": "#192a46",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 400,
+        "size": 5,
+        "align": "right",
+        "bottom": 8,
+        "style": "words",
+        "accent": "#9ec7fb"
+      },
+      "where": "both",
+      "animation": "design-draw-drop"
+    }
+  },
+  {
+    "id": "ochre-title",
+    "name": "Ochre title",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#544022",
+        "bandOpacity": 0.85,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 6,
+        "align": "centre",
+        "bottom": 10,
+        "style": "underline",
+        "accent": "#f5d49a"
+      },
+      "where": "both",
+      "animation": "design-reveal-up"
+    }
+  },
+  {
+    "id": "silver-outline",
+    "name": "Silver outline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#20252d",
+        "bandOpacity": 0.85,
+        "font": "Noto Serif",
+        "weight": 400,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "outline",
+        "accent": "#cdd9e7"
+      },
+      "where": "both",
+      "animation": "design-lift"
+    }
+  },
+  {
+    "id": "purple-outline",
+    "name": "Purple outline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#251940",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "outline",
+        "accent": "#c6a8ff"
+      },
+      "where": "both",
+      "animation": "design-lower"
+    }
+  },
+  {
+    "id": "lavender-labels",
+    "name": "Lavender labels",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#292044",
+        "band": "#efebff",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 400,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "split",
+        "accent": "#d0c2f8"
+      },
+      "where": "both",
+      "animation": "design-centre-wipe"
+    }
+  },
+  {
+    "id": "emerald-labels",
+    "name": "Emerald labels",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#114636",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "split",
+        "accent": "#0e5746"
+      },
+      "where": "both",
+      "animation": "design-slide-left"
+    }
+  },
+  {
+    "id": "midnight-bulletin",
+    "name": "Midnight bulletin",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#12243b",
+        "bandOpacity": 1,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "band",
+        "accent": "#78d8ff"
+      },
+      "where": "both",
+      "animation": "design-reveal-down"
+    }
+  },
+  {
+    "id": "sea-green-nameplate",
+    "name": "Sea green nameplate",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#123d3d",
+        "bandOpacity": 0.85,
+        "font": "Hind",
+        "weight": 400,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#72dbbd"
+      },
+      "where": "both",
+      "animation": "design-reveal-up"
+    }
+  },
+  {
+    "id": "saffron-glow",
+    "name": "Saffron glow",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff7ea",
+        "band": "#5c2205",
+        "bandOpacity": 0.92,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#c2410c",
+        "motion": "glow"
+      },
+      "where": "both",
+      "animation": "design-reveal-up"
+    }
+  },
+  {
+    "id": "marigold-sweep",
+    "name": "Marigold sweep",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fffaf0",
+        "band": "#7c2d12",
+        "bandOpacity": 0.95,
+        "font": "Baloo",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "pill",
+        "accent": "#b45309",
+        "motion": "sweep"
+      },
+      "where": "both",
+      "animation": "design-centre-pop"
+    }
+  },
+  {
+    "id": "sandalwood-shine",
+    "name": "Sandalwood shine",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#3b2611",
+        "band": "#f3e3c3",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 400,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "ribbon",
+        "accent": "#8b5a2b",
+        "motion": "shine"
+      },
+      "where": "both",
+      "animation": "design-centre-wipe"
+    }
+  },
+  {
+    "id": "peacock-nameplate",
+    "name": "Drifting circles",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f2fffd",
+        "band": "#0b3d4a",
+        "bandOpacity": 0.92,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#2bb3a3",
+        "motion": "shapes"
+      },
+      "where": "both",
+      "animation": "design-reveal-up"
+    }
+  },
+  {
+    "id": "vermilion-bar",
+    "name": "Vermilion bar",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff5f2",
+        "band": "#8f1d14",
+        "bandOpacity": 0.95,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 5.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "accent",
+        "accent": "#ffb4a2",
+        "motion": "stripes"
+      },
+      "where": "both",
+      "animation": "design-lower"
+    }
+  },
+  {
+    "id": "lotus-sparkles",
+    "name": "Light flecks",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff0f7",
+        "band": "#6d1b45",
+        "bandOpacity": 0.92,
+        "font": "Hind",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "stacked",
+        "accent": "#f7b6d2",
+        "motion": "sparkles"
+      },
+      "where": "both",
+      "animation": "design-lift"
+    }
+  },
+  {
+    "id": "evening-gold-line",
+    "name": "Evening gold line",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f8f5ec",
+        "band": "#141c33",
+        "bandOpacity": 0.9,
+        "font": "Noto Sans",
+        "weight": 500,
+        "size": 5,
+        "align": "left",
+        "bottom": 6,
+        "style": "band",
+        "accent": "#f4c95d",
+        "motion": "line"
+      },
+      "where": "both",
+      "animation": "design-draw-rise"
+    }
+  },
+  {
+    "id": "gujarati-glow",
+    "name": "Gujarati glow",
+    "input": {
+      "lines": ["નમૂના નામ", "Placeholder role", ""],
+      "look": {
+        "text": "#fff8ec",
+        "band": "#2a1505",
+        "bandOpacity": 0.9,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "underline",
+        "accent": "#b45309",
+        "motion": "glow"
+      },
+      "where": "both",
+      "animation": "line-rise-band-fade-steady"
+    }
+  },
+  {
+    "id": "navy-and-gold-nameplate",
+    "name": "Navy and gold nameplate",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0f1f3d",
+        "bandOpacity": 0.94,
+        "font": "Libre Baskerville",
+        "weight": 400,
+        "size": 5.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "accent",
+        "accent": "#d4a73c"
+      },
+      "where": "both",
+      "animation": "design-draw-drop"
+    }
+  },
+  {
+    "id": "maroon-three-lines",
+    "name": "Maroon three lines",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", "Placeholder place"],
+      "look": {
+        "text": "#ffffff",
+        "band": "#5c1220",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 5.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "split",
+        "accent": "#2f2a28"
+      },
+      "where": "both",
+      "animation": "line-slide-left-band-fade-steady"
+    }
+  },
+  {
+    "id": "ivory-three-lines",
+    "name": "Ivory three lines",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", "Placeholder place"],
+      "look": {
+        "text": "#2b2418",
+        "band": "#fbf6ea",
+        "bandOpacity": 0.96,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 10,
+        "style": "box",
+        "accent": "#9a7b4f"
+      },
+      "where": "both",
+      "animation": "line-fade-band-fade-slow"
+    }
+  },
+  {
+    "id": "single-title-plate",
+    "name": "Single title plate",
+    "input": {
+      "lines": ["Placeholder title", "", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#101828",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 5,
+        "style": "box",
+        "accent": "#f59e0b"
+      },
+      "where": "both",
+      "animation": "wipe-right-steady"
+    }
+  },
+  {
+    "id": "announcement",
+    "name": "Announcement",
+    "input": {
+      "lines": ["Placeholder announcement", "", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#000000",
+        "bandOpacity": 0.85,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 5.5,
+        "align": "centre",
+        "bottom": 12,
+        "style": "words",
+        "accent": "#ffffff"
+      },
+      "where": "both",
+      "animation": "word-fade-band-fade-steady"
+    }
+  },
+  {
+    "id": "hindi-nameplate",
+    "name": "Hindi nameplate",
+    "input": {
+      "lines": ["नमूना नाम", "Placeholder role", ""],
+      "look": {
+        "text": "#fff4e0",
+        "band": "#3b0d0d",
+        "bandOpacity": 0.92,
+        "font": "Yatra One",
+        "weight": 400,
+        "size": 5,
+        "align": "right",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#e8b04b"
+      },
+      "where": "both",
+      "animation": "design-reveal-down"
+    }
+  },
+  {
+    "id": "gujarati-labels",
+    "name": "Gujarati labels",
+    "input": {
+      "lines": ["નમૂના નામ", "Placeholder title", ""],
+      "look": {
+        "text": "#f2fff8",
+        "band": "#0e3b2e",
+        "bandOpacity": 0.92,
+        "font": "Noto Sans Gujarati",
+        "weight": 700,
+        "size": 5.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "stacked",
+        "accent": "#9fe0c0"
+      },
+      "where": "both",
+      "animation": "design-lower"
+    }
+  },
+  {
+    "id": "charcoal-and-saffron-bar",
+    "name": "Charcoal and saffron bar",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#1f1f1f",
+        "bandOpacity": 0.94,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 6,
+        "align": "right",
+        "bottom": 8,
+        "style": "accent",
+        "accent": "#f28c28"
+      },
+      "where": "both",
+      "animation": "design-draw-rise"
+    }
+  },
+  {
+    "id": "deep-green-nameplate",
+    "name": "Deep green nameplate",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f4fbef",
+        "band": "#0f3d2a",
+        "bandOpacity": 0.95,
+        "font": "Hind",
+        "weight": 400,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#cfe8b8"
+      },
+      "where": "both",
+      "animation": "line-rise-band-fade-slow"
+    }
+  },
+  {
+    "id": "white-and-maroon-underline",
+    "name": "White and maroon underline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#5a1220",
+        "band": "#ffffff",
+        "bandOpacity": 0.97,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "underline",
+        "accent": "#7a1f2b"
+      },
+      "where": "both",
+      "animation": "design-draw-rise"
+    }
+  },
+  {
+    "id": "dawn-light",
+    "name": "Dawn light",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff4ec",
+        "band": "#3d1a2e",
+        "bandOpacity": 0.92,
+        "font": "Noto Serif",
+        "weight": 400,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#f4a261",
+        "motion": "dawn"
+      },
+      "where": "both",
+      "animation": "design-reveal-up"
+    }
+  },
+  {
+    "id": "lamps-at-dusk",
+    "name": "Lamps at dusk",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff7e6",
+        "band": "#1c1206",
+        "bandOpacity": 0.92,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 6,
+        "style": "band",
+        "accent": "#c9861a",
+        "motion": "lamps"
+      },
+      "where": "both",
+      "animation": "design-draw-rise"
+    }
+  },
+  {
+    "id": "rose-petals",
+    "name": "Falling slivers",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff1f6",
+        "band": "#5a1530",
+        "bandOpacity": 0.95,
+        "font": "Baloo",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "pill",
+        "accent": "#f6a5c0",
+        "motion": "petals"
+      },
+      "where": "both",
+      "animation": "design-centre-wipe"
+    }
+  },
+  {
+    "id": "starry-night",
+    "name": "Starry night",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0a1330",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "glass",
+        "accent": "#c7d2fe",
+        "motion": "stars"
+      },
+      "where": "both",
+      "animation": "design-slide-left"
+    }
+  },
+  {
+    "id": "golden-rays",
+    "name": "Golden rays",
+    "input": {
+      "lines": ["नमूना नाम", "Placeholder role", ""],
+      "look": {
+        "text": "#fff8e5",
+        "band": "#3a2405",
+        "bandOpacity": 0.95,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "ribbon",
+        "accent": "#f5c542",
+        "motion": "rays"
+      },
+      "where": "both",
+      "animation": "design-lower"
+    }
+  },
+  {
+    "id": "blue-waves",
+    "name": "Blue waves",
+    "input": {
+      "lines": ["Placeholder title", "", ""],
+      "look": {
+        "text": "#f2fbff",
+        "band": "#0b3142",
+        "bandOpacity": 0.92,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 5,
+        "style": "band",
+        "accent": "#4fc3e0",
+        "motion": "waves"
+      },
+      "where": "both",
+      "animation": "wipe-right-steady"
+    }
+  },
+  {
+    "id": "lotus-nameplate",
+    "name": "Layered light",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff0f8",
+        "band": "#46173b",
+        "bandOpacity": 0.92,
+        "font": "Hind",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#f4a6c6",
+        "motion": "bloom"
+      },
+      "where": "both",
+      "animation": "line-fade-band-fade-slow"
+    }
+  },
+  {
+    "id": "floating-lanterns",
+    "name": "Rising segments",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder title", "Placeholder place"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2a1406",
+        "bandOpacity": 0.92,
+        "font": "Noto Sans",
+        "weight": 500,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 10,
+        "style": "box",
+        "accent": "#f59e0b",
+        "motion": "lanterns"
+      },
+      "where": "both",
+      "animation": "line-rise-band-slide-steady"
+    }
+  },
+  {
+    "id": "marigold-garland",
+    "name": "Light chain",
+    "input": {
+      "lines": ["નમૂના નામ", "Placeholder role", ""],
+      "look": {
+        "text": "#fff8ea",
+        "band": "#331a02",
+        "bandOpacity": 0.9,
+        "font": "Noto Sans Gujarati",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "underline",
+        "accent": "#f59e0b",
+        "motion": "garland"
+      },
+      "where": "both",
+      "animation": "design-reveal-down"
+    }
+  },
+  {
+    "id": "fireflies-at-night",
+    "name": "Fireflies at night",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f4fff0",
+        "band": "#0e1a12",
+        "bandOpacity": 0.94,
+        "font": "Noto Sans",
+        "weight": 500,
+        "size": 5,
+        "align": "right",
+        "bottom": 8,
+        "style": "accent",
+        "accent": "#d9f99d",
+        "motion": "fireflies"
+      },
+      "where": "both",
+      "animation": "design-draw-drop"
+    }
+  },
+  {
+    "id": "turning-rings",
+    "name": "Turning rings",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0f2240",
+        "bandOpacity": 0.9,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "outline",
+        "accent": "#93c5fd",
+        "motion": "rings"
+      },
+      "where": "both",
+      "animation": "design-centre-pop"
+    }
+  },
+  {
+    "id": "peacock-shapes",
+    "name": "Circular field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0b3d4a",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "glass",
+        "accent": "#2bb3a3",
+        "motion": "shapes"
+      },
+      "where": "both",
+      "animation": "design-slide-left"
+    }
+  },
+  {
+    "id": "vermilion-stripes",
+    "name": "Vermilion stripes",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff5f2",
+        "band": "#8f1d14",
+        "bandOpacity": 0.95,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 6,
+        "align": "right",
+        "bottom": 8,
+        "style": "slant",
+        "accent": "#ffb4a2",
+        "motion": "stripes"
+      },
+      "where": "both",
+      "animation": "design-slide-right"
+    }
+  },
+  {
+    "id": "white-and-maroon-pill",
+    "name": "White and maroon pill",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#5a1220",
+        "band": "#ffffff",
+        "bandOpacity": 0.97,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "pill",
+        "accent": "#7a1f2b"
+      },
+      "where": "both",
+      "animation": "design-centre-pop"
+    }
+  },
+  {
+    "id": "deep-green-ribbon",
+    "name": "Deep green ribbon",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f4fbef",
+        "band": "#0f3d2a",
+        "bandOpacity": 0.95,
+        "font": "Hind",
+        "weight": 400,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "ribbon",
+        "accent": "#cfe8b8"
+      },
+      "where": "both",
+      "animation": "reveal-up-steady"
+    }
+  },
+  {
+    "id": "lotus-bloom",
+    "name": "Opening segments",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff0f8",
+        "band": "#46173b",
+        "bandOpacity": 0.92,
+        "font": "Hind",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "stacked",
+        "accent": "#f4a6c6",
+        "motion": "bloom"
+      },
+      "where": "both",
+      "animation": "design-lift"
+    }
+  },
+  {
+    "id": "single-title-band",
+    "name": "Single title band",
+    "input": {
+      "lines": ["Placeholder title", "", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#101828",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 5,
+        "style": "band",
+        "accent": "#f59e0b"
+      },
+      "where": "both",
+      "animation": "wipe-right-steady"
+    }
+  },
+  {
+    "id": "festival-fireworks",
+    "name": "Festival fireworks",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fffaf0",
+        "band": "#1d0a36",
+        "bandOpacity": 0.95,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 6,
+        "align": "right",
+        "bottom": 8,
+        "style": "slant",
+        "accent": "#fbbf24",
+        "motion": "fireworks"
+      },
+      "where": "both",
+      "animation": "design-slide-right"
+    }
+  },
+  {
+    "id": "hairline",
+    "name": "Hairline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0f172a",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "words",
+        "accent": "#f4c46b"
+      },
+      "where": "both",
+      "animation": "lt28-hairline"
+    }
+  },
+  {
+    "id": "kicker-tab",
+    "name": "Kicker tab",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#111827",
+        "bandOpacity": 0.92,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "accent",
+        "accent": "#ef4444"
+      },
+      "where": "both",
+      "animation": "lt28-kicker-tab"
+    }
+  },
+  {
+    "id": "letterbox",
+    "name": "Letterbox",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f8fafc",
+        "band": "#0b1d33",
+        "bandOpacity": 0.92,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#38bdf8"
+      },
+      "where": "both",
+      "animation": "lt28-letterbox"
+    }
+  },
+  {
+    "id": "cross-bars",
+    "name": "Cross bars",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#14213d",
+        "bandOpacity": 0.94,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 5.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "stacked",
+        "accent": "#fca311"
+      },
+      "where": "both",
+      "animation": "lt28-cross-bars"
+    }
+  },
+  {
+    "id": "side-rule",
+    "name": "Side rule",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f9fafb",
+        "band": "#1f2937",
+        "bandOpacity": 0.9,
+        "font": "Noto Sans",
+        "weight": 500,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "accent",
+        "accent": "#2dd4bf"
+      },
+      "where": "both",
+      "animation": "lt28-side-rule"
+    }
+  },
+  {
+    "id": "soft-card",
+    "name": "Soft card",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#1e293b",
+        "bandOpacity": 0.85,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "glass",
+        "accent": "#a5b4fc",
+        "motion": "shine"
+      },
+      "where": "both",
+      "animation": "lt28-soft-card"
+    }
+  },
+  {
+    "id": "name-lands",
+    "name": "Name lands",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#18181b",
+        "bandOpacity": 0.9,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 6,
+        "align": "left",
+        "bottom": 8,
+        "style": "underline",
+        "accent": "#facc15"
+      },
+      "where": "both",
+      "animation": "lt28-name-lands"
+    }
+  },
+  {
+    "id": "diya-calm",
+    "name": "Gentle glow",
+    "input": {
+      "lines": ["નમૂના નામ", "નમૂના ભૂમિકા", ""],
+      "look": {
+        "text": "#fff7ed",
+        "band": "#5a1e05",
+        "bandOpacity": 0.92,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#c2410c",
+        "motion": "glow"
+      },
+      "where": "both",
+      "animation": "lt28-diya-calm"
+    }
+  },
+  {
+    "id": "glint-plate",
+    "name": "Glint plate",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0f172a",
+        "bandOpacity": 0.85,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "glass",
+        "accent": "#93c5fd"
+      },
+      "where": "both",
+      "animation": "lt28-glint-plate"
+    }
+  },
+  {
+    "id": "slant-whip",
+    "name": "Slant whip",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0c0a09",
+        "bandOpacity": 0.94,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 6,
+        "align": "left",
+        "bottom": 8,
+        "style": "slant",
+        "accent": "#f97316"
+      },
+      "where": "both",
+      "animation": "lt28-slant-whip"
+    }
+  },
+  {
+    "id": "colour-chase",
+    "name": "Colour chase",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#172554",
+        "bandOpacity": 0.94,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#22d3ee"
+      },
+      "where": "both",
+      "animation": "lt28-colour-chase"
+    }
+  },
+  {
+    "id": "word-punch",
+    "name": "Word punch",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#7f1d1d",
+        "bandOpacity": 0.94,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 6.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#fde047"
+      },
+      "where": "both",
+      "animation": "lt28-word-punch"
+    }
+  },
+  {
+    "id": "layer-stack",
+    "name": "Layer stack",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#1e1b4b",
+        "bandOpacity": 0.88,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "glass",
+        "accent": "#c084fc"
+      },
+      "where": "both",
+      "animation": "lt28-layer-stack"
+    }
+  },
+  {
+    "id": "edge-trace",
+    "name": "Edge trace",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f0fdf4",
+        "band": "#052e16",
+        "bandOpacity": 0.92,
+        "font": "Montserrat",
+        "weight": 500,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#4ade80"
+      },
+      "where": "both",
+      "animation": "lt28-edge-trace"
+    }
+  },
+  {
+    "id": "ticker-flip",
+    "name": "Ticker flip",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0a0a0a",
+        "bandOpacity": 0.94,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "accent",
+        "accent": "#dc2626"
+      },
+      "where": "both",
+      "animation": "lt28-ticker-flip"
+    }
+  },
+  {
+    "id": "aarti-sweep",
+    "name": "Edge sweep",
+    "input": {
+      "lines": ["नमूना नाम", "नमूना भूमिका", ""],
+      "look": {
+        "text": "#fff1f2",
+        "band": "#4c0519",
+        "bandOpacity": 0.94,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "ribbon",
+        "accent": "#fbbf24"
+      },
+      "where": "both",
+      "animation": "lt28-aarti-sweep"
+    }
+  },
+  {
+    "id": "golden-streak",
+    "name": "Golden streak",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0b0f1a",
+        "bandOpacity": 0.94,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#f5c56b"
+      },
+      "where": "both",
+      "animation": "lt28-golden-streak"
+    }
+  },
+  {
+    "id": "glass-ribbon",
+    "name": "Glass ribbon",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#0f1e2e",
+        "bandOpacity": 0.88,
+        "font": "Montserrat",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "glass",
+        "accent": "#bae6fd"
+      },
+      "where": "both",
+      "animation": "lt28-glass-ribbon"
+    }
+  },
+  {
+    "id": "ember-gather",
+    "name": "Ember gather",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff7ed",
+        "band": "#1c0f08",
+        "bandOpacity": 0.94,
+        "font": "Oswald",
+        "weight": 700,
+        "size": 6,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#fb923c"
+      },
+      "where": "both",
+      "animation": "lt28-ember-gather"
+    }
+  },
+  {
+    "id": "light-rays",
+    "name": "Light rays",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#ffffff",
+        "band": "#111827",
+        "bandOpacity": 0.92,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#fde68a"
+      },
+      "where": "both",
+      "animation": "lt28-light-rays"
+    }
+  },
+  {
+    "id": "diya-flame",
+    "name": "Slit light",
+    "input": {
+      "lines": ["નમૂના નામ", "નમૂના ભૂમિકા", ""],
+      "look": {
+        "text": "#fff7ed",
+        "band": "#3b1405",
+        "bandOpacity": 0.94,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#f59e0b"
+      },
+      "where": "both",
+      "animation": "lt28-diya-flame"
+    }
+  },
+  {
+    "id": "golden-lotus",
+    "name": "Stepped light",
+    "input": {
+      "lines": ["नमूना नाम", "नमूना भूमिका", ""],
+      "look": {
+        "text": "#fffbeb",
+        "band": "#1f1300",
+        "bandOpacity": 0.94,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 5,
+        "align": "left",
+        "bottom": 8,
+        "style": "box",
+        "accent": "#fbbf24"
+      },
+      "where": "both",
+      "animation": "lt28-golden-lotus"
+    }
+  },
+  {
+    "id": "lt29-open-interval",
+    "name": "Open interval",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-open-interval",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-brass-corner",
+    "name": "Recessed corner",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-brass-corner",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-broken-canopy",
+    "name": "Broken canopy",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-broken-canopy",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-three-axis-fields",
+    "name": "Three-axis fields",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-three-axis-fields",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-overlapping-planes",
+    "name": "Overlapping planes",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-overlapping-planes",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-offset-load",
+    "name": "Offset load",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-offset-load",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-perforated-seam",
+    "name": "Perforated seam",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-perforated-seam",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-descending-platforms",
+    "name": "Descending platforms",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-descending-platforms",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-twin-compression",
+    "name": "Twin compression",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-twin-compression",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-suspended-lintel",
+    "name": "Suspended lintel",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-suspended-lintel",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-woven-label",
+    "name": "Interlaced margin",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-woven-label",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-open-annulus",
+    "name": "Open annulus",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-open-annulus",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-path-marker",
+    "name": "Branched route",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-path-marker",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-chapter-block",
+    "name": "Cut headline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-chapter-block",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-railway-signal",
+    "name": "Three pauses",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-railway-signal",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-courtyard",
+    "name": "Offset enclosure",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-courtyard",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-binding-axis",
+    "name": "Binding axis",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-binding-axis",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-compression-joint",
+    "name": "Compression joint",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-compression-joint",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-arch-caption",
+    "name": "Shallow span",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-arch-caption",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-bridge-name",
+    "name": "Tension bridge",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-bridge-name",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-two-step-callout",
+    "name": "Double elbow",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-two-step-callout",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-newspaper-credit",
+    "name": "Column cut",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-newspaper-credit",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-mountain-base",
+    "name": "Notched footing",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-mountain-base",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-parallel-ligature",
+    "name": "Parallel ligature",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-parallel-ligature",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-corner-rivet",
+    "name": "Interrupted corners",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-corner-rivet",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-point-ruler",
+    "name": "Measured cap",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-point-ruler",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-open-bracket",
+    "name": "Four unequal corners",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-open-bracket",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-quarter-field",
+    "name": "Quarter field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-quarter-field",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-stanza-stack",
+    "name": "Counter-step stanza",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-stanza-stack",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-paper-tab",
+    "name": "Threaded plane",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-paper-tab",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-still"
+    }
+  },
+  {
+    "id": "lt29-orthogonal-weave",
+    "name": "Orthogonal weave",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-orthogonal-weave",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-orthogonal-weave"
+    }
+  },
+  {
+    "id": "lt29-eccentric-bracket-field",
+    "name": "Eccentric bracket field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-eccentric-bracket-field",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-eccentric-bracket-field"
+    }
+  },
+  {
+    "id": "lt29-unequal-impressions",
+    "name": "Unequal impressions",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-unequal-impressions",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-unequal-impressions"
+    }
+  },
+  {
+    "id": "lt29-interrupted-edge",
+    "name": "Interrupted edge",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-interrupted-edge",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-interrupted-edge"
+    }
+  },
+  {
+    "id": "lt29-irregular-backplane",
+    "name": "Irregular backplane",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-irregular-backplane",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-irregular-backplane"
+    }
+  },
+  {
+    "id": "lt29-brush-underline",
+    "name": "Tapered footer",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-brush-underline",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-brush-underline"
+    }
+  },
+  {
+    "id": "lt29-silk-sash",
+    "name": "Crossed strips",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-silk-sash",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-silk-sash"
+    }
+  },
+  {
+    "id": "lt29-brass-inlay",
+    "name": "Rectilinear labyrinth",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-brass-inlay",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-brass-inlay"
+    }
+  },
+  {
+    "id": "lt29-asymmetric-shutters",
+    "name": "Asymmetric shutters",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-asymmetric-shutters",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-asymmetric-shutters"
+    }
+  },
+  {
+    "id": "lt29-woven-grid",
+    "name": "Broken grid",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-woven-grid",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-woven-grid"
+    }
+  },
+  {
+    "id": "lt29-nested-offset-cut",
+    "name": "Nested offset cut",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-nested-offset-cut",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-nested-offset-cut"
+    }
+  },
+  {
+    "id": "lt29-cantilever-cradle",
+    "name": "Cantilever cradle",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-cantilever-cradle",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-cantilever-cradle"
+    }
+  },
+  {
+    "id": "lt29-stepped-capture",
+    "name": "Stepped capture",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-stepped-capture",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-stepped-capture"
+    }
+  },
+  {
+    "id": "lt29-spiral-rectangular-route",
+    "name": "Spiral rectangular route",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-spiral-rectangular-route",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-spiral-rectangular-route"
+    }
+  },
+  {
+    "id": "lt29-archway-panel",
+    "name": "Nested open portals",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-archway-panel",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-archway-panel"
+    }
+  },
+  {
+    "id": "lt29-river-ripple",
+    "name": "Diverging courses",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-river-ripple",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-river-ripple"
+    }
+  },
+  {
+    "id": "lt29-interrupted-point-rail",
+    "name": "Interrupted point rail",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-interrupted-point-rail",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-interrupted-point-rail"
+    }
+  },
+  {
+    "id": "lt29-unequal-sectors",
+    "name": "Unequal sectors",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-unequal-sectors",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-unequal-sectors"
+    }
+  },
+  {
+    "id": "lt29-mosaic-step",
+    "name": "Offset tiles",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-mosaic-step",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-mosaic-step"
+    }
+  },
+  {
+    "id": "lt29-sandalwood-grain",
+    "name": "Angular strata",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-sandalwood-grain",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-sandalwood-grain"
+    }
+  },
+  {
+    "id": "lt29-faceted-name",
+    "name": "Cut backplane",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-faceted-name",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-faceted-name"
+    }
+  },
+  {
+    "id": "lt29-top-right-fields",
+    "name": "Top-right fields",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-top-right-fields",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-top-right-fields"
+    }
+  },
+  {
+    "id": "lt29-interlock-bars",
+    "name": "Interlocking beams",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-interlock-bars",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-interlock-bars"
+    }
+  },
+  {
+    "id": "lt29-counterpoint-dots",
+    "name": "Unequal point field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-counterpoint-dots",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-counterpoint-dots"
+    }
+  },
+  {
+    "id": "lt29-binding-thread",
+    "name": "Continuous seam",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-binding-thread",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-binding-thread"
+    }
+  },
+  {
+    "id": "lt29-orbit-notch",
+    "name": "Offset curve notch",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-orbit-notch",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-orbit-notch"
+    }
+  },
+  {
+    "id": "lt29-light-gap",
+    "name": "Split light well",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-light-gap",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-light-gap"
+    }
+  },
+  {
+    "id": "lt29-hinge-fold",
+    "name": "Pinched hinge",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-hinge-fold",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-hinge-fold"
+    }
+  },
+  {
+    "id": "lt29-carved-frame",
+    "name": "Recessed channels",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-carved-frame",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-carved-frame"
+    }
+  },
+  {
+    "id": "lt29-looped-ribbon",
+    "name": "Open strip loop",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-looped-ribbon",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-looped-ribbon"
+    }
+  },
+  {
+    "id": "lt29-cut-paper-window",
+    "name": "Sliding aperture",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-cut-paper-window",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-cut-paper-window"
+    }
+  },
+  {
+    "id": "lt29-stepped-reservoir",
+    "name": "Stepped reservoir",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-stepped-reservoir",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-stepped-reservoir"
+    }
+  },
+  {
+    "id": "lt29-pressed-field",
+    "name": "Pressed field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-pressed-field",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-pressed-field"
+    }
+  },
+  {
+    "id": "lt29-score-bracket",
+    "name": "Suspended measure",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-score-bracket",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-score-bracket"
+    }
+  },
+  {
+    "id": "lt29-horizon-stack",
+    "name": "Displaced horizons",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-horizon-stack",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-horizon-stack"
+    }
+  },
+  {
+    "id": "lt29-prism-rail",
+    "name": "Split wedge rail",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-prism-rail",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-prism-rail"
+    }
+  },
+  {
+    "id": "lt29-tile-turn",
+    "name": "Unequal tile gate",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-tile-turn",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-tile-turn"
+    }
+  },
+  {
+    "id": "lt29-woven-corner",
+    "name": "Double corner weave",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-woven-corner",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-woven-corner"
+    }
+  },
+  {
+    "id": "lt29-spoke-fan",
+    "name": "Divergent rails",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-spoke-fan",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-spoke-fan"
+    }
+  },
+  {
+    "id": "lt29-contour-paper",
+    "name": "Contour offset",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-contour-paper",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-contour-paper"
+    }
+  },
+  {
+    "id": "lt29-brass-sculpture",
+    "name": "Spatial beam knot",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-brass-sculpture",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-brass-sculpture"
+    }
+  },
+  {
+    "id": "lt29-glass-prism",
+    "name": "Refractive corridor",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-glass-prism",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-glass-prism"
+    }
+  },
+  {
+    "id": "lt29-folded-monolith",
+    "name": "Hollow folded volume",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-folded-monolith",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-folded-monolith"
+    }
+  },
+  {
+    "id": "lt29-captured-offset-arcs",
+    "name": "Captured offset arcs",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-captured-offset-arcs",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-captured-offset-arcs"
+    }
+  },
+  {
+    "id": "lt29-converging-filament-field",
+    "name": "Converging filament field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-converging-filament-field",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-converging-filament-field"
+    }
+  },
+  {
+    "id": "lt29-silk-canopy",
+    "name": "Tensioned surface bridge",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-silk-canopy",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-silk-canopy"
+    }
+  },
+  {
+    "id": "lt29-three-plane-perforation",
+    "name": "Three-plane perforation",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-three-plane-perforation",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-three-plane-perforation"
+    }
+  },
+  {
+    "id": "lt29-twisted-vane-aperture",
+    "name": "Twisted vane aperture",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-twisted-vane-aperture",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-twisted-vane-aperture"
+    }
+  },
+  {
+    "id": "lt29-stepped-laminae",
+    "name": "Stepped laminae",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-stepped-laminae",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-stepped-laminae"
+    }
+  },
+  {
+    "id": "lt29-crystal-plinth",
+    "name": "Asymmetric crystal footing",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-crystal-plinth",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-crystal-plinth"
+    }
+  },
+  {
+    "id": "lt29-paper-sculpture",
+    "name": "Fold-through chamber",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-paper-sculpture",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-paper-sculpture"
+    }
+  },
+  {
+    "id": "lt29-sand-etch",
+    "name": "Rectangular trench volume",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-sand-etch",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-sand-etch"
+    }
+  },
+  {
+    "id": "lt29-water-caustic",
+    "name": "Refracted channel",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-water-caustic",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-water-caustic"
+    }
+  },
+  {
+    "id": "lt29-ribbon-helix",
+    "name": "Double helical passage",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-ribbon-helix",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-ribbon-helix"
+    }
+  },
+  {
+    "id": "lt29-bead-lattice",
+    "name": "Suspended point lattice",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-bead-lattice",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-bead-lattice"
+    }
+  },
+  {
+    "id": "lt29-stepped-offset-frames",
+    "name": "Stepped offset frames",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-stepped-offset-frames",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-stepped-offset-frames"
+    }
+  },
+  {
+    "id": "lt29-ceramic-wave",
+    "name": "Ribbed tangent surface",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-ceramic-wave",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-ceramic-wave"
+    }
+  },
+  {
+    "id": "lt29-suspended-cut-planes",
+    "name": "Suspended cut planes",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-suspended-cut-planes",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-suspended-cut-planes"
+    }
+  },
+  {
+    "id": "lt29-copper-wire",
+    "name": "Bent wire chamber",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-copper-wire",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-copper-wire"
+    }
+  },
+  {
+    "id": "lt29-arch-extrusion",
+    "name": "Open portal cube",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-arch-extrusion",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-arch-extrusion"
+    }
+  },
+  {
+    "id": "lt29-triangular-void-bridge",
+    "name": "Triangular void bridge",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-triangular-void-bridge",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-triangular-void-bridge"
+    }
+  },
+  {
+    "id": "lt29-opal-cut",
+    "name": "Clipped solid channel",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-opal-cut",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-opal-cut"
+    }
+  },
+  {
+    "id": "lt29-volumetric-page",
+    "name": "Cantilever lamina stack",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-volumetric-page",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-volumetric-page"
+    }
+  },
+  {
+    "id": "lt29-prism-interlock",
+    "name": "Offset crossing solids",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-prism-interlock",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-prism-interlock"
+    }
+  },
+  {
+    "id": "lt29-embossed-clasp",
+    "name": "Raised unequal collars",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-embossed-clasp",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-embossed-clasp"
+    }
+  },
+  {
+    "id": "lt29-tension-filament-route",
+    "name": "Tension filament route",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-tension-filament-route",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-tension-filament-route"
+    }
+  },
+  {
+    "id": "lt29-terraced-cut-volume",
+    "name": "Terraced cut volume",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-terraced-cut-volume",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-terraced-cut-volume"
+    }
+  },
+  {
+    "id": "lt29-bronze-orbit",
+    "name": "Captured spatial loop",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-bronze-orbit",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-bronze-orbit"
+    }
+  },
+  {
+    "id": "lt29-offset-suspended-volume",
+    "name": "Offset suspended volume",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-offset-suspended-volume",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-offset-suspended-volume"
+    }
+  },
+  {
+    "id": "lt29-pleated-open-planes",
+    "name": "Pleated open planes",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-pleated-open-planes",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-pleated-open-planes"
+    }
+  },
+  {
+    "id": "lt29-p-continuous-floor",
+    "name": "Continuous floor",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-continuous-floor",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-continuous-floor"
+    }
+  },
+  {
+    "id": "lt29-p-bottom-caption",
+    "name": "Bottom caption well",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-bottom-caption",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-bottom-caption"
+    }
+  },
+  {
+    "id": "lt29-p-dogleg-join",
+    "name": "Dogleg join",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-dogleg-join",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-dogleg-join"
+    }
+  },
+  {
+    "id": "lt29-p-wide-kicker",
+    "name": "Wide kicker rail",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-wide-kicker",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-wide-kicker"
+    }
+  },
+  {
+    "id": "lt29-p-central-pier",
+    "name": "Central pier",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-central-pier",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-central-pier"
+    }
+  },
+  {
+    "id": "lt29-p-returning-baseline",
+    "name": "Returning baseline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-returning-baseline",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-returning-baseline"
+    }
+  },
+  {
+    "id": "lt29-p-open-centre",
+    "name": "Open centre",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-open-centre",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-open-centre"
+    }
+  },
+  {
+    "id": "lt29-p-two-height-floor",
+    "name": "Two-height floor",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-two-height-floor",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-two-height-floor"
+    }
+  },
+  {
+    "id": "lt29-p-corner-caption",
+    "name": "Corner caption field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-corner-caption",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-corner-caption"
+    }
+  },
+  {
+    "id": "lt29-p-centred-subscript",
+    "name": "Centred subscript",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-centred-subscript",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-centred-subscript"
+    }
+  },
+  {
+    "id": "lt29-p-horizontal-slot",
+    "name": "Horizontal slot",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-horizontal-slot",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-horizontal-slot"
+    }
+  },
+  {
+    "id": "lt29-p-interior-bridge",
+    "name": "Interior bridge",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-interior-bridge",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-interior-bridge"
+    }
+  },
+  {
+    "id": "lt29-p-counterweight-column",
+    "name": "Counterweight column",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-counterweight-column",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-counterweight-column"
+    }
+  },
+  {
+    "id": "lt29-p-suspended-tag",
+    "name": "Suspended tag",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-suspended-tag",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-suspended-tag"
+    }
+  },
+  {
+    "id": "lt29-p-triple-intersection",
+    "name": "Triple intersection",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-triple-intersection",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-triple-intersection"
+    }
+  },
+  {
+    "id": "lt29-p-folded-baseline",
+    "name": "Folded baseline",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-folded-baseline",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-folded-baseline"
+    }
+  },
+  {
+    "id": "lt29-p-offset-fullwidth",
+    "name": "Offset full-width field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-offset-fullwidth",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-offset-fullwidth"
+    }
+  },
+  {
+    "id": "lt29-p-tall-inset",
+    "name": "Tall inset field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-tall-inset",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-tall-inset"
+    }
+  },
+  {
+    "id": "lt29-p-lower-crossing",
+    "name": "Lower crossing",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-lower-crossing",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-lower-crossing"
+    }
+  },
+  {
+    "id": "lt29-p-top-caption-lane",
+    "name": "Top caption lane",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-top-caption-lane",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-top-caption-lane"
+    }
+  },
+  {
+    "id": "lt29-p-depthless-fold",
+    "name": "Depthless fold",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-depthless-fold",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-depthless-fold"
+    }
+  },
+  {
+    "id": "lt29-p-long-short-long",
+    "name": "Long short long",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-long-short-long",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-long-short-long"
+    }
+  },
+  {
+    "id": "lt29-p-low-central-notch",
+    "name": "Low central notch",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-low-central-notch",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-low-central-notch"
+    }
+  },
+  {
+    "id": "lt29-p-sidecar-above",
+    "name": "Sidecar above",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-sidecar-above",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-sidecar-above"
+    }
+  },
+  {
+    "id": "lt29-p-cross-field-rule",
+    "name": "Cross-field rule",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-cross-field-rule",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-cross-field-rule"
+    }
+  },
+  {
+    "id": "lt29-p-recessed-foot",
+    "name": "Recessed foot",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-recessed-foot",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-recessed-foot"
+    }
+  },
+  {
+    "id": "lt29-p-offset-overpass",
+    "name": "Offset overpass",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-offset-overpass",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-offset-overpass"
+    }
+  },
+  {
+    "id": "lt29-p-separated-capitals",
+    "name": "Separated capitals",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-separated-capitals",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-separated-capitals"
+    }
+  },
+  {
+    "id": "lt29-p-three-corner-route",
+    "name": "Three-corner route",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-three-corner-route",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-three-corner-route"
+    }
+  },
+  {
+    "id": "lt29-p-split-wide-footer",
+    "name": "Split wide footer",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-split-wide-footer",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-split-wide-footer"
+    }
+  },
+  {
+    "id": "lt29-p-lateral-window",
+    "name": "Lateral window",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-lateral-window",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-lateral-window"
+    }
+  },
+  {
+    "id": "lt29-p-midline-caption",
+    "name": "Midline caption",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-midline-caption",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-midline-caption"
+    }
+  },
+  {
+    "id": "lt29-p-offset-twin-tower",
+    "name": "Offset twin tower",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-offset-twin-tower",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-offset-twin-tower"
+    }
+  },
+  {
+    "id": "lt29-p-long-spine",
+    "name": "Long horizontal spine",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-long-spine",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-long-spine"
+    }
+  },
+  {
+    "id": "lt29-p-cantilever-caption",
+    "name": "Cantilever caption",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-cantilever-caption",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-cantilever-caption"
+    }
+  },
+  {
+    "id": "lt29-p-vertical-return",
+    "name": "Vertical return",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-vertical-return",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-vertical-return"
+    }
+  },
+  {
+    "id": "lt29-p-seamed-footer",
+    "name": "Seamed footer",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-seamed-footer",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-seamed-footer"
+    }
+  },
+  {
+    "id": "lt29-p-two-sided-inset",
+    "name": "Offset double aperture",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-two-sided-inset",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-two-sided-inset"
+    }
+  },
+  {
+    "id": "lt29-p-top-heavy-divider",
+    "name": "Split-height buttress",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-top-heavy-divider",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-top-heavy-divider"
+    }
+  },
+  {
+    "id": "lt29-p-low-overhang",
+    "name": "Low overhang",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-low-overhang",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-low-overhang"
+    }
+  },
+  {
+    "id": "lt29-p-double-recess",
+    "name": "Double recess",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-double-recess",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-double-recess"
+    }
+  },
+  {
+    "id": "lt29-p-headline-and-tail",
+    "name": "Headline and tail",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-headline-and-tail",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-headline-and-tail"
+    }
+  },
+  {
+    "id": "lt29-p-open-rectangle-trail",
+    "name": "Open rectangle trail",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-open-rectangle-trail",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-open-rectangle-trail"
+    }
+  },
+  {
+    "id": "lt29-p-divided-platform",
+    "name": "Divided platform",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-divided-platform",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-divided-platform"
+    }
+  },
+  {
+    "id": "lt29-p-receding-margin",
+    "name": "Sliding registration field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-receding-margin",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-receding-margin"
+    }
+  },
+  {
+    "id": "lt29-p-isolated-lower-left",
+    "name": "Isolated lower-left credit",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-isolated-lower-left",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-isolated-lower-left"
+    }
+  },
+  {
+    "id": "lt29-p-horizontal-recess",
+    "name": "Horizontal recess",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-horizontal-recess",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-horizontal-recess"
+    }
+  },
+  {
+    "id": "lt29-p-central-stack-crossbar",
+    "name": "Transverse reading joint",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-p-central-stack-crossbar",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-central-stack-crossbar"
+    }
+  },
+  {
+    "id": "lt29-p-high-low-wide",
+    "name": "High low wide",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-p-high-low-wide",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-high-low-wide"
+    }
+  },
+  {
+    "id": "lt29-p-asymmetric-sleeve",
+    "name": "Asymmetric sleeve",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-p-asymmetric-sleeve",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-p-asymmetric-sleeve"
+    }
+  },
+  {
+    "id": "lt29-m-tension-saddle",
+    "name": "Tension saddle",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-tension-saddle",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-tension-saddle"
+    }
+  },
+  {
+    "id": "lt29-m-interrupted-torus",
+    "name": "Interrupted toroidal rail",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-interrupted-torus",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-interrupted-torus"
+    }
+  },
+  {
+    "id": "lt29-m-hyperbolic-ribs",
+    "name": "Hyperbolic ribs",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-hyperbolic-ribs",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-hyperbolic-ribs"
+    }
+  },
+  {
+    "id": "lt29-m-folded-triangle-channel",
+    "name": "Folded triangular channel",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-folded-triangle-channel",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-folded-triangle-channel"
+    }
+  },
+  {
+    "id": "lt29-m-orthogonal-cavity",
+    "name": "Orthogonal cavity",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-orthogonal-cavity",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-orthogonal-cavity"
+    }
+  },
+  {
+    "id": "lt29-m-suspended-laminar-fan",
+    "name": "Suspended laminar fan",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-suspended-laminar-fan",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-suspended-laminar-fan"
+    }
+  },
+  {
+    "id": "lt29-m-braided-channel",
+    "name": "Braided channel",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-braided-channel",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-braided-channel"
+    }
+  },
+  {
+    "id": "lt29-m-telescopic-offset",
+    "name": "Telescopic offset",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-telescopic-offset",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-telescopic-offset"
+    }
+  },
+  {
+    "id": "lt29-m-warped-grid",
+    "name": "Warped grid",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-warped-grid",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-warped-grid"
+    }
+  },
+  {
+    "id": "lt29-m-two-depth-cantilever",
+    "name": "Two-depth cantilever",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-two-depth-cantilever",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-two-depth-cantilever"
+    }
+  },
+  {
+    "id": "lt29-m-twisted-box-beam",
+    "name": "Twisted box beam",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-twisted-box-beam",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-twisted-box-beam"
+    }
+  },
+  {
+    "id": "lt29-m-shear-plate-stack",
+    "name": "Shear plate stack",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-shear-plate-stack",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-shear-plate-stack"
+    }
+  },
+  {
+    "id": "lt29-m-captured-ribbon-socket",
+    "name": "Captured ribbon socket",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-captured-ribbon-socket",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-captured-ribbon-socket"
+    }
+  },
+  {
+    "id": "lt29-m-negative-space-shell",
+    "name": "Negative space shell",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-negative-space-shell",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-negative-space-shell"
+    }
+  },
+  {
+    "id": "lt29-m-depth-shifted-cells",
+    "name": "Depth-shifted cells",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-depth-shifted-cells",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-depth-shifted-cells"
+    }
+  },
+  {
+    "id": "lt29-m-swept-angle-frame",
+    "name": "Swept angle frame",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-swept-angle-frame",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-swept-angle-frame"
+    }
+  },
+  {
+    "id": "lt29-m-cut-hypercube",
+    "name": "Offset cell cage",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-cut-hypercube",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-cut-hypercube"
+    }
+  },
+  {
+    "id": "lt29-m-compressed-layer-volume",
+    "name": "Compressed layer volume",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-compressed-layer-volume",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-compressed-layer-volume"
+    }
+  },
+  {
+    "id": "lt29-m-open-helicoid",
+    "name": "Open helicoid",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-open-helicoid",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-open-helicoid"
+    }
+  },
+  {
+    "id": "lt29-m-faceted-through-tunnel",
+    "name": "Faceted through tunnel",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-faceted-through-tunnel",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-faceted-through-tunnel"
+    }
+  },
+  {
+    "id": "lt29-m-floating-plate-suspension",
+    "name": "Floating plate suspension",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-floating-plate-suspension",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-floating-plate-suspension"
+    }
+  },
+  {
+    "id": "lt29-m-split-elliptic-shell",
+    "name": "Split elliptic shell",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-split-elliptic-shell",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-split-elliptic-shell"
+    }
+  },
+  {
+    "id": "lt29-m-routed-glass-volume",
+    "name": "Routed glass volume",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-routed-glass-volume",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-routed-glass-volume"
+    }
+  },
+  {
+    "id": "lt29-m-interrupted-louver",
+    "name": "Interrupted louver",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-interrupted-louver",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-interrupted-louver"
+    }
+  },
+  {
+    "id": "lt29-m-two-chamber-plinth",
+    "name": "Two-chamber footing",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-two-chamber-plinth",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-two-chamber-plinth"
+    }
+  },
+  {
+    "id": "lt29-m-oblique-strut-network",
+    "name": "Oblique strut network",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-oblique-strut-network",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-oblique-strut-network"
+    }
+  },
+  {
+    "id": "lt29-m-ruled-light-curtain",
+    "name": "Ruled light curtain",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-ruled-light-curtain",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-ruled-light-curtain"
+    }
+  },
+  {
+    "id": "lt29-m-nonconcentric-arches",
+    "name": "Nonconcentric open curves",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-nonconcentric-arches",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-nonconcentric-arches"
+    }
+  },
+  {
+    "id": "lt29-m-crossed-surface-gaps",
+    "name": "Crossed surface gaps",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-crossed-surface-gaps",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-crossed-surface-gaps"
+    }
+  },
+  {
+    "id": "lt29-m-offset-crease-field",
+    "name": "Offset crease field",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-offset-crease-field",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-offset-crease-field"
+    }
+  },
+  {
+    "id": "lt29-m-captured-prismatic-rail",
+    "name": "Captured prismatic rail",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-captured-prismatic-rail",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-captured-prismatic-rail"
+    }
+  },
+  {
+    "id": "lt29-m-broken-volume-stair",
+    "name": "Broken volume stair",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-broken-volume-stair",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-broken-volume-stair"
+    }
+  },
+  {
+    "id": "lt29-m-elastic-slit-volume",
+    "name": "Elastic slit volume",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-elastic-slit-volume",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-elastic-slit-volume"
+    }
+  },
+  {
+    "id": "lt29-m-double-catenary",
+    "name": "Double catenary",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-double-catenary",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-double-catenary"
+    }
+  },
+  {
+    "id": "lt29-m-sheared-hollow-pillar",
+    "name": "Sheared hollow support",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-sheared-hollow-pillar",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-sheared-hollow-pillar"
+    }
+  },
+  {
+    "id": "lt29-m-offset-bridge-pins",
+    "name": "Offset bridge pins",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-offset-bridge-pins",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-offset-bridge-pins"
+    }
+  },
+  {
+    "id": "lt29-m-displaced-cellular-shell",
+    "name": "Spatial tension chain",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-displaced-cellular-shell",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-displaced-cellular-shell"
+    }
+  },
+  {
+    "id": "lt29-m-angled-light-well",
+    "name": "Angled light well",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-angled-light-well",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-angled-light-well"
+    }
+  },
+  {
+    "id": "lt29-m-rotated-section-beam",
+    "name": "Rotated section beam",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-rotated-section-beam",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-rotated-section-beam"
+    }
+  },
+  {
+    "id": "lt29-m-unbalanced-wire-fold",
+    "name": "Unbalanced wire fold",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-unbalanced-wire-fold",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-unbalanced-wire-fold"
+    }
+  },
+  {
+    "id": "lt29-m-hollow-terrace-interlock",
+    "name": "Hollow terrace interlock",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-hollow-terrace-interlock",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-hollow-terrace-interlock"
+    }
+  },
+  {
+    "id": "lt29-m-multilevel-membrane",
+    "name": "Multilevel membrane",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-multilevel-membrane",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-multilevel-membrane"
+    }
+  },
+  {
+    "id": "lt29-m-clipped-depth-rings",
+    "name": "Articulated offset rail",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-clipped-depth-rings",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-clipped-depth-rings"
+    }
+  },
+  {
+    "id": "lt29-m-depth-scissor",
+    "name": "Depth scissor",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-depth-scissor",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-depth-scissor"
+    }
+  },
+  {
+    "id": "lt29-m-offset-spline-bundle",
+    "name": "Offset spline bundle",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-offset-spline-bundle",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-offset-spline-bundle"
+    }
+  },
+  {
+    "id": "lt29-m-hinged-hollow-volume",
+    "name": "Hinged hollow volume",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-hinged-hollow-volume",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-hinged-hollow-volume"
+    }
+  },
+  {
+    "id": "lt29-m-partitioned-cutaway",
+    "name": "Partitioned cutaway",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#f5f8ff",
+        "band": "#101b2c",
+        "bandOpacity": 1,
+        "font": "Noto Sans",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-partitioned-cutaway",
+        "accent": "#a8c9ff",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-partitioned-cutaway"
+    }
+  },
+  {
+    "id": "lt29-m-chamfered-loop-channel",
+    "name": "Twin wedge interstice",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+      "look": {
+        "text": "#fff2fb",
+        "band": "#251e2d",
+        "bandOpacity": 1,
+        "font": "Noto Serif",
+        "weight": 700,
+        "size": 4.5,
+        "align": "left",
+        "bottom": 8,
+        "style": "lt29-m-chamfered-loop-channel",
+        "accent": "#e1b5da",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-chamfered-loop-channel"
+    }
+  },
+  {
+    "id": "lt29-m-coupled-skew-sheets",
+    "name": "Bifurcated slot beam",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#effffa",
+        "band": "#172a29",
+        "bandOpacity": 1,
+        "font": "Mukta",
+        "weight": 700,
+        "size": 4.5,
+        "align": "centre",
+        "bottom": 8,
+        "style": "lt29-m-coupled-skew-sheets",
+        "accent": "#9be0cc",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-coupled-skew-sheets"
+    }
+  },
+  {
+    "id": "lt29-m-last-offset-volume",
+    "name": "Skew suspended truss",
+    "input": {
+      "lines": ["Placeholder name", "Placeholder role", ""],
+      "look": {
+        "text": "#fff6e6",
+        "band": "#2b2319",
+        "bandOpacity": 1,
+        "font": "Hind",
+        "weight": 700,
+        "size": 4.5,
+        "align": "right",
+        "bottom": 8,
+        "style": "lt29-m-last-offset-volume",
+        "accent": "#e4c28b",
+        "motion": "none"
+      },
+      "where": "both",
+      "animation": "lt29-motion-m-last-offset-volume"
+    }
+  }
+]

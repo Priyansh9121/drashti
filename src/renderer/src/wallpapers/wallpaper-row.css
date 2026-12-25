@@ -1,12 +1,12 @@
 .arrangement-wallpaper-row-container {
   container: wallpaper-row / inline-size;
-  height: 36px;
+  height: var(--room-wall, 36px);
   min-width: 0;
 }
 
 .arrangement-wallpaper-control {
   min-width: 0;
-  height: 36px;
+  height: var(--room-wall, 36px);
 }
 
 .arrangement-wallpaper-row {
@@ -16,19 +16,20 @@
   --wallpaper-selected: var(--zone-left-selected);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 30px;
-  height: 36px;
+  height: var(--room-wall, 36px);
   min-width: 0;
-  padding: 4px 8px;
+  padding: var(--room-wall-pad, 4px 8px);
   background: var(--wallpaper-surface);
   color: var(--wallpaper-text);
 }
 
-/* D’s wallpaper belongs to the physical first column, on LIVE’s zone. */
-[data-arrangement='mirror'] .arrangement-wallpaper-row {
-  --wallpaper-surface: var(--zone-right-surface);
-  --wallpaper-text: var(--zone-right-text);
-  --wallpaper-muted: var(--zone-right-muted);
-  --wallpaper-selected: var(--zone-right-band);
+/* The approved colours name none of these roles: clear on the column's own ground, and the key's hint quieter than the
+   words again (alpha.31). The two buttons themselves are keys (styles/buttons.css). */
+:root[data-arrangement='console'][data-appearance] .arrangement-wallpaper-row {
+  --wallpaper-surface: transparent;
+  --wallpaper-text: var(--console-tx);
+  --wallpaper-muted: var(--console-quiet-s3);
+  --wallpaper-selected: var(--console-s3);
 }
 
 .arrangement-wallpaper-row > button {
@@ -65,6 +66,25 @@
 .arrangement-wallpaper-row > .arrangement-wallpaper-choose[aria-expanded='true'] {
   background: var(--wallpaper-selected);
   color: var(--wallpaper-text);
+}
+
+/* One key and no half of one: the rail's, as large as a playlist's tile there (operator/layout/columns/left-rail.css), and the on and off
+   at the foot of the chooser that it opens. Over the rules that join two halves (styles/console-look.css,
+   styles/buttons.css). */
+.arrangement-wallpaper-row[data-one-key] {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 4px 12px;
+
+  & > .arrangement-wallpaper-main {
+    height: 36px;
+    border-radius: 10px !important;
+    clip-path: none !important;
+
+    &[data-testid='wallpaper-choose'] {
+      justify-content: center !important;
+      padding: 0 !important;
+    }
+  }
 }
 
 .arrangement-wallpaper-row > button > * {
@@ -143,8 +163,16 @@
     color: ButtonText;
   }
 
+  /* Out of the system's colouring: it lays the theme's ground behind words, and HighlightText on that was not there. */
   .arrangement-wallpaper-row > .arrangement-wallpaper-main[data-lit='true'] {
+    forced-color-adjust: none;
     background: Highlight;
-    color: HighlightText;
+    /* The keyboard's ring lies outside it, on the window's own ground. */
+    outline-color: ButtonText;
+
+    &,
+    & :is(.arrangement-wallpaper-words, .arrangement-wallpaper-words *, kbd) {
+      color: HighlightText;
+    }
   }
 }

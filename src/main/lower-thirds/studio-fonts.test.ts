@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LOWER_THIRD_FONT_CHOICES, STUDIO_FONT_FILES } from '../../shared/lower-third-fonts';
+import {
+  LOWER_THIRD_FONT_CHOICES,
+  STUDIO_FONT_FILES,
+} from '../../shared/lower-thirds/templates/lower-third-fonts';
 
 /*
  * The Lower Thirds studio's fonts (Session 55, Part 16): bundled with Drashti, never downloaded while it runs, each
@@ -13,7 +16,7 @@ const APP = join(__dirname, '..', '..', '..');
 
 describe('the studio’s fonts', () => {
   it('every bundled file is in the repository, in studio-fonts.css, and in LICENSES/fonts/README.md with its source and sha256, with its family’s licence text', () => {
-    const css = readFileSync(join(APP, 'src/renderer/src/render/studio-fonts.css'), 'utf8');
+    const css = readFileSync(join(APP, 'src/renderer/src/render/letters/studio-fonts.css'), 'utf8');
     const readme = readFileSync(join(APP, 'LICENSES/fonts/README.md'), 'utf8');
     const families = new Set(
       LOWER_THIRD_FONT_CHOICES.filter((f) => f.bundled === 'studio').flatMap((f) => f.families),

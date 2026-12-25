@@ -3,7 +3,7 @@ import { makeZip, type ZipWriterEntry } from './zip-writer';
 /*
  * For tests only: never imported by the app. A tiny Keynote file (alpha.28, #8), written as Keynote writes one: Index/*.iwa
  * parts in Apple's Snappy framing (here every block is literals only, which is valid Snappy), holding objects whose
- * messages use Keynote 14.5's own field numbers (deck/key-deck.ts), and the document's files under Data/. Only placeholder
+ * messages use Keynote 14.5's own field numbers (deck/keynote/key-deck.ts), and the document's files under Data/. Only placeholder
  * content: no real deck is ever put in Git.
  */
 

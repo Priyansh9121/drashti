@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
-import type { StreamProfile } from '../../../shared/stream';
+import type { StreamProfile } from '../../../shared/stream/stream';
 import { type SecureStorage, StreamKeyStore } from '../key-store';
 import { StreamService, type StreamServiceDeps } from '../stream-service';
 import { monotonic } from './encoder-watch';
@@ -114,7 +114,7 @@ describe('the stream service (stream-service.ts)', () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-encwatch-wiring-'));
   });
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   /** A stream service with one profile to a place on this computer, its key saved, and a worker that only records. */

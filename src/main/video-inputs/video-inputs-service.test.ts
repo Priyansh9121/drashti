@@ -3,12 +3,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackgroundLayer, InputBackground, PipLayer } from '../../shared/engine/state';
-import { DEFAULT_PIP_PLACE } from '../../shared/pip';
-import type { CameraAccess, VideoInput, VideoInputsView, VideoInputStatus } from '../../shared/video-inputs';
+import { DEFAULT_PIP_PLACE } from '../../shared/pip/pip';
+import type {
+  CameraAccess,
+  VideoInput,
+  VideoInputsView,
+  VideoInputStatus,
+} from '../../shared/video-and-sound/video-inputs';
 import type { CameraSystem } from './camera';
 import { VIDEO_INPUTS_FILE } from './video-inputs-file';
 import { RESTORE_WAIT_MS, VideoInputsService } from './video-inputs-service';
-import { wirelessCameraDevice } from '../../shared/wireless-camera';
+import { wirelessCameraDevice } from '../../shared/phones/wireless-camera';
 
 function required<T>(value: T | undefined): T {
   if (value === undefined) throw new Error('Expected the generated test value');
@@ -20,7 +25,8 @@ function required<T>(value: T | undefined): T {
 /** Each setup's own data folder, removed after each test. */
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const PAGE_LIVE = 11;

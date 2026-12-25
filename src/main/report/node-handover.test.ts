@@ -3,8 +3,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AccessComputer, AccessGrant } from '../../shared/access-protocol';
-import { reportReference, type NodeReportBody, type ReportCallReport } from '../../shared/report';
+import type { AccessComputer, AccessGrant } from '../../shared/access/access-protocol';
+import { reportReference, type NodeReportBody, type ReportCallReport } from '../../shared/help/report';
 import type { AccessClient } from '../access/client';
 import { ReportService } from './report-service';
 
@@ -17,7 +17,8 @@ import { ReportService } from './report-service';
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const MAIN: AccessComputer = {

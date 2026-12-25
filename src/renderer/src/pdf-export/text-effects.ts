@@ -3,6 +3,7 @@
 export async function rasterizeTextEffects(
   mount: HTMLElement,
   size: { width: number; height: number },
+  scale: number,
   capture: () => Promise<Uint8Array | null>,
 ): Promise<() => void> {
   const elements = [...mount.querySelectorAll<HTMLElement | SVGElement>('[data-element]')];
@@ -72,8 +73,8 @@ export async function rasterizeTextEffects(
         position: 'absolute',
         left: '0',
         top: '0',
-        width: `${(Math.ceil((size.width * 4) / 3) * 3) / 4}px`,
-        height: `${(Math.ceil((size.height * 4) / 3) * 3) / 4}px`,
+        width: `${Math.ceil(size.width * scale) / scale}px`,
+        height: `${Math.ceil(size.height * scale) / scale}px`,
         maxWidth: 'none',
         pointerEvents: 'none',
       });

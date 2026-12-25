@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { idSchema } from '../../shared/model-schema';
-import type { VideoCue } from '../../shared/video-cue';
+import { idSchema } from '../../shared/slides/model-schema';
+import type { VideoCue } from '../../shared/video-and-sound/video-cue';
 
 export const savedVideoCueSchema = z.object({
   label: z.string().max(300),

@@ -1,10 +1,8 @@
 import { create } from 'zustand';
-import type { PresentationDoc } from '../../../../shared/library';
-import type { RemoteLibraryPage, RemotePresentation } from '../../../../shared/network-api';
-import type { RemoteSimple } from '../../../../shared/network-phone';
-import type { ItemOrder, PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists';
-import { ALL_ON, type ScreenSwitches } from '../../../../shared/screen-switches';
-import type { SearchHit, SearchResult } from '../../../../shared/search';
+import type { PresentationDoc } from '../../../../shared/library/library';
+import type { RemoteSimple } from '../../../../shared/phones/network-phone';
+import type { ItemOrder, PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists/playlists';
+import { ALL_ON, type ScreenSwitches } from '../../../../shared/screens/screen-switches';
 import { useEngine } from '../../engine/engine-store';
 import { api } from '../device';
 import { oneAtATime } from '../one-at-a-time';
@@ -27,17 +25,6 @@ export type RemoteTab = 'show' | 'playlist' | 'chat';
 /** What a tablet's side shows beside the show: the playlist (Pro Mode), or the chat. */
 export type RemoteSide = 'playlist' | 'chat';
 
-/** The library as a Remote reads it (Session 18): by name a page at a time, or searched. */
-export interface RemoteLibrary {
-  /** The presentations listed so far, by name, and how many there are. */
-  list: RemotePresentation[] | null;
-  total: number;
-  /** What is searched for ('' for none), and what was found (null while it is asked). */
-  query: string;
-  hits: SearchHit[] | null;
-  more: boolean;
-}
-
 /** The slides shown: a playlist item's (in its order) or the live presentation's. */
 export interface Viewing {
   presentationId: string;
@@ -48,7 +35,6 @@ export interface Viewing {
 interface RemoteView {
   tab: RemoteTab;
   side: RemoteSide;
-  library: RemoteLibrary;
   /** A slide to bring into view in the slides shown (a search found its words), or null. */
   focusSlideId: string | null;
   /** The live slide's notes and the next one's, under the live picture (remembered on this device). */
@@ -103,7 +89,6 @@ export function setNotesOpen(open: boolean): void {
 export const useRemote = create<RemoteView>(() => ({
   tab: 'show',
   side: 'playlist',
-  library: { list: null, total: 0, query: '', hits: null, more: false },
   focusSlideId: null,
   notesOpen: notesWereOpen(),
   playlists: null,
@@ -221,40 +206,6 @@ export function view(viewing: Viewing, toShowTab = true): void {
   }
 }
 
-// ---- the library (Session 18) ---------------------------------------------------------------------
-
-/** The library by name: the first page, or the next one after those listed. */
-export async function loadLibrary(more = false): Promise<void> {
-  const before = useRemote.getState().library;
-  const offset = more ? (before.list?.length ?? 0) : 0;
-  const r = await api<RemoteLibraryPage>(`/api/v1/presentations?offset=${String(offset)}`);
-  if (!r.ok) return;
-  const now = useRemote.getState().library;
-  const list = more ? [...(now.list ?? []).slice(0, offset), ...r.presentations] : r.presentations;
-  useRemote.setState({ library: { ...now, list, total: r.total } });
-}
-
-/** Search the library as the window does; an answer to an older query is let go. */
-export async function searchLibrary(query: string): Promise<void> {
-  const q = query.trim();
-  const now = useRemote.getState().library;
-  useRemote.setState({ library: { ...now, query: q, hits: q === '' ? null : now.hits, more: false } });
-  if (q === '') return;
-  const r = await api<SearchResult>(`/api/v1/search?q=${encodeURIComponent(q)}`);
-  const latest = useRemote.getState().library;
-  if (!r.ok || latest.query !== q) return;
-  useRemote.setState({ library: { ...latest, hits: r.hits, more: r.more } });
-}
-
-/**
- * A presentation from the library: its slides shown (nothing goes up until one is tapped); on a phone,
- * on the Show tab. A slide the search found is brought into view.
- */
-export function openPresentation(presentationId: string, slideId: string | null = null): void {
-  useRemote.setState({ focusSlideId: slideId });
-  view({ presentationId, item: null });
-}
-
 /** Mode and screen changes can arrive together: never let an older hall answer win a race. */
 const loadHall = oneAtATime(readHall);
 
@@ -314,15 +265,6 @@ function liveViewing(): Viewing | null {
           ? { playlistId: live.playlist.playlistId, itemId: item.id, order: { mode: 'all' } }
           : null,
   };
-}
-
-/** Back to the slides on the screens, from a presentation opened from the library (Session 18). */
-export function viewLive(): void {
-  const v = liveViewing();
-  if (v) {
-    useRemote.setState({ focusSlideId: null });
-    view(v, false);
-  }
 }
 
 /** The slides shown follow what goes live: a new live item, or the live presentation. */

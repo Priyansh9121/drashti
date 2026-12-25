@@ -1,29 +1,25 @@
-# Motion contract
+# Motion
 
-Import from `motion/index.ts`. Audience and stage rendering stays in the existing pure frame functions: React draws
-their transform, opacity and rect clips. Never attach anime.js to those DOM nodes. Pictures and backgrounds only
-dissolve. The numeric timeline helper has no DOM target or clock; it can supply deterministic values when needed.
+Three parts of the app's motion live here.
 
-`resolveSlideMotion(requested, policy)` returns the requested kind in Bold, `focus-pull` in Calm and `dissolve` in
-Reduced or with `prefersReducedMotion`. Kirtan `words` and `crash-zoom` requests become `lines` in Bold. Set
-`wordByWord` for another word-by-word kind and `requiresKirtan` for Refrain hold. The transition registry belongs to
-the transition workers; this module neither registers kinds nor changes the model.
+**The slide motion policy** (`policy.ts`) is the only module here the audience renderers may import (the lint's
+`no-restricted-imports`; `tests/rules/code/motion-boundary.test.ts`). It is pure selection, and the audience renderers stay
+the sole writers of their frame styles. `resolveSlideMotion(requested, policy)` returns:
 
-The setting presents Bold / Calm / Reduced while preserving the existing persisted `lively` / `calm` / `off`
-values. `readMotionMode` reads that dataset and the system preference at use time. The saved choice is unchanged by
-the system preference. `motionColour(element, '--token')` reads a CSS token on the actual zone, with no palette of
-its own. Missing tokens return an empty string so callers can omit that decoration.
+- the requested kind in Bold;
+- `dissolve` in Calm, in Reduced and with `prefersReducedMotion`; a slide change a volunteer chose is asked for as Bold
+  on a Calm screen too since alpha.31 (`render/transition/catalogue-motion.ts`, `playsAsChosen31`);
+- `lines` for a kirtan's `words` and `crash-zoom` in Bold, and for any `wordByWord` kind;
+- `focus-pull` for a kind that `requiresKirtan`, on a slide that is not a kirtan's.
 
-`subscribeReducedMotion(changed)` subscribes to the computer preference and returns its listener cleanup. The
-Motion setting uses it with React's external-store hook so its note updates while the sheet stays open.
+The transition registry stays the transition workers'; this module neither registers kinds nor changes the model.
 
-`createMotionController()` owns one independent effect. `replace(start)` synchronously commits the old effect and
-starts the new one. Each handle must implement synchronous `commit()` (draw the end state and release playback)
-and `cancel()` (release playback). Neither is a promise. `commit()` and `cancel()` detach first and are idempotent;
-reentrant replacement cannot resurrect an older effect. Advance show state first, then replace its decoration.
+**The computer's preference** (`policy.ts` too): `systemPrefersReducedMotion()` reads it at use time, and
+`subscribeReducedMotion(changed)` hears it change and returns its cleanup. A page or a dialog that must follow it asks
+`usePageReducedMotion` (`render/slide/page-reduced-motion.ts`). The saved choice (`lively` / `calm` / `off`, shown as Bold / Calm / Reduced) is never changed by it.
 
-`createValueTimeline(initial, build)` uses pinned anime.js 4.5.0 on a fresh numeric object. Build explicit from/to
-tweens on the supplied paused timeline. `sample(elapsedMs)` seeks without callbacks and returns a fresh snapshot;
-`commit()` samples the end; `cancel()` releases the timeline. The engine's `shownAt` remains the audience clock.
-No module starts an animation on import or window opening. Operator motion callers must keep the existing opening,
-graphics-chip, quiet-show and reduced-motion guards. UI motions U1–U15 belong to the later integration wave.
+**The operator's own motion** (`operator-*.ts` and `operator-motion.css`): the approved operator effects (M1-01 to M1-12,
+D-01 and D-02) under one runtime with one budget, installed on the operator window only (`installOperatorMotion`,
+`operator/main.tsx`). The editor window's toggles have their own (`editor-toggle-*`, `installEditorToggleMotion` in
+`editor/window/main.tsx`). No module here starts an animation on import or as a window opens, and none paints the
+audience's screens.

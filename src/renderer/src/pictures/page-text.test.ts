@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { MAX_PAGE_TEXT } from '../../../shared/pictures';
+import { MAX_PAGE_TEXT } from '../../../shared/slides/pictures';
 import { pageTextOf, type TextPage } from './page-text';
 
 /*

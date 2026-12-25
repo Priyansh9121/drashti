@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BYE_TEXT, type ByeReason } from '../../../../shared/network';
+import { BYE_TEXT, type ByeReason } from '../../../../shared/phones/network';
 import { byeReason } from './bye-reason';
 
 /* The pairing page's ?why= (security NET-9): only a reason Drashti gives, never a name every object has. */

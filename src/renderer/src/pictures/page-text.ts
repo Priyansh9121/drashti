@@ -1,8 +1,8 @@
-import { MAX_PAGE_TEXT } from '../../../shared/pictures';
+import { MAX_PAGE_TEXT } from '../../../shared/slides/pictures';
 
 /*
  * A page's words, read in the hidden pictures window (Session 57, C15): the words of a Keynote PDF's page, matched in
- * the import against its PowerPoint copy's slides (main/import/pictures.ts, keynotePagesShifted).
+ * the import against its PowerPoint copy's slides (main/import/pictures/pictures.ts, keynotePagesShifted).
  */
 
 /** What reading a page's words needs of pdf.js's page: its text, item by item. */

@@ -1,0 +1,99 @@
+import type { TimerShow } from '../../../../shared/messages-and-timers/timer-look';
+import { chicks } from './chicks/chicks';
+import { circle, circleTime } from './others/circle';
+import { crystal } from './crystal/crystal';
+import { crystalRow } from './crystal/crystal-plain';
+import { cubes, cubesTime } from './others/cubes';
+import { diyas, diyasTime } from './diyas/diyas';
+import { drums, drumsTime } from './others/drums';
+import { elephant, elephantTime } from './elephant/elephant';
+import { film, filmTime } from './others/film';
+import { flaps, flapsTime } from './others/flaps';
+import { flight } from './flight/flight';
+import { flightTime } from './flight/flight-way';
+import type { DrawShow, ShowFrame } from './frame';
+import { garland, garlandTime } from './garland/garland';
+import { fuse } from './rocket/fuse';
+import { chicksTime } from './chicks/henhouse';
+import { type Cell, cells } from './kit';
+import { lion, lionTime } from './lion/lion';
+import { liquid } from './others/liquid';
+import { lotus, lotusTime } from './lotus/lotus';
+import { mandir, mandirTime } from './mandir/mandir';
+import { mercury } from './mercury/mercury';
+import { neon, neonTime } from './others/neon';
+import { penguins } from './penguins/penguins';
+import { placeOf } from './penguins/penguins-snow';
+import { popcorn, popcornTime } from './others/popcorn';
+import { race } from './race/race';
+import { groundOf, numbersOn } from './race/race-toys';
+import { rangoli, rangoliTime } from './rangoli/rangoli';
+import { ring, ringTime } from './others/ring';
+import { rocket, rocketTime } from './rocket/rocket';
+import { sand, sandTime } from './sand/sand';
+import { sparks } from './others/sparks';
+import { universes, universesTime } from './universes/universes';
+import { volcano, volcanoTime } from './volcano/volcano';
+import { GAP, watch, watchTime } from './watch/watch';
+
+/** Every animated timer (alpha.31), by its name in shared/messages-and-timers/timer-look.ts. */
+export const SHOWS: Record<TimerShow, DrawShow> = {
+  volcano,
+  rocket,
+  fuse,
+  sparks,
+  liquid,
+  cubes,
+  flaps,
+  drums,
+  ring,
+  neon,
+  sand,
+  film,
+  lotus,
+  mandir,
+  flight,
+  garland,
+  rangoli,
+  diyas,
+  universes,
+  mercury,
+  crystal,
+  circle,
+  watch,
+  chicks,
+  lion,
+  popcorn,
+  elephant,
+  race,
+  penguins,
+};
+
+/** Where the time of a show stands that has it elsewhere than in the middle of its place: for the time alone (paint.ts). */
+export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderingContext2D) => Cell[]>> = {
+  volcano: (f) => cells(f, volcanoTime(f)),
+  rocket: (f) => cells(f, rocketTime(f)),
+  cubes: cubesTime,
+  flaps: flapsTime,
+  drums: drumsTime,
+  ring: (f) => cells(f, ringTime(f)),
+  neon: (f) => cells(f, neonTime(f)),
+  sand: (f) => cells(f, sandTime(f)),
+  film: (f) => cells(f, filmTime(f)),
+  lotus: (f) => cells(f, lotusTime(f), 0.02),
+  mandir: (f) => cells(f, mandirTime(f), 0.02),
+  flight: (f, ctx) => cells(f, flightTime(f, ctx)),
+  garland: (f, ctx) => cells(f, garlandTime(f, ctx)),
+  rangoli: (f) => cells(f, rangoliTime(f), 0.02),
+  diyas: (f, ctx) => cells(f, diyasTime(f, ctx), 0.02),
+  universes: universesTime,
+  crystal: (f) => crystalRow(f),
+  circle: (f) => cells(f, circleTime(f)),
+  watch: (f) => cells(f, watchTime(f), GAP),
+  chicks: (f) => cells(f, chicksTime(f)),
+  lion: lionTime,
+  popcorn: (f) => cells(f, popcornTime(f)),
+  elephant: (f) => cells(f, elephantTime(f)),
+  race: (f) => numbersOn(f, groundOf(f), f.numbers.x + f.numbers.w),
+  penguins: (f) => cells(f, placeOf(f).time),
+};

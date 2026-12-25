@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialEngineState, type EngineState, type InputBackground } from '../../../shared/engine/state';
-import { programPicture } from '../../../shared/program';
+import { programPicture } from '../../../shared/screens/program';
 
 /*
  * A video input up as the background (Session 50), as the stream shows it: in the Slides layout the stream follows

@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MAX_STAGE_BOXES, newStageBox } from '../../../shared/stage-layouts';
-import type { StageLayout } from '../../../shared/stage-layouts';
+import { MAX_STAGE_BOXES, newStageBox } from '../../../shared/stage/stage-layouts';
+import type { StageLayout } from '../../../shared/stage/stage-layouts';
 import {
   addBox,
   bindStageTimerToBox,
   change,
+  closeStageLayouts,
   deleteBox,
   duplicate,
   lastStep,
@@ -12,6 +13,7 @@ import {
   save,
   show,
   STANDARD,
+  templateMade,
   undoStage,
   useStageLayouts,
 } from './stage-layouts-store';
@@ -54,6 +56,37 @@ it('the editor keeps its own media background through saved Undo and Duplicate',
     expect(written[2]?.backgroundMedia).toEqual(picture);
     expect(useStageLayouts.getState().editing?.id).toBe('placeholder-copy');
     expect(useStageLayouts.getState().editing?.backgroundMedia).toEqual(picture);
+  } finally {
+    delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+it('an Undo the library refuses for now stays, and pressed again it takes the layout away (alpha.31)', async () => {
+  const REFUSED = { ok: false, message: 'Placeholder: the drive is full.', again: true };
+  const answers: unknown[] = [REFUSED, { ok: true, layouts: [], id: 'placeholder-layout' }];
+  (globalThis as { window?: unknown }).window = {
+    drashti: {
+      stageLayouts: {
+        remove: () => Promise.resolve(answers.shift()),
+        choose: () => Promise.resolve({ ok: true, layouts: [] }),
+      },
+    },
+  };
+  try {
+    useStageLayouts.setState({ layouts: [], open: true, steps: [], problem: null });
+    templateMade({ id: 'placeholder-layout', name: 'Placeholder stage' }, null, null);
+    const step = lastStep(useStageLayouts.getState());
+    expect(await undoStage(), 'nothing was undone').toBe(false);
+    expect(useStageLayouts.getState()).toMatchObject({ steps: [step], problem: REFUSED.message });
+    expect(await undoStage()).toBe(true);
+    expect(useStageLayouts.getState()).toMatchObject({ steps: [], problem: null });
+    // Refused as the editor is closed: nothing old is offered as it opens again.
+    answers.push(REFUSED);
+    templateMade({ id: 'placeholder-layout', name: 'Placeholder stage' }, null, null);
+    const waiting = undoStage();
+    closeStageLayouts();
+    await waiting;
+    expect(useStageLayouts.getState().steps).toEqual([]);
   } finally {
     delete (globalThis as { window?: unknown }).window;
   }

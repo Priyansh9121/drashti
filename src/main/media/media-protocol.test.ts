@@ -18,18 +18,18 @@ import {
   SOUND_LIMITS,
   stillUrl,
   VIDEO_EXTENSIONS,
-} from '../../shared/media';
+} from '../../shared/video-and-sound/media';
 import {
   OPENING_DEFAULT_MOTION_URL,
   OPENING_DEFAULT_PHOTO_URL,
   openingPhotoUrl,
   openingSoundUrl,
-} from '../../shared/opening';
+} from '../../shared/wallpapers/opening';
+import { isInside, isInsideOrSame } from './contained';
 import type { MediaFileRow, MediaProtocolDeps } from './media-protocol';
 import {
   contentTypeOf,
   handleMediaRequest,
-  isInside,
   mediaRequestOf,
   openingSoundBytes,
   parseRange,
@@ -108,7 +108,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const get = (url: string, init?: RequestInit) => handleMediaRequest(new Request(url, init), deps);
@@ -137,7 +137,7 @@ describe('drashti-media:// requests', () => {
   });
 
   it("answers a library item's still that is not made yet with 204 No Content, not as a refusal (a25 item 31)", async () => {
-    // Known, not missing, a real sha256, and no still file yet: the operator window makes one (render/stills.ts).
+    // Known, not missing, a real sha256, and no still file yet: the operator window makes one (render/video/stills.ts).
     // A 404 there put one "Failed to load resource" in its console for every new video (alpha.24).
     for (const method of ['GET', 'HEAD']) {
       const res = await get(stillUrl('noStill'), { method });
@@ -443,6 +443,11 @@ describe('media URLs and ranges', () => {
     const dir = join(root, 'Media');
     expect(isInside(dir, join(dir, 'ab', 'x.png'))).toBe(true);
     expect(isInside(dir, dir)).toBe(false);
+    // A folder chosen for backups or for dropped files is asked with the folder itself, and by its first part whole.
+    expect(isInsideOrSame(dir, dir)).toBe(true);
+    expect(isInsideOrSame(dir, join(dir, '..kept', 'x'))).toBe(true);
+    expect(isInsideOrSame(dir, join(dir, '..', 'kept'))).toBe(false);
+    expect(isInsideOrSame(dir, `${dir}-2`)).toBe(false);
     expect(isInside(dir, `${dir}-other`)).toBe(false);
     expect(isInside(dir, join(dir, '..', 'outside'))).toBe(false);
     expect(isInside(dir, join(root, 'outside', 'secret.txt'))).toBe(false);

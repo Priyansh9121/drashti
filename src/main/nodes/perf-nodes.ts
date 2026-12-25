@@ -2,12 +2,12 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
-import { NODE_PROTOCOL } from '../../shared/nodes';
-import type { Db } from '../db/database';
+import { NODE_PROTOCOL } from '../../shared/nodes/nodes';
+import type { Db } from '../db/base/database';
 import type { NodeService } from './node-service';
 import type { FromPerfNodes, PerfNodeStats, ToPerfNodes } from './perf-nodes-worker';
-import { sw } from '../switches';
-import { forkUtility } from '../utility-fork';
+import { sw } from '../app/switches';
+import { forkUtility } from '../app/utility-fork';
 
 /*
  * For the hand-run performance check (DRASHTI_SELFTEST=performance with

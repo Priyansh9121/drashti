@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CameraAccess } from '../../shared/video-inputs';
+import type { CameraAccess } from '../../shared/video-and-sound/video-inputs';
 import { cameraSystem, MAC_CAMERA_SETTINGS, WINDOWS_CAMERA_SETTINGS } from './camera';
 
 /* Whether Drashti may use the cameras (Session 50): the Mac's question, Windows' setting; never a real one here. */

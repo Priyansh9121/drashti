@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { guidePictureName, guidePictureUrl } from '../../../shared/guides';
-import type { Block, Inline } from '../../../shared/markdown';
-import { cx } from '../ui/cx';
+import { GUIDES, guidePictureName, guidePictureUrl } from '../../../shared/help/guides';
+import type { Block, Inline } from '../../../shared/words/markdown';
+import { cx } from '../ui/drawing/cx';
+import { useRowsDrawn } from '../ui/lists/rows-drawn';
 
 /*
- * A guide drawn from Drashti's own Markdown reader (src/shared/markdown.ts), element by element, never as
+ * A guide drawn from Drashti's own Markdown reader (src/shared/words/markdown.ts), element by element, never as
  * HTML: its words are text, an address is text, a picture comes only from the guides' own folder
  * (drashti-media://guide/). Each passage carries its number (data-passage), so a search, an answer or a "?" can
  * bring it into view and mark it (data-current).
@@ -42,6 +43,14 @@ function Inlines({
           <Inlines items={n.children} sizes={sizes} pictureOf={pictureOf} />
         </strong>
       );
+    // Another guide, which the text names by its file: here it is a tab of the same window (alpha.31, winlook).
+    const guide = n.kind === 'code' && GUIDES.find((g) => n.text === `docs/${g.file}`);
+    if (guide)
+      return (
+        <strong key={i} className="font-semibold text-fg">
+          {guide.tab}
+        </strong>
+      );
     if (n.kind === 'code')
       return (
         <code key={i} className="rounded-sm bg-panel-2 px-1 font-mono text-[0.9em]">
@@ -73,18 +82,46 @@ const mark = (pid: number, current: number | null) => ({
 const marked = (pid: number, current: number | null) =>
   pid === current ? 'rounded-md bg-accent/15 outline outline-2 outline-offset-2 outline-accent' : '';
 
-export function GuideText({
-  blocks,
-  current,
-  sizes,
-  pictureOf = guidePicture,
-}: {
+interface Text {
   blocks: readonly Block[];
   current: number | null;
   sizes: Sizes;
+  pictureOf: PictureOf;
+}
+
+/** How many rows a block is: a list's items, a table's rows. */
+const rowsOf = (b: Block | undefined) =>
+  b?.kind === 'list' ? b.items.length : b?.kind === 'table' ? b.rows.length : 1;
+/** A block's first passage: they are numbered from the top down. */
+const firstOf = (b: Block) =>
+  (b.kind === 'list'
+    ? b.items[0]?.pid
+    : b.kind === 'table'
+      ? b.rows[0]?.pid
+      : b.kind === 'rule'
+        ? null
+        : b.pid) ?? Infinity;
+/** Below the passage asked for, so it can stand in the middle. */
+const BELOW = 12;
+
+/** The guide or chapter `of`: what is seen at once, up to the passage asked for, and the rest a few blocks a turn. */
+export function GuideText({
+  of,
+  blocks,
+  current,
+  pictureOf = guidePicture,
+  ...text
+}: Omit<Text, 'pictureOf'> & {
+  of: string;
   /** How its pictures are written (the guides' way unless given). */
   pictureOf?: PictureOf;
-}): ReactNode {
+}) {
+  const at = current === null ? -1 : blocks.findLastIndex((b) => firstOf(b) <= current);
+  const drawn = useRowsDrawn(of, blocks.length, at < 0 ? -1 : at + BELOW, (i) => rowsOf(blocks[i]));
+  return <Blocks blocks={blocks.slice(0, drawn)} current={current} pictureOf={pictureOf} {...text} />;
+}
+
+function Blocks({ blocks, current, sizes, pictureOf }: Text): ReactNode {
   return blocks.map((b, i) => {
     switch (b.kind) {
       case 'heading':
@@ -142,14 +179,19 @@ export function GuideText({
         );
       case 'list': {
         const items = b.items.map((item) => (
-          <li key={item.pid} {...mark(item.pid, current)} className={cx('my-1', marked(item.pid, current))}>
+          <li
+            key={item.pid}
+            {...mark(item.pid, current)}
+            // A tick stands on its words' own line, not above them.
+            className={cx('my-1', item.task && '[&>p:first-of-type]:inline', marked(item.pid, current))}
+          >
             {item.task && (
               <span aria-hidden="true" className="mr-1.5">
                 {item.task === 'done' ? '☑' : '☐'}
               </span>
             )}
             {item.task && <span className="sr-only">{item.task === 'done' ? 'Done: ' : 'To do: '}</span>}
-            <GuideText blocks={item.blocks} current={current} sizes={sizes} pictureOf={pictureOf} />
+            <Blocks blocks={item.blocks} current={current} sizes={sizes} pictureOf={pictureOf} />
           </li>
         ));
         return b.ordered ? (

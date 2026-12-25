@@ -11,7 +11,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The most notes Drashti's update check reads (src/shared/updates.ts, since 1.0.0-alpha.0). Any more
+ * The most notes Drashti's update check reads (src/shared/help/updates.ts, since 1.0.0-alpha.0). Any more
  * and every Drashti so far refuses the whole update ("its release notes cannot be read").
  */
 export const NOTES_MAX = 4000;

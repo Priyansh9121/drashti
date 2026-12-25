@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MANUAL_CHAPTERS } from '../../shared/manual';
-import { featureGroups, guessFeatures, reportFeatures, SOMETHING_ELSE } from '../../shared/report-features';
+import { MANUAL_CHAPTERS } from '../../shared/help/manual';
+import {
+  featureGroups,
+  guessFeatures,
+  reportFeatures,
+  SOMETHING_ELSE,
+} from '../../shared/help/report-features';
 
 /*
  * Help › Report a Problem…'s features are the Drashti Manual's (x49, Q60-38: one catalogue with x37's Manual): every
@@ -46,7 +51,8 @@ describe('the features a report can name', () => {
       featureGroups(features, { mode: 'pro', query }).flatMap((g) => g.features.map((f) => f.name));
     expect(names('time bar')).toContain('The time bar');
     expect(names('markers')).toContain('Markers');
-    expect(names('captions').filter((n) => /captions/iu.test(n)).length).toBeGreaterThanOrEqual(3);
+    // Live Captions went with alpha.30; a video's own two are left.
+    expect(names('captions').filter((n) => /captions/iu.test(n))).toHaveLength(2);
     // Something else is always there to choose, whatever is searched.
     expect(names('placeholder words found nowhere')).toEqual(['Something else']);
   });

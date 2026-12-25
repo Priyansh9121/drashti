@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { PptxReaderChild, ToPptxReader } from './pptx-reader-protocol';
-import { forkUtility } from '../utility-fork';
+import { forkUtility } from '../app/utility-fork';
 
 export function spawnPptxReaderWorker(): PptxReaderChild {
   const child = forkUtility(join(__dirname, 'pptx-reader-worker.js'), [], {

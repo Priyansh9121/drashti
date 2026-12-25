@@ -3,12 +3,12 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { REPORT_LIMITS, REPORT_PICTURE_BYTES } from '../../shared/report';
-import { openDatabase } from '../db/database';
-import { PresentationRepo } from '../db/presentations';
-import { diagnosticsText, libraryNames, redactNames } from '../diagnostics';
-import { scrub } from '../log';
-import type { DiagnosticsWho } from '../log-who';
+import { REPORT_LIMITS, REPORT_PICTURE_BYTES } from '../../shared/help/report';
+import { openDatabase } from '../db/base/database';
+import { PresentationRepo } from '../db/library/presentations';
+import { diagnosticsText, libraryNames, redactNames } from '../logs/diagnostics';
+import { scrub } from '../logs/log';
+import type { DiagnosticsWho } from '../logs/log-who';
 import {
   fitDiagnostics,
   makeDiagnosticsText,

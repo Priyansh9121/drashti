@@ -7,7 +7,7 @@ import type {
   ReportFilesJob,
   ReportFilesMade,
 } from './report-files';
-import { forkUtility } from '../utility-fork';
+import { forkUtility } from '../app/utility-fork';
 
 /*
  * One report's files from the report worker (report-worker.ts, x49): a utility process started for the job and stopped

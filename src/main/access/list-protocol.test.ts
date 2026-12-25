@@ -26,11 +26,11 @@ import {
   gmailKey,
   gmailShaped,
   normaliseToken,
-} from '../../shared/access-protocol';
+} from '../../shared/access/access-protocol';
 
 /*
  * The access list keeps its own copy of the protocol (access-list/core.js cannot import, being Apps Script):
- * every number, list and helper must be Drashti's (src/shared/access-protocol.ts), or a check's mac, a
+ * every number, list and helper must be Drashti's (src/shared/access/access-protocol.ts), or a check's mac, a
  * token or a Gmail would be read differently on each side (Session 54, E1).
  */
 

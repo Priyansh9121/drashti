@@ -1,9 +1,9 @@
 import { basename, dirname } from 'node:path';
-import { pathParts } from '../../shared/playlist-folders';
+import { pathParts } from '../../shared/playlists/playlist-folders';
 
 /*
  * Which playlists came from a folder (Session 44), so the operator window shows them a folder at a time
- * (shared/playlist-folders.ts). A smart playlist always did: it follows its folder. From this session a
+ * (shared/playlists/playlist-folders.ts). A smart playlist always did: it follows its folder. From this session a
  * Dropbox folder link's playlist is marked as it is made (`{"fromFolder":true}` in its settings). One an
  * earlier version made from a link was marked by nothing, and its files tell instead: every part's files lie
  * in the folder its header names, all inside one top folder, the top folder's own files in it directly. A

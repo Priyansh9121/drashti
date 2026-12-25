@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, PointerEvent, WheelEvent } from 'react';
-import { create } from 'zustand';
-import { mediaUrl } from '../../../shared/media';
-import type { CropShape, PictureLook, PixelSize } from '../../../shared/picture-look';
-import type { OnSlide } from '../../../shared/picture-on-slide';
+import type { PointerEvent, WheelEvent } from 'react';
+import { mediaUrl } from '../../../shared/video-and-sound/media';
+import type { CropShape, PictureLook, PixelSize } from '../../../shared/slides/picture-look';
 import {
   autoLevels,
   editLayout,
@@ -19,31 +17,31 @@ import {
   turnClockwise,
   turnedSize,
   ZOOM,
-} from '../../../shared/picture-look';
-import { addFileMenuItems } from '../files/file-menu';
-import { useNotice } from '../operator/actions';
-import { frameTransform, lookFilter } from '../render/picture-looks';
-import { useElementSize } from '../render/useElementSize';
-import { Tooltip } from '../ui/Tooltip';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Slider } from '../ui/Field';
+} from '../../../shared/slides/picture-look';
+import { frameTransform, lookFilter, placed } from '../render/slide/picture-looks';
+import { whileHeld } from '../ui/buttons/while-held';
+import { useElementSize } from '../render/slide/useElementSize';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Slider } from '../ui/panels/Field';
 import {
   Crop,
-  FlipHorizontal2,
-  FlipVertical2,
+  FlipAcross,
+  FlipDown,
   Maximize2,
   Minimize2,
   RotateCcw,
   RotateCw,
   Wand2,
-} from '../ui/icons';
-import { Toggle } from '../ui/Toggle';
+} from '../ui/drawing/icons';
+import { Toggle } from '../ui/buttons/Toggle';
 import { CropBox, cropForShape, CropShapes } from './CropBox';
-import { savePictureItems } from './save-picture';
+import { closePictureEditor } from './picture-editor';
+import { stillHeld } from '../ui/lists/still-held';
 
 /*
- * The Picture editor (Session 26e, shared/picture-look.ts): a picture
+ * The Picture editor (Session 26e, shared/slides/picture-look.ts): a picture
  * zoomed 100 to 400 % and moved by dragging (Fit, Fill, Reset), its
  * brightness, contrast, colour and sharpness, and Auto, which sets its
  * levels from the picture itself; Before shows it as it is. What is saved is
@@ -58,44 +56,9 @@ import { savePictureItems } from './save-picture';
  * for a deck's slide); and As it was taken puts all of it back.
  */
 
-export const usePictureEditor = create<{ media: { id: string; name: string } | null }>(() => ({
-  media: null,
-}));
-
-export function openPictureEditor(media: { id: string; name: string }): void {
-  usePictureEditor.setState({ media });
-}
-
-const close = () => {
-  usePictureEditor.setState({ media: null });
-};
-
-/** Save picture… (Session 55, Part 5): the main process asks where; a notice says where it went, or why not. */
-async function savePictureOf(mediaId: string, name: string, onSlide?: OnSlide): Promise<void> {
-  const result = await (onSlide
-    ? window.drashti.media.savePicture(mediaId, name, onSlide)
-    : window.drashti.media.savePicture(mediaId, name));
-  if (result.ok) {
-    const file = result.path.split(/[\\/]/u).at(-1) ?? result.path;
-    useNotice.setState({ text: `Saved the picture as “${file}”.` });
-  } else if (!('cancelled' in result)) useNotice.setState({ text: result.message });
-}
-
-export function PictureEditor() {
-  const media = usePictureEditor((s) => s.media);
+export function PictureEditor({ media }: { media: { id: string; name: string } }) {
   const [loaded, setLoaded] = useState<{ id: string; look: PictureLook; photo: boolean } | null>(null);
-  // Save picture… in the one right-click menu, while the operator window is open (Session 55, Part 5).
-  useEffect(
-    () =>
-      addFileMenuItems((target) =>
-        savePictureItems(target, (mediaId, name, onSlide) => {
-          void savePictureOf(mediaId, name, onSlide);
-        }),
-      ),
-    [],
-  );
   useEffect(() => {
-    if (!media) return;
     let live = true;
     void Promise.all([window.drashti.media.look(media.id), window.drashti.media.photo(media.id)]).then(
       ([look, photo]) => {
@@ -106,7 +69,7 @@ export function PictureEditor() {
       live = false;
     };
   }, [media]);
-  if (!media || loaded?.id !== media.id) return null;
+  if (loaded?.id !== media.id) return null;
   return <EditorForm key={media.id} media={media} start={loaded.look} photo={loaded.photo} />;
 }
 
@@ -130,16 +93,7 @@ function histogram(img: HTMLImageElement): number[] {
 
 const percent = (v: number) => `${v > 0 ? '+' : ''}${String(Math.round(v * 100))}%`;
 
-/** A part of the preview, in percent, as a style. */
-const placed = (b: { left: number; top: number; width: number; height: number }): CSSProperties => ({
-  position: 'absolute',
-  left: `${String(b.left)}%`,
-  top: `${String(b.top)}%`,
-  width: `${String(b.width)}%`,
-  height: `${String(b.height)}%`,
-});
-
-function EditorForm({
+export function EditorForm({
   media,
   start,
   photo,
@@ -177,7 +131,12 @@ function EditorForm({
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { x: e.clientX, y: e.clientY, from: look };
   };
+  const letGo = () => {
+    drag.current = null;
+  };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    // Let go where this never heard it: the picture stays as it was left.
+    if (!stillHeld(e, letGo)) return;
     const d = drag.current;
     const b = frame.current?.getBoundingClientRect();
     if (!d || !b || b.width === 0) return;
@@ -217,7 +176,7 @@ function EditorForm({
       return;
     }
     const result = await window.drashti.media.setLook(media.id, isPlain(final) ? null : final);
-    if (result.ok) close();
+    if (result.ok) closePictureEditor();
     else setProblem(result.message);
   };
   // The blurred fill, as the screens draw it: here the picture itself, blurred and darker (a small window's only).
@@ -226,7 +185,7 @@ function EditorForm({
     <Dialog
       title={`Picture: ${media.name}`}
       size="lg"
-      onClose={close}
+      onClose={closePictureEditor}
       closeLabel="Close the Picture editor"
       testId="picture-editor"
       footer={
@@ -241,7 +200,7 @@ function EditorForm({
             As it was taken
           </Button>
           <span className="flex-1" />
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={closePictureEditor}>Cancel</Button>
           <Button variant="primary" data-testid="pe-save" onClick={() => void save()}>
             Save
           </Button>
@@ -264,9 +223,9 @@ function EditorForm({
             className="relative aspect-video w-full cursor-grab touch-none overflow-hidden rounded-md border border-line bg-black active:cursor-grabbing"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
-            onPointerUp={() => {
-              drag.current = null;
-            }}
+            onPointerUp={letGo}
+            onPointerCancel={letGo}
+            onLostPointerCapture={letGo}
             onWheel={onWheel}
           >
             {blurredBehind && (
@@ -337,27 +296,8 @@ function EditorForm({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              data-testid="pe-before"
-              aria-pressed={before}
-              onPointerDown={() => {
-                setBefore(true);
-              }}
-              onPointerUp={() => {
-                setBefore(false);
-              }}
-              onPointerLeave={() => {
-                setBefore(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') setBefore(true);
-              }}
-              onKeyUp={() => {
-                setBefore(false);
-              }}
-            >
-              Hold for before
+            <Button size="sm" data-testid="pe-before" aria-pressed={before} {...whileHeld(setBefore)}>
+              Hold to see the original
             </Button>
             <span className="text-xs text-muted">{before ? 'As it was taken' : 'As it will show'}</span>
           </div>
@@ -375,7 +315,7 @@ function EditorForm({
             </Tooltip>
             <Button
               size="sm"
-              icon={FlipHorizontal2}
+              icon={FlipAcross}
               data-testid="pe-flip-across"
               aria-pressed={look.flipX === true}
               onClick={() => setLook((l) => flipAcross(l))}
@@ -384,7 +324,7 @@ function EditorForm({
             </Button>
             <Button
               size="sm"
-              icon={FlipVertical2}
+              icon={FlipDown}
               data-testid="pe-flip-down"
               aria-pressed={look.flipY === true}
               onClick={() => setLook((l) => flipUpDown(l))}
@@ -424,6 +364,7 @@ function EditorForm({
               min={ZOOM.min * 100}
               max={ZOOM.max * 100}
               step={1}
+              stops={{ 150: 'Half as big again', 200: 'Twice as big', 300: 'Three times as big' }}
               value={Math.round(look.zoom * 100)}
               format={(v) => `${String(v)}%`}
               onChange={(e) => {
@@ -521,13 +462,11 @@ function EditorForm({
               }}
             />
             <p className="text-xs text-muted">
-              Where the picture does not fill the screen, a blurred, darker copy of it shows behind it instead
-              of black.
+              Instead of black at the sides, a blurred copy of the picture.
             </p>
           </div>
           <p className="text-xs text-muted">
-            Auto sets the brightness and contrast from the picture itself. What you save is kept with the
-            picture: it shows the same on every screen, a node, the stream and the thumbnails. The file is
+            Auto sets the brightness and contrast for you. The picture shows like this everywhere; its file is
             never changed.
           </p>
           {problem && (

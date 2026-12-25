@@ -1,16 +1,17 @@
-import { shortcutText } from '../../../shared/keymap';
-import { useKeymapNow } from '../operator/single-keys-store';
-import { PlacedInParent } from '../render/Placed';
-import { SlideView } from '../render/SlideView';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { LogOut } from '../ui/icons';
-import { Kbd } from '../ui/Kbd';
+import type { ReactNode } from 'react';
+import { shortcutText } from '../../../shared/controls/keymap';
+import { useKeymapNow } from '../operator/keys/single-keys-store';
+import { PlacedInParent } from '../render/slide/Placed';
+import { SlideView } from '../render/slide/SlideView';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { LogOut } from '../ui/drawing/icons';
+import { Kbd } from '../ui/drawing/Kbd';
 import { openWelcome } from '../setup/Welcome';
-import { Columns } from '../operator/Layout';
-import { LiveLines, LivePreview } from '../operator/LivePreview';
-import { NextBack, Oops } from '../operator/NextBack';
-import type { OperatorAction } from '../../../shared/keymap';
+import { Columns } from '../operator/layout/Layout';
+import { LiveLines, LivePreview } from '../operator/live/LivePreview';
+import { NextBack, Oops } from '../operator/keys/NextBack';
+import type { OperatorAction } from '../../../shared/controls/keymap';
 import { runPractice, stopPractice, usePractice } from './practice-store';
 
 /*
@@ -19,7 +20,16 @@ import { runPractice, stopPractice, usePractice } from './practice-store';
  * bottom as in a show. Nothing here reaches the main process (practice-store.ts).
  */
 
-export function PracticeShow({ platform, run }: { platform: string; run: (action: OperatorAction) => void }) {
+export function PracticeShow({
+  platform,
+  run,
+  alerts,
+}: {
+  platform: string;
+  run: (action: OperatorAction) => void;
+  /** The window's alerts, over the practice slides alone, as over a show's (alpha.31). */
+  alerts: ReactNode;
+}) {
   // A playlist practised (Session 55, Part 4), or the first start's placeholder slides.
   const playlist = usePractice((s) => s.source.playlist);
   return (
@@ -55,6 +65,7 @@ export function PracticeShow({ platform, run }: { platform: string; run: (action
       </div>
       <Columns
         left={<TryTheKeys platform={platform} />}
+        alerts={alerts}
         middle={<PracticeSlides />}
         right={
           <aside className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3" aria-label="Live">
@@ -86,8 +97,14 @@ function TryTheKeys({ platform }: { platform: string }) {
   ].filter((k) => k.key !== '');
   return (
     // It scrolls in a window too short for it (Session 51), as the slides and LIVE beside it do: the column clips.
-    <section aria-labelledby="practice-keys" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
-      <h2 id="practice-keys" className="text-2xs font-bold tracking-wider text-heading uppercase">
+    <section
+      aria-labelledby="practice-keys"
+      className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-4 pt-[var(--room-gap,12px)] text-sm"
+    >
+      <h2
+        id="practice-keys"
+        className="flex h-6 items-center text-2xs font-bold tracking-wider text-heading uppercase"
+      >
         Try the keys
       </h2>
       {/* No word alone on its last line (alpha.27, ui-flows12: "up." alone in the 1024 px window's column). */}
@@ -112,10 +129,12 @@ function PracticeSlides() {
   const live = usePractice((s) => s.practice.index);
   return (
     <section aria-labelledby="practice-slides" className="flex min-h-0 flex-1 flex-col">
-      {/* On the show's heading line (alpha.27, ui-flows12): the size of the middle's own heading in a show, its words'
-          middle 24 px down with Try the keys and LIVE beside it (it was 26, in text-lg), its line where the show's
-          middle has its own (49 px down). Its words start over the slides' (16 px in). */}
-      <h2 id="practice-slides" className="border-b border-line px-4 py-2 text-base leading-8 font-bold">
+      {/* Share LIVE's header centre at each room breakpoint, with the slides' existing type and horizontal inset. */}
+      <h2
+        id="practice-slides"
+        className="flex shrink-0 items-center border-b border-line px-4 text-base leading-8 font-bold"
+        style={{ height: 'calc(2 * var(--room-gap, 12px) + 6 * var(--spacing, 4px))' }}
+      >
         {playlist === null ? 'Practice slides' : `Practising “${playlist}”`}
       </h2>
       <ol
@@ -136,11 +155,14 @@ function PracticeSlides() {
                   runPractice({ goTo: i });
                 }}
                 className={cx(
-                  'w-full overflow-hidden rounded-lg border-2 bg-black text-left',
+                  'w-full overflow-hidden rounded-lg border-2 bg-black bg-clip-padding text-left',
                   on ? 'border-live-edge shadow-live-thumb' : 'border-line shadow-thumb hover:border-field',
                 )}
               >
-                <span className="pointer-events-none relative block aspect-video w-full" data-a11y-picture>
+                <span
+                  className="pointer-events-none relative block aspect-video w-full bg-black"
+                  data-a11y-picture
+                >
                   <PlacedInParent content={slide} mode="fit" className="absolute inset-0">
                     <SlideView slide={slide} media="still" />
                   </PlacedInParent>

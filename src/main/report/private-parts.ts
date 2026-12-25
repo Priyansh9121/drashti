@@ -1,9 +1,9 @@
-import type { CapturedPicture } from '../../shared/pdf-copy';
-import { REPORT_PRIVATE_ATTR } from '../../shared/report-private';
+import type { CapturedPicture } from '../../shared/pdf/pdf-copy';
+import { REPORT_PRIVATE_ATTR } from '../../shared/help/report-private';
 
 /*
  * Help › Report a Problem…'s picture of a window never shows what its page marks private (alpha.23, the chat's
- * Safety: its words and names, shared/report-private.ts). The marked boxes are read from the page just before the
+ * Safety: its words and names, shared/help/report-private.ts). The marked boxes are read from the page just before the
  * picture is taken and again just after (a section that moved meanwhile is blanked where it was and where it is), and
  * blanked in the pixels, with a margin, before the report holds them; the small copy beside the tick is made from the
  * blanked pixels. If the page cannot say where they are, there is no picture at all: never one that might show them.
@@ -79,6 +79,9 @@ function blankBoxes(
   block: number,
 ): CapturedPicture {
   const pixels = new Uint8Array(picture.pixels);
+  // A row at a time, a pixel being one word: one by one it held Main a quarter of a second for a large window's chat.
+  const words = new Uint32Array(pixels.buffer);
+  const [blank = 0] = new Uint32Array(new Uint8Array(BLANK).buffer);
   const { width, height } = picture;
   for (const part of parts) {
     const sx = width / part.width;
@@ -87,9 +90,12 @@ function blankBoxes(
       if (w <= 0 || h <= 0) continue;
       const x0 = Math.floor(Math.max(0, Math.floor(left * sx) - MARGIN) / block) * block;
       const y0 = Math.floor(Math.max(0, Math.floor(top * sy) - MARGIN) / block) * block;
-      const x1 = Math.min(width, Math.ceil((Math.ceil((left + w) * sx) + MARGIN) / block) * block);
+      const x1 = Math.max(
+        x0,
+        Math.min(width, Math.ceil((Math.ceil((left + w) * sx) + MARGIN) / block) * block),
+      );
       const y1 = Math.min(height, Math.ceil((Math.ceil((top + h) * sy) + MARGIN) / block) * block);
-      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) pixels.set(BLANK, (y * width + x) * 4);
+      for (let y = y0; y < y1; y++) words.fill(blank, y * width + x0, y * width + x1);
     }
   }
   return { ...picture, pixels };

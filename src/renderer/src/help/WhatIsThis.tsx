@@ -1,21 +1,21 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { parseMarkdown, passagesOf } from '../../../shared/markdown';
-import type { PanelHelp, PanelHelpId } from '../../../shared/panel-help';
-import { PANEL_HELP } from '../../../shared/panel-help';
-import { useMode } from '../operator/mode-store';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Tooltip } from '../ui/Tooltip';
+import { parseMarkdown, passagesOf } from '../../../shared/words/markdown';
+import type { PanelHelp, PanelHelpId } from '../../../shared/help/panel-help';
+import { PANEL_HELP } from '../../../shared/help/panel-help';
+import { useMode } from '../operator/top-bar/mode-store';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Tooltip } from '../ui/panels/Tooltip';
 import type { Box, CardPlace, CardRoom } from './card-place';
 import { placeCard } from './card-place';
 import { useHelp } from './help-store';
-import { showManual } from './manual-store';
+import { readManual, showManual } from './manual-store';
 
 /*
  * "What is this?" (Session 25): a small ? on a panel's heading opens two or three plain sentences, and it never takes
- * the show's keys (it is a button, a paragraph, Open the manual and Got it). The words are in shared/panel-help.ts.
+ * the show's keys (it is a button, a paragraph, Open the manual and Got it). The words are in shared/help/panel-help.ts.
  * Open the manual (x37, Session 60: the owner's "Yes, A" to Q60-25; Read more, which opened Help › Guides, until then)
  * opens the Drashti Manual at the panel's chapter, its feature marked; Esc closes the manual, and the show's keys work
  * again at once. Since alpha.24 (help-store.ts, the owner's "non-congusted UI") every ? is drawn only while the status
@@ -31,7 +31,7 @@ import { showManual } from './manual-store';
 
 /** Open the manual at the chapter a card names, at its feature (or the chapter's start, if the feature is gone). */
 async function openManual(help: PanelHelp): Promise<void> {
-  const read = await window.drashti.manual.read();
+  const read = await readManual();
   const text = read.ok ? read.chapters.find((c) => c.id === help.chapter)?.text : undefined;
   const passage =
     text === undefined
@@ -53,16 +53,11 @@ const askSize = (compact: boolean) => (compact ? 'h-5 w-5' : 'h-6 w-6');
  */
 const targetSize = (compact: boolean) => (compact ? '-m-0.5 h-6 w-6' : 'h-6 w-6');
 
-/** The window's columns, as operator/Layout.tsx marks them. */
+/** The window's columns, as operator/layout/Layout.tsx marks them. */
 const ZONES = ['left', 'middle', 'right'] as const;
 
 /** Activating any ? closes the previous card before the new card receives the keyboard. */
 const CARD_OPEN = 'drashti:what-is-this-open';
-
-/** A window's owner closes its Help portals before a mode change removes their controls. */
-export function dismissWhatIsThis(): void {
-  document.dispatchEvent(new Event(CARD_OPEN));
-}
 
 /** An element's box, or null when it is not drawn. */
 function boxOf(el: Element | null | undefined): Box | null {
@@ -120,7 +115,7 @@ function windowPartOf(el: Element): Element {
 
 /**
  * The ? for a heading, and the words it opens (both null without a topic, in Simple Mode or with Help off).
- * `keepRoom` (a panel's heading, ui/Panel.tsx): with Help off, an empty box of the ?'s size holds its place, never a
+ * `keepRoom` (a panel's heading, ui/panels/Panel.tsx): with Help off, an empty box of the ?'s size holds its place, never a
  * button or a Tab stop and hidden from screen readers, so a heading that wraps with the ? wraps the same without it,
  * and turning Help on or off moves nothing under it (the release lead's decision after lead 2's helpmenu hands-on:
  * the Timers heading's ? sent Calendar and New timer to a second row, and every section below moved).
@@ -281,7 +276,7 @@ export function useWhatIsThis(
         role="note"
         aria-label={`What is this? ${help.title}`}
         data-testid="what-is-this"
-        // Opened by a click, so always arriving (the window has settled by then: ui/motion.ts).
+        // Opened by a click, so always arriving (the window has settled by then: ui/movement/motion.ts).
         data-motion="pop"
         style={{
           left: place?.left ?? -9999,
@@ -302,12 +297,15 @@ export function useWhatIsThis(
             size="sm"
             variant="ghost"
             data-testid="what-is-this-manual"
+            data-help-text-link=""
             tabIndex={-1}
             onClick={() => {
               void openManual(help);
             }}
           >
-            Open the manual
+            <span data-help-link-words="" data-console-label="" data-console-motion-paint="">
+              Open the manual
+            </span>
           </Button>
           <Button size="sm" tabIndex={-1} data-got-it="" aria-describedby={`${id}-text`} onClick={close}>
             Got it
@@ -328,6 +326,7 @@ export function useWhatIsThis(
           aria-controls={shown ? id : undefined}
           data-testid={`what-is-this-${topic}`}
           data-what-is-this=""
+          data-key31="quiet"
           onClick={() => {
             if (!shown) document.dispatchEvent(new Event(CARD_OPEN));
             setOpenIn(shown ? null : round);
@@ -374,6 +373,7 @@ export function DialogAsk({ topic }: { topic: PanelHelpId }): ReactNode {
         aria-label={`What is this? ${help.title}`}
         data-testid={`what-is-this-${topic}`}
         data-what-is-this=""
+        data-key31="quiet"
         onClick={() => {
           void openManual(help);
         }}

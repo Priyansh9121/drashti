@@ -1,18 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
-import { CHAT_OPERATOR_ID } from '../../../shared/chat';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import { usePopPlace } from '../operator/pop-place';
+import { CHAT_OPERATOR_ID } from '../../../shared/phones/chat';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
+import { usePopPlace } from '../operator/layout/pop-place';
 import { toolHereNow } from '../simple/simple-features-store';
-import { X } from '../ui/icons';
-import { duration, motionOff } from '../ui/motion';
-import { arriveTransient, leaveTransient } from '../ui/transient-motion';
+import { X } from '../ui/drawing/icons';
+import { duration, motionOff } from '../ui/movement/motion';
+import { arriveTransient, leaveTransient } from '../ui/movement/transient-motion';
 import {
   arrivals,
   CHAT_POP_FADE_TOKEN,
   popAfter,
   popChangesAt,
+  popHeld,
   popPhase,
   popWords,
   type ChatPop,
@@ -37,9 +38,10 @@ export interface ChatPopViewProps {
   still: boolean;
   onOpen: () => void;
   onDismiss: () => void;
+  onHold?: (on: boolean) => void;
 }
 
-export function ChatPopView({ pop, leaving, still, onOpen, onDismiss }: ChatPopViewProps) {
+export function ChatPopView({ pop, leaving, still, onOpen, onDismiss, onHold }: ChatPopViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const words = pop ? popWords(pop) : null;
   const shown = pop !== null;
@@ -63,6 +65,11 @@ export function ChatPopView({ pop, leaving, still, onOpen, onDismiss }: ChatPopV
           ref={ref}
           data-testid="chat-pop"
           data-leaving={leaving || undefined}
+          // By a pointer that moves, never by one it came up under: that one is told of it too, and has not moved.
+          onPointerMove={(e) => {
+            if (e.movementX !== 0 || e.movementY !== 0) onHold?.(true);
+          }}
+          onPointerLeave={() => onHold?.(false)}
           className={`pointer-events-auto flex w-full items-start gap-2 rounded-lg border border-line bg-panel p-3 text-fg shadow-overlay ${still ? '' : 'motionui-chat-pop transition-opacity [transition-duration:var(--dur-surface-exit)] motion-reduce:transition-none'}`}
           style={{ opacity: leaving ? 0 : 1 }}
         >
@@ -78,6 +85,7 @@ export function ChatPopView({ pop, leaving, still, onOpen, onDismiss }: ChatPopV
               <span className="block truncate font-semibold">{words.from}</span>
               <span
                 data-testid="chat-pop-text"
+                dir="auto"
                 className="line-clamp-2 whitespace-pre-line [overflow-wrap:anywhere]"
               >
                 {words.text}
@@ -143,13 +151,17 @@ export function ChatPopup() {
       leaving={phase === 'leaving'}
       still={still}
       onDismiss={() => usePop.setState({ pop: null })}
+      onHold={(on) => {
+        const next = popHeld(pop, on, Date.now());
+        if (next !== pop) usePop.setState({ pop: next });
+      }}
       onOpen={() => {
         usePop.setState({ pop: null });
         openChatFromPop();
       }}
     />
   );
-  // Over the middle column's foot (operator/pop-place.ts), centred, never wider than the middle.
+  // Over the middle column's foot (operator/layout/pop-place.ts), centred, never wider than the middle.
   if (place)
     return createPortal(
       <div className="pointer-events-none absolute inset-x-2 bottom-2 z-40 flex justify-center">{view}</div>,

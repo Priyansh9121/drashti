@@ -1,15 +1,15 @@
 import { create } from 'zustand';
 import { flushSync } from 'react-dom';
-import { fadeInterface, stopInterfaceFade } from '../../../shared/interface-fade';
+import { fadeInterface, stopInterfaceFade } from '../../../shared/words/interface-fade';
 import { sinceShowChanged } from '../engine/show-changed';
-import { readPersisted, writePersisted } from '../ui/persist';
+import { readPersisted, writePersisted } from '../ui/panels/persist';
 
 /*
  * Help on demand (alpha.24, the owner's "we also want a really innovative and non-congusted UI"): one Help switch, in
  * the status bar where its ? was (HelpSwitch.tsx), shows every "?" (WhatIsThis.tsx) and the keys beside the buttons'
  * words (help.css); while it is off, no ? is drawn at all and the keys are hidden to the eye, kept for screen readers.
  * Alt (Option ⌥ on a Mac) held down on its own shows the keys while it is held, Help on or off. The switch is off at a
- * first start, so the window starts calm, and is remembered on this computer (ui/persist.ts: the window's own storage).
+ * first start, so the window starts calm, and is remembered on this computer (ui/panels/persist.ts: the window's own storage).
  */
 
 /** Where the switch is remembered, on this computer. */
@@ -90,9 +90,9 @@ export const LOOK_MS = 250;
 
 /**
  * Follow Alt in `win` and keep its root saying when the buttons' keys are hidden (`data-keys-hidden`, help.css) until
- * the returned stop, which leaves the keys shown as before alpha.24. The operator window's status bar starts it, in Pro
- * and Simple Mode (before its first drawing, so no key shows and then goes); no other window does. `now` is the
- * window's clock (a test's own).
+ * the returned stop, which leaves the keys shown as before alpha.24. The operator window starts it once, for Pro and
+ * Simple Mode alike (operator/App.tsx, before its first drawing, so no key shows and then goes); no other window does.
+ * `now` is the window's clock (a test's own).
  */
 export function connectKeyHints(win: Window, now: () => number = () => performance.now()): () => void {
   const root = win.document.documentElement;

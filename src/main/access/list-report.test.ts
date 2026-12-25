@@ -21,7 +21,7 @@ import {
   NO_ACTIVITY,
   type AccessComputer,
   type AccessGrant,
-} from '../../shared/access-protocol';
+} from '../../shared/access/access-protocol';
 
 /*
  * Help › Report a Problem… (x49, the owner's Q60-38 and his "Yes, all A" to Q60-42): the access list's `report` call,

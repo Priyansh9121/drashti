@@ -1,10 +1,11 @@
 import { type SyntheticEvent, useId, useState } from 'react';
-import type { SabhaFlow, SabhaFlowEdit, SabhaFlowItem } from '../../../shared/sabha-flow';
-import { SABHA_FLOW_LIMITS, sameItem } from '../../../shared/sabha-flow';
-import { cellHeader } from '../../../shared/sabha-flow-lines';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, TextInput } from '../ui/Field';
+import type { SabhaFlow, SabhaFlowEdit, SabhaFlowItem } from '../../../shared/sabha-flow/sabha-flow';
+import { SABHA_FLOW_LIMITS, sameItem } from '../../../shared/sabha-flow/sabha-flow';
+import { cellHeader } from '../../../shared/sabha-flow/sabha-flow-lines';
+import { pulsePressed31 } from '../motion/showpieces/pulse';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, TextInput } from '../ui/panels/Field';
 import { editFlow, numberFor } from './flow-store';
 
 /*
@@ -93,8 +94,10 @@ export function FlowItemDialog({
     setSaving(true);
     const refused = await editFlow(change);
     setSaving(false);
-    if (refused === null) onClose();
-    else setProblem(refused);
+    if (refused === null) {
+      pulsePressed31({ mine: true });
+      onClose();
+    } else setProblem(refused);
   };
 
   return (
@@ -109,20 +112,14 @@ export function FlowItemDialog({
           <Button onClick={onClose} data-testid="flow-item-cancel">
             Cancel
           </Button>
-          <Button
-            variant="primary"
-            type="submit"
-            form={formId}
-            disabled={saving}
-            data-testid="flow-item-save"
-          >
+          <Button variant="primary" type="submit" form={formId} busy={saving} data-testid="flow-item-save">
             {adding ? 'Add' : 'Save'}
           </Button>
         </>
       }
     >
       <form id={formId} className="flex flex-col gap-3" onSubmit={(e) => void submit(e)} noValidate>
-        <Field label="No." error={problem === NEEDS_NUMBER ? problem : null}>
+        <Field label="Number" error={problem === NEEDS_NUMBER ? problem : null}>
           <TextInput
             value={no}
             maxLength={16}

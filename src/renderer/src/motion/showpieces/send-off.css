@@ -1,0 +1,32 @@
+/* The paper plane, and the dots behind it (motion/showpieces/send-off.ts). It takes no press, and goes with its flight. */
+[data-answer-layer='plane'] {
+  inset: 0;
+  color: var(--color-accent);
+}
+[data-answer-layer='plane'] > svg {
+  position: absolute;
+  overflow: visible;
+}
+[data-answer-layer='plane'] > svg:not(:last-child) {
+  top: 0;
+  left: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 0 6;
+}
+[data-answer-layer='plane'] mask path {
+  stroke: #fff;
+  stroke-width: 6;
+}
+/* Its middle is where the line is; the wing turned from the light is a shade deeper. */
+[data-answer-layer='plane'] > svg:last-child {
+  inset: -9px auto auto -9px;
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+[data-answer-layer='plane'] > svg:last-child > path:last-child {
+  fill: color-mix(in oklab, currentColor 72%, #000);
+}

@@ -4,17 +4,17 @@ import {
   controllerRequestSchema,
   controllerReplySchema,
   type ControllerReply,
-} from '../../shared/controller-actions';
+} from '../../shared/controls/controller-actions';
 import type { Installer } from '../update/installer';
 import { UpdateService } from '../update/update-service';
 import { electronUpdateFetch } from '../update/electron-fetch';
-import { cueReadyWord, nodeCueWord } from '../engine/cue-ready-word';
+import { cueReadyWord, nodeCueWord } from '../engine/videos/cue-ready-word';
 import { basename, join } from 'node:path';
 import { EngineMirror } from '../../shared/engine/mirror';
 import { MainAccess } from './main-access';
 import type { EngineSnapshotMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, type EngineState, initialEngineState } from '../../shared/engine/state';
-import { IPC } from '../../shared/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 import {
   blurMediaId,
   copyMediaId,
@@ -23,13 +23,13 @@ import {
   MEDIA_ID_PATTERN,
   MEDIA_SCHEME,
   mediaUrl,
-} from '../../shared/media';
-import { saveStill } from '../media/stills';
-import { sharpenStep } from '../../shared/picture-look';
-import { picturesWithLocalDisplayCopies } from '../../shared/picture-display';
-import { mediaInState } from '../../shared/node-media';
-import { NO_PICTURE } from '../../shared/no-picture';
-import { type PointedClip, sameClip } from '../../shared/point-ahead';
+} from '../../shared/video-and-sound/media';
+import { saveStill } from '../media/pictures/stills';
+import { sharpenStep } from '../../shared/slides/picture-look';
+import { picturesWithLocalDisplayCopies } from '../../shared/slides/picture-display';
+import { mediaInState } from '../../shared/nodes/node-media';
+import { NO_PICTURE } from '../../shared/screens/no-picture';
+import { NOTHING_POINTED, type Pointed, samePointed } from '../../shared/playlists/point-ahead';
 import {
   DEFAULT_NODE_PORT,
   type LinkState,
@@ -41,70 +41,70 @@ import {
   type NodeView,
   type NodeViewResult,
   type ToNode,
-} from '../../shared/nodes';
+} from '../../shared/nodes/nodes';
 import {
   mediaWantListSchema,
   nodeNameFrom,
   nodeScreenListSchema,
   nodeControllerContextSchema,
-} from '../../shared/nodes-schema';
-import type { DisplayInfo, OutputContext, OutputReport, ScreenConfig } from '../../shared/screens';
-import { missingFontsIn } from '../../shared/screens';
-import { hallPictureOfScreens } from '../../shared/stage-layouts';
-import type { CrashFile } from '../crash-files';
-import type { CrashFilesChoice, DiagnosticsInput, NodeDiagnosticsInput } from '../diagnostics';
-import { writeDiagnosticsFile } from '../diagnostics';
-import { blankQuoted } from '../log-commands';
-import { type LogPeriod, periodText } from '../../shared/log-period';
+} from '../../shared/nodes/nodes-schema';
+import type { DisplayInfo, OutputContext, OutputReport, ScreenConfig } from '../../shared/screens/screens';
+import { missingFontsIn } from '../../shared/screens/screens';
+import { hallPictureOfScreens } from '../../shared/stage/stage-layouts';
+import type { CrashFile } from '../logs/crash-files';
+import type { CrashFilesChoice, DiagnosticsInput, NodeDiagnosticsInput } from '../logs/diagnostics';
+import { writeDiagnosticsFile } from '../logs/diagnostics';
+import { blankQuoted } from '../logs/log-commands';
+import { type LogPeriod, periodText } from '../../shared/help/log-period';
 import { handle } from '../ipc/handle';
-import { hearRenderErrors } from '../render-errors-ipc';
-import { CHECK_EVERY_MS, OutputHeartbeat, TEST_GRACES, hearReport } from '../outputs/heartbeat';
-import { HEARTBEAT_KEEPS_A_PAGE } from '../../shared/screens-summary';
-import { judgedOutputs } from '../outputs/judged-outputs';
-import { keepsRestartingLine, keptLine, restartsWords } from '../outputs/heartbeat-words';
-import { log } from '../log';
+import { hearRenderErrors } from '../logs/render-errors-ipc';
+import { CHECK_EVERY_MS, OutputHeartbeat, TEST_GRACES, hearReport } from '../outputs/watch/heartbeat';
+import { HEARTBEAT_KEEPS_A_PAGE } from '../../shared/screens/screens-summary';
+import { judgedOutputs } from '../outputs/watch/judged-outputs';
+import { keepsRestartingLine, keptLine, restartsWords } from '../outputs/watch/heartbeat-words';
+import { log } from '../logs/log';
 import { handleMediaRequest, mediaRequestOf } from '../media/media-protocol';
 import {
   createOutputWindow,
   listDisplays,
   showDisplayNumber,
   watchDisplays,
-} from '../outputs/electron-outputs';
+} from '../outputs/setup/electron-outputs';
 import { OutputManager } from '../outputs/output-manager';
-import { onQuitRefused } from '../outputs/quit-refused';
+import { onQuitRefused } from '../outputs/watch/quit-refused';
 import { NodeQuit } from './node-quit';
-import type { SleepGuard } from '../outputs/sleep-guard';
-import type { SelfTestResult } from '../selftest';
-import { runNodeWatchdogSelfTest } from '../selftest';
+import type { SleepGuard } from '../outputs/watch/sleep-guard';
+import type { SelfTestResult } from '../app/selftest/selftest';
+import { runNodeWatchdogSelfTest } from '../app/selftest/selftest';
 import { IpcTransport } from '../transport/ipc-transport';
-import type { RendererWatchdog, WatchdogEvent, WatchTarget } from '../watchdog';
+import type { RendererWatchdog, WatchdogEvent, WatchTarget } from '../app/selftest/watchdog';
 import { windowIcon } from '../windows/app-icon';
 import { diagnosticsMarked, keepTitleMarked, markedTitle } from '../windows/diagnostics-mark';
 import { pageAlive, sendToPage } from '../windows/send';
 import { loadPage } from '../windows/renderer';
-import { watchLoadFailures } from '../outputs/load-failures';
+import { watchLoadFailures } from '../outputs/watch/load-failures';
 import { screenOfPage } from '../outputs/output-of-page';
-import { screenLabels } from '../../shared/screen-labels';
-import { followOutputs, type WarmUpChoices, warmUpFact } from '../outputs/warm-up-choice';
+import { screenLabels } from '../../shared/screens/screen-labels';
+import { followOutputs, type WarmUpChoices, warmUpFact } from '../outputs/warm-up/warm-up-choice';
 import { secureWebPreferences } from '../windows/web-preferences';
 import { LinkClient, openMediaFromMain, pairWithMain, postReportToMain } from './link-client';
-import { isReportId, readReportDraft } from '../../shared/report';
-import type { GuideFiles } from '../guides';
-import { readManual } from '../manual-service';
-import { capturedPixelOrder } from '../library/pixel-order';
+import { isReportId, readReportDraft } from '../../shared/help/report';
+import type { GuideFiles } from '../guides/guides';
+import { readManual } from '../guides/manual-service';
 import type {
   DiagnosticsTextJob,
   DiagnosticsTextMade,
   ReportFilesJob,
   ReportFilesMade,
 } from '../report/report-files';
-import { type HeldPicture, ReportService } from '../report/report-service';
+import { ReportService } from '../report/report-service';
+import { takeWindow } from '../report/window-picture';
 import { MediaCache } from './media-cache';
 import { NodeCueCopying, subscribedWord } from './node-cue-copying';
 import { NodeStore, PairingSaver, ShowSaver, type NodeFile } from './node-state';
-import { cutText, plural } from '../../shared/text';
-import { packaged, sw, swMs } from '../switches';
-import { type ClockStyle, validClockStyle } from '../../shared/format';
+import { cutText, plural } from '../../shared/words/text';
+import { packaged, sw, swMs } from '../app/switches';
+import { type ClockStyle, validClockStyle } from '../../shared/words/format';
 
 /*
  * Drashti as a Node (Session 13): no library, no show controls and no sound.
@@ -260,7 +260,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     fromSaved = true;
     log.info('Node: showing the last picture kept, until Main answers');
   }
-  /** What to add to this computer's own clock (as the windows read it) to get Main's engine clock. */
+  /** What to add to this computer's own clock (as the windows read it) to get the show's time (PageTime). */
   const outputOffset = () => deps.clockSkewMs + offsetMs;
   const engineNow = () => Date.now() + outputOffset();
   // A node shows only while it hears a Main let in (Session 54, access by Gmail: main-access.ts): until then, when
@@ -291,7 +291,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       : state.pictures;
     let drawing = pictures === state.pictures ? state : { ...state, pictures };
     const stop = mainAccess.stop;
-    if (stop && !drawing.stopped) drawing = { ...drawing, stopped: stop };
+    // Its moment as Main's moments are: moved with Main's clock, which the pages take off again.
+    if (stop && !drawing.stopped) drawing = { ...drawing, stopped: { at: stop.at + mirror.clockSet } };
     return drawing;
   };
   const snapshot = (outputs = true, localCopies = true): EngineSnapshotMessage => ({
@@ -301,8 +302,9 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     state: outputs
       ? shown(mirror.state ?? initialEngineState(), localCopies)
       : (mirror.state ?? initialEngineState()),
-    sentAt: engineNow(),
+    sentAt: engineNow() + mirror.clockSet,
     ...(mirror.session !== undefined ? { session: mirror.session } : {}),
+    ...(mirror.clockSet && { clockSet: mirror.clockSet }),
   });
   const transport = new IpcTransport((error, target) => {
     log.warn(`Node: could not send the show to window ${target.id}`, error);
@@ -522,6 +524,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
           }
         : null,
       clockOffsetMs: outputOffset(),
+      clockAt: Date.now(),
       ...(mainClock ? { clockStyle: mainClock } : {}),
       // A stage layout's audience picture box (Session 50): this node's own first audience screen's picture; with
       // none, Main's hall as Main sent it with this stage screen (Session 51), never every layer.
@@ -747,15 +750,16 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
         .catch(() => undefined);
     }
   };
-  let pointed: PointedClip | null = null;
-  const updatePointed = (clip: PointedClip | null) => {
-    if (sameClip(pointed, clip)) return;
-    pointed = clip;
-    for (const win of outputWindows.values()) sendToPage(win, IPC.output.pointed, { clip });
+  let pointed = NOTHING_POINTED;
+  const updatePointed = (next: Pointed) => {
+    if (samePointed(pointed, next)) return;
+    pointed = next;
+    for (const win of outputWindows.values()) sendToPage(win, IPC.output.pointed, next);
   };
   const fromMain = (message: ToNode) => {
     switch (message.type) {
       case 'engine': {
+        const clockWas = mirror.clockSet;
         const result = mirror.apply(message.message);
         if (result === 'applied') {
           if (message.message.kind === 'snapshot') {
@@ -770,20 +774,23 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
           transport.broadcast(
             m.kind === 'snapshot'
               ? { ...m, state: shown(m.state) }
-              : {
-                  ...m,
-                  ops: m.ops.map((op) =>
-                    op.path.length === 1 && op.path[0] === 'pictures'
-                      ? {
-                          ...op,
-                          value: picturesWithLocalDisplayCopies(
-                            mirror.state?.pictures ?? {},
-                            displayFilePresent,
-                          ),
-                        }
-                      : op,
-                  ),
-                },
+              : mainAccess.stop && mirror.clockSet !== clockWas
+                ? // The black's own moment moves with Main's clock too, and no patch of Main's holds it.
+                  snapshot()
+                : {
+                    ...m,
+                    ops: m.ops.map((op) =>
+                      op.path.length === 1 && op.path[0] === 'pictures'
+                        ? {
+                            ...op,
+                            value: picturesWithLocalDisplayCopies(
+                              mirror.state?.pictures ?? {},
+                              displayFilePresent,
+                            ),
+                          }
+                        : op,
+                    ),
+                  },
           );
           // Keep Main's full copy metadata for restart and download priority, including this node's access stop.
           saver.update(snapshot(true, false), offsetMs);
@@ -797,6 +804,9 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
             m.kind === 'snapshot',
           ))
             client?.send({ type: 'video-cue', report });
+        } else if (result === 'word') {
+          controllerTransport.broadcast(message.message);
+          transport.broadcast(message.message);
         } else if (result === 'resync') {
           controllerReady = false;
           viewChanged();
@@ -866,10 +876,12 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       case 'access':
         mainAccess.heard(message.letIn);
         return;
-      // The deck slide the operator points at on Main (C3, Session 58): this node's outputs load its clip ahead.
-      case 'pointed':
-        updatePointed(message.clip);
+      // What the operator points at on Main (C3, Session 58): this node's outputs make it ready.
+      case 'pointed': {
+        const { clip, style = null, timerId = null, changes = [], onAir = false } = message;
+        updatePointed({ clip, style, timerId, changes, onAir });
         return;
+      }
       case 'tryAgain': {
         // Try again on Main's dashboard or its notice (Sessions 31–36): an output given up on, tried again
         // now by the node's watchdog, its count of crashes starting afresh.
@@ -924,7 +936,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     } else {
       cancelActions();
       controllerReady = false;
-      updatePointed(null);
+      updatePointed(NOTHING_POINTED);
     }
     viewChanged();
   };
@@ -1046,6 +1058,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
             ...controller,
             connected: link.state === 'online' && controllerReady && mainAccess.stopped === null,
             clockOffsetMs: outputOffset(),
+            clockAt: Date.now(),
           }
         : null,
       stopped: mainAccess.stopped,
@@ -1176,7 +1189,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   // The output page's own requests: the show, its screen, and how it draws.
   handle(IPC.engine.videoCueReady, (event, cueId, kind, ready) => {
     const cue = snapshot().state.videoCue;
-    // Read as Main reads its own pages' word, a ready taken back (U4) included (engine/cue-ready-word.ts).
+    // Read as Main reads its own pages' word, a ready taken back (U4) included (engine/videos/cue-ready-word.ts).
     const report = nodeCueWord({
       kind,
       cueId,
@@ -1219,7 +1232,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     return screenId ? contextFor(screenId) : null;
   });
   handle(IPC.output.getPointed, ({ sender }) =>
-    manager.screenIdFor(sender.id) !== undefined ? pointed : null,
+    manager.screenIdFor(sender.id) !== undefined ? pointed : NOTHING_POINTED,
   );
   // Render errors in the node's windows (Session 23): logged; an output draws black and is reloaded once.
   hearRenderErrors({
@@ -1277,8 +1290,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   handle(IPC.media.reportLength, () => null);
   // A showing one of this node's screens could not play (Q60-44, the owner's answer A of 20 Nov 2026; ledger G-A14):
   // its element failed, its first frame never came, or its picture cannot be drawn here (x36's sound only). The screen
-  // keeps what it showed (its page's slots, render/background-slots.ts), never black; Main is told and tells its
-  // operator, while the video plays on everywhere else (main/media/cannot-play.ts). Not while this node's copy of the
+  // keeps what it showed (its page's slots, render/wallpaper/background-slots.ts), never black; Main is told and tells its
+  // operator, while the video plays on everywhere else (main/media/playing/cannot-play.ts). Not while this node's copy of the
   // file is still on its way: its landing tries it again.
   const tellMain = (sender: number, mediaId: unknown, startedAt: unknown, code: unknown, words: unknown) => {
     const screenId = manager.screenIdFor(sender);
@@ -1544,31 +1557,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   };
   const fromNodeWindow = (event: { sender: { id: number } }) =>
     pageAlive(nodeWindow) && event.sender.id === nodeWindow.webContents.id;
-  /** The node's window as it is now, before Report a Problem draws: its pixels and a small copy. */
-  const captureNodeWindow = async (): Promise<HeldPicture | null> => {
-    if (!pageAlive(nodeWindow)) return null;
-    try {
-      const image = await nodeWindow.webContents.capturePage();
-      if (image.isEmpty()) return null;
-      for (const scaleFactor of [...image.getScaleFactors(), 1]) {
-        const { width, height } = image.getSize(scaleFactor);
-        const pixels = image.toBitmap({ scaleFactor });
-        if (width > 0 && height > 0 && pixels.length === width * height * 4)
-          return {
-            picture: {
-              width,
-              height,
-              pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length),
-              order: capturedPixelOrder(),
-            },
-            thumb: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(70).toString('base64')}`,
-          };
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  };
+  /** The node's window as it is now, before Report a Problem draws (report/window-picture.ts). */
+  const captureNodeWindow = async () => (pageAlive(nodeWindow) ? takeWindow(nodeWindow.webContents) : null);
   const notPaired = {
     ok: false as const,
     message: 'Report a Problem works once this node is paired with Main.',
@@ -1582,6 +1572,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   handle(IPC.report.open, async (e) =>
     fromNodeWindow(e) && paired ? problemReports.opened(await captureNodeWindow()) : notPaired,
   );
+  handle(IPC.report.picture, (e) => (fromNodeWindow(e) ? problemReports.picture() : null));
   handle(IPC.report.close, (e) => {
     if (fromNodeWindow(e)) problemReports.closed();
     return true;

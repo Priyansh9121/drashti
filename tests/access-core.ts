@@ -15,9 +15,9 @@ import {
   canonicalJson,
   type AccessComputer,
   type AccessGrant,
-} from '../src/shared/access-protocol';
+} from '../src/shared/access/access-protocol';
 
-export { NO_ACTIVITY } from '../src/shared/access-protocol';
+export { NO_ACTIVITY } from '../src/shared/access/access-protocol';
 
 /*
  * The access list's own code (access-list/core.js, Session 54, E1) for the tests, with everything it needs
@@ -143,7 +143,7 @@ export interface AccessCore {
     macPrefix: string;
     lengths: { days: number[]; maxDays: number };
     modes: string[];
-    /** Help › Report a Problem… (x49): src/shared/access-protocol.ts's ACCESS_REPORT. */
+    /** Help › Report a Problem… (x49): src/shared/access/access-protocol.ts's ACCESS_REPORT. */
     report: Record<string, number>;
   };
   MESSAGES: Record<string, string>;
@@ -167,9 +167,9 @@ export interface AccessCore {
   reportReference(id: string): string;
   /** Words a person typed for a report, made safe to email: their line breaks kept (x49). */
   cleanLines(value: unknown): string;
-  /** A report's email text, from its parts (x49): Drashti's Review shows the same (src/shared/report.ts). */
+  /** A report's email text, from its parts (x49): Drashti's Review shows the same (src/shared/help/report.ts). */
   reportMailText(parts: ReportMailParts): string;
-  /** A file's size as the email says it (x49), as src/shared/format.ts's formatBytes. */
+  /** A file's size as the email says it (x49), as src/shared/words/format.ts's formatBytes. */
   sizeText(bytes: number): string;
   /** A report's subject (x49): its first features (up to three, then how many more) and its reference. */
   reportSubject(names: string[], reference: string): string;

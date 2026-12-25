@@ -1,13 +1,13 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import type { EngineCommand } from '../../shared/engine/commands';
 import type { EngineState } from '../../shared/engine/state';
-import { type EventChannel, type EventContract, IPC } from '../../shared/ipc';
+import { type EventChannel, type EventContract, IPC } from '../../shared/bridge/ipc';
 import {
   DEFAULT_PIP_LAYOUT_ID,
   pipLayoutIdSchema,
   type PipLayoutsResult,
   type PipLayoutsState,
-} from '../../shared/pip-layouts';
+} from '../../shared/pip/pip-layouts';
 import { handle } from '../ipc/handle';
 import type { PipLayoutsLibrary } from './pip-layouts';
 

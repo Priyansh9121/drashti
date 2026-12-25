@@ -1,11 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { OperatorAction } from '../../../shared/keymap';
-import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag';
+import type { OperatorAction } from '../../../shared/controls/keymap';
+import { useLeftFolded } from '../operator/layout/columns/left-fold';
+import { dragKind, droppedIds, droppedPaths, dragsOver, hasFiles } from '../playlists/rows/drag';
+import { GlideTip } from '../ui/panels/GlideTip';
 import { addWallpaperFiles, addWallpapers } from './wallpaper-store';
-import { WallpaperRow } from './WallpaperRow';
+import { WallpaperRow, WallpaperSwitch } from './WallpaperRow';
 import { WallpaperPicker } from './WallpaperPicker';
-import { wallpaperPickerBox, type WallpaperPickerBox } from './wallpaper-picker';
+import { dismissWallpaperPicker, wallpaperPickerBox, type WallpaperPickerBox } from './wallpaper-picker';
 
 const takes = (event: DragEvent) => hasFiles(event) || dragKind(event) === 'media';
 
@@ -24,9 +26,18 @@ export function ArrangementWallpapers({
   const close = useCallback(() => {
     setOpen(false);
   }, []);
+  // The chooser goes as the column folds or opens: it stands over the list, or beside the folded one's rail.
+  const folded = useLeftFolded();
+  const [foldedAt, setFoldedAt] = useState(folded);
+  if (folded !== foldedAt) {
+    setFoldedAt(folded);
+    setOpen(false);
+  }
+  // Closed by its own button it leaves as it does by a press anywhere else (alpha.31): until then it only vanished.
   const toggle = useCallback(() => {
-    setOpen((shown) => !shown);
-  }, []);
+    if (open) dismissWallpaperPicker(document.getElementById('wallpaper-picker'), close);
+    else setOpen((shown) => !shown);
+  }, [open, close]);
   const opener = useCallback(
     () => root.current?.querySelector<HTMLElement>('[data-testid="wallpaper-choose"]') ?? null,
     [],
@@ -38,14 +49,22 @@ export function ArrangementWallpapers({
     const element = root.current;
     if (!open || !element) return;
     const arrangement = element.closest<HTMLElement>('[data-arrangement]');
+    const slot = element.closest<HTMLElement>('[data-arrangement-slot="wallpaper"]') ?? element;
     const top =
       arrangement?.querySelector<HTMLElement>('[data-arrangement-slot="top"]') ??
       document.querySelector<HTMLElement>('[data-arrangement-slot="top"]');
+    // Beside the rail it is as wide as in the open list, begins under the round key and ends over the bar.
+    const list = folded ? arrangement?.querySelector<HTMLElement>('.arrangement-list-column') : null;
+    const over = (list && arrangement?.querySelector<HTMLElement>('[data-left-edge]')) ?? top;
     const measure = () => {
+      const anchor = element.getBoundingClientRect();
+      const stands = slot.getBoundingClientRect();
       setBox(
         wallpaperPickerBox(
-          element.getBoundingClientRect(),
-          top?.getBoundingClientRect().bottom ?? 0,
+          list
+            ? { left: stands.right, width: list.offsetWidth, top: stands.bottom - 6 }
+            : { left: anchor.left, width: anchor.width, top: Math.min(anchor.top, stands.top) },
+          over?.getBoundingClientRect().bottom ?? 0,
           window.innerHeight,
         ),
       );
@@ -53,6 +72,7 @@ export function ArrangementWallpapers({
     };
     const resize = new ResizeObserver(measure);
     resize.observe(element);
+    if (slot !== element) resize.observe(slot);
     if (top) resize.observe(top);
     if (arrangement) resize.observe(arrangement);
     const attributes = new MutationObserver(measure);
@@ -65,7 +85,7 @@ export function ArrangementWallpapers({
       attributes.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [open]);
+  }, [open, folded]);
 
   return (
     // A region of its own, the Wallpaper (its row and its chooser): the grid's wallpaper slot lies under the column
@@ -74,11 +94,11 @@ export function ArrangementWallpapers({
       ref={root}
       aria-label="Wallpaper"
       className="arrangement-wallpaper-control"
-      onDragOver={(event) => {
+      {...dragsOver((event) => {
         if (!takes(event)) return;
         event.preventDefault();
         event.stopPropagation();
-      }}
+      })}
       onDrop={(event) => {
         if (!takes(event)) return;
         event.preventDefault();
@@ -93,9 +113,18 @@ export function ArrangementWallpapers({
         onChoose={toggle}
         pickerExpanded={open}
         pickerControls="wallpaper-picker"
+        rail={folded}
       />
+      {folded && <GlideTip list={root} side="right" />}
       {open && box && (
-        <WallpaperPicker box={box} zone={zone} onClose={close} returnFocus={returnFocus} opener={opener} />
+        <WallpaperPicker
+          box={box}
+          zone={zone}
+          onClose={close}
+          returnFocus={returnFocus}
+          opener={opener}
+          foot={folded && <WallpaperSwitch platform={platform} run={run} />}
+        />
       )}
     </section>
   );

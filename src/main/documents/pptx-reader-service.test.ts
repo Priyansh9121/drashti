@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EDITABLE_SOURCE_LIMITS, type PreparedSource } from '../../shared/editable-source';
+import { EDITABLE_SOURCE_LIMITS, type PreparedSource } from '../../shared/decks/editable-source';
 import type { SourceRead } from './source-reader';
 import type { PptxReaderChild, ToPptxReader } from './pptx-reader-protocol';
 import { pptxReader } from './pptx-reader-service';
@@ -84,7 +84,8 @@ const placeholderImage = (index: number) => ({
 });
 afterEach(() => {
   vi.useRealTimers();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('PPTX source utility lifecycle', () => {

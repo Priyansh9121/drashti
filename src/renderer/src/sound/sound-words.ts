@@ -1,8 +1,8 @@
 import { markerTime } from '../../../shared/markers';
-import { EVEN_LOUDNESS_LUFS, type FileSoundView } from '../../../shared/sound';
+import { EVEN_LOUDNESS_LUFS, type FileSoundView } from '../../../shared/video-and-sound/sound';
 import type { FileTarget } from '../files/file-menu';
-import type { MenuEntry } from '../ui/Menu';
-import { Scissors } from '../ui/icons';
+import type { MenuEntry } from '../ui/dialogs/Menu';
+import { Scissors } from '../ui/drawing/icons';
 
 /*
  * The words and the menu items of Drashti's own sound (Session 55, Part 7), apart from the store that acts on them

@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -12,18 +13,20 @@ import { rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EngineMirror } from '../../shared/engine/mirror';
+import { PageTime } from '../../shared/engine/moments';
 import type { EngineState, LowerThirdLayer, PipLayer, VideoClips } from '../../shared/engine/state';
 import { ENGINE_STATE_VERSION, initialEngineState, videoClip } from '../../shared/engine/state';
-import { ShowEngine } from '../engine/show-engine';
-import { makeSource, RecordingTransport, textSlide } from '../engine/testing';
+import { ShowEngine } from '../engine/show/show-engine';
+import { makeSource, RecordingTransport, textSlide } from '../engine/show/testing';
 import type { RecoveryFiles, SavedLive } from './live-state';
-import { startingMode } from '../../shared/mode';
-import { DEFAULT_LOWER_THIRD_LOOK } from '../../shared/lower-thirds';
+import { startingMode } from '../../shared/controls/mode';
+import { DEFAULT_LOWER_THIRD_LOOK } from '../../shared/lower-thirds/lower-thirds';
 import type { MediaMarkers } from '../../shared/markers';
-import { playbackPosition } from '../../shared/media';
-import { DEFAULT_PIP_PLACE } from '../../shared/pip';
-import { BUILT_IN_PIP_LAYOUTS, builtInPipLayout } from '../../shared/pip-layouts';
-import { RECOVERY_MAX_AGE_MS } from '../../shared/recovery';
+import { playbackPosition } from '../../shared/video-and-sound/media';
+import { DEFAULT_PIP_PLACE } from '../../shared/pip/pip';
+import { BUILT_IN_PIP_LAYOUTS, builtInPipLayout } from '../../shared/pip/pip-layouts';
+import { RECOVERY_MAX_AGE_MS } from '../../shared/library/recovery';
 import { LiveStateWriter, savedFrom, startupRecovery, toRestore } from './live-state';
 
 let dir: string;
@@ -64,7 +67,7 @@ beforeEach(() => {
   files = { state: join(dir, 'live-state.json'), cleanMark: join(dir, 'live-state.clean') };
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 async function saved(writer: LiveStateWriter, state: EngineState) {
@@ -74,6 +77,32 @@ async function saved(writer: LiveStateWriter, state: EngineState) {
 }
 
 describe('restart recovery', () => {
+  it('removes the half saves a power cut left, and nothing else (alpha.31)', async () => {
+    for (const name of [
+      'live-state.json.1.tmp',
+      'live-state.clean.2.tmp',
+      'live-state.json',
+      'other.json.3.tmp',
+    ])
+      writeFileSync(join(dir, name), '{');
+    const writer = new LiveStateWriter(files, { throttleMs: 60_000 });
+    writer.start(live());
+    expect(readdirSync(dir).sort()).toEqual(['live-state.json', 'other.json.3.tmp']);
+    writer.stop();
+    await writer.settle();
+  });
+
+  it('one it cannot remove (Windows: a program reads it) keeps none of the others', async () => {
+    // A folder in its place stands in for it: that is not removed either.
+    mkdirSync(join(dir, 'live-state.clean.1.tmp'));
+    writeFileSync(join(dir, 'live-state.json.2.tmp'), '{');
+    const writer = new LiveStateWriter(files, { throttleMs: 60_000 });
+    writer.start(live());
+    expect(readdirSync(dir)).toEqual(['live-state.clean.1.tmp']);
+    writer.stop();
+    await writer.settle();
+  });
+
   it('keeps the slide on screen (not just the cursor), the background and black-out', () => {
     expect(savedFrom(live({ blackout: true }), 'run-1', new Date(0))).toEqual({
       // 2 since Session 20 (saved from the run's start); 1 is still read.
@@ -82,7 +111,7 @@ describe('restart recovery', () => {
       engineVersion: ENGINE_STATE_VERSION,
       savedAt: '1970-01-01T00:00:00.000Z',
       // With when it went up (Session 51), so its videos carry on.
-      slide: { presentationId: 'p1', slideIndex: 2, arrangementId: null, shownAt: 5 },
+      slide: { presentationId: 'p1', slideIndex: 2, slideId: 's', arrangementId: null, shownAt: 5 },
       playlist: null,
       background,
       blackout: true,
@@ -99,6 +128,18 @@ describe('restart recovery', () => {
     expect(savedFrom(live({ slideIndex: null }), 'run-1').slide).toBeNull();
   });
 
+  it('puts back whole a show alpha.30 saved (engine 32), as one of 31; of a version not known here only the slide', () => {
+    const was = savedFrom(live(), 'crashed-run', new Date('2026-12-20T10:00:00.000Z'));
+    const from = (engineVersion: number) => {
+      writeFileSync(files.state, JSON.stringify({ ...was, engineVersion }));
+      const back = toRestore(files, new Date('2026-12-20T10:05:00.000Z'));
+      return [back?.slide?.presentationId, back?.background];
+    };
+    expect(from(32)).toEqual(['p1', background]);
+    expect(from(31)).toEqual(['p1', background]);
+    expect(from(34)).toEqual(['p1', null]);
+  });
+
   it('keeps when the slide on the screens went up, so its videos and their sound carry on after a restart (Session 51)', async () => {
     // Since Session 3 a slide came back as if it had just gone up: its videos, and their sound, from the start.
     // (Under a timer shown alone the slide the show was at was not on the screens: none, timer-recovery.test.ts.)
@@ -107,9 +148,14 @@ describe('restart recovery', () => {
     expect(toRestore(files)?.slide).toEqual({
       presentationId: 'p1',
       slideIndex: 2,
+      slideId: 's',
       arrangementId: null,
       shownAt: 5,
     });
+    // Deleted by another helper while it was up (alpha.31): the start is told, and never takes its number for it.
+    const gone = live();
+    await saved(writer, { ...gone, live: { ...gone.live, goneAt: 2 } });
+    expect(toRestore(files)?.slide).toMatchObject({ slideId: 's', goneAt: 2 });
     // A file saved before has none: the slide comes back from the restart, as it did.
     const was = savedFrom(live(), 'crashed-run', new Date('2026-10-23T10:00:00.000Z'));
     writeFileSync(
@@ -602,6 +648,65 @@ describe('restart recovery', () => {
     expect(playbackPosition(heard, 90, clock.now + 10_000)).toBe(80);
   });
 
+  it('a node or a phone that stayed on knows what is put back by the same moments, the clock set before the stop, or set back since (alpha.31)', async () => {
+    const HOUR = 3_600_000;
+    for (const [set, setBackSince] of [
+      [HOUR, 0],
+      [-HOUR, 0],
+      [0, 2 * HOUR],
+      [HOUR, 2 * HOUR],
+    ] as const) {
+      let [wall, step] = [Date.UTC(2026, 11, 24, 10, 0), 0];
+      const source = makeSource();
+      source.set('placeholder', [textSlide('p1', 'Placeholder one'), textSlide('p2', 'Placeholder two')]);
+      const engine = () =>
+        new ShowEngine(source, new RecordingTransport(), () => wall, undefined, {
+          clockStep: () => {
+            const by = step;
+            step = 0;
+            return by;
+          },
+        });
+      const before = engine();
+      before.dispatch({ type: 'goLive', presentationId: 'placeholder', slideIndex: 1 });
+      before.dispatch({
+        type: 'showPip',
+        source: { kind: 'media', mediaId: 'clouds' },
+        place: DEFAULT_PIP_PLACE,
+      });
+      before.dispatch({ type: 'showMessage', message: { id: 'm', text: 'Placeholder words' } });
+      wall += 60_000 + set;
+      step = set;
+      before.lookAtClock();
+      // What the device draws, by its own time, which goes on over the restart.
+      const mirror = new EngineMirror();
+      const time = new PageTime();
+      const drawn = (from: ShowEngine) => {
+        mirror.apply(structuredClone(from.snapshot()));
+        if (!mirror.state) throw new Error('No show there');
+        const { slide, pip, messages } = time.of(mirror.state, mirror.clockSet).layers;
+        return { slide: [slide?.slide.id, slide?.shownAt], pip: pip?.shownAt, message: messages[0]?.shownAt };
+      };
+      const was = drawn(before);
+      expect(was.slide[0]).toBe('p2');
+      await saved(
+        new LiveStateWriter(files, {
+          throttleMs: 10,
+          now: () => new Date(wall),
+          clockSet: () => before.clockSetNow(),
+        }),
+        before.current,
+      );
+      // Drashti stops dead, and starts again 2 s later, or with its clock set back since.
+      wall += 2000 - setBackSince;
+      const after = engine();
+      const back = toRestore(files, new Date(wall));
+      if (!back) throw new Error('nothing to put back');
+      after.restore(back);
+      expect(drawn(after), `set by ${String(set)}, and back by ${String(setBackSince)} since`).toEqual(was);
+    }
+  });
+
   it('after an unexpected stop, a slide’s videos come back between their start and end points, where they would be by now (Session 52)', async () => {
     // Since Session 51 they came back where they would be, but over the whole file: only a background video and the
     // sound played between their points. (A prop's and the logo's did too, until they went in Session 55.)
@@ -856,6 +961,7 @@ describe('restart recovery', () => {
     expect(toRestore(files)?.slide).toEqual({
       presentationId: 'p1',
       slideIndex: 4,
+      slideId: 's',
       arrangementId: null,
       shownAt: 5,
     });
@@ -872,7 +978,7 @@ describe('restart recovery', () => {
 
   it('has nothing to put back when nothing was live, or the files cannot be read', async () => {
     const writer = new LiveStateWriter(files, { throttleMs: 10 });
-    await saved(writer, live({ slideIndex: null, withBackground: false }));
+    await saved(writer, initialEngineState());
     expect(toRestore(files)).toBeNull();
     writeFileSync(files.state, '{ not json');
     expect(toRestore(files)).toBeNull();
@@ -895,10 +1001,83 @@ describe('restart recovery', () => {
     await saved(writer, second);
     expect(writer.savedState).toBe(second);
     // A save that fails leaves the file as it was, and with it what a crash would put back.
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     await saved(writer, live({ withBackground: false }));
     expect(writer.savedState).toBe(second);
     writer.stop();
+  });
+
+  it('puts the show back when the power went as it was being saved, and the disk has only zeros or nothing of it (alpha.31)', async () => {
+    const kept = { ...files, kept: join(dir, 'live-state.kept.json') };
+    const writer = new LiveStateWriter(kept, { throttleMs: 1 });
+    writer.start(live({ slideIndex: 1 }));
+    await vi.waitFor(() => {
+      expect(existsSync(kept.kept)).toBe(true);
+    });
+    writer.stop();
+    for (const torn of [Buffer.alloc(700), Buffer.alloc(0)]) {
+      writeFileSync(kept.state, torn);
+      expect(startupRecovery(kept).putBack?.slide?.slideIndex).toBe(1);
+      expect(startupRecovery(kept).cleanQuit).toBe(false);
+    }
+    // A whole one is the newer: never the one kept.
+    await saved(new LiveStateWriter(kept, { throttleMs: 1 }), live({ slideIndex: 3 }));
+    expect(toRestore(kept)?.slide?.slideIndex).toBe(3);
+    // And after a clean quit nothing comes back, torn or not.
+    writer.start(live({ slideIndex: 1 }));
+    writer.markClean();
+    writeFileSync(kept.state, Buffer.alloc(700));
+    expect(startupRecovery(kept)).toMatchObject({ cleanQuit: true, putBack: null });
+  });
+
+  it('keeps where the show is with every layer cleared (alpha.31), apart from the slide, so alpha.30 puts none up; one not understood costs only itself', async () => {
+    const cleared = live({ slideIndex: null, withBackground: false });
+    const state = { ...cleared, live: { ...cleared.live, goneAt: 2 } };
+    const place = { presentationId: 'p1', slideIndex: 2, slideId: 's', arrangementId: null, goneAt: 2 };
+    const writer = new LiveStateWriter(files, { throttleMs: 10, slideAt: () => ({ slideId: 's' }) });
+    await saved(writer, state);
+    expect(toRestore(files)).toMatchObject({ slide: null, place });
+    const raw = JSON.parse(readFileSync(files.state, 'utf8')) as object;
+    for (const bad of [7, 'p1', {}, { ...place, slideIndex: -1 }, { ...place, presentationId: 5 }]) {
+      writeFileSync(files.state, JSON.stringify({ ...raw, blackout: true, place: bad }));
+      expect(startupRecovery(files).putBack).toMatchObject({ slide: null, blackout: true });
+      expect(startupRecovery(files).putBack?.place).toBeUndefined();
+    }
+    // With a slide up it says its own place, as it always did; and a file of before has none.
+    await saved(writer, live());
+    expect(readFileSync(files.state, 'utf8')).not.toContain('"place"');
+  });
+
+  it('never loses the show for its slide’s id: a scripture passage’s is as long as its sections’ names, and one not understood is left out (alpha.31)', async () => {
+    const state = live();
+    const shown = state.layers.slide;
+    if (!shown) throw new Error('no slide up');
+    const id = `shastra:book/${'placeholder-section/'.repeat(24)}#12.3`;
+    const writer = new LiveStateWriter(files, { throttleMs: 10 });
+    await saved(writer, {
+      ...state,
+      layers: { ...state.layers, slide: { ...shown, slide: { ...shown.slide, id } } },
+    });
+    expect(id.length).toBeGreaterThan(450);
+    expect(startupRecovery(files)).toMatchObject({ cleanQuit: false, putBack: { slide: { slideId: id } } });
+    const raw = JSON.parse(readFileSync(files.state, 'utf8')) as { slide: Record<string, unknown> };
+    for (const bad of [{ slideId: 7 }, { slideId: '' }, { slideId: 'x'.repeat(9000) }, { goneAt: 'yes' }]) {
+      writeFileSync(files.state, JSON.stringify({ ...raw, slide: { ...raw.slide, ...bad } }));
+      expect(startupRecovery(files)).toMatchObject({
+        cleanQuit: false,
+        putBack: { slide: { slideIndex: 2 } },
+      });
+    }
+    // Nor for how far the computer's clock was set, not a whole number.
+    writeFileSync(files.state, JSON.stringify({ ...raw, clockSet: 0.5 }));
+    expect(startupRecovery(files)).toMatchObject({ putBack: { slide: { slideId: id } } });
+    // Nor is a clean quit taken for a crash because of what is beside its mark's own run.
+    writer.start(state);
+    writer.markClean();
+    await writer.settle();
+    const mark = JSON.parse(readFileSync(files.cleanMark, 'utf8')) as Record<string, unknown>;
+    writeFileSync(files.cleanMark, JSON.stringify({ ...mark, forced: 'yes' }));
+    expect(startupRecovery(files).cleanQuit).toBe(true);
   });
 
   it('validates an optional background origin without a new engine version', async () => {
@@ -1025,6 +1204,36 @@ describe('how the last run ended', () => {
       savedAt: new Date(savedAt).toISOString(),
     });
     expect(RECOVERY_MAX_AGE_MS).toBe(3 * HOUR);
+  });
+
+  it('a start whose clock stands before the show was saved (a power cut, its battery flat) puts it back as it was then', async () => {
+    const up = Date.parse('2026-12-20T18:00:00.000Z');
+    clock = up + 2 * 60_000;
+    const first = await begin();
+    const state = live();
+    if (state.layers.slide) state.layers.slide.shownAt = up;
+    state.timers = [
+      {
+        id: 't1',
+        name: 'Placeholder timer',
+        kind: 'countdown',
+        durationMs: 300_000,
+        targetTime: null,
+        allowsOverrun: false,
+        startedAt: up,
+        elapsedMs: 0,
+      },
+    ];
+    await saved(first, state);
+    first.stop();
+    const flat = Date.parse('2001-01-01T00:00:30.000Z');
+    const back = startupRecovery(files, { now: new Date(flat) }).putBack;
+    expect(back?.timers[0]?.startedAt, 'two minutes into its five').toBe(flat - 2 * 60_000);
+    expect(back?.slide?.shownAt).toBe(flat - 2 * 60_000);
+    expect(back?.savedAt, 'when it stopped is said as it was').toBe('2026-12-20T18:02:00.000Z');
+    // The clock right, five minutes later: by its own time, as ever.
+    const later = startupRecovery(files, { now: new Date(clock + 5 * 60_000) }).putBack;
+    expect(later?.timers[0]?.startedAt).toBe(up);
   });
 
   it('saves the show again every minute while it runs, so a slide up for hours still comes back after a crash', async () => {

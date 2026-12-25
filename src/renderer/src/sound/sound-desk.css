@@ -1,19 +1,18 @@
 .sound-desk {
   box-sizing: border-box;
   display: grid;
-  flex: 0 0 116px;
-  grid-template-rows: 68px minmax(0, 1fr);
-  min-height: 116px;
-  max-height: 116px;
+  grid-template-rows: var(--sound-desk-playing) minmax(0, 1fr);
+  height: 100%;
   min-width: 250px;
-  border-top: 3px solid var(--tool-audio-desk);
-  background: var(--zone-desk-surface);
-  color: var(--zone-desk-text);
+  border-top: 1px solid var(--window-line);
+  background: var(--window-panel);
+  color: var(--window-words);
+  container: sound-desk / inline-size;
 }
 
 .sound-desk__playback {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 32px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
 }
@@ -23,99 +22,184 @@
   min-height: 0;
 }
 
-.sound-desk__output {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: start;
-  height: 28px;
-  margin-top: 4px;
-}
-
-/* Keep the native fixed row's 68px room, aligning its existing head and seek row to the approved 4px grid. */
+/* What plays, on the approved 4 px grid: its line, its time bar's and 4 px round each. In a shorter window the bar's
+   28 px to the hand begin beside the line's foot, whose keys stand at the bar's two ends, and the open tool has the room. */
 .sound-desk__row [data-testid='time-bar-row'] {
+  height: var(--sound-desk-playing);
   gap: 4px;
   padding-top: 4px;
+  @media (height < 860px) {
+    grid-template-rows: 28px 22px;
+    row-gap: 0;
+    padding-block: 1px 0;
+  }
 }
 
 .sound-desk__row div:has(> [data-testid='time-bar']) {
+  align-self: end;
   gap: 4px;
 }
 
-/* The original compact alpha.28 controls, arranged alike at both required window heights. */
+/* Each level a row of its own, the column wide: its Mute key, its name, − and + at the ends of its rail, and how loud it
+   is (alpha.31: "needs to be easier to voice up and down"). A row is 32 px and the rows touch, so a press between two
+   keys is one of them. */
 .sound-desk [data-testid='sound-levels'] {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 8px;
-  padding: 4px 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  align-content: end;
+  padding: 0 8px;
+  @media (height >= 860px) {
+    gap: 5px;
+    padding-bottom: 4px;
+  }
 }
 
 .sound-desk [data-testid='sound-levels'] > * {
-  min-width: 0;
-  margin: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
   gap: 4px;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  /* The keys' foot is drawn under them: in a shorter window all of the row stands 2 px up, so that the last one's is whole. */
+  @media (height < 860px) {
+    padding-bottom: 4px;
+  }
 }
 
-.sound-desk [data-testid='sound-levels'] [id$='-name'] {
-  color: var(--zone-desk-text);
+.sound-desk [data-testid='sound-levels'] :is([id$='-name'], output) {
+  color: var(--window-words);
 }
 
-.sound-desk .live-level {
-  min-width: 24px;
-  --live-level-fill: var(--tool-audio-desk);
+.sound-desk [data-testid='sound-levels'] output {
+  flex-shrink: 0;
+  width: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
-.sound-desk [data-testid^='sound-level-']:has([data-muted='true']) .live-level {
-  --live-level-fill: var(--zone-desk-muted);
+/* Where the sound goes, by Audio's name: a key like the others. Video keeps the same room, so both rails are as long. */
+.sound-desk [data-testid='sound-levels'] > * > :nth-child(3) {
+  display: flex;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+.sound-desk :is([data-testid='sound-status'], [data-testid='sound-warning']) {
+  width: 100%;
+  height: 100%;
 }
 
-.sound-desk [data-testid='sound-levels'] output,
-.sound-desk [data-testid^='sound-mute-'] > span {
+/* Mute, − and +: as tall as the window has room for, and 32 px to the hand (ui/buttons/hit-areas.css). */
+.sound-desk :is([data-testid^='sound-mute-'], [data-testid^='sound-less-'], [data-testid^='sound-more-']) {
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  @media (height >= 860px) {
+    height: 32px;
+  }
+}
+
+.sound-desk [data-testid^='sound-mute-'] > [data-sound-mute-words] {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   clip-path: inset(50%);
 }
 
-.sound-desk [data-testid^='sound-mute-'] {
-  width: 24px;
-  height: 24px;
-  padding: 0;
+/* The whole height of the row is the rail's to press. */
+.sound-desk .live-level {
+  height: 32px;
+  min-width: 24px;
+  touch-action: none;
+  --live-level-fill: var(--color-primary);
+}
+
+/* Muted, the rail is empty (below); its thumb stays where the level comes back to. */
+.sound-desk [data-testid^='sound-level-']:has([data-muted='true']) .live-level {
+  --live-level-fill: var(--window-line-strong);
+}
+
+/* A column with less room for the rail: the name stands over its number, at the row's end. */
+@container sound-desk (width < 330px) {
+  .sound-desk [data-testid='sound-levels'] [id$='-name'] {
+    position: absolute;
+    top: 3px;
+    right: 0;
+    width: auto;
+    font-size: 12px;
+    line-height: 12px;
+  }
+  .sound-desk [data-testid='sound-levels'] output {
+    align-self: end;
+    width: 40px;
+    margin-bottom: 3px;
+    font-size: 13px;
+    line-height: 14px;
+  }
+  /* With the name gone from between them, where the sound goes stands clear of Mute. */
+  .sound-desk [data-testid='sound-levels'] > * > :nth-child(3) {
+    width: 24px;
+    margin-left: 4px;
+  }
 }
 
 .sound-desk [data-testid='time-bar-row'] {
-  color: var(--zone-desk-text);
+  color: var(--window-words);
 }
 
 .sound-desk [data-testid='time-bar-row'] > span {
-  color: var(--zone-desk-muted);
+  color: var(--window-words-muted);
 }
 
 @media not (forced-colors: active) {
+  /* An open groove with a line round it, so that what is filled is plain beside what is not. */
   .sound-desk .live-level::-webkit-slider-runnable-track {
+    height: 8px;
+    border: 1px solid var(--window-line-strong);
     background:
       linear-gradient(var(--live-level-fill), var(--live-level-fill)) 0 0 /
-        calc(7px + (100% - 14px) * var(--live-level, 0)) 100% no-repeat,
-      var(--zone-desk-edge);
+        calc(10px + (100% - 20px) * var(--live-level, 0)) 100% no-repeat,
+      var(--window-panel);
+  }
+
+  .sound-desk
+    [data-testid^='sound-level-']:has([data-muted='true'])
+    .live-level::-webkit-slider-runnable-track {
+    background: var(--window-panel);
   }
 
   .sound-desk .live-level::-webkit-slider-thumb {
-    border-color: var(--zone-desk-edge);
-    background: var(--zone-desk-text);
+    width: 20px;
+    height: 20px;
+    margin-top: -7px;
+    border-color: var(--window-line-strong);
+    background: var(--window-words);
   }
 }
 
 .sound-desk [data-bar-answer='quiet'] {
-  color: var(--zone-desk-text);
+  color: var(--window-words);
 }
 
 .sound-desk button:focus-visible,
 .sound-desk input:focus-visible,
 .sound-desk [role='slider']:focus-visible {
-  outline: 2px solid var(--zone-desk-text);
+  outline: 2px solid var(--window-words);
   outline-offset: 1px;
+}
+/* The last row ends at the column's foot: each ring keeps to its own row, the keys' where the desk is at its least. */
+.sound-desk .live-level:focus-visible {
+  outline-offset: -2px;
+}
+@media (height < 860px) {
+  .sound-desk button:focus-visible {
+    outline-offset: 0;
+  }
 }

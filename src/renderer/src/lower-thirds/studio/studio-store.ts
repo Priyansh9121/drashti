@@ -5,9 +5,11 @@ import type {
   LowerThirdLook,
   StudioCloseReason,
   StudioOpen,
-} from '../../../../shared/lower-thirds';
-import { lowerThirdName, NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
-import type { StudioLiveMessage } from '../../../../shared/studio-live';
+} from '../../../../shared/lower-thirds/lower-thirds';
+import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds/lower-thirds';
+import { lowerThirdName } from '../../../../shared/lower-thirds/lower-third-words';
+import type { StudioLiveMessage } from '../../../../shared/lower-thirds/studio-live';
+import { nowOpen } from '../../ui/now-open';
 
 /*
  * The Lower Thirds studio's state (Session 55, Part 16): the library's lower thirds, the one open (its id, as it is
@@ -33,8 +35,8 @@ interface StudioState {
    * practice show or Simple Mode) why.
    */
   asking: { then: () => void; why?: StudioCloseReason } | null;
-  /** Just deleted, with Undo. */
-  deleted: { ids: string[]; name: string } | null;
+  /** Just deleted, with Undo; `why` its last Undo brought nothing back. */
+  deleted: { ids: string[]; name: string; why?: string } | null;
   /** Changed to play the preview again. */
   play: number;
   /**
@@ -115,9 +117,10 @@ export function askWords(why: StudioCloseReason | undefined): { keepLabel?: stri
   return {};
 }
 
-/** Kept open: the operator window hears of it when it asked (practice stops; Pro Mode stays). */
+/** Kept open: the operator window hears of it when it asked (practice stops; Pro Mode stays); a quit is over. */
 function keptOpen(asking: StudioState['asking']): void {
   if (asking?.why !== undefined) void window.drashti.lowerThirds.keepOpen();
+  else if (asking) void window.drashti.lowerThirds.dirty(true);
 }
 
 /** The question's Keep editing (or Stop practising, or Stay in Pro Mode). */
@@ -125,6 +128,17 @@ export function keepEditing(): void {
   const asking = useStudio.getState().asking;
   useStudio.setState({ asking: null });
   keptOpen(asking);
+}
+
+/** The question could not be loaded: kept open and said, never closed or changed without asking. */
+export function couldNotAsk(): void {
+  keepEditing();
+  useStudio.setState({ problem: 'Your changes are not saved yet. Save them, then try again.' });
+}
+
+/** A tab's own code could not be loaded: back to Words, which is there, and said. */
+export function tabNotOpened(): void {
+  useStudio.setState({ tab: 'words', problem: 'This tab could not be opened. Try again.' });
 }
 
 /** The question's Save changes: saved, then on; not saved (its problem shown), kept open. */
@@ -223,7 +237,7 @@ export async function showOrHide(up: boolean): Promise<void> {
   if (!shown.ok) useStudio.setState({ problem: shown.message });
 }
 
-/** Delete the one open; Undo brings it back. */
+/** Delete the one open; Undo brings it back, and opens it again unless a new one was begun meanwhile (a look is enough). */
 export async function remove(): Promise<void> {
   const { id, list, draft } = useStudio.getState();
   if (id === null) {
@@ -236,6 +250,8 @@ export async function remove(): Promise<void> {
     useStudio.setState({ problem: result.message });
     return;
   }
+  // A double click asks twice: the second finds it gone, and Undo stays the first one's.
+  if (result.ids.length === 0) return;
   load(null);
   useStudio.setState({ deleted: { ids: result.ids, name } });
 }
@@ -246,12 +262,14 @@ export async function undoDelete(): Promise<void> {
   useStudio.setState({ deleted: null });
   const back = await window.drashti.lowerThirds.restore(deleted.ids);
   if (!back.ok) {
-    useStudio.setState({ problem: back.message });
+    // Still offered, unless another has been deleted since.
+    useStudio.setState((s) => ({ deleted: s.deleted ?? { ...deleted, why: back.message } }));
     return;
   }
-  const first = deleted.ids[0];
-  const lt = first === undefined ? undefined : useStudio.getState().list?.find((l) => l.id === first);
-  if (lt) load(lt);
+  // Asked for: the list this window hears of can come after the answer.
+  const lt = (await window.drashti.lowerThirds.list()).find((l) => l.id === deleted.ids[0]);
+  const { saved, draft } = useStudio.getState();
+  if (lt && JSON.stringify(draft) === JSON.stringify(saved ?? fresh())) load(lt);
 }
 
 /** What the window was opened on (its address), or told to open while it is open. */
@@ -284,5 +302,8 @@ export function connectStudio(): void {
     const asked = new URLSearchParams(location.search).get('open');
     if (asked === 'new') makeNew();
     else if (asked) load(list.find((l) => l.id === asked) ?? null);
+    useStudio.subscribe((now, before) => {
+      if (now.id !== before.id) nowOpen({ open: now.id ?? 'new' });
+    });
   });
 }

@@ -1,17 +1,22 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent, webUtils } from 'electron';
-import type { DrashtiBridge } from '../shared/bridge';
-import type { EventChannel, EventContract, InvokeArgs, InvokeChannel, InvokeResult } from '../shared/ipc';
-import type { AppearanceNow } from '../shared/appearance/appearances';
-import { drawAppearance, type AppearanceRoot } from '../shared/appearance/draw';
-import { IPC } from '../shared/ipc';
-import { summariesOf } from '../shared/library';
-import { bandSweeps } from './band-sweep';
+import type { DrashtiBridge } from '../shared/bridge/bridge';
+import type {
+  EventChannel,
+  EventContract,
+  InvokeArgs,
+  InvokeChannel,
+  InvokeResult,
+} from '../shared/bridge/ipc';
+import type { AppearanceNow } from '../shared/appearance/colours/appearances';
+import { drawAppearance, type AppearanceRoot } from '../shared/appearance/colours/draw';
+import { IPC } from '../shared/bridge/ipc';
+import { summariesOf } from '../shared/library/library';
 import { refuseCapturesAsDevices } from './capture-guard';
 import { bridgeFor, pageOf } from './page-groups';
 import { EngineViewStamp } from './engine-seen';
 import { markOpeningStart, type OpeningStartRoot } from './opening-start';
 import { markPerformanceMode } from './performance-mode';
-import { performanceModeFrom } from '../shared/capability-profile';
+import { performanceModeFrom } from '../shared/screens/capability-profile';
 
 /** Typed ipcRenderer.invoke over the shared contract. */
 function invoke<C extends InvokeChannel>(channel: C, ...args: InvokeArgs<C>): Promise<InvokeResult<C>> {
@@ -35,13 +40,14 @@ function on<C extends EventChannel>(channel: C, listener: (payload: EventContrac
 const pageWindow = globalThis as unknown as {
   postMessage(message: unknown, targetOrigin: string, transfer: readonly unknown[]): void;
 };
-// And live captions' (Session 55, Part 10): the sound input's own sound goes back on it.
 // And video out's (x30): the page's frames to other software.
 ipcRenderer.on(
   IPC.stream.port,
   (
     event,
-    payload: { role: 'preview' | 'encoder' | 'encoder-audio' | 'speech' | 'video-out' | 'sound-meter' },
+    payload: {
+      role: 'preview' | 'encoder' | 'encoder-audio' | 'recording-input' | 'video-out' | 'sound-meter';
+    },
   ) => {
     pageWindow.postMessage({ drashtiStreamPort: payload.role }, '*', event.ports);
   },
@@ -50,6 +56,7 @@ ipcRenderer.on(
 const engineSeen = new EngineViewStamp();
 
 const bridge: DrashtiBridge = {
+  health: { report: (report) => invoke(IPC.health.report, report) },
   app: {
     getInfo: () => invoke(IPC.app.getInfo),
     renderError: (report) => invoke(IPC.app.renderError, report),
@@ -62,6 +69,7 @@ const bridge: DrashtiBridge = {
       on(IPC.app.redo, () => {
         listener();
       }),
+    undoTyping: (how) => invoke(IPC.app.undoTyping, how),
     onNotice: (listener) =>
       on(IPC.app.notice, ({ text, mediaId }) => {
         listener(text, mediaId);
@@ -77,6 +85,7 @@ const bridge: DrashtiBridge = {
         listener(shown);
       }),
     noGpu: () => invoke(IPC.app.noGpu),
+    liveWarmUp: (word) => invoke(IPC.app.liveWarmUp, word),
     onNoGpu: (listener) =>
       on(IPC.app.noGpuChanged, () => {
         listener();
@@ -149,6 +158,7 @@ const bridge: DrashtiBridge = {
   },
   report: {
     open: () => invoke(IPC.report.open),
+    picture: () => invoke(IPC.report.picture),
     close: () => invoke(IPC.report.close),
     prepare: (draft) => invoke(IPC.report.prepare, draft),
     discard: (id) => invoke(IPC.report.discard, id),
@@ -235,19 +245,12 @@ const bridge: DrashtiBridge = {
         listener();
       }),
   },
-  captionWords: {
-    view: () => invoke(IPC.captionWords.view),
-    set: (words) => invoke(IPC.captionWords.set, words),
-    importFile: () => invoke(IPC.captionWords.import),
-    exportFile: () => invoke(IPC.captionWords.export),
-    setHints: (language, on) => invoke(IPC.captionWords.setHints, language, on),
-  },
+
   captionClean: {
     view: () => invoke(IPC.captionClean.view),
     set: (words) => invoke(IPC.captionClean.set, words),
     importFile: () => invoke(IPC.captionClean.import),
     exportFile: () => invoke(IPC.captionClean.export),
-    onChanged: (listener) => on(IPC.captionClean.changed, listener),
   },
   videoCaptions: {
     view: (mediaId) => invoke(IPC.videoCaptions.view, mediaId),
@@ -255,40 +258,7 @@ const bridge: DrashtiBridge = {
     add: (mediaId) => invoke(IPC.videoCaptions.add, mediaId),
     onChanged: (listener) => on(IPC.videoCaptions.changed, listener),
   },
-  captions: {
-    prototypeView: () => invoke(IPC.captions.prototypeView),
-    setPrototypeOn: (on) => invoke(IPC.captions.setPrototypeOn, on),
-    advancePrototype: () => invoke(IPC.captions.advancePrototype),
-    restartPrototype: () => invoke(IPC.captions.restartPrototype),
-    correctPrototype: (correction) => invoke(IPC.captions.correctPrototype, correction),
-    dismissPrototype: (identity) => invoke(IPC.captions.dismissPrototype, identity),
-    onPrototypeChanged: (listener) => on(IPC.captions.prototypeChanged, listener),
-    view: () => invoke(IPC.captions.view),
-    setOn: (value) => invoke(IPC.captions.setOn, value),
-    setModel: (model) => invoke(IPC.captions.setModel, model),
-    setSettings: (settings) => invoke(IPC.captions.setSettings, settings),
-    retry: () => invoke(IPC.captions.retry),
-    setLanguageModel: (language, id) => invoke(IPC.captions.setLanguageModel, language, id),
-    checkLanguageModel: (language) => invoke(IPC.captions.checkLanguageModel, language),
-    setTiming: (timing) => invoke(IPC.captions.setTiming, timing),
-    onChanged: (listener) => on(IPC.captions.changed, listener),
-    onOpen: (listener) =>
-      on(IPC.captions.open, () => {
-        listener();
-      }),
-  },
-  modelPacks: {
-    view: () => invoke(IPC.modelPacks.view),
-    import: (kind) => invoke(IPC.modelPacks.import, kind),
-    cancel: () => invoke(IPC.modelPacks.cancel),
-    remove: (packId) => invoke(IPC.modelPacks.remove, packId),
-    licence: (packId, file) => invoke(IPC.modelPacks.licence, packId, file),
-    onChanged: (listener) => on(IPC.modelPacks.changed, listener),
-    onOpen: (listener) =>
-      on(IPC.modelPacks.open, () => {
-        listener();
-      }),
-  },
+
   music: {
     view: () => invoke(IPC.music.view),
     create: (name) => invoke(IPC.music.create, name),
@@ -363,19 +333,16 @@ const bridge: DrashtiBridge = {
     listPresentations: async () => summariesOf(await invoke(IPC.library.listPresentations)),
     listMedia: () => invoke(IPC.library.listMedia),
     search: (query) => invoke(IPC.library.search, query),
-    words: (presentationId) => invoke(IPC.library.words, presentationId),
-    saveWords: (presentationId, text) => invoke(IPC.library.saveWords, presentationId, text),
     newFromWords: (name, text) => invoke(IPC.library.newFromWords, name, text),
-    readWordsChoose: () => invoke(IPC.library.readWordsChoose),
-    readWords: (fromPage, toPage) => invoke(IPC.library.readWords, fromPage, toPage),
-    stopReadingWords: () => invoke(IPC.library.stopReadingWords),
-    onReadWordsProgress: (listener) => on(IPC.library.readWordsProgress, listener),
+
     newQrSlide: (text, options) => invoke(IPC.library.newQrSlide, text, options),
     qrChoices: () => invoke(IPC.library.qrChoices),
     pickQrLogo: () => invoke(IPC.library.pickQrLogo),
     keepQrLogo: (name, png) => invoke(IPC.library.keepQrLogo, name, png),
     setQrChoices: (change) => invoke(IPC.library.setQrChoices, change),
     downloadQr: (text, options) => invoke(IPC.library.downloadQr, text, options),
+    keepBackground: (background, presentationId) =>
+      invoke(IPC.library.keepBackground, background, presentationId),
     restoreRevision: (revisionId) => invoke(IPC.library.restoreRevision, revisionId),
     legacyPresentations: () => invoke(IPC.library.legacyPresentations),
     getPresentation: (id) => invoke(IPC.library.getPresentation, id),
@@ -430,8 +397,6 @@ const bridge: DrashtiBridge = {
   },
   kirtans: {
     exportBundle: (request) => invoke(IPC.kirtans.exportBundle, request),
-    tracks: (presentationId) => invoke(IPC.kirtans.tracks, presentationId),
-    saveTracks: (presentationId, edits) => invoke(IPC.kirtans.saveTracks, presentationId, edits),
     setDetails: (presentationId, details) => invoke(IPC.kirtans.setDetails, presentationId, details),
     makeTransliteration: (presentationId, style, manual) =>
       invoke(IPC.kirtans.makeTransliteration, presentationId, style, manual),
@@ -483,7 +448,6 @@ const bridge: DrashtiBridge = {
     removeMissing: (playlistId) => invoke(IPC.playlists.removeMissing, playlistId),
     createRepeat: (parentId) => invoke(IPC.playlists.createRepeat, parentId),
     setRepeat: (playlistId, settings) => invoke(IPC.playlists.setRepeat, playlistId, settings),
-    share: (playlistId, on) => invoke(IPC.playlists.share, playlistId, on),
     onChanged: (listener) =>
       on(IPC.playlists.changed, () => {
         listener();
@@ -499,6 +463,7 @@ const bridge: DrashtiBridge = {
     setLayout: (layout) => invoke(IPC.appearance.setLayout, layout),
     setMoving: (on) => invoke(IPC.appearance.setMoving, on),
     setFavourite: (id, on) => invoke(IPC.appearance.setFavourite, id, on),
+    setSwitches: (style) => invoke(IPC.appearance.setSwitches, style),
     onOpen: (listener) =>
       on(IPC.appearance.open, () => {
         listener();
@@ -509,9 +474,10 @@ const bridge: DrashtiBridge = {
       }),
   },
   tools: {
-    onCalendar: (listener) => on(IPC.tools.openCalendar, () => listener()),
     onMessageChanged: (listener) => on(IPC.tools.messageChanged, listener),
-    open: (kind, edit) => invoke(IPC.tools.open, kind, edit),
+    onTimerRemoved: (listener) => on(IPC.tools.timerRemoved, listener),
+    onByKeyboard: (listener) => on(IPC.tools.byKeyboard, () => listener()),
+    open: (kind, edit, byKeyboard) => invoke(IPC.tools.open, kind, edit, byKeyboard),
     command: (command) => invoke(IPC.tools.command, command, engineSeen.current),
     close: () => invoke(IPC.tools.close),
   },
@@ -526,6 +492,7 @@ const bridge: DrashtiBridge = {
     create: (fields) => invoke(IPC.timers.create, fields),
     update: (timerId, fields) => invoke(IPC.timers.update, timerId, fields),
     remove: (timerId) => invoke(IPC.timers.remove, timerId),
+    restore: (timer) => invoke(IPC.timers.restore, timer),
     startCountdown: (time) => invoke(IPC.timers.startCountdown, time),
   },
   media: {
@@ -641,7 +608,6 @@ const bridge: DrashtiBridge = {
     cancelPairing: () => invoke(IPC.network.cancelPairing),
     renameDevice: (deviceId, name) => invoke(IPC.network.renameDevice, deviceId, name),
     revokeDevice: (deviceId) => invoke(IPC.network.revokeDevice, deviceId),
-    setAddFiles: (on) => invoke(IPC.network.setAddFiles, on),
   },
   nodes: {
     status: () => invoke(IPC.nodes.status),
@@ -703,6 +669,7 @@ const bridge: DrashtiBridge = {
     startSoundRecording: () => invoke(IPC.stream.startSoundRecording),
     stopRecording: () => invoke(IPC.stream.stopRecording),
     pickFolder: () => invoke(IPC.stream.pickFolder),
+    openCompletion: (id) => invoke(IPC.stream.openCompletion, id),
     dismissResume: () => invoke(IPC.stream.dismissResume),
     tryAgain: () => invoke(IPC.stream.tryAgain),
     videoOut: () => invoke(IPC.stream.videoOut),
@@ -859,9 +826,7 @@ const bridge: DrashtiBridge = {
     makeSlide: (request) => invoke(IPC.slideEditor.makeSlide, request),
     slidePlace: () => invoke(IPC.slideEditor.slidePlace),
     onSlideMade: (listener) => on(IPC.slideEditor.slideMade, listener),
-    translationStatus: (from, to) => invoke(IPC.slideEditor.translationStatus, from, to),
-    translationDraft: (request) => invoke(IPC.slideEditor.translationDraft, request),
-    translationCancel: () => invoke(IPC.slideEditor.translationCancel),
+
     streamStatus: () => invoke(IPC.stream.status),
     onStreamChanged: (listener) => on(IPC.stream.changed, listener),
   },
@@ -960,8 +925,8 @@ const bridge: DrashtiBridge = {
       }),
     getPointed: () => invoke(IPC.output.getPointed),
     onPointed: (listener) =>
-      on(IPC.output.pointed, ({ clip }) => {
-        listener(clip);
+      on(IPC.output.pointed, (pointed) => {
+        listener(pointed);
       }),
     onTestThrow: (listener) =>
       on(IPC.output.testThrow, () => {
@@ -1056,14 +1021,7 @@ const OWN_WINDOWS: readonly (string | null)[] = [
 const dom = globalThis as unknown as {
   document: {
     documentElement: AppearanceRoot | null;
-    getAnimations(): {
-      transitionProperty?: string;
-      animationName?: string;
-      playState?: string;
-      pending?: boolean;
-      currentTime?: unknown;
-      cancel(): void;
-    }[];
+    getAnimations(): { transitionProperty?: string; cancel(): void }[];
   };
   MutationObserver: new (seen: () => void) => {
     observe(target: unknown, options: { childList: boolean }): void;
@@ -1125,57 +1083,12 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
       made.observe(dom.document, { childList: true });
     }
   }
-  // Appearance changes never capture the document or defer their draw. Only the existing decorative band sweep
-  // needs the show-quiet guard; it changes no words and uses no snapshot.
-  let showChangedAt = 0;
-  ipcRenderer.on(IPC.engine.message, () => {
-    showChangedAt = Date.now();
-  });
-  let drawn = now;
+  // Appearance changes never capture the document or defer their draw.
   ipcRenderer.on(IPC.appearance.changed, (_event, next: AppearanceNow) => {
-    const sweep = bandSweeps({
-      looksOtherwise:
-        drawn !== null && (drawn.id !== next.id || drawn.base !== next.base || drawn.depth !== next.depth),
-      motion: next.motion,
-      chip: next.chip,
-      quiet: Date.now() - showChangedAt > 800,
-      reduced:
-        (globalThis as unknown as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia?.(
-          '(prefers-reduced-motion: reduce)',
-        ).matches === true,
-    });
-    drawn = next;
     draw(next);
-    // The band sweep's turn goes with the new look, before the flush below: the page restyles once per change. Written
-    // after it, it restyled the whole operator page a second time (53–58 ms on the dev Mac; the D-02 freeze, 16 Dec).
-    // The loop below leaves the sweep's CSS animations alone: it ends transitions and seeks only live-surface-drift.
-    if (sweep) {
-      const root = dom.document.documentElement;
-      if (root) root.dataset['bandSweep'] = root.dataset['bandSweep'] === 'a' ? 'b' : 'a';
-    }
     // getAnimations flushes styles, not pixels. End CSS transitions in this same task so old word colours never
     // interpolate over a newly drawn palette. Script effects (the live Help '?') and decorative loops stay separate.
-    for (const animation of dom.document.getAnimations()) {
+    for (const animation of dom.document.getAnimations())
       if (typeof animation.transitionProperty === 'string') animation.cancel();
-      // Hidden (alpha.27 P1): a live surface's CSS pause waits for a drawn frame, and a natively hidden window may
-      // draw none. A seek to its own time completes a pending pause at once (Web Animations, set the current time), so
-      // each clock holds from the hide. Show plays them on as before: a seek leaves animation-play-state in charge.
-      else if (
-        next.windowVisible === false &&
-        animation.animationName === 'live-surface-drift' &&
-        animation.playState === 'paused' &&
-        animation.pending === true
-      ) {
-        const at = animation.currentTime;
-        // A seek Web Animations refuses (a TypeError: an unresolved time where one is resolved) ends that seek alone:
-        // that clock's pause commits at its next drawn frame, as before P1, and every other clock, the transitions
-        // and the band sweep go on (U16, the hardening note on bbee4a848).
-        try {
-          animation.currentTime = at;
-        } catch {
-          // Nothing more to do for that clock.
-        }
-      }
-    }
   });
 }

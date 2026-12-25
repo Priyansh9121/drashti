@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
-import { mkdir, open, rm } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { cutText } from '../../shared/text';
+import { cutText } from '../../shared/words/text';
 import { publishDownload, type PublicationOptions, type PublishedDownload } from './link-publication';
 
 /*
@@ -37,7 +37,8 @@ export function safeName(raw: string, fallback: string): string {
   const last = raw.normalize('NFC').split(/[\\/]/u).pop() ?? '';
   let name = last.replace(CONTROL, '_').replace(FORBIDDEN, '_');
   // Windows drops trailing dots and spaces; a leading dot hides a file on a Mac.
-  name = name.replace(/[. ]+$/u, '').replace(/^[. ]+/u, '');
+  // Each run of them is tried once, from its start: an archive's name may hold 60,000.
+  name = name.replace(/(?<![. ])[. ]+$/u, '').replace(/^[. ]+/u, '');
   if (name === '') return fallback;
   const ext = extname(name);
   if (RESERVED.test(name)) name = `_${name}`;
@@ -101,31 +102,7 @@ export async function publishNamedFile(
   throw new Error('No free name');
 }
 
-/**
- * Take a name for a new file in `dir`: the name itself, or the first free
- * "name (n)". The file is created empty there, so no one else can take it;
- * the caller renames its finished download over it.
- */
-export async function claimFile(dir: string, name: string, besideSuffixes: string[] = []): Promise<string> {
-  for (let n = 1; n < 10_000; n++) {
-    const path = join(dir, nth(name, n, false));
-    try {
-      const handle = await open(path, 'wx');
-      await handle.close();
-      const stem = cutText(path, path.length - extname(path).length);
-      if (besideSuffixes.some((suffix) => existsSync(`${stem}${suffix}`))) {
-        await rm(path);
-        continue;
-      }
-      return path;
-    } catch (error) {
-      if (!exists(error)) throw error;
-    }
-  }
-  throw new Error('No free name');
-}
-
-/** Take a name for a new folder in `dir`, as claimFile does for a file. */
+/** Take a name for a new folder in `dir`: the name itself, or the first free "name (n)". It is made there, so no one else can take it. */
 export async function claimFolder(dir: string, name: string): Promise<string> {
   for (let n = 1; n < 10_000; n++) {
     const path = join(dir, nth(name, n, true));
@@ -142,10 +119,10 @@ export async function claimFolder(dir: string, name: string): Promise<string> {
 /** The file name in a Content-Disposition header (filename* first, as RFC 6266 says), or null. */
 export function nameFromDisposition(header: string | null): string | null {
   if (!header) return null;
-  const star = /filename\*\s*=\s*([^']*)'[^']*'([^;]+)/iu.exec(header);
-  if (star?.[2]) {
+  const star = /filename\*\s*=[^']*'[^']*'([^;]+)/iu.exec(header);
+  if (star?.[1]) {
     try {
-      return decodeURIComponent(star[2].trim());
+      return decodeURIComponent(star[1].trim());
     } catch {
       // Not valid percent-encoding: fall back to the plain filename.
     }

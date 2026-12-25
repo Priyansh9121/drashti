@@ -3,8 +3,13 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { bridgeFor, PAGE_GROUPS } from '../../preload/page-groups';
-import { IPC, allChannels } from '../../shared/ipc';
-import { bridgeMethodAllowed, ipcChannelAllowed, PAGE_METHODS, type IpcPage } from '../../shared/ipc-policy';
+import { IPC, allChannels } from '../../shared/bridge/ipc';
+import {
+  bridgeMethodAllowed,
+  ipcChannelAllowed,
+  PAGE_METHODS,
+  type IpcPage,
+} from '../../shared/bridge/ipc-policy';
 
 describe('trusted browser-camera app authority', () => {
   it('gives setup only to the operator and receive methods only to Main-owned screen pages', () => {
@@ -126,8 +131,11 @@ describe('alpha.24 explicit window/channel policy', () => {
       expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
   });
 
-  it('keeps the Picture in Picture window (alpha.28 P8) to the box: its commands through tools.command, reading the show, the cameras, Media and the remembered place, and (the P10 join) reading and choosing a layout and asking for the editor; nothing else', () => {
+  it('keeps the Picture in Picture window (alpha.28 P8) to the box: its commands through tools.command, reading the show, the cameras, Media, the remembered place and the mode, and (the P10 join) reading and choosing a layout and asking for the editor; nothing else', () => {
     for (const channel of [
+      // The mode, to read alone (alpha.31): Simple Mode's window leaves out what is Pro Mode's. Never to change it, nor
+      // Simple Mode's features (below).
+      IPC.app.getMode,
       IPC.pip.layouts,
       IPC.pip.chooseLayout,
       IPC.pip.openLayoutEditor,
@@ -165,6 +173,8 @@ describe('alpha.24 explicit window/channel policy', () => {
       IPC.media.remove,
       IPC.library.importPaths,
       IPC.app.setMode,
+      IPC.app.simpleFeatures,
+      IPC.app.setSimpleFeature,
       IPC.app.getInfo,
       IPC.manual.read,
       IPC.stream.goLive,
@@ -172,9 +182,20 @@ describe('alpha.24 explicit window/channel policy', () => {
     ])
       expect(ipcChannelAllowed('pip', channel), channel).toBe(false);
     // Its bridge is its own groups, method by method: no Messages, Timers or quick bar of the Tools page.
-    expect([...PAGE_GROUPS.pip].sort()).toEqual(['app', 'engine', 'library', 'pip', 'tools', 'videoInputs']);
+    expect([...PAGE_GROUPS.pip].sort()).toEqual([
+      'app',
+      'engine',
+      'health',
+      'library',
+      'pip',
+      'tools',
+      'videoInputs',
+    ]);
     expect([...PAGE_METHODS.pip].sort()).toEqual(
       [
+        'health.report',
+        'app.getMode',
+        'app.onModeChanged',
         'app.renderError',
         'engine.onMessage',
         'engine.snapshot',
@@ -187,6 +208,7 @@ describe('alpha.24 explicit window/channel policy', () => {
         'pip.openLayoutEditor',
         'pip.place',
         'tools.command',
+        'tools.onByKeyboard',
         'videoInputs.list',
         'videoInputs.onChanged',
       ].sort(),
@@ -276,6 +298,7 @@ describe('alpha.24 explicit window/channel policy', () => {
       },
     });
     expect(PAGE_METHODS).toHaveProperty('stream-sound', [
+      'health.report',
       'app.renderError',
       'engine.onMessage',
       'engine.snapshot',
@@ -290,6 +313,7 @@ describe('alpha.24 explicit window/channel policy', () => {
       'stream.page.testSound',
     ]);
     const requests = new Set<string>([
+      IPC.health.report,
       IPC.app.renderError,
       IPC.appearance.now,
       IPC.engine.snapshot,
@@ -343,4 +367,11 @@ describe('alpha.24 explicit window/channel policy', () => {
         expect(ipcChannelAllowed(page, channel), `${page}: ${channel}`).toBe(false);
     }
   });
+});
+
+it('lets only the operator open its current Main-owned stream completion, never a screen or editor', () => {
+  for (const page of Object.keys(PAGE_METHODS) as IpcPage[]) {
+    expect(bridgeMethodAllowed(page, 'stream.openCompletion'), page).toBe(page === 'index');
+    expect(ipcChannelAllowed(page, IPC.stream.openCompletion), page).toBe(page === 'index');
+  }
 });

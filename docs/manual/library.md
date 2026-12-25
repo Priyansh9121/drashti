@@ -43,12 +43,16 @@ The library holds everything on this computer that can go on the screens: presen
 
 1. Open the **Library** and press **Import…**
 2. Choose **Files…**, **A Folder…** or **From a Link…**
-3. Choose what to bring in. It comes into the library only, never on the screens by itself.
+3. Choose what to bring in. It comes into the library only, never on the screens by itself. One presentation brought in with nothing live and no playlist open is opened in the middle.
 4. Or drop files and folders anywhere on the open library.
 
-![Skip for now's three steps, with Import… first](../screenshots/start-here.png)
+![Today in a new library: Import… is the first step](../screenshots/start-here.png)
 
-Folder imports skip file links that point outside the chosen folder and name each skipped link in the import report. Links within the folder still import; to import an outside file, choose that file itself.
+A link in a folder to a file somewhere else is left out, and a notice says so. To bring that file in, choose the file itself.
+
+While files come in, a line says how many are done. **Cancel** beside it stops the import at once, even with a slow USB stick. What came in before that stays in the library. You can go on with the show and with your edits meanwhile: an import never changes what is on the screens. When a presentation that is up comes in again, **Up next** shows its new slides, and the next press brings them.
+
+A file that does not come in has a notice saying why, and what to do. When a file is empty or damaged, its copy may have stopped part-way: copy it again, then import it again. A Word, PowerPoint or Keynote file locked with a password must have it taken off first, in its own app; the notice says where. A link to a file that is not there is skipped: copy the file itself. A bundle inside another bundle is not opened: save it as a file of its own, then import that.
 
 ## New… from words
 
@@ -61,28 +65,9 @@ Folder imports skip file links that point outside the chosen folder and name eac
 1. Open the **Library** and press **New…**
 2. Give it a **Name**, then paste or type the words.
 3. Leave a blank line wherever a new slide should start.
-4. Press **Make slides**. It comes into **Presentations**.
+4. Press **Make slides**. It comes into **Presentations**. Words too long for one slide go on in the next.
 
 ![New… from words: placeholder lines in the words editor](../screenshots/new-from-words.png)
-
-## Read words from a scanned page
-
-**What it is.** In **New…**, **Read Words from a Page…** reads the Gujarati words of a scanned page, a picture or a PDF's pages, into the words box. Drashti reads them itself, with no internet.
-
-**When you would use it.** For a kirtan that is in a printed book or a scanned PDF, not typed anywhere yet.
-
-**How:**
-
-1. Open the **Library**, press **New…**, then **Read Words from a Page…**
-2. Choose the page's picture (PNG, JPEG, TIFF, WebP, GIF or BMP), several pictures, or a PDF. Pictures are read at once, in the order of their names.
-3. For a PDF, type the pages to read, **from page** and **to page** (20 at most), and press **Read These Pages**.
-4. Wait for the bar to fill: a few seconds a page. **Stop Reading** stops it and adds nothing.
-5. Read the words over against the page and put them right: a vowel sign or a mark from the page's border can come out wrong. Add [Verse 1] lines and blank lines where slides should start.
-6. Give it a **Name** and press **Make slides**.
-
-It is for preparing slides: read pages before the sabha, not while slides are changing on the screens.
-
-![New…: Read Words from a Page… above the words](../screenshots/new-from-words.png)
 
 ## Books
 
@@ -113,7 +98,22 @@ It is for preparing slides: read pages before the sabha, not while slides are ch
 4. Press **Delete** to remove the chosen rows; **Undo** brings them back.
 5. To join videos into one, in Pro Mode, Cmd-click (Ctrl-click on Windows) two or more, right-click one and choose **Combine videos…**
 
-**Combine videos…** shows the chosen videos in the order they will play: move one with its up and down arrows, choose **Save combined video in playlist**, choose a **Transition** (**Dissolve**, **Fade through black** or **Cut**, 0.5 to 3 seconds), then press **Combine**. One new video, playing them one after the other, is added to **Media** and the chosen playlist; the originals stay unchanged. Each transition overlaps the two videos by its length; a video too short for it is joined with a plain cut (a video between two others needs twice its length). It has the first video's picture size: another shape gets black bars, never stretched, and a video with no sound is silent for its length. It waits while a video or a sound plays, the stream is on air or a recording goes on. The window shows its progress, **Stop**, and when it is done, **Show in Media** and **Export…**, which saves a copy to a file (Downloads unless you choose); tick **Also save a copy to a file** to choose that file before it combines.
+**Combine videos…** makes one new video that plays the chosen ones one after the other. Your own videos stay as they are. In its window:
+
+1. Put the videos in order with the up and down arrows. With three or more, the bin leaves one out; it stays in **Media**.
+2. Choose a **Transition** between them (**Dissolve**, **Fade through black** or **Cut**) and its **Length**.
+3. Choose **Save combined video in playlist**. For a file too, tick **Also save a copy to a file**.
+4. Press **Combine**. The window says how far it is and about how long it still takes. **Stop** ends it and adds nothing.
+5. Close the window if you like: the work goes on, and a notice says when the video is ready. **Show in Media** finds it, and **Export…** saves a copy to a file.
+
+Good to know about it:
+
+- Videos from the same phone or camera are joined as they are, in seconds. Others are made to match the first one, which takes longer. Parts cut from a film in another program can be joined too.
+- The new video has the first one's picture size. A video of another shape gets black bars and is never stretched. A video with no sound is silent for its length.
+- A transition overlaps the two videos, so the new video is that much shorter. A video too short for it is joined with a plain cut.
+- It waits while a video or a sound plays, the stream is on air or a recording goes on.
+
+![Combine videos: three videos in the order they will play](../screenshots/combine-videos.png)
 
 ![Media once its files have converted: each says what it became](../screenshots/convert-media-list-done.png)
 
@@ -132,11 +132,11 @@ It is for preparing slides: read pages before the sabha, not while slides are ch
 
 A presentation's menu in the library also has **Print words…** and **Save words as PDF…** (Pro Mode): a sheet for the singers with its words group by group (Verse, Chorus…), each slide's lines in its languages in its own order, and a kirtan's kavi and raag under its name. Use them when nothing is up, on air or recording.
 
-![A playlist's right-click menu](../screenshots/share-with-phones.png)
+![A playlist's right-click menu](../screenshots/playlist-menu.png)
 
 ## Media information
 
-**What it is.** A small window that says what a video or a sound file holds: its container, length and size, its picture's codec, profile, bit depth, size and frame rate, each sound track with its language, how Drashti plays it, and how often it has played.
+**What it is.** A small window that says what a video or a sound file holds: its length and size, what kind of picture and sound it has, each sound track with its language, how Drashti plays it, and how often it has played.
 
 **When you would use it.** When a file does not play as you expect, or someone asks what kind of file it is.
 
@@ -153,25 +153,25 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 
 ## Edit Video
 
-**What it is.** A ready local video's own editing window, in Pro Mode, with a private preview and **Trim**, **Picture**, **Sound**, **Playback** and **Preparation and export** sections. Saved changes apply to its next showing. A video already on the screens keeps playing as it was.
+**What it is.** A ready local video's own editing window, in Pro Mode, with a private preview and **Trim**, **Picture**, **Sound**, **Speed and fades** and **Export** sections. Saved changes apply to its next showing. A video already on the screens keeps playing as it was.
 
 **When you would use it.** Before the sabha, to prepare a video's picture, sound or timing, or choose its library thumbnail.
 
 **How:**
 
 1. In **Media** or a playlist, right-click the video and choose **Edit Video…**
-2. Type a time in the original video, such as **0:03.500**, in **Go to time** and press **Jump**, or move the **Trim timeline**. The source preview is private and silent.
+2. Press **Play**, drag **Move along the video**, or type a time, such as **0:03.500**, in **Go to time** and press **Jump**. In **Trim**, **Start here** and **End here** take the time shown.
 3. In **Trim**, set **Start (seconds)** and **End (seconds)**, as seconds such as **600** or as a time such as **10:00**. **Use this frame as library thumbnail** keeps the chosen frame when you Save.
-4. In **Picture**, crop, turn, flip, zoom or move the picture, adjust **Brightness**, **Contrast** or **Colour**, and choose **Frame shape** and **Blurred fill behind the video**.
-5. In **Sound**, choose **Audio track** or **Reduce steady background noise in a talk**. In **Playback**, choose **Speed** and the picture and sound fades.
+4. In **Picture**, press **Crop** and drag the box's sides or corners, turn, flip, zoom or move the picture, adjust **Brightness**, **Contrast** or **Colour**, and choose **Frame shape** and **Blurred fill behind the video**.
+5. In **Sound**, choose **Audio track** or **Reduce steady background noise in a talk**. In **Speed and fades**, choose **Speed** and the picture and sound fades.
 6. Press **Save**. **Preparing** waits only while a video or a sound plays, or the stream is on air or recording, and says which. A still slide, a picture, the Wallpaper or a video that has ended never holds it. Wait for **Ready for next showing**.
-7. Choose **Preview saved edits** to check the saved copy privately. **Source preview** returns to the original. If the saved copy cannot play, **Prepare again** rebuilds it.
+7. Choose **Preview saved edits** to check the saved copy privately. **Preview these changes** goes back. If the saved copy cannot play, **Prepare again** rebuilds it.
 
-**Original shape** follows the crop and rotation; **16:9**, **4:3**, **Square (1:1)** and **Vertical (9:16)** make a fixed frame. The source preview stays as it was taken: check picture changes with **Preview saved edits** after Save. For a file marked with the wrong shape, see **Audio and the levels › Sound and picture…**; its **Shape** changes the drawing at once.
+**Original shape** follows the crop and rotation; **16:9**, **4:3**, **Square (1:1)** and **Vertical (9:16)** make a fixed frame. The picture beside the controls shows your changes at once, as the screens will, but for the fades, speed and sound; only you see it. **Hold to see the original** shows the video as it was filmed, while held. For a file marked with the wrong shape, see **Audio and the levels › Sound and picture…**; its **Shape** changes the drawing at once.
 
-**Reset edits** changes only the draft until Save. **Cancel**, or closing the window, lets you discard unsaved changes or keep editing. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**
+If the end is before the start, Drashti says so and saves nothing until you put it right. **Reset edits** changes only the draft until Save. **Cancel**, or closing the window, asks **Keep these video edits?** when something is not saved. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**
 
-For the waveform and scene suggestions, see **Waveforms and suggested scene markers** below. For lighter copies and clips, choose **Preparation and export** and follow the features below.
+For the waveform and scene suggestions, see **Waveforms and suggested scene markers** below. For lighter copies and clips, choose **Export** and follow the features below.
 
 ![Edit Video: the private source preview, waveform and Trim section](../screenshots/manual-edit-video.png)
 
@@ -218,9 +218,9 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 1. Point at a video in **Media**. Its preview waits while the show, stream or recording is on.
 2. Move across the small preview to browse its frames.
 3. With the keyboard, Tab to **Browse frames of …**, then use the arrow keys, Home or End.
-4. If it says **Retry preview**, check the video is available and that the disk has space, then press it while idle.
+4. If it says **Retry preview**, check the video is available and that the drive has space, then press it while idle.
 
-![The library opens above the playlists; choose its Media tab](../screenshots/playlist-up-down.png)
+![A video’s frames, browsed in Media](../screenshots/media-frames.png)
 
 ## Waveforms and suggested scene markers
 
@@ -248,7 +248,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 1. Open the video's **Media information…** to read its lighter copy's status.
 2. Finish the show and stop streaming and recording so waiting preparation can run.
-3. In **Edit Video…**, choose **Preparation and export**. **Stop lighter copy** stops preparation. If it failed or was stopped, check the original video and free space, then use **Retry lighter copy**.
+3. In **Edit Video…**, choose **Export**. **Stop lighter copy** stops preparation. If it failed or was stopped, check the original video and free space, then use **Retry lighter copy**.
 4. Wait for the status to say the next showing uses the lighter copy. It retains the picture's proportions and transparency.
 
 ![Media information with the lighter playing copy status](../screenshots/manual-media-information.png)
@@ -262,11 +262,11 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 **How:**
 
 1. Open **Edit Video…** in Pro Mode and choose the start and end in **Trim**.
-2. For more parts, press **Add a part** and type its start and end, such as **20:00** and **30:00**; **×** removes it. The parts join in time order, with a cut at each join. An overlap or an empty part is refused.
-3. Choose **Preparation and export**. Under **Picture and sound**, choose **Saved edits** or **Original**; joined parts use **Original**. Under **Clip shape**, choose **As the video** or **Vertical 9:16**. Save edits and wait for them to be ready before exporting Saved edits.
+2. For more parts, press **Add a part** and type its start and end, such as **20:00** and **30:00**; **Remove** takes one out. The parts join in time order, with a cut at each join. An overlap or an empty part is refused.
+3. Choose **Export**. Under **Picture and sound**, choose **Saved edits** or **Original**; joined parts use **Original**. Under **Clip shape**, choose **As the video** or **Vertical 9:16**. Save edits and wait for them to be ready before exporting Saved edits.
 4. Choose MP4, or WebM to keep transparency. Tick **Also add the clip to Media** if wanted.
 5. Press **Export clip…** and choose a new file with Save as… The original is never replaced, even when you choose its name.
-6. The export waits only while a video or a sound plays, or the stream is on air or recording. You may close the editor; it keeps the accepted request across a restart too.
-7. Open the editor again for progress, **Stop export**, or **Show the file** when done. If it failed, check the source, chosen folder and free space, then export again.
+6. The export waits only while a video or a sound plays, or the stream is on air or recording. You may close the editor; the export goes on, after a restart of Drashti too.
+7. Open the editor again for progress, **Stop export**, or **Show the file** when done. If it failed, check that the video still plays, that the folder is there and that the drive has room, then export again.
 
-![Preparation and export: Original, Vertical 9:16 and a new clip file](../screenshots/manual-edit-video-export.png)
+![Export: Original, Vertical 9:16 and a new clip file](../screenshots/manual-edit-video-export.png)

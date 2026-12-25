@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers';
+import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers/wallpapers';
 import type * as HelpStore from '../help/help-store';
 import type * as WallpaperStore from './wallpaper-store';
 import { WallpaperPickerView } from './WallpaperPicker';
@@ -196,6 +196,12 @@ describe('a press outside the picker’s box', () => {
         null,
       ),
     ).toBe(false);
+  });
+
+  it('leaves it open wherever the press lands while its question or editor stands over it, and shuts it there else', () => {
+    const picker = holder(() => false);
+    expect(pickerKeeps(element(), picker, null, true)).toBe(true);
+    expect(pickerKeeps(element(), picker, null, false)).toBe(false);
   });
 
   it('leaves it open, as before, inside it, on its ▾, and in a menu or dialog over it', () => {

@@ -4,14 +4,14 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { initialEngineState, readsEngineVersion } from '../../shared/engine/state';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
-import { recoveryText, type RecoveryNotice } from '../../shared/recovery';
+import { recoveryText, type RecoveryNotice } from '../../shared/library/recovery';
 import { isNewInstall, readAppearance } from '../appearance/appearance-file';
-import { CrashJournal, JOURNAL_FILE } from '../crash-journal';
-import { ShowEngine } from '../engine/show-engine';
-import { makeSource, RecordingTransport } from '../engine/testing';
+import { CrashJournal, JOURNAL_FILE } from '../logs/crash-journal';
+import { ShowEngine } from '../engine/show/show-engine';
+import { makeSource, RecordingTransport } from '../engine/show/testing';
 import { NodeStore } from '../node-mode/node-state';
 import { startupRecovery, type RecoveryFiles } from '../recovery/live-state';
-import { readRole } from '../role';
+import { readRole } from '../app/role';
 import {
   ALPHA25_ENGINE,
   ALPHA25_SESSION,
@@ -34,7 +34,7 @@ beforeEach(() => {
   files = { state: join(dir, 'live-state.json'), cleanMark: join(dir, 'live-state.clean') };
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** The library's ids the saved state names (the engine's test source has presentation p1). */

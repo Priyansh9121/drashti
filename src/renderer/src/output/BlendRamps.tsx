@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { Size } from '../../../shared/scaling';
-import type { ScreenBlend, ScreenPart } from '../../../shared/screen-geometry';
-import { rampAlphas } from '../../../shared/screen-geometry';
+import type { Size } from '../../../shared/screens/scaling';
+import type { ScreenBlend, ScreenPart } from '../../../shared/screens/screen-geometry';
+import { rampAlphas } from '../../../shared/screens/screen-geometry';
 
 /*
  * The edge blend's ramps (x27): over each overlap at the sides of this screen's part of one wide picture, black whose
- * alpha falls from the screen's outer edge inwards, one value a canvas pixel (shared/screen-geometry.ts rampAlphas):
+ * alpha falls from the screen's outer edge inwards, one value a canvas pixel (shared/screens/screen-geometry.ts rampAlphas):
  * the picture's values multiplied by the light's share to the power 1/gamma, so the two projectors' light adds up to
  * the picture's own across the overlap. Drawn once, in the canvas's own pixels, over everything the screen shows and
  * warped with it; nothing changes it while the show runs.

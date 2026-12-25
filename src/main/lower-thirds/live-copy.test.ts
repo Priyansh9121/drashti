@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Layers } from '../../shared/engine/state';
-import type { ScreenConfig, ScreenGroupConfig } from '../../shared/screens';
+import type { ScreenConfig, ScreenGroupConfig } from '../../shared/screens/screens';
 import {
   LIVE_COPY_FIRST_MS,
   LIVE_COPY_FPS,

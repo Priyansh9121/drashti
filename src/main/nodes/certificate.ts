@@ -1,5 +1,5 @@
 import { createHash, generateKeyPairSync, randomBytes, sign, X509Certificate } from 'node:crypto';
-import { cutText } from '../../shared/text';
+import { cutText } from '../../shared/words/text';
 
 /*
  * Main's own certificate for the node link (Session 13). Node's crypto can

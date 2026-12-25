@@ -1,12 +1,12 @@
-import type { BridgePage } from '../shared/bridge-page';
-export { pageOf } from '../shared/bridge-page';
-export type { BridgePage } from '../shared/bridge-page';
-import type { DrashtiBridge } from '../shared/bridge';
-import { bridgeMethodAllowed } from '../shared/ipc-policy';
+import type { BridgePage } from '../shared/bridge/bridge-page';
+export { pageOf } from '../shared/bridge/bridge-page';
+export type { BridgePage } from '../shared/bridge/bridge-page';
+import type { DrashtiBridge } from '../shared/bridge/bridge';
+import { bridgeMethodAllowed } from '../shared/bridge/ipc-policy';
 
 /*
  * Which of the bridge's groups each window's page gets (Sessions 31–36, ARCH-7): only those its own code
- * uses. src/main/release-checks/page-groups.test.ts walks each page's code from its entry and checks this
+ * uses. tests/rules/releasing/page-groups.test.ts walks each page's code from its entry and checks this
  * table against what it uses, both ways. The main process still checks every request as before: this is
  * defence in depth, so a page that something got into reaches no more than its own.
  */
@@ -23,14 +23,10 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'audio',
     'backups',
     'calendar',
-    'captions',
     // The chat with paired phones (alpha.23): its section under LIVE, and the Chat QR in Phones.
     'chat',
-    // Caption words (alpha.22, cap-glossary): File › Live Captions… › Caption Words…, Pro Mode.
-    'captionWords',
-    // Words left out of captions (alpha.24, QA24-CAPCLEAN-1): File › Live Captions… › Words Left Out…, Pro Mode.
-    'captionClean',
     'videoCaptions',
+    'captionClean',
     'drop',
     'engine',
     'events',
@@ -49,8 +45,6 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'media',
     'messages',
     'midi',
-    // Help › Caption and Translation Models… (alpha.22, cap-pack).
-    'modelPacks',
     'music',
     'network',
     'wifiJoin',
@@ -85,21 +79,32 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     // Scheduling on YouTube (x31): Stream settings and the Stream panel.
     'youtube',
     'zoom',
+    'health',
   ],
   // The hall's screens (a video input up now, Session 50: whether this computer has it, and how it stands).
-  output: ['app', 'engine', 'media', 'output', 'videoInputs', 'wirelessCameras'],
+  output: ['app', 'engine', 'media', 'output', 'videoInputs', 'wirelessCameras', 'health'],
   // The audio player.
-  audio: ['audio', 'engine', 'media'],
+  audio: ['audio', 'engine', 'media', 'health'],
   // The stream's picture.
-  stream: ['app', 'engine', 'media', 'output', 'stream', 'videoInputs', 'wirelessCameras'],
-  // The stream's sound (alpha.22, Codex x86): its input, mix, captions' tap and the encoder's sound; the show's state
+  stream: ['app', 'engine', 'media', 'output', 'stream', 'videoInputs', 'wirelessCameras', 'health'],
   // and its own sounds' files, a cue's readiness, the test clock and its page's context and reports; its own
   // faults for the log (app.renderError only, N11).
-  'stream-sound': ['app', 'engine', 'media', 'output', 'stream'],
+  'stream-sound': ['app', 'engine', 'media', 'output', 'stream', 'health'],
   // A node's own window, including its explicitly enabled shared show view. Main-only changes have no node handlers.
   // Its code reaches the panels' "What is this?" (ui/Panel's SectionTitle beside it), whose Open the manual asks the
   // manual (x37; the guides until then), though no panel of its own has a "?".
-  node: ['app', 'engine', 'manual', 'media', 'node', 'output', 'report', 'videoInputs', 'wirelessCameras'],
+  node: [
+    'app',
+    'engine',
+    'manual',
+    'media',
+    'node',
+    'output',
+    'report',
+    'videoInputs',
+    'wirelessCameras',
+    'health',
+  ],
   // A deck's PDF made into pictures.
   pdf: ['pictures'],
   'pdf-export': ['engine', 'media', 'output', 'pdfExport'],
@@ -133,14 +138,14 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'tools',
   ],
   // The Lower Thirds studio (Session 55, Part 16): the lower thirds, and what is up (the engine's state, read only).
-  // Since alpha.22 its preview draws the hall's wallpaper as the screens do (render/WallpaperView.tsx), whose pictures'
+  // Since alpha.22 its preview draws the hall's wallpaper as the screens do (render/wallpaper/WallpaperView.tsx), whose pictures'
   // code reaches the library's looks (media) and a picture's file arriving again (output), as the slide editor's
   // does; the main process refuses their changes from here (only the operator window's).
   'lower-thirds': ['app', 'engine', 'lowerThirds', 'media', 'output'],
   // Picture in Picture's own window (alpha.28 P8, from the top bar): the show (what is up), the cameras and Media's
   // pictures and videos to choose from (read only), the remembered place of the next box, and the box's four engine
-  // commands through tools.command (shared/tool-windows.ts). Nothing of Messages, Timers or the quick bar.
-  pip: ['app', 'engine', 'library', 'pip', 'tools', 'videoInputs'],
+  // commands through tools.command (shared/controls/tool-windows.ts). Nothing of Messages, Timers or the quick bar.
+  pip: ['app', 'engine', 'library', 'pip', 'tools', 'videoInputs', 'health'],
   // The slide editor's window (Session 55, Part 17a): a presentation's slides read and saved, the library's pictures,
   // videos and sounds to put on them (and their looks), the screens (their safe areas), video inputs, timers, and what
   // is up; a picture's file arriving again (output, as every page drawing slides). The video inputs' store reaches the

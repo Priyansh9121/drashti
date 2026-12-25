@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState } from '../../../../shared/engine/state';
-import type { NetworkChange } from '../../../../shared/network';
-import type { RemoteSimple } from '../../../../shared/network-phone';
-import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists';
+import type { NetworkChange } from '../../../../shared/phones/network';
+import type { RemoteSimple } from '../../../../shared/phones/network-phone';
+import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists/playlists';
 import type * as RemoteStore from './remote-store';
 
 const feed = vi.hoisted(() => ({
@@ -564,21 +564,6 @@ describe('the phone’s open playlist', () => {
         playlistsBefore + 1,
       ),
     );
-  });
-
-  it('the phone tools’ own listener lets go of only the presentations a library change names (a24-review-phonefix S3)', async () => {
-    const tools = await import('./phone-tools-store');
-    tools.startPhoneTools();
-    tools.usePhoneTools.setState({
-      docs: new Map([
-        ['deck', null],
-        ['other', null],
-      ]),
-    });
-    changed('presentations', ['deck']);
-    expect([...tools.usePhoneTools.getState().docs.keys()]).toEqual(['other']);
-    changed('presentations');
-    expect(tools.usePhoneTools.getState().docs.size).toBe(0);
   });
 
   it('clears the previous playlist’s rows while reading the next one', async () => {

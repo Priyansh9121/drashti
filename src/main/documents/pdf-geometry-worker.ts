@@ -1,6 +1,6 @@
 import { constants, setPriority } from 'node:os';
 import { z } from 'zod';
-import { normalizeTrustedChromiumPrint } from '../import/normalize-printed-pdf';
+import { normalizeTrustedChromiumPrint } from '../import/pictures/normalize-printed-pdf';
 
 const requestSchema = z
   .object({

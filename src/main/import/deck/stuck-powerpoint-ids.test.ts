@@ -11,7 +11,7 @@ import {
   POWERPOINT_WINDOWS_SHOWN_SCRIPT,
   type PowerShellRunner,
   type Ran,
-} from '../deck-converters';
+} from '../decks/deck-converters';
 
 /*
  * alpha.28 security review (W2, 11 Dec 2026): a PowerPoint Drashti started that did not finish is stopped by its
@@ -25,7 +25,7 @@ const dir = mkdtempSync(join(tmpdir(), 'drashti-stuck-powerpoint-'));
 const standIns: ChildProcess[] = [];
 afterAll(() => {
   for (const child of standIns) child.kill('SIGKILL');
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A process that waits: a stuck PowerPoint, or the program that has a quit PowerPoint's id now. */

@@ -7,7 +7,7 @@ import type { VideoOutSender } from './protocol';
  * Spout on Windows, by Drashti's own small program (tools/video-out/, built by scripts/fetch-video-out.mjs): in the
  * app's resources when packaged (video-out/), in vendor/video-out/<platform>-<arch>/ when run from the repository.
  * The tests' stand-in receiver instead when a test names its file (DRASHTI_TEST_VIDEO_OUT_STAND_IN, honoured only
- * when Drashti is not packaged: src/main/switches.ts). None elsewhere, or when the program is missing: then video out
+ * when Drashti is not packaged: src/main/app/switches.ts). None elsewhere, or when the program is missing: then video out
  * is not offered.
  */
 

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 
 /*
  * Drashti's default opening photo (the owner's decision of 5 Nov 2026, for this one photo only): a photograph of
- * Swamishri, by BAPS (LICENSES/opening/README.md), what the opening shows when nothing is chosen (shared/opening.ts).
+ * Swamishri, by BAPS (LICENSES/opening/README.md), what the opening shows when nothing is chosen (shared/wallpapers/opening.ts).
  * Beside an installed Drashti in its resources' opening/ (electron-builder.yml's extraResources, the Mac's and Windows'
  * alike), and in resources/opening/ in the repository; served to the operator window alone, as
  * drashti-media://opening-default/photo (media/media-protocol.ts). Its file missing, the lamp plays instead, as before,

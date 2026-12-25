@@ -17,6 +17,12 @@
 
 ![Screens: the projector, the stage screen and YouTube](../screenshots/screens-cards.png)
 
+**Remove** beside a screen or a node, and **Delete group**, ask first and name the screens that go dark.
+
+On a Mac, **⌘H** (**Hide Drashti**) never takes the hall's picture away.
+
+**Picture size**, under a screen, has its width and height. A projector or a television never needs it; a wall of LED panels may.
+
 ## A display plugged in
 
 **What it is.** Drashti uses a projector or screen the moment it is plugged in, asking nothing: the first extra screen shows the audience picture; the next shows the stage. A status card says **New screen set up**, with **Change…**; rest the mouse on it for the whole line. The display with these controls is never taken.
@@ -28,8 +34,9 @@
 1. Plug the projector in. A status card says **New screen set up**; rest the mouse on it to see its name.
 2. Press **Change…** to give it another job.
 3. Extend, never mirror: on a Mac, **System Settings**, **Displays**, then **Use as: Extended display**; on Windows, Windows+P, then **Extend**.
+4. If a red notice says that the hall's screen is dark and another display like it is connected, press **Show it there** (Pro Mode), if that display is the hall's.
 
-![Screens with its three cards and the displays](../screenshots/screens-cards-1280x720.png)
+![Screens: each connected display, with the job it has](../screenshots/screens.png)
 
 ## Set Up Screens…
 
@@ -41,7 +48,7 @@
 
 1. Choose **View**, then **Set Up Screens…**
 2. For each display, choose **Audience**, **Stage** or **Not used**. "The controls are on this display" marks the one to keep.
-3. Press **Done**, or **More setup…** for the sound and the stream, then **Finish**.
+3. Press **Done**, or **Sound and stream…** for the sound and the stream, then **Finish**.
 
 ![Set Up Screens…: each display and its job](../screenshots/setup-wizard.png)
 
@@ -61,7 +68,7 @@
 
 After an audience screen is turned on or reloaded mid-show, the picture already up is prepared first. Next then loads ahead as usual. The existing wait for a picture stays at three seconds.
 
-![The top bar with Screens, Audience and Stage](../screenshots/operator-1280x720.png)
+![The top bar with Screens, Audience and Stage](../screenshots/top-bar.png)
 
 ## Keep these screens?
 
@@ -138,7 +145,7 @@ After an audience screen is turned on or reloaded mid-show, the picture already 
 
 ## A second computer (the node)
 
-**What it is.** Another computer that runs more of the hall's screens, following this one (Main) over the network. Pictures and videos are copied to it ahead of time.
+**What it is.** Another computer that runs more of the hall's screens, following this one (Main) over the network. Pictures and videos are copied to it ahead of time. If it loses Main, its screens keep their last picture for 2 minutes, then go black; they come back by themselves when it finds Main again.
 
 **When you would use it.** When the hall has more screens than one computer can drive, or they are far apart.
 

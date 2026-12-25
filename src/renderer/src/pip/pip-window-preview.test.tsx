@@ -2,13 +2,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState, type PipLayer } from '../../../shared/engine/state';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
-import { builtInPipLayout, type PipLayout, type PipLayoutBox } from '../../../shared/pip-layouts';
-import type { VideoInput } from '../../../shared/video-inputs';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip/pip';
+import { builtInPipLayout, type PipLayout, type PipLayoutBox } from '../../../shared/pip/pip-layouts';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
 import type * as EngineStore from '../engine/engine-store';
 import { useEngine } from '../engine/engine-store';
-import { pipShowTransform } from '../render/pip-layout';
-import { pipRect } from '../render/pip';
+import { pipShowTransform } from '../render/pip-box/pip-layout';
+import { pipRect } from '../render/pip-box/pip';
 import type * as WindowStore from './pip-window-store';
 import { usePipWindow } from './pip-window-store';
 import { PipWindow } from './PipWindow';
@@ -18,7 +18,7 @@ import { layoutsView } from './pip-layouts-seam';
  * The owner-look pictures of the merged 28 (N/reports/a28-look/pip-window-side-by-side-light.png): with Side by side
  * chosen in Picture in Picture's window, "How the audience screen will look" still drew the classic corner box. The
  * preview draws the layout the hall's screens will: the chosen one with nothing up, the box up's while one is up
- * (swapped too), each box where its layout puts it, the slides made smaller whole into theirs (render/pip-layout.ts
+ * (swapped too), each box where its layout puts it, the slides made smaller whole into theirs (render/pip-box/pip-layout.ts
  * pipShowTransform), the layout's colour behind. Slides big is the classic box at its place. Placeholder names only.
  */
 

@@ -1,4 +1,4 @@
-import type { RateLimiter } from '../network/limits';
+import type { RateLimiter } from '../network/server/limits';
 import { createHash } from 'node:crypto';
 import { createReadStream, mkdtempSync, type ReadStream, rmSync, writeFileSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
@@ -9,8 +9,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
-import type { NodeHealth, ToNode } from '../../shared/nodes';
-import { NODE_PATHS, NODE_PROTOCOL, versionMismatch } from '../../shared/nodes';
+import type { NodeHealth, ToNode } from '../../shared/nodes/nodes';
+import { NODE_PATHS, NODE_PROTOCOL, versionMismatch } from '../../shared/nodes/nodes';
 import {
   LinkClient,
   openMediaFromMain,
@@ -20,7 +20,7 @@ import {
   type PinnedMain,
 } from '../node-mode/link-client';
 import { makeIdentity } from './certificate';
-import { hashToken } from '../network/tokens';
+import { hashToken } from '../network/server/tokens';
 import { byteRange, type LinkHost, LinkServer } from './link-server';
 
 // The files Main opens for a node, seen by the test (a node gone before its file is sent); otherwise as
@@ -46,7 +46,7 @@ let dir = '';
 afterEach(async () => {
   await server?.stop();
   server = null;
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   dir = '';
 });
 
@@ -238,6 +238,108 @@ describe('the node link', () => {
     again.stop();
   });
 
+  it('follows a clock set to another time on either computer with the next change of the show (alpha.31)', async () => {
+    const { port, host, server: s } = await start();
+    s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });
+    const paired = await pair(port, '482913');
+    if (!paired.ok) throw new Error(paired.message);
+    s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
+    const HOUR = 3_600_000;
+    let set = 0;
+    let offset = null as number | null;
+    let answers = 0;
+    const states: string[] = [];
+    const heard: ToNode[] = [];
+    const client = new LinkClient(
+      paired.main,
+      paired.token,
+      VERSION,
+      {
+        state: (state) => states.push(state),
+        welcome: () => undefined,
+        message: (message) => heard.push(message),
+        clock: (c) => {
+          offset = c.offsetMs;
+          answers++;
+        },
+        removed: () => undefined,
+      },
+      () => Date.now() + set,
+    );
+    client.start();
+    // The six questions of its start: every one of them says the two clocks agree.
+    await expect.poll(() => answers, { timeout: 5000 }).toBeGreaterThanOrEqual(6);
+    expect(Math.abs(offset ?? NaN)).toBeLessThan(500);
+    let rev = 5;
+    for (const by of [-HOUR, HOUR, 24 * HOUR]) {
+      set += by;
+      // Main's next change of the show: its time is not what this computer makes of it.
+      s.engine({
+        kind: 'patch',
+        version: ENGINE_STATE_VERSION,
+        baseRev: rev,
+        rev: ++rev,
+        ops: [{ path: ['blackout'], value: rev % 2 === 0 }],
+        sentAt: Date.now(),
+      });
+      await expect
+        .poll(() => Math.abs((offset ?? NaN) + set) < 500, {
+          timeout: 2000,
+          message: `the node still takes Main's clock as it was before a step of ${String(by)} ms`,
+        })
+        .toBe(true);
+    }
+    // Main's own clock set, as it says: the node goes by the show's time, which that never moves (shared/engine/moments.ts).
+    s.engine({
+      kind: 'patch',
+      version: ENGINE_STATE_VERSION,
+      baseRev: rev,
+      rev: rev + 1,
+      ops: [],
+      sentAt: Date.now(),
+      clockSet: 5 * HOUR,
+    });
+    await expect.poll(() => Math.abs((offset ?? NaN) + set + 5 * HOUR) < 500, { timeout: 2000 }).toBe(true);
+    // Its word of the time alone, at no new revision, is sent on too.
+    s.engine({
+      kind: 'patch',
+      version: ENGINE_STATE_VERSION,
+      baseRev: rev + 1,
+      rev: rev + 1,
+      ops: [],
+      sentAt: 1,
+    });
+    await expect.poll(() => heard.at(-1)).toMatchObject({ type: 'engine', message: { sentAt: 1 } });
+    expect(states.at(-1), 'a clock set is no dead link').toBe('online');
+    client.stop();
+  });
+
+  it('two clocks of Main’s that drifted apart over quiet hours are no clock set: a node that comes then is told the right time (alpha.31)', async () => {
+    const { port, host, server: s } = await start();
+    s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });
+    const paired = await pair(port, '482913');
+    if (!paired.ok) throw new Error(paired.message);
+    s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
+    const real = Date.now.bind(Date);
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => real() + 1200);
+    const offsets: number[] = [];
+    const client = new LinkClient(paired.main, paired.token, VERSION, {
+      state: () => undefined,
+      welcome: () => undefined,
+      message: () => undefined,
+      clock: (c) => offsets.push(c.offsetMs),
+      removed: () => undefined,
+    });
+    try {
+      client.start();
+      await expect.poll(() => offsets.length, { timeout: 5000 }).toBeGreaterThanOrEqual(6);
+      expect(Math.abs(offsets.at(-1) ?? NaN)).toBeLessThan(100);
+    } finally {
+      client.stop();
+      now.mockRestore();
+    }
+  });
+
   it('says plainly when the two computers disagree about the date, and keeps trying', async () => {
     // Main made its certificate on a day still to come by this computer's clock (its clock was
     // wrong, or this one is): not valid yet here. And one made so long ago that it has run out.
@@ -289,7 +391,7 @@ describe('the node link', () => {
       client.stop();
       await s.stop();
       server = null;
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       dir = '';
     }
   });

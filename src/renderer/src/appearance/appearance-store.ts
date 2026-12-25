@@ -3,14 +3,15 @@ import {
   arrangementOrDefault,
   type ArrangementId,
   type ArrangementSelection,
-} from '../../../shared/appearance/arrangements';
-import { arrangementChoiceCommand } from '../../../shared/appearance/combination-selection';
+} from '../../../shared/appearance/arrangements/arrangements';
+import { arrangementChoiceCommand } from '../../../shared/appearance/combinations/combination-selection';
 import type {
   AppearanceView,
   InterfaceMotion,
-  Layout,
   OwnAppearance,
-} from '../../../shared/appearance/appearances';
+} from '../../../shared/appearance/colours/appearances';
+import type { ChosenSwitches } from '../../../shared/appearance/switches/switches';
+import { revealColours31 } from '../motion/showpieces/window-change';
 
 /*
  * The Appearance window (Sessions 39–40): open from View › Appearance…, what it shows (every appearance, the
@@ -20,12 +21,21 @@ import type {
 
 interface AppearanceWindow {
   open: boolean;
+  /** The colour the sun switch is on its way to (ui/switches/day-turn.ts), until it is there. */
+  going: string | null;
+  pending: boolean;
   view: AppearanceView | null;
   /** A choice that could not be made, in words, until the next one works. */
   problem: string | null;
 }
 
-export const useAppearance = create<AppearanceWindow>(() => ({ open: false, view: null, problem: null }));
+export const useAppearance = create<AppearanceWindow>(() => ({
+  open: false,
+  going: null,
+  pending: false,
+  view: null,
+  problem: null,
+}));
 
 export function chooseArrangement(arrangement: ArrangementId): Promise<void> {
   return chooseAppearance(arrangementChoiceCommand(arrangement));
@@ -42,17 +52,21 @@ export function useArrangementSelection(): ArrangementSelection {
   return { arrangement, chooseArrangement };
 }
 
+const snapshotProblem = 'Drashti couldn’t read the appearances. Close this and open it again.';
 let refreshTicket = 0;
 async function refresh(): Promise<void> {
   const ticket = ++refreshTicket;
   try {
     const view = await window.drashti.appearance.view();
     if (ticket !== refreshTicket) return;
-    useAppearance.setState({ view });
+    useAppearance.setState((state) => ({
+      view,
+      problem: state.problem === snapshotProblem ? null : state.problem,
+    }));
   } catch {
     if (ticket !== refreshTicket) return;
     useAppearance.setState({
-      problem: 'Drashti couldn’t read the appearances. Close this and open it again.',
+      problem: snapshotProblem,
     });
   }
 }
@@ -66,11 +80,29 @@ export function closeAppearance(): void {
   useAppearance.setState({ open: false, problem: null });
 }
 
-/** Choose Follow the computer or an appearance: every window changes at once. */
-export async function chooseAppearance(choice: string): Promise<void> {
-  const result = await window.drashti.appearance.choose(choice);
-  useAppearance.setState({ problem: result.ok ? null : result.message });
-  await refresh();
+let pendingChoices = 0;
+
+/**
+ * Choose Follow the computer or an appearance: every window changes at once. A card's colour is poured over the window;
+ * the sun switch shows its own way there (`show`).
+ */
+export async function chooseAppearance(
+  choice: string,
+  show: (choice: string, change: () => Promise<boolean>) => Promise<unknown> = revealColours31,
+): Promise<void> {
+  pendingChoices++;
+  useAppearance.setState({ pending: true });
+  try {
+    await show(choice, async () => {
+      const result = await window.drashti.appearance.choose(choice);
+      useAppearance.setState({ problem: result.ok ? null : result.message });
+      return result.ok;
+    });
+    await refresh();
+  } finally {
+    pendingChoices--;
+    useAppearance.setState({ pending: pendingChoices > 0 });
+  }
 }
 
 /** Make one's own and choose it (Session 40): the new one's id, or why it could not be made. */
@@ -102,16 +134,16 @@ export async function starAppearance(id: string, on: boolean): Promise<void> {
   await refresh();
 }
 
-/** Interface motion (Session 40): Calm, Lively or Off, in every one of Drashti's own windows at once. */
-export async function chooseMotion(motion: InterfaceMotion): Promise<void> {
-  const result = await window.drashti.appearance.setMotion(motion);
+/** How the on/off switches are drawn (alpha.31), in every one of Drashti's own windows at once. */
+export async function chooseSwitches(choice: ChosenSwitches): Promise<void> {
+  const result = await window.drashti.appearance.setSwitches(choice);
   useAppearance.setState({ problem: result.ok ? null : result.message });
   await refresh();
 }
 
-/** The Layout (alpha.28 UI pass): Saral, Ek or Rekha, in every one of Drashti's own windows at once. */
-export async function chooseLayout(layout: Layout): Promise<void> {
-  const result = await window.drashti.appearance.setLayout(layout);
+/** Interface motion (Session 40): Calm, Lively or Off, in every one of Drashti's own windows at once. */
+export async function chooseMotion(motion: InterfaceMotion): Promise<void> {
+  const result = await window.drashti.appearance.setMotion(motion);
   useAppearance.setState({ problem: result.ok ? null : result.message });
   await refresh();
 }

@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
-import { cx } from '../ui/cx';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import { cx } from '../ui/drawing/cx';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 
 /*
  * A row of choices in the Picture in Picture window (alpha.28 P8): one Tab stop, the arrow keys (and Home and End)
- * moving the choice and the focus together (ui/radio.ts), as in any radio group. The window has no show keys of its
- * own, so the arrows are always the group's (in the operator window's panel they are only after the keyboard put the
- * focus there: operator/pip-panel.ts keyboardOnly).
+ * moving the choice and the focus together (ui/buttons/radio.ts), as in any radio group; but for one the mouse chose while a box
+ * is up: the next arrow is the show's (operator/keys/handed-keys.ts).
  * While a change is on its way (`disabled`) the choices say so (aria-disabled) and take no key or click, but keep the
  * keyboard: a disabled button would drop the focus to the page, so Home on the corners, or an arrow, lost it at once
  * (owner-pipspecs, 11 Dec 2026: the panel's keyboard test, re-aimed at the window).
@@ -65,6 +64,7 @@ export function Choices<T extends string>({
             key={c.id}
             type="button"
             role="radio"
+            data-key31=""
             aria-checked={on}
             tabIndex={radioTabIndex(on, i, value !== null)}
             title={c.description}

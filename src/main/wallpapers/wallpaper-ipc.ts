@@ -1,11 +1,8 @@
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import { dialog } from 'electron';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { OldIdleRotation } from '../../shared/idle';
-import { IPC } from '../../shared/ipc';
-import type { ChosenWallpaper, WallpaperResult, WallpapersView } from '../../shared/wallpapers';
+import type { OldIdleRotation } from '../../shared/wallpapers/idle';
+import { IPC } from '../../shared/bridge/ipc';
+import type { ChosenWallpaper, WallpaperResult, WallpapersView } from '../../shared/wallpapers/wallpapers';
 import {
   quotePictureSchema,
   wallpaperIdSchema,
@@ -13,10 +10,11 @@ import {
   wallpaperPathsSchema,
   wallpaperPicturesSchema,
   wallpaperTimingSchema,
-} from '../../shared/wallpapers';
-import type { Db } from '../db/database';
-import { WallpaperRepo } from '../db/wallpapers';
+} from '../../shared/wallpapers/wallpapers';
+import type { Db } from '../db/base/database';
+import { WallpaperRepo } from '../db/show/wallpapers';
 import { handle } from '../ipc/handle';
+import type { KeptPicture } from '../library/media/library-pictures';
 import { sortWallpaperFiles } from './wallpaper-files';
 import { WallpaperService } from './wallpaper-service';
 
@@ -37,8 +35,8 @@ export interface WallpaperIpcDeps {
   operatorWindow: () => BrowserWindow | null;
   /** The picture types Import… offers (every one Drashti imports as a picture). */
   pictureExtensions: () => string[];
-  /** Import a picture file as any import does: its media id, or null. */
-  importPicture: (file: string) => Promise<string | null>;
+  /** Keep a quote's picture in the library, as any picture Drashti makes. */
+  keepPicture: (png: Uint8Array, name: string) => Promise<KeptPicture>;
   /** The wallpapers changed: the operator window hears, and nodes copy their pictures. */
   changed: (view: WallpapersView) => void;
   /** What the idle rotation was set to show (Part 12 took it out): made into a wallpaper once. */
@@ -59,18 +57,7 @@ export function registerWallpapers(deps: WallpaperIpcDeps): WallpaperService {
     media: deps.media,
     engine: deps.engine,
     changed: deps.changed,
-    keepPicture: async (png, name) => {
-      const dir = await mkdtemp(join(tmpdir(), 'drashti-quote-'));
-      try {
-        const file = join(dir, `${name}.png`);
-        await writeFile(file, png);
-        return await deps.importPicture(file);
-      } finally {
-        // Its own folder for a moment: gone once the import has its copy (on Windows a file still held a moment
-        // longer stays in the temporary folder, which the system empties).
-        await rm(dir, { recursive: true, force: true }).catch(() => undefined);
-      }
-    },
+    keepPicture: deps.keepPicture,
   });
   service.start();
   // The idle rotation made into a wallpaper, all of it or none (pairsafe27 PS6). A library refusing that write (a full

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { compareVersions, updateManifestSchema, type UpdateManifest } from '../../shared/updates';
+import { compareVersions, updateManifestSchema, type UpdateManifest } from '../../shared/help/updates';
 import type { Installer } from './installer';
 import { UpdateService } from './update-service';
 
@@ -23,7 +23,8 @@ const { version: NEXT } = JSON.parse(readFileSync(join(process.cwd(), 'package.j
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const body = Buffer.alloc(40_000, 3);

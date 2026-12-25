@@ -1,6 +1,6 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
-import { STOPPED_REFUSAL } from '../../shared/access';
-import type { InvokeChannel, InvokeResult } from '../../shared/ipc';
+import { STOPPED_REFUSAL } from '../../shared/access/access';
+import type { InvokeChannel, InvokeResult } from '../../shared/bridge/ipc';
 import { ipcRequestAllowed } from '../security/ipc-authority';
 
 /**
@@ -96,6 +96,9 @@ export function setGiveWay(wait: ((channel: string) => Promise<() => void> | nul
   giveWay = wait;
 }
 
+/** The same wait for a phone's request, which does as the window's own on this channel (network-service.ts). */
+export const giveWayFor = (channel: InvokeChannel): Promise<() => void> | null => giveWay?.(channel) ?? null;
+
 /** The performance check's watch (Session 15): told of every request answered, and how long it took. */
 let heard: ((channel: string, ms: number) => void) | null = null;
 
@@ -138,6 +141,32 @@ function tellerFor(channel: string): ((outcome: string, error?: unknown) => void
     : null;
 }
 
+/**
+ * A change the library file or its drive refused (alpha.31: full, held by another program, read-only): `words` gives
+ * what to say of it, null for any other error, and `tell` says it to the operator.
+ */
+let unsaved: { words: (error: unknown) => string | null; tell: (words: string) => void } | null = null;
+
+export function sayUnsaved(says: typeof unsaved): void {
+  unsaved = says;
+}
+
+/**
+ * What a request whose handler threw answers: not done, in words, in the shape its own refusal has (the slide editor
+ * waited at "Saving…" for ever for an answer that never came, and nothing said why). `again`: only for now, so an Undo
+ * keeps its step to be pressed again (renderer library/undo/undo.ts). Any other error is thrown on.
+ */
+function answerFor(channel: string, error: unknown, changes: boolean): unknown {
+  const words = unsaved?.words(error) ?? null;
+  if (words === null) throw error;
+  // Always, answered or not: a few never look at their answer.
+  if (changes) unsaved?.tell(words);
+  const refusal = lock?.refusals.get(channel)?.() as { ok?: unknown; message?: unknown } | null | undefined;
+  if (refusal?.ok === false && typeof refusal.message === 'string')
+    return { ...refusal, message: words, again: true };
+  throw error;
+}
+
 /** How an answer went: an `{ ok: false }` answer is not done. */
 const outcomeOf = (answer: unknown): string =>
   answer !== null && typeof answer === 'object' && (answer as { ok?: unknown }).ok === false
@@ -178,22 +207,22 @@ export function handle<C extends InvokeChannel>(
         result = handler(event, ...args);
       } catch (error) {
         tell?.('failed', error);
-        throw error;
+        return answerFor(channel, error, tell !== null) as InvokeResult<C>;
       }
       // Time the synchronous part: that is what blocks the main process.
       note(channel, started);
-      if (tell) {
-        if (result instanceof Promise)
-          void result.then(
-            (answer: unknown) => {
-              tell(outcomeOf(answer));
-            },
-            (error: unknown) => {
-              tell('failed', error);
-            },
-          );
-        else tell(outcomeOf(result));
-      }
+      if (result instanceof Promise)
+        return result.then(
+          (answer) => {
+            tell?.(outcomeOf(answer));
+            return answer;
+          },
+          (error: unknown) => {
+            tell?.('failed', error);
+            return answerFor(channel, error, tell !== null) as InvokeResult<C>;
+          },
+        );
+      tell?.(outcomeOf(result));
       return result;
     };
     const waiting = giveWay?.(channel) ?? null;
@@ -203,7 +232,13 @@ export function handle<C extends InvokeChannel>(
         // Let in before the wait; every gate asked again now its turn has come (gw): one that closed while it waited
         // refuses it as that gate does before a wait, and says so in the log the same way.
         const later = refusedLater(channel, event, args);
-        if (later === 'page') throw new Error('Refused IPC request.');
+        if (later === 'page') {
+          if (tell)
+            unsaved?.tell(
+              'A change was not saved: its window closed while the library was busy. Make it again.',
+            );
+          throw new Error('Refused IPC request.');
+        }
         if (later === 'access') {
           tell?.('refused (not let in)');
           throw new Error(STOPPED_REFUSAL);

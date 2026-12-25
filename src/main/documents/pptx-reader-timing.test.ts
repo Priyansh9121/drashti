@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DeckSlide } from '../../shared/deck';
+import type { DeckSlide } from '../../shared/decks/deck';
 import { editablePicture } from '../import/testing/editable-pptx-fixture';
 import { makeTestDeck, placeholderDeckMedia, type TestDeckSlide } from '../import/testing/make-deck';
 import type { PptxReaderChild, ToPptxReader } from './pptx-reader-protocol';
@@ -56,7 +56,8 @@ const clicks: DeckSlide = {
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 async function read(

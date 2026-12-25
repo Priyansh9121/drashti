@@ -1,9 +1,15 @@
+import type { RecordingGraph } from './recording-input';
+import { loudnessEase } from '../audio/loudness-ease';
 import { retainCueSounds } from '../audio/cue-start-sounds';
-import { CuedStartKeeper } from '../render/cued-start';
+import { CuedStartKeeper } from '../render/video/start/cued-start';
 import { applyVideoEnvelope } from '../audio/video-envelope';
-import { reportVideoCue, reportLoadedVideoCue } from '../render/video-cue-report';
+import { reportVideoCue, reportLoadedVideoCue } from '../render/video/start/video-cue-report';
 import { videoSoundGain } from '../audio/sounds';
-import { CROSSFADE_GO_LEAD_MS, type VideoCrossfade, videoFadeProgress } from '../../../shared/video-cue';
+import {
+  CROSSFADE_GO_LEAD_MS,
+  type VideoCrossfade,
+  videoFadeProgress,
+} from '../../../shared/video-and-sound/video-cue';
 import { bandsText, type ToneChain, toneThrough } from '../audio/tone-chain';
 import type { EngineState } from '../../../shared/engine/state';
 import {
@@ -11,18 +17,17 @@ import {
   type PlaybackSeek,
   playbackPosition,
   STREAM_SOUND_LIMITS,
-} from '../../../shared/media';
-import { musicAside, soundGain, StepAside } from '../../../shared/sound';
-import { STREAM_SOUND_LATENCY, type DeviceChoice, type StreamTestSound } from '../../../shared/stream';
+} from '../../../shared/video-and-sound/media';
+import { kindLevel, musicAside, soundGain, StepAside } from '../../../shared/video-and-sound/sound';
+import { STREAM_SOUND_LATENCY, type DeviceChoice, type StreamTestSound } from '../../../shared/stream/stream';
 import type { Sound } from '../audio/sounds';
 import { soundMoved, soundsOf } from '../audio/sounds';
-import { engineNow } from '../render/clock';
-import { startPlayback } from '../render/playback';
+import { engineNow } from '../render/timer/clock';
+import { startPlayback } from '../render/video/playback';
 import { failureState, findDevice, setSoundState } from './camera';
 import { useProgram } from './program-store';
 import { keepSoundAhead, STREAM_SOUND_AHEAD_S } from './sound-ahead';
-import { KEEP_OUTPUT_LEVEL } from '../render/cue-clock';
-import type { SpeechGraph } from './speech-tap';
+import { KEEP_OUTPUT_LEVEL } from '../render/video/start/cue-clock';
 
 /*
  * The stream's sound: one input (the mixer's line in), held back by the
@@ -31,7 +36,7 @@ import type { SpeechGraph } from './speech-tap';
  * cannot send the hall's sound back. All of it is mixed here, in the
  * stream's sound page, at 48 kHz: none of it reaches a loudspeaker.
  *
- * Session 55, Part 7 (shared/sound.ts): Drashti's own sound here plays as the hall's audio player plays it, each file
+ * Session 55, Part 7 (shared/video-and-sound/sound.ts): Drashti's own sound here plays as the hall's audio player plays it, each file
  * at its even loudness and the music stepping aside under a video with sound. X33: and at the operator's Audio and
  * Video levels, silent while one is muted (soundGain, the hall's own sum): the stream hears what the hall hears.
  */
@@ -97,7 +102,7 @@ export class StreamSound {
   private readonly meter = this.ctx.createAnalyser();
   private readonly out = this.ctx.createMediaStreamDestination();
   /**
-   * Never silent to Chromium while its sound is in use (as a cued picture's graph, render/cue-clock.ts, QA21-S5-3; the
+   * Never silent to Chromium while its sound is in use (as a cued picture's graph, render/video/start/cue-clock.ts, QA21-S5-3; the
    * lead's limit, a22-cue): its device output hears nothing else, and 30 s after the page opened Chromium moved the
    * whole mix to a stand-in sink paced by a timer, 0.13-0.45 of real time on CI's Mac. This constant, below half a
    * 24-bit step, keeps the device's own real-time thread pulling it while connected; nothing reaches the mix, the
@@ -145,16 +150,11 @@ export class StreamSound {
     return this.out.stream.getAudioTracks()[0] ?? null;
   }
 
-  /**
-   * The sound input's own track (Session 55, Part 10, live captions): before the delay, the mix with Drashti's own
-   * sound and the limiter, so captions hear the speaker and never the music or a video.
-   */
-  inputTrack(): MediaStreamTrack | null {
+  recordingTrack(): MediaStreamTrack | null {
     return this.input?.stream.getAudioTracks()[0] ?? null;
   }
-
-  /** Raw microphone on the existing audio render thread, with a silent branch into the stream's mix. */
-  speechGraph(): SpeechGraph | null {
+  /** The existing raw input, and a silent branch into the same graph for local recording. */
+  recordingGraph(): RecordingGraph | null {
     return this.input ? { context: this.ctx, source: this.input.source, sink: this.mix } : null;
   }
 
@@ -491,7 +491,10 @@ export class StreamSound {
       if (own.sound.envelope)
         own.el.dataset['crossfadeGain'] = String(Math.round(videoSoundGain(own.sound, now) * 1e6) / 1e6);
       else delete own.el.dataset['crossfadeGain'];
-      own.gain.gain.setTargetAtTime(this.levelOf(own.sound, musicLevel), this.ctx.currentTime, 0.015);
+      const value = this.levelOf(own.sound, musicLevel);
+      const level = kindLevel(this.state, own.sound.kind);
+      const ease = loudnessEase(own.gain.gain, own.sound.gain ?? 1, level, value, this.ctx.currentTime);
+      own.gain.gain.setTargetAtTime(value, this.ctx.currentTime, ease);
     }
     // How loud the stream is low down and high up (alpha.20, the tests' meter of Sound and picture…'s tones).
     document.body.dataset['bands'] = bandsText(this.meter, this.spectrum);

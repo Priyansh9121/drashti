@@ -9,8 +9,8 @@ import {
   type AccessCheckStatus,
   type AccessGrant,
   type AccessMode,
-} from '../../shared/access-protocol';
-import { readStateTwice, type StateRead, writePrivateState } from '../state-file';
+} from '../../shared/access/access-protocol';
+import { readStateTwice, type StateRead, writePrivateState } from '../files/state-file';
 
 /*
  * This computer's way in (Session 54, E1): the Gmail, the grant and the secret the list gave when its token

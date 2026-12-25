@@ -1,7 +1,14 @@
 import { create } from 'zustand';
-import { type ManualChapterId, manualStart } from '../../../shared/manual';
-import type { OperatorMode } from '../../../shared/mode';
-import { useMode } from '../operator/mode-store';
+import {
+  type IndexedChapter,
+  indexChapter,
+  type ManualChapterId,
+  type ManualRead,
+  manualStart,
+} from '../../../shared/help/manual';
+import { parseMarkdown, passagesOf } from '../../../shared/words/markdown';
+import type { OperatorMode } from '../../../shared/controls/mode';
+import { useMode } from '../operator/top-bar/mode-store';
 
 /*
  * The Drashti Manual's window (x37, Session 60): Help › Drashti Manual…, in either mode, and a panel's "?". Open or
@@ -18,6 +25,8 @@ interface ManualState {
   query: string;
   /** The mode it was last opened in (null: not yet). */
   mode: OperatorMode | null;
+  /** Its words, once read: it opens with them at once from then on. */
+  text: Extract<ManualRead, { ok: true }> | null;
 }
 
 export const useManual = create<ManualState>(() => ({
@@ -26,7 +35,31 @@ export const useManual = create<ManualState>(() => ({
   passage: null,
   query: '',
   mode: null,
+  text: null,
 }));
+
+let reading: Promise<ManualRead> | null = null;
+/**
+ * The manual's words, asked of the main process once for its window, every "?" and Report a Problem: what came with
+ * this Drashti never changes while it runs. One that could not be read is asked for again.
+ */
+export function readManual(): Promise<ManualRead> {
+  reading ??= window.drashti.manual
+    .read()
+    .then((read) => {
+      if (read.ok) useManual.setState({ text: read });
+      return read;
+    })
+    .finally(() => {
+      if (!useManual.getState().text) reading = null;
+    });
+  return reading;
+}
+
+const indexes: Partial<Record<ManualChapterId, IndexedChapter>> = {};
+/** A chapter's words for the search, gone through once. */
+export const chapterIndex = (id: ManualChapterId, text: string): IndexedChapter =>
+  (indexes[id] ??= indexChapter(id, passagesOf(parseMarkdown(text))));
 
 /** Open the manual: as it was (at the mode's start the first time in this mode), or at a chapter's passage. */
 export function showManual(at?: { chapter: ManualChapterId; passage?: number | null }): void {

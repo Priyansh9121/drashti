@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron';
-import { log } from '../log';
-import { packaged, sw } from '../switches';
+import { log } from '../logs/log';
+import { packaged, sw } from '../app/switches';
 
 /*
  * ELEC-1 C (alpha.27, reports/n-a27-switches.md): a packaged Drashti started with DRASHTI_DIAGNOSTICS=1 has a

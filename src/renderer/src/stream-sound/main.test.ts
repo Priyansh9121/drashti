@@ -1,6 +1,6 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import type { RenderErrorReport } from '../../../shared/render-errors';
-import type { ProgramContext } from '../../../shared/stream';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { RenderErrorReport } from '../../../shared/help/render-errors';
+import type { ProgramContext } from '../../../shared/stream/stream';
 
 const h = vi.hoisted(() => ({
   delay: vi.fn(),
@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   level: vi.fn(() => -100),
   pair: vi.fn(),
   stop: vi.fn(),
-  speech: vi.fn<(port: unknown, track: () => unknown, graph: () => unknown) => void>(),
+  recording: vi.fn<(port: unknown, track: () => unknown, graph: () => unknown) => void>(),
   list: vi.fn(() => Promise.resolve()),
   connected: vi.fn(),
   awake: vi.fn<(on: boolean) => void>(),
@@ -24,8 +24,8 @@ vi.mock('../program/sound', () => ({
     useInput = h.input;
     level = h.level;
     track = () => 'generated mix track';
-    inputTrack = () => 'generated raw input';
-    speechGraph = () => 'generated raw graph';
+    recordingTrack = () => 'generated raw input';
+    recordingGraph = () => 'generated raw graph';
     keepOutputAwake = h.awake;
   },
 }));
@@ -35,7 +35,7 @@ vi.mock('../program/encoder-audio', () => ({
     stop = h.stop;
   },
 }));
-vi.mock('../program/speech-tap', () => ({ speechPort: h.speech }));
+vi.mock('../program/recording-input', () => ({ recordingPort: h.recording }));
 vi.mock('../program/camera', () => ({ listDevices: h.list }));
 vi.mock('../program/program-store', () => ({
   useProgram: {
@@ -52,9 +52,13 @@ vi.mock('../engine/engine-store', () => ({
     },
   },
 }));
-vi.mock('../render/clock', () => ({ holdClock: vi.fn() }));
-vi.mock('../render/media-attempts', () => ({ watchGpuRestarts: vi.fn() }));
+vi.mock('../render/timer/clock', () => ({ holdClock: vi.fn() }));
+vi.mock('../render/video/media-attempts', () => ({ watchGpuRestarts: vi.fn() }));
 
+// The page's level meter ticks for as long as the page lives: no tick may come after its test.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval'] });
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -114,12 +118,9 @@ it('keeps the input, delay, raw captions tap, native encoder and four-reading pe
   const native = { close: vi.fn() };
   deliver('encoder-audio', native);
   expect(h.pair).toHaveBeenCalledWith(native, 'generated mix track');
-  const captions = { close: vi.fn() };
-  deliver('speech', captions);
-  expect(h.speech.mock.calls[0]?.[0]).toBe(captions);
-  const tap = h.speech.mock.calls[0] as unknown as [unknown, () => unknown, () => unknown];
-  expect(tap[1]()).toBe('generated raw input');
-  expect(tap[2]()).toBe('generated raw graph');
+  const raw = { close: vi.fn(), start: vi.fn() };
+  deliver('recording-input', raw);
+  expect(h.recording).toHaveBeenCalledWith(raw, expect.any(Function), expect.any(Function));
   const meter = { close: vi.fn(), start: vi.fn(), postMessage: vi.fn() };
   deliver('sound-meter', meter);
   // Start a fresh four-reading window, avoiding any readings while the saved input was awaiting devices.
