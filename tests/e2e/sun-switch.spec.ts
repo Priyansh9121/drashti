@@ -17,7 +17,8 @@ import { cutOff, sizeOperatorWindow } from './window-size';
  * The sun switch (the owner, 25 Dec 2026: "figure out how we get 4 colours in a toggle"): Sunrise, Day, Dusk and Night in
  * one pill of glass. The colours are the window's at once and a light spreads from the knob and takes away what they were;
  * nothing on the window is ever dimmed or out of reach on the way; a second press turns it round; live, by key and with
- * movement off it is a plain change. Placeholder words only.
+ * movement off it is a plain change. In the top bar it is a round key until it is pressed: how it opens and closes there,
+ * and what makes room for it, is sun-switch-bar.spec.ts. Placeholder words only.
  */
 type Action = Parameters<PageGlobals['drashti']['engine']['dispatch']>[0];
 const dispatch = (win: Page, action: Action) =>
@@ -53,6 +54,18 @@ async function rests(win: Page, pill: Locator, name: string): Promise<void> {
       return knob && at ? Math.abs(knob.x + knob.width / 2 - at.x - at.width / 2) / at.width : 1;
     })
     .toBeLessThan(0.1);
+}
+/** The top bar's switch, open under the hand and come to rest. */
+async function opened(win: Page): Promise<Locator> {
+  const bar = win.getByTestId('app-header');
+  const pill = bar.getByTestId('day-switch');
+  // One that a hand has left goes first.
+  await win.mouse.move(700, 500);
+  await expect(pill).toHaveCount(0);
+  await bar.getByTestId('day-key').click();
+  await expect(pill).toBeVisible();
+  await expect(bar.locator('[data-day-moving]')).toHaveCount(0);
+  return pill;
 }
 interface Way {
   /** How many crossings were laid over the window, the most at one time, and whether one took a press. */
@@ -90,17 +103,6 @@ const counted = (win: Page): Promise<Way> =>
     Object.assign(way, { lights: 0, most: 0, takes: false, chosen: [] });
     return was;
   });
-/** Every part of the top bar, where it stands. */
-const barParts = (win: Page) =>
-  win.evaluate(() =>
-    [...document.querySelectorAll('[data-header] button:not([data-day-small] *), [data-header-states]')].map(
-      (part) => {
-        const { left, top, width, height } = part.getBoundingClientRect();
-        return [part.getAttribute('data-testid') ?? part.textContent, left, top, width, height].join(' ');
-      },
-    ),
-  );
-
 test('the pill in the top bar: a press, a second one half-way, the knob, the hand and the keys', async () => {
   test.setTimeout(90_000);
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
@@ -108,7 +110,7 @@ test('the pill in the top bar: a press, a second one half-way, the knob, the han
     await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     await choose(win, 's82');
     await dispatch(win, { type: 'clearAll' });
-    const pill = win.getByTestId('day-switch');
+    const pill = await opened(win);
     await rests(win, pill, 'Day');
     await expect(pill).toHaveAccessibleName('Time of day');
     expect(await cutOff(pill)).toMatchObject({ width: 0, height: 0 });
@@ -140,7 +142,7 @@ test('the pill in the top bar: a press, a second one half-way, the knob, the han
     expect(back.most).toBe(1);
     expect(back.chosen.at(-1)).toBe('s83');
 
-    // The knob itself goes one on: from the night to the sunrise.
+    // The knob itself has nothing to change: a press on it closes the pill, and opens it again as it was.
     const knob = pill.locator("[data-day-part='knob']");
     const press = async () => {
       const box = await knob.boundingBox();
@@ -148,6 +150,10 @@ test('the pill in the top bar: a press, a second one half-way, the knob, the han
       return [box.x + box.width / 2, box.y + box.height / 2] as const;
     };
     await win.mouse.click(...(await press()));
+    await expect(pill).toHaveCount(0);
+    await expect(win.getByTestId('day-key')).toHaveAccessibleName('Time of day: Night');
+    await opened(win);
+    await stop(pill, 'Sunrise').click();
     await rests(win, pill, 'Sunrise');
 
     // Taken along and let go near the dusk.
@@ -178,50 +184,6 @@ test('the pill in the top bar: a press, a second one half-way, the knob, the han
       await expect(stop(pill, name)).toBeFocused();
     }
     expect((await counted(win)).lights).toBe(0);
-  } finally {
-    await app.close();
-  }
-});
-
-test('at 1024 a round key opens it over the bar: nothing else there moves or is cut, and it closes with the choice', async () => {
-  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
-  try {
-    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
-    await choose(win, 's83');
-    await dispatch(win, { type: 'clearAll' });
-    const key = win.getByTestId('day-key');
-    const pill = win.getByTestId('day-switch');
-    await expect(key).toHaveAccessibleName('Time of day: Night');
-    await expect(pill).toHaveCount(0);
-    const box = await key.boundingBox();
-    expect([box?.width, box?.height]).toEqual([32, 32]);
-    expect(await cutOff(key)).toMatchObject({ width: 0, height: 0 });
-    const parts = await barParts(win);
-    await quiet(win);
-
-    await key.click();
-    await expect(pill).toBeVisible();
-    await expect(key).toHaveAttribute('aria-expanded', 'true');
-    expect(await cutOff(pill)).toMatchObject({ width: 0, height: 0 });
-    expect(await barParts(win)).toEqual(parts);
-    await stop(pill, 'Dusk').click();
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's92');
-    await expect(pill).toHaveCount(0);
-    await expect(key).toHaveAccessibleName('Time of day: Dusk');
-    await expect(key).toBeFocused();
-    expect(await barParts(win)).toEqual(parts);
-
-    // Escape and a press elsewhere put it away and choose nothing.
-    await key.click();
-    await expect(pill).toBeVisible();
-    await win.keyboard.press('Escape');
-    await expect(pill).toHaveCount(0);
-    await expect(key).toBeFocused();
-    await key.click();
-    await expect(pill).toBeVisible();
-    await win.locator('[data-header-states]').click();
-    await expect(pill).toHaveCount(0);
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's92');
   } finally {
     await app.close();
   }
@@ -293,16 +255,14 @@ test('out of another colour and back with Undo, the large one in Appearance, and
     await stop(pill, 'Day').click();
     await rests(win, pill, 'Day');
     // The top bar's stands with it.
-    await expect(win.locator('[data-header] [data-day-switch] [aria-checked="true"]')).toHaveAccessibleName(
-      'Day',
-    );
+    await expect(win.getByTestId('day-key')).toHaveAccessibleName('Time of day: Day');
     await win.keyboard.press('Escape');
     await win.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 's76');
 
     await chooseMenuItem(app, 'time-of-day-s83');
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 's83');
-    await rests(win, win.getByTestId('day-switch'), 'Night');
+    await rests(win, await opened(win), 'Night');
   } finally {
     await app.close();
   }
@@ -315,10 +275,12 @@ test('while anything is live, and with movement off, it is a plain change of col
     await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     await choose(win, 's82');
     const pill = win.getByTestId('day-switch');
+    // A press elsewhere, or the hand's leaving, closes it: each press here has it open first.
     await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });
     await expect(win.getByTestId('live-text')).not.toContainText('Nothing live');
     await watch(win);
     await quiet(win);
+    await opened(win);
     await stop(pill, 'Night').click();
     await rests(win, pill, 'Night');
     expect(await counted(win)).toEqual({ lights: 0, most: 0, takes: false, chosen: ['s83'] });
@@ -326,6 +288,7 @@ test('while anything is live, and with movement off, it is a plain change of col
     await dispatch(win, { type: 'clearAll' });
     await win.emulateMedia({ reducedMotion: 'reduce' });
     await quiet(win);
+    await opened(win);
     await stop(pill, 'Sunrise').click();
     await rests(win, pill, 'Sunrise');
     expect((await counted(win)).lights).toBe(0);
@@ -333,133 +296,10 @@ test('while anything is live, and with movement off, it is a plain change of col
     // And it would have been counted: the same press, with nothing in its way.
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     await quiet(win);
+    await opened(win);
     await stop(pill, 'Night').click();
     await rests(win, pill, 'Night');
     expect((await counted(win)).lights).toBe(1);
-  } finally {
-    await app.close();
-  }
-});
-
-test('volunteers read words: at 1440 the pill makes way for what is live before the bar’s keys lose theirs', async () => {
-  test.setTimeout(120_000);
-  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
-  try {
-    await sizeOperatorWindow(app, win, { width: 1440, height: 830 });
-    await choose(win, 's82');
-    const bar = win.getByTestId('app-header');
-    const pill = bar.getByTestId('day-switch');
-    const round = bar.getByTestId('day-key');
-    const LONG = 'Specimen_Demo_Paper 2';
-    // Audience and Stage with their On or Off, unseen, after them.
-    const WORDS = ['Stream', 'Phones', 'Picture in Picture', 'Audience', 'Stage'].map(
-      (word) => expect.stringMatching(`^${word}`) as unknown,
-    );
-    await win.evaluate(
-      async (names) => {
-        const { library } = (globalThis as PageGlobals).drashti;
-        for (const [name, slides] of names) {
-          const words = Array.from({ length: slides }, (_, i) => `Placeholder ${String(i + 1)}`).join('\n\n');
-          const made = await library.newFromWords(name, words);
-          if (!made.ok) throw new Error(made.message);
-        }
-      },
-      [
-        [LONG, 2],
-        ['Placeholder A', 12],
-      ] as [string, number][],
-    );
-    const goLive = async (name: string) => {
-      await openLibrary(win);
-      await win.getByTestId('presentation-row').filter({ hasText: name }).first().click();
-      await closeLibrary(win);
-      await win.getByTestId('slide-thumb').first().click();
-      await expectLiveWords(win, new RegExp(`^${name} · slide 1 of `, 'u'));
-    };
-    /** Which of the two stands there, with every key's words beside it and nothing over the bar's end. */
-    const says = async (which: Locator, when: string) => {
-      await expect(which, when).toBeVisible();
-      await expect
-        .poll(
-          () =>
-            bar.evaluate((header) => {
-              const group = header.querySelector('[data-top-group]');
-              const wide = (part: Element) => part.getBoundingClientRect().width;
-              return {
-                words: [...(group?.querySelectorAll('[data-header-words]') ?? [])]
-                  .filter((words) => wide(words) > 20)
-                  .map((words) => words.textContent),
-                past: Math.max(0, (group?.getBoundingClientRect().right ?? Infinity) - innerWidth),
-              };
-            }),
-          when,
-        )
-        .toEqual({ words: WORDS, past: 0 });
-    };
-    // In every frame one of the two is there: never both, never neither.
-    await win.evaluate(() => {
-      const seen = { frames: 0, wrong: 0, turns: [] as string[] };
-      Object.assign(globalThis, { sunSeen: seen });
-      const look = () => {
-        const all = [
-          ...document.querySelectorAll('[data-header] :is([data-testid="day-switch"], [data-day-key])'),
-        ];
-        seen.frames += 1;
-        if (all.length !== 1) seen.wrong += 1;
-        const now = all[0]?.getAttribute('data-testid') ?? 'none';
-        if (seen.turns.at(-1) !== now) seen.turns.push(now);
-        requestAnimationFrame(look);
-      };
-      requestAnimationFrame(look);
-    });
-
-    await says(pill, 'nothing live');
-    await goLive(LONG);
-    await says(round, 'live');
-    await win.keyboard.press('ArrowRight');
-    await expectLiveWords(win, `${LONG} · slide 2 of 2`);
-    await says(round, 'the next slide');
-    // It stays so for a shorter name too, slide after slide.
-    await goLive('Placeholder A');
-    await says(round, 'a shorter name');
-    await dispatch(win, { type: 'clearAll' });
-    await says(pill, 'nothing live again');
-
-    // One that fits beside the pill: the tenth slide of twelve is no reason to give way.
-    await win.getByTestId('slide-thumb').first().click();
-    for (let slide = 2; slide <= 12; slide++) {
-      await win.keyboard.press('ArrowRight');
-      await expectLiveWords(win, `Placeholder A · slide ${String(slide)} of 12`);
-      await says(pill, `slide ${String(slide)}`);
-    }
-    const seen = await win.evaluate(
-      () =>
-        (globalThis as unknown as { sunSeen: { frames: number; wrong: number; turns: string[] } }).sunSeen,
-    );
-    expect(seen.frames).toBeGreaterThan(100);
-    expect(seen.wrong, 'frames with both or neither').toBe(0);
-    expect(seen.turns).toEqual(['day-switch', 'day-key', 'day-switch']);
-
-    // A colour on its way as a long name goes live: the light is gone, the colour is there, and the round key.
-    await goLive(LONG);
-    await dispatch(win, { type: 'clearAll' });
-    // What was cleared is cut before the keys lose a word, and pointing at it says the whole.
-    await says(pill, 'a long name cleared');
-    const line = win.getByTestId('live-text');
-    expect(await line.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-    await expect(line).toHaveAttribute('title', `Cleared: ${LONG} · slide 1 of 2`);
-    await rests(win, pill, 'Day');
-    await quiet(win);
-    await stop(pill, 'Night').click();
-    await win.keyboard.press('ArrowRight');
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's83');
-    await says(round, 'live on the way');
-    await expect(round).toHaveAccessibleName('Time of day: Night');
-    await expect(win.locator("[data-showpiece31='day'], [data-day-was]")).toHaveCount(0);
-
-    // Another size asks again: there is room for both.
-    await sizeOperatorWindow(app, win, { width: 1920, height: 1000 });
-    await says(pill, 'at 1920, live');
   } finally {
     await app.close();
   }
@@ -474,7 +314,7 @@ const SHOW_OWN = {
   Oops: '[data-testid="show-oops"]',
   'Black-out': '[data-testid="blackout-button"]',
   'Clear all': '[data-testid="layer-bar"] button',
-  // Held, it took a line that comes live in that moment for longer than it is, and the pill made way for nothing.
+  // Held, it took a line that comes live in that moment for longer than it is, and gave up its keys' words for nothing.
   'The top bar': '[data-testid="app-header"]',
 };
 /** What the browser says of a part that moved with no press on it. */
@@ -498,7 +338,6 @@ test('under its copy the window is held for a moment: never the show’s own, an
     await choose(win, 's82');
     const pill = win.getByTestId('day-switch');
     await dispatch(win, { type: 'clearAll' });
-    await rests(win, pill, 'Day');
 
     // More playlists than there is room for, and more slides than Next will need.
     await win.evaluate(async () => {
@@ -532,6 +371,8 @@ test('under its copy the window is held for a moment: never the show’s own, an
     await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 7));
     // What it found is there.
     await expect(win.getByTestId('search-results').locator('li').first()).toBeVisible();
+    await opened(win);
+    await rests(win, pill, 'Day');
     await quiet(win);
     await win.evaluate(
       ({ own, held }) => {
@@ -647,6 +488,8 @@ test('under its copy the window is held for a moment: never the show’s own, an
       await expect(win.getByTestId('live-text')).not.toContainText('Nothing live');
       await dispatch(win, { type: 'clearAll' });
       await quiet(win);
+      const pressing = typeof after === 'number';
+      if (pressing) await opened(win);
       const { rev } = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
       const button = what === 'black' ? SHOW_OWN['Black-out'] : SHOW_OWN.Next;
       const doing = win.evaluate(
@@ -685,10 +528,10 @@ test('under its copy the window is held for a moment: never the show’s own, an
         { button, key: what === 'key', after, held: HELD, plain: colour === 'Day' ? 's83' : 's82' },
       );
       if (after !== null) colour = colour === 'Day' ? 'Night' : 'Day';
-      if (typeof after === 'number') await stop(pill, colour).click();
+      if (pressing) await stop(pill, colour).click();
       const { at, held, hit } = await doing;
       expect.soft(hit, `${what}: the button is there to be pressed`).toBe(true);
-      expect.soft(held > 0, `${what}: while the window is held`).toBe(typeof after === 'number');
+      expect.soft(held > 0, `${what}: while the window is held`).toBe(pressing);
       const paint = () =>
         hall.evaluate(
           (rev) =>
@@ -696,7 +539,8 @@ test('under its copy the window is held for a moment: never the show’s own, an
           rev,
         );
       await expect.poll(paint, `${what}: its picture in the hall`).not.toBeNull();
-      await rests(win, pill, colour);
+      if (pressing) await rests(win, pill, colour);
+      else await expect(win.getByTestId('day-key')).toHaveAccessibleName(`Time of day: ${colour}`);
       await expect(win.locator(HELD)).toHaveCount(0);
       return ((await paint()) ?? 0) - at;
     };
@@ -727,6 +571,7 @@ test('under its copy the window is held for a moment: never the show’s own, an
     await dispatch(win, { type: 'setBlackout', on: false });
     await dispatch(win, { type: 'clearAll' });
     await quiet(win);
+    await opened(win);
     const without = win.evaluate(
       (held) =>
         new Promise<number>((done) => {

@@ -4,6 +4,7 @@ import { APPROVED_APPEARANCES_30 } from './approved-appearance30';
 import {
   APPROVED_COLOURS_30,
   approvedConsoleVars30,
+  BAR_EDGE31,
   BAR_PLACE31,
   keyTop30,
   nearestApprovedColour30,
@@ -284,6 +285,9 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
         const bead = approvedConsoleVars30(t)['--console-bar-bead'] ?? '';
         const place = over(t.hdt, BAR_PLACE31, t.hd);
         expect(contrastRatio(bead, place), id).toBeGreaterThanOrEqual(3);
+        // The key's edge on the bar, and the half of its sign in the bar's words' colour.
+        expect(contrastRatio(over(t.hdt, BAR_EDGE31, t.hd), t.hd), `${id} edge`).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(t.hdt, place), `${id} sign`).toBeGreaterThanOrEqual(3);
         if (contrastRatio(t.acb, place) >= 3) expect(bead, id).toBe(t.acb);
         // Red in the bar is LIVE's alone.
         const { c, h } = hexToOklch(bead);

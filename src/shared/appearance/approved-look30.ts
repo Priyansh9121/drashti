@@ -167,6 +167,8 @@ export function barKey31(
 
 /** How much of the bar's words a place in it is tinted with (the time of day's, ui/switches/day-switch.css). */
 export const BAR_PLACE31 = 0.14;
+/** And of its edge, so that it is seen to be a key. */
+export const BAR_EDGE31 = 0.55;
 /** The small bead on that place: the colour's own metal, else its knob's, where it stands out there; else the bar's words. */
 export function barBead31(paints: ApprovedColour30['t']): string {
   const place = over(paints.hdt, BAR_PLACE31, paints.hd);

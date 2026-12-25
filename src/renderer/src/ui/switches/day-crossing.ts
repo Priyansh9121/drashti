@@ -1,5 +1,5 @@
+import { MORPH31 } from '../../motion/answers31';
 import { CONSOLE_LINEAR30 } from '../../motion/console-motion30';
-import { showpiece31 } from '../../motion/showpiece31';
 import { lay31 } from '../../motion/window-change31';
 import {
   between,
@@ -26,6 +26,8 @@ export { near };
 
 /** From one stop to the next, two on, and from end to end. */
 const LONG = [520, 700, 820, 900] as const;
+/** The knob by itself, from any stop to any. */
+const GLIDES = 260;
 /** One step of the drawing every so many ms; between two the graphics chip fills in. */
 const STEP = 36;
 
@@ -52,21 +54,32 @@ export function knobWay(from: Stand, to: Stand, steps: number): Stand[] {
   });
 }
 
-let slides: { way: Stand[]; born: number; ms: number; moves: Animation[] } | null = null;
+interface Going {
+  way: readonly Stand[];
+  moves: Animation[];
+}
+let slides: Going | null = null;
+
+/** How far a movement is, from 0 to 1, as it is drawn now. */
+export const partOf = (moves: readonly Animation[]): number =>
+  moves[0]?.effect?.getComputedTiming().progress ?? 1;
 
 /** Where the knob is now: half-way, or where it was last drawn. */
-function now(face: Element): Stand | undefined {
+export function now(face: Element): Stand | undefined {
   if (!slides) return standing(face);
-  const { way, born, ms } = slides;
-  const at = Math.min(1, (performance.now() - born) / ms) * (way.length - 1);
+  const { way, moves } = slides;
+  const at = partOf(moves) * (way.length - 1);
   const [a, b] = [way[Math.floor(at)], way[Math.ceil(at)]];
   return a && b && between(a, b, at % 1);
 }
 
-/** The knob and all that changes with it go there, on every switch. */
-function slide(faces: readonly Element[], from: Stand, to: Stand): Promise<void> {
-  const ms = LONG[Math.min(3, Math.round(Math.abs(to.at - from.at)))] ?? 900;
-  const way = knobWay(from, to, Math.round(ms / STEP));
+/** Every part of these switches goes that way, from wherever it is; they are painted as they end. */
+function go(
+  faces: readonly Element[],
+  way: readonly Stand[],
+  duration: number,
+  easing: string,
+): Promise<void> {
   const looks = way.map(dayLook);
   const old = slides?.moves ?? [];
   const moves = faces.flatMap((face) =>
@@ -75,12 +88,13 @@ function slide(faces: readonly Element[], from: Stand, to: Stand): Promise<void>
       const first = JSON.stringify(frames[0]);
       return frames.every((frame) => JSON.stringify(frame) === first)
         ? []
-        : [node.animate(frames as Keyframe[], { duration: ms, easing: CONSOLE_LINEAR30, fill: 'both' })];
+        : [node.animate(frames as Keyframe[], { duration, easing, fill: 'both' })];
     }),
   );
-  for (const face of faces) paintDay(face, to);
+  const last = way.at(-1);
+  if (last) for (const face of faces) paintDay(face, last);
   for (const move of old) move.cancel();
-  const mine = { way, born: performance.now(), ms, moves };
+  const mine = { way, moves };
   slides = mine;
   const over = () => {
     for (const move of moves) move.cancel();
@@ -88,6 +102,26 @@ function slide(faces: readonly Element[], from: Stand, to: Stand): Promise<void>
   };
   return Promise.all(moves.map((move) => move.finished)).then(over, over);
 }
+const every = () => [...document.querySelectorAll('[data-day-switch]')];
+/** Straight there, in steps close enough for every part to go its own way, as an answer to the hand moves. */
+export const goStraight = (faces: readonly Element[], from: Stand, to: Stand, ms: number): Promise<void> =>
+  go(
+    faces,
+    Array.from({ length: 13 }, (_, i) => between(from, to, i / 12)),
+    ms,
+    MORPH31,
+  );
+
+/** The knob and all that changes with it go there, on every switch. */
+function slide(pressed: Element, stop: number): Promise<void> {
+  const to = standAt(stop);
+  const from = now(pressed) ?? to;
+  const ms = LONG[Math.min(3, Math.round(Math.abs(to.at - from.at)))] ?? 900;
+  return go(every(), knobWay(from, to, Math.round(ms / STEP)), ms, CONSOLE_LINEAR30);
+}
+/** The knob alone, while the window takes its new colours at once: an answer to the press, no showpiece. */
+export const glideDay = (pressed: Element, stop: number): Promise<void> =>
+  goStraight(every(), now(pressed) ?? standAt(stop), standAt(stop), GLIDES);
 
 /** How long the light is on its way to the farthest corner. */
 const SPREADS = 620;
@@ -186,8 +220,6 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
         first.cancel();
         draw(Math.max(0, part));
       }
-      // What went live finds the knob where it belongs.
-      if (!showpiece31()) for (const move of slides?.moves ?? []) move.finish();
       if (own.way < 0 && spreading === own) await turned(() => drawnIn(own.was, choose));
     };
     lay31('day', [], () => {
@@ -222,9 +254,7 @@ async function change(pressed: Element, { id, choose }: Asked): Promise<void> {
 
 /** Go to a stop from wherever the switch stands, half-way too. Over once knob and window have come to rest. */
 export async function crossDay(pressed: Element, stop: number, asked: Asked): Promise<void> {
-  const to = standAt(stop);
-  const slid = slide([...document.querySelectorAll('[data-day-switch]')], now(pressed) ?? to, to);
-  await Promise.all([slid, change(pressed, asked)]);
+  await Promise.all([slide(pressed, stop), change(pressed, asked)]);
   await choosing;
   // Not at once: the hand is on its way.
   near(pressed, 600);

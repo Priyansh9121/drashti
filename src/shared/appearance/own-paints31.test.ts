@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, deltaE00, over } from '../contrast';
 import type { Appearance, AppearanceBase } from './appearances';
-import { approvedConsoleVars30, BAR_PLACE31, keyMetal30, keyTop30 } from './approved-look30';
+import { approvedConsoleVars30, BAR_EDGE31, BAR_PLACE31, keyMetal30, keyTop30 } from './approved-look30';
 import { madeAppearance, neverWanted31, ownFamily31 } from './derive';
 import { hexToOklch, oklchToHex } from './oklch';
 import { ownPaints31 } from './own-paints31';
@@ -100,9 +100,14 @@ describe.each(['dark', 'light'] as const)('a colour of one’s own, %s', (base) 
       const { t } = on(a);
       return [[t.tg, t.s3]];
     });
-    least('the time of day’s bead', 3, (a) => {
+    least('the time of day’s key: its sign, both halves, and its edge', 3, (a) => {
       const { t, vars } = on(a);
-      return [[vars['--console-bar-bead'] ?? '', over(t.hdt, BAR_PLACE31, t.hd)]];
+      const place = over(t.hdt, BAR_PLACE31, t.hd);
+      return [
+        [vars['--console-bar-bead'] ?? '', place],
+        [t.hdt, place],
+        [over(t.hdt, BAR_EDGE31, t.hd), t.hd],
+      ];
     });
     least('edges', 3, (a) => {
       const { t, vars, grounds } = on(a);

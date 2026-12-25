@@ -6,21 +6,30 @@ import { cx } from './cx';
  * (and always read in full by screen readers). Leaves room above and below
  * for Gujarati and Devanagari marks. On hover in its title, unless systemTip
  * is false: where the window's own Tooltip round it says the whole words, so
- * two tips never disagree (the top bar's live line, StatusLine.tsx).
+ * two tips never disagree (the top bar's live line, StatusLine.tsx). Its last words `tail` stay whole, and what is
+ * before them is cut: a long name's slide number.
  */
 export function Truncate({
   text,
   className,
   systemTip = true,
+  tail = '',
   ...data
-}: { text: string; className?: string; systemTip?: boolean } & DataAttributes) {
+}: { text: string; className?: string; systemTip?: boolean; tail?: string } & DataAttributes) {
   return (
     <span
       title={systemTip ? text : undefined}
-      className={cx('block min-w-0 truncate leading-normal', className)}
+      className={cx('min-w-0 truncate leading-normal', tail ? 'flex' : 'block', className)}
       {...data}
     >
-      {text}
+      {tail ? (
+        <>
+          <span className="min-w-0 truncate">{text.slice(0, -tail.length)}</span>
+          <span className="max-w-full shrink-0 truncate whitespace-pre">{tail}</span>
+        </>
+      ) : (
+        text
+      )}
     </span>
   );
 }

@@ -1,6 +1,6 @@
 import { ConsoleBrandTile, ConsoleModeGroup } from '../ui/ConsoleHeaderParts';
 import { useRef, type ReactNode } from 'react';
-import { useTopBarDay, useTopBarFolds } from './top-bar-fold';
+import { useTopBarFolds } from './top-bar-fold';
 import { HeaderCalendar } from './HeaderCalendar';
 import type { ToolRailPlacement } from './tool-dock-navigation';
 import './header-arrangement.css';
@@ -158,9 +158,7 @@ export function Header({
   // A side rail has no header chips to fold, but its states still need the same measured give-way order.
   const header = useRef<HTMLElement>(null);
   const keys = useRef<HTMLDivElement>(null);
-  const pillFrom = toolPlacement === 'topbar' ? 1920 : 1440;
-  useTopBarFolds(arranged && toolPlacement !== 'topbar', header, 0, 0, pillFrom);
-  const dayRound = useTopBarDay((s) => s.round);
+  useTopBarFolds(arranged && toolPlacement !== 'topbar', header, 0, 0);
   const crowded = useNetwork((s) => s.status?.on ?? false);
   const phonesOpen = useNetwork((s) => s.open);
   const streamOpen = useStream((s) => s.panelOpen);
@@ -316,8 +314,8 @@ export function Header({
         </div>
         {arranged && <TopCards keys={keys} platform={platform} />}
         <Divider />
-        {/* The time of day (alpha.31): four colours in one pill of glass; a round key where the bar has no room for it. */}
-        {arranged && <HeaderDaySwitch wideFrom={pillFrom} round={dayRound} />}
+        {/* The time of day (alpha.31): a round key; pressed, four colours in one pill of glass, and the keys make room. */}
+        {arranged && <HeaderDaySwitch />}
         {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
         <ConsoleModeGroup mode="pro" toggle={toSimple}>
           <Tooltip

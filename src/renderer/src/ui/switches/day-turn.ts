@@ -1,5 +1,6 @@
 import { FOLLOW, type AppearanceView } from '../../../../shared/appearance/appearances';
 import { SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
+import { answering31 } from '../../motion/answers31';
 import { showpiece31 } from '../../motion/showpiece31';
 import { useNotice } from '../../operator/notice-store';
 import { chooseAppearance, useAppearance } from '../../appearance/appearance-store';
@@ -7,8 +8,9 @@ import { paintDay, standAt } from './day-look';
 
 /*
  * What a press of the sun switch does (alpha.31): the knob goes to its stop and every window takes that stop's colour.
- * The way there is a showpiece (day-crossing.ts), for the mouse and while nothing is live; else the colour is
- * there at once and the knob with it.
+ * The way there is a showpiece (day-crossing.ts), for the mouse and while nothing is live. Else the colour is there at
+ * once, and under a hand the knob alone glides to its stop, live too: it is one switch whatever is on the screens. For a
+ * key, and with movement off, the knob is there at once as well.
  */
 
 /** Which stop a colour is; -1 for every other one. */
@@ -27,7 +29,13 @@ const plainly = (_choice: string, change: () => Promise<boolean>): Promise<boole
 function say(text: string, back?: () => void): void {
   const { text: stands, undo: ours } = useNotice.getState();
   if (stands !== null && ours?.text !== stands) return;
-  useNotice.setState({ text, undo: back ? { text, run: back } : null });
+  useNotice.setState({ text, undo: { text, run: back } });
+  // It is about this colour: with the next one, whoever chooses it, it has gone.
+  const gone = new MutationObserver(() => {
+    gone.disconnect();
+    if (useNotice.getState().text === text) useNotice.setState({ text: null, undo: null });
+  });
+  gone.observe(document.documentElement, { attributeFilter: ['data-appearance'] });
 }
 
 /** What was chosen before, in words, and the way back: said for a colour the switch itself cannot bring back. */
@@ -60,6 +68,10 @@ export async function turnTo(stop: number, on: Element): Promise<void> {
     if (showpiece31()) {
       const { crossDay } = await nearDay();
       await crossDay(on, stop, { id, choose });
+    } else if (answering31()) {
+      const colour = view.shown === id ? undefined : choose(id);
+      const { glideDay } = await nearDay();
+      await Promise.all([glideDay(on, stop), colour]);
     } else {
       for (const face of document.querySelectorAll('[data-day-switch]')) paintDay(face, standAt(stop));
       if (view.shown !== id) await choose(id);

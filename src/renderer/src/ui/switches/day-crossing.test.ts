@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
-import { crossDay, knobWay } from './day-crossing';
+import { MORPH31 } from '../../motion/answers31';
+import { crossDay, glideDay, knobWay } from './day-crossing';
 import { beadStand, paintDay, standAt, standing } from './day-look';
 
 /*
@@ -43,6 +44,12 @@ let over: Part[] = [];
 let clock = 0;
 
 class Move {
+  constructor(private readonly took = 1) {}
+  private readonly born = clock;
+  /** As the browser says how far it is, but in even steps. */
+  effect = {
+    getComputedTiming: () => ({ progress: Math.min(1, (clock - this.born) / this.took) }),
+  };
   ends: () => void = () => undefined;
   finished = new Promise<void>((ends) => {
     this.ends = ends;
@@ -63,9 +70,11 @@ class Part {
     this.children.push(...parts);
   }
   moved: { transform: string }[][] = [];
-  animate(frames: { transform: string }[]): Move {
+  took: [ms: number, how: string][] = [];
+  animate(frames: { transform: string }[], { duration, easing }: { duration: number; easing: string }): Move {
     this.moved.push(frames);
-    const move = new Move();
+    this.took.push([duration, easing]);
+    const move = new Move(duration);
     moves.push(move);
     return move;
   }
@@ -255,15 +264,20 @@ describe('the crossing', () => {
     expect(choose).toHaveBeenCalledTimes(2);
   });
 
-  it('is done at once when something goes live: the light gone, the look the new one, the knob there', async () => {
+  it('is over at once when something goes live: the light gone, the look the new one; the knob goes on to its stop', async () => {
     const crossed = vi.fn();
     void press(3).then(crossed);
     await pass(100);
     may = false;
     await pass(48);
     expect(lit()).toHaveLength(0);
-    expect(crossed).toHaveBeenCalledOnce();
     expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
+    // It never jumps: no movement of it is ended or begun anew.
+    expect(crossed).not.toHaveBeenCalled();
+    expect(pill.children[0]?.moved).toHaveLength(1);
+    for (const move of moves) move.ends();
+    await turn();
+    expect(crossed).toHaveBeenCalledOnce();
   });
 
   it('only slides the knob home where the look is already the one asked for', async () => {
@@ -287,5 +301,43 @@ describe('the crossing', () => {
     await pass(32);
     expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
     expect(lit()).toHaveLength(0);
+  });
+});
+
+describe('the knob by itself, while something is live', () => {
+  const knob = () => pill.children[0];
+  /** How far along it is in each step, in hundredths of its own width. */
+  const places = (way = 0) =>
+    (knob()?.moved[way] ?? []).map(({ transform }) => Number(/translateX\((.*?)%\)/u.exec(transform)?.[1]));
+
+  it('is a quarter of a second from where it is to its stop, in one go, with nothing laid over the window', async () => {
+    // One stop on, one back, and from the day to the night.
+    for (const stop of [2, 0, 3]) {
+      paintDay(pill as unknown as Element, standAt(1));
+      const way = knob()?.moved.length ?? 0;
+      const glided = glideDay(pill as unknown as Element, stop);
+      // Out of the hand at once and softly to rest, as every answer to it (motion/answers31.ts).
+      expect(knob()?.took.at(-1)).toEqual([260, MORPH31]);
+      const at = places(way);
+      const steps = at.slice(1).map((x, i) => (x - (at[i] ?? 0)) * Math.sign(stop - 1));
+      // Never still and never back.
+      expect(Math.min(...steps)).toBeGreaterThan(0);
+      expect(standing(pill as unknown as Element)).toEqual(standAt(stop));
+      for (const move of moves) move.ends();
+      await glided;
+    }
+    expect(over).toHaveLength(0);
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it('turns round from where it is at a second press', async () => {
+    void glideDay(pill as unknown as Element, 3);
+    clock += 80;
+    void glideDay(pill as unknown as Element, 0);
+    const [there, back] = [places(0), places(1)];
+    expect(back[0]).toBeGreaterThan(there[0] ?? Infinity);
+    expect(back[0]).toBeLessThan(there.at(-1) ?? 0);
+    expect(back.at(-1)).toBe(0);
+    await turn();
   });
 });

@@ -64,33 +64,33 @@ describe('the sun switch', () => {
     expect(renderToStaticMarkup(<DayChoice />)).toContain('Placeholder colour is chosen now.');
   });
 
-  it('is one round key named by its stop where the top bar has no room for it', () => {
+  it('is one round key in the top bar, named by its stop, until it is pressed', () => {
     useAppearance.setState({ view: view('s92') });
-    const html = renderToStaticMarkup(<HeaderDaySwitch wideFrom={1440} />);
+    const html = renderToStaticMarkup(<HeaderDaySwitch />);
     expect(html).toContain('aria-label="Time of day: Dusk"');
     expect(html).toContain('aria-expanded="false"');
     expect(radios(html)).toEqual([]);
   });
 
-  it('draws at rest only what is seen of it, and all four stops once it is on its way', () => {
+  it('draws the key of the top bar as only what is seen of it, and its pill, which opens under a hand, whole', () => {
     const parts = () => {
       const html = renderToStaticMarkup(<DaySwitch size="small" />);
       return [...html.matchAll(/data-day-part="((?:glass|face|far)\d)"/gu)].map(([, part]) => part);
     };
     useAppearance.setState({ view: view('s92') });
-    expect(parts()).toEqual(['glass2', 'far0', 'far1', 'far3', 'face2']);
+    // To go to any of the four at once.
+    expect(parts()).toHaveLength(12);
+    // Dusk's glass, its half light and the ring round it.
+    expect(renderToStaticMarkup(<HeaderDaySwitch />).match(/<image/gu)).toHaveLength(3);
     // No stop is lit in another colour, and the knob waits as a bead: in the bar with no glass, whose colours are its own.
     useAppearance.setState({ view: view('s10') });
-    expect(parts()).toEqual(['far0', 'far1', 'far2', 'far3']);
-    const plain = [<DaySwitch key="pill" size="small" />, <HeaderDaySwitch key="round" wideFrom={1440} />];
-    for (const one of plain) {
-      const html = renderToStaticMarkup(one);
-      expect(html).toContain('data-day-part="plain"');
-      expect(html).toContain('data-day-part="bead"');
-      expect(html).not.toContain('<image');
-    }
-    useAppearance.setState({ view: view('s92'), going: 's83' });
-    expect(parts()).toHaveLength(12);
+    const pill = renderToStaticMarkup(<DaySwitch size="small" />);
+    const key = renderToStaticMarkup(<HeaderDaySwitch />);
+    for (const html of [pill, key]) expect(html).toContain('data-day-part="plain"');
+    expect(key).not.toContain('<image');
+    expect(pill).toContain('data-day-part="bead"');
+    // The round key then has the four times of day in little: never an empty place.
+    expect(/<svg data-day-sign.*?<\/svg>/u.exec(key)?.[0].match(/<(?:path|circle)/gu)).toHaveLength(4);
     // The large one is drawn once its window stands: it adds next to nothing to the opening of it.
     expect(renderToStaticMarkup(<DaySwitch size="large" />)).not.toContain('<svg');
   });

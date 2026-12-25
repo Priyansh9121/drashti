@@ -111,6 +111,8 @@ class Part {
       ? this.hovered
       : (what.includes('[data-day-was]') && ('dayWas' in this.dataset || 'showpiece31' in this.dataset)) ||
         (what.includes('[data-day-switch]') && 'daySwitch' in this.dataset) ||
+        (what.includes('[data-header]') && 'header' in this.dataset) ||
+        (what.includes('[data-day-moving]') && 'dayMoving' in this.dataset) ||
         what.includes(`[data-testid='${this.dataset['testid'] ?? '-'}']`);
   closest = (what: string): Part | null => (this.matches(what) ? this : (this.parent?.closest(what) ?? null));
 }
@@ -417,6 +419,19 @@ describe('while the hand rests on the switch', () => {
     gone();
     expect(copies()).toHaveLength(0);
     expect(changed).toHaveLength(0);
+  });
+
+  it('is made once the top bar has opened for it, never on its way: that takes 280 ms', () => {
+    const opens = new Part();
+    opens.dataset['dayMoving'] = '';
+    opens.append(hand);
+    rests();
+    vi.advanceTimersByTime(280);
+    expect(copies()).toHaveLength(0);
+    delete opens.dataset['dayMoving'];
+    changes(opens);
+    vi.advanceTimersByTime(100);
+    expect(copies()).toHaveLength(1);
   });
 
   it('never is of a window that has changed since, and lets one be that changes all the time', () => {

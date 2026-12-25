@@ -45,6 +45,8 @@ const HOLES = 'video, [data-day-switch], [data-day-key]';
 /** What a copy never has: a tooltip, and all that leaves, is on its way out with the press. */
 const NOT_COPIED =
   "[data-showpiece31], [data-day-was], [role='tooltip'], [data-leaving-host], script, style, iframe";
+/** Longer than the top bar takes to open for the switch (day-bar.ts), in ms. */
+const BAR_MOVES = 400;
 /** So far out of sight a part's shade may still be seen, in px. */
 const SHADE = 24;
 
@@ -178,8 +180,8 @@ export function near(hand: Element, quiet = 60): void {
     ready?.node.remove();
     ready = null;
     clearTimeout(due);
-    // Going live changes the window too.
-    if (may()) due = setTimeout(make, quiet);
+    // Going live changes the window too. And while the top bar opens for the switch nothing else is made: it says when.
+    if (may()) due = setTimeout(make, hand.closest('[data-day-moving]') ? BAR_MOVES : quiet);
     else end?.();
   };
   const watch = new MutationObserver((all) => {
