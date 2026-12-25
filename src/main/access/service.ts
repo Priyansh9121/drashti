@@ -24,7 +24,7 @@ import {
   normaliseToken,
 } from '../../shared/access/access-protocol';
 import { cutText } from '../../shared/words/text';
-import { readState, type StateRead, writePrivateState } from '../files/state-file';
+import { readState, type StateRead, throughLock, writePrivateState } from '../files/state-file';
 import type { AccessResult, KeptCheck, SignedAnswer } from './client';
 import { accessState, type AccessState, isLetIn, setAccessState } from './gate';
 import type { ComputerIdResult } from './identity';
@@ -618,12 +618,12 @@ export class AccessService {
   }
 
   /**
-   * …and signed out, as Drashti quits for it: the Gmail last asked for, then the way in itself, the last and at one
-   * stroke. Thrown on, or stopped in the middle, this computer is let in as before; after it, nothing of it is asked,
-   * counted or written again.
+   * …and signed out, as Drashti quits for it: the Gmail last asked for (held by another program, it only stays), then
+   * the way in itself, the last and at one stroke. Thrown on, or stopped in the middle, this computer is let in as
+   * before; after it, nothing of it is asked, counted or written again.
    */
   forget(): void {
-    this.o.asked.write(null);
+    this.remember(null);
     this.o.kept.clear();
     this.dispose();
     this.o.log('info', 'Access: signed out on this computer, for another Gmail');
@@ -1266,9 +1266,11 @@ export class AskedFile implements AccessAsked {
 
   write(gmail: string | null): void {
     if (gmail === null) {
-      rmSync(this.file, { force: true });
       // And a write of it cut short beside it, with the Gmail in it (F6).
-      rmSync(`${this.file}.writing`, { force: true });
+      for (const file of [this.file, `${this.file}.writing`])
+        throughLock(() => {
+          rmSync(file, { force: true });
+        });
       return;
     }
     mkdirSync(dirname(this.file), { recursive: true });

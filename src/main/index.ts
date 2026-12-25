@@ -11676,6 +11676,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       say: (text) => {
         sendToOperator(IPC.app.notice, { text });
       },
+      nextStart: (problem) => {
+        crashJournal.add(problem);
+      },
       restart: (sure) => {
         quitAndRestart(sure, () => undefined);
       },

@@ -23,9 +23,14 @@ export interface AnotherGmailParts {
   /** The question; which button was pressed. */
   ask: (question: MessageBoxOptions) => Promise<number>;
   say: (text: string) => void;
+  /** Said at the next start: a problem noted in the crash journal. */
+  nextStart: (problem: string) => void;
   /** Quit and start again; `sure` runs once nothing can refuse the quit. */
   restart: (sure: () => void) => void;
 }
+
+export const NOT_SIGNED_OUT =
+  'Use Another Gmail… did not work: Drashti could not remove what lets this computer in (another program may have held the file), so it is still let in for the same Gmail as before. Choose it again';
 
 export const anotherGmailQuestion = (gmail: string, owner: boolean): MessageBoxOptions => ({
   type: 'question',
@@ -33,7 +38,7 @@ export const anotherGmailQuestion = (gmail: string, owner: boolean): MessageBoxO
   defaultId: 0,
   cancelId: 0,
   message: 'Use another Gmail on this computer?',
-  detail: `This computer is signed out of ${gmail}, and Drashti starts again at the access page. The library, playlists and settings stay as they are.
+  detail: `This computer is signed out of ${gmail}, and Drashti starts again at the access page. Until the new token comes, Drashti cannot be used on this computer. The library, playlists and settings stay as they are.
 
 To come back in you need the internet, and a token: ask for access there with the other Gmail, and the token comes by email once it is approved. ${
     owner
@@ -60,7 +65,12 @@ export function anotherGmail(o: AnotherGmailParts): () => Promise<void> {
       // A show may have begun meanwhile, or the access ended.
       if (!yes || !isLetIn() || mustWait()) return;
       o.restart(() => {
-        o.service.forget();
+        try {
+          o.service.forget();
+        } catch (error) {
+          o.nextStart(NOT_SIGNED_OUT);
+          throw error;
+        }
       });
     } finally {
       asking = false;
