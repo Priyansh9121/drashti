@@ -23,6 +23,8 @@ const refuse = vi.hoisted(() => ({
   code: 'EBUSY',
   count: 0,
 }));
+/** So many moves of a file just written are refused, as Windows does while a virus scanner or OneDrive reads it. */
+const held = vi.hoisted(() => ({ times: 0 }));
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof FsPromises>();
   return {
@@ -41,6 +43,13 @@ vi.mock('node:fs/promises', async (original) => {
       }
       return actual.writeFile(...args);
     },
+    rename: async (...args: Parameters<typeof actual.rename>) => {
+      if (held.times > 0) {
+        held.times--;
+        throw Object.assign(new Error('placeholder refusal'), { code: 'EBUSY' });
+      }
+      return actual.rename(...args);
+    },
   };
 });
 
@@ -48,6 +57,7 @@ afterEach(() => {
   refuse.match = null;
   refuse.code = 'EBUSY';
   refuse.count = 0;
+  held.times = 0;
 });
 
 function world() {
@@ -187,6 +197,46 @@ describe('a prune error after a scheduled backup finished never removes that bac
       refuse.match = null;
       expect(w.restorable().map((b) => b.rows)).toEqual([['first'], ['first', 'second']]);
     } finally {
+      w.close();
+    }
+  });
+
+  it('one that never goes keeps none of the others (alpha.31): nor the media that only they list, but its own', async () => {
+    const w = world();
+    try {
+      w.add('first');
+      w.media('placeholder-a.bin', 32);
+      await w.run(1, 1);
+      const [stuck] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
+      refuse.match = (path) => slash(path).endsWith(`/${stuck ?? 'none'}`);
+      rmSync(join(w.mediaDir, 'placeholder-a.bin'));
+      for (const day of [2, 3, 4]) {
+        w.media(`placeholder-${String(day)}.bin`, 32);
+        await expect(w.run(day, 1)).resolves.toMatchObject({ pruneError: 'EBUSY' });
+        rmSync(join(w.mediaDir, `placeholder-${String(day)}.bin`));
+      }
+      expect(w.restorable(), 'the stuck one, whole, and the newest').toHaveLength(2);
+      expect(readdirSync(join(w.scheduled, 'Media')).sort()).toEqual([
+        'placeholder-4.bin',
+        'placeholder-a.bin',
+      ]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('a file just copied, held for a moment on Windows, stops no backup (alpha.31)', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    const w = world();
+    try {
+      w.media('placeholder-a.bin', 32);
+      Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+      // Longer than a small file's own waits (175 ms) last.
+      held.times = 4;
+      await expect(w.run(1, 1)).resolves.toMatchObject({ copied: 1, files: 1 });
+      expect(held.times).toBe(0);
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
       w.close();
     }
   });

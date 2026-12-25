@@ -16,7 +16,7 @@ import { pooledBackup } from '../../backup/pooled';
 import { bytesHash, originalWorld } from '../../import/testing/original-fixture';
 import { backupLibrary, checkBackup } from '../backup/backup';
 
-const filesystem = vi.hoisted(() => ({ unsupportedBelow: '' }));
+const filesystem = vi.hoisted(() => ({ unsupportedBelow: '', code: '' }));
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>();
   return {
@@ -25,7 +25,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       if (filesystem.unsupportedBelow && String(args[1]).startsWith(filesystem.unsupportedBelow))
         return Promise.reject(
           Object.assign(new Error('The generated USB filesystem cannot make hard links.'), {
-            code: 'ENOTSUP',
+            code: filesystem.code,
           }),
         );
       return actual.link(...args);
@@ -63,21 +63,26 @@ describe('required original backup filesystem boundaries', () => {
     }
   });
 
-  it('backs up required originals on a generated USB filesystem that refuses hard-link publication', async () => {
-    const w = originalWorld();
-    try {
-      await w.importPdf();
-      expect(bytesHash(readFileSync(w.owned))).toBe(w.hash);
-      filesystem.unsupportedBelow = w.drive;
-      const saved = await backupLibrary(w.db, w.drive, options());
-      expect(existsSync(join(saved.folder, 'backup.json'))).toBe(true);
-      expect(checkBackup(saved.folder, LATEST_VERSION)).toMatchObject({ ok: true, media: false });
-      expect(bytesHash(readFileSync(join(saved.folder, 'Media', w.originalRelative)))).toBe(w.hash);
-      expect(readFileSync(w.owned)).toEqual(w.bytes);
-    } finally {
-      w.clean();
-    }
-  });
+  // As a Mac says it, and as Windows does of an exFAT or FAT32 stick (ERROR_INVALID_FUNCTION; alpha.31).
+  it.each(['ENOTSUP', 'EISDIR'])(
+    'backs up required originals on a generated USB filesystem that refuses hard-link publication (%s)',
+    async (code) => {
+      const w = originalWorld();
+      try {
+        await w.importPdf();
+        expect(bytesHash(readFileSync(w.owned))).toBe(w.hash);
+        filesystem.code = code;
+        filesystem.unsupportedBelow = w.drive;
+        const saved = await backupLibrary(w.db, w.drive, options());
+        expect(existsSync(join(saved.folder, 'backup.json'))).toBe(true);
+        expect(checkBackup(saved.folder, LATEST_VERSION)).toMatchObject({ ok: true, media: false });
+        expect(bytesHash(readFileSync(join(saved.folder, 'Media', w.originalRelative)))).toBe(w.hash);
+        expect(readFileSync(w.owned)).toEqual(w.bytes);
+      } finally {
+        w.clean();
+      }
+    },
+  );
   it('cancels a pooled backup at its final media progress even when its required original is already in the pool', async () => {
     const w = originalWorld();
     try {
