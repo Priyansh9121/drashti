@@ -35,7 +35,7 @@ let win: Page;
 let show: PlaceholderShow;
 test.beforeEach(async () => {
   test.setTimeout(120_000);
-  // GitHub's Windows has no graphics chip, without which the panel does not move, and asks for reduced motion.
+  // GitHub's Windows has no graphics chip, without which the panel does not move.
   ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_GPU_COMPOSITING: 'enabled' }));
   win = await operatorPage(app);
   await win.emulateMedia({ reducedMotion: 'no-preference' });

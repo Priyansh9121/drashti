@@ -137,7 +137,7 @@ test.beforeEach(async () => {
   await setUpScreen(win, 'Main Hall', 0);
   hall = await outputPage(app);
   await outputReady(hall);
-  // GitHub's Windows asks for reduced motion, under which neither the hall nor the gallery plays a show.
+  // Movement allowed, whatever this computer asks for: with less of it neither the hall nor the gallery plays a show.
   for (const page of [win, hall]) await page.emulateMedia({ reducedMotion: 'no-preference' });
   sharpness = await hall.evaluate(() => window.devicePixelRatio);
   await hallSize(1920, 1080);
