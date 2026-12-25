@@ -498,6 +498,8 @@ export const OFFER_SETTLE_MS = 150;
  * redraws Phones and its codes, and the secure address follows; reading the addresses costs well under a millisecond.
  */
 export const ADDRESS_LOOK_MS = 2_000;
+/** The codes stay at an address once it was first at this many looks in a row (stay): a minute. */
+export const STAY_LOOKS = 30;
 /** How long Phones says this computer moved to another network, unless a phone pairs first. */
 export const MOVED_SAID_MS = 10 * 60_000;
 /** A worker that stopped by itself starts again this long after (as before alpha.28's quit fix: a second). */
@@ -556,6 +558,8 @@ export class NetworkService implements EngineTransport {
   private outBy: string | null = null;
   /** The addresses the codes stay at while they are here, whichever the way out is then (stay). */
   private stays: string[] = [];
+  /** The first address at the last look, and at how many looks in a row it has been. */
+  private standing: { address: string | undefined; looks: number } = { address: undefined, looks: 0 };
   /** Its last first address on a network (never none): a different one is a move to another network. */
   private lastFirst: string | null = null;
   /** It moved to another network, while Phones says so (MOVED_SAID_MS, or until a phone pairs). */
@@ -773,16 +777,18 @@ export class NetworkService implements EngineTransport {
   }
 
   /**
-   * The codes stay at the address chosen as the way out, or that phones are connected at, for as long as it is here
-   * (alpha.31): a 4G stick or an Android phone plugged in for the internet becomes the way out, and the hall's phones
-   * cannot reach it. One that was only first for want of a way out (a mixer's card, before the Wi-Fi is there) gives
-   * way. While Phones says this computer moved, the address before may be back in a moment (the Wi-Fi dropped): it is
-   * then the codes' again, and a phone still counted as connected was at that one.
+   * The codes stay at an address for as long as it is here, once it stood first for a minute and is the way out, or
+   * phones are connected (alpha.31): a 4G stick or an Android phone plugged in for the internet becomes the way out,
+   * and the hall's phones cannot reach it. Not before the minute: a cable is all there is for some seconds as the
+   * computer wakes or changes its Wi-Fi. One first only for want of a way out (a mixer's card) gives way. While Phones
+   * says this computer moved, the address before may be back (the Wi-Fi dropped): it is then the codes' again.
    */
   private stay(): void {
     const [first] = this.ipv4Now();
-    const phonesHere = !this.moved && this.connected.size > 0;
-    if (first !== undefined && (first === this.outBy || phonesHere))
+    const looks = first === this.standing.address ? this.standing.looks + 1 : 1;
+    this.standing = { address: first, looks };
+    if (first === undefined || looks < STAY_LOOKS) return;
+    if (first === this.outBy || this.connected.size > 0)
       this.stays = [...(this.moved ? this.stays.slice(0, 1) : []), first];
   }
 
@@ -992,6 +998,7 @@ export class NetworkService implements EngineTransport {
     this.triedAgain = 0;
     // Turned on again, the way out decides afresh.
     this.stays = [];
+    this.standing = { address: undefined, looks: 0 };
     if (raw) this.startServer();
     else void this.stopServer();
     this.changed();

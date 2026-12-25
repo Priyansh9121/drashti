@@ -37,6 +37,7 @@ import {
   OP_CHANNEL,
   START_AGAIN_MS,
   START_AGAIN_WORDS,
+  STAY_LOOKS,
   type NetworkDeps,
 } from './network-service';
 import { hashToken } from './server/tokens';
@@ -2247,7 +2248,8 @@ describe('the address the codes point at is the one this computer goes out by (a
       Object.assign(now, next);
       await vi.advanceTimersByTimeAsync(ADDRESS_LOOK_MS);
     };
-    return { ...t, logs, becomes, codesAt: () => t.statuses.at(-1)?.here?.address };
+    const aMinute = () => vi.advanceTimersByTimeAsync(STAY_LOOKS * ADDRESS_LOOK_MS);
+    return { ...t, logs, becomes, aMinute, codesAt: () => t.statuses.at(-1)?.here?.address };
   };
 
   it('from the first code on; not said in time, it stays, and nothing is drawn again', async () => {
@@ -2263,6 +2265,7 @@ describe('the address the codes point at is the one this computer goes out by (a
 
   it('a 4G stick or an Android phone plugged in for the internet never takes them away from the hall, nor a pairing going on', async () => {
     const t = await listening([HALL], HALL);
+    await t.aMinute();
     const offered = t.service.startPairing('remote', 'Placeholder phone');
     if (!offered.ok || !offered.status.pairing) throw new Error('no code');
     for (const addresses of [
@@ -2277,6 +2280,7 @@ describe('the address the codes point at is the one this computer goes out by (a
 
   it('the hall’s gone, they go to the way out; back in a moment, they are the hall’s again, whatever the way out', async () => {
     const t = await listening([HALL], HALL);
+    await t.aMinute();
     await t.becomes({ addresses: [STICK, HALL], out: STICK });
     await t.becomes({ addresses: [STICK] });
     expect(t.service.status().here).toMatchObject({ address: STICK, moved: true });
@@ -2289,6 +2293,23 @@ describe('the address the codes point at is the one this computer goes out by (a
     expect(t.codesAt()).toBe(STICK);
   });
 
+  it('a cable that is all there is for some seconds, between two Wi-Fis or before the first, never keeps them', async () => {
+    const NEXT = '192.168.5.7';
+    for (const start of [HALL, MIXER]) {
+      const t = await listening([MIXER, start], start);
+      if (start === HALL) await t.aMinute();
+      await t.becomes({ addresses: [MIXER], out: MIXER });
+      await t.becomes({});
+      expect(t.codesAt()).toBe(MIXER);
+      await t.becomes({ addresses: [MIXER, NEXT], out: NEXT });
+      expect(t.codesAt()).toBe(NEXT);
+      // A minute there, and a stick does not move them.
+      await t.aMinute();
+      await t.becomes({ addresses: [MIXER, STICK, NEXT], out: STICK });
+      expect(t.codesAt()).toBe(NEXT);
+    }
+  });
+
   it('a stick there from the start beside the hall’s network: the way out is all that tells them apart, and both are listed', async () => {
     const t = await listening([HALL, STICK], STICK);
     expect(t.service.status().addresses).toEqual([`http://${STICK}:8740`, `http://${HALL}:8740`]);
@@ -2298,6 +2319,7 @@ describe('the address the codes point at is the one this computer goes out by (a
 
   it('turned off and on again, Phones has the way out decide afresh', async () => {
     const t = await listening([HALL, STICK], STICK);
+    await t.aMinute();
     await t.becomes({ out: HALL });
     expect(t.codesAt()).toBe(STICK);
     t.service.setOn(false);
@@ -2310,18 +2332,16 @@ describe('the address the codes point at is the one this computer goes out by (a
   it('a hall whose network leads nowhere keeps them once a phone is connected there', async () => {
     const t = await listening([HALL], null);
     t.fromWorker({ type: 'connected', deviceIds: ['placeholder-phone'] });
-    await t.becomes({});
+    await t.aMinute();
     await t.becomes({ addresses: [STICK, HALL], out: STICK });
     expect(t.codesAt()).toBe(HALL);
   });
 
-  it('a mixer’s card, first before the Wi-Fi is there, gives way to it', async () => {
+  it('a mixer’s card that leads nowhere, first before the Wi-Fi is there, gives way to it however late', async () => {
     const t = await listening([MIXER], null);
+    await t.aMinute();
     expect(t.codesAt()).toBe(MIXER);
     await t.becomes({ addresses: [MIXER, HALL], out: HALL });
-    expect(t.codesAt()).toBe(HALL);
-    // And stays there from then on.
-    await t.becomes({ addresses: [MIXER, STICK, HALL], out: STICK });
     expect(t.codesAt()).toBe(HALL);
   });
 
