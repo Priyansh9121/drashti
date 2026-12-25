@@ -74,6 +74,63 @@ describe('the movements of the drawn lower thirds', () => {
     expect(jumps).toEqual(['OB-15 next 2']);
   });
 
+  it('never show the sun and the moon of the sunrise together: the moon comes and goes while the sun is behind the edge', () => {
+    const numbers = (text: string) => text.split(',').map((value) => parseFloat(value));
+    /** How far a movement of CSS has come at a moment, by its own seconds, delay and curve. */
+    const progress = (css: string, at: number) => {
+      const [, seconds, curve = '', delay] =
+        /animation:\w+ ([\d.]+)s (cubic-bezier\([^)]*\)|linear) ([\d.]+)s/.exec(css) ?? [];
+      const x = Math.min(1, Math.max(0, (at - Number(delay)) / Number(seconds)));
+      if (!curve.startsWith('cubic')) return x;
+      const [x1 = 0, y1 = 0, x2 = 1, y2 = 1] = numbers(curve.slice(13));
+      const along = (a: number, b: number, m: number) =>
+        3 * (1 - m) ** 2 * m * a + 3 * (1 - m) * m * m * b + m ** 3;
+      let [low, high] = [0, 1];
+      for (let i = 0; i < 40; i++) {
+        const middle = (low + high) / 2;
+        if (along(x1, x2, middle) < x) low = middle;
+        else high = middle;
+      }
+      return along(y1, y2, low);
+    };
+    const pieces = drawn(libraryFor(17), 'OB-15', 'next') ?? [];
+    const has = (mark: string) => (piece: Piece30) => piece.faces.some(({ t }) => t.includes(mark));
+    const suns = pieces.filter(has('viewBox="-100'));
+    const moon = pieces.findIndex(has('#c3c8d6'));
+    const dayAgain = pieces[moon + 1];
+    const plate = pieces.at(-1)?.r ?? '';
+    const cqw = (css: string, property: string) =>
+      Number(new RegExp(`(?:^|;)${property}:([-\\d.]+)cqw`).exec(css)?.[1]);
+    const edge = cqw(plate, 'bottom') + cqw(plate, 'height');
+    expect([suns.length, moon, edge]).toEqual([2, 3, 13.4]);
+    /** How far the longest ray of a sun stands above the plate's edge. */
+    const above = ({ r }: Piece30, at: number) => {
+      const pose = (name: string) => {
+        const css = new RegExp(`--${name}:([^;]*)`).exec(r)?.[1] ?? '';
+        return [
+          numbers(css.slice(12))[1] ?? 0,
+          numbers(css.slice(css.indexOf('scale(') + 6))[0] ?? 1,
+        ] as const;
+      };
+      const [from, end, come] = [pose('from'), pose('end'), progress(r, at)];
+      const [down, size] = [0, 1].map((i) => (from[i] ?? 0) + ((end[i] ?? 0) - (from[i] ?? 0)) * come);
+      return cqw(r, 'bottom') + cqw(r, 'height') / 2 - (down ?? 0) + 7.2 * (size ?? 1) - edge;
+    };
+    let [withMoon, withSun] = [0, 0];
+    for (let frame = 0; frame <= 1.35 * 240; frame++) {
+      const at = frame / 240;
+      const moonSeen = progress(pieces[moon]?.o ?? '', at) > 0 && progress(dayAgain?.o ?? '', at) < 1;
+      const sunSeen = suns.some((sun) => above(sun, at) > 0);
+      expect(moonSeen && sunSeen, `${at.toFixed(3)} s`).toBe(false);
+      if (moonSeen) withMoon++;
+      if (sunSeen) withSun++;
+    }
+    expect(withMoon).toBeGreaterThan(48);
+    expect(withSun).toBeGreaterThan(48);
+    for (const ph of ['in', 'rest', 'out'])
+      expect((drawn(libraryFor(17), 'OB-15', ph) ?? []).some(has('#c3c8d6')), ph).toBe(false);
+  });
+
   it('turn a round seal about its own middle, also where a long name has widened the plate', () => {
     const seals = ['MX-06', 'RP-08', 'NW-13', 'OB-13'].map((id) => {
       const lib = libraryFor(40);

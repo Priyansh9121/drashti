@@ -71,6 +71,17 @@ it.each([
   }
 });
 it('NW-02 keeps its five cubes cubes for a long name, their fronts in the plane they had', () => {
+  const order = (piece: Piece30) => Number(/z-index:(\d+)/.exec(piece.o)?.[1]);
+  expect(draw('NW-02', {}, 'next').map(order)).toEqual([0, 1, 2, 3, 4]);
+  // Of two neighbours the one nearer the middle of the screen is in front: no side stands over a letter.
+  expect(draw('NW-02', { 'NW-02': 70 }, 'next').map(order)).toEqual([0, 1, 2, 6, 5]);
+  // The side that turns into the front has the front's gold lines all the way.
+  const lined = (ph: string) =>
+    draw('NW-02', {}, ph).map(({ faces }) =>
+      faces.some(({ f }) => f.includes('rotateY(90deg)') && f.includes('box-shadow')),
+    );
+  expect(lined('next')).toEqual(Array(5).fill(true));
+  expect(lined('rest')).toEqual(Array(5).fill(false));
   const [cube] = draw('NW-02', { 'NW-02': 70 }, 'next');
   const face = (turn: string) => cube?.faces.find(({ f }) => f.includes(turn))?.f ?? '';
   expect(width(cube as Piece30)).toBe(14);
@@ -147,4 +158,18 @@ it('NW03 gives wide native clusters their measured tiles rather than shrinking e
   expect(pieces[2]?.r).toContain('width:1.94cqw');
   expect(pieces[3]?.r).toContain('left:12cqw');
   expect(pieces[3]?.r).toContain('width:7.94cqw');
+});
+
+it('NW-17 takes a side’s gold lines away with the name on it, so the top it turns into is plain, as at rest', () => {
+  const lined = (ph: string) =>
+    draw('NW-17', {}, ph).map(({ faces }) =>
+      faces.map(({ f, t }) => /box-shadow/.test(f) || /box-shadow/.test(t)),
+    );
+  const [bottom, left, right, top, back, front] = [true, false, false, false, true, true];
+  for (const ph of ['in', 'rest', 'next', 'out'])
+    expect(lined(ph), ph).toEqual(Array(10).fill([bottom, left, right, top, back, front]));
+  for (const { faces } of draw('NW-17', {}, 'next')) {
+    expect(faces.at(-1)?.f).not.toContain('box-shadow');
+    expect(faces.at(-1)?.t).toMatch(/^<div style="[^"]*opacity:0;animation:fadeOut [^"]*">.*box-shadow/s);
+  }
 });

@@ -3130,7 +3130,8 @@ export const buildAuthored30 = (s, names) => {
               h: 7.6,
               fit: { key: 'NW-02', width: W5, max: 88 },
               bz: -2.8,
-              z: k,
+              // the cube nearer the middle is in front, so no side stands over a letter
+              z: 5 + (k + 0.5) * w < 50 ? k : 9 - k,
               ...(back && { org: `50% 50% ${back}cqw` }),
               faces: box(
                 w,
@@ -3138,6 +3139,8 @@ export const buildAuthored30 = (s, names) => {
                 w,
                 { ...P.plate, top: mixc(P.P, W, 0.22) },
                 {
+                  // the side that turns into the front brings its gold lines
+                  all: ph === 'next',
                   front: cut(wd(cur), k * w, 0, W5, 7.6),
                   right: ph === 'rest' ? '' : cut(wd(nxt), k * w, 0, W5, 7.6),
                   bg: { right: P.plate.front, left: P.plate.front },
@@ -3933,7 +3936,10 @@ export const buildAuthored30 = (s, names) => {
             p = P.plate.front,
             row = (x) =>
               `<div style="position:absolute;inset:0;${ROW}justify-content:space-between;gap:.7cqw;padding:0 6cqw;"><div data-lt-fit-viewport="" style="width:calc(65% - .35cqw);min-width:0;${T(3.4, ink, 800)}">${x.n}</div><div data-lt-fit-viewport="" style="width:calc(35% - .35cqw);min-width:0;text-align:right;${T(1.8, P.roleC, 600)}">${x.r}</div></div>`,
-            fx = `box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};`;
+            // a side's gold lines come and go with what is written on it: the top it turns into has none
+            lined = (words) =>
+              words +
+              `<div style="position:absolute;inset:0;box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};"></div>`;
           return range(10).map((k) =>
             pc({
               fit: { key: 'NW-17', width: WW, max: 100 },
@@ -3943,19 +3949,12 @@ export const buildAuthored30 = (s, names) => {
               h,
               bz: -2.6,
               z: k < 5 ? k : 10 - k,
-              faces: box(
-                w + 0.03,
-                h,
-                h,
-                P.plate,
-                {
-                  all: 1,
-                  front: gone(cut(row(cur), k * w, 0, WW, h), k * 0.06 + 0.25),
-                  bottom: cut(row(nxt), k * w, 0, WW, h),
-                  bg: { bottom: p, top: p },
-                },
-                fx,
-              ),
+              faces: box(w + 0.03, h, h, P.plate, {
+                front: gone(lined(cut(row(cur), k * w, 0, WW, h)), k * 0.06 + 0.25),
+                back: lined(''),
+                bottom: lined(cut(row(nxt), k * w, 0, WW, h)),
+                bg: { bottom: p, top: p },
+              }),
               i: [tp(0, 16, 0, -180), 0.65, k * 0.06],
               n: [tp(0, 0, 0, 90), 0.6, k * 0.06, { mid: tp(0, -1, -4, 45) }],
               o: [tp(0, 16, 0, 90), 0.4, k * 0.035],
@@ -6163,13 +6162,14 @@ export const buildAuthored30 = (s, names) => {
           return [
             ...(n
               ? [
-                  // the sun sets, a night passes, and the sun it rests with rises on the new name
+                  // the sun sets, a night passes, and the sun it rests with rises on the new name;
+                  // the moon comes and goes while the sun, with its rays, is wholly behind the edge
                   sky(day, { n: null }),
-                  sky(night, comes(0.35, 0.15)),
-                  orb(true, { n: [low, 0.5, 0, { e: 'go' }] }),
-                  orb(false, comes(0.35, 0.15)),
-                  sky(day, { z: 1, ...comes(0.35, 0.8) }),
-                  orb(true, { n: [TP0, 0.6, 0.75, { from: low, e: 'out' }] }),
+                  sky(night, comes(0.32, 0.1)),
+                  orb(true, { n: [low, 0.42, 0, { e: 'go' }] }),
+                  orb(false, comes(0.14, 0.42)),
+                  sky(day, { z: 1, ...comes(0.16, 0.7) }),
+                  orb(true, { n: [TP0, 0.49, 0.86, { from: low, e: 'out' }] }),
                 ]
               : [sky(day), orb(true, { i: [low, 1, 0.55], o: [low, 0.45, 0] })]),
             pc({
