@@ -10,8 +10,8 @@ import { launchApp, openSection, operatorPage, operatorReady, windowShowing } fr
 
 /*
  * sc-picker (15 Dec 2026, the lead: "the operator can pick all 48"): in the built app, the Lower Thirds studio's
- * Animation tab lists each of the 48 reviewed alpha.29 lower thirds by its name; choosing one names it, says its tier
- * plainly, and plays it in the live preview with its own drawing (its LtMotion29 overlay); Save keeps its id in the
+ * Animation tab lists each of the 48 reviewed alpha.29 lower thirds by its name; choosing one names it, says how
+ * it plays, and plays it in the live preview with its own drawing (its LtMotion29 overlay); Save keeps its id in the
  * library. Held still (the computer asking for reduced motion), the preview still draws it, landed. Placeholder words.
  */
 
@@ -43,7 +43,7 @@ const kept = (win: Page) =>
     NAME,
   );
 
-test('the 48 reviewed lower thirds: each chosen in the Studio by its name, its tier said, previewed with its own drawing, and saved with its id; held still, the preview draws it landed', async () => {
+test('the 48 reviewed lower thirds: each chosen in the Studio by its name, how it plays said, previewed with its own drawing, and saved with its id; held still, the preview draws it landed', async () => {
   test.setTimeout(420_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
@@ -83,7 +83,11 @@ test('the 48 reviewed lower thirds: each chosen in the Studio by its name, its t
     await expect(row, id).toHaveAttribute('aria-pressed', 'true');
     await expect(chosen, id).toHaveText(name);
     await expect(studio.getByTestId('lower-third-out-chosen'), id).toHaveText('Its own way out');
-    await expect(note, id).toContainText(REVIEWED_LOWER_THIRD_TIERS_29[id] === 'max' ? 'Max: ' : 'Pro: ');
+    await expect(note, id).toContainText(
+      REVIEWED_LOWER_THIRD_TIERS_29[id] === 'max'
+        ? 'Drawn in 3D where the computer has a graphics chip; without one it plays flat.'
+        : 'It has its own way in, its own life while up, and its own way out.',
+    );
     // The preview plays it with its own drawing: its overlay, measured and drawn with its scene's nodes.
     const overlay = preview.locator(`svg[data-lt-motion29="${id}"]`);
     await expect(overlay, id).toHaveCount(1);
@@ -97,7 +101,7 @@ test('the 48 reviewed lower thirds: each chosen in the Studio by its name, its t
   console.log(`sc-picker: the note in this run: ${JSON.stringify(await note.allInnerTexts())}`);
   await expectNoSeriousA11yIssues(studio, 'the studio: the 48 designs listed, one chosen');
 
-  // Found by the one box, by its name or its tier.
+  // Found by the one box, by its name; "max" still finds what it found.
   const box = studio.getByTestId('lower-third-search');
   await box.fill('cluster');
   expect(await designs.evaluateAll((els) => els.map((el) => el.getAttribute('data-id')))).toEqual([

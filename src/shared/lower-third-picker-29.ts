@@ -1,12 +1,12 @@
 import { animationById, type LowerThirdAnimation } from './lower-third-animations';
-import { type LowerThirdTier, TIER_NAMES } from './lower-third-choreographies';
+import type { LowerThirdTier } from './lower-third-choreographies';
 import { LOWER_THIRD_29_IDS, type LowerThird29Id, reviewedLowerThird } from './lower-third-29';
 import { searchWords } from './lower-third-search';
 
 /*
  * The 48 reviewed alpha.29 lower thirds in the Studio (the lead, 15 Dec 2026: "the operator can pick all 48"). Each is
  * a design with its own way in, its own life while up and its own way out (shared/lt-motion-29), so the Animation tab
- * lists them apart from the library's ways in and out, found by the same one box, under their family and tier.
+ * lists them apart from the library's ways in and out, found by the same one box, under their family.
  *
  * They stay out of the library's offered list (lower-third-studio.ts OFFERED_LIST): that list is what Messages offer
  * too, and what the Performance run plays row by row. Nothing here changes a saved lower third or what is drawn.
@@ -47,7 +47,7 @@ export const REWORK_NAMES_29: Readonly<Partial<Record<LowerThird29Id, string>>> 
 
 /** One of the 48 as the Studio lists it. */
 export interface ReviewedPick29 {
-  /** The heading it is listed under: its family and tier ("Hairline (Pro)"). */
+  /** The heading it is listed under: its family ("Hairline"). */
   group: string;
   animation: LowerThirdAnimation;
   tier: Exclude<LowerThirdTier, 'standard'>;
@@ -68,10 +68,9 @@ function picks(): ReviewedPick29[] {
   for (const id of LOWER_THIRD_29_IDS) {
     const item = reviewedLowerThird(id);
     if (!item || item.tier === 'standard') continue;
-    const group = `${item.family} (${TIER_NAMES[item.tier]})`;
-    const list = groups.get(group) ?? [];
-    list.push({ group, animation: animationById(id), tier: item.tier });
-    groups.set(group, list);
+    const list = groups.get(item.family) ?? [];
+    list.push({ group: item.family, animation: animationById(id), tier: item.tier });
+    groups.set(item.family, list);
   }
   // Each heading once, where its first design is in the reviewed order.
   return [...groups.values()].flat();
@@ -118,16 +117,16 @@ export interface PreviewFacts29 {
 }
 
 /**
- * Plain words under the Animation tab while one of the 48 is chosen: its tier (Max's 3D needs a graphics chip; without
- * one it plays as Pro), and why the preview shows less than it does, where it does.
+ * Plain words under the Animation tab while one of the 48 is chosen: how it plays, and why the preview shows less than it
+ * does, where it does.
  */
 export function reviewedPickNote29(id: string, facts: PreviewFacts29): readonly string[] | null {
   const item = reviewedLowerThird(id);
   if (!item || item.tier === 'standard') return null;
-  const tier =
+  const plays =
     item.tier === 'max'
-      ? 'Max: drawn in 3D here with a graphics chip; without one, the preview shows its flat Pro version.'
-      : 'Pro: it has its own way in, its own life while up, and its own way out.';
+      ? 'Drawn in 3D where the computer has a graphics chip; without one it plays flat.'
+      : 'It has its own way in, its own life while up, and its own way out.';
   const preview =
     facts.motion === 'off'
       ? 'This preview holds it still: Motion is Reduced in Appearance.'
@@ -138,5 +137,5 @@ export function reviewedPickNote29(id: string, facts: PreviewFacts29): readonly 
           : facts.chip !== 'yes'
             ? 'This preview shows only its calm fade: this computer draws without a graphics chip.'
             : null;
-  return preview ? [tier, preview] : [tier];
+  return preview ? [plays, preview] : [plays];
 }

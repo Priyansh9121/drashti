@@ -2,6 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { animationById, animationLength } from '../../src/shared/lower-third-animations';
 import { DESIGN_MOTIONS, isDesignMotion } from '../../src/shared/lower-third-design-motions';
+import { LOWER_THIRD_KINDS } from '../../src/shared/lower-third-kinds';
 import { OFFERED_LIST } from '../../src/shared/lower-third-studio';
 import { MOTION_NAMES, STYLE_NAMES } from '../../src/shared/lower-third-styles';
 import type { LowerThirdTemplate } from '../../src/shared/lower-third-templates';
@@ -855,6 +856,26 @@ test('one search box where an animation is chosen: it finds the ways in and out 
   const tag = (name: string) => tiles.evaluateAll((els, n) => els.map((el) => el.getAttribute(n)), name);
   await picker.getByRole('button', { name: 'All templates', exact: true }).click();
   await expect(tiles).toHaveCount(LOWER_THIRD_TEMPLATES.length);
+  // Five kinds by what each design is (the owner, 25 Dec 2026), then the older ones: a heading each, and a button that
+  // shows one alone, its designs in the table's order. No Pro and no Max anywhere in the picker.
+  const kinds = LOWER_THIRD_KINDS.map((k) => k.name);
+  await expect(picker.locator('h3')).toHaveText([...kinds, 'Older designs']);
+  await expect(picker.getByRole('group', { name: 'Template collections' }).getByRole('button')).toHaveText([
+    'Recommended',
+    'Favourites',
+    'Recently used',
+    ...kinds,
+    'Older designs',
+    'All templates',
+  ]);
+  expect(await picker.innerText()).not.toMatch(/\b(Pro|Max)\b/u);
+  for (const kind of LOWER_THIRD_KINDS) {
+    await picker.getByRole('button', { name: kind.name, exact: true }).click();
+    await expect(picker.locator('h3')).toHaveText([kind.name]);
+    await expect(picker.getByText(kind.line, { exact: true })).toBeVisible();
+    expect(await tag('data-style')).toEqual([...kind.designs]);
+  }
+  await picker.getByRole('button', { name: 'All templates', exact: true }).click();
   await find.fill('from below');
   await expect(tiles).toHaveCount(LOWER_THIRD_TEMPLATES.filter((t) => t.direction === 'up').length);
   expect((await tag('data-direction')).every((d) => d === 'up')).toBe(true);

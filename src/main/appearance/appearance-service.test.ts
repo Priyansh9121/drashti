@@ -588,7 +588,7 @@ describe('AppearanceService', () => {
 
   it('favourites (Session 60): starred and unstarred, kept in the order starred, one there is not refused', () => {
     const dir = fresh();
-    const [first = '', second = ''] = idsOf('Master');
+    const [first = '', second = ''] = idsOf('Classic');
     const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(true));
     expect(service.setFavourite(first, true)).toBe(true);
@@ -609,7 +609,7 @@ describe('AppearanceService', () => {
     const slow = createConsoleAppearanceService({ userData: dir, say: () => undefined, cores: 4 });
     slow.start(new Computer(true));
     expect(slow.now().slow).toBe(true);
-    slow.choose(idsOf('Extreme master')[0] ?? '');
+    slow.choose(idsOf('Jewels and metals')[0] ?? '');
     expect(slow.now().look).toEqual(['light', 'sweep']);
     slow.choose(idsOf('Simple')[0] ?? '');
     expect(slow.now().look).toEqual([]);

@@ -533,7 +533,7 @@ const FAMILIES = [...new Set(CATALOGUE.map(familyOf))].map((family) => ({
   sets: CATALOGUE.filter((a) => familyOf(a) === family),
 }));
 
-/** What the search finds by a family's name: a word of a colour's name or of its family ("Master" is in two of them). */
+/** What the search finds by a family's name: a word of a colour's name or of its family ("Simple" is in both). */
 const foundBy = (words: string) =>
   CATALOGUE.filter((a) => `${a.name}\n${familyOf(a)}`.toLowerCase().includes(words.toLowerCase()));
 

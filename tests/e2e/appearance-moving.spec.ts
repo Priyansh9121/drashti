@@ -21,7 +21,7 @@ import { testFfmpeg } from './stream-helpers';
 
 /*
  * Moving colours (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45; and the owner's
- * "rich movable colours", 23 Dec 2026): soft lights behind the panels of an Extreme master or an Ultra Pro Max, a light
+ * "rich movable colours", 23 Dec 2026): soft lights behind the panels in Signature and in Jewels and metals, a light
  * along the metal under the top bar, and one that passes over a shiny top bar. Behind every word and every control,
  * never on LIVE or the show's controls, by transform and opacity alone; never without a graphics chip (CI's Windows
  * draws without one: there it must never move), and Moving: Off, interface motion Off and Reduce motion hold it still,
@@ -34,12 +34,12 @@ import { testFfmpeg } from './stream-helpers';
  * them back here, in the new lights' own terms. A saved alpha.28 choice other than Black or White is still read as
  * Follow the computer (migrateLegacyColourChoice), which opens in the first dark or the first light colour of the list,
  * as anyone's on a new computer: since 25 Dec 2026 the night and the day of glass, which stand still by the owner's own
- * pictures. The five black and white Ultra Pro Max stood still for part of 23 Dec 2026 (the
+ * pictures. The five black and white of Signature stood still for part of 23 Dec 2026 (the
  * owner: what moves "can cause issues while live sabha, distraction"); that evening he asked for "the button and shiny and
  * other required animations in all appearances", so a light passes over their bar too, and rests while anything is live.
  */
 
-/** The Ultra Pro Max whose light moves: Palace Sunrise. */
+/** The one of Signature whose light moves behind the panels: Palace Sunrise. */
 const MOVER = 's75';
 
 const html = (win: Page) => win.locator('html');
@@ -124,9 +124,9 @@ async function expectResting(win: Page, count: number, why: string): Promise<voi
   await holdStill(async () => (await facts()) === before, 1500, why);
 }
 
-/** An Ultra Pro Max: five pools and the run; an Extreme master: three pools; every other shiny one: only the bar's. */
-const ULTRA = 6;
-const EXTREME = 3;
+/** Palace Sunrise: five pools and the run; Jewels and metals: three pools; every other shiny one: only the bar's. */
+const PALACE = 6;
+const JEWELS = 3;
 const choose = async (win: Page, id: string) => {
   expect(await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), id)).toEqual({
     ok: true,
@@ -246,8 +246,8 @@ test('Moving: Off, interface motion Off and Reduce motion hold every light where
     await operatorReady(win);
     await opened(win);
     for (const [id, count] of [
-      [MOVER, ULTRA],
-      ['s55', EXTREME],
+      [MOVER, PALACE],
+      ['s55', JEWELS],
       ['s31', 0],
     ] as const) {
       await choose(win, id);
@@ -287,7 +287,7 @@ test('Moving: Off, interface motion Off and Reduce motion hold every light where
 const running = (win: Page) =>
   win.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
 
-test('the black and white Ultra Pro Max stand completely still while a slide is live, the light over their bar too: not one pixel of the window changes', async () => {
+test('the black and white of Signature stand completely still while a slide is live, the light over their bar too: not one pixel of the window changes', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_TEST_MOTION_AT_START: 'calm' });
   try {
@@ -296,7 +296,7 @@ test('the black and white Ultra Pro Max stand completely still while a slide is 
     await operatorReady(win);
     await opened(win);
     // Five since the owner took Black Platinum out (23 Dec 2026).
-    const five = APPROVED_COLOURS_30.filter((c) => c.group === 'Ultra Pro Max' && c.id !== MOVER);
+    const five = APPROVED_COLOURS_30.filter((c) => c.group === 'Signature' && c.id !== MOVER);
     expect(five).toHaveLength(5);
     // The light is on its way over the bar as the slide goes up, so it has to come to rest there.
     await choose(win, five[0]?.id ?? '');
@@ -347,7 +347,7 @@ test('the light lies behind every word and control in Pro and Simple Mode, takes
         await win.getByTestId('simple-mode-switch').dblclick();
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       } else await choose(win, MOVER);
-      await expectMoving(win, ULTRA, `${mode}: moves`);
+      await expectMoving(win, PALACE, `${mode}: moves`);
       const got = await win.evaluate(() => {
         const layers = [...document.querySelectorAll<HTMLElement>('.light31, [data-touch-layer]')];
         const facts = layers.map((el) => ({
@@ -405,7 +405,7 @@ test('the light lies behind every word and control in Pro and Simple Mode, takes
           await expect(layer, `${mode}, ${what}`).toBeHidden();
         await win.emulateMedia(off);
       }
-      await expectMoving(win, ULTRA, `${mode}: moves again`);
+      await expectMoving(win, PALACE, `${mode}: moves again`);
     }
   } finally {
     await app.close();
@@ -435,9 +435,9 @@ test('without a graphics chip no light moves, and none of it is a layer of its o
     await opened(win);
     await choose(win, MOVER);
     await expect(html(win)).toHaveAttribute('data-chip', 'no');
-    await expectHeld(win, ULTRA, 'no graphics chip');
+    await expectHeld(win, PALACE, 'no graphics chip');
     // A layer is put together again at every frame, which such a computer pays for even while the light rests.
-    expect(await layersAsked(win)).toEqual(Array(ULTRA).fill(['auto', false]));
+    expect(await layersAsked(win)).toEqual(Array(PALACE).fill(['auto', false]));
   } finally {
     await app.close();
   }
@@ -447,16 +447,16 @@ test('without a graphics chip no light moves, and none of it is a layer of its o
  * At most 3 swings of light a second, over the window and each quarter, and of saturated red (flash-29.ts's judge, WCAG
  * 2.3.1): the flash specs hold Moving Off, as each Take there waits for every window to rest, so the light is judged
  * here alone, with nothing live: since the owner's words of 23 Dec 2026 ("such design can cause issues while live sabha,
- * distraction") no light moves while a slide is up (a31-live-calm.spec.ts), and this one has to see them move. The Ultra
- * Pro Max with five pools, two Extreme masters' three pools, a shiny colour with only the light over its bar, and of the
- * black and white Ultra Pro Max, which have had that light since the evening of 23 Dec, the one where it is strongest
+ * distraction") no light moves while a slide is up (a31-live-calm.spec.ts), and this one has to see them move. Palace
+ * Sunrise with five pools, two of Jewels and metals with three, a shiny colour with only the light over its bar, and of
+ * Signature's black and white, which have had that light since the evening of 23 Dec, the one where it is strongest
  * (Black Ember, on orange). 14 s each: one whole run along the metal is 13. A test for each: the recording's own reading
  * takes about as long again, and on a busy computer the five together ran out of one test's time.
  */
 for (const [id, kinds, count] of [
-  [MOVER, 'light blaze sweep', ULTRA],
-  ['s62', 'light sweep', EXTREME],
-  ['s51', 'light sweep', EXTREME],
+  [MOVER, 'light blaze sweep', PALACE],
+  ['s62', 'light sweep', JEWELS],
+  ['s51', 'light sweep', JEWELS],
   ['s11', 'sweep', 0],
   ['s78', 'sweep', 0],
 ] as const)
@@ -531,13 +531,13 @@ test('recording holds the light still on every computer: at once on a slow one (
       await opened(win);
       await choose(win, MOVER);
       await expect(html(win)).toHaveAttribute('data-slow', cores === '4' ? 'true' : 'false');
-      await expectMoving(win, ULTRA, `${cores} cores`);
+      await expectMoving(win, PALACE, `${cores} cores`);
       await record(app, win);
-      if (cores === '4') await expectHeld(win, ULTRA, 'recording on four cores');
-      else await expectResting(win, ULTRA, 'recording on eight cores');
+      if (cores === '4') await expectHeld(win, PALACE, 'recording on four cores');
+      else await expectResting(win, PALACE, 'recording on eight cores');
       await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.stopRecording());
       // Five minutes more, on either: light-pace31.test.ts has the way back.
-      await expectResting(win, ULTRA, `${cores} cores, the recording ended`);
+      await expectResting(win, PALACE, `${cores} cores, the recording ended`);
     } finally {
       await app.close();
     }

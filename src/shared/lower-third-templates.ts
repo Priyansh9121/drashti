@@ -330,10 +330,6 @@ export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
   })),
 ];
 
-/** The gallery's templates of one effective tier, in the original gallery order. */
-export const templatesOfTier = (tier: LowerThirdTier): LowerThirdTemplate[] =>
-  LOWER_THIRD_TEMPLATES.filter((t) => t.tier === tier);
-
 const BEST_IDS = [
   'name-title',
   'news-band',
