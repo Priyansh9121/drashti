@@ -4,6 +4,7 @@ import type { RefObject } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../../shared/help/report-private';
 import { sinceShowChanged } from '../../engine/show-changed';
 import { QUIET_MS, showQuiet } from '../../engine/show-quiet';
+import { wordsOf } from './sheet-words';
 import type { FoldMotionLease } from '../panels/fold-motion-owner';
 import { leaveNotice31 } from '../../motion/notices/notice';
 import type { Folding31 } from '../../motion/showpieces/pour';
@@ -742,7 +743,7 @@ function pageStyles(): CSSStyleSheet[] {
     const text: string[] = [];
     for (const s of document.styleSheets) {
       try {
-        for (const rule of s.cssRules) text.push(rule.cssText);
+        text.push(wordsOf(s));
       } catch {
         // A style sheet from elsewhere can't be read; Drashti has none.
       }

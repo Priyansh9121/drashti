@@ -367,7 +367,7 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
   const last = lastPress31();
   const press = last && performance.now() - last.at < POUR31.within ? last : null;
   openedBy31(node, press);
-  if (!showpiece31() || (options.only && !press) || press?.control.closest('[data-show-control]'))
+  if (!showpiece31() || (options.only && !press) || press?.control?.closest('[data-show-control]'))
     return false;
   const to = node.getBoundingClientRect();
   if (to.width === 0 || to.height === 0) return false;
@@ -571,7 +571,7 @@ const WORDS31 = 'p, .today-thumb + span, [data-console-label]';
  * leaves none of its own: a copy of all of it came out as an empty slab over the playlist's name (23 Dec).
  */
 export function openCard31(open: () => Promise<void>): Promise<void> {
-  const card = lastPress31()?.control.closest<HTMLElement>('.today-card, .today-tile');
+  const card = lastPress31()?.control?.closest<HTMLElement>('.today-card, .today-tile');
   const page = card?.closest<HTMLElement>('[data-today-place]');
   const today = card?.closest<HTMLElement>('[data-today]');
   if (!card || !page || !today || !showpiece31()) return open();

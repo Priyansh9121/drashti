@@ -195,6 +195,8 @@ interface Watch {
   intervals: Set<unknown>;
   timeouts: Set<unknown>;
   frames: number;
+  /** The page's own, not counted: for what this file itself looks at frame by frame. */
+  frame: typeof requestAnimationFrame;
 }
 interface HallSpan {
   from: number;
@@ -221,10 +223,10 @@ function countTimers(): void {
     intervals: new Set(),
     timeouts: new Set(),
     frames: 0,
+    frame: globalThis.requestAnimationFrame.bind(globalThis),
   };
   g.a31Hard = w;
   const { setInterval: every, clearInterval: noMore, setTimeout: later, clearTimeout: never } = globalThis;
-  const frame = globalThis.requestAnimationFrame;
   Object.assign(globalThis, {
     setInterval: (...args: Parameters<typeof every>) => {
       const id = every(...args);
@@ -253,7 +255,7 @@ function countTimers(): void {
     },
     requestAnimationFrame: (run: FrameRequestCallback) => {
       w.frames += 1;
-      return frame.call(globalThis, run);
+      return w.frame(run);
     },
   });
   // Who asked for what the page's own policy refuses: the console's line names the page alone.
@@ -428,6 +430,8 @@ const watchHall = (page: Page) =>
     if (g.a31Hall) return;
     const w: HallWatch = { since: null, frames: 0, was: '', spans: [] };
     g.a31Hall = w;
+    // Not the page's own to ask for: counted, it was the hall's frames at rest, and kept its late-frame counter awake.
+    const frame = g.a31Hard?.frame ?? requestAnimationFrame;
     const drawn = (): boolean => {
       const scene = document.querySelector('[data-testid="output-root"] [data-testid="scene"]');
       if (!scene) return false;
@@ -469,7 +473,7 @@ const watchHall = (page: Page) =>
       // A page still loading has drawn nothing yet, not its scene either: it counts from its first scene on.
       begun ||= document.querySelector('[data-testid="output-root"] [data-testid="scene"]') !== null;
       if (!begun) {
-        requestAnimationFrame(tick);
+        frame(tick);
         return;
       }
       const now = performance.now();
@@ -490,9 +494,9 @@ const watchHall = (page: Page) =>
         }
         w.frames += 1;
       }
-      requestAnimationFrame(tick);
+      frame(tick);
     };
-    requestAnimationFrame(tick);
+    frame(tick);
   });
 
 // ---- the walk's Drashti -----------------------------------------------------------------------------------------
@@ -1557,33 +1561,61 @@ export class Child {
 
   /** LIVE and the hall as last seen apart, for the one who looks into it. */
   pictures: { live: Buffer; hall: Buffer } | null = null;
+  /** How many of LIVE's 24 × 14 parts the last look held against the hall's. */
+  compared = 0;
 
   /**
    * The two pictures themselves, 24 × 14 parts of each: no part far lighter or darker in one than in the other, and
-   * the hall not one black where LIVE is not. Three looks, as a video or an animated timer moves on between them.
+   * the hall not one black where LIVE is not. Three looks, as a video or an animated timer moves on between them. What
+   * the window has over LIVE (a question asked before the show began, a tip) is no part of LIVE's picture: the parts
+   * under it, and those beside them for its shadow, are left out, and all the others looked at.
    */
   private async pixels(hall: Page): Promise<string> {
     let worst = '';
     for (let tries = 0; tries < 3; tries++) {
       const at = await this.win.evaluate(() => {
-        const r = document
-          .querySelector('[data-testid="live-preview"] [data-testid="scene"]')
-          ?.getBoundingClientRect();
+        const live = document.querySelector('[data-testid="live-preview"]');
+        const r = live?.querySelector('[data-testid="scene"]')?.getBoundingClientRect();
         if (!r || r.width < 40 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)
           return null;
-        for (const [x, y] of [
-          [r.x + r.width / 2, r.y + r.height / 2],
-          [r.x + 12, r.y + 12],
-          [r.right - 12, r.bottom - 12],
-        ] as const)
-          if (!document.elementFromPoint(x, y)?.closest('[data-testid="live-preview"]')) return null;
-        return { x: r.x, y: r.y, width: r.width, height: r.height };
+        const drawn = (el: Element): boolean => {
+          if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+          const s = getComputedStyle(el);
+          return (
+            s.backgroundImage !== 'none' ||
+            !/^transparent$|[,/] ?0\)$/u.test(s.backgroundColor) ||
+            el.matches('img, canvas, video, svg *') ||
+            [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
+          );
+        };
+        // A tip lets the pointer through, and is found like all else for this one look.
+        const all = document.createElement('style');
+        all.textContent = '* { pointer-events: auto !important; }';
+        document.head.append(all);
+        const over = new Set<number>();
+        for (let y = r.top + 1; y < r.bottom; y += 4)
+          for (let x = r.left + 1; x < r.right; x += 4) {
+            const stack = document.elementsFromPoint(x, y);
+            const first = stack.findIndex((el) => live?.contains(el) === true);
+            if (first >= 0 && !stack.slice(0, first).some(drawn)) continue;
+            const col = Math.floor(((x - r.left) / r.width) * 24);
+            const row = Math.floor(((y - r.top) / r.height) * 14);
+            for (const down of [-1, 0, 1])
+              for (const along of [-1, 0, 1])
+                if (col + along >= 0 && col + along < 24) over.add((row + down) * 24 + col + along);
+          }
+        all.remove();
+        return { x: r.x, y: r.y, width: r.width, height: r.height, over: [...over] };
       });
       if (!at || hall.isClosed()) return '';
       // Identify's card stands over the hall for a few seconds, as asked, and never in LIVE.
       if ((await hall.getByTestId('identify-name').count()) > 0) return '';
       const [a, b] = await Promise.all([
-        this.win.screenshot({ clip: at, scale: 'css', animations: 'allow' }),
+        this.win.screenshot({
+          clip: { x: at.x, y: at.y, width: at.width, height: at.height },
+          scale: 'css',
+          animations: 'allow',
+        }),
         hall
           .locator('[data-testid="output-root"] [data-testid="scene"]')
           .screenshot({ scale: 'css', animations: 'allow', timeout: 4_000 })
@@ -1592,7 +1624,9 @@ export class Child {
       if (!b) return '';
       const live = parts(a);
       const there = parts(b);
-      const far = live.map((v, i) => Math.abs(v - (there[i] ?? 0)));
+      const far = live.flatMap((v, i) => (at.over.includes(i) ? [] : [Math.abs(v - (there[i] ?? 0))]));
+      this.compared = far.length;
+      if (far.length === 0) return '';
       const most = Math.max(...far);
       const mean = far.reduce((sum, v) => sum + v, 0) / far.length;
       if (mean < 14 && most < 110) return '';
@@ -1628,6 +1662,19 @@ export class Child {
     });
     await this.setColour(start.colour);
     await this.setSize(1280, 720);
+    // The last press is kept until the next (Drashti's button, Chromium's right-click and chosen words), with all of the
+    // window it was in, which may have gone. One each and never more: LIVE's own word here, as at every other rest.
+    const word = await this.win.evaluate(() => {
+      const r = document.getElementById('live-preview-title')?.getBoundingClientRect();
+      return r ? { x: r.x + Math.min(30, r.width / 2), y: r.y + r.height / 2 } : { x: 1, y: 1 };
+    });
+    await this.win.mouse.click(word.x, word.y);
+    await this.win.evaluate(() => {
+      const live = document.getElementById('live-preview-title');
+      if (live) getSelection()?.selectAllChildren(live);
+    });
+    await this.win.mouse.click(word.x, word.y, { button: 'right' });
+    await this.win.evaluate(() => getSelection()?.removeAllRanges());
     await letTimePass(this.win, 3_000, 'every movement and every answer has ended');
     const count = async (page: Page, name: string): Promise<Record<string, number>> => {
       let cdp = this.cdp.get(page);
@@ -1635,6 +1682,10 @@ export class Child {
         cdp = await page.context().newCDPSession(page);
         this.cdp.set(page, cdp);
       }
+      // What ends by itself is not left behind: a window in its first minute has work that waits for ten seconds with no
+      // press (render/warm-up/hands-off.ts), once for each time LIVE came.
+      const waiting = () => page.evaluate(() => (globalThis as Watched).a31Hard?.timeouts.size ?? 0);
+      await this.until(async () => (await waiting()) <= 4, 12_000);
       await cdp.send('HeapProfiler.collectGarbage');
       const dom = await cdp.send('Memory.getDOMCounters');
       const heap = await cdp.send('Runtime.getHeapUsage');
@@ -1642,8 +1693,12 @@ export class Child {
         const w = (globalThis as Watched).a31Hard;
         const from = w?.frames ?? 0;
         const began = performance.now();
-        while (performance.now() - began < 500) await new Promise((r) => requestAnimationFrame(r));
+        while (performance.now() - began < 500)
+          await new Promise((r) => (w?.frame ?? requestAnimationFrame)(r));
+        let shown = 1;
+        for (const all = document.createTreeWalker(document); all.nextNode();) shown += 1;
         return {
+          shown,
           elements: document.querySelectorAll('*').length,
           bodies: document.body.childElementCount,
           moving: document
@@ -1656,10 +1711,13 @@ export class Child {
           frames: (w?.frames ?? 0) - from,
         };
       });
+      const { shown, ...rest } = own;
       return Object.fromEntries(
         Object.entries({
-          ...own,
+          ...rest,
           nodes: dom.nodes,
+          // Taken out of the page and still held by something: whatever is open, a window at rest has few.
+          gone: dom.nodes - shown,
           listeners: dom.jsEventListeners,
           'heap MB': Math.round(heap.usedSize / 1e6),
         }).map(([k, v]) => [`${name} ${k}`, v]),
