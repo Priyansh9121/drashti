@@ -36,7 +36,7 @@ Phones no longer send or receive files. Copy a volunteer's files to this compute
 4. Scan the pairing QR code with the phone's camera, and open the page it offers: Drashti's secure address, starting `https://`.
 5. Use Safari 16.4 or later on an iPhone or iPad, or Chrome on Android.
 
-![The pairing page on a phone, for the code Drashti shows](../screenshots/phone-pair.png)
+![The pairing page on a phone, with six boxes for the code Drashti shows](../screenshots/phone-pair.png)
 
 The Phones panel shows this computer’s current network address, including on a Mac. If its network changes, the panel’s address and codes follow while Drashti stays open; keep the phones on the same network and use the new address if they need to reconnect.
 

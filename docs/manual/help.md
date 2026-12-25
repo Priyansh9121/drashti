@@ -161,7 +161,7 @@ Two screens with one name (two TVs of one model take their display's name) are t
 4. Check the mixer's channel for this computer.
 5. If a red notice says **Drashti’s sound has stopped**, press **Try again**. Drashti also tries after 2 minutes, then every 10. If it stops again, report the problem after the sabha.
 
-![How loud: the Audio and Video lines, Video muted](../screenshots/manual-levels.png)
+![How loud: Audio and Video, each with its slider between − and +; Video muted](../screenshots/manual-levels.png)
 
 ## Drashti closed by itself
 

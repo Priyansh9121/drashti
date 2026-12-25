@@ -83,7 +83,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 4. **Motion** set to **Reduced** holds it still too.
 5. Drashti holds it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion. It moves again by itself afterwards.
 
-![The Appearance window: Moving and Motion](../screenshots/appearance-motion.png)
+![The Appearance window: the sun switch at its top, then Motion and Moving](../screenshots/appearance-motion.png)
 
 ## Switches
 
@@ -134,7 +134,7 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 2. Under **Motion**, choose **Bold**, **Calm** or **Reduced**.
 3. The computer's own setting to reduce motion means **Reduced**, whatever is chosen. The window says so under **Motion**.
 
-![The Appearance window: Moving and Motion](../screenshots/appearance-motion.png)
+![The Appearance window: the sun switch at its top, then Motion and Moving](../screenshots/appearance-motion.png)
 
 ## The opening
 

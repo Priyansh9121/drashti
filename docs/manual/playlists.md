@@ -208,7 +208,7 @@ In Pro Mode the wallpapers are in a picker: the **Wallpaper** button shows the o
 
 **Make a background…** is for when you have no picture. Drashti paints 22 kinds itself: felt, water, misty hills, clouds, a mosaic and more. Choose one, then its colours. **Another one** paints the same kind afresh. **Use it** keeps it as a picture in the library and makes it the wallpaper; **Undo** takes it off again. The words on the large picture show how a kirtan reads on it. **From a picture…** makes six of the kinds, such as **Printed dots** and **Painting**, out of a picture of yours. In the slide editor it is under **Background**, for the slide you are on.
 
-![The Wallpapers under the playlists: three placeholder wallpapers, the second chosen](../screenshots/wallpapers.png)
+![The Wallpapers under the playlists: three placeholder wallpapers, the second chosen, and Make a background…](../screenshots/wallpapers.png)
 
 ## Sabha flow
 
