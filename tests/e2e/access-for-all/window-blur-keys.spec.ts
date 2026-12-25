@@ -2,6 +2,7 @@ import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from '../helpers/helpers';
 import { launchApp, operatorPage, operatorReady, setUpScreen } from '../helpers/helpers';
+import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 import { chooseInPanel, ENGLISH, openPanel, writeFlows } from '../sabha-flow/sabha-flow';
 
 /*
@@ -112,6 +113,8 @@ test('a column splitter dragged by the mouse, the window left and come back to: 
   test.setTimeout(120_000);
   const { app, win, cdp } = await setUp();
   try {
+    // On GitHub's small displays the playlists have no room to grow: none at all at 1008 px wide (Windows), 16 at 1024.
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
     const sep = win.getByRole('separator', { name: 'Resize the playlists' });
     const width = async () => Number(await sep.getAttribute('aria-valuenow'));
     const state = async () => ({ slide: await slideOf(win), width: await width() });
