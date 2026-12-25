@@ -94,4 +94,12 @@ describe('a timer’s keys', () => {
     expect(words(timer('countdown', 1))).toEqual(['Pause', 'Reset']);
     expect(words(timer('clock', 1))).toEqual(['Stop']);
   });
+
+  it('take the same room at rest and running, so no key beside them goes to another line as a timer starts', () => {
+    const room = (t: TimerState) =>
+      /\bmin-w-\d+\b/u.exec(buttons(renderToStaticMarkup(<TimerKeys timer={t} />))[0] ?? '')?.[0];
+    expect(room(timer('countdown', null))).toBeDefined();
+    expect(room(timer('countdown', 1))).toBe(room(timer('countdown', null)));
+    expect(room(timer('clock', 1))).toBe(room(timer('clock', null)));
+  });
 });
