@@ -104,6 +104,13 @@ function applyKirtan(
   const mediaRepo = new MediaRepo(o.db);
   const mediaMap = new Map<string, string>();
   const issues: ImportIssue[] = [];
+  if (bundle.changesLeftOut.has(descriptor.id))
+    issues.push({
+      severity: 'warning',
+      code: 'slide-changes-left-out',
+      message: 'Slide changes that need a newer Drashti were left out.',
+      fix: null,
+    });
   for (const id of bundleMediaIds(k.content)) {
     const file = bundle.media.find((m) => m.id === id);
     if (!file) throw new Error('A media reference has no description.');
