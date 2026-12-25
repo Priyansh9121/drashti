@@ -87,6 +87,14 @@ describe('the last deadline of a quit', () => {
     ).toEqual({ byItself: true, marked: null });
   }, 30_000);
 
+  it('says when its thread runs, and that it came to nothing: the process ends only then', async () => {
+    const begun = `const it = module.exports.quitDeadline(mark, 60_000);
+      void it.begun.then(() => process.exit(0));
+      setTimeout(() => process.exit(1), 20_000);`;
+    expect(await quits(begun)).toEqual({ byItself: true, marked: null });
+    expect(await quits(`${begun} it.stop();`)).toEqual({ byItself: true, marked: null });
+  }, 60_000);
+
   it('with no thread to be had, the quit goes on without it', () => {
     threads.none = true;
     try {

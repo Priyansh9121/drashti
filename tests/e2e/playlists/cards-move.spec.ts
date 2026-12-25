@@ -11,6 +11,7 @@ import {
 } from '../every-colour/cards';
 import { letTimePass, type PageGlobals } from '../helpers/helpers';
 import { launchMotionApp } from '../helpers/operator-motion-native';
+import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
 
 /*
  * The cards and the arrivals of the owner's twenty (alpha.31: 1 tilt, 2 numbers, 5 the plus menu, 8 the group, 9 the fan,
@@ -251,7 +252,8 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     expect(await heights()).toBe(during);
     await expect(win.getByTestId('today')).toContainText('જય સ્વામિનારાયણ');
 
-    // 8: the hall's chips.
+    // 8: the hall's chips, in a window where the three stand in one line beside Windows' scroll bar too.
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
     const chips = win.locator('.today-chip');
     const resting = await chips.nth(1).boundingBox();
     await chips.nth(1).hover();
@@ -274,6 +276,7 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     await away(win);
     await nothingLeft(win, 'the chips are back');
     expect(await chips.nth(1).boundingBox()).toEqual(resting);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
     // Rows with a button, as the displays, the phones and the people in the chat have. Those need a second display or
     // phones, so here are two with the same marks: the words step aside, and no button moves from under the pointer.
     await win.evaluate(() => {
