@@ -40,15 +40,23 @@ const ANSWER_MS = 100;
 const TURNS_EVERY = 4;
 /** Where a frame takes longer than this (ms), those pictures have frames of their own: both in one held the page too long. */
 const LONG_MS = 100;
+/** What its pictures are made in. */
+type Look = Pick<ShowFrame, 'w' | 'h' | 'font' | 'color' | 'numbers'>;
+const sameLook = (a: Look, b: Look): boolean =>
+  a.w === b.w &&
+  a.h === b.h &&
+  a.font === b.font &&
+  a.color === b.color &&
+  a.numbers.w === b.numbers.w &&
+  a.numbers.h === b.numbers.h;
 /**
- * Its pictures, the size, font and colour they are made in, and the colour it had before, which it keeps until they are
- * made (undefined: none); whether its time was seen alone, and when it came in over that (null: not yet).
+ * Its pictures, what they are made in, and what it was drawn in before, which it keeps until they are made (null: none,
+ * or on a canvas of another size); whether its time was seen alone, and when it came in over that (null: not yet).
  */
 const NONE = {
   its: NONE_MADE,
-  size: '',
-  color: null as string | null,
-  before: undefined as string | null | undefined,
+  look: null as Look | null,
+  before: null as Look | null,
   alone: false,
   from: null as number | null,
 };
@@ -133,14 +141,14 @@ export function TimerShowStage({
       const key = `${font}|${drawnFor(frame, rests)}`;
       // Another colour, font or size chosen while it is up: its pictures are made anew, a few at a time.
       const { w, h, color, numbers } = frame;
-      const size = [w, h, font, numbers.w, numbers.h].join('|');
+      const look = { w, h, font, color, numbers };
       const had = made.current;
-      if (asked && (size !== had.size || color !== had.color)) {
-        const before = had.from === null ? had.before : had.color;
-        const waited = had.from === null && had.alone;
-        made.current = { ...NONE, alone: waited, before: size === had.size ? before : undefined };
+      if (asked && had.look && !sameLook(look, had.look)) {
+        const stood = had.from === null ? had.before : had.look;
+        const before = stood?.w === w && stood.h === h ? stood : null;
+        made.current = { ...NONE, alone: had.from === null && had.alone, before };
       }
-      Object.assign(made.current, { size, color });
+      made.current.look = look;
       const waits = made.current.from === null && !clockHeld();
       if (rests && !whole && key === was.last && !waits) return NOTHING;
       was.last = key;
@@ -162,11 +170,11 @@ export function TimerShowStage({
       if (waits && its.to >= now) made.current.from = alone && !rests ? now : -Infinity;
       const late = font === '' || (waits && its.to < now);
       // What was drawn last stands for one frame more: nothing was made on this canvas (paint.ts, madeHere).
-      if (kept && chipless && (does === 'make' || (asked && late && before !== undefined))) {
+      if (kept && chipless && (does === 'make' || (asked && late && before))) {
         was.last = '';
         return { drawing: 0, making };
       }
-      if (late && before !== undefined) drawShow(ctx, show, { ...here, color: before });
+      if (late && before) drawShow(ctx, show, { ...here, ...before });
       else if (late) {
         made.current.alone = true;
         drawTime(ctx, show, here);

@@ -67,6 +67,22 @@ export function drawerStopName(standing: boolean, selected: ToolId | null): stri
 }
 
 /**
+ * Once what an opened tool holds is in the page, in the same task and before any frame: Panel brings it in a render of
+ * its own, right after this one. Measured before that, the page was styled and laid out twice for each opening.
+ */
+function onceInside(measure: () => () => void): () => void {
+  let stop: (() => void) | null = null;
+  let wanted = true;
+  queueMicrotask(() => {
+    if (wanted) stop = measure();
+  });
+  return () => {
+    wanted = false;
+    stop?.();
+  };
+}
+
+/**
  * Foundation host only. App/Simple/Panel wiring and canonical-store facts have separate release gates.
  * Supplied roots stay keyed/mounted; the matched-root protocol gates their actual bodies and portals.
  */
@@ -126,12 +142,14 @@ export function ToolDock({
     const panel = selected === null ? null : slots.current.get(selected);
     const drawer = panel?.parentElement;
     if (!arranged || !box || !panel || !drawer) return;
-    const hold = holdOpenTool31(box, drawer, panel);
-    held.current = hold;
-    return () => {
-      held.current = null;
-      hold.stop();
-    };
+    return onceInside(() => {
+      const hold = holdOpenTool31(box, drawer, panel);
+      held.current = hold;
+      return () => {
+        held.current = null;
+        hold.stop();
+      };
+    });
   }, [arranged, selected, state.mode]);
   // A tool opened in this mode comes into view with its button, its panel right under it (the owner, 11 Dec 2026:
   // "Right under its button"; tool-accordion.ts): now, in the next frame (LIVE may stand or give way as it opens, and
@@ -144,39 +162,41 @@ export function ToolDock({
     const button = triggers.current.get(selected);
     const panel = slots.current.get(selected);
     if (!button || !panel) return;
-    let live = true;
-    // Until the operator acts: after it, none of this opening's reveals comes (tool-accordion.ts followOpenTool).
-    let acted = false;
-    const reveal = () => {
-      const now = controller.getSnapshot().state;
-      if (live && !acted && now.selected[now.mode] === selected && button.isConnected && !panel.hidden) {
-        if (arranged) {
-          // LIVE over it took or gave back room, and it was held where it is drawn: nothing in it moves.
-          if (held.current?.stands() && seesToolUse31(panel)) return;
-          // Navigation may live in a different zone; only the tool body scrolls.
-          held.current?.toTop();
-        } else revealOpenTool(button, panel);
-        // In a short window under a standing LIVE, then the part LIVE measures whole (Chat's newest messages).
-        revealWholePart(panel);
-        if (arranged) revealToolUse31(panel);
-      }
-    };
-    reveal();
-    const frame = requestAnimationFrame(reveal);
-    const motions = panel
-      .getAnimations({ subtree: true })
-      .filter((motion) => motion.effect?.getComputedTiming().iterations !== Infinity);
-    if (motions.length > 0) void Promise.allSettled(motions.map((motion) => motion.finished)).then(reveal);
-    // And as it settles: what it holds can arrive after it opens (OSC's state, Chat's messages), until the operator
-    // acts (tool-accordion.ts followOpenTool).
-    const stop = followOpenTool(panel, reveal, window, () => {
-      acted = true;
+    return onceInside(() => {
+      let live = true;
+      // Until the operator acts: after it, none of this opening's reveals comes (tool-accordion.ts followOpenTool).
+      let acted = false;
+      const reveal = () => {
+        const now = controller.getSnapshot().state;
+        if (live && !acted && now.selected[now.mode] === selected && button.isConnected && !panel.hidden) {
+          if (arranged) {
+            // LIVE over it took or gave back room, and it was held where it is drawn: nothing in it moves.
+            if (held.current?.stands() && seesToolUse31(panel)) return;
+            // Navigation may live in a different zone; only the tool body scrolls.
+            held.current?.toTop();
+          } else revealOpenTool(button, panel);
+          // In a short window under a standing LIVE, then the part LIVE measures whole (Chat's newest messages).
+          revealWholePart(panel);
+          if (arranged) revealToolUse31(panel);
+        }
+      };
+      reveal();
+      const frame = requestAnimationFrame(reveal);
+      const motions = panel
+        .getAnimations({ subtree: true })
+        .filter((motion) => motion.effect?.getComputedTiming().iterations !== Infinity);
+      if (motions.length > 0) void Promise.allSettled(motions.map((motion) => motion.finished)).then(reveal);
+      // And as it settles: what it holds can arrive after it opens (OSC's state, Chat's messages), until the operator
+      // acts (tool-accordion.ts followOpenTool).
+      const stop = followOpenTool(panel, reveal, window, () => {
+        acted = true;
+      });
+      return () => {
+        live = false;
+        cancelAnimationFrame(frame);
+        stop();
+      };
     });
-    return () => {
-      live = false;
-      cancelAnimationFrame(frame);
-      stop();
-    };
   }, [arranged, controller, selected, state.mode]);
   const prefix = useId();
   const bodyId = (id: ToolId) => `${prefix}-${id}`;

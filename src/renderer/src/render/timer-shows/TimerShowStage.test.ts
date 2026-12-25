@@ -491,14 +491,17 @@ describe('an animated timer put up before its pictures are made', () => {
     asked = new Set();
     longest = 0;
     let ran = 0;
+    const sorts: string[] = [];
     vi.spyOn(performance, 'now').mockImplementation(() => Date.now() - T0 + ran);
     vi.spyOn(shows, show).mockImplementation((_, f) => {
       const from = ran;
       if (made.size < 40) asked.add(f.t);
+      // Each colour, font and size has its own.
+      const sort = [f.color, f.font, f.numbers.h].join('|');
+      if (!sorts.includes(sort)) sorts.push(sort);
       try {
         for (let i = 0; i < 40; i++) {
-          // Each colour has its own.
-          const one = f.color === null ? i : 100 + i;
+          const one = 100 * sorts.indexOf(sort) + i;
           if (made.has(one)) continue;
           ran += 10;
           made.add(one);
@@ -560,27 +563,36 @@ describe('an animated timer put up before its pictures are made', () => {
     expect([...asked]).toEqual([0]);
   });
 
-  it('in another colour while it is up keeps the one it had until its pictures are made, and nothing stands still', async () => {
-    slowly('volcano');
-    await up('volcano');
-    await frames(1500);
-    longest = 0;
-    await up('volcano', { color: '#ff0000' });
-    const seen: (string | null)[] = [];
-    for (let i = 0; i < 90; i++) {
-      expect(kinds((await frame()).slice(-1))).not.toContain('the time in Noto Sans');
-      seen.push(shown.at(-1)?.color ?? null);
-    }
-    const from = seen.indexOf('#ff0000');
-    expect(from).toBeGreaterThan(10);
-    expect(from).toBeLessThan(60);
-    expect(new Set(seen.slice(0, from))).toEqual(new Set([null]));
-    expect(new Set(seen.slice(from))).toEqual(new Set(['#ff0000']));
-    expect(longest).toBeLessThanOrEqual(20);
-    // Set to another time it goes on.
-    await up('volcano', { color: '#ff0000' }, { ...TIMER, durationMs: 420_000 });
-    expect(kinds(await frames(300))).toEqual(['volcano in Noto Sans']);
-  });
+  it.each([
+    ['colour', { color: '#ff0000' }, (f: ShowFrame) => f.color],
+    ['font', { font: 'Hind' }, (f: ShowFrame) => f.font],
+    ['size', { size: -3 }, (f: ShowFrame) => f.numbers.h],
+  ])(
+    'in another %s while it is up keeps the one it had until its pictures are made, and nothing stands still',
+    async (_, chosen, of) => {
+      web['Hind'] = 'here';
+      slowly('volcano');
+      await up('volcano');
+      await frames(1500);
+      longest = 0;
+      const had = shown.slice(-1).map(of);
+      await up('volcano', chosen);
+      const seen: unknown[] = [];
+      for (let i = 0; i < 90; i++) {
+        expect((await frame()).slice(-1).map((d) => d.by)).not.toContain(null);
+        seen.push(...shown.slice(-1).map(of));
+      }
+      const from = seen.findIndex((one) => one !== had[0]);
+      expect(from).toBeGreaterThan(10);
+      expect(from).toBeLessThan(60);
+      expect(new Set(seen.slice(0, from))).toEqual(new Set(had));
+      expect(new Set(seen.slice(from)).size).toBe(1);
+      expect(longest).toBeLessThanOrEqual(20);
+      // Set to another time it goes on.
+      await up('volcano', chosen, { ...TIMER, durationMs: 420_000 });
+      expect((await frames(300)).filter((d) => d.by === null)).toEqual([]);
+    },
+  );
 
   it('moves as fast as the page can after that: what making them took is not held against it', async () => {
     slowly('volcano');
