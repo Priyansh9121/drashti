@@ -139,6 +139,8 @@ There are 80 changes to choose from, and the hall's screens play the one you cho
 
 On a slow computer, or one set to reduce motion, most are a plain **Fade** in the hall.
 
+**Slides of a PowerPoint that are small films** come with a plain **Fade** too, in place of a Big moment or one of **Water, glass and light**. An older Drashti brought some in that way, and so can **File › Decks With Their Animations on This Computer** while it is ticked. Bring the PowerPoint in again, with that not ticked, and they play.
+
 LIVE shows a plain **Fade** while the hall plays the change itself for these:
 
 - **Water, glass and light** and the **Big moments**.
