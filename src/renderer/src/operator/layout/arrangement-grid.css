@@ -64,7 +64,7 @@
 
 /* Its line on the divider's own pixel, as before: the target's ninth. */
 .arrangement-divider[data-arrangement-past-line] .splitter-column-target > span {
-  left: 8.5px;
+  left: 8px;
 }
 
 /* A divider one pixel back (ArrangementGrid.tsx's `lineBack`): 24 px, the column before's empty 24 px, its line on its

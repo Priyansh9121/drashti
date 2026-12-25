@@ -171,10 +171,11 @@ export function Splitter({
         aria-hidden="true"
         className={cx(
           'absolute bg-field transition-colors group-hover:bg-accent group-focus-visible:bg-accent group-active:bg-accent',
-          // With the keyboard on it, the line thickens inside the usual focus ring.
+          // With the keyboard on it, the line thickens inside the usual focus ring, a pixel to each side. On whole pixels:
+          // half a one off, a screen of 1x draws it over two, at half its strength.
           vertical
-            ? 'inset-y-0 left-1/2 w-px -translate-x-1/2 group-focus-visible:w-[3px]'
-            : 'inset-x-0 top-1/2 h-px -translate-y-1/2 group-focus-visible:h-[3px]',
+            ? 'inset-y-0 left-1/2 w-px group-focus-visible:-ml-px group-focus-visible:w-[3px]'
+            : 'inset-x-0 top-1/2 h-px group-focus-visible:-mt-px group-focus-visible:h-[3px]',
         )}
       />
     </div>
