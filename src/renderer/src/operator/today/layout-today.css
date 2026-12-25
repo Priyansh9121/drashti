@@ -409,6 +409,10 @@
     box-shadow: none;
     border-color: CanvasText;
   }
+  /* The step to do now is told from the others by the theme's own highlight. */
+  .today-step[data-now] {
+    border-color: Highlight;
+  }
   .today-chip[data-on='true'] .today-dot {
     background: CanvasText;
     border-color: CanvasText;
