@@ -272,6 +272,59 @@ test('kirtan details: a new category, kavi, raag, occasions and a recording, kep
   await app.close();
 });
 
+test('with a filter set, Shift-click and Delete take only what the list shows, never a presentation hidden between (alpha.31)', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await showExtras(win);
+  const kirtans = ['Placeholder A1 kirtan', 'Placeholder A3 kirtan', 'Placeholder A5 kirtan'];
+  const talks = ['Placeholder A2 talk', 'Placeholder A4 talk'];
+  const made = await win.evaluate(
+    async ({ kirtans, talks }) => {
+      const d = (globalThis as PageGlobals).drashti;
+      for (const name of [...kirtans, ...talks].sort()) {
+        const one = await d.library.newFromWords(name, 'Placeholder words');
+        if (!one.ok) throw new Error(one.message);
+        if (kirtans.includes(name))
+          await d.kirtans.setDetails(one.id, {
+            category: 'Placeholder Category',
+            kavi: null,
+            raag: null,
+            occasions: [],
+            audioMediaId: null,
+          });
+      }
+      return (await d.library.listPresentations())
+        .map((p) => p.name)
+        .filter((n) => /^Placeholder A/u.test(n));
+    },
+    { kirtans, talks },
+  );
+  expect(made, 'the talks stand between the kirtans in the whole list').toEqual(
+    [...kirtans, ...talks].sort(),
+  );
+  await openLibrary(win);
+  const row = (name: string) => win.getByTestId('presentation-row').filter({ hasText: name });
+  // One hidden by the filter is chosen first: it is chosen no more once it is out of sight.
+  await row('Placeholder A2 talk').click();
+  await win.getByTestId('filter-button').click();
+  await win.getByTestId('filter-category').selectOption('Placeholder Category');
+  await expect(row('talk')).toHaveCount(0);
+  await row('Placeholder A1 kirtan').click();
+  await row('Placeholder A5 kirtan').click({ modifiers: ['Shift'] });
+  await expect(win.getByTestId('chosen-bar')).toContainText('3');
+  await win.keyboard.press('Delete');
+  const left = () =>
+    win.evaluate(async () =>
+      (await (globalThis as PageGlobals).drashti.library.listPresentations())
+        .map((p) => p.name)
+        .filter((n) => /^Placeholder A/u.test(n)),
+    );
+  await expect.poll(async () => (await left()).some((n) => n.endsWith('kirtan'))).toBe(false);
+  expect(await left(), 'the hidden talks are in the library still').toEqual(talks);
+  await app.close();
+});
+
 for (const [width, height] of [
   [1280, 720],
   [1920, 1080],
