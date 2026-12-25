@@ -91,7 +91,7 @@ test('Next while the next video is still being prepared for its crossfade puts i
       ipcMain.handle('engine:video-cue-ready', () => null);
     });
     await start();
-    await expect.poll(async () => (await snapshot(win)).videoCue?.automatic).toBe(true);
+    await expect.poll(async () => (await snapshot(win)).videoCue?.automatic).toBeTruthy();
     await win.getByTestId('show-next').click();
     await expect.poll(async () => (await up(win)).item).toBe(second);
     await expect(win.getByTestId('operator-notice')).toHaveCount(0);
@@ -168,8 +168,16 @@ test('Next while the presentation just chosen is still being read leaves the hal
     await win.getByTestId('presentation-list').getByRole('button', { name: chosen.name }).first().click();
     await closeLibrary(win);
     await win.getByTestId('show-next').click();
-    await expect(win.getByTestId('operator-notice')).toContainText(`Still opening “${chosen.name}”`);
-    expect((await snapshot(win)).live).toMatchObject({ presentationId: shown.id, slideIndex: 0 });
+    const answer = async () => {
+      const { live } = await snapshot(win);
+      return {
+        up: live.presentationId,
+        slide: live.slideIndex,
+        says: await win.getByTestId('operator-notice').locator('p').allTextContents(),
+      };
+    };
+    const says = [`Still opening “${chosen.name}”. Press Next again in a moment.`];
+    await expect.poll(answer).toEqual({ up: shown.id, slide: 0, says });
     await app.evaluate(() => {
       (globalThis as typeof globalThis & { slidesCome?: () => void }).slidesCome?.();
     });
