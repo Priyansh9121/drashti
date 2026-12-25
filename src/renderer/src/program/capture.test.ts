@@ -154,6 +154,11 @@ const showOnScreen = (capture: unknown) => {
   (capture as { showOnScreen?: () => void }).showOnScreen?.();
 };
 
+/** The page's warm-up begun (alpha.31: a wait for the show never runs out while it is drawn; absent before). */
+const warmUpBegan = (capture: unknown) => {
+  (capture as { warmUpBegan?: () => void }).warmUpBegan?.();
+};
+
 /** The page's warm-up over (sc-warm: an encoder or video out still waiting waits from then; absent before). */
 const warmUpOver = (capture: unknown) => {
   (capture as { warmUpOver?: () => void }).warmUpOver?.();
@@ -701,6 +706,77 @@ describe('the stream starts from the first frame that shows the show (Session 58
     );
     return waits;
   }
+
+  /** The waits of `warmingPage` that still run: one for the encoder, one for video out. */
+  const running = (waits: { run: () => void; cleared: boolean }[], ran: Set<unknown>) =>
+    waits.filter((wait) => !wait.cleared && !ran.has(wait));
+
+  /** A slow computer's page, warming up as a recording and video out begin; `runOut`: 15 s more go by. */
+  async function warmingPage() {
+    const track = new GeneratedTrack(4, 2);
+    const p = await platform([track], { onScreen: false });
+    p.capture.setCaptureSize({ width: 4, height: 2 });
+    const waits = heldWaits();
+    const encoder = new EncoderPort();
+    const out = new EncoderPort();
+    p.deliver(encoder);
+    p.deliver(out, 'video-out');
+    await expect.poll(() => track.processorStarted).toBe(true);
+    warmUpBegan(p.capture);
+    // Its warm-up is unseen: all this while the page is black.
+    track.frame(0);
+    await expect.poll(() => p.body.dataset['frames']).toBe('1');
+    const ran = new Set<unknown>();
+    const runOut = () => {
+      const now = running(waits, ran);
+      for (const wait of now) {
+        ran.add(wait);
+        wait.run();
+      }
+      return now.length;
+    };
+    return { ...p, track, encoder, out, runOut };
+  }
+
+  it('gives none of the page’s black while it still warms up 15 s after the encoder came (a slow computer), then the first frame of the show', async () => {
+    const p = await warmingPage();
+    for (let round = 0; round < 2; round++) {
+      expect(p.runOut(), 'the encoder’s wait and video out’s').toBe(2);
+      p.track.frame(0);
+      await expect.poll(() => p.body.dataset['frames']).toBe(String(2 + round));
+    }
+    expect(videoBytes(p.encoder), 'nothing to the encoder while the page warms up').toEqual([]);
+    expect(videoBytes(p.out), 'nor to video out').toEqual([]);
+    expect(p.lines).toContain('[program] the page still warms up: the encoder goes on waiting for the show');
+    warmUpOver(p.capture);
+    p.at(1100);
+    showOnScreen(p.capture);
+    p.at(1133);
+    p.track.frame(90);
+    await expect.poll(() => videoBytes(p.encoder)).toEqual([Array<number>(32).fill(90)]);
+    await expect.poll(() => videoBytes(p.out)).toEqual([Array<number>(32).fill(90)]);
+  });
+
+  it('takes the page as it is 15 s after its warm-up’s end when the show is still not on screen, however long that warm-up took', async () => {
+    const p = await warmingPage();
+    p.runOut();
+    p.runOut();
+    warmUpOver(p.capture);
+    expect(videoBytes(p.encoder)).toEqual([]);
+    p.runOut();
+    await expect.poll(() => videoBytes(p.encoder)).toEqual([Array<number>(32).fill(0)]);
+    await expect.poll(() => videoBytes(p.out)).toEqual([Array<number>(32).fill(0)]);
+  });
+
+  it('never waits for good: a warm-up that never ends holds the encoder 90 s, then it takes the page as it is', async () => {
+    const p = await warmingPage();
+    for (let round = 0; round < 5; round++) p.runOut();
+    expect(videoBytes(p.encoder)).toEqual([]);
+    p.runOut();
+    await expect.poll(() => videoBytes(p.encoder)).toEqual([Array<number>(32).fill(0)]);
+    await expect.poll(() => videoBytes(p.out)).toEqual([Array<number>(32).fill(0)]);
+    expect(p.runOut(), 'no wait left').toBe(0);
+  });
 
   it('leaves no wait behind when its encoder stops: the next one waits 15 s from its own coming', async () => {
     const first = new GeneratedTrack(4, 2);
