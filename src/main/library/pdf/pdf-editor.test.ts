@@ -29,7 +29,7 @@ import { isInside } from '../../media/contained';
 import { PdfCopySession } from './pdf-copy-session';
 import { PdfEditor } from './pdf-editor';
 import { Revisions } from '../slides/revisions';
-import { registerSlidesIpc } from '../slides/slides-ipc';
+import { registerSlidesIpc, stampOf } from '../slides/slides-ipc';
 import type { SlidesIpcController } from '../slides/slides-ipc';
 import { themeLook } from '../slides/themes';
 
@@ -78,12 +78,7 @@ function fixtureLocation(): () => void {
   };
 }
 
-function stamp(w: World, id: string): string | null {
-  const row = w.db
-    .prepare('SELECT updated_at, content_rev FROM presentations WHERE id = ? AND deleted_at IS NULL')
-    .get(id) as { updated_at: string; content_rev: number } | undefined;
-  return row ? row.updated_at + '#' + String(row.content_rev) : null;
-}
+const stamp = (w: World, id: string): string | null => stampOf(w.db, id)?.stamp ?? null;
 function inode(file: string): { dev: bigint; ino: bigint; nlink: bigint } {
   const info = statSync(file, { bigint: true });
   return { dev: info.dev, ino: info.ino, nlink: info.nlink };
