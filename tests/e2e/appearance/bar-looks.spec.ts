@@ -1,6 +1,7 @@
 import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT } from '../helpers/seeing/approved-appearance-axis';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import type { PageGlobals } from '../helpers/helpers';
 import {
   launchApp,
@@ -353,7 +354,7 @@ test('the calendar’s words on the top bar read while pointed at and pressed, i
 // down, eight colours of metal were shaded under dark words: 3.7 to 4.3. Real pixels, with the words themselves left out.
 test('Next’s words read on the key as it is drawn, at rest, pointed at and held down, in every colour', async () => {
   test.setTimeout(90_000 + 3_000 * SETS.length);
-  const { app } = await launchApp();
+  const { app } = await launchApp({}, undefined, {}, PLAIN_COLOURS);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -366,35 +367,51 @@ test('Next’s words read on the key as it is drawn, at rest, pointed at and hel
     await win.getByTestId('slide-thumb').first().click();
     const next = win.getByTestId('show-next');
     await expect(next).toBeEnabled();
+    const operator = await app.browserWindow(win);
+    await withoutWords(win, '[data-testid="show-next"]');
     for (const a of SETS) {
       await win.mouse.move(0, 400);
       expect(
         await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), a.id),
       ).toMatchObject({ ok: true });
       await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
-      const read = async (how: string) => {
+      const read = async (how: 'at rest' | 'pointed at' | 'held down') => {
+        // Asked again after the picture: one that took the pointer off the key was read at rest, whatever it was called.
+        const standsAt = async () => {
+          const is = await next.evaluate((el) => ({
+            hover: el.matches(':hover'),
+            active: el.matches(':active'),
+          }));
+          expect(is, `${a.id}: Next is ${how}`).toEqual({
+            hover: how !== 'at rest',
+            active: how === 'held down',
+          });
+        };
         await expect
           .poll(() => next.evaluate((el) => el.getAnimations({ subtree: true }).length), {
             message: `${a.id}: Next is still, ${how}`,
           })
           .toBe(0);
-        const { ink, clip } = await next.evaluate((el: HTMLElement) => {
-          const words = [...el.querySelectorAll('*'), el]
-            .flatMap((part) => [...part.childNodes])
-            .find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() === 'Next');
-          if (!words?.parentElement) throw new Error('Next has no words of its own');
+        const { ink, part } = await next.getByText('Next', { exact: true }).evaluate((el) => {
           const range = document.createRange();
-          range.selectNodeContents(words);
-          const { x, y, width, height } = range.getBoundingClientRect();
-          el.style.setProperty('-webkit-text-fill-color', 'transparent');
+          range.selectNodeContents(el);
+          const { left, right, top, height } = range.getBoundingClientRect();
+          // The letters' own height, not the line's.
+          const [x, y] = [Math.floor(left), Math.floor(top + height * 0.22)];
           return {
-            ink: getComputedStyle(words.parentElement).color,
-            // The letters' own height, not the line's.
-            clip: { x, y: y + height * 0.22, width, height: height * 0.56 },
+            ink: getComputedStyle(el).color,
+            part: { x, y, width: Math.ceil(right) - x, height: Math.ceil(top + height * 0.78) - y },
           };
         });
-        const { rgba } = decodePng(await win.screenshot({ clip, scale: 'css' }));
-        await next.evaluate((el: HTMLElement) => el.style.removeProperty('-webkit-text-fill-color'));
+        await standsAt();
+        // Main's own picture: the page's (win.screenshot) takes the pointer off the key.
+        const png = await operator.evaluate(
+          async (w: BrowserWindow, part) =>
+            (await w.webContents.capturePage(part, { stayHidden: true })).toPNG().toString('base64'),
+          part,
+        );
+        await standsAt();
+        const { rgba } = decodePng(Buffer.from(png, 'base64'));
         const words = parse(ink).slice(0, 3);
         const against = Array.from({ length: rgba.length / 4 }, (_, i) =>
           ratio(words, [...rgba.slice(i * 4, i * 4 + 3)]),
