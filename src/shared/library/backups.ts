@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { daysSchema, hhmmSchema } from '../calendar/schedule';
-import { plural } from '../words/text';
+import { cutText, plural } from '../words/text';
 
 /*
  * Scheduled backups (Session 14). On chosen days at a time (like the arti),
@@ -119,13 +119,52 @@ export function leftOutText(leftOut: readonly LeftOutName[]): string {
   } in this backup: ${names}. ${one ? 'Its' : 'Their'} slides are in the backup.`;
 }
 
+/** The first three, each cut to a line's length: “A”, “B”, “C” and 2 more. */
+function quoted(names: readonly string[]): string {
+  const shown = names.slice(0, 3).map((name) => `“${cutText(name, 120, '…')}”`);
+  return `${shown.join(', ')}${names.length > 3 ? ` and ${String(names.length - 3)} more` : ''}`;
+}
+
 /** Media files that could not be read when a backup was made (alpha.31), by name: it went ahead without them. */
-export function unreadText(names: readonly string[]): string {
-  const shown = names.slice(0, 3).map((name) => `“${name}”`);
-  const more = names.length > 3 ? ` and ${String(names.length - 3)} more` : '';
-  return `${plural(names.length, 'media file')} could not be read, so ${
+export const unreadText = (names: readonly string[]): string =>
+  `${plural(names.length, 'media file')} could not be read, so ${
     names.length === 1 ? 'it is' : 'they are'
-  } not in this backup: ${shown.join(', ')}${more}. The next backup tries again.`;
+  } not in this backup: ${quoted(names)}.`;
+
+/** What a backup went without, or did not take from this computer (alpha.31); nothing where it has all. */
+export interface LeftOut {
+  originalsLeftOut?: readonly LeftOutName[];
+  /** Media files that could not be read, by name: the next backup tries them again. */
+  mediaUnread?: string[];
+  /** Media files damaged or not read here that an earlier backup copied whole: its copies stay in use. */
+  mediaKept?: string[];
+  /** The same of media files gone from this computer, though the library still has them. */
+  mediaGone?: string[];
+  /** Media files damaged here, so in this backup too: no other copy of them is there. */
+  mediaDamaged?: string[];
+}
+
+/** That in words, for a backup that has finished: '' where it has all. */
+export function withoutText(left: LeftOut): string {
+  const { originalsLeftOut = [], mediaUnread = [], mediaKept = [], mediaGone = [], mediaDamaged = [] } = left;
+  const here = (names: readonly string[], what: string, one: string, many: string): string[] => {
+    if (!names.length) return [];
+    const [is, so] = names.length === 1 ? ['is', one] : ['are', many];
+    return [
+      `${plural(names.length, 'media file')} ${is} ${what} on this computer, so ${so}: ${quoted(names)}.`,
+    ];
+  };
+  const kept = [
+    'the copy the backup already had was kept',
+    'the copies the backup already had were kept',
+  ] as const;
+  return [
+    ...(originalsLeftOut.length ? [leftOutText(originalsLeftOut)] : []),
+    ...(mediaUnread.length ? [`${unreadText(mediaUnread)} The next backup tries again.`] : []),
+    ...here(mediaKept, 'damaged or could not be read', ...kept),
+    ...here(mediaGone, 'missing', ...kept),
+    ...here(mediaDamaged, 'damaged', 'its copy in this backup is too', 'their copies in this backup are too'),
+  ].join(' ');
 }
 
 export interface ScheduledBackupsView {
