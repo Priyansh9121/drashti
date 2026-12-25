@@ -178,6 +178,6 @@ export const unmeasuredWays = (found: readonly string[]) =>
     const plain = one
       .replace(COLOUR, 'C')
       .replace(BAR, 'url($1)')
-      .replace(/(?:16777200|22369600|26843500|3\.35544e\+0?7)(?= px corner)/u, 'round');
+      .replace(/(?:16777200|22369600|26843500|33554400|3\.35544e\+0?7)(?= px corner)/u, 'round');
     return !ALLOWED.has(WAY.exec(plain)?.[1] ?? '') && !PLACED.some((placed) => placed.test(plain));
   });
