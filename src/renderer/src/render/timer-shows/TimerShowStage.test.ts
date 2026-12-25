@@ -563,7 +563,7 @@ describe('an animated timer put up before its pictures are made', () => {
     expect([...asked]).toEqual([0]);
   });
 
-  it.each([
+  it.each<[string, Partial<AudienceTimerLook>, (f: ShowFrame) => unknown]>([
     ['colour', { color: '#ff0000' }, (f: ShowFrame) => f.color],
     ['font', { font: 'Hind' }, (f: ShowFrame) => f.font],
     ['size', { size: -3 }, (f: ShowFrame) => f.numbers.h],
