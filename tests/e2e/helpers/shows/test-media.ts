@@ -14,10 +14,11 @@ import { testFfmpeg } from './stream-helpers';
 export async function makeTestImage(
   page: Page,
   file: string,
-  options: { width?: number; height?: number; color?: string } = {},
+  // `lower`: its lower half in a colour of its own.
+  options: { width?: number; height?: number; color?: string; lower?: string } = {},
 ): Promise<string> {
   const base64 = await page.evaluate(
-    ({ width, height, color }) => {
+    ({ width, height, color, lower }) => {
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
@@ -25,9 +26,18 @@ export async function makeTestImage(
       if (!ctx) throw new Error('no 2d context');
       ctx.fillStyle = color;
       ctx.fillRect(0, 0, width, height);
+      if (lower !== null) {
+        ctx.fillStyle = lower;
+        ctx.fillRect(0, height / 2, width, height / 2);
+      }
       return canvas.toDataURL('image/png').split(',')[1] ?? '';
     },
-    { width: options.width ?? 64, height: options.height ?? 36, color: options.color ?? '#3a6ea5' },
+    {
+      width: options.width ?? 64,
+      height: options.height ?? 36,
+      color: options.color ?? '#3a6ea5',
+      lower: options.lower ?? null,
+    },
   );
   writeFileSync(file, Buffer.from(base64, 'base64'));
   return file;

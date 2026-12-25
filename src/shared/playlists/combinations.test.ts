@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHANGES,
   combinations,
+  darkSpells,
   LIVE_STATES,
   mayGoDark,
   MODES,
@@ -56,5 +57,52 @@ describe('alpha.31 all combinations: the cases', () => {
     const dark = cases.filter(mayGoDark);
     expect(new Set(dark.map((c) => c.change))).toEqual(new Set(['blackout', 'clear']));
     expect(mayGoDark({ change: 'clear', live: 'wallpaper' })).toBe(false);
+  });
+});
+
+describe('alpha.31 all combinations: what may be dark on a screen, and what may not', () => {
+  const UNTIL = 900;
+  const uncovered = { covered: false, slide: true };
+  const covered = { covered: true, slide: true };
+  /** Frames each 10 ms, dark from `from` to `to`, `lit` of their points standing out meanwhile. */
+  const dark = (from: number, to: number, lit = 0) =>
+    Array.from({ length: UNTIL / 10 }, (_, i) => i * 10).map((t) => ({
+      t,
+      dark: t >= from && t < to,
+      lit: t >= from && t < to ? lit : 0.5,
+    }));
+  const faults = (...a: Parameters<typeof darkSpells>) => darkSpells(...a).faults.length;
+
+  it('a key and fill pair keys nothing under Black-out and the Wallpaper: dark until the end, never for a while', () => {
+    expect(darkSpells(dark(20, UNTIL), 'pair', covered, UNTIL)).toMatchObject({
+      faults: [],
+      pair: [{ from: 20 }],
+    });
+    expect(faults(dark(20, 60), 'pair', covered, UNTIL)).toBe(1);
+    expect(faults(dark(20, UNTIL), 'pair', uncovered, UNTIL)).toBe(1);
+    for (const screen of ['hall', 'stream', 'window'] as const)
+      expect(faults(dark(20, UNTIL), screen, covered, UNTIL), screen).toBe(1);
+  });
+
+  it('a slide’s words fade in over nothing on a pair: their first three frames, no longer, and with a slide up', () => {
+    expect(darkSpells(dark(20, 60), 'pair', uncovered, UNTIL)).toMatchObject({
+      faults: [],
+      pair: [{ from: 20 }],
+    });
+    expect(faults(dark(20, 80), 'pair', uncovered, UNTIL)).toBe(1);
+    expect(faults(dark(20, 60), 'pair', { covered: false, slide: false }, UNTIL)).toBe(1);
+    for (const screen of ['hall', 'stream', 'window'] as const)
+      expect(faults(dark(20, 60), screen, uncovered, UNTIL), screen).toBe(1);
+  });
+
+  it('words still to be read are no black frame, on the hall’s screens and the stream; one frame without them is', () => {
+    const words = dark(20, 200, 0.004);
+    expect(darkSpells(words, 'hall', uncovered, UNTIL)).toMatchObject({ faults: [], words: [{ from: 20 }] });
+    expect(faults(dark(20, 200, 0.0009), 'hall', uncovered, UNTIL)).toBe(1);
+    const oneGone = words.map((f) => (f.t === 100 ? { ...f, lit: 0 } : f));
+    expect(darkSpells(oneGone, 'hall', uncovered, UNTIL).faults).toMatchObject([
+      { from: 100, to: 110, frames: 1 },
+    ]);
+    expect(faults(words, 'window', uncovered, UNTIL)).toBe(1);
   });
 });

@@ -55,6 +55,8 @@ export const FLAT = 0.01;
  */
 export const TRANSIENT = 0.04;
 export const MAX_FLICKER_FRAMES = 6;
+/** A pixel this much lighter than its frame's mean light stands out from it (sRGB 63 of 255 on black). */
+export const LIT = 0.05;
 /** A wait between two of a page's own frames over this: a gap. */
 export const GAP_MS = 100;
 /**
@@ -80,6 +82,8 @@ export interface Frame {
   black: boolean;
   blank: boolean;
   transient: boolean;
+  /** The share of its pixels lighter than its mean by over LIT: words, however small or thin, still seen on black. */
+  lit: number;
   /** The part was not on the page. */
   absent: boolean;
   /** The part moved or changed size within MOVED_MS of it: not judged (where it was in this frame is not known). */
@@ -247,6 +251,7 @@ function lightOf(png: Buffer, cssWidth: number, box: OwnClock['boxes'][number]['
   const bins = new Map<number, number>();
   const cells = new Array<number>(16 * 9).fill(0);
   const cellN = new Array<number>(16 * 9).fill(0);
+  const lights: number[] = [];
   let sum = 0;
   let n = 0;
   for (let y = y0; y < y1; y++)
@@ -257,6 +262,7 @@ function lightOf(png: Buffer, cssWidth: number, box: OwnClock['boxes'][number]['
       const b = rgba[o + 2] ?? 0;
       const l = luminance(r, g, b);
       sum += l;
+      lights.push(l);
       n++;
       const bin = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
       bins.set(bin, (bins.get(bin) ?? 0) + 1);
@@ -267,8 +273,12 @@ function lightOf(png: Buffer, cssWidth: number, box: OwnClock['boxes'][number]['
       cellN[c] = (cellN[c] ?? 0) + 1;
     }
   const top = Math.max(0, ...bins.values());
+  const mean = sum / Math.max(1, n);
+  let lit = 0;
+  for (const l of lights) if (l > mean + LIT) lit++;
   return {
-    mean: sum / Math.max(1, n),
+    mean,
+    lit: lit / Math.max(1, n),
     uniform: top / Math.max(1, n),
     cells: cells.map((v, i) => v / Math.max(1, cellN[i] ?? 0)),
   };
@@ -345,6 +355,7 @@ function judge(
         t: l.t,
         mean: NaN,
         uniform: NaN,
+        lit: NaN,
         black: false,
         blank: false,
         transient: false,
@@ -357,6 +368,7 @@ function judge(
       t: l.t,
       mean: l.mean,
       uniform: l.uniform,
+      lit: l.lit,
       black: blank && l.mean < BLACK,
       blank,
       transient,
