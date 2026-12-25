@@ -418,7 +418,7 @@ test('chip-enabled dark/light appearance changes keep header words at 4.5:1 in e
             expect(win.locator('html')).toHaveAttribute('data-appearance', look),
           ),
         ]);
-        silk.set(look, await groundUnderBar(win));
+        if (!silk.has(look)) silk.set(look, await groundUnderBar(win));
         for (const place of ['the groove', 'the bar'])
           expect(
             readings.filter((reading) => reading.look === look && reading.what.includes(place)).length,
