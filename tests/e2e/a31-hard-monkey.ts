@@ -102,6 +102,7 @@ export type Step = {
   | { do: 'put back' }
   | { do: 'close all' }
   | { do: 'agree' }
+  | { do: 'rest' }
 );
 
 export const CONTROLS = ['next', 'back', 'oops', 'black-out', 'clear all'] as const;
@@ -608,6 +609,7 @@ export class Child {
     readonly win: Page,
     readonly userData: string,
     readonly ids: Ids,
+    private readonly start: Start,
     private mode: 'pro' | 'simple',
     private size: { width: number; height: number },
   ) {}
@@ -721,6 +723,7 @@ export class Child {
           sound,
           ...more,
         },
+        start,
         'pro',
         { width: 0, height: 0 },
       );
@@ -1049,6 +1052,9 @@ export class Child {
       case 'agree':
         await this.agree();
         return 'done';
+      case 'rest':
+        await this.rest();
+        return 'new places';
     }
   }
 
@@ -1601,7 +1607,8 @@ export class Child {
   // ---- nothing left behind ----------------------------------------------------------------------------------------
 
   /** Everything put away and still: what is left in the window and the hall, counted. */
-  async rest(start: Start): Promise<Record<string, number>> {
+  async rest(): Promise<Record<string, number>> {
+    const { start } = this;
     await this.closeAll();
     for (const where of this.others())
       await this.page(where)

@@ -352,9 +352,13 @@ export class AppearanceService {
     if (arrangement !== null) return arrangement === 'console';
     if (choice !== FOLLOW && !this.list().some((a) => a.id === choice)) return false;
     this.settings = { ...this.settings, choice, colourState: this.withChoice(choice) };
-    this.keep();
-    this.setNative();
-    this.tell();
+    // The windows first: the disk may take its time. It is kept whatever goes wrong as they are told.
+    try {
+      this.setNative();
+      this.tell();
+    } finally {
+      this.keep();
+    }
     this.deps.say(
       `Appearance: ${choice === FOLLOW ? `Follow the computer (${this.shown().name})` : this.shown().name}`,
     );
