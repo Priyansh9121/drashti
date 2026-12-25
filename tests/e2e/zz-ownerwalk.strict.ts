@@ -660,7 +660,7 @@ test('the owner’s walk', async () => {
         'true'
       )
         await press(page, page.getByRole('tab', { name: 'Motion', exact: true }));
-      await soon('“Comes on with” is there', () => there(page.getByTestId('motion-transition')));
+      await soon('“Slide change” is there', () => there(page.getByTestId('motion-transition')));
       await filmsOn(page, 250);
       await press(page, page.getByTestId('motion-transition'));
       await soon('the gallery opens', () => there(gallery));

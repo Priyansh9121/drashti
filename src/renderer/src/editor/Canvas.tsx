@@ -64,12 +64,12 @@ import {
   styleBox,
   addElement,
   newId,
+  slideWord,
 } from './ops';
 import { finishTextEditing, TextBoxEditor } from './TextBoxEditor';
 import { writes } from './typed-key';
 import { SafeAreas } from './SafeAreas';
 import { connectSafeAreas } from './safe-areas-store';
-import { slideWord } from './slide-actions';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { dragsOver } from '../ui/drags-over';

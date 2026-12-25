@@ -4,7 +4,7 @@
 
 One row of large tools stands above the slide, and it follows what you choose:
 
-- **Nothing chosen:** **Add words**, **Picture or video**, **Add shape**, **Add timer**, **Background**, **How it comes in** and **Save as PDF…**
+- **Nothing chosen:** **Add words**, **Picture or video**, **Add shape**, **Add timer**, **Background**, **Slide changes…** and **Save as PDF…**
 - **Words chosen:** **Smaller**, **Size**, **Bigger**, **Colour**, **Bold** and the rest for words.
 - **A picture chosen:** **Fill the slide**, **Crop…**, **Turn** and the rest for pictures.
 
@@ -128,10 +128,10 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 
 1. Choose a box, turn on **All tools**, then open **Motion**.
 2. Choose **Comes in**, **Draws attention** or **Goes out**, with its start and length in seconds.
-3. Press **Comes on with**: **Slide changes** opens, with a small picture of each change. Point at one to see it move, then click the one you want.
+3. For the slide itself, press the box under **Slide change**: **Slide changes** opens, with a small picture of each change. Point at one to see it move, then click the one you want.
 4. Press **Preview** to see it.
 
-**Slide changes** shows **The presentation’s** and **Cut (at once)** at its top, then **Water, glass and light**, then the **Big moments**, then the others in groups (**Fade**, **Move**, **Reveal**, **Light**, **Depth**, **Words** and **Special**). The line at its foot says what to know about the one you point at. The arrow keys go from one to the next, and **Enter** chooses it. The same window opens from a presentation's **Slides come on with**, a deck slide's transition and a Repeat Slides playlist's **Transition**. With **Motion** set to **Reduced**, its pictures keep still.
+**Slide changes** shows **The presentation’s** and **Cut (at once)** at its top, then **Water, glass and light**, then the **Big moments**, then the others in groups (**Fade**, **Move**, **Reveal**, **Light**, **Depth**, **Words** and **Special**). The line at its foot says what to know about the one you point at. The arrow keys go from one to the next, and **Enter** chooses it. The same window opens from **Slide changes…** in the first row of tools, for this slide or for all of them, from **Slide changes** beside **Edit slides** in the main window, for all of them, from a presentation's **Slides come on with**, a deck slide's transition and a Repeat Slides playlist's **Transition**. With **Motion** set to **Reduced**, its pictures keep still.
 
 ![Slide changes: point at a picture to see it move](../screenshots/slide-changes.png)
 
