@@ -93,3 +93,45 @@ describe("the stream's lower third follows the room's Movement", () => {
     expect(camera.map((c) => c.movement)).toEqual(slides.map((s) => s.movement));
   });
 });
+
+/** The Camera layout with a picture up full frame, over this camera. */
+const fullFrame = (camera: MediaStream | null): string => {
+  const base = initialEngineState();
+  const html = renderToStaticMarkup(
+    createElement(ProgramView, {
+      state: {
+        ...base,
+        layers: {
+          ...base.layers,
+          background: {
+            kind: 'media',
+            mediaId: 'placeholder',
+            media: 'image',
+            fit: 'fill',
+            loop: false,
+            startedAt: 0,
+          },
+        },
+      },
+      layout: 'camera',
+      languages: null,
+      canvas: CANVAS,
+      camera,
+    }),
+  );
+  return /<div style="([^"]*)" data-testid="program-full">/u.exec(html)?.[1] ?? 'no full-frame picture';
+};
+
+describe('a picture full frame over the stream’s camera (alpha.31)', () => {
+  it('leaves the camera drawn under it, so that it is there the moment the picture goes, never a black frame', () => {
+    const opacity = Number(/opacity:([\d.]+)/u.exec(fullFrame({} as MediaStream))?.[1] ?? 1);
+    // Not solid, or Chromium draws no camera under it; and no colour moved by half a step of 255.
+    expect(opacity).toBeLessThan(1);
+    expect((1 - opacity) * 255).toBeLessThan(0.5);
+  });
+
+  it('is solid with no camera chosen: nothing is under it', () => {
+    expect(fullFrame(null)).toContain('background:#000000');
+    expect(fullFrame(null)).not.toContain('opacity');
+  });
+});
