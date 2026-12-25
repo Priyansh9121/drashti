@@ -304,8 +304,13 @@ export function RecordingControls({ status }: { status: StreamStatus }) {
       <p className="truncate text-xs text-muted" title={rec.folder ?? undefined}>
         {rec.folder ? `Recordings go in ${rec.folder}` : 'Choose where recordings go first.'}
       </p>
-      {!on && (
-        <p className="text-xs text-muted">Video records the stream’s layout and uses about 3 GB an hour.</p>
+      {rec.state !== 'recording' && (
+        // Asked for, and not begun until REC shows: what is said or sung meanwhile is not in it.
+        <p className="text-xs text-muted" aria-live="polite" data-testid="recording-words">
+          {on
+            ? 'Getting the recording ready…'
+            : 'Video records the stream’s layout and uses about 3 GB an hour.'}
+        </p>
       )}
       {rec.message && <Notice tone="warning">{rec.message}</Notice>}
       {rec.warning && (
