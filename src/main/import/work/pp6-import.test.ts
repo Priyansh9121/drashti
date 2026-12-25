@@ -342,6 +342,22 @@ describe('importing ProPresenter 6 files', () => {
     ]);
   });
 
+  it('brings a deleted playlist back in when its file, unchanged, is imported again', async () => {
+    const t = setup();
+    const file = t.write(
+      'Default.pro6pl',
+      pp6Playlist([{ name: 'Sunday', entries: [{ header: 'Opening' }] }]),
+    );
+    await t.run([file]);
+    t.playlists.remove(t.playlists.list().flatMap((p) => (p.parentId === null ? [p.id] : [])));
+    expect(t.playlists.list()).toEqual([]);
+    expect((await t.run([file])).report?.items[0]?.outcome).toBe('imported');
+    expect(t.playlists.list().map((p) => [p.name, p.itemCount])).toEqual([
+      ['Services', 0],
+      ['Sunday', 1],
+    ]);
+  });
+
   it('keeps the arrangement a presentation plays in, and the one a playlist item names', async () => {
     const t = setup();
     const verse = { text: [{ rtf: cocoaRtf([['Placeholder verse', 72, [255, 255, 255]]]) }] };

@@ -303,7 +303,7 @@ export class PlaylistRepo {
     this.shastra = new ShastraRepo(db);
   }
 
-  /** Top-level playlists imported from this file, with the hash they were imported with. */
+  /** The library's top-level playlists imported from this file (never a deleted one), with the hash they came with. */
   findImported(
     kind: ImportSource['kind'],
     path: string,
@@ -311,7 +311,7 @@ export class PlaylistRepo {
     return (
       this.db
         .prepare(
-          'SELECT id, name, source_hash FROM playlists WHERE source_kind = ? AND source_path = ? AND parent_id IS NULL ORDER BY position',
+          'SELECT id, name, source_hash FROM playlists WHERE source_kind = ? AND source_path = ? AND parent_id IS NULL AND deleted_at IS NULL ORDER BY position',
         )
         .all(kind, path) as { id: string; name: string; source_hash: string | null }[]
     ).map((r) => ({ id: r.id, name: r.name, hash: r.source_hash }));
