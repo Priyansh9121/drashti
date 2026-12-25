@@ -3986,9 +3986,12 @@ export class ShowEngine {
           ? { ok: true, actions: [{ type: 'repeat/set', repeat: null }] }
           : { ok: false, error: 'not-repeating', message: 'Nothing is repeating.' };
       case 'next':
-        // A phone's, inside its deck (QA23-PHONE-1), never goes to a video cue.
-        if (command.within === undefined && this.state.videoCue?.automatic)
-          return this.goVideoCue(this.state.videoCue.id, true, true);
+        // A phone's, inside its deck (QA23-PHONE-1), never goes to a video cue. One not ready, or that cannot load, never
+        // holds Next up (alpha.31): its row goes up as a click on it puts it up.
+        if (command.within === undefined && this.state.videoCue?.automatic) {
+          const crossfade = this.goVideoCue(this.state.videoCue.id, true, true);
+          if (crossfade.ok) return crossfade;
+        }
         // A crossfade sent but not begun is that Next already (nextskip27, the owner: "Yes, fix in alpha.27"), unless a
         // presentation is cued: Next plays it (reviewer27's MUST-2).
         if (command.within === undefined && this.state.cue === null && this.crossfadeComing())

@@ -11,9 +11,9 @@ const PARTICIPANTS = ['hall', 'audio'];
  * Three videos in a playlist: a (goes on to the next), b and c (each holds its end). a plays from 10,000 on the engine's
  * clock, its trimmed 7.5 s ending at 17,500. With a 2 s crossfade, the playlist's own crossfade into b is at 15,500, and
  * the engine sends its Go a second ahead, at 14,500 (QA23-FADE-9). After them, a sound row s and a presentation row p
- * (p1, 3 slides).
+ * (p1, 3 slides). `primed` false: b's first frame is on no page yet.
  */
-function setup(crossfadeMs = 2000) {
+function setup(crossfadeMs = 2000, primed = true) {
   let now = 10_000;
   const waits: { at: number; run: () => void; canceled: boolean }[] = [];
   const lists = new MemoryPlaylistSource();
@@ -72,7 +72,7 @@ function setup(crossfadeMs = 2000) {
   engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
   if (crossfadeMs > 0) {
     if (!engine.current.videoCue?.automatic) throw new Error('No automatic crossfade cue for b');
-    ready();
+    if (primed) ready();
   }
   const background = () => {
     const bg = engine.current.layers.background;
@@ -283,6 +283,50 @@ describe('Next while a playlist’s crossfade is sent but not begun (nextskip27;
     expect(x.background()).toBe('third');
     expect(x.fades()).toHaveLength(1);
     expect(x.shown()).toEqual(['first', 'second', 'third']);
+  });
+});
+
+// Until alpha.31 Next was refused then: Simple Mode has no Cancel to press, and a damaged file kept it so to a's end.
+describe('Next while the playlist’s next video is not ready, or cannot load (alpha.31)', () => {
+  const report = (x: ReturnType<typeof setup>, page: string, ready: boolean) => {
+    const cue = x.engine.current.videoCue;
+    if (!cue) throw new Error('No cue');
+    x.engine.reportVideoCue(cue.id, page, ready);
+    return cue.id;
+  };
+  for (const [name, at, before] of [
+    ['on no page yet', 11_000, () => undefined],
+    ['on one page of the two', 11_000, (x) => report(x, 'hall', true)],
+    ['nowhere, its file damaged', 11_000, (x) => report(x, 'hall', false)],
+    ['not there though the playlist’s own time has come, a’s last picture held', 18_000, () => undefined],
+  ] as [string, number, (x: ReturnType<typeof setup>) => unknown][])
+    it(`its first frame ${name}: Next puts b up at once, as a click on its row does, and once`, () => {
+      const x = setup(2000, false);
+      before(x);
+      x.advance(at);
+      const cued = x.engine.current.videoCue?.id;
+      expect(x.background(), 'a up').toBe('first');
+      expect(x.engine.dispatch({ type: 'next' })).toMatchObject({ ok: true, changed: true });
+      expect(x.live()).toBe('b');
+      expect(x.engine.current.layers.background).toMatchObject({ mediaId: 'second', startedAt: at });
+      expect(x.engine.current.videoCue, 'its cue is gone').toBeNull();
+      // Its first frame come on the pages after all, a's end, and the hold's: b plays on, started once.
+      if (cued) for (const page of PARTICIPANTS) x.engine.reportVideoCue(cued, page, true);
+      x.advance(25_000);
+      expect(x.live()).toBe('b');
+      expect(x.engine.current.layers.background).toMatchObject({ mediaId: 'second', startedAt: at });
+      expect(x.shown()).toEqual(['first', 'second']);
+      expect(x.fades(), 'a cut').toEqual([]);
+      // And Back undoes it: a again.
+      expect(x.engine.dispatch({ type: 'back' })).toMatchObject({ ok: true, changed: true });
+      expect(x.live()).toBe('a');
+    });
+
+  it('a presentation cued beside it goes up, as ever with Next', () => {
+    const x = setup(2000, false);
+    x.engine.dispatch({ type: 'cueNext', presentationId: 'p1', label: 'Placeholder cue' });
+    expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+    expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 0 });
   });
 });
 
