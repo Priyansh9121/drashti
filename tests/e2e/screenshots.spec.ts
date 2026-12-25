@@ -199,7 +199,7 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
   // colour set of its own (it shows Black or White), so it is not pictured, as alpha.28's loop had it not.
   const items = await app.evaluate(({ Menu }) =>
     (Menu.getApplicationMenu()?.getMenuItemById('appearance')?.submenu?.items ?? [])
-      .filter((item) => item.type === 'radio' && item.id.startsWith('appearance-'))
+      .filter((item) => item.type === 'checkbox' && item.id.startsWith('appearance-'))
       .map((item) => item.id.slice('appearance-'.length)),
   );
   expect(items[0], 'the menu’s Appearance choices, Follow the Computer first').toBe('follow');
@@ -213,6 +213,14 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
     await shot(win, join('appearances', `${String(i + 1).padStart(2, '0')}-${id}`));
   }
   await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
+  // After all of them, one tick.
+  const ticked = () =>
+    app.evaluate(({ Menu }) =>
+      (Menu.getApplicationMenu()?.getMenuItemById('appearance')?.submenu?.items ?? []).flatMap((item) =>
+        item.checked ? [item.id] : [],
+      ),
+    );
+  await expect.poll(ticked).toEqual([`appearance-${DEFAULT_DARK.id}`]);
   await chooseMenuItem(app, 'appearance-window');
   const dialog = win.getByTestId('appearance-dialog');
   await expect(dialog).toBeVisible();
