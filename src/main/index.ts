@@ -850,7 +850,9 @@ const exitNow = (code: number) => {
   const finish = () => {
     lastDeadline = quitDeadline(null);
     stops.run();
-    app.exit(code);
+    void Promise.resolve(lastDeadline?.begun).then(() => {
+      app.exit(code);
+    });
   };
   const sourceQuit = documentQuit;
   if (!sourceQuit) {

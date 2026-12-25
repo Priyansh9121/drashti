@@ -86,7 +86,8 @@ export class CuedStartKeeper {
         background: before.layers.background,
         slide: before.layers.slide,
         pip: before.layers.pip,
-        audio: before.layers.audio,
+        // Clear audio in the moment before Go is heard at once (alpha.31): it no longer takes the Go away.
+        audio: state.layers.audio && before.layers.audio,
       },
       blackout: before.blackout,
       wallpaper: before.wallpaper,

@@ -45,7 +45,10 @@ async function moving(page: Page, ms = 260): Promise<string[]> {
   await letTimePass(page, ms, 'a sample that moves is not the same picture by then');
   return (await pictures()).filter(([kind, now]) => before.get(kind) !== now).map(([kind]) => kind);
 }
-/** The samples in sight are drawn, one after another as the window is free. */
+/**
+ * The samples in sight are drawn, one after another as the window is free, and those a little ahead of the scrolling
+ * (TransitionGallery.tsx): so none is on its way when what is drawn is counted.
+ */
 const drawn = (page: Page) =>
   expect
     .poll(() =>
@@ -53,7 +56,7 @@ const drawn = (page: Page) =>
         const room = document.querySelector('.tg31-scroll')?.getBoundingClientRect();
         const seen = [...document.querySelectorAll<HTMLElement>('[data-sample]')].filter((sample) => {
           const box = sample.getBoundingClientRect();
-          return room !== undefined && box.top < room.bottom && box.bottom > room.top;
+          return room !== undefined && box.top < room.bottom + 160 && box.bottom > room.top - 160;
         });
         return seen.length > 0 && seen.every((sample) => sample.childElementCount > 0);
       }),

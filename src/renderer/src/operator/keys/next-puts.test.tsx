@@ -10,9 +10,9 @@ import { useLibrary } from '../../library/list/library-store';
 import type * as Actions from '../actions';
 import type * as ModeStore from '../top-bar/mode-store';
 import { useMode } from '../top-bar/mode-store';
-import { goLive, runAction, runSimpleAction, useGoing31 } from '../actions';
+import { goLive, runAction, runSimpleAction, useGoing31, useNotice } from '../actions';
 import { fromNextKey, isNextRow } from '../../playlists/rows/next-row';
-import { NEXT_STARTS, NextBack } from './NextBack';
+import { NEXT_STARTS, NextBack, NOTHING_NEXT } from './NextBack';
 import { useNextRowKey31 } from './next-puts';
 
 /*
@@ -71,7 +71,8 @@ beforeEach(() => {
 afterEach(() => {
   global.window = previous;
   useEngine.setState({ state: null });
-  useLibrary.setState({ presentations: [], selectedId: null, doc: null, item: null });
+  useLibrary.setState({ presentations: [], selectedId: null, doc: null, item: null, unreadId: null });
+  useNotice.setState({ text: null });
   useMode.setState({ mode: null });
 });
 
@@ -151,6 +152,42 @@ it('another presentation opened in the middle: Next starts it, and Up next shows
     slideIndex: 0,
     arrangementId: null,
   });
+});
+
+/* Until alpha.31 the press moved A on to its slide 2, in the hall, with B chosen in the middle. */
+it('another presentation chosen and still being read: Next leaves the show and says so; read, it starts it', async () => {
+  liveA();
+  open('b');
+  useLibrary.setState({ doc: docOf('a') as never });
+  expect(await pressed()).toBeUndefined();
+  expect(useNotice.getState().text).toBe('Still opening “Placeholder B”. Press Next again in a moment.');
+  // As the first one is opened, with nothing read before it.
+  useLibrary.setState({ doc: null });
+  expect(await pressed()).toBeUndefined();
+  useLibrary.setState({ doc: docOf('b') as never });
+  expect(await pressed()).toMatchObject({ type: 'goLive', presentationId: 'b', slideIndex: 0 });
+  expect(useNotice.getState().text).toBeNull();
+});
+
+it('one that could not be read: Next leaves the show and says so, and Up next promises nothing', async () => {
+  liveA();
+  open('b');
+  useLibrary.setState({ doc: null, unreadId: 'b' });
+  expect(upNext()).toBe(NOTHING_NEXT);
+  expect(await pressed()).toBeUndefined();
+  expect(useNotice.getState().text).toBe(
+    'Drashti couldn’t open “Placeholder B”, so Next did nothing. Choose what goes up next.',
+  );
+  // The live one itself, its slides read again and not here: Next goes along it, as ever.
+  open('a');
+  useLibrary.setState({ doc: null, unreadId: 'a' });
+  expect(upNext()).toBe('Placeholder A, slide 2');
+  expect(await pressed()).toEqual({ type: 'next' });
+  // Simple Mode's Next goes on from what is live, whatever is open.
+  useMode.setState({ mode: 'simple' });
+  open('b');
+  useLibrary.setState({ doc: null, unreadId: 'b' });
+  expect(upNext()).toBe('Placeholder A, slide 2');
 });
 
 it('its first slide is the first in the order it plays, with what its cue puts behind it', async () => {
@@ -308,6 +345,10 @@ it('the row marked NEXT in the middle is the one Up next shows: never the live o
   expect(marked(), 'another presentation open').toEqual(['null 1']);
   open('b', { id: 'r3', kind: 'media', mediaId: 'm', media: 'image' });
   expect(marked(), 'a picture’s row open').toEqual([]);
+  open('b');
+  useLibrary.setState({ doc: null, unreadId: 'b' });
+  expect(marked(), 'one that could not be read').toEqual([]);
+  useLibrary.setState({ unreadId: null });
   useMode.setState({ mode: 'simple' });
   open('b', row);
   expect(marked(), 'Simple Mode').toEqual(['r1 2']);

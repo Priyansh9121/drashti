@@ -176,6 +176,18 @@ export function nextOpens(
   return isUp31(live, { presentationId: selectedId, playlist }) ? null : nextStarts(open);
 }
 
+/**
+ * The presentation chosen in the middle, not live, whose slides are not here yet (or could not be read: the library's
+ * `unreadId`). Next starts nothing then: until alpha.31 it moved the show that was up on instead, in the hall.
+ */
+export function nextWaits31(
+  live: LiveCursor | null | undefined,
+  { selectedId, doc, item }: OpenView,
+): boolean {
+  if (item || selectedId === null || doc?.id === selectedId) return false;
+  return !isUp31(live, { presentationId: selectedId, playlist: null });
+}
+
 /** What a key opens in the operator window: Screens, and the keys sheet. */
 interface OperatorUi {
   openScreens: () => void;
@@ -209,6 +221,17 @@ async function perform(action: OperatorAction, ui: OperatorUi): Promise<void> {
       if (starts === 'item' && item) return playItem(item.playlistId, item.id);
       if (starts === 'presentation' && doc)
         return goLive(doc.id, 0, playOrder(doc, doc.selectedArrangementId).arrangementId);
+      if (nextWaits31(live, { selectedId, doc, item })) {
+        const { presentations, unreadId } = useLibrary.getState();
+        const name = presentations.find((p) => p.id === selectedId)?.name;
+        const what = name === undefined ? 'this presentation' : `“${name}”`;
+        const text =
+          unreadId === selectedId
+            ? `Drashti couldn’t open ${what}, so Next did nothing. Choose what goes up next.`
+            : `Still opening ${what}. Press Next again in a moment.`;
+        useNotice.setState({ text });
+        return;
+      }
       if (somethingLive) return dispatch({ type: 'next' });
       return;
     }

@@ -7,7 +7,7 @@ import { useEngine } from '../../engine/engine-store';
 import { useLibrary } from '../../library/list/library-store';
 import { nextAt, nextKey } from '../../playlists/rows/next-row';
 import { usePractice } from '../../practice/practice-store';
-import { isUp31, nextOpens, useGoing31 } from '../actions';
+import { isUp31, nextOpens, nextWaits31, useGoing31 } from '../actions';
 import { useMode } from '../top-bar/mode-store';
 
 type Opened = Pick<ReturnType<typeof useLibrary.getState>, 'doc' | 'item'>;
@@ -85,19 +85,24 @@ function startsOpen(state: EngineState | null, open: Parameters<typeof nextOpens
  * What this window's Next puts up, for Up next under LIVE. The engine's `next` goes on from what is live; but in Pro
  * Mode, Next starts what is open in the middle while that is not what is live (actions.ts), and Up next named the live
  * one's next slide all the same (alpha.31, the critic's walk). Simple Mode's Next and the practice show's go on from what
- * is live, whatever is open. `opens`: Next starts what is open, though its picture is not here yet.
+ * is live, whatever is open. `opens`: Next starts what is open, though its picture is not here yet. Chosen but it could
+ * not be read, Next puts up nothing, so nothing is next.
  */
 export function useNextPuts31(state: EngineState | null): { next: UpNext | null; opens: boolean } {
   const simple = useMode((s) => s.mode === 'simple');
   const practising = usePractice((s) => s.on);
   const { selectedId, doc, item } = useOpen31();
-  const opens = !simple && !practising && startsOpen(state, { selectedId, doc, item });
+  const pro = !simple && !practising;
+  const opens = pro && startsOpen(state, { selectedId, doc, item });
+  const unread = useLibrary((s) => s.unreadId !== null && s.unreadId === selectedId);
   const background = state?.layers.background ?? null;
   const audio = state?.layers.audio ?? null;
   const opened = useMemo(
     () => (opens ? openedAsNext({ doc, item }, { background, audio }) : null),
     [opens, doc, item, background, audio],
   );
+  if (pro && unread && nextWaits31(state?.live, { selectedId, doc, item }))
+    return { next: null, opens: false };
   return { next: opens ? opened : (state?.next ?? null), opens };
 }
 
@@ -125,10 +130,14 @@ export function useNextRowKey31(): string | null {
   const simple = useMode((s) => s.mode === 'simple');
   const practising = usePractice((s) => s.on);
   const { selectedId, doc, item } = useOpen31();
+  const unread = useLibrary((s) => s.unreadId !== null && s.unreadId === selectedId);
   const opened = useMemo(() => openedRowKey({ doc, item }), [doc, item]);
-  return useEngine((s) =>
-    !simple && !practising && startsOpen(s.state, { selectedId, doc, item })
-      ? opened
-      : nextKey(nextAt(s.state?.next, s.state?.live)),
-  );
+  return useEngine((s) => {
+    const open = { selectedId, doc, item };
+    if (!simple && !practising) {
+      if (startsOpen(s.state, open)) return opened;
+      if (unread && nextWaits31(s.state?.live, open)) return null;
+    }
+    return nextKey(nextAt(s.state?.next, s.state?.live));
+  });
 }

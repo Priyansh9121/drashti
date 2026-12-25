@@ -3522,13 +3522,16 @@ export class ShowEngine {
       const kept = this.inputWas;
       this.inputWas = null;
       const was = kept?.inputId === inputId && kept.startedAt === bg.startedAt ? kept.was : null;
-      if (!was) return { ok: true, actions: [{ type: 'layer/clear', layer: 'background' }] };
-      const at = this.now();
-      const back: BackgroundLayer =
-        was.kind === 'media' || was.kind === 'input'
-          ? { ...was, fade: { at, durationMs: INPUT_FADE_MS } }
-          : was;
-      return { ok: true, actions: [{ type: 'background/set', background: back }] };
+      // As Oops puts it back (alpha.31): a video over by now goes on from where it was, never on to the next row at once.
+      const back =
+        was &&
+        this.goesOn(this.withLengths({ ...this.state.layers, background: was }), bg.startedAt).background;
+      if (!back) return { ok: true, actions: [{ type: 'layer/clear', layer: 'background' }] };
+      const fade = { at: this.now(), durationMs: INPUT_FADE_MS };
+      return {
+        ok: true,
+        actions: [{ type: 'background/set', background: back.kind === 'color' ? back : { ...back, fade } }],
+      };
     }
     const input = this.options.videoInput?.(inputId) ?? null;
     if (!input)
@@ -3986,9 +3989,12 @@ export class ShowEngine {
           ? { ok: true, actions: [{ type: 'repeat/set', repeat: null }] }
           : { ok: false, error: 'not-repeating', message: 'Nothing is repeating.' };
       case 'next':
-        // A phone's, inside its deck (QA23-PHONE-1), never goes to a video cue.
-        if (command.within === undefined && this.state.videoCue?.automatic)
-          return this.goVideoCue(this.state.videoCue.id, true, true);
+        // A phone's, inside its deck (QA23-PHONE-1), never goes to a video cue. One not ready, or that cannot load, never
+        // holds Next up (alpha.31): its row goes up as a click on it puts it up.
+        if (command.within === undefined && this.state.videoCue?.automatic) {
+          const crossfade = this.goVideoCue(this.state.videoCue.id, true, true);
+          if (crossfade.ok) return crossfade;
+        }
         // A crossfade sent but not begun is that Next already (nextskip27, the owner: "Yes, fix in alpha.27"), unless a
         // presentation is cued: Next plays it (reviewer27's MUST-2).
         if (command.within === undefined && this.state.cue === null && this.crossfadeComing())
@@ -4373,7 +4379,12 @@ export class ShowEngine {
    * changes the layers or the position forgets them (black-out, the Wallpaper,
    * timers and the stage message do not).
    */
-  private keepUndo(prev: EngineState, next: EngineState, cause: EngineCommandType | null): EngineState {
+  private keepUndo(
+    prev: EngineState,
+    next: EngineState,
+    cause: EngineCommandType | null,
+    putUp: boolean,
+  ): EngineState {
     if (this.bookkeeping) {
       // What Back and Put it back would undo to stays, now as the layers are.
       if (this.cleared?.to === prev.layers) this.cleared = { ...this.cleared, to: next.layers };
@@ -4410,7 +4421,9 @@ export class ShowEngine {
     const translationChanged =
       cause === 'setTranslationHidden' &&
       (prev.translationHidden ?? false) !== (next.translationHidden ?? false);
-    if ((moved || translationChanged) && cause !== null && cause !== 'oops')
+    // The row or slide up already, pressed under Black-out or the Wallpaper, only took that off (alpha.31).
+    const uncovered = putUp && !sameData(coversOf(prev), coversOf(next));
+    if ((moved || translationChanged || uncovered) && cause !== null && cause !== 'oops')
       this.keepOops(prev, next, {
         ...(translationChanged ? { translationHidden: prev.translationHidden ?? false } : {}),
         ...tookOff(prev.layers, next.layers, this.now()),
@@ -4524,7 +4537,11 @@ export class ShowEngine {
     // (QA24-OOPS-COVERS, the oopsfix review's SHOULD-1). A video starting or crossfading goes by the checks below.
     const coverWentOn =
       ((next.blackout && !prev.blackout) || (next.wallpaper && !prev.wallpaper)) && !restores;
-    if (cause === 'clearAll' || cause === 'clearLayer' || coverWentOn || next.stopped) {
+    // Clear messages, the sound or the slide takes nothing from a video starting, crossfading or cued (alpha.31).
+    const cleared =
+      cause === 'clearAll' ||
+      (cause === 'clearLayer' && actions.some((a) => a.type === 'layer/clear' && a.layer === 'background'));
+    if (cleared || coverWentOn || next.stopped) {
       if (next.videoCue) next = reduce(next, { type: 'videoCue/set', cue: null });
       if (next.videoCrossfade) next = reduce(next, { type: 'videoCrossfade/set', fade: null });
       if (next.videoStart) next = reduce(next, { type: 'videoStart/set', start: null });
@@ -4614,7 +4631,7 @@ export class ShowEngine {
     // Sound and picture…'s Shape (alpha.20, x55): the videos up and coming next carry their shapes too.
     if (next.layers !== prev.layers || next.next !== prev.next || next.pipOff !== prev.pipOff)
       next = this.videoShapesSet(next).reduce(reduce, next);
-    next = this.keepUndo(prev, next, cause);
+    next = this.keepUndo(prev, next, cause, putUp);
     next = this.withAutoAdvance(prev, next);
     if (next === prev) return this.unchanged();
     const ops = diffState(prev, next);

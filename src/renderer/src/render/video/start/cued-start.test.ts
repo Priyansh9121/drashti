@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { initialEngineState } from '../../../../../shared/engine/state';
+import { type EngineState, initialEngineState } from '../../../../../shared/engine/state';
 import { cueStarted, cueShown, heldUntilShown } from './cue-started';
 import { CuedStartKeeper } from './cued-start';
 
@@ -41,6 +41,36 @@ it('keeps the previous slide until Go while arming the same decoded cue, and Cle
     keeper.at({ ...after, videoStart: null, layers: { ...after.layers, background: null } }, 450)?.layers
       .background,
   ).toBeNull();
+});
+
+it('lets the sound go at once when it is cleared in the moment before Go, the old picture still held', () => {
+  const before = initialEngineState();
+  const sound = { mediaId: 'tune', startedAt: 0, loop: false, volume: 1 } as EngineState['layers']['audio'];
+  const background = {
+    kind: 'media' as const,
+    media: 'video' as const,
+    mediaId: 'new',
+    cueId: 'cue',
+    fit: 'fit' as const,
+    loop: false,
+    startedAt: 1,
+    seek: { at: 0, toMs: 0, paused: true },
+  };
+  before.layers.background = { kind: 'color', color: '#205020' };
+  before.layers.audio = sound;
+  before.videoCue = { id: 'cue', label: 'Placeholder', background, playlist: null, required: [], ready: [] };
+  const after = {
+    ...before,
+    videoCue: null,
+    videoStart: { id: 'cue', at: 500, mediaIds: ['new'], soundIds: ['new'] },
+    layers: { ...before.layers, background: { ...background, seek: { at: 500, toMs: 0 } } },
+  };
+  const keeper = new CuedStartKeeper();
+  keeper.at(before, 100);
+  expect(keeper.at(after, 200)?.layers.audio).toBe(sound);
+  const cleared = keeper.at({ ...after, layers: { ...after.layers, audio: null } }, 300);
+  expect(cleared?.layers.audio).toBeNull();
+  expect(cleared?.layers.background).toEqual(before.layers.background);
 });
 
 it('gives the armed decoder its crossfade clock before Go while holding the old scene', () => {

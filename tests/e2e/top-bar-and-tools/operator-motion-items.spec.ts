@@ -209,7 +209,7 @@ const atItsIcon = (button: Locator) =>
  * each where it plays, and how: its length, its easing and where it ends. A case names those its press starts; another call,
  * or one of these with other figures, fails it. `once`: no part of it plays twice in a run.
  */
-type Beside31 = 'the unread mark' | 'a count’s figure' | 'the Undo line';
+type Beside31 = 'the unread mark' | 'a count’s figure' | 'the Undo line' | 'the stopwatch';
 const BESIDE31: Readonly<Record<Beside31, { at: string; plays: readonly RegExp[]; once?: true }>> = {
   // The message counts as unread as it comes, on the rail's Chat button (ui/drawing/UnreadBadge.tsx).
   'the unread mark': {
@@ -226,6 +226,12 @@ const BESIDE31: Readonly<Record<Beside31, { at: string; plays: readonly RegExp[]
       /^300 ms [^:]+: filter blur\(0px\), opacity 1, transform .+$/u,
       /^130 ms [^:]+: filter blur\(2px\), opacity 0, transform .+$/u,
     ],
+  },
+  // The stopwatch in Timers' own icon is pressed and its hand goes round, once each time (motion/answers/icon-moves.ts).
+  'the stopwatch': {
+    at: '.lucide-timer[data-moves] > *',
+    plays: [/^220 ms as it is: translate none$/u, /^300 ms as it is: rotate none$/u],
+    once: true,
   },
   // The Undo line opens out of its own Undo: its face, the ground inside the face's line, and its words, which take no
   // pointer (motion/notices/notice.ts).
@@ -273,6 +279,8 @@ const CASES: ItemCase[] = [
       await expect(win.getByTestId('tool-rail-timers')).toHaveAttribute('aria-expanded', 'false');
     },
     declared: table('M1-05', ['play']),
+    // Its pointer presses the tool's own icon.
+    beside: ['the stopwatch'],
     setMs: longest,
   },
   {

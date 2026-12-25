@@ -412,11 +412,13 @@ const targets = (page: Page, buttons: string) =>
     const missed = all.flatMap((b, i) => {
       b.scrollIntoView({ block: 'nearest' });
       const { x, y, right, bottom } = boxOf(b);
+      // Its ends in its last pixel, which is a whole px on a plain screen: half a px in is what is beside it there.
+      const last = 1 / devicePixelRatio;
       const at = [
         [x + 0.5, (y + bottom) / 2],
-        [right - 0.5, (y + bottom) / 2],
+        [right - last, (y + bottom) / 2],
         [(x + right) / 2, y + 0.5],
-        [(x + right) / 2, bottom - 0.5],
+        [(x + right) / 2, bottom - last],
       ];
       const lost = at.filter(
         ([px = 0, py = 0]) => document.elementFromPoint(px, py)?.closest('button') !== b,

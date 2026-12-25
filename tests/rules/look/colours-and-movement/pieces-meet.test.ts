@@ -134,10 +134,10 @@ it('the keys of LIVE’s own rows stand inside their row, and the last row stand
   // What it stands off: the same room as from the picture's own words to Back and Next, only while there is a row.
   const [last] = saying(
     'operator/layout/columns/arrangement-live.css',
-    /\[data-testid='live-lower-rows'\]:has\(> :not\(:empty\)\)$/u,
-    /padding-bottom: \d+px;/u,
+    /\[data-testid='live-lower-rows'\]:has\(> :not\(:empty\)\)::after$/u,
+    /height: \d+px;/u,
   );
-  expect(Number(/padding-bottom: (\d+)px;/u.exec(last?.body ?? '')?.[1])).toBeGreaterThanOrEqual(8);
+  expect(Number(/height: (\d+)px;/u.exec(last?.body ?? '')?.[1])).toBeGreaterThanOrEqual(8);
 });
 
 it('a slide’s small picture has a thin line round it, not a black frame: its black stops at its edge', () => {

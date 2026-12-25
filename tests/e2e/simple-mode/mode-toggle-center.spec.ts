@@ -35,7 +35,8 @@ interface Room {
 /**
  * The room left and right of what the switch draws, in its own pixels, or why it cannot be read. alpha.31's toggle is a
  * dark groove, a little lighter towards its foot, whose end is round: so each row's commonest colour is that row's fill,
- * and what lies outside the pill's round ends (the bar's metal) and its 2 px edge are left out.
+ * and what lies outside the pill's round ends (the bar's metal) and its 2 px edge are left out. So is the shadow that Pro's
+ * raised key throws into it from the left, seen on a light groove alone: it begins at that edge and only fades.
  */
 async function pixelRoom(win: Page): Promise<Room | string> {
   const button = win.getByTestId(SWITCH);
@@ -57,11 +58,16 @@ async function pixelRoom(win: Page): Promise<Room | string> {
     }
     const fill = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
     const [fr, fg, fb] = [(fill >> 16) & 255, (fill >> 8) & 255, fill & 255];
-    for (let x = end; x < width - end; x++) {
+    const far = (x: number) => {
       const i = at(x, y);
-      const far =
-        Math.abs((rgba[i] ?? 0) - fr) + Math.abs((rgba[i + 1] ?? 0) - fg) + Math.abs((rgba[i + 2] ?? 0) - fb);
-      if (far > INK) {
+      return (
+        Math.abs((rgba[i] ?? 0) - fr) + Math.abs((rgba[i + 1] ?? 0) - fg) + Math.abs((rgba[i + 2] ?? 0) - fb)
+      );
+    };
+    let from = end;
+    while (from < width - end && far(from) < far(from - 1)) from++;
+    for (let x = from; x < width - end; x++) {
+      if (far(x) > INK) {
         first = Math.min(first, x);
         last = Math.max(last, x);
       }

@@ -86,9 +86,12 @@ for (const engine of ['chromium', 'webkit'] as const)
           await finger30(p, cdp, 'move', x, y + step * 25);
           await letTimePass(p, 35, 'the finger moves down slowly, not as a flick');
         }
-        expect(
-          await sheet.evaluate((n) => Number.parseFloat(getComputedStyle(n).translate.split(' ')[1] ?? '0')),
-        ).toBe(100);
+        // The finger rests there: the sheet is with it at the next frame drawn, which GitHub's Mac takes over 35 ms for.
+        await expect
+          .poll(() =>
+            sheet.evaluate((n) => Number.parseFloat(getComputedStyle(n).translate.split(' ')[1] ?? '0')),
+          )
+          .toBe(100);
         await letTimePass(p, 150, 'the finger rests so this is below-threshold release, not a flick');
         await finger30(p, cdp, 'up', x, y + 100);
         await expect(sheet).toBeVisible();
