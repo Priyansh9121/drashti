@@ -500,6 +500,12 @@ export const ADDRESS_LOOK_MS = 2_000;
 export const MOVED_SAID_MS = 10 * 60_000;
 /** A worker that stopped by itself starts again this long after (as before alpha.28's quit fix: a second). */
 export const RESTART_MS = 1_000;
+/**
+ * A port not to be had at the start (another program holds it, an earlier Drashti is still closing) is tried again by
+ * itself after each of these waits, then no more (alpha.31); Phones says so while it is.
+ */
+export const START_AGAIN_MS: readonly number[] = [2_000, 5_000, 15_000, 30_000, 60_000];
+export const START_AGAIN_WORDS = ' Drashti tries again by itself for a while.';
 
 const kindSchema = z.enum(DEVICE_KINDS);
 const showSchema = z
@@ -570,8 +576,10 @@ export class NetworkService implements EngineTransport {
   /** Phones joining by the Chat QR together (review M2). */
   private readonly chatJoins: RateLimiter;
   private stopping: Promise<void> | null = null;
-  /** A worker that stopped by itself starts again a second later (RESTART_MS): that second's timer, a quit calls it off. */
+  /** The next start by itself (RESTART_MS after a worker stopped, or START_AGAIN_MS): its timer; a quit calls it off. */
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  /** How often the port was tried again since the operator, or Drashti's start, asked for it. */
+  private triedAgain = 0;
   /**
    * Drashti's quit has gone ahead (before-quit), or the network closed for it: a worker that stops now is no problem
    * and is never started again (the owner, 11 Dec 23:53). A quit called off (cancelQuitting) ends the first, never the
@@ -957,6 +965,7 @@ export class NetworkService implements EngineTransport {
       return { ok: true, status: this.status() };
     this.deps.settings.set(ON_SETTING, raw);
     this.deps.log('info', raw ? 'Network: turned on' : 'Network: turned off');
+    this.triedAgain = 0;
     if (raw) this.startServer();
     else void this.stopServer();
     this.changed();
@@ -981,6 +990,7 @@ export class NetworkService implements EngineTransport {
     this.deps.settings.set(PORT_SETTING, parsed.data);
     this.deps.settings.set(SECURE_PORT_SETTING, null);
     this.deps.log('info', `Network: port set to ${parsed.data}`);
+    this.triedAgain = 0;
     // Refused at the port before, it has no worker: it starts at this one all the same.
     void this.stopServer().then(() => {
       if (this.on && !this.closed) this.startServer();
@@ -991,8 +1001,10 @@ export class NetworkService implements EngineTransport {
 
   // ---- the worker -------------------------------------------------------------------------
 
-  private startServer(): void {
+  /** `again`: by itself, its port not to be had before: until it is, Phones goes on saying why. */
+  private startServer(again = false): void {
     if (this.worker) return;
+    this.callOffRestart();
     if (this.port === this.deps.nodePort?.()) {
       this.serverState = 'failed';
       this.message = nodesPort(this.port);
@@ -1000,8 +1012,10 @@ export class NetworkService implements EngineTransport {
       this.serverChanged();
       return;
     }
-    this.serverState = 'starting';
-    this.message = null;
+    if (!again) {
+      this.serverState = 'starting';
+      this.message = null;
+    }
     const worker = this.deps.spawn();
     this.worker = worker;
     // A new worker numbers its questions from 1 again (858-B).
@@ -1054,13 +1068,13 @@ export class NetworkService implements EngineTransport {
     this.serverChanged();
   }
 
-  /** A worker that stopped by itself starts again RESTART_MS later, unless Drashti is quitting by then. */
-  private restartSoon(): void {
+  /** It starts again by itself `ms` later, unless Drashti is quitting by then. */
+  private restartSoon(ms = RESTART_MS, again = false): void {
     this.callOffRestart();
     this.restartTimer = setTimeout(() => {
       this.restartTimer = null;
-      if (this.on && !this.worker && !this.quitGoing && !this.closed) this.startServer();
-    }, RESTART_MS);
+      if (this.on && !this.worker && !this.quitGoing && !this.closed) this.startServer(again);
+    }, ms);
   }
 
   private callOffRestart(): void {
@@ -1070,8 +1084,14 @@ export class NetworkService implements EngineTransport {
 
   /** Tell every device the network is off, stop listening and stop the worker. */
   private stopServer(): Promise<void> {
+    this.callOffRestart();
     const worker = this.worker;
-    if (!worker) return this.stopping ?? Promise.resolve();
+    if (!worker) {
+      // Why it does not listen is said no more: it is off, or about to start at another port.
+      this.serverState = 'off';
+      this.message = null;
+      return this.stopping ?? Promise.resolve();
+    }
     this.worker = null;
     this.saveSeen();
     this.stopping = new Promise<void>((resolve) => {
@@ -1105,6 +1125,7 @@ export class NetworkService implements EngineTransport {
           this.serverState = 'listening';
           this.boundPort = m.result.port;
           this.message = null;
+          this.triedAgain = 0;
           this.watchAddresses();
           this.secureStarted(m.result.secure);
           // Again, in case either changed while it started.
@@ -1112,11 +1133,14 @@ export class NetworkService implements EngineTransport {
           worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
           this.deps.log('info', `Network: listening on port ${m.result.port}`);
         } else {
+          const wait = START_AGAIN_MS[this.triedAgain++];
           this.serverState = 'failed';
-          this.message = m.result.message;
+          this.message = m.result.message + (wait === undefined ? '' : START_AGAIN_WORDS);
           this.deps.log('warn', `Network: could not start (${m.result.message})`);
           this.worker = null;
+          this.secureClosed();
           worker.kill();
+          if (wait !== undefined) this.restartSoon(wait, true);
         }
         this.serverChanged();
         return;
