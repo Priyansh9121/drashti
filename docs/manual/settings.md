@@ -17,7 +17,7 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 3. For more room, press the small round key on the edge of the playlists, **Fold the playlists**. They become a slim rail: the **Library**, **Sabha flow**, **New**, and each playlist as its first letters. Rest the mouse on one to read its name.
 4. Press the round key again, **Open the playlists**, for the whole list. Drashti remembers it.
 
-The rail opens by itself for the **Library**, for **Sabha flow**, while you name a new playlist, and when you hold a dragged file over it. **Clear all**, **Black-out**, **Back**, **Next** and **Oops** stay in their place.
+The rail opens by itself for the **Library**, for **Sabha flow**, while you name a new playlist, and when you hold a dragged file over it. **Clear all**, **Black-out**, **Back**, **Next** and **Oops** stay in their place. The small picture at the rail's foot opens **Choose the wallpaper**; the **Wallpaper** button is under it.
 
 ![The window’s three columns: point at the gap between two to make one wider](../screenshots/operator-1280x720.png)
 

@@ -9,6 +9,7 @@ import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import {
   chooseMenuItem,
   closeLibrary,
+  importAndGetIds,
   letTimePass,
   openLibrary,
   operatorReady,
@@ -40,8 +41,10 @@ async function pointAt(win: Page, nth: number) {
   await win.mouse.move(box.x + 60, box.y + box.height / 2);
   return box;
 }
-/** Whether a pane was in the page at any moment while `act` was done and a little after. */
-async function paneDuring(win: Page, act: () => Promise<unknown>): Promise<boolean> {
+/** What goes as a copy of itself: a page of the panel that another has come in place of. */
+const LEAVING = '[data-leaving-host]';
+/** Whether a pane, or `what`, was in the page at any moment while `act` was done and a little after. */
+async function paneDuring(win: Page, act: () => Promise<unknown>, what = PANE): Promise<boolean> {
   await win.evaluate((pane) => {
     const at = globalThis as { a31Pane?: boolean; a31PaneWatch?: MutationObserver };
     at.a31Pane = false;
@@ -49,7 +52,7 @@ async function paneDuring(win: Page, act: () => Promise<unknown>): Promise<boole
       if (document.querySelector(pane)) at.a31Pane = true;
     });
     at.a31PaneWatch.observe(document.body, { childList: true });
-  }, PANE);
+  }, what);
   await act();
   await letTimePass(win, 250, 'longer than the light takes');
   return win.evaluate(() => {
@@ -296,6 +299,102 @@ test('while something is live the column folds at once, and nothing of the show 
   }
 });
 
+test('folded, the wallpaper’s picture opens the same chooser beside the rail, over nothing of the show; it chooses, switches the Wallpaper, and goes with Escape, a press outside and the fold', async () => {
+  test.setTimeout(150_000);
+  const work = mkdtempSync(join(tmpdir(), 'drashti-rail-wall-'));
+  const { app, win } = await start();
+  const key = win.getByTestId('wallpaper-choose');
+  const chooser = win.getByTestId('wallpaper-picker');
+  const fold = () => win.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Shift+L`);
+  try {
+    const media = await importAndGetIds(win, [
+      await makeTestImage(win, join(work, 'Placeholder lake.png'), { color: '#1e3a8a' }),
+      await makeTestImage(win, join(work, 'Placeholder hill.png'), { color: '#7c2d12' }),
+    ]);
+    await win.evaluate(async (ids) => {
+      const d = (globalThis as PageGlobals).drashti;
+      for (const id of ids) {
+        const made = await d.wallpapers.add([id], null);
+        if (!made.ok) throw new Error(made.message);
+      }
+    }, media);
+    await goLive(win);
+    await win.getByTestId('left-fold').click();
+    await win.getByTestId('left-rail-playlist').nth(1).click();
+    for (const [width, height] of [
+      [1024, 645],
+      [1440, 830],
+    ] as const) {
+      const at = `at ${String(width)}`;
+      await sizeOperatorWindow(app, win, { width, height });
+      await settled(win);
+      const kept = await keptPlaces(win);
+      const own = await key.boundingBox();
+      expect(Math.min(own?.width ?? 0, own?.height ?? 0), at).toBeGreaterThanOrEqual(36);
+      await key.hover();
+      await expect(win.locator('.glide-tip')).toHaveText('Wallpaper');
+      await key.click();
+      await expect(chooser).toBeVisible();
+      await expect(win.locator('.glide-tip')).toHaveCount(0);
+      await settled(win);
+      const over = await chooser.evaluate((node) => {
+        const a = node.getBoundingClientRect();
+        const parts = ['top', 'left', 'wallpaper', 'live', 'rail', 'bar'].map(
+          (slot) => `[data-arrangement-slot="${slot}"]`,
+        );
+        return [...parts, '[data-left-edge]'].filter((part) => {
+          const b = document.querySelector(part)?.getBoundingClientRect();
+          if (!b) throw new Error(`no ${part}`);
+          return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        });
+      });
+      expect(over, `${at} it lies over nothing of the show`).toEqual([]);
+      const tile = chooser
+        .getByTestId('wallpaper-tile')
+        .filter({ hasText: width === 1024 ? 'lake' : 'hill' });
+      await tile.click();
+      await expect(chooser).toHaveCount(0);
+      await expect(key).toBeFocused();
+      await expect(key.locator('[data-wallpaper-thumbnail]')).toHaveAttribute(
+        'data-wallpaper-thumbnail',
+        media[width === 1024 ? 0 : 1] ?? '',
+      );
+
+      // On and off at its foot, as the wide key has it; the rail says it is on.
+      await key.click();
+      const wide = chooser.getByTestId('wallpaper-button');
+      await wide.click();
+      await expect(wide).toContainText('Wallpaper is on');
+      await expect(key).toHaveAttribute('data-lit', 'true');
+      await wide.click();
+      await expect(key).not.toHaveAttribute('data-lit');
+      await win.keyboard.press('Escape');
+      await expect(chooser).toHaveCount(0);
+      await expect(key).toBeFocused();
+
+      await key.click();
+      await expect(chooser).toBeVisible();
+      await win.getByTestId('open-playlist').getByRole('heading').first().click();
+      await expect(chooser).toHaveCount(0);
+      await expect(key).toBeFocused();
+      expect(await keptPlaces(win), at).toEqual(kept);
+    }
+
+    // The column opens, and folds, over an open chooser: it goes, and the keyboard is on the key that opens it.
+    for (const says of ['open', 'folded']) {
+      await key.click();
+      await expect(chooser).toBeVisible();
+      await fold();
+      await expect(chooser, says).toHaveCount(0);
+      await expect(key, says).toBeFocused();
+    }
+    await expect(win.getByTestId('left-rail')).toBeVisible();
+  } finally {
+    await app.close();
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test('a menu begins as the key that opens it, in its colour, and its three dots stand upright while it is open', async () => {
   test.setTimeout(120_000);
   const { app, win } = await start();
@@ -368,7 +467,7 @@ test('a folder opens as a page of its own in the panel and goes back the other w
     await letTimePass(win, 1000, 'the show is quiet');
 
     const caught = catchAt(win, 60, '[data-testid="playlist-folders"]');
-    await folder.click();
+    expect(await paneDuring(win, () => folder.click(), LEAVING), 'the list it was in goes').toBe(true);
     expect(await caught).toBeGreaterThan(1);
     // There and pressable from its first frame: only what is drawn on it is on its way, from the right.
     const back = win.getByTestId('folder-up');
@@ -376,18 +475,17 @@ test('a folder opens as a page of its own in the panel and goes back the other w
     const inner = folder.filter({ hasText: 'Pictures' });
     const place = await inner.boundingBox();
     const drawn = await inner.locator(':scope > *').first().boundingBox();
-    expect(await win.locator('[data-leaving-host]').count(), 'the list it was in is going').toBe(1);
     await letGo(win);
     expect(await inner.boundingBox()).toEqual(place);
     expect((await inner.locator(':scope > *').first().boundingBox())?.x).toBeLessThan(drawn?.x ?? 0);
-    await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+    await expect(win.locator(LEAVING)).toHaveCount(0);
 
     // The keyboard goes with the pages, and nothing moves for it.
     await back.focus();
-    await win.keyboard.press('Enter');
+    const byKey = await paneDuring(win, () => win.keyboard.press('Enter'), LEAVING);
+    expect(byKey, 'by key it stands there at once').toBe(false);
     await expect(folder).toHaveText(/Week 1/u);
     await expect(folder).toBeFocused();
-    expect(await win.locator('[data-leaving-host]').count(), 'by key it stands there at once').toBe(0);
     await win.keyboard.press('Enter');
     await expect(back).toBeFocused();
   } finally {

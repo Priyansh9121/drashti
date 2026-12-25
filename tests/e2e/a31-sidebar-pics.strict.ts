@@ -1,8 +1,11 @@
 import { test, type Page } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { catchAt, clearAll, letGo } from './a31-cards';
 import { dispatch } from './hall-looks';
 import {
+  importAndGetIds,
   launchApp,
   letTimePass,
   operatorPage,
@@ -11,6 +14,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { makeTestImage } from './test-media';
 import { sizeOperatorWindow } from './window-size';
 
 const out = process.env['A31_PICS'] ?? 'test-results/a31-sidebar';
@@ -46,6 +50,19 @@ test('pictures of the left column, open, half-way and folded', async () => {
       for (const name of ['Bal Sabha', 'Yuvak Sabha', 'Mahila Sabha', 'Sunday kirtans'])
         await d.playlists.create(name, null, false);
     });
+    const work = mkdtempSync(join(tmpdir(), 'drashti-rail-pics-'));
+    const media = await importAndGetIds(win, [
+      await makeTestImage(win, join(work, 'Placeholder lake.png'), { color: '#27519b' }),
+      await makeTestImage(win, join(work, 'Placeholder hill.png'), { color: '#a4562a' }),
+      await makeTestImage(win, join(work, 'Placeholder dawn.png'), { color: '#c99a3c' }),
+    ]);
+    await win.evaluate(async (ids) => {
+      const d = (globalThis as PageGlobals).drashti;
+      for (const id of ids) {
+        const made = await d.wallpapers.add([id], null);
+        if (made.ok) await d.wallpapers.choose(made.ids[0] ?? null);
+      }
+    }, media);
     await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
     for (const id of colours) {
       await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), id);
@@ -75,6 +92,10 @@ test('pictures of the left column, open, half-way and folded', async () => {
         await win.getByTestId('left-rail-playlist').nth(3).hover();
         await letTimePass(win, 1200, 'the name tip is there');
         await shot('5-live-folded');
+        await win.getByTestId('wallpaper-choose').click();
+        await letTimePass(win, 800, 'the chooser stands');
+        await shot('6-live-folded-wallpaper');
+        await win.keyboard.press('Escape');
         await key.click();
         await clearAll(win);
       }

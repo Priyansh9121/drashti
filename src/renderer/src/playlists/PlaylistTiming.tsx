@@ -6,15 +6,22 @@ import { wallAhead } from '../../../shared/wall-clock';
 import { useEngine } from '../engine/engine-store';
 import { useNow } from '../render/useNow';
 import { plural } from '../ui/text';
+import { useLongWait, WaitWords } from '../ui/Waiting';
+
+/** A wait goes unsaid for its first half second; the line keeps its room, so nothing under it moves. */
+const Reading = () => (useLongWait() ? <WaitWords>Reading…</WaitWords> : '\u00a0');
 
 /** The only clock here ticks once a second, in this small operator-only line. */
 export function PlaylistTiming({
   playlistId,
   items,
+  unread,
   playback,
 }: {
   playlistId: string;
   items: readonly PlaylistItemInfo[];
+  /** Why its rows are not known, so that no number is said: they are on their way, or could not be read. */
+  unread?: 'reading' | 'failed' | null;
   playback?: PlaylistPlayback;
 }) {
   const now = useNow(1000);
@@ -58,13 +65,23 @@ export function PlaylistTiming({
     // 6 px gap; where the icon goes, --under-name says so (styles/look31.css).
     <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 border-b border-line py-1 pr-3 pl-[var(--under-name,34px)] text-xs text-muted">
       <span data-testid="playlist-totals">
-        {plural(totals.rows, 'row')}
-        {items.some((item) => item.kind === 'media' && item.media !== 'image')
-          ? ` · videos and sounds ${formatDuration(totals.durationMs)}`
-          : ''}
-        {totals.unknown
-          ? ` · ${String(totals.unknown)} length${totals.unknown === 1 ? '' : 's'} not known yet`
-          : ''}
+        {unread ? (
+          unread === 'reading' ? (
+            <Reading />
+          ) : (
+            '\u00a0'
+          )
+        ) : (
+          <>
+            {plural(totals.rows, 'row')}
+            {items.some((item) => item.kind === 'media' && item.media !== 'image')
+              ? ` · videos and sounds ${formatDuration(totals.durationMs)}`
+              : ''}
+            {totals.unknown
+              ? ` · ${String(totals.unknown)} length${totals.unknown === 1 ? '' : 's'} not known yet`
+              : ''}
+          </>
+        )}
       </span>
       {endsAt !== null && (
         <span data-testid="playlist-ends-at" data-ends-at={Math.round(endsAt)}>

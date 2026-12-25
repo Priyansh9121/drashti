@@ -3,8 +3,9 @@ import type { DragEvent } from 'react';
 import type { OperatorAction } from '../../../shared/keymap';
 import { useLeftFolded } from '../operator/left-fold';
 import { dragKind, droppedIds, droppedPaths, dragsOver, hasFiles } from '../playlists/drag';
+import { GlideTip } from '../ui/GlideTip';
 import { addWallpaperFiles, addWallpapers } from './wallpaper-store';
-import { WallpaperRow } from './WallpaperRow';
+import { WallpaperRow, WallpaperSwitch } from './WallpaperRow';
 import { WallpaperPicker } from './WallpaperPicker';
 import { dismissWallpaperPicker, wallpaperPickerBox, type WallpaperPickerBox } from './wallpaper-picker';
 
@@ -25,8 +26,13 @@ export function ArrangementWallpapers({
   const close = useCallback(() => {
     setOpen(false);
   }, []);
-  // In the folded rail only its own key has room (operator/left-rail.css): the chooser goes with the column.
-  if (useLeftFolded() && open) setOpen(false);
+  // The chooser goes as the column folds or opens: it stands over the list, or beside the folded one's rail.
+  const folded = useLeftFolded();
+  const [foldedAt, setFoldedAt] = useState(folded);
+  if (folded !== foldedAt) {
+    setFoldedAt(folded);
+    setOpen(false);
+  }
   // Closed by its own button it leaves as it does by a press anywhere else (alpha.31): until then it only vanished.
   const toggle = useCallback(() => {
     if (open) dismissWallpaperPicker(document.getElementById('wallpaper-picker'), close);
@@ -47,16 +53,18 @@ export function ArrangementWallpapers({
     const top =
       arrangement?.querySelector<HTMLElement>('[data-arrangement-slot="top"]') ??
       document.querySelector<HTMLElement>('[data-arrangement-slot="top"]');
+    // Beside the rail it is as wide as in the open list, begins under the round key and ends over the bar.
+    const list = folded ? arrangement?.querySelector<HTMLElement>('.arrangement-list-column') : null;
+    const over = (list && arrangement?.querySelector<HTMLElement>('[data-left-edge]')) ?? top;
     const measure = () => {
       const anchor = element.getBoundingClientRect();
+      const stands = slot.getBoundingClientRect();
       setBox(
         wallpaperPickerBox(
-          {
-            left: anchor.left,
-            width: anchor.width,
-            top: Math.min(anchor.top, slot.getBoundingClientRect().top),
-          },
-          top?.getBoundingClientRect().bottom ?? 0,
+          list
+            ? { left: stands.right, width: list.offsetWidth, top: stands.bottom - 6 }
+            : { left: anchor.left, width: anchor.width, top: Math.min(anchor.top, stands.top) },
+          over?.getBoundingClientRect().bottom ?? 0,
           window.innerHeight,
         ),
       );
@@ -77,7 +85,7 @@ export function ArrangementWallpapers({
       attributes.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [open]);
+  }, [open, folded]);
 
   return (
     // A region of its own, the Wallpaper (its row and its chooser): the grid's wallpaper slot lies under the column
@@ -105,9 +113,18 @@ export function ArrangementWallpapers({
         onChoose={toggle}
         pickerExpanded={open}
         pickerControls="wallpaper-picker"
+        rail={folded}
       />
+      {folded && <GlideTip list={root} side="right" />}
       {open && box && (
-        <WallpaperPicker box={box} zone={zone} onClose={close} returnFocus={returnFocus} opener={opener} />
+        <WallpaperPicker
+          box={box}
+          zone={zone}
+          onClose={close}
+          returnFocus={returnFocus}
+          opener={opener}
+          foot={folded && <WallpaperSwitch platform={platform} run={run} />}
+        />
       )}
     </section>
   );

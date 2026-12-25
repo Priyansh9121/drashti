@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type Ref } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { onPagePress } from '../ui/page-press';
 import type { WallpaperPickerBox } from './wallpaper-picker';
@@ -18,10 +18,12 @@ export interface WallpaperPickerProps {
   zone?: 'left' | 'right';
   panelRef?: Ref<HTMLDivElement>;
   opener?: () => HTMLElement | null;
+  /** Under the wallpapers. */
+  foot?: ReactNode;
 }
 
 /** The approved non-modal view, using the existing panel’s commands, dialogs and undo paths. */
-export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef }: WallpaperPickerProps) {
+export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef, foot }: WallpaperPickerProps) {
   return (
     <div
       ref={panelRef}
@@ -60,6 +62,7 @@ export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef }: W
       }}
     >
       <WallpapersPanel fill picker onClose={onClose} onChosen={onClose} />
+      {foot}
     </div>
   );
 }
@@ -82,6 +85,10 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
       const asked = document.querySelector('[aria-modal="true"]') !== null;
       if (!(target instanceof Element) || pickerKeeps(target, ref.current, opener?.() ?? null, asked)) return;
       onClose();
+      // A press on what takes no keyboard (an empty place, a heading) leaves it nowhere: then the key has it back.
+      setTimeout(() => {
+        if (document.activeElement === document.body) returnFocus?.();
+      });
     });
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -96,6 +103,6 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
       stopHearing();
       window.removeEventListener('keydown', escape);
     };
-  }, [onClose, opener]);
+  }, [onClose, opener, returnFocus]);
   return createPortal(<WallpaperPickerView {...props} onClose={onClose} panelRef={ref} />, document.body);
 }

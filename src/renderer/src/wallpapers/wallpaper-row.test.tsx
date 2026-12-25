@@ -113,4 +113,24 @@ describe('the Wallpaper split row', () => {
     expect(html).toContain('data-show-control=""');
     expect(html).not.toContain('role="dialog"');
   });
+
+  it('is one key beside the folded column: the wallpaper’s picture, which opens the chooser and switches nothing', () => {
+    const run = vi.fn();
+    const onChoose = vi.fn();
+    const rail = { on: true, view, keyText: 'F12', run, onChoose, rail: true };
+    const row = WallpaperRowView(rail);
+    expect(findButton(row, 'wallpaper-button')).toBeUndefined();
+    findButton(row, 'wallpaper-choose')?.props.onClick?.();
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith();
+    expect(run).not.toHaveBeenCalled();
+    const draw = (more: object) =>
+      renderToStaticMarkup(createElement(WallpaperRowView, { ...rail, ...more }));
+    expect(draw({})).toContain('data-wallpaper-thumbnail="placeholder-picture"');
+    expect(draw({})).toContain('aria-label="Wallpaper is on"');
+    expect(draw({ on: false })).toMatch(/<button[^>]*aria-label="Wallpaper"[^>]*data-tip="Wallpaper"/u);
+    // Over its own open chooser it has no tip, and with none chosen a sign in place of a black picture.
+    expect(draw({ pickerExpanded: true })).not.toContain('data-tip');
+    expect(draw({ view: null })).toContain('lucide-wallpaper');
+    expect(draw({ view: null })).not.toContain('data-wallpaper-thumbnail');
+  });
 });
