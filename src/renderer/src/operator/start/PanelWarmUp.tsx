@@ -202,15 +202,15 @@ function Plain() {
  * The cut of a panel that pours out of its key (motion/showpieces/pour.ts), off whole pixels as on its way: the compositor
  * draws a whole tile of it in a way of its own, and a part of one in another. 60 device pixels a side, with the two it has
  * on each side, are one tile (64). Here nothing is scaled: in the LIVE picture's scaled paper (ui/panels/structure-warm-up.tsx)
- * it was a pixel larger at some widths and never whole, and a small window's first fold made it (25 Dec 2026). Its word is
- * black on the LIVE box's black.
+ * it was a pixel larger at some widths and never whole, and a small window's first fold made it (25 Dec 2026). Black, as
+ * the other pieces' layers are.
  */
 function PouringCut() {
   const ratio = (typeof window === 'undefined' ? 0 : window.devicePixelRatio) || 1;
   const px = (device: number) => `${String(device / ratio)}px`;
   return (
     <span
-      className="absolute top-2 left-2 will-change-transform"
+      className="absolute top-2 left-2 text-xs will-change-transform [filter:brightness(0)]"
       style={{
         width: px(60),
         height: px(60),
@@ -218,7 +218,7 @@ function PouringCut() {
         maskImage: 'linear-gradient(transparent, #000)',
       }}
     >
-      <span className="absolute text-xs text-black will-change-transform">Aa</span>
+      Aa
     </span>
   );
 }
