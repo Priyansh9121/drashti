@@ -151,10 +151,13 @@ export class AccessStore {
     writePrivateState(this.file, JSON.stringify(checked, null, 2));
   }
 
-  /** Forgotten: this computer is not let in by it any more. */
+  /**
+   * Forgotten: this computer is not let in by it any more. The file itself goes last, at one stroke: whatever stops
+   * this before then has changed nothing.
+   */
   clear(): void {
-    rmSync(this.file, { force: true });
     rmSync(`${this.file}.writing`, { force: true });
+    rmSync(this.file, { force: true });
     this.kept = null;
   }
 

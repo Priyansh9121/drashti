@@ -114,6 +114,8 @@ export interface AccessKept {
   heard(answer: KeptAnswer): void;
   /** How long Drashti has run since the last answer with none after it. */
   offline(ms: number): void;
+  /** Forgotten, or thrown on with nothing changed. */
+  clear(): void;
 }
 
 /** The Gmail of the last request made from this computer (not a secret), so the next start can say what came of it. */
@@ -597,6 +599,34 @@ export class AccessService {
   count(kind: ActivityKind, n = 1): void {
     if (this.o.counts === false || !isLetIn() || !this.kept || !(n > 0)) return;
     this.add({ [kind]: Math.floor(n) });
+  }
+
+  /**
+   * Use Another Gmail… (another-gmail.ts): why this computer cannot be signed out now, in the person's words; null when
+   * it can. Only while the list answers (within two checks), as nobody is let in again without it. What is kept is
+   * written once more, so a data folder that takes no writes is found out here, with nothing changed.
+   */
+  whyNotForget(): string | null {
+    if (this.answered === null || this.misses > 0 || this.sinceAnswer() > 2 * this.every)
+      return 'the access list does not answer just now, and without it nobody could be let in again';
+    try {
+      this.o.kept.add({});
+    } catch {
+      return 'Drashti could not write in its data folder';
+    }
+    return null;
+  }
+
+  /**
+   * …and signed out, as Drashti quits for it: the Gmail last asked for, then the way in itself, the last and at one
+   * stroke. Thrown on, or stopped in the middle, this computer is let in as before; after it, nothing of it is asked,
+   * counted or written again.
+   */
+  forget(): void {
+    this.o.asked.write(null);
+    this.o.kept.clear();
+    this.dispose();
+    this.o.log('info', 'Access: signed out on this computer, for another Gmail');
   }
 
   /** Quitting: nothing more is asked or counted. */
