@@ -453,6 +453,65 @@ test('it stays open under the hand and closes when the hand has gone, never a ke
   }
 });
 
+test('once closed the bar stands still, whatever closed it, and a double press only opens it at any stop', async () => {
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 645 });
+    await choose(win, 's82');
+    await lists(win);
+    await goLive(win, SHORT);
+    const pill = bar(win).getByTestId('day-switch');
+    const key = bar(win).getByTestId('day-key');
+    const sign = (name: string) => pill.getByRole('radio', { name, exact: true });
+    await watch(win);
+    // From the press that closes it on the keys go right, and none of them ever left again by itself.
+    const closes = async (why: string, press: () => Promise<void>) => {
+      await frames(win);
+      await press();
+      await expect(pill).toHaveCount(0);
+      // Longer than the bar waits for a hand to come back to it.
+      await letTimePass(win, 1200, why);
+      await still(win);
+      const at = (await frames(win)).map((one) => leftOf(one, 'open-stream'));
+      expect.soft((at.at(-1) ?? 0) - (at[0] ?? 0), why).toBeGreaterThan(90);
+      expect
+        .soft(
+          at.slice(1).filter((x, i) => x < (at[i] ?? 0) - 0.5),
+          why,
+        )
+        .toEqual([]);
+    };
+    // The hand leaves it, and a press elsewhere closes it before the bar would have done so itself.
+    await open(win);
+    await closes('closed by a press elsewhere', () => win.getByTestId('live-preview').click());
+    // The knob closes it, and the hand leaves it on the way.
+    await open(win);
+    await sign('Day').hover();
+    await letTimePass(win, 500, 'two presses, not a double one');
+    await closes('closed by the knob', async () => {
+      await win.mouse.down();
+      await win.mouse.up();
+      await expect(bar(win).locator('[data-day-small]')).toHaveAttribute('data-day-moving', '');
+      await away(win);
+    });
+
+    // At night the knob comes to stand where the key was: under the second press.
+    await win.emulateMedia({ reducedMotion: 'reduce' });
+    await choose(win, 's83');
+    await expect(key).toHaveAccessibleName('Time of day: Night');
+    // As a hand does it: the pill stands there by the second press.
+    await key.dblclick({ delay: 60 });
+    await expect(pill).toBeVisible();
+    await holdStill(() => pill.isVisible(), 600, 'the second press of a double one closes nothing');
+    await expect(sign('Night')).toBeChecked();
+    // A press after it is one of its own.
+    await sign('Night').click();
+    await expect(pill).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
 test('by the keyboard, and with movement off, it is open and shut at once', async () => {
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {

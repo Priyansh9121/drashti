@@ -38,6 +38,8 @@ export interface Ahead {
   pauseMs?: number;
   /** Gives back what it holds: the show moves again, it is all there, or the others go first. */
   rest?: () => void;
+  /** It is cancelled, and never asked again: whatever it still holds goes. */
+  end?: () => void;
   /** Whether it is about to be wanted: then it goes before the others, whatever plays. */
   now?: () => boolean;
   /** Its turns have a graphics chip make things for the first time. */
@@ -156,5 +158,6 @@ export function whenStill(ahead: Ahead): () => void {
   return () => {
     all.delete(ahead);
     if (drawing === ahead) rest();
+    ahead.end?.();
   };
 }

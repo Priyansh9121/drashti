@@ -9,6 +9,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../../src/shared/appearance/colours/appearances';
 import { familyOf } from '../../../src/shared/appearance/colours/appearances';
+import { APPROVED_COLOURS_30 } from '../../../src/shared/appearance/colours/approved-look';
 import { settled } from '../helpers/a11y';
 import {
   chooseMenuItem,
@@ -667,6 +668,45 @@ test('every colour, and both Follow bases: the ground, header, layer bar, column
           await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
           await depthPalette(win, a);
         });
+  } finally {
+    await app.close();
+  }
+});
+
+/** A picture asked for from a style of its own was looked for beside the page, not beside the sheets (25 Dec 2026). */
+test('the small picture of each colour of glass has its silk: every file it asks for is there', async () => {
+  const { app } = await launchApp(OWN_APPEARANCE);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const missing: string[] = [];
+    win.on('requestfailed', (request) => missing.push(request.url().replace(/^.*\//u, '')));
+    await chooseMenuItem(app, 'appearance-window');
+    const dialog = win.getByTestId('appearance-dialog');
+    const silks = new Set<string>();
+    for (const { id, t } of APPROVED_COLOURS_30) {
+      if (!('rib' in t) || t.mat !== 'glass') continue;
+      const choice = dialog.locator(`[data-choice="${id}"]`);
+      await choice.scrollIntoViewIfNeeded();
+      // The picture's ground and the first of its shares.
+      const drawn = choice.locator('[data-silk]');
+      await expect(drawn).toHaveCount(2);
+      const files = await drawn.evaluateAll((parts) =>
+        Promise.all(
+          parts.map(async (part) => {
+            const picture = new Image();
+            picture.src = /url\("([^"]+)"\)/u.exec(getComputedStyle(part).backgroundImage)?.[1] ?? '';
+            await picture.decode();
+            return `${picture.src.replace(/^.*\//u, '')} ${String(picture.naturalWidth > 0)}`;
+          }),
+        ),
+      );
+      expect(files[0], id).toMatch(/^[\w-]+\.webp true$/u);
+      expect(files[1], id).toBe(files[0]);
+      silks.add(files[0] ?? '');
+    }
+    expect(silks.size).toBeGreaterThanOrEqual(19);
+    expect(missing).toEqual([]);
   } finally {
     await app.close();
   }

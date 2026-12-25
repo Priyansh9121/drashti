@@ -166,3 +166,14 @@
   background-image: var(--picture-bar);
   background-size: 100% 100%;
 }
+/* And the silk behind one of glass, its file found from here as well: in the picture, and in the first of its shares. */
+[data-testid='appearance-preview'][data-silk],
+[data-part='shares'] > [data-silk] {
+  background-image: var(--picture-silk);
+  background-position: 50% 0;
+  background-size: 100% 100%;
+}
+[data-part='shares'] > [data-silk] {
+  background-position: 50% 74%;
+  background-size: cover;
+}

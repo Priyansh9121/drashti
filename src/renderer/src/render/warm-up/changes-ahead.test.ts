@@ -23,6 +23,7 @@ const seen = vi.hoisted(() => ({
   layers: {},
   timers: [] as object[],
   now: 0,
+  onAir: false,
 }));
 const backend = vi.hoisted(() => (): OutputEffectBackend => {
   seen.held++;
@@ -39,6 +40,7 @@ vi.mock('../../engine/engine-store', () => ({
   getCurrentEngineState: () => ({ layers: seen.layers, timers: seen.timers }),
 }));
 vi.mock('../timer/clock', () => ({ engineNow: () => seen.now }));
+vi.mock('./pointed', () => ({ pointedNow: () => ({ onAir: seen.onAir }) }));
 const { changesAhead } = await import('./changes-ahead');
 
 /** The eight that a program each draws. */
@@ -110,6 +112,7 @@ beforeEach(() => {
     layers: {},
     timers: [],
     now: 0,
+    onAir: false,
   });
 });
 afterEach(() => {
@@ -153,6 +156,40 @@ it('gives nothing back as the show moves, which would hold its frames, but all o
   expect([seen.held, calls.let]).toEqual([0, 1]);
   expect(new Set(seen.drawn).size).toBe(16);
   expect(seen.drawn).toHaveLength(16);
+});
+
+it('draws on air only those that the slides come on with, and the others once it is over', () => {
+  const { doc } = page();
+  seen.onAir = true;
+  let used: ChipChange[] = ['dawn'];
+  const ahead = changesAhead(16 / 9, () => used, backend, doc);
+  /** Turns until it has none now: what it said then, and what it has drawn so far. */
+  const go = () => {
+    let said: string;
+    let turns = 0;
+    do said = ahead.turn();
+    while (said === 'more' && ++turns < 5000);
+    ahead.rest?.();
+    return [said, seen.drawn.length];
+  };
+  expect(go()).toEqual(['later', 1]);
+  expect(go()).toEqual(['later', 1]);
+  used = ['gl-page', 'dawn'];
+  expect(go()).toEqual(['later', 2]);
+  expect(seen.drawn).toEqual(['dawn', 'page']);
+  seen.onAir = false;
+  expect(go()).toEqual(['none', 16]);
+});
+
+it('gives all back as it is cancelled part-way', () => {
+  const { calls, doc } = page();
+  const ahead = changesAhead(16 / 9, () => ['dawn', 'gl-page'], backend, doc);
+  while (seen.drawn.length < 2) ahead.turn();
+  ahead.rest?.();
+  expect([seen.held, calls.let]).toEqual([1, 0]);
+  ahead.end?.();
+  ahead.end?.();
+  expect([seen.held, calls.let]).toEqual([0, 1]);
 });
 
 describe('with a countdown up', () => {

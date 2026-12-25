@@ -87,8 +87,8 @@ it('a switch’s knob widens under the finger in its own time: no rule that hold
 
 it('what lights a button’s edge or wears its face keeps to the button’s own box under a press, as the words go down', () => {
   const words = saying('styles/buttons.css', /\.today-tile\).*> :not\([^>]*$/u, /^trans(?:form|ition): /u);
-  // Under the finger, and on the way back.
-  expect(words).toHaveLength(2);
+  // Under the finger, on the way back, and an arrow's lean beside the way back.
+  expect(words).toHaveLength(3);
   for (const piece of [
     'data-console-magnetic-face',
     'data-console-pointer-light-paint',

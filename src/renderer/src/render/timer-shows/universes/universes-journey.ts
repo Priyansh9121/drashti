@@ -120,7 +120,7 @@ export const place = (world: World, n: number, t: number, stay: number, quick = 
   roll: world === 'earth' || world === 'rest' ? 0 : lean(t, n, quick),
 });
 /** A world seen as it is. */
-export const SEEN = { glass: null, dim: 1, grain: 0, calm: 0 };
+export const SEEN = { glass: null, dim: 1, grain: 0, calm: 0, bright: 0 };
 /** Great brightness is held back while we are thrown, and all through the last ten seconds. */
 const held = (p: number): number => 0.7 * ease(p / GIVES) * (1 - ease((p - 0.6) / 0.4));
 /** A hall's eyes are used to the dark: the light comes up in its first moments. */
@@ -208,7 +208,7 @@ function along(
   gone: number,
   stay: number,
   legs: number,
-  seen: Pick<View, 'glass' | 'dim' | 'grain' | 'calm'>,
+  seen: Pick<View, 'glass' | 'dim' | 'grain' | 'calm' | 'bright'>,
   aspect: number,
   ends: boolean,
 ): View {

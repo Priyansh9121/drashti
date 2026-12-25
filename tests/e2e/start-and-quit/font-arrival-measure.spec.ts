@@ -26,15 +26,16 @@ const FACES = `
 @font-face{font-family:"placeholder arriving face";font-weight:700;src:url(/face/own-2.woff2) format("woff2")}`;
 
 /**
- * Vite's `?url` imports as Vite gives them: the file's address as a string, the file itself never read or run. The
- * renderer's own modules have them (lower thirds Max's films, render/lower-third/max/max-light.ts, reached from AudienceBox.tsx), and
- * esbuild alone has no loader for a .webm. A file that is not there fails the bundle, as it fails Vite's.
+ * Vite's `?url` imports, and its pictures, as Vite gives them: the file's address as a string, the file itself never
+ * read or run. The renderer's own modules have them (lower thirds Max's films, render/lower-third/max/max-light.ts, and the countdowns'
+ * and the worlds' pictures, reached from AudienceBox.tsx), and esbuild alone has no loader for a .webm or a .webp. A
+ * file that is not there fails the bundle, as it fails Vite's.
  */
 const viteUrlImports: Plugin = {
   name: 'vite-url-imports',
   setup(bundler) {
-    bundler.onResolve({ filter: /\?url$/ }, (args) => {
-      const file = resolve(args.resolveDir, args.path.slice(0, -'?url'.length));
+    bundler.onResolve({ filter: /\?url$|\.webp$/ }, (args) => {
+      const file = resolve(args.resolveDir, args.path.replace(/\?url$/u, ''));
       return existsSync(file)
         ? { path: file, namespace: 'vite-url' }
         : { errors: [{ text: `No file for ${args.path} (from ${args.importer})` }] };

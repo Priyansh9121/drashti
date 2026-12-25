@@ -10,6 +10,7 @@ import { engineNow } from '../timer/clock';
 import { sizeCanvas } from '../lower-third/max/gpu-release';
 import { HALL_MOVE_SHADERS, HALL_MOVE_VERTEX } from '../transition/hall-move-shaders';
 import type { OutputEffectBackend } from '../transition/big-moments/output-effect-session';
+import { pointedNow } from './pointed';
 import type { Ahead, Left } from './when-still';
 import {
   askProgram,
@@ -135,9 +136,18 @@ export function changesAhead(
     } else yield* byThree(kind.replace('gl-', ''));
   }
 
+  const giveBack = () => {
+    three?.dispose();
+    three = null;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    gl = null;
+  };
+
   let kind: ChipChange | undefined;
   function* inTurn(): Parts<void> {
-    while ((kind = used().find((one) => left.has(one)) ?? left.values().next().value)) {
+    // On air a held frame stays for good, a camera's too: there only those that may be wanted soon.
+    const other = () => (pointedNow().onAir ? undefined : left.values().next().value);
+    while ((kind = used().find((one) => left.has(one)) ?? other())) {
       yield* drawn(kind);
       left.delete(kind);
       yield;
@@ -155,6 +165,9 @@ export function changesAhead(
       steppedIn = second;
       try {
         if (work.next().done !== true) return 'more';
+        work = inTurn();
+        // Some are left on air alone: they are made once it is over.
+        return left.size > 0 ? 'later' : 'none';
       } catch {
         // One that cannot be drawn here is not asked for again: as it is wanted, that slide fades.
         if (kind) left.delete(kind);
@@ -168,11 +181,8 @@ export function changesAhead(
      */
     rest() {
       work = inTurn();
-      if (left.size > 0) return;
-      three?.dispose();
-      three = null;
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
-      gl = null;
+      if (left.size === 0) giveBack();
     },
+    end: giveBack,
   };
 }

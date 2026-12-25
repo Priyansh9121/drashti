@@ -23,6 +23,9 @@ export const LIT31 = [
   "[data-testid='notice-area']:not([data-stack]) [data-notice-card]",
 ].join(', ');
 
+/** The tools' round key (operator/tools/AllTools.tsx). */
+const EDGE = '.all-tools-key';
+
 /** What two boxes share; of no size where they do not meet. */
 const shared = (a: Box31, b: Box31): Box31 => {
   const [left, top] = [Math.max(a.left, b.left), Math.max(a.top, b.top)];
@@ -50,14 +53,15 @@ function outline31(
 /**
  * The window but for these places, as one cut (`round`: their corners, unless one says its own). A place inside another is left to that one: two holes would fill up.
  * `lids`: dialogs that lie over the places already. What they cover is not in sight, so it is dimmed as they are: the
- * second dialog left a white slab of the first one lit where LIVE stood behind it.
+ * second dialog left a white slab of the first one lit where LIVE stood behind it. A lid that says how round it is keeps
+ * its own corners.
  */
 export function holedCut31(
   width: number,
   height: number,
   holes: readonly (Box31 & { round?: number })[],
   round = 10,
-  lids: readonly Box31[] = [],
+  lids: readonly (Box31 & { round?: number })[] = [],
 ): string {
   const whole = holes.filter((hole) => hole.width > 0 && hole.height > 0);
   const inside = (a: Box31, b: Box31) =>
@@ -83,7 +87,7 @@ export function holedCut31(
   );
   const cuts = apart.flatMap((hole) => {
     const covered = lids
-      .map((lid) => shared(hole, lid))
+      .map((lid) => ({ ...shared(hole, lid), own: lid.round ?? 0 }))
       .filter((lid) => lid.width > 0 && lid.height > 0)
       .sort((a, b) => b.width * b.height - a.width * a.height);
     if (covered[0] && inside(hole, covered[0])) return [];
@@ -101,12 +105,11 @@ export function holedCut31(
             !covered.slice(0, i).some((wider) => shared(lid, wider).width * shared(lid, wider).height),
         )
         .map((lid) =>
-          outline31(lid, (atRight, atFoot) =>
-            near(atRight ? right(lid) - right(hole) : lid.left - hole.left) &&
-            near(atFoot ? foot(lid) - foot(hole) : lid.top - hole.top)
-              ? r
-              : 0,
-          ),
+          outline31(lid, (atRight, atFoot) => {
+            const side = near(atRight ? right(lid) - right(hole) : lid.left - hole.left);
+            const end = near(atFoot ? foot(lid) - foot(hole) : lid.top - hole.top);
+            return side && end ? r : side || end ? 0 : lid.own;
+          }),
         ),
     ];
   });
@@ -131,7 +134,15 @@ export function keepClear31(
       // As far as each is in sight: notices that scroll in a low place are taller than it, and what of them lies past it
       // would cross LIVE's hole and lose their own.
       .map(seenOf);
-    const over = lids.filter((lid) => lid.isConnected).map((lid) => lid.getBoundingClientRect());
+    // The tools' round key stands half on LIVE's edge: it is dimmed whole, as its column is.
+    const keys = [...doc.querySelectorAll(EDGE)].map((key) => {
+      const { left, top, width, height } = key.getBoundingClientRect();
+      return { left, top, width, height, round: width / 2 };
+    });
+    const over = [
+      ...lids.filter((lid) => lid.isConnected).map((lid) => lid.getBoundingClientRect()),
+      ...keys,
+    ];
     dim.style.clipPath = holedCut31(win.innerWidth, win.innerHeight, holes, undefined, over);
   };
   cut();

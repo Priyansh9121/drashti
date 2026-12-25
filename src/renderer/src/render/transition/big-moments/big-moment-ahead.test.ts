@@ -14,6 +14,7 @@ const cancelled = vi.hoisted(() => vi.fn());
 const code = vi.hoisted(() => ({
   holdUniverses: vi.fn(() => Promise.resolve(true)),
   letGoUniverses: vi.fn(),
+  hearUniversesLost: vi.fn<(heard: () => void) => void>(),
   changesAhead: vi.fn((aspect: number, used: () => unknown, makeGl: unknown) => ({
     aspect,
     used: used(),
@@ -132,6 +133,24 @@ it('waits for the slide that is just coming on', async () => {
   await vi.advanceTimersByTimeAsync(400);
   expect(code.holdUniverses).toHaveBeenCalledOnce();
   stop();
+});
+
+it('makes them anew once the chip has taken them away, and says meanwhile that they are not there', async () => {
+  const { stop } = worldsAhead(() => true);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(page.says.worlds).toBe('ready');
+  const lost = () => code.hearUniversesLost.mock.lastCall?.[0]();
+  lost();
+  expect(page.says.worlds).toBeUndefined();
+  expect(code.letGoUniverses).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(code.holdUniverses).toHaveBeenCalledTimes(2);
+  expect(page.says.worlds).toBe('ready');
+  stop();
+  lost();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(code.holdUniverses).toHaveBeenCalledTimes(2);
+  expect(code.letGoUniverses).toHaveBeenCalledTimes(2);
 });
 
 it('makes none when Next has moved on before they were begun, and gives back none that it never held', async () => {

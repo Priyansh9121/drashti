@@ -19,7 +19,7 @@ export function Truncate({
   return (
     <span
       title={systemTip ? text : undefined}
-      className={cx('min-w-0 truncate leading-normal', whole ? 'flex' : 'block', className)}
+      className={cx(whole ? 'flex' : 'block', 'min-w-0 truncate leading-normal', className)}
       {...data}
     >
       {whole ? (

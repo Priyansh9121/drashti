@@ -33,11 +33,16 @@ export function SlideChangesInLibrary({
   const [doc, setDoc] = useState<EditDoc | null>(null);
   useEffect(() => {
     let gone = false;
-    void slidesHere(presentationId, name).then((now) => {
-      if (gone) return;
-      if (now) setDoc(now.doc);
-      else onClose();
-    });
+    void slidesHere(presentationId, name)
+      .catch(() => {
+        useNotice.setState({ text: 'The slides could not be read. Press Slide changes… again.' });
+        return null;
+      })
+      .then((now) => {
+        if (gone) return;
+        if (now) setDoc(now.doc);
+        else onClose();
+      });
     return () => {
       gone = true;
     };

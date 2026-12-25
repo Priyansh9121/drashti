@@ -63,6 +63,10 @@
   min-width: 0;
   height: 32px;
   margin: 0;
+  /* The keys' foot is drawn under them: in a shorter window all of the row stands 2 px up, so that the last one's is whole. */
+  @media (height < 860px) {
+    padding-bottom: 4px;
+  }
 }
 
 .sound-desk [data-testid='sound-levels'] :is([id$='-name'], output) {

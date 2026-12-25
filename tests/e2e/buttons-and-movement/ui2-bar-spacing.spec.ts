@@ -730,6 +730,10 @@ for (const simple of [false, true])
               `color-mix(in srgb, ${mu} ${look === 'depth-light' ? '60%' : '54%'}, transparent)`,
             );
             if (forcedColors === 'none') {
+              // The keyboard's ring, still round the first of them from the width before, lies where the bar is read.
+              await win.evaluate(() => {
+                if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+              });
               await letTimePass(win, 300, 'a state sent a moment ago has faded in');
               expect(
                 (await linesAgainstTheBar(win)).filter(({ against }) => against < 3),

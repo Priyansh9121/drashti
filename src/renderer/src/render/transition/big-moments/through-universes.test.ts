@@ -4,6 +4,7 @@ import { PHASE2_PACES, phase2TransitionPace } from '../../../../../shared/decks/
 import { drawnSlideTransition } from '../catalogue-motion';
 import { createThroughUniversesBackend } from './through-universes';
 import { throughUniverses } from './through-universes-way';
+import { journey } from '../../timer-shows/universes/universes-journey';
 
 /*
  * Through the universes (alpha.31), read from its own timeline and from what is drawn where there is no chip: it begins
@@ -108,6 +109,13 @@ describe('Through the universes', () => {
       if ((f.view.through?.open ?? 0) > 0) expect(f.view.calm).toBeGreaterThan(2);
       if (f.view.from.sheet && f.sharp > 0) expect(f.view.calm).toBe(0);
     }
+  });
+
+  it('goes through lit worlds, for a hall never to go dark between two slides, and through less lit ones on a narrower screen', () => {
+    for (const ms of LENGTHS) for (const { view } of frames(ms)) if (view) expect(view.bright).toBe(1);
+    for (const { view } of frames(USUAL, 9 / 16)) if (view) expect(view.bright).toBeCloseTo(0.1, 3);
+    // The timer's own way through them keeps its dark: a room before a sabha looks at it for minutes.
+    for (const left of [240_000, 69_000, 5_000, 0]) expect(journey(left, 300_000, 16 / 9).bright).toBe(0);
   });
 });
 

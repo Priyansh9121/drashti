@@ -4,7 +4,7 @@
   display: none;
 }
 
-/* N116 approved fixed boxes:28px native header +88px strip;11px is reserved in BOTH scrollbar modes. */
+/* N116 approved fixed boxes: 28px native header. */
 .arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] {
   box-sizing: border-box;
   flex: 0 0 28px;

@@ -35,7 +35,10 @@ it('notices taller than their low place keep their light under a dialog: only wh
   const win = { innerWidth: 1024, innerHeight: 645, addEventListener: vi.fn(), removeEventListener: vi.fn() };
   const dim = {
     style: { clipPath: '' },
-    ownerDocument: { defaultView: win, querySelectorAll: () => [live, notices] },
+    ownerDocument: {
+      defaultView: win,
+      querySelectorAll: (which: string) => (which === '.all-tools-key' ? [] : [live, notices]),
+    },
   };
   keepClear31(dim as never)();
   const seen = { left: 700, top: 541, width: 324, height: 44 };
@@ -58,4 +61,11 @@ it('a dialog over another dims all of the one under it: no slab of it stays lit 
   expect(cuts([sheet]).slice(2)).toEqual([`M385 667h885${round} 10 10v33${round} -10 10h-885v-53z")`]);
   // A dialog on that sheet lies inside it: nothing more to cut.
   expect(cuts([sheet, { left: 320, top: 16, width: 640, height: 688 }])).toHaveLength(3);
+});
+
+it('the tools’ round key, half on LIVE’s edge, is dimmed whole: its half on LIVE as a half circle, no corner of it', () => {
+  const live = { left: 700, top: 60, width: 324, height: 440 };
+  const key = { left: 1012, top: 70, width: 24, height: 24, round: 12 };
+  const cuts = holedCut31(1080, 645, [live], 10, [key]).match(/M[^M]*/gu) ?? [];
+  expect(cuts.slice(2)).toEqual(['M1024 70h0v24h0a12 12 0 0 1 -12 -12v0a12 12 0 0 1 12 -12z")']);
 });

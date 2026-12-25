@@ -99,7 +99,8 @@ for (const id of ['s58', 's76', 's75', 's37']) {
               right: box.right - words.right,
               width: box.width,
               overflow: n.scrollWidth - n.clientWidth,
-              clipped: text.scrollWidth > text.clientWidth,
+              // A slide's line is two parts, and the name's own is what is cut (ui/lists/Truncate.tsx).
+              clipped: [text, ...text.children].some((part) => part.scrollWidth > part.clientWidth),
               title: text.getAttribute('title'),
               pillRight: pill.getBoundingClientRect().right - text.getBoundingClientRect().right,
             };

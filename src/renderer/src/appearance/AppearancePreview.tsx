@@ -105,11 +105,16 @@ export function ColourShares({ id }: { id: string }) {
         );
   return (
     <span aria-hidden="true" className="flex h-3 gap-[3px]" data-part="shares">
-      {[`${t.bg} ${t.rib} 50% 74% / cover`, second, t.acbi].map((background, i) => (
+      {[
+        { flexGrow: 6, backgroundColor: t.bg, '--picture-silk': t.rib },
+        { flexGrow: 3, background: second },
+        { flexGrow: 1, background: t.acbi },
+      ].map((share) => (
         <span
-          key={background}
+          key={share.flexGrow}
           className="block rounded-[4px] forced-colors:border"
-          style={{ background, flexGrow: [6, 3, 1][i], boxShadow: 'inset 0 0 0 1px rgb(128 128 128 / 40%)' }}
+          data-silk={'--picture-silk' in share ? '' : undefined}
+          style={{ ...share, boxShadow: 'inset 0 0 0 1px rgb(128 128 128 / 40%)' }}
         />
       ))}
     </span>
@@ -173,8 +178,9 @@ export function AppearancePreview({
       data-testid="appearance-preview"
       data-look={depth ? 'depth' : undefined}
       className={cx('flex aspect-video w-full flex-col overflow-hidden rounded-md border', className)}
+      data-silk={glass ? '' : undefined}
       style={{
-        background: glass ? `${c.ink} ${glass.rib} 50% 0 / 100% 100%` : c.ink,
+        ...(glass ? { backgroundColor: c.ink, '--picture-silk': glass.rib } : { background: c.ink }),
         borderColor: c['line-strong'],
       }}
     >

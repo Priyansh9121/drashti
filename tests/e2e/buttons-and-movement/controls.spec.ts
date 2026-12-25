@@ -338,7 +338,7 @@ const late = (app: ElectronApplication, channel: string): Late => ({
 const listLate = (list: AccessStandIn, op: string): Late => {
   const heard = () => list.calls.filter((call) => call === op).length;
   const before = heard();
-  let go: ((value?: unknown) => void) | undefined;
+  let go: (() => void) | undefined;
   return {
     hold: () => {
       list.wait = new Promise((done) => {

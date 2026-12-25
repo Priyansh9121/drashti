@@ -418,7 +418,10 @@ test('under its copy the window is held for a moment: never the show’s own, an
           return [left, top, width, height].join(' ');
         };
         const rows = [...document.querySelectorAll('body *')].filter(
-          (part) => part.closest('[data-day-switch], [data-day-was], [data-showpiece], svg') === null,
+          // Not the switch's own drawing, nor its key's, unseen under the pill and drawn anew with the colour.
+          (part) =>
+            part.closest('[data-day-switch], [data-day-key] *, [data-day-was], [data-showpiece], svg') ===
+            null,
         );
         const sizes = new Map(rows.map((part) => [part, size(part)]));
         // Every part there is to see, in every frame: where it was before the press.

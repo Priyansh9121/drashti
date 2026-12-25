@@ -215,6 +215,8 @@ export function HeaderDaySwitch() {
       closing = true;
       const draw = () => {
         closing = false;
+        // The hand that left it before it closed has nothing more to close.
+        clearTimeout(left.current);
         // The keyboard goes back to the key, if it is still in the pill.
         const had = at.querySelector('[data-day-switch]')?.contains(document.activeElement);
         flushSync(() => {
@@ -246,7 +248,10 @@ export function HeaderDaySwitch() {
     });
     // Opened by the mouse the keyboard is somewhere else.
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShuts(true);
+      if (event.key !== 'Escape') return;
+      // This Esc is the switch's: the show's own (Repeat slides stops) does not hear it too.
+      event.preventDefault();
+      setShuts(true);
     };
     addEventListener('keydown', escape, true);
     return () => {
@@ -315,7 +320,7 @@ export function HeaderDaySwitch() {
             <DaySwitch
               size="small"
               onSame={() => {
-                setShuts(true);
+                if (performance.now() - opened.current >= TWICE_MS) setShuts(true);
               }}
             />
           </span>

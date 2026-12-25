@@ -113,8 +113,10 @@ export function throughUniverses(progress: number, ms: number, aspect: number): 
       grain: (Math.floor(t / 42) % 97) / 97,
       // Not before we are thrown: the old slide keeps its own light and colours on its way.
       calm: held(aspect) * rise(t, gives(0) - 0.38 * every, gives(0)),
+      // Less on a narrower screen: a world fills it whole there, and its light would come and go.
+      bright: Math.min(1, (aspect / (16 / 9)) ** 2),
     },
-    seen: rise(t, starts, starts + 60) * (1 - rise(t, lands - 20, bare)),
+    seen: rise(t, starts, starts + 45) * (1 - rise(t, lands - 20, bare)),
     slide: first ? 'old' : 'new',
     sharp: first ? 1 - rise(t, starts + 50, starts + 120) : rise(s, 0.02, 0.12),
     size: first ? 1 / (1 + sheet.away) : size,

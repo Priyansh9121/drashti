@@ -81,9 +81,11 @@ export interface View {
   to: Place | null;
   through: Throw | null;
   glass: Glass | null;
-  /** The light of the whole picture, 1 as it is. */
   /** How far great brightness is held back, 0 to 1: where worlds change fast, so that nothing flashes. */
   calm: number;
+  /** How far the dark is filled with light, 0 to 1: a slide change's worlds are no darker than a dark slide. */
+  bright: number;
+  /** The light of the whole picture, 1 as it is. */
   dim: number;
   /** Which grain. */
   grain: number;
@@ -189,7 +191,10 @@ class Engine {
     this.gl = gl;
     this.deep = gl.getExtension('EXT_color_buffer_float') !== null;
     this.canvas.addEventListener('webglcontextlost', () => {
+      // Our own giving back comes here as well.
+      if (this.lost) return;
       this.lost = true;
+      lostHeard();
     });
   }
 
@@ -222,7 +227,16 @@ class Engine {
         after: UNMOVED,
         drag: NO_DRAG,
       } as const;
-      this.draw(96, 54, { from: place, to: place, through, glass: null, dim: 1, grain: 0, calm: 0 });
+      this.draw(96, 54, {
+        from: place,
+        to: place,
+        through,
+        glass: null,
+        dim: 1,
+        grain: 0,
+        calm: 0,
+        bright: 0,
+      });
       await turn();
     }
     if (this.lost) throw new Error('the graphics chip was taken away');
@@ -455,7 +469,7 @@ class Engine {
   }
 
   /** What a world is drawn with beside what every one is told. */
-  private own(p: Program, { world, at, go }: Place): void {
+  private own(p: Program, { world, at, go }: Place, bright: number): void {
     const { gl, pictures } = this;
     if (world === 'earth') {
       const far = at * at * (3 - 2 * at);
@@ -464,15 +478,19 @@ class Engine {
       gl.uniform3f(p.at('uSun'), ...SUN_ON_EARTH);
       this.give(p, 'uDay', 0, pictures.get('day'));
       this.give(p, 'uMore', 1, pictures.get('more'));
+      this.give(p, 'uGalaxy', 2, pictures.get('galaxy'));
+      gl.uniform1f(p.at('uBright'), bright);
     } else if (world === 'giant') {
       gl.uniform3f(p.at('uSun'), ...SUN_ON_GIANT);
       this.give(p, 'uGround', 0, pictures.get('giant'));
     } else if (world === 'folded') this.give(p, 'uPeaks', 0, pictures.get('mountains'));
-    else if (world === 'drop') this.give(p, 'uGalaxy', 0, pictures.get('galaxy'));
-    else if (world === 'rest') this.give(p, 'uRest', 0, pictures.get('rest'));
+    else if (world === 'drop') {
+      this.give(p, 'uGalaxy', 0, pictures.get('galaxy'));
+      gl.uniform1f(p.at('uBright'), bright);
+    } else if (world === 'rest') this.give(p, 'uRest', 0, pictures.get('rest'));
   }
 
-  private world(on: Drawn, place: Look, w: number, h: number): void {
+  private world(on: Drawn, place: Look, w: number, h: number, bright: number): void {
     const { gl } = this;
     const aspect = w / h;
     gl.bindFramebuffer(gl.FRAMEBUFFER, on.frame);
@@ -481,7 +499,7 @@ class Engine {
     this.tell(p, place, aspect, h);
     if (place.world === 'land') this.rolledLand(p, place, aspect, h);
     else {
-      this.own(p, place);
+      this.own(p, place, bright);
       gl.bindVertexArray(this.plain);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (place.world === 'clouds') this.cards(place, aspect, h, false);
@@ -530,7 +548,7 @@ class Engine {
       const size = Math.hypot(drag[i * 2] ?? 0, drag[i * 2 + 1] ?? 0) > FLIES ? FLYING : to ? 0.8 : 1;
       const [ww, hh] = [Math.max(2, Math.round(wide * size)), Math.max(2, Math.round(high * size))];
       const on = this.target(ww, hh).frames[i];
-      this.world(on, { ...place, flung }, ww, hh);
+      this.world(on, { ...place, flung }, ww, hh, view.bright);
       // A blur is as wide on every size of screen.
       return { colour: on.colour, base: Math.log2(hh / 900) };
     };
@@ -548,6 +566,7 @@ class Engine {
     gl.uniform1f(p.at('uGrain'), view.grain);
     gl.uniform1f(p.at('uDim'), view.dim);
     gl.uniform1f(p.at('uCalm'), view.calm);
+    gl.uniform1f(p.at('uBright'), view.bright);
     gl.uniform3f(p.at('uThrow'), through?.press ?? 0, to && through ? through.open : 0, through?.shine ?? 0);
     gl.uniform2f(p.at('uPush'), ...(through?.push ?? ([0, 0] as const)));
     gl.uniform4f(p.at('uDrag'), ...drag);
@@ -576,6 +595,11 @@ class Engine {
 let engine: Engine | null = null;
 let coming: Promise<boolean> | null = null;
 let holders = 0;
+let lostHeard = (): void => undefined;
+/** From now on `heard` is told each time that the chip takes the worlds away (its driver began anew). */
+export const hearUniversesLost = (heard: () => void): void => {
+  lostHeard = heard;
+};
 /** Which making of the engine is the last asked for: an older one that comes later is let go at once. */
 let asked = 0;
 

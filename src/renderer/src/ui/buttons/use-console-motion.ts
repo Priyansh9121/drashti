@@ -91,9 +91,12 @@ function give(button: Element): void {
     return;
   }
   button.setAttribute('data-hand31', 'down');
-  window.setTimeout(() => {
-    if (button.getAttribute('data-hand31') === 'down') button.setAttribute('data-hand31', 'yes');
-  }, GIVE_MS);
+  // From the frame that draws it: what the click opens can take longer than the way down, and none was drawn then.
+  requestAnimationFrame(() =>
+    window.setTimeout(() => {
+      if (button.getAttribute('data-hand31') === 'down') button.setAttribute('data-hand31', 'yes');
+    }, GIVE_MS),
+  );
 }
 /** Where the mouse last pressed, and on what: what that press adds to a playlist leaves from there (motion/cards/fly.ts). */
 let press: { x: number; y: number; on: Element } | null = null;

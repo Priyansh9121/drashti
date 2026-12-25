@@ -75,11 +75,19 @@ vec3 world(vec2 p) {
 
 /** The Earth as it falls away: day, night with the cities' lights, clouds, and the thin air round it. */
 export const EARTH_AWAY = whole(`
-uniform sampler2D uDay, uMore; uniform vec4 uBall; uniform vec3 uSun;
+uniform sampler2D uDay, uMore, uGalaxy; uniform vec4 uBall; uniform vec3 uSun; uniform float uBright;
 float cloud(vec2 u, float s) { return textureGrad(uMore, vec2(u.x, u.y * .5), vec2(s, 0.), vec2(0., s * .5)).r; }
 vec3 world(vec2 p) {
   vec2 d = (p - uBall.xy) / uBall.z; float r2 = dot(d, d), r = sqrt(r2);
-  vec3 c = sky(p * .9 + vec2(.02, .01) * uGo * .1);
+  vec2 far = p * .9 + vec2(.02, .01) * uGo * .1; vec3 c;
+  if (uBright > 0.) {
+    // The sky of a slide change: the galaxy all across it, and the sun just out of the picture, up to the left.
+    vec2 q = turn(-.62) * (p - vec2(-.10, .06)); vec3 k = lit(texture(uGalaxy, q * vec2(.36, .62) + .5).rgb);
+    float cloud = mist(q * vec2(3.4, 5.2) + uSeed * 7.), sun = length(p - vec2(-.5 * uAspect - .06, .46));
+    c = k * (.04 + .34 * cloud) + vec3(.018, .046, .165) * (.19 + 1.30 * cloud * cloud) + vec3(1.3, .74, .34) * (exp(-sun * 6.) * .5 + exp(-sun * 2.) * .05)
+      + vec3(.045, .075, .150) * exp(-3. * length(p - vec2(.5 * uAspect - .22, .24))) * .6 + vec3(.110, .070, .150) * exp(-3.5 * length(p - vec2(-.5 * uAspect + .14, -.40)))
+      + stars(far, 13., 1.) + stars(far + 3.7, 34., .55) + stars(far + 9.1, 80., .24);
+  } else c = sky(far);
   float edge = uPixel / uBall.z, rim = max(0., r - 1.), day0 = smoothstep(-.35, .45, dot(vec3(d / max(r, 1e-3), 0.), uSun));
   c += vec3(.16, .42, 1.2) * exp(-rim * 34.) * day0 * 1.15 * smoothstep(1. - edge, 1. + edge, r) + vec3(.03, .10, .32) * exp(-rim * 7.) * day0 * .7;
   if (r2 < 1.) {
@@ -235,7 +243,7 @@ vec3 world(vec2 p) {
 
 /** A drop of water with a galaxy in it. */
 export const DROP = whole(`
-uniform sampler2D uGalaxy;
+uniform sampler2D uGalaxy; uniform float uBright;
 vec3 room(vec3 d) {
   vec3 c = mix(vec3(.004, .012, .036), vec3(.018, .055, .15), smoothstep(-.8, .9, d.y));
   c += vec3(.75, 1.05, 1.5) * smoothstep(.86, .97, dot(d, normalize(vec3(-.55, .72, .42)))) * 1.5;
@@ -251,8 +259,10 @@ vec3 water(vec2 d, float size, bool great) {
     vec3 m = normalize(vec3(.26, .74, .62)), e = normalize(cross(vec3(0., 0., 1.), m)), f = cross(m, e);
     float s = -dot(n, m) / min(dot(t, m), -.05); vec3 q = n + t * s; vec2 u = vec2(dot(q, e), dot(q, f));
     u = turn(uGo * .020 + uSeed) * u; float g = uPixel / size * .9;
-    c = vec3(.0025, .0065, .020) + (stars(back.xy * 1.3 + 2., 22., .9) + stars(back.xy * 1.3, 48., .5));
-    vec2 w = u * .60 + .5; if (all(greaterThan(w, vec2(0.))) && all(lessThan(w, vec2(1.)))) { vec3 k = lit(textureGrad(uGalaxy, w, vec2(g, 0.), vec2(0., g)).rgb); c += k * 3.0; }
+    // In a slide change, clouds of light where the galaxy leaves it dark.
+    vec2 low = d - vec2(-.62, -.52), high = d - vec2(.70, .62);
+    c = vec3(.0025, .0065, .020) + uBright * (vec3(.006, .018, .058) + vec3(.050, .085, .165) * exp(-dot(low, low) * 2.6) + vec3(.060, .050, .110) * exp(-dot(high, high) * 3.)) + (stars(back.xy * 1.3 + 2., 22., .9) + stars(back.xy * 1.3, 48., .5));
+    vec2 w = u * .60 + .5; if (all(greaterThan(w, vec2(0.))) && all(lessThan(w, vec2(1.)))) { vec3 k = lit(textureGrad(uGalaxy, w, vec2(g, 0.), vec2(0., g)).rgb); c += k * mix(3., 6., uBright); }
   } else c = mix(room(-back) * .9 + vec3(.004, .012, .034), lit(textureLod(uGalaxy, back.xy * .33 + .5, 3.).rgb) * 1.4, .35);
   float f = .02 + .98 * pow(1. - n.z, 5.);
   // Light that went in at the upper left gathers at the lower right.
@@ -390,7 +400,7 @@ void main() { vec4 c = texture(uSlide, vAt); oInk = vec4(unfilm(lit(c.rgb)) * cl
  */
 export const LENS = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D uFrom, uTo; uniform float uAspect, uPixel, uGrain, uDim, uCalm; uniform vec2 uBase;
+uniform sampler2D uFrom, uTo; uniform float uAspect, uPixel, uGrain, uDim, uCalm, uBright; uniform vec2 uBase;
 /** \`uThrow\`: how far the skin is pressed, how far it has opened, how bright it is. */
 uniform vec3 uThrow; uniform vec2 uPush; uniform vec4 uDrag; uniform int uTaps;
 /** \`uGlass\`: its half width without the round ends, their radius (0: no glass), its middle's height. */
@@ -454,7 +464,7 @@ void main() {
   // that no part of it flashes as the worlds go by.
   if (uCalm > 0.) {
     // Held more than whole (a Big moment, a world every half second), the dark is lifted too: all are about as bright.
-    float lift = 1. + 1.2 * max(uCalm - 1., 0.), much = lift * uCalm * dot(soften(7.4), vec3(.3, .6, .1)); c *= lift / (1. + 6.5 * much);
+    float lift = 1. + (1.2 + 7.5 * uBright) * max(uCalm - 1., 0.), much = lift * uCalm * dot(soften(7.4), vec3(.3, .6, .1)); c *= lift / (1. + mix(6.5, 4.4, uBright) * much);
     // Light held back is deeper in colour, not greyer.
     c = max(mix(vec3(dot(c, vec3(.3, .6, .1))), c, 1. + .45 * min(much * 2.5, 1.)), 0.);
   }
@@ -465,7 +475,7 @@ void main() {
     float side = dot(n, normalize(vec2(-.6, .8))); c *= clamp(1. - side * .55, .45, 1.5 - .3 * quiet); c += vec3(.75, .95, 1.25) * pow(clamp(-side * .8, 0., 1.), 3.) * .30 * uThrow.x * (1. - .6 * quiet);
     c += skin(p);
   }
-  float rim = length(p / vec2(max(uAspect, 1.), 1.)); c *= 1. - .62 * smoothstep(.30, .82, rim);
+  float rim = length(p / vec2(max(uAspect, 1.), 1.)); c *= 1. - mix(.62, .30, uBright) * smoothstep(.30, .82, rim);
   if (uGlass.y > 0.) {
     vec2 q = p - vec2(0., uGlass.z), b = vec2(uGlass.x, 0.), e = abs(q) - b; float d = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - uGlass.y;
     vec2 n = normalize(max(e, 0.) * sign(q) + 1e-5); if (max(e.x, e.y) < 0.) n = vec2(0.);

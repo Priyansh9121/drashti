@@ -127,6 +127,10 @@ describe('what is drawn while the show stands still', () => {
     cancel();
     await vi.advanceTimersByTimeAsync(5000);
     expect(seen).toEqual({ turns, rests: 1 });
+    // Told so, too, where it holds more than a rest gives back.
+    const end = vi.fn();
+    still.whenStill({ turn: () => 'more', end })();
+    expect(end).toHaveBeenCalledOnce();
   });
 });
 

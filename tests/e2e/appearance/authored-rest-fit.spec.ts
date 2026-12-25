@@ -152,6 +152,8 @@ for (const design of designs)
         );
         await expect(root).toHaveAttribute('data-lt-template-phase', 'hold');
         await expect(root).toHaveAttribute('data-lt-phase', 'still');
+        // A film's drawing is made ready on the chip first, plate and words together (render/lower-third/films/late.ts).
+        await expect(root).not.toHaveAttribute('data-film', 'waiting');
         await page.evaluate(() => document.fonts.ready);
         const seen = await wordsOn(page);
         const picture = await page.screenshot();

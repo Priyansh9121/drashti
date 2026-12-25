@@ -169,7 +169,8 @@ export function readTopBar(): TopBar {
     chips: ids(bar).filter((id) => id !== 'tool-rail-scroll'),
     folded: ids(menu),
     cut,
-    short: Math.max(0, words.scrollWidth - words.clientWidth),
+    // A slide's line is two parts, and the name's own is what is cut (ui/lists/Truncate.tsx).
+    short: Math.max(0, ...[words, ...words.children].map((part) => part.scrollWidth - part.clientWidth)),
     shown: words.getBoundingClientRect().width,
     floor,
     spare: place.getBoundingClientRect().right - right,

@@ -29,7 +29,7 @@ export const BIG_MOMENT_BACKENDS: Readonly<
   'zoom-through': createHallMoveBackend,
 };
 /** The worlds of Through the universes, made ready beside its code (big-moment-ahead.ts). */
-export { holdUniverses, letGoUniverses } from '../../timer-shows/universes/universes-gl';
+export { hearUniversesLost, holdUniverses, letGoUniverses } from '../../timer-shows/universes/universes-gl';
 /** Each change that the chip draws, drawn once before it is wanted (the same). */
 export { changesAhead } from '../../warm-up/changes-ahead';
 export { allStands, whenStill } from '../../warm-up/when-still';

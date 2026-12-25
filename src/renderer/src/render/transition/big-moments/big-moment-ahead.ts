@@ -38,7 +38,7 @@ export function worldsAhead(soon: () => boolean): WorldsAhead {
   let hurry = (): void => undefined;
   const stop = onceDrawnAndIdle(() => {
     bigMoments.load().then(
-      ({ allStands, holdUniverses, letGoUniverses, whenStill }) => {
+      ({ allStands, hearUniversesLost, holdUniverses, letGoUniverses, whenStill }) => {
         if (gone) return;
         let there = false;
         const ahead: Ahead = {
@@ -61,6 +61,14 @@ export function worldsAhead(soon: () => boolean): WorldsAhead {
           if (!letGo) cancel = whenStill(ahead);
         };
         hurry();
+        hearUniversesLost(() => {
+          if (gone) return;
+          delete document.documentElement.dataset['worlds'];
+          letGo?.();
+          letGo = null;
+          there = false;
+          hurry();
+        });
       },
       () => undefined,
     );
