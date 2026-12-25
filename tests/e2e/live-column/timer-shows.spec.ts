@@ -889,7 +889,12 @@ test('Its pictures are made before it goes up, never while a video plays, and no
         last = now;
         return before === now;
       },
-      { intervals: [3000], timeout: 60_000 },
+      {
+        // Longer than the three seconds that all of them wait again as another warm-up comes (when-still.ts): at three
+        // to the second, a pause was taken for the end.
+        intervals: [5000],
+        timeout: 60_000,
+      },
     )
     .toBe(true);
   const ready = await made();

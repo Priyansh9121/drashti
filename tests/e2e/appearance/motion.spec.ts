@@ -656,8 +656,11 @@ async function nothingMoves(app: ElectronApplication, win: Page): Promise<void> 
   await win.keyboard.press('Escape');
   await still(win, 'a dialog closing');
   await win.getByRole('button', { name: 'Screens', exact: true }).click();
+  // There before it is looked at: on a slow computer Esc came first, and closed nothing.
+  await expect(win.getByRole('dialog')).toBeVisible();
   await still(win, 'a side sheet');
   await win.keyboard.press('Escape');
+  await expect(win.getByRole('dialog')).toHaveCount(0);
   await openLibrary(win);
   await win.getByTestId('presentation-list').getByRole('button').first().click({ button: 'right' });
   await expect(win.getByRole('menu')).toBeVisible();
