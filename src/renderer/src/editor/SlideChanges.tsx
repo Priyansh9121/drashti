@@ -42,6 +42,8 @@ export function SlideChanges({
   const every = count === 1 ? `its one ${word}` : `all ${plural(count, word)}`;
   const whom = one ? `this ${word}` : every;
   const was = one ? changeOf(one) : changeOfAll(doc);
+  const offersAll = slide !== null && count > 1;
+  const offersTheirs = !one && own > 0;
   const plain = one ? plainFor(one) : plainForAll(doc);
   return (
     <TransitionGallery31
@@ -50,9 +52,9 @@ export function SlideChanges({
       value={was?.kind ?? 'none'}
       plain={plain}
       foot={
-        ((slide && count > 1) || (!one && own > 0)) && (
+        (offersAll || offersTheirs) && (
           <div className="flex shrink-0 flex-wrap gap-x-6 gap-y-2 border-t border-line px-5 py-2.5">
-            {slide && count > 1 && (
+            {offersAll && (
               <Checkbox
                 label={`For ${every}`}
                 checked={all}
@@ -60,7 +62,7 @@ export function SlideChanges({
                 onChange={(e) => setAll(e.target.checked)}
               />
             )}
-            {!one && own > 0 && (
+            {offersTheirs && (
               <Checkbox
                 label={
                   own === 1
