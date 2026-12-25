@@ -92,7 +92,7 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 
 1. Choose **Help**, then **Check for Updates…**
 2. Read what changed, then press **Download**.
-3. On Windows, turn on **Install it when Drashti quits**, then quit Drashti after the sabha. It does not start again by itself.
+3. On Windows, turn on **Install it when Drashti quits**, then quit Drashti after the sabha. Nothing on the screen shows it installing: leave the computer on, and start Drashti again after five minutes.
 4. On a Mac there is no such switch: press **Show the file**, quit Drashti, open the file, and drag the new Drashti into **Applications**.
 5. Phones and tablets with Drashti's page left open load it again by themselves. A page in a private window cannot: open it again, and pair it again if it asks.
 

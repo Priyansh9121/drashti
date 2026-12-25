@@ -40,7 +40,7 @@ On the Mac, open the `.dmg` and drag Drashti into **Applications**; on Windows, 
 
 - **On a Mac**, the disk image's window shows the two steps: "1 Drag Drashti to Applications" and "2 The first time you open it". The first time Drashti is opened from **Applications**, the Mac says it can't be opened and to contact the developer (newer versions say Apple could not verify it). Close that message with **Done** or **OK**, never **Move to Trash**. Then **System Settings**, **Privacy & Security**: near the bottom, beside the message about Drashti, press **Open Anyway** (it is there only after that first try, for about an hour) and confirm with the Mac's password or Touch ID. Open Drashti again, and press **Open Anyway** once more if the Mac asks. From then on it opens as any app does.
 - **For whoever looks after Drashti**, one line in Terminal does the same on a Mac, once Drashti is in Applications: `xattr -dr com.apple.quarantine /Applications/Drashti.app`. It takes away the mark the Mac puts on a downloaded app, so the Mac opens it without asking. Use it only for a Drashti downloaded from the links above.
-- **On Windows**, when the setup program is opened, Windows says "Windows protected your PC": press **More info**, then **Run anyway**. (If the browser says the file is not commonly downloaded, keep it.)
+- **On Windows**, when the setup program is opened, Windows says "Windows protected your PC": press **More info**, then **Run anyway**. (If the browser says the file is not commonly downloaded, keep it.) Quit Drashti first if it is open: when the setup program says Drashti is running, its OK closes it at once, with the show, the stream and anything not saved.
 
 Section 2 of `docs/parallel-run.md` has the same steps for the volunteers.
 
@@ -48,7 +48,7 @@ Section 2 of `docs/parallel-run.md` has the same steps for the volunteers.
 
 ![An update offered](screenshots/updates-offer.png)
 
-- **On Windows**, the update installs by itself as Drashti quits. If Drashti says this could not be saved on the computer's drive, free some space, then turn the switch on again.
+- **On Windows**, the update installs by itself as Drashti quits, with nothing on the screen to show it. Leave the computer on, and start Drashti again only after five minutes. A computer shut down sooner can be left without Drashti: install it again (the links are at the top of this section), and the library is as it was. If Drashti says this could not be saved on the computer's drive, free some space, then turn the switch on again.
 - **On the Mac**, the update is downloaded and checked but cannot install itself (only an app signed with a paid Apple certificate can, and Drashti has none), so there is no such switch: press **Show the file**, quit Drashti, open the file and drag Drashti into **Applications**.
 - **Look for a newer version once a day** makes Drashti check by itself (it only tells you; it never downloads on its own). It is off to begin with.
 - **An update waiting to install** is checked again before it installs: if Drashti was updated meanwhile by hand to that version or a newer one, or the downloaded file changed, it is dropped (download it again if it is still wanted). Only a release's own files from GitHub are taken. Once an update is installed, its download is cleaned away at the next start.
