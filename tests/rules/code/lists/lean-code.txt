@@ -30,7 +30,6 @@ test-only src/shared/lower-thirds/motion/kit/rw4-test-util.ts
 test-only src/shared/lower-thirds/motion/light/maxc-gpu-test-kit.ts
 test-only src/shared/stream/flash.ts
 test-only src/shared/words/old-grapheme-engine-fixture.ts
-unreachable src/shared/lower-thirds/motion/kit/frame-cost.run.ts
 unresolved scripts/check-invariants.mjs -> .
 unresolved src/main/testing/style-rules/window-style-rules.ts -> ../../../renderer/src/
 unresolved src/renderer/src/appearance/appearance-search-words.test.tsx -> ../../../shared/appearance/catalogues/*.json
