@@ -32,8 +32,6 @@
   --wallpaper-selected: var(--console-s3);
 }
 
-/* D’s wallpaper belongs to the physical first column, on LIVE’s zone. */
-
 .arrangement-wallpaper-row > button {
   min-width: 0;
   height: 28px;

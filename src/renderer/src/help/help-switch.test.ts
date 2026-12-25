@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,11 +10,11 @@ import { endWindow, freshWindow } from './fresh-window';
  * (what-is-this.test.ts, help-store.test.ts). Drawn to markup: unit tests run without a page.
  */
 
-/** The switch as a new start of the window draws it, in this mode, Help on or off, with the bar's own ? if given. */
-async function toggle(mode: OperatorMode, helpOn: boolean, ask: ReactNode = null): Promise<string> {
+/** The switch as a new start of the window draws it, in this mode, Help on or off. */
+async function toggle(mode: OperatorMode, helpOn: boolean): Promise<string> {
   freshWindow(mode, helpOn);
   const { HelpSwitch } = await import('./HelpSwitch');
-  return renderToStaticMarkup(createElement(HelpSwitch, { platform: 'darwin', ask }));
+  return renderToStaticMarkup(createElement(HelpSwitch, { platform: 'darwin' }));
 }
 
 afterEach(endWindow);
@@ -43,16 +42,12 @@ describe('the status bar’s Help switch', () => {
     expect(word).toEqual(['max-[1280px]:sr-only']);
   });
 
-  it('has the status bar’s own ? after it, gone below 1280 px as the header’s are, so a narrow bar is as full as before', async () => {
-    const ask = createElement('button', { 'data-testid': 'what-is-this-statusbar' }, '?');
-    const on = await toggle('pro', true, ask);
-    expect(on).toMatch(
-      /Help<\/span><\/button><\/span><span class="flex max-\[1280px\]:hidden"><button data-testid="what-is-this-statusbar">\?<\/button><\/span><\/span>$/u,
-    );
-    // Both inside Help's own wrapper, 4 px apart (alpha.28 UI pass, P1: audit topbar S2), not the bar's 12 px.
-    expect(on).toMatch(/^<span class="flex shrink-0 items-center gap-1">/u);
-    // None (Help off, or Simple Mode): nothing after the switch.
-    expect(await toggle('pro', false, null)).toMatch(/Help<\/span><\/button><\/span><\/span>$/u);
+  it('has nothing after it in its own wrapper, 4 px apart as its parts are, Help on or off', async () => {
+    for (const on of [true, false]) {
+      const drawn = await toggle('pro', on);
+      expect(drawn).toMatch(/^<span class="flex shrink-0 items-center gap-1">/u);
+      expect(drawn).toMatch(/Help<\/span><\/button><\/span><\/span>$/u);
+    }
   });
 
   it('names the hold key the computer’s way: Option ⌥ on a Mac (Apple silicon or Intel: both darwin), Alt on Windows', async () => {

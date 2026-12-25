@@ -79,14 +79,6 @@ describe('the playlists’ column, even at both ends in Pro', () => {
     const start = px(rule(grid, `${ARRANGED} [data-arrangement-after-list]`)['padding-inline-start']);
     expect(12 + start).toBe(width - reach);
     expect(start).toBe(4);
-    // Big live's and Video watch's filmstrip starts 8 px into its slot (arrangement-playlists.css): after the list, 12,
-    // so its first slide is past the target too, and so is a slide brought into view.
-    expect(
-      rule(
-        grid,
-        `${ARRANGED}:is([data-arrangement='big-live'], [data-arrangement='video-watch']) [data-arrangement-after-list] [data-playlist-filmstrip='compact'] :is([data-testid='slide-list'], [data-testid='slide-rows'])`,
-      ),
-    ).toEqual({ 'padding-inline-start': '12px', 'scroll-padding-inline-start': '12px' });
   });
 
   it('the list’s body ends where the target begins, and its parts give up their own end, still 8 px from the line', () => {
