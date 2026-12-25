@@ -135,6 +135,8 @@ for (const { idle, how } of [
     const pressed = { x: button.x + 12, y: button.y + button.height / 2 };
     const drawn = frames
       .filter(({ at }) => at >= stands)
+      // They can come out of their order.
+      .sort((a, b) => a.at - b.at)
       .map(({ at, png }) => {
         const { width, rgba } = decodePng(png);
         const colour = ({ x, y }: { x: number; y: number }) => {
