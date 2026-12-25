@@ -96,11 +96,13 @@ export class LowerThirdsStudio {
       if (what) sendToPage(open, IPC.lowerThirds.edit, what);
       return;
     }
+    const bounds = studioBounds(this.deps.workArea());
     const win = new BrowserWindow({
       show: false,
-      ...studioBounds(this.deps.workArea()),
-      minWidth: 900,
-      minHeight: 560,
+      ...bounds,
+      // Never more than the desktop has (alpha.31), as the slide editor's: Save is at its foot.
+      minWidth: Math.min(900, bounds.width),
+      minHeight: Math.min(560, bounds.height),
       title: STUDIO_TITLE,
       backgroundColor: this.deps.background(),
       fullscreenable: false,
