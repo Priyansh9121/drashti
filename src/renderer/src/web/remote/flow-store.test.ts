@@ -16,6 +16,7 @@ import {
   zoomBy,
   zoomFit,
 } from './flow-store';
+import { READ_AGAIN_MS } from '../read-again';
 
 /*
  * Sabha flow on a phone (alpha.23, QA23-FLOW-1 and QA23-FLOW-2): the phone reads the operator's current flow and its
@@ -30,6 +31,7 @@ const drashti = vi.hoisted(() => ({
   answers: new Map<string, unknown>(),
   online: [] as (() => void)[],
   changed: [] as ((what: string) => void)[],
+  feed: 'online',
 }));
 
 vi.mock('../device', () => ({
@@ -41,6 +43,7 @@ vi.mock('../device', () => ({
 }));
 
 vi.mock('../feed', () => ({
+  useFeed: { getState: () => ({ state: drashti.feed }) },
   onOnline: (l: () => void) => {
     drashti.online.push(l);
     return () => undefined;
@@ -164,6 +167,39 @@ describe('Sabha flow on a phone (alpha.23)', () => {
     await loadFlow();
     expect(useFlow.getState()).toMatchObject({ snapshot: { flow: null, state: null }, problem: null });
   });
+
+  it.each([0, 429, 503])(
+    'a read lost (%i) while the feed lives on is asked for again until it is there (alpha.31)',
+    async (status) => {
+      vi.useFakeTimers();
+      try {
+        const lost = { ok: false, status, message: 'Placeholder words: not now.' };
+        drashti.answers.set('/api/v1/flow', lost);
+        await loadFlow();
+        await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
+        expect(drashti.asked).toHaveLength(3);
+        // With the feed down it waits: the next connection reads it.
+        drashti.feed = 'offline';
+        await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 9);
+        expect(drashti.asked).toHaveLength(3);
+        drashti.feed = 'online';
+        startFlow();
+        for (const connected of drashti.online) connected();
+        await vi.advanceTimersByTimeAsync(0);
+        answer({ flow: A, state: { flowId: A.id, now: 0 } });
+        await vi.advanceTimersByTimeAsync(READ_AGAIN_MS);
+        expect(useFlow.getState()).toMatchObject({ snapshot: { flow: A }, problem: null });
+        // There, or not this phone's to have: never asked for again.
+        drashti.answers.set('/api/v1/flow', { ...lost, status: 403 });
+        await loadFlow();
+        drashti.asked = [];
+        await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
+        expect(drashti.asked).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('shows the read list and the page for a flow it could read, and only the page for one it could not', () => {
     expect(flowViews(A)).toEqual(['list', 'page']);

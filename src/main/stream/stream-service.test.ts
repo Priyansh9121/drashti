@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/bridge/ipc';
 import type { ProgramContext } from '../../shared/stream/stream';
 import { type SecureStorage, StreamKeyStore } from './key-store';
-import { StreamService, type MediaAccess, type StreamServiceDeps } from './stream-service';
+import { BLOCKED_LOOK_MS, StreamService, type MediaAccess, type StreamServiceDeps } from './stream-service';
 
 vi.mock('electron', () => ({
   dialog: {},
@@ -74,6 +74,75 @@ describe('the shared sound tap and Program', () => {
     await vi.waitFor(() => expect(lastContext()).toMatchObject({ camera, sound, picture: true }));
     stop?.();
     stream.close();
+  });
+});
+
+describe('a camera or sound input the system does not let Drashti use (alpha.31)', () => {
+  it('is opened by itself once the settings let it; the system is never asked, and nothing is looked at once Drashti closes', async () => {
+    vi.useFakeTimers();
+    try {
+      const send = vi.fn<(channel: string, context: ProgramContext) => void>();
+      const webContents = Object.assign(new EventEmitter(), {
+        isDestroyed: () => false,
+        postMessage: vi.fn(),
+        send,
+      });
+      const camera = { id: 'placeholder-camera', label: 'Placeholder camera' };
+      const sound = { id: 'generated-sound', label: 'Generated sound' };
+      const profile = { id: 'test-profile', preset: 'good', camera, sound };
+      const access: Record<'camera' | 'microphone', MediaAccess> = { camera: 'denied', microphone: 'denied' };
+      const mediaAccess = vi.fn((kind: 'camera' | 'microphone') => access[kind]);
+      const ask = vi.fn(() => Promise.resolve(true));
+      const stream = new StreamService({
+        profiles: { get: () => profile },
+        settings: { get: (key: string) => (key === 'stream.profileId' ? profile.id : undefined) },
+        screens: { streamGroup: () => null },
+        createProgram: () =>
+          Object.assign(new EventEmitter(), {
+            webContents,
+            isDestroyed: () => false,
+            getContentSize: () => [1920, 1080],
+            destroy: vi.fn(),
+          }) as unknown as BrowserWindow,
+        createStreamSound: soundWindowFixture,
+        sendToOperator: vi.fn(),
+        platform: 'darwin',
+        mediaAccess,
+        askMediaAccess: ask,
+        fakeDevices: false,
+        ffmpegPath: () => null,
+        now: Date.now,
+        log: vi.fn(),
+      } as unknown as StreamServiceDeps);
+      const told = () => send.mock.calls.filter(([channel]) => channel === IPC.stream.context).at(-1)?.[1];
+      stream.hold('a preview of its page', true);
+      await vi.advanceTimersByTimeAsync(0);
+      webContents.emit('did-finish-load');
+      await vi.advanceTimersByTimeAsync(BLOCKED_LOOK_MS * 3);
+      expect(stream.context()).toMatchObject({ camera: null, sound: null });
+      access.camera = 'granted';
+      await vi.advanceTimersByTimeAsync(BLOCKED_LOOK_MS);
+      expect(told()).toMatchObject({ camera, sound: null });
+      access.microphone = 'granted';
+      await vi.advanceTimersByTimeAsync(BLOCKED_LOOK_MS);
+      expect(told()).toMatchObject({ camera, sound });
+      // All let: looked at no more.
+      const looks = mediaAccess.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(BLOCKED_LOOK_MS * 3);
+      expect(mediaAccess).toHaveBeenCalledTimes(looks);
+      // Blocked again as Drashti closes: not looked at either.
+      access.camera = 'denied';
+      stream.contextChanged();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(told()).toMatchObject({ camera: null, sound });
+      stream.close();
+      mediaAccess.mockClear();
+      await vi.advanceTimersByTimeAsync(BLOCKED_LOOK_MS * 3);
+      expect(mediaAccess).not.toHaveBeenCalled();
+      expect(ask).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

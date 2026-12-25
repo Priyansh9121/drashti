@@ -36,6 +36,7 @@ import {
   warmUpBegan,
   warmUpOver,
 } from './capture';
+import { inputsInTurn } from './inputs-in-turn';
 import { useProgram } from './program-store';
 import { ProgramView } from './ProgramView';
 import { type EarlyReady, streamCueWord } from '../render/video/start/warming-cue';
@@ -81,26 +82,13 @@ function apply(context: ProgramContext): void {
   if (!context.capturing) stopEncoder();
   if (!context.videoOut) stopVideoOut();
   pictures.setCapturing(context.capturing);
-  inputsInTurn(context);
+  askCamera(context);
 }
 
-/*
- * Camera choices are opened in order; a queued choice overtaken by a newer context is skipped.
- * The sound renderer serializes its own input choices independently of the camera.
- */
-// Wait for the first device list before trying the saved inputs on a newly opened Program.
-let inputsDone: Promise<void> = listDevices().catch(() => undefined);
-let newestInputs: ProgramContext | null = null;
-
-function inputsInTurn(context: ProgramContext): void {
-  newestInputs = context;
-  inputsDone = inputsDone
-    .then(async () => {
-      if (newestInputs !== context) return;
-      await applyCameraChoice(context.camera, { width: context.width, height: context.height });
-    })
-    .catch(() => undefined);
-}
+const askCamera = inputsInTurn(
+  (context) => applyCameraChoice(context.camera, { width: context.width, height: context.height }),
+  () => useProgram.getState().camera,
+);
 
 function Program() {
   const context = useProgram((s) => s.context);

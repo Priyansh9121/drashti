@@ -168,6 +168,8 @@ export const RESUME_WITHIN_MS = 5 * 60 * 1000;
  */
 const CLOCK_BACK_MS = 2 * 60 * 1000;
 export const FFMPEG_VERSION = '9.0.2';
+/** How often a camera or sound input the system does not let Drashti use is looked at again, as the hall's inputs are. */
+export const BLOCKED_LOOK_MS = 10_000;
 const FFMPEG_MISSING =
   'Drashti’s copy of FFmpeg is missing, so it cannot stream or record. Install Drashti again (or, from the repository, run node scripts/fetch-ffmpeg.mjs).';
 
@@ -238,6 +240,7 @@ export class StreamService {
   private inputs: ProgramInputs = NO_INPUTS;
   private layout: StreamLayout;
   private systemBlocked: { camera: boolean; microphone: boolean } = { camera: false, microphone: false };
+  private blockedLook: ReturnType<typeof setTimeout> | undefined;
   private readonly mediaRequests = new Map<MediaKind, Promise<boolean>>();
   /** Live and recording: kept by the encoder's side (stream/pipeline.ts) from step 2. */
   private live: StreamStatus['live'] = {
@@ -946,12 +949,26 @@ export class StreamService {
     const microphone = await check('microphone', !this.closing && profile.sound !== null);
     const previous = this.systemBlocked;
     this.systemBlocked = { camera: camera.blocked, microphone: microphone.blocked };
+    this.lookAtBlockedAgain();
     return (
       camera.asked ||
       microphone.asked ||
       camera.blocked !== previous.camera ||
       microphone.blocked !== previous.microphone
     );
+  }
+
+  /** Turned on in the system's settings meanwhile: opened by itself. Only looked at, so the system never asks here. */
+  private lookAtBlockedAgain(): void {
+    clearTimeout(this.blockedLook);
+    const { camera, microphone } = this.systemBlocked;
+    if (this.closing || (!camera && !microphone)) return;
+    const allowed = (kind: MediaKind) => this.deps.mediaAccess(kind) === 'granted';
+    this.blockedLook = setTimeout(() => {
+      if (!this.programWanted()) return;
+      if ((camera && allowed('camera')) || (microphone && allowed('microphone'))) this.contextChanged();
+      else this.lookAtBlockedAgain();
+    }, BLOCKED_LOOK_MS);
   }
 
   /** Give each window watching the preview a port to the stream's page. */
@@ -1951,6 +1968,7 @@ export class StreamService {
   /** Close everything (Drashti is quitting on purpose: the stream ends, and is not resumed). */
   close(): void {
     this.closing = true;
+    clearTimeout(this.blockedLook);
     // A quit cuts End's drain (endtail27): the worker is stopped below at once, and the stream is off.
     this.endingOver();
     void this.soundRecording.stop();

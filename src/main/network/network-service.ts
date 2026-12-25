@@ -75,6 +75,7 @@ import type { SecureListen, SecureStartResult, ServerOptions } from './server/se
 import { type PhoneTlsFiles, type PhoneTlsPrepared, shortFingerprint } from './phones/phone-tls';
 import { authorityName, TRUST_PAGE } from './server/trust-page';
 import { hashToken, newPairingCode, newToken } from './server/tokens';
+import { START_AGAIN_MS, START_AGAIN_WORDS } from './start-again';
 import type { FromNetworkWorker } from './worker/protocol';
 import { COULD_NOT } from './server/messages';
 import { audioAnswer, type AudioActs } from './sound/audio-answers';
@@ -504,12 +505,6 @@ export const STAY_LOOKS = 30;
 export const MOVED_SAID_MS = 10 * 60_000;
 /** A worker that stopped by itself starts again this long after (as before alpha.28's quit fix: a second). */
 export const RESTART_MS = 1_000;
-/**
- * A port not to be had at the start (another program holds it, an earlier Drashti is still closing) is tried again by
- * itself after each of these waits, then no more (alpha.31); Phones says so while it is.
- */
-export const START_AGAIN_MS: readonly number[] = [2_000, 5_000, 15_000, 30_000, 60_000];
-export const START_AGAIN_WORDS = ' Drashti tries again by itself for a while.';
 
 const kindSchema = z.enum(DEVICE_KINDS);
 const showSchema = z
