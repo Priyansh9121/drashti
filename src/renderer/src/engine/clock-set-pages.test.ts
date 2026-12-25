@@ -620,7 +620,6 @@ describe('the clock put right while a slide comes in, as every page reads it', (
       const page = await import('../render/timer/clock');
       page.waitForClockWord();
       page.setClockOffset(0, START);
-      let node = 0;
       let off = 0;
       let longest = 0;
       for (let at = 10; at <= 240_000; at += 10) {
@@ -629,7 +628,7 @@ describe('the clock put right while a slide comes in, as every page reads it', (
         if (at === 20_000 || at === 80_000)
           vi.setSystemTime(Date.now() + (steps[at === 20_000 ? 0 : 1] ?? 0));
         if (at === 25_000) {
-          node = steps.reduce((a, b) => a + b);
+          const node = steps.reduce((a, b) => a + b);
           page.setClockOffset(-node, START + at + node);
         }
         if (at % CLOCK_WORD_MS === 0) page.hearClock(START + at, 0);
