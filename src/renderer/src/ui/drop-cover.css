@@ -83,7 +83,7 @@
   fill: #fbfaf8;
   stroke: #b9b7b2;
 }
-[data-sheet] > svg:first-child > path + path {
+[data-sheet] > svg:first-child > path:not(:first-child) {
   fill: #e4e2dd;
 }
 [data-drop-fan='2'] > :nth-child(1) {
