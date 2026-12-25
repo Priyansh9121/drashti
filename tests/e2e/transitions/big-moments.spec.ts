@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { BIG_MOMENTS_30 } from '../../../src/shared/wallpapers/big-moments';
 import {
@@ -27,6 +27,7 @@ import {
 } from '../helpers/shows/placeholder-slides';
 import { recordMomentHall, timeMomentHall } from './big-moment-recording';
 import { makeTestVideo } from '../helpers/shows/test-media';
+import { makeTestPhoto } from '../helpers/shows/test-photo';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { pressDuringMoment } from './big-moment-controls';
 import { dispatch, streamWatched } from '../helpers/seeing/hall-looks';
@@ -67,20 +68,6 @@ function frameDifference(actual: Buffer, expected: Buffer) {
     largestChannelDifference,
     bounds: differingPixels ? { left, top, right, bottom } : null,
   };
-}
-
-/**
- * The bundled photo with every pixel as it is, but as a PNG: one JPEG is not always drawn with the same colours (up to
- * 25 of 255 apart in a few pixels, here and on GitHub's Mac, 25 Dec), and the ends below are compared exactly.
- */
-async function photo(app: ElectronApplication): Promise<string> {
-  const png = await app.evaluate(
-    ({ nativeImage }, file) => nativeImage.createFromPath(file).toPNG().toString('base64'),
-    resolve('resources/opening/default.jpg'),
-  );
-  const file = join(mkdtempSync(join(tmpdir(), 'drashti-moment-')), 'Placeholder photo.png');
-  writeFileSync(file, Buffer.from(png, 'base64'));
-  return file;
 }
 
 const asked = process.env['A30_MOMENT'];
@@ -140,17 +127,15 @@ for (const moment of moments)
             console.log('NATIVE_LOG', message.text());
         });
       await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
-      // Drawn here for the one that throws the slide away into space: the bundled one is a portrait of a saint.
+      // Drawn here, never the bundled portrait. A PNG: one JPEG is not always drawn with the same colours (up to 25 of 255
+      // apart in a few pixels, here and on GitHub's Mac, 25 Dec), and the ends below are compared exactly.
+      const drawn = join(mkdtempSync(join(tmpdir(), 'drashti-moment-')), 'Placeholder picture.png');
       const file =
         moment.kind === 'universes'
-          ? await drawPicture(
-              win,
-              join(mkdtempSync(join(tmpdir(), 'drashti-moment-')), 'Placeholder place.png'),
-              halves('200,120,40', '40,90,160'),
-            )
-          : await photo(app);
+          ? await drawPicture(win, drawn, halves('200,120,40', '40,90,160'))
+          : await makeTestPhoto(win, drawn);
       const [picture] = await importAndGetIds(win, [file]);
-      if (!picture) throw new Error('Bundled picture not imported');
+      if (!picture) throw new Error('The picture was not imported');
       const id = await makeSlides(
         win,
         'Big moment proof',
@@ -162,7 +147,7 @@ for (const moment of moments)
         ],
         { kind: moment.kind, durationMs: moment.durationMs },
       );
-      // Preserve this bundled photo's aspect within the presentation canvas.
+      // The picture in its own shape, 3 by 2, within the presentation's canvas.
       await win.evaluate(async (id) => {
         const d = (globalThis as PageGlobals).drashti,
           opened = await d.library.slidesForEdit(id);
