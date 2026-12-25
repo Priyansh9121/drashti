@@ -9,7 +9,6 @@ import {
   mkdirSync,
   openSync,
   readSync,
-  rmSync,
   statSync,
 } from 'node:fs';
 import { copyFile, link, mkdir, rm } from 'node:fs/promises';
@@ -25,7 +24,7 @@ import {
   type OriginalDescriptor,
 } from '../../import/media/originals-store';
 import { realPlace } from '../../media/contained';
-import { renameThroughLock } from '../../files/state-file';
+import { removeSync, renameThroughLock, throughLock } from '../../files/state-file';
 
 export interface OriginalBackupSet {
   version: 1;
@@ -290,7 +289,9 @@ export function mergeOriginalSetSync(
       }
       verifiedSync(into, original);
     } finally {
-      rmSync(partial, { force: true });
+      throughLock(() => {
+        removeSync(partial);
+      });
     }
   }
   return leftOut;

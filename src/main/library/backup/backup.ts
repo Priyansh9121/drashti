@@ -31,7 +31,7 @@ import { indexesAnewAtStart, searchAnewAtStart } from '../../db/library/backgrou
 import type { Db } from '../../db/base/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../../import/media/media-store';
 import { TRIM_RECORDS_FILE } from '../../convert/trim/trim-records';
-import { renameThroughLock, throughLock, throughLockLater } from '../../files/state-file';
+import { removeSync, renameThroughLock, throughLock, throughLockLater } from '../../files/state-file';
 import { SHARPENED_DIR } from '../../media/pictures/sharpened';
 import { BLURRED_DIR } from '../../media/pictures/blurred';
 import { DISPLAY_DIR } from '../../media/pictures/display-copies';
@@ -835,7 +835,7 @@ function cleanUp(p: Placement): void {
     `${p.journal}.tmp`,
   ])
     try {
-      rmSync(leftover, { recursive: true, force: true });
+      removeSync(leftover);
     } catch {
       // Left as said above.
     }
@@ -1130,7 +1130,7 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
     // Again with that room, when the drive was full.
     noteWhatIsKept(p);
     // With the library taken away since, what was kept of it may be the last of it: it stays.
-    if (!whole && existsSync(p.current)) rmSync(p.keptIn, { recursive: true, force: true });
+    if (!whole && existsSync(p.current)) removeSync(p.keptIn);
   } catch {
     // Held (Windows) or not readable: tidying only.
   }
@@ -1153,12 +1153,30 @@ function copyOwn(from: string, to: string): void {
 }
 
 /**
+ * The same for media, its folders too: read-only, a Mac adds nothing to them, takes nothing away and moves them nowhere,
+ * and Windows replaces no such file. Never what a link leads to.
+ */
+function makeOwn(path: string): void {
+  try {
+    const found = lstatSync(path);
+    if (found.isSymbolicLink()) return;
+    if (!(found.mode & 0o200))
+      throughLock(() => {
+        chmodSync(path, found.mode | 0o200);
+      });
+    if (found.isDirectory()) for (const name of readdirSync(path)) makeOwn(join(path, name));
+  } catch {
+    // Not there, or not this user's to change: what cannot go on without it says so.
+  }
+}
+
+/**
  * The backup's library copied in beside the one in use, and read whole as it stands here: what was read is what is put in
  * place (alpha.31). A kept one (Before restore …) can have a journal beside it, which holds its newest work: it goes into
  * the copy first. A damaged one is refused, unless the person said to try it anyway.
  */
 function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
-  for (const journal of JOURNALS) rmSync(`${incoming}${journal}`, { force: true });
+  for (const journal of ['', ...JOURNALS]) removeSync(`${incoming}${journal}`);
   for (const journal of ['', '-wal', '-journal']) {
     const file = join(from, `${LIBRARY_FILE}${journal}`);
     // A journal that is a plain file only, never a link's target.
@@ -1343,7 +1361,7 @@ export function applyPendingRestore(
       if (existsSync(`${current}${suffix}`))
         copyFileSync(`${current}${suffix}`, join(keptIn, `${LIBRARY_FILE}${suffix}`));
     const pages = copyLibraryIn(from, incomingDb, anyway);
-    rmSync(incomingMedia, { recursive: true, force: true });
+    removeSync(incomingMedia);
     if (check.pool && check.media) {
       // A scheduled backup: the files it lists, from the pool shared by the backups beside it.
       for (const file of check.pool.files) {
@@ -1369,6 +1387,8 @@ export function applyPendingRestore(
         },
       });
     if (check.originals) mergeOriginalSetSync(check.originals.root, incomingMedia, check.originals.set);
+    // The one in use too: an earlier Drashti may have brought it in from a disc.
+    for (const media of [incomingMedia, mediaDir]) makeOwn(media);
     try {
       previousOriginals = originalSet(current);
     } catch {
@@ -1395,7 +1415,7 @@ export function applyPendingRestore(
     // as Roll back does, so the copy stays a backup (gatekeeper27 L9). A plain file only, never a link's target. Put
     // in place last, below.
     if (itself(join(from, TRIM_RECORDS_FILE))?.isFile()) {
-      copyFileSync(join(from, TRIM_RECORDS_FILE), incomingTrimRecords);
+      copyOwn(join(from, TRIM_RECORDS_FILE), incomingTrimRecords);
       bringsTrimRecords = true;
     }
     // The kept copy's note before anything moves (pairsafe27 PS5): stopped at any step below, the library from before
@@ -1448,7 +1468,7 @@ export function applyPendingRestore(
   } catch (error) {
     cleanUp(p);
     try {
-      rmSync(keptIn, { recursive: true, force: true });
+      removeSync(keptIn);
     } catch {
       // Tidying too (reviewer27's SHOULD-1): left without its note, as a stop in step 1 leaves it, it is never
       // offered as a backup, and the answer keeps its own reason.

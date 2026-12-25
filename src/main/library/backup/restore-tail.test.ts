@@ -1,19 +1,26 @@
+import { createHash } from 'node:crypto';
 import {
+  chmodSync,
+  copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import type * as NodeFs from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TRIM_RECORDS_FILE } from '../../convert/trim/trim-records';
 import { LATEST_VERSION, openDatabase } from '../../db/base/database';
 import { PresentationRepo } from '../../db/library/presentations';
+import { removeSync } from '../../files/state-file';
+import { originalRelative } from '../../import/media/originals-store';
 import { applyPendingRestore, backupLibrary, checkBackup, LIBRARY_FILE, requestRestore } from './backup';
 
 /*
@@ -26,12 +33,16 @@ import { applyPendingRestore, backupLibrary, checkBackup, LIBRARY_FILE, requestR
  * refusals are injected.
  */
 
-/** Each call `at` matches is refused, as a file held open on Windows is (EPERM); `hit` counts them. */
+/**
+ * Each call `at` matches is refused, as a file held open on Windows is (EPERM); `hit` counts them. Windows asks
+ * again for what is refused (throughLock): refused all along, that is one still.
+ */
 interface Refusing {
   at: ((op: string, paths: string[]) => boolean) | null;
   hit: number;
+  refused: string;
 }
-const refuse = vi.hoisted((): Refusing => ({ at: null, hit: 0 }));
+const refuse = vi.hoisted((): Refusing => ({ at: null, hit: 0, refused: '' }));
 vi.mock('node:fs', async (original) => {
   const actual = await original<typeof NodeFs>();
   const guard =
@@ -41,15 +52,29 @@ vi.mock('node:fs', async (original) => {
         .filter((a): a is string => typeof a === 'string')
         .map((a) => a.replaceAll('\\', '/'));
       if (refuse.at?.(op, paths)) {
-        refuse.hit++;
+        const call = [op, ...paths].join();
+        if (process.platform !== 'win32' || call !== refuse.refused) refuse.hit++;
+        refuse.refused = call;
         throw Object.assign(new Error('placeholder refusal'), { code: 'EPERM' });
       }
       return f(...args);
     };
+  // rmSync leaves what may only be read, and all above it, as it does on Windows (GitHub's, 25 Dec).
+  const readOnly = (path: string): boolean => {
+    const found = actual.statSync(path, { throwIfNoEntry: false });
+    if (found?.isDirectory()) return actual.readdirSync(path).some((name) => readOnly(join(path, name)));
+    return found !== undefined && (found.mode & 0o200) === 0;
+  };
   return {
     ...actual,
     renameSync: guard('rename', actual.renameSync),
-    rmSync: guard('rm', actual.rmSync),
+    rmSync: guard('rm', (path: string, options: NodeFs.RmOptions) => {
+      if (readOnly(path)) throw Object.assign(new Error('placeholder refusal'), { code: 'EPERM' });
+      actual.rmSync(path, options);
+    }),
+    lstatSync: guard('look', actual.lstatSync),
+    unlinkSync: guard('rm', actual.unlinkSync),
+    rmdirSync: guard('rm', actual.rmdirSync),
     copyFileSync: guard('copy', actual.copyFileSync),
   };
 });
@@ -57,6 +82,7 @@ vi.mock('node:fs', async (original) => {
 afterEach(() => {
   refuse.at = null;
   refuse.hit = 0;
+  refuse.refused = '';
 });
 
 const PREVIOUS = 'Placeholder previous';
@@ -124,7 +150,8 @@ function afterTheSwap(end: string) {
   return (op: string, [first, second]: string[]) => {
     if (op === 'rename' && ends(first, `/${LIBRARY_FILE}.restoring`) && ends(second, `/${LIBRARY_FILE}`))
       swapped = true;
-    return swapped && op === 'rm' && ends(first, end);
+    // There, and neither to be looked at nor removed.
+    return swapped && op === 'look' && ends(first, end);
   };
 }
 
@@ -176,6 +203,8 @@ describe('removing what was brought in never changes the answer of a restore (L8
   it('a restore that could not copy the backup in keeps its reason when the copy cannot be removed', async () => {
     const w = await asked();
     try {
+      // What an earlier one left.
+      mkdirSync(join(w.dir, 'Media.restoring'));
       let copyRefused = false;
       refuse.at = (op, [first, second]) => {
         if (op === 'copy' && ends(second, `/${LIBRARY_FILE}.restoring`)) return (copyRefused = true);
@@ -207,7 +236,10 @@ describe('removing what was brought in never changes the answer of a restore (L8
       let copyRefused = false;
       refuse.at = (op, [first, second]) => {
         if (op === 'copy' && ends(second, `/${LIBRARY_FILE}.restoring`)) return (copyRefused = true);
-        return copyRefused && op === 'rm' && /\/Backups\/Before restore [^/]+$/u.test(first ?? '');
+        // Its library is held, so the folder cannot go either.
+        return (
+          copyRefused && op === 'rm' && /\/Backups\/Before restore [^/]+\/drashti\.sqlite$/u.test(first ?? '')
+        );
       };
       const pending = Promise.resolve().then(() => applyPendingRestore(w.dir, options(2)));
       await expect(pending).resolves.toMatchObject({
@@ -403,5 +435,52 @@ describe('the kept copy of the library from before brings its Trim records back 
     } finally {
       w.close();
     }
+  });
+});
+
+describe('a backup that may only be read, as one on a disc (alpha.31)', () => {
+  /** All that is in a folder, each folder after what it holds, and the folder itself last. */
+  const inside = (top: string) =>
+    [...readdirSync(top, { recursive: true, encoding: 'utf8' }).sort().reverse(), '.'].map((name) =>
+      join(top, name),
+    );
+  it.each([
+    ['with its media', true],
+    ['the library only', false],
+  ])('%s: it is restored whole, over what one stopped part way left', async (_, media) => {
+    const [from, w] = [dataFolder(INCOMING), dataFolder(PREVIOUS)];
+    const bytes = Buffer.from('placeholder original');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const original = join('Media', originalRelative({ sha256, ext: 'pdf', bytes: bytes.length }));
+    mkdirSync(dirname(join(from.dir, original)), { recursive: true });
+    writeFileSync(join(from.dir, original), bytes);
+    from.db
+      .prepare("INSERT INTO document_originals (sha256, ext, bytes) VALUES (?, 'pdf', ?)")
+      .run(sha256, bytes.length);
+    const into = mkdtempSync(join(tmpdir(), 'drashti-restore-tail-backups-'));
+    onTestFinished(() => {
+      for (const dir of [from.dir, w.dir, into]) removeSync(dir);
+    });
+    const { folder } = await backupLibrary(from.db, into, {
+      ...options(1),
+      mediaDir: media ? join(from.dir, 'Media') : null,
+    });
+    from.db.close();
+    w.db.close();
+    writeFileSync(join(folder, TRIM_RECORDS_FILE), CUTS_LATER);
+    const left = join(w.dir, 'Media.restoring');
+    cpSync(join(folder, 'Media'), left, { recursive: true });
+    copyFileSync(join(folder, LIBRARY_FILE), join(w.dir, `${LIBRARY_FILE}.restoring`));
+    chmodSync(join(w.dir, `${LIBRARY_FILE}.restoring`), 0o444);
+    // The media in use came from a disc too, with an earlier Drashti.
+    for (const path of [folder, left, join(w.dir, 'Media')].flatMap(inside))
+      chmodSync(path, statSync(path).isDirectory() ? 0o555 : 0o444);
+    requestRestore(w.dir, folder);
+    expect(applyPendingRestore(w.dir, options(2))).toMatchObject({ restored: true, media });
+    expect(live(w.dir)).toEqual([INCOMING]);
+    expect(readFileSync(join(w.dir, original))).toEqual(bytes);
+    expect(readdirSync(w.dir).filter((name) => name.includes('restoring'))).toEqual([]);
+    // Drashti's own from here: all of it can be written, and taken away.
+    expect(inside(w.dir).filter((path) => !(statSync(path).mode & 0o200))).toEqual([]);
   });
 });
