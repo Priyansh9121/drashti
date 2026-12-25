@@ -162,13 +162,14 @@ export class QrService {
     if (!header || header.width > QR_LOGO_MAX_SIDE || header.height > QR_LOGO_MAX_SIDE)
       return { ok: false, message: 'That picture could not be kept: choose it again.' };
     const sha256 = createHash('sha256').update(png).digest('hex');
-    const before = this.setting();
     try {
       await mkdir(join(this.deps.mediaDir, 'qr'), { recursive: true });
       await writeWhole(join(this.deps.mediaDir, qrLogoPath(sha256)), png);
     } catch (error) {
       return { ok: false, message: `Could not keep the logo’s picture. ${fileProblem(error, 'own')}` };
     }
+    // Read only now: a choice made while the picture was written stays.
+    const before = this.setting();
     this.save({ ...before, logo: { sha256, name: cutText(nfc(name.trim()), 120, '…') }, useLogo: true });
     // The copy it replaces goes (none there is no harm).
     if (before.logo && before.logo.sha256 !== sha256)
