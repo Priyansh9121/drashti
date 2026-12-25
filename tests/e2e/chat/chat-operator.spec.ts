@@ -10,8 +10,10 @@ import { engineState, goLive, makeSlides } from '../helpers/shows/placeholder-sl
 import type { PageGlobals } from '../helpers/helpers';
 import {
   chooseMenuItem,
+  closeLibrary,
   holdTo,
   launchApp,
+  openLibrary,
   openSection,
   operatorPage,
   operatorReady,
@@ -209,10 +211,19 @@ test('the next message typed straight on after Send is written in the box; a cli
       Array.from({ length: 6 }, (_, i) => ({ words: `Placeholder words ${String(i + 1)}` })),
       { kind: 'cut', durationMs: 0 },
     );
+    // Chosen in the library too, as an operator's would be: else Next starts the one that is (operator/actions.ts).
+    const presentation = (await openLibrary(win))
+      .getByTestId('presentation-row')
+      .filter({ hasText: 'Placeholder show' });
+    await presentation.click();
+    await expect(presentation).toHaveAttribute('aria-current', 'true');
+    await closeLibrary(win);
     await goLive(win, slides, 1);
+    /** The slide up in the hall: null with none, 'another' with another presentation's. */
     const hall = async () => {
       const { layers, blackout } = await engineState(win);
-      return { slide: layers.slide?.slideIndex ?? null, blackout };
+      const up = layers.slide;
+      return { slide: up && (up.presentationId === slides ? up.slideIndex : 'another'), blackout };
     };
     const at = (slide: number | null) => expect.poll(hall).toEqual({ slide, blackout: false });
     await at(1);
