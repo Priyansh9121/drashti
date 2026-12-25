@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { open, readdir, stat } from 'node:fs/promises';
+import { open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   cloudOf,
@@ -17,6 +17,7 @@ import type {
   RefusedImport,
 } from '../../../shared/library/import';
 import type { Db } from '../../db/base/database';
+import { folderEntries } from '../../files/folder-entries';
 import { madeFrom } from '../../playlists/folder-playlist';
 import { type Found, heldStill, type Seen } from '../../playlists/smart-folders';
 import type { CutSeen } from './whole-file';
@@ -119,7 +120,7 @@ async function filesAt(folder: string): Promise<Map<string, Found> | null> {
   const top = await stat(folder).catch(() => null);
   if (!top?.isDirectory()) return null;
   const files = new Map<string, Found>();
-  const entries = await readdir(folder, { withFileTypes: true }).catch(() => null);
+  const entries = await folderEntries(folder).catch(() => null);
   if (!entries) return null;
   for (const e of entries) {
     if (!e.isFile() || !droppedName(e.name)) continue;

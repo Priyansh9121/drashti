@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type * as FsPromises from 'node:fs/promises';
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -17,6 +18,22 @@ import { mediaKindOf } from './scan';
  * the test; nothing looks again by itself.
  */
 
+/** On Windows, readdir calls every file that OneDrive keeps a link (files/folder-entries.ts). */
+const oneDrive = vi.hoisted(() => ({ on: false }));
+vi.mock('node:fs/promises', async (original) => {
+  const actual = await original<typeof FsPromises>();
+  return {
+    ...actual,
+    readdir: async (path: string, options: { withFileTypes: true }) => {
+      const entries = await actual.readdir(path, options);
+      if (oneDrive.on)
+        for (const entry of entries)
+          Object.assign(entry, { isFile: () => false, isSymbolicLink: () => true });
+      return entries;
+    },
+  };
+});
+
 let root: string;
 let folder: string;
 const services: DropFolder[] = [];
@@ -28,6 +45,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  oneDrive.on = false;
   for (const s of services.splice(0)) s.stop();
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
@@ -195,6 +213,16 @@ describe('the drop folder', () => {
     // One quiet notice for the batch.
     expect(h.notices).toEqual(['3 files from the drop folder are in Media.']);
     expect(h.mediaChanged()).toBe(1);
+  });
+
+  it('takes what is dropped in a folder that OneDrive keeps, as in any other (alpha.31)', async () => {
+    await put('Darshan.png', 'picture one');
+    await put('Clip.webm', 'video one');
+    oneDrive.on = true;
+    const h = setup();
+    expect(await h.service.setFolder(folder)).toMatchObject({ ok: true });
+    await h.settle();
+    expect(h.dropped()).toEqual(['Clip.webm', 'Darshan.png']);
   });
 
   it('passes over a system file whatever its case; a picture named like one is taken, and a plain icon listed (Session 57, IM-8)', async () => {
