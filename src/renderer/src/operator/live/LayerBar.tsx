@@ -690,7 +690,7 @@ export function LayerBar({
             Wallpaper before Help. The existing keepRoom API holds Pro's ? space while Help is off, so these
             steady controls keep their boxes as it comes and goes (status-bar-still.spec.ts). */}
         <span
-          className={cx('ml-auto flex items-center gap-1', simple && 'min-[1281px]:gap-2')}
+          className={cx('ml-auto flex items-center gap-1', simple && 'min-[1200px]:gap-2')}
           data-bar-end=""
         >
           {!inArrangement && (
@@ -714,7 +714,7 @@ export function LayerBar({
             data-bar-help=""
           >
             {help.button}
-            <HelpSwitch platform={platform} className={simple ? 'h-8 min-[1281px]:px-1' : 'h-8'} />
+            <HelpSwitch platform={platform} className={simple ? 'h-8 min-[1280px]:px-1' : 'h-8'} />
           </span>
           <CoverButton
             on={blackout}

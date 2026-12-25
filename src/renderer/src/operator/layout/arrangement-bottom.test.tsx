@@ -100,7 +100,7 @@ describe('the arranged bottom strip, with Wallpaper hosted above it', () => {
       new RegExp(`<span[^>]*${attribute}[^>]*>`, 'u').exec(markup)?.[0] ?? '';
     const simple = bar({ simple: true, arranged: true });
     // One gap between the three, and nothing of Help's own beside it.
-    expect(span(simple, 'data-bar-end=""')).toContain('gap-1 min-[1281px]:gap-2');
+    expect(span(simple, 'data-bar-end=""')).toContain('gap-1 min-[1200px]:gap-2');
     expect(span(simple, 'data-bar-help=""')).not.toMatch(/\bm[lrx]-/u);
     // Pro Mode's has Help and Black-out alone: 8 px, of which Help gives four.
     const pro = bar({ arranged: true });
