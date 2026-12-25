@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
-import { contrastRatio } from '../shared/contrast';
+import { APPROVED_COLOURS_30, approvedConsoleVars30 } from '../shared/appearance/approved-look30';
+import { contrastRatio, over } from '../shared/contrast';
 import { glass31, parts31, said31 } from './testing/glass31';
 
 /* The switches' beads and the Pro / Simple knob (styles/buttons31.css, 9 and 10): glass over the switch's colour. */
@@ -117,5 +117,27 @@ it('which side is chosen is plainer than it was: a lit ring round it, and the ot
       expect(contrastRatio(glass31(entry).paint('var(--g31-bright)').hex, ground), entry.id).toBeGreaterThan(
         contrastRatio(other, ground) * 0.6,
       );
+  }
+});
+
+it('in glass the well in a light bar is the bar’s own tone, a shade deeper, and its word reads on it at 7:1', () => {
+  const sheet = 'styles/glass-material.css';
+  const well = said31(sheet, 'var(--glass-well, 14%)');
+  const deeper = said31(sheet, '--glass-well: ')['--glass-well'];
+  expect(well['background']).toContain(
+    'color-mix(in srgb, var(--console-hd), #000000 var(--glass-well, 14%))',
+  );
+  const light = APPROVED_COLOURS_30.filter(
+    ({ t }) =>
+      approvedConsoleVars30(t)['--console-mat'] === 'glass' &&
+      contrastRatio(t.hdt, '#ffffff') > contrastRatio(t.hdt, '#000000'),
+  );
+  expect(light.map(({ id }) => id)).toEqual(expect.arrayContaining(['s82', 's96']));
+  for (const { id, t } of light) {
+    const deep = parseFloat(id === 's96' ? (deeper ?? '') : '14') / 100;
+    const ground = over('#000000', deep, t.hd);
+    expect(contrastRatio(t.hdt, ground), id).toBeGreaterThanOrEqual(7);
+    // It is seen as a well: darker than the bar it is cut into.
+    expect(contrastRatio(ground, t.hd), id).toBeGreaterThanOrEqual(1.15);
   }
 });
