@@ -302,21 +302,29 @@ export interface MediaRow {
   used: 0 | 1;
 }
 
-/** The library's media files by path, in one query; none where it cannot say. */
+/** The library's media files by path, in one query. */
 export function mediaRows(db: Db): Map<string, MediaRow> {
-  try {
-    // Of two rows with one path, the one in use is last.
-    const rows = db
-      .prepare(
-        `SELECT path, name, bytes, deleted_at IS NULL AND missing = 0 AS used FROM media
-          WHERE path <> '' ORDER BY used`,
-      )
-      .all() as MediaRow[];
-    return new Map(rows.filter((row) => inThePool(row.path)).map((row) => [row.path, row]));
-  } catch {
-    return new Map();
-  }
+  // Of two rows with one path, the one in use is last.
+  const rows = db
+    .prepare(
+      `SELECT path, name, bytes, deleted_at IS NULL AND missing = 0 AS used FROM media
+        WHERE path <> '' ORDER BY used`,
+    )
+    .all() as MediaRow[];
+  return new Map(rows.filter((row) => inThePool(row.path)).map((row) => [row.path, row]));
 }
+
+/** Those of another size than they came with: cut short on this computer (alpha.31). */
+export const cutShort = (
+  rows: ReadonlyMap<string, MediaRow>,
+  files: readonly { path: string; bytes: number }[],
+): string[] =>
+  files
+    .filter(({ path, bytes }) => {
+      const row = rows.get(path.split(sep).join('/'));
+      return row?.used === 1 && (row.bytes ?? bytes) !== bytes;
+    })
+    .map((file) => file.path);
 
 /** Media files by their names in the library, else their own. Original documents have words of their own. */
 export const mediaNames = (rows: ReadonlyMap<string, MediaRow>, paths: readonly string[]): string[] =>
@@ -442,16 +450,16 @@ export async function backupLibrary(
           unread,
         )
       : 0;
-    const rows = mediaDir ? mediaRows(db) : new Map<string, MediaRow>();
+    let rows = new Map<string, MediaRow>();
+    try {
+      if (mediaDir) rows = mediaRows(db);
+    } catch {
+      // Only names and words are lost: everything is copied.
+    }
     const mediaUnread = mediaNames(rows, unread);
-    // Another size than it came with: cut short here (alpha.31).
-    const cut = files.filter(({ path, bytes }) => {
-      const row = rows.get(path.split(sep).join('/'));
-      return row?.used === 1 && (row.bytes ?? bytes) !== bytes && !unread.includes(path);
-    });
     const mediaDamaged = mediaNames(
       rows,
-      cut.map((file) => file.path),
+      cutShort(rows, files).filter((path) => !unread.includes(path)),
     );
     const words = {
       ...(mediaUnread.length ? { mediaUnread } : {}),

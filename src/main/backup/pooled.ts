@@ -22,6 +22,7 @@ import { type LeftOut, SCHEDULED_FOLDER } from '../../shared/library/backups';
 import { fileStamp } from '../../shared/words/format';
 import {
   bytesIn,
+  cutShort,
   filesIn,
   FileUnread,
   freshFolder,
@@ -297,8 +298,13 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       if (kept.includes(f.path) || existsSync(join(pool, f.path))) files.push(listed(f.path));
     for (const path of carried) files.push(listed(path));
     const copy = new Database(join(folder, LIBRARY_FILE), { readonly: true, fileMustExist: true });
-    const rows = mediaRows(copy);
-    copy.close();
+    let rows: ReturnType<typeof mediaRows>;
+    try {
+      // Without its answer the last copy of a file gone from here would be pruned: this backup stops instead.
+      rows = mediaRows(copy);
+    } finally {
+      copy.close();
+    }
     // Gone from this computer though the library still has it (alpha.31): the shared copy may be the last one.
     const here = new Set(files);
     const gone: string[] = [];
@@ -311,10 +317,12 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
           existsSync(join(pool, path))
         )
           gone.push(path);
+    const cut = cutShort(rows, media).filter((path) => here.has(listed(path)) && !kept.includes(path));
     files.push(...gone);
     const mediaUnread = mediaNames(rows, unread);
     const mediaKept = mediaNames(rows, kept);
     const mediaGone = mediaNames(rows, gone);
+    const mediaDamaged = mediaNames(rows, cut);
     // Both on the disk itself before the older backups go: a stick pulled out then would leave neither.
     await writeFile(join(folder, MANIFEST), `${JSON.stringify({ files })}\n`, { flush: true });
     stop();
@@ -359,6 +367,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       ...(mediaUnread.length ? { mediaUnread } : {}),
       ...(mediaKept.length ? { mediaKept } : {}),
       ...(mediaGone.length ? { mediaGone } : {}),
+      ...(mediaDamaged.length ? { mediaDamaged } : {}),
     };
   } catch (error) {
     // Nothing half-done is left to be taken for a backup (the shared files copied whole stay). A finished one is never
