@@ -124,6 +124,37 @@ export function SmallAnswers() {
           <ListPlus size={14} aria-hidden="true" />
         </span>
       </span>
+      {/* The hollow a dragged row leaves (motion/cards/drag-lift.css), its shade on the way to none: each step is softened by
+          another drawing, and in another way still where the row is large (over 16,384 device pixels; this is 20,000). */}
+      <span
+        style={{
+          ...OWN,
+          left: 8,
+          top: 40,
+          width: `calc(${HALF} * 400)`,
+          height: `calc(${HALF} * 200)`,
+          boxShadow: [1, 2, 3.5, 6]
+            .map((steps) => `inset 0 0 calc(${HALF} * ${String(steps)}) rgba(60,74,90,0.35)`)
+            .join(', '),
+        }}
+      />
+      {/* The cut of a panel that pours out of its key (motion/showpieces/pour.ts), off whole pixels as on its way: a whole
+          tile of it is drawn in a way of its own. 60 device pixels, with the two it has on each side, are one (64). */}
+      <span
+        style={{
+          ...OWN,
+          ...BETWEEN,
+          left: 96,
+          top: 76,
+          width: `calc(${HALF} * 120)`,
+          height: `calc(${HALF} * 120)`,
+          maskImage: 'linear-gradient(transparent, #000)',
+        }}
+      >
+        <span className="text-xs" style={OWN}>
+          Aa
+        </span>
+      </span>
     </>
   );
 }
