@@ -351,6 +351,10 @@ const SHOW_OWN = {
   'Black-out': '[data-testid="blackout-button"]',
   'Clear all': '[data-testid="layer-bar"] button',
 };
+/** What the browser says of a part that moved with no press on it. */
+interface Shift {
+  sources: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[];
+}
 /** A part of the window held under the copy of it (ui/switches/day-was.ts). */
 const HELD = '[style*="content-visibility: hidden"][style*="contain-intrinsic-size"]';
 
@@ -369,6 +373,20 @@ test('under its copy the window is held for a moment: never the show’s own, an
     const pill = win.getByTestId('day-switch');
     await dispatch(win, { type: 'clearAll' });
     await rests(win, pill, 'Day');
+
+    // More playlists than there is room for, and more slides than Next will need.
+    await win.evaluate(async () => {
+      const { library, playlists } = (globalThis as PageGlobals).drashti;
+      const made = await library.newFromWords(
+        'Placeholder slides',
+        Array.from({ length: 48 }, (_, i) => `Placeholder ${String(i + 1)}`).join('\n\n'),
+      );
+      if (!made.ok) throw new Error(made.message);
+      for (let i = 1; i <= 40; i++) await playlists.create(`Placeholder list ${String(i)}`, null, false);
+    });
+    await openLibrary(win);
+    await win.getByTestId('presentation-row').filter({ hasText: 'Placeholder slides' }).click();
+    await expect(win.getByTestId('slide-list').getByTestId('slide-thumb')).toHaveCount(48);
 
     // A list scrolled down, and a field with words and a place in them, as a hand leaves them for the switch.
     const sheet = await openLibrary(win);
@@ -403,7 +421,7 @@ test('under its copy the window is held for a moment: never the show’s own, an
         const kept = {
           before: state(),
           state,
-          moved: 0,
+          moved: [] as string[],
           names: Object.entries(own).flatMap(([name, what]) => (document.querySelector(what) ? [name] : [])),
           parts: 0,
           own: [] as string[],
@@ -411,7 +429,11 @@ test('under its copy the window is held for a moment: never the show’s own, an
         };
         Object.assign(globalThis, { sunKept: kept });
         new PerformanceObserver((list) => {
-          for (const entry of list.getEntries()) kept.moved += (entry as unknown as { value: number }).value;
+          for (const entry of list.getEntries() as unknown as Shift[])
+            for (const { node, previousRect: was, currentRect: is } of entry.sources)
+              kept.moved.push(
+                `${node instanceof Element ? `${node.localName} ${node.getAttribute('data-testid') ?? node.className}` : 'text'}: ${[was.x, was.y, was.width, was.height].join(' ')} is ${[is.x, is.y, is.width, is.height].join(' ')}`,
+              );
         }).observe({ type: 'layout-shift' });
         const size = (part: Element) => {
           const { left, top, width, height } = part.getBoundingClientRect();
@@ -443,7 +465,7 @@ test('under its copy the window is held for a moment: never the show’s own, an
         sunKept: {
           before: { scrolled: number[] };
           state: () => unknown;
-          moved: number;
+          moved: string[];
           names: string[];
           parts: number;
           own: string[];
@@ -456,15 +478,16 @@ test('under its copy the window is held for a moment: never the show’s own, an
     expect.soft(kept.names, 'the show’s own is all there').toEqual(Object.keys(SHOW_OWN));
     expect.soft(kept.own, 'the show’s own among them').toEqual([]);
     expect.soft(kept.sizes, 'parts of another size while held').toEqual([]);
-    expect.soft(kept.moved, 'what moved in the window').toBe(0);
+    expect.soft(kept.moved, 'what moved in the window').toEqual([]);
     expect.soft(kept.before.scrolled).toContain(17);
     expect.soft(kept.now).toEqual(kept.before);
     await closeLibrary(win);
     await expect(win.locator(HELD)).toHaveCount(0);
 
-    // Pressed in the very frame of the hold, or the one after: done at once, and in the hall as soon as ever.
+    // Pressed in the very frame of the hold, or the one after: done at once, and in the hall as soon as with a plain
+    // change of colours in that moment, which the main process does first.
     let colour: 'Day' | 'Night' = 'Night';
-    const pressed = async (what: 'mouse' | 'key' | 'black', after: 0 | 1 | null) => {
+    const pressed = async (what: 'mouse' | 'key' | 'black', after: 0 | 1 | 'plain' | null) => {
       await dispatch(win, { type: 'setBlackout', on: false });
       // Next has a slide to go on to.
       await win.getByTestId('slide-thumb').first().click();
@@ -474,7 +497,7 @@ test('under its copy the window is held for a moment: never the show’s own, an
       const { rev } = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
       const button = what === 'black' ? SHOW_OWN['Black-out'] : SHOW_OWN.Next;
       const doing = win.evaluate(
-        ({ button, key, after, held }) =>
+        ({ button, key, after, held, plain }) =>
           new Promise<{ at: number; held: number; hit: boolean }>((done) => {
             const act = () => {
               const at = performance.timeOrigin + performance.now();
@@ -490,8 +513,12 @@ test('under its copy the window is held for a moment: never the show’s own, an
               else met?.closest('button')?.click();
               done({ at, held: parts, hit: one?.contains(met) ?? false });
             };
-            if (after === null) {
-              requestAnimationFrame(act);
+            if (after === null || after === 'plain') {
+              requestAnimationFrame(() => {
+                // Another colour by itself, with nothing laid over the window.
+                if (after === 'plain') void (globalThis as PageGlobals).drashti.appearance.choose(plain);
+                act();
+              });
               return;
             }
             const watch = new MutationObserver(() => {
@@ -502,15 +529,13 @@ test('under its copy the window is held for a moment: never the show’s own, an
             });
             watch.observe(document.body, { subtree: true, attributeFilter: ['style'] });
           }),
-        { button, key: what === 'key', after, held: HELD },
+        { button, key: what === 'key', after, held: HELD, plain: colour === 'Day' ? 's83' : 's82' },
       );
-      if (after !== null) {
-        colour = colour === 'Day' ? 'Night' : 'Day';
-        await stop(pill, colour).click();
-      }
+      if (after !== null) colour = colour === 'Day' ? 'Night' : 'Day';
+      if (typeof after === 'number') await stop(pill, colour).click();
       const { at, held, hit } = await doing;
       expect.soft(hit, `${what}: the button is there to be pressed`).toBe(true);
-      expect.soft(held > 0, `${what}: while the window is held`).toBe(after !== null);
+      expect.soft(held > 0, `${what}: while the window is held`).toBe(typeof after === 'number');
       const paint = () =>
         hall.evaluate(
           (rev) =>
@@ -523,14 +548,20 @@ test('under its copy the window is held for a moment: never the show’s own, an
       return ((await paint()) ?? 0) - at;
     };
     for (const what of ['mouse', 'key', 'black'] as const) {
-      const took: Record<'still' | 'held' | 'next', number[]> = { still: [], held: [], next: [] };
+      const took: Record<'still' | 'plain' | 'held' | 'next', number[]> = {
+        still: [],
+        plain: [],
+        held: [],
+        next: [],
+      };
       for (let i = 0; i < 3; i++) {
         took.still.push(await pressed(what, null));
+        took.plain.push(await pressed(what, 'plain'));
         took.held.push(await pressed(what, 0));
         took.next.push(await pressed(what, 1));
       }
       console.log(`${what}: press to picture in the hall`, JSON.stringify(took));
-      const least = Math.min(...took.still);
+      const least = Math.min(...took.plain);
       expect
         .soft(Math.min(...took.held), `${what}, in the frame of the hold`)
         .toBeLessThanOrEqual(least + 17);
