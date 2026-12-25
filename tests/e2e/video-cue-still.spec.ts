@@ -1500,8 +1500,8 @@ for (const mode of ['pro', 'simple'] as const)
           : '[data-testid="live-still"] [data-show-control], [data-testid="sound-levels"] input, [data-testid="sound-levels"] button';
       const before = await settledStill(win, selector, `${mode} short-window LIVE controls`);
       // The Sound mark on the Audio row one more since alpha.28.1 (the status bar's until then): a button in both modes,
-      // pressable in Pro Mode only.
-      expect(before).toHaveLength(mode === 'pro' ? 9 : 8);
+      // pressable in Pro Mode only. Four more in Pro Mode since alpha.31: − and + at each level's ends.
+      expect(before).toHaveLength(mode === 'pro' ? 13 : 8);
       rows.push(await geometry(win, `${mode} sections at 1008 × 681`));
       let standing: string[] | null = null;
       if (mode === 'pro') {
@@ -1509,7 +1509,7 @@ for (const mode of ['pro', 'simple'] as const)
         // ruling): at 1008 × 681 the column under the 54 px top bar and over the 42 px bar is 585 px; LIVE's slot is 277
         // (12 + 24 + 8 over its 157 px frame, Up next's 32, Back · Next · Oops's 44: LivePreview.tsx,
         // arrangement-live.css; so at 1024 × 645, and the column's 300 px holds below 1024, arrangement-grid.ts) and the
-        // desk's 116 (arrangement-grid.css), so 192 px.
+        // desk's 118 since each level has a row of its own (alpha.31; 116 before), so 190 px (arrangement-grid.css).
         expect(
           await win.locator('[data-arrangement-slot="tool"]').evaluate((el) => el.clientHeight),
           'at least 190 px for the open tool beneath LIVE',

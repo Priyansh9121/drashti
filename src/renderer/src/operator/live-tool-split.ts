@@ -26,6 +26,12 @@ export const NOTICE_LEAST_PX = 44;
 /** The tool slot's least (ruling 2). */
 export const TOOL_LEAST_PX = TOOL_HEAD_PX + NOTICE_LEAST_PX;
 
+/**
+ * The Sound desk LIVE's room was ruled with. It is taller since each level has a row of its own (alpha.31), and what it
+ * is taller comes out of the tool's least, never out of LIVE: nothing in LIVE stands a pixel elsewhere for it.
+ */
+export const RULED_DESK_PX = 116;
+
 export interface LiveToolRoom {
   /** What LIVE and the tool slot share (px): their column less what else stands in it (the Sound desk). */
   readonly shared: number;

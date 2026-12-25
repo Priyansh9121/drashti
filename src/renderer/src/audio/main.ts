@@ -181,7 +181,15 @@ function setLevel(player: Player, musicLevel: number, now: number): void {
     if (player.sound.envelope || player.sound.prepared) player.el.volume = player.volume * envelope;
   }
   const ease =
-    player.level && c ? loudnessEase(player.level.gain, player.sound.gain ?? 1, value, c.currentTime) : 0.015;
+    player.level && c
+      ? loudnessEase(
+          player.level.gain,
+          player.sound.gain ?? 1,
+          kindLevel(state, player.sound.kind),
+          value,
+          c.currentTime,
+        )
+      : 0;
   if (player.levelSet === value) return;
   const first = player.levelSet < 0;
   player.levelSet = value;

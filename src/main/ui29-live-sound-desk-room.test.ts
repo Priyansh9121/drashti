@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
  */
 
 const css = readFileSync(new URL('../renderer/src/operator/arrangement-grid.css', import.meta.url), 'utf8');
+const look = readFileSync(new URL('../renderer/src/styles/look31.css', import.meta.url), 'utf8');
 
 /** Every rule's declarations by its selector, written on one line (comments out). */
 const rules = new Map(
@@ -28,17 +29,28 @@ const SLOT =
   ".arrangement-grid:not([data-arrangement-side='true']) > .arrangement-right > .arrangement-slot[data-arrangement-slot='live']";
 
 describe('the Sound desk whole at the foot of LIVE’s column (FIT-SOUND-STRIP)', () => {
-  it('keeps the desk 116 px tall, never shrunk, and its column’s side part never shorter than it', () => {
+  it('keeps the desk 118 px tall, never shrunk, and its column’s side part never shorter than it', () => {
+    // alpha.31: 116 px until each level had a row of its own; 26 px more in a window of 860 px and over, by it alone. What
+    // plays has the same room of it everywhere, and lends the list all of it while nothing plays (look31.css).
+    expect(css.match(/--sound-desk-tall: \d+px;/gu)).toEqual([
+      '--sound-desk-tall: 118px;',
+      '--sound-desk-tall: 144px;',
+    ]);
+    expect(css).toMatch(
+      /@media \(height >= 860px\) \{\s*--sound-desk-playing: 68px;\s*--sound-desk-tall: 144px;/u,
+    );
+    expect(css.match(/--sound-desk-playing: \d+px;/gu)).toHaveLength(2);
+    expect(look).toContain('margin-block-start: calc(-1 * var(--sound-desk-playing));');
     const desk = rule(".arrangement-slot[data-arrangement-slot='desk']");
-    expect(desk).toContain('flex-basis: 116px;');
-    expect(desk).toContain('height: 116px;');
+    expect(desk).toContain('flex-basis: var(--sound-desk-tall);');
+    expect(desk).toContain('height: var(--sound-desk-tall);');
     expect(
       rule(
         ".arrangement-slot[data-arrangement-slot='live'], .arrangement-slot[data-arrangement-slot='desk']",
       ),
     ).toContain('flex-shrink: 0;');
     expect(rule(".arrangement-side:has(> .arrangement-slot[data-arrangement-slot='desk'])")).toContain(
-      'min-height: 116px;',
+      'min-height: var(--sound-desk-tall);',
     );
   });
 

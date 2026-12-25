@@ -1,5 +1,12 @@
 import { useLayoutEffect, type RefObject } from 'react';
-import { liveSplitCount, movesLive, oncePerMicrotask, squeezeLive } from './live-tool-split';
+import {
+  liveSplitCount,
+  movesLive,
+  oncePerMicrotask,
+  RULED_DESK_PX,
+  squeezeLive,
+  TOOL_LEAST_PX,
+} from './live-tool-split';
 
 /**
  * The lead's ruling on LIVE and the tool slot (live-tool-split.ts), on the grid's own boxes: where LIVE and the tool slot
@@ -49,8 +56,10 @@ export function useLiveToolSplit(mark: RefObject<HTMLElement | null>): void {
       // Less any of its room it lends to what stands over it (look31.css: a margin under zero), but not while a cue is up:
       // it is lent and taken back as a sound ends or a tool opens, and Go would move with it.
       const lent = desk && between === 0 ? parseFloat(getComputedStyle(desk).marginBlockStart) || 0 : 0;
+      const tall = desk ? height(desk) : 0;
       const rows = squeezeLive({
-        shared: right.clientHeight - (desk ? height(desk) : 0) - lent,
+        shared: right.clientHeight - tall - lent,
+        toolLeast: TOOL_LEAST_PX - Math.max(0, tall - RULED_DESK_PX),
         above,
         between,
         under: Math.max(0, fixed - above - between),

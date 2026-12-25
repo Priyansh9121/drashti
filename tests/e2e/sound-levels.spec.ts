@@ -228,9 +228,15 @@ test('Audio’s and Video’s levels and mutes, live: each sound plays at its le
   await slide(a.slider, 50);
   await expect.poll(() => playsAt(music)).toBeCloseTo(evenMusic * aside * 0.5, 2);
   expect(await playsAt(talk)).toBeCloseTo(evenTalk, 2);
-  // Video by the keyboard: five steps down, to 95 %.
+  // Video by the keyboard (alpha.31: an arrow key is 2 in a hundred, − is 5): down, up again, and by − to 95 %.
   await v.slider.focus();
   for (let i = 0; i < 5; i++) await win.keyboard.press('ArrowLeft');
+  await expect(v.slider).toHaveValue('90');
+  await expect.poll(() => playsAt(talk)).toBeCloseTo(evenTalk * 0.9, 2);
+  for (let i = 0; i < 5; i++) await win.keyboard.press('ArrowRight');
+  await expect(v.slider).toHaveValue('100');
+  await win.getByTestId('sound-less-video').focus();
+  await win.keyboard.press('Enter');
   await expect(v.slider).toHaveValue('95');
   await expect.poll(() => playsAt(talk)).toBeCloseTo(evenTalk * 0.95, 2);
   expect(await playsAt(music)).toBeCloseTo(evenMusic * aside * 0.5, 2);
@@ -340,6 +346,60 @@ test('Audio’s and Video’s levels and mutes, live: each sound plays at its le
   await expect(win2.getByTestId('sound-muted-status')).toHaveText('');
   await expectNoSeriousA11yIssues(win2, 'Simple Mode’s sound levels', '[data-testid="sound-levels"]');
   await again.app.close();
+});
+
+test('a press far to the right on Audio’s rail is a glide in the sound itself, never a sudden loud jump (alpha.31)', async () => {
+  const { app, win, dir } = await start();
+  const [musicId = ''] = await importAndGetIds(win, [
+    makeTestTone(join(dir, 'Placeholder quiet.wav'), { seconds: 120, hz: 440 }),
+  ]);
+  await measured(win, [musicId]);
+  await slide(controls(win, 'audio').slider, 10);
+  await dispatch(win, {
+    type: 'playAudio',
+    audio: { id: musicId, title: 'Placeholder quiet', mediaId: musicId, volume: 1, loop: true },
+  });
+  const audio = await audioPage(app);
+  const music = audio.locator(`audio[data-media-id="${musicId}"]`);
+  await expect(music).toHaveAttribute('data-kind', 'audio');
+  const even = await evenGain(win, musicId);
+  await expect.poll(() => playsAt(music), { timeout: 15_000 }).toBeCloseTo(even * 0.1, 2);
+  await letTimePass(audio, 2000, 'it plays on at its quiet level');
+
+  // The sound's own gain as it is played, read again and again from the moment it is asked to go to the new level.
+  await audio.evaluate((to) => {
+    const readings: [number, number][] = [];
+    (globalThis as { glide?: typeof readings }).glide = readings;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the gain it was asked of, with apply()
+    const own = AudioParam.prototype.setTargetAtTime;
+    let from: number | null = null;
+    AudioParam.prototype.setTargetAtTime = function (...args) {
+      if (from === null && Math.abs(args[0] - to) < 0.02) {
+        from = performance.now();
+        const began = from;
+        const timer = setInterval(() => {
+          readings.push([performance.now() - began, this.value]);
+          if (readings.length > 150) clearInterval(timer);
+        }, 4);
+      }
+      return own.apply(this, args);
+    };
+  }, even * 0.9);
+  const box = await controls(win, 'audio').slider.boundingBox();
+  if (!box) throw new Error('no rail');
+  await win.mouse.click(box.x + 11 + (box.width - 22) * 0.9, box.y + box.height / 2);
+  await expect(controls(win, 'audio').slider).toHaveValue('90');
+  const heard = () =>
+    audio.evaluate(() => (globalThis as { glide?: [number, number][] }).glide ?? ([] as [number, number][]));
+  await expect.poll(async () => (await heard()).length).toBeGreaterThan(150);
+  const way = (await heard()).map(([ms, gain]) => [ms, (gain / even - 0.1) / 0.8] as const);
+  const soon = way.filter(([ms]) => ms < 60).map(([, done]) => done);
+  expect(soon.length, 'it was read as it went').toBeGreaterThan(2);
+  expect(Math.max(...soon), 'not there within 60 ms').toBeLessThan(0.85);
+  expect(way.filter(([, done]) => done > 0.1 && done < 0.9).length, 'on its way').toBeGreaterThan(4);
+  expect(way.at(-1)?.[1], 'and there').toBeCloseTo(1, 1);
+  expect(way.find(([, done]) => done > 0.9)?.[0], 'there in a moment').toBeLessThan(400);
+  await app.close();
 });
 
 test('music plays on while the Wallpaper is up, as loud, and the Wallpaper stays up (alpha.16: "Music plays on")', async () => {

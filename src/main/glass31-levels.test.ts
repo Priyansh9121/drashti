@@ -47,3 +47,27 @@ it('is no white ball, not even where the level is white: in a dark window its si
     expect(contrastRatio(edge ?? '', heart ?? ''), entry.id).toBeGreaterThanOrEqual(1.5);
   }
 });
+
+it('the Sound desk’s rail is found on its ground, and what is filled in what is empty, in all 55 colours; its thumb is 20 px', () => {
+  const rail = said31('sound/sound-desk.css', 'calc(10px + (100% - 20px) * var(--live-level, 0))');
+  expect([rail['height'], rail['border']]).toEqual(['8px', '1px solid var(--window-line-strong)']);
+  expect(rail['background']).toMatch(
+    /^linear-gradient\(var\(--live-level-fill\), .* var\(--window-panel\)$/u,
+  );
+  const thumb = said31('sound/sound-desk.css', 'margin-top: -7px');
+  expect([thumb['width'], thumb['height']]).toEqual(['20px', '20px']);
+  for (const entry of APPROVED_COLOURS_30) {
+    const { on } = glass31(entry);
+    const { bg, s1 } = entry.t;
+    for (const ground of [bg, s1])
+      expect(
+        contrastRatio(on('var(--color-line-strong)', ground), ground),
+        `${entry.id}: its line on ${ground}`,
+      ).toBeGreaterThanOrEqual(3);
+    const empty = on('var(--color-panel)', bg);
+    expect(
+      contrastRatio(on('var(--console-sl)', empty), empty),
+      `${entry.id}: filled and empty`,
+    ).toBeGreaterThanOrEqual(3);
+  }
+});

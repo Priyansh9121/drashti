@@ -14,7 +14,7 @@ import {
   playbackPosition,
   STREAM_SOUND_LIMITS,
 } from '../../../shared/media';
-import { musicAside, soundGain, StepAside } from '../../../shared/sound';
+import { kindLevel, musicAside, soundGain, StepAside } from '../../../shared/sound';
 import { STREAM_SOUND_LATENCY, type DeviceChoice, type StreamTestSound } from '../../../shared/stream';
 import type { Sound } from '../audio/sounds';
 import { soundMoved, soundsOf } from '../audio/sounds';
@@ -488,7 +488,8 @@ export class StreamSound {
         own.el.dataset['crossfadeGain'] = String(Math.round(videoSoundGain(own.sound, now) * 1e6) / 1e6);
       else delete own.el.dataset['crossfadeGain'];
       const value = this.levelOf(own.sound, musicLevel);
-      const ease = loudnessEase(own.gain.gain, own.sound.gain ?? 1, value, this.ctx.currentTime);
+      const level = kindLevel(this.state, own.sound.kind);
+      const ease = loudnessEase(own.gain.gain, own.sound.gain ?? 1, level, value, this.ctx.currentTime);
       own.gain.gain.setTargetAtTime(value, this.ctx.currentTime, ease);
     }
     // How loud the stream is low down and high up (alpha.20, the tests' meter of Sound and picture…'s tones).
