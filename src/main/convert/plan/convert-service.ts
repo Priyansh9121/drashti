@@ -815,12 +815,15 @@ export class ConvertService {
     } catch {
       return { ok: false, message: 'That conversion cannot be undone.' };
     }
-    moveBack(this.deps.db, moved, row.original_id, row.converted_id);
-    this.deps.db
-      .prepare("UPDATE media_conversions SET undone_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
-      .run(id.data);
+    const { db } = this.deps;
+    db.transaction(() => {
+      moveBack(db, moved, row.original_id, row.converted_id);
+      db.prepare(
+        "UPDATE media_conversions SET undone_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+      ).run(id.data);
+    })();
     this.deps.log('info', 'A conversion was undone: the original is used again');
-    this.deps.libraryChanged(presentationsMoved(this.deps.db, moved));
+    this.deps.libraryChanged(presentationsMoved(db, moved));
     return { ok: true };
   }
 
