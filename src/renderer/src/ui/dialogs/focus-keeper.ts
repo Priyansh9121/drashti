@@ -5,7 +5,7 @@
  * Simple/Pro switch), the keyboard fell to the window's body: a screen reader said nothing, and the next Tab began again
  * from the top of the window. Now it stays in the part of the window it was in: the nearest landmark or group around
  * the control (the show controls' Clear one layer, the status bar, the middle, the header), or, where that went too
- * (the Simple/Pro switch), the one like it that came in its place. Never on another show control or a field: Enter
+ * (the Simple/Pro switch), the one like it that came in its place, or the middle. Never on another show control or a field: Enter
  * there presses nothing, and Space and the arrows still run the show, as on the window's body (useKeymap). The next Tab
  * goes on from there. A control made again in its place (the same test id, alone in the window before and after) takes it
  * back. Where it went with its row of a list (a lower third, a message, a playlist deleted), the row that came in its
@@ -186,6 +186,9 @@ function placeFor(lost: HTMLElement): { el: HTMLElement; place: boolean } | null
     const like = likeIt(p, top);
     if (like) return { el: like, place: true };
   }
+  // None is like it (Simple's playlists, with Pro's folded away: a question asked in one and answered in the other).
+  for (const el of document.querySelectorAll<HTMLElement>('main'))
+    if (usable(el, top)) return { el, place: true };
   return null;
 }
 

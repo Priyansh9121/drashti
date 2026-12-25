@@ -14,6 +14,7 @@ import {
 import type { NewItem } from '../../../shared/playlists/playlists';
 import { showImportFailures, showImportNotice } from '../library/import/import-notices';
 import { importPaths, relinkMedia } from '../library/import/import-store';
+import { changesMade } from '../library/undo/undo';
 import { addSoundsMade } from '../music/audio-actions';
 import { nameAfter } from '../playlists/add/add-made';
 import { importIntoPlaylist, loadTree, openPlaylist, usePlaylists } from '../playlists/panel/playlist-store';
@@ -29,6 +30,8 @@ interface LinkRequest {
   audio: AudioTarget | null;
   format: YouTubeType;
   options?: LinkDownloadOptions;
+  /** When it was asked for, for its Undo's place (pushRemoval). */
+  since: number;
 }
 
 interface LinkStore {
@@ -111,6 +114,7 @@ async function takeImported(view: LinkView, request: LinkRequest): Promise<void>
         ? { kind: 'playlist', id: request.playlistId }
         : { kind: 'new', name: newPlaylistName(view) },
       items,
+      request.since,
     );
     if (!name) showImportNotice('Drashti couldn’t add the download to the playlist. Find it in the library.');
   };
@@ -245,6 +249,7 @@ export async function importLink(
     // Format never chooses the destination. Audio keeps MP3; Dropbox keeps its shared file's type.
     format: kind === 'youtube' && (audio !== null || format === 'mp3') ? 'mp3' : 'mp4',
     options,
+    since: changesMade(),
   });
 }
 

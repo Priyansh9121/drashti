@@ -58,8 +58,8 @@ async function confirm(pending: Pending): Promise<void> {
     // The one last clicked, while it is one of the chosen ones left: no longer "just taken out" of those that went.
     return { marked, anchorId: s.anchorId !== null && marked.includes(s.anchorId) ? s.anchorId : null };
   });
-  await reloadAll();
   const { ids } = result;
+  // Before the lists are read again: an Undo pressed meanwhile took back the change before this one (alpha.31).
   pushRemoval({
     text: `Deleted ${describeSome(pending.names, ids.length, 'media file')}`,
     restore: async () => {
@@ -69,6 +69,7 @@ async function confirm(pending: Pending): Promise<void> {
       return back;
     },
   });
+  await reloadAll();
 }
 
 export function cancelMediaRemoval(): void {

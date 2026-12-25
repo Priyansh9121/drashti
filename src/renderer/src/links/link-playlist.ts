@@ -17,10 +17,14 @@ export const useLanded = create<{ itemId: string | null }>(() => ({ itemId: null
 
 /**
  * What a download brought in, into the playlist chosen for it (made now, when it is a new one): that playlist
- * opens with the new items chosen. Its name, or null when nothing went in.
+ * opens with the new items chosen. Its name, or null when nothing went in. `since`: when it was asked for (pushRemoval).
  */
-export async function landInPlaylist(target: AddTarget, items: NewItem[]): Promise<string | null> {
-  const landed = await addMadeInto(target, items);
+export async function landInPlaylist(
+  target: AddTarget,
+  items: NewItem[],
+  since?: number,
+): Promise<string | null> {
+  const landed = await addMadeInto(target, items, since);
   if (!landed) return null;
   await showLanded(landed.playlistId, landed.itemIds);
   return landed.name;

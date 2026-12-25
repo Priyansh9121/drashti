@@ -37,7 +37,11 @@ export interface AddedTo {
 }
 
 /** Add `items` to the target, making it first when it is a new playlist; null when nothing was added. */
-export async function addMadeInto(target: AddTarget, items: NewItem[]): Promise<AddedTo | null> {
+export async function addMadeInto(
+  target: AddTarget,
+  items: NewItem[],
+  since?: number,
+): Promise<AddedTo | null> {
   if (target.kind === 'none' || items.length === 0) return null;
   let id = target.kind === 'playlist' ? target.id : null;
   if (target.kind === 'new') {
@@ -49,7 +53,7 @@ export async function addMadeInto(target: AddTarget, items: NewItem[]): Promise<
   }
   if (!id) return null;
   const playlistId = id;
-  const itemIds = await addFromLibrary(playlistId, null, items);
+  const itemIds = await addFromLibrary(playlistId, null, items, null, since);
   if (itemIds.length === 0) return null;
   const name = usePlaylists.getState().tree.find((n) => n.id === playlistId)?.name ?? 'the playlist';
   return { playlistId, name, itemIds };

@@ -71,7 +71,7 @@ function usePages(flow: SabhaFlow): (PageImage | undefined)[] {
         let image: PageImage = { url: null };
         try {
           const bytes = await window.drashti.flow.page(flow.id, i);
-          if (bytes !== null) {
+          if (bytes !== null && !run.gone) {
             const url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'image/png' }));
             urls.push(url);
             image = { url };
@@ -361,7 +361,11 @@ export function FlowPage({ flow }: { flow: SabhaFlow }) {
                 loading="lazy"
                 decoding="async"
                 draggable={false}
-                onLoad={measureMovable}
+                onLoad={(e) => {
+                  // The copy of a window that leaves asks for it at once then: later its address is let go, and it was white.
+                  e.currentTarget.loading = 'eager';
+                  measureMovable();
+                }}
                 data-testid="flow-page"
                 className="pointer-events-none block h-auto w-full bg-white shadow-sm"
               />
