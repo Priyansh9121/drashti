@@ -82,12 +82,10 @@ describe('ShowEngine', () => {
     });
 
     it('no other press of a phone that comes late, over a Wi-Fi that broke, undoes what the show has done since, and each says so (alpha.31)', () => {
-      let clock = 1000;
-      const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => ++clock);
+      const { engine } = setup();
       engine.dispatch(goLive('p1', 1));
       const seen = { rev: engine.rev, session: engine.session };
       engine.dispatch(goLive('p1', 2));
-      clock += 3000;
       const now = engine.current;
       for (const late of [
         { type: 'back', ...seen },
@@ -107,47 +105,6 @@ describe('ShowEngine', () => {
         changed: true,
       });
       expect(engine.dispatch({ type: 'clearLayer', layer: 'slide' })).toMatchObject({ changed: true });
-    });
-
-    it('Clear slide on a page only a moment old takes off what is up now; one further behind does not', () => {
-      let clock = 1000;
-      let set = 0;
-      const clockStep = () => {
-        const by = set;
-        set = 0;
-        return by;
-      };
-      const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => ++clock, undefined, {
-        clockStep,
-      });
-      const clear = { type: 'clearLayer', layer: 'slide' } as const;
-      /** A phone's page of slide 1, and then each of the next up for so long (ms), as its Clear comes. */
-      const after = (...waits: number[]) => {
-        engine.dispatch(goLive('p1', 0));
-        const seen = { rev: engine.rev, session: engine.session };
-        for (const [i, ms] of waits.entries()) {
-          engine.dispatch(goLive('p1', i + 1));
-          clock += ms;
-        }
-        return seen;
-      };
-      for (const waits of [[1000], [500, 1000]]) {
-        expect(engine.dispatch({ ...clear, ...after(...waits) })).toMatchObject({ ok: true, changed: true });
-        expect(engine.current.layers.slide).toBeNull();
-      }
-      const refused = (seen: { rev: number; session: string }, why: string) => {
-        expect(engine.dispatch({ ...clear, ...seen }), why).toMatchObject({ ok: false, error: 'moved-on' });
-        expect(engine.current.layers.slide, why).not.toBeNull();
-      };
-      refused(after(3000), 'one change it missed, 3 s old');
-      refused(after(14_000, 1000), 'two, of which one is 15 s old');
-      const seen = after(3000);
-      clock -= 3_600_000;
-      set = -3_600_000;
-      refused(seen, 'and the clock set back an hour since');
-      const { rev, session } = after();
-      refused({ rev, session: 'placeholder-earlier-run' }, 'another run of the engine');
-      refused({ rev: rev + 1, session }, 'a page that says it is ahead');
     });
 
     describe('is weighed by what it acts on alone (alpha.31): what else went up or came off meanwhile never refuses it', () => {

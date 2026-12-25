@@ -594,9 +594,6 @@ const comesRound = (order: PlayOrder, goneAt: number | undefined): boolean =>
 /** How many Nexts Back can undo, one after another. */
 const MAX_STEPS = 50;
 
-/** How far behind a phone's page may be (ms) for its Clear slide still to take off what is up. */
-const CLEAR_WITHIN_MS = 2000;
-
 /** Where a slide is in an order: its place nearest `near` (it can come up more than once); -1 when it is not there. */
 function nearestSlide(slides: readonly PlayedSlide[], slideId: string, near: number): number {
   let best = -1;
@@ -651,8 +648,6 @@ export class ShowEngine {
   private showRevision = 0;
   /** The revision each layer, and the live cursor, last changed at: what a phone's press acts on (movedOn). */
   private readonly changedAt = new Map<string, number>();
-  /** The slide layer's changes of the last CLEAR_WITHIN_MS and the one before them, each by the show's time. */
-  private slideChanges: { rev: number; at: number }[] = [];
   /** This run of the engine: its revisions start from 0 (snapshots say which run they are from). */
   readonly session = randomUUID();
   private readonly listeners = new Set<(state: EngineState) => void>();
@@ -1383,19 +1378,13 @@ export class ShowEngine {
    * that went up or came off meanwhile (a timer, a message, a lower third) never costs a press. Next keeps its stricter
    * rule (acceptsPress): it also acts on a cue.
    */
-  private movedOn(command: EngineCommand): boolean {
-    if (command.type === 'next' || !('rev' in command)) return false;
-    const { rev, session } = command;
+  private movedOn(
+    { rev, session }: { rev?: number | undefined; session?: string | undefined },
+    acted: readonly string[],
+  ): boolean {
     if (session !== undefined && session !== this.session) return true;
     if (rev === undefined) return false;
-    if (rev > this.revision) return true;
-    // Clear slide wants nothing up, whichever slide that is by now: only a change it missed longer ago refuses it.
-    if (command.type === 'clearLayer' && command.layer === 'slide') {
-      const now = this.now() - this.clockSetNow();
-      return this.slideChanges.some((c) => c.rev > rev && now - c.at > CLEAR_WITHIN_MS);
-    }
-    const acted = command.type === 'clearLayer' ? [command.layer] : ['live', 'slide'];
-    return acted.some((part) => (this.changedAt.get(part) ?? 0) > rev);
+    return rev > this.revision || acted.some((part) => (this.changedAt.get(part) ?? 0) > rev);
   }
 
   snapshot(): EngineSnapshotMessage {
@@ -1426,7 +1415,11 @@ export class ShowEngine {
       return this.unchanged();
     // A phone's other presses (alpha.31): one that comes late over a broken Wi-Fi never undoes what the operator did
     // meanwhile, and says so.
-    if (this.movedOn(command))
+    if (
+      command.type !== 'next' &&
+      'rev' in command &&
+      this.movedOn(command, command.type === 'clearLayer' ? [command.layer] : ['live', 'slide'])
+    )
       return command.type === 'clearLayer' && isLayerEmpty(this.state.layers, command.layer)
         ? // Taken off already, by the operator in the same moment: as asked.
           this.unchanged()
@@ -4636,11 +4629,6 @@ export class ShowEngine {
     if (!captionsOnly && !metadataOnly) {
       this.showRevision = this.revision + 1;
       for (const { path } of ops) this.changedAt.set(path.at(-1) ?? '', this.showRevision);
-      if (this.changedAt.get('slide') === this.showRevision) {
-        const at = this.drawnNow();
-        const before = this.slideChanges.findLastIndex((c) => at - c.at > CLEAR_WITHIN_MS);
-        this.slideChanges = [...this.slideChanges.slice(Math.max(0, before)), { rev: this.showRevision, at }];
-      }
     }
     this.send(ops);
     // Live captions alone (Session 55, Part 10): the screens have them (the patch); nothing in the main process reads

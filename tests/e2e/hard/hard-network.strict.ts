@@ -98,7 +98,6 @@ test('a phone’s Back, tapped page and Clear pressed while the Wi-Fi is broken 
       await press();
       await sent;
       await t.operatorShows(2);
-      await letTimePass(t.page, 2500, 'a Clear slide no later than a moment is done');
       t.wifi.comeBack();
       await answered;
       expect(await slideUp(t.win), `${name}, late, took back the operator’s page`).toBe(2);
