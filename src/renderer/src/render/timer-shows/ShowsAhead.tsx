@@ -9,7 +9,7 @@ import { ClockStyleContext } from '../clock-style';
 import { drawsWithoutChip } from '../chipless';
 import { onPointed, pointedNow } from '../pointed';
 import { type Left, whenStill } from '../when-still';
-import { framesAhead, showChanged, timersAre } from './ahead';
+import { framesAhead, showChanged } from './ahead';
 import type { ShowFrame } from './frame';
 import { keepAhead } from './let-go';
 import { canvasSize, madeAhead, showReady } from './paint';
@@ -47,7 +47,6 @@ export function ShowsAhead({
   });
   useEffect(() => {
     showChanged(engineNow());
-    timersAre(show.timers);
   }, [show]);
   const chosen = useSyncExternalStore(onPointed, chosenTimer, chosenTimer);
   const [resized, setResized] = useState(0);
@@ -122,7 +121,7 @@ export function ShowsAhead({
       return ids.length > 0 ? 'more' : 'none';
     };
     if (ids.length === 0) return;
-    return whenStill({ turn, rest, now: () => chosen !== null && ids[0] === chosen });
+    return whenStill({ chip: true, turn, rest, now: () => chosen !== null && ids[0] === chosen });
   }, [wanted, chosen, up, resized, canvas.width, canvas.height]);
   return (
     <div

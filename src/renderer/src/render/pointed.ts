@@ -8,7 +8,6 @@ import { NOTHING_POINTED, type Pointed, sameClip } from '../../../shared/point-a
  */
 
 let pointed = NOTHING_POINTED;
-let place = 0;
 const listeners = new Set<() => void>();
 let hearing = false;
 
@@ -30,7 +29,6 @@ export function hearPointing(): void {
   // Subscribe first; a change while the initial read is in flight takes precedence over its reply.
   void window.drashti.output.getPointed().then(
     (first) => {
-      ({ place } = first);
       if (!heardChange) heard(first);
     },
     () => undefined,
@@ -38,8 +36,13 @@ export function hearPointing(): void {
 }
 
 export const pointedNow = (): Pointed => pointed;
-/** This page's own place among the computer's pages. */
-export const pagePlace = (): number => place;
+
+/** The stream's page says so of itself: what is pointed at the hall's makes ready before it (when-still.ts). */
+let second = false;
+export const hallGoesFirst = (): void => {
+  second = true;
+};
+export const goesSecond = (): boolean => second;
 
 /** `listener` called at each change, until what comes back is called. */
 export function onPointed(listener: () => void): () => void {
