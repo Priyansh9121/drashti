@@ -71,6 +71,10 @@ it.each([
   }
 });
 it('NW-02 keeps its five cubes cubes for a long name, their fronts in the plane they had', () => {
+  const order = (piece: Piece30) => Number(/z-index:(\d+)/.exec(piece.o)?.[1]);
+  expect(draw('NW-02', {}, 'next').map(order)).toEqual([0, 1, 2, 3, 4]);
+  // Of two neighbours the one nearer the middle of the screen is in front: no side stands over a letter.
+  expect(draw('NW-02', { 'NW-02': 70 }, 'next').map(order)).toEqual([0, 1, 2, 6, 5]);
   const [cube] = draw('NW-02', { 'NW-02': 70 }, 'next');
   const face = (turn: string) => cube?.faces.find(({ f }) => f.includes(turn))?.f ?? '';
   expect(width(cube as Piece30)).toBe(14);

@@ -3130,7 +3130,8 @@ export const buildAuthored30 = (s, names) => {
               h: 7.6,
               fit: { key: 'NW-02', width: W5, max: 88 },
               bz: -2.8,
-              z: k,
+              // the cube nearer the middle is in front, so no side stands over a letter
+              z: 5 + (k + 0.5) * w < 50 ? k : 9 - k,
               ...(back && { org: `50% 50% ${back}cqw` }),
               faces: box(
                 w,
