@@ -2399,7 +2399,8 @@ export const buildAuthored30 = (s, names) => {
       strip: { H: tp(0, 0, 0, 95), d: 0.45, t: 1.2, org: '0% 0%' },
       cap: { H: tp(0, 0, 0, 0, 0, 0, 1, 0), d: 0.4, t: 1.35 },
       sw: 1.8,
-      plate2: { flip: tp(0, 0, 0, 540), fd: 1, X: tp(0, 0, 0, 0, -100), Xo: '0% 50%', xd: 0.45, xt: 0.1 },
+      // One half-turn to the next name: three in a second flashed over a bright slide.
+      plate2: { flip: tp(0, 0, 0, 180), fd: 1, X: tp(0, 0, 0, 0, -100), Xo: '0% 50%', xd: 0.45, xt: 0.1 },
       coin2: { flip: tp(0, 0, 0, 0, 900), fd: 1.1, X: tp(-24, 0, 0, 0, 0, -540), xd: 0.55, xt: 0.35 },
     },
     toss: {
@@ -2481,7 +2482,8 @@ export const buildAuthored30 = (s, names) => {
       strip: { H: tp(0, 0, 0, 95), d: 0.45, t: 1.1, org: '0% 0%' },
       cap: { H: tp(0, 0, 0, 0, 0, 0, 1, 0), d: 0.4, t: 1.25 },
       sw: 1.7,
-      plate2: { flip: tp(0, 0, 0, -540), fd: 1, X: tp(0, 0, 0, 0, 100), Xo: '100% 50%', xd: 0.45, xt: 0.1 },
+      // One half-turn, as in roll.
+      plate2: { flip: tp(0, 0, 0, -180), fd: 1, X: tp(0, 0, 0, 0, 100), Xo: '100% 50%', xd: 0.45, xt: 0.1 },
       coin2: {
         flip: tp(0, 0, 0, 0, -540),
         fm: tp(9, -9, 4, 0, -270),
