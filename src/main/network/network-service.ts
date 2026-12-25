@@ -177,7 +177,7 @@ export interface NetworkDeps {
    * (localInterfaceAddresses) unless given. A test's placeholders (Session 55): the guides' pictures never show a real
    * computer's address.
    */
-  interfaceAddresses?(outBy: string | null): string[];
+  interfaceAddresses?(prefer: readonly string[]): string[];
   /** Which of them this computer goes out by (goesOutBy, addresses.ts). Left out: the computer's own order holds. */
   goesOutBy?(): Promise<string | null | undefined>;
   engine: {
@@ -552,8 +552,10 @@ export class NetworkService implements EngineTransport {
   /** While listening (alpha.28): this computer's addresses as last looked at, and the look's timer. */
   private addressKey: string | null = null;
   private addressTimer: ReturnType<typeof setInterval> | null = null;
-  /** The address it goes out by, as the system last said it (askWayOut). */
+  /** The address it goes out by, as the system last said it (askWayOut); never an iPhone's hotspot. */
   private outBy: string | null = null;
+  /** The addresses the codes stay at while they are here, whichever the way out is then (stay). */
+  private stays: string[] = [];
   /** Its last first address on a network (never none): a different one is a move to another network. */
   private lastFirst: string | null = null;
   /** It moved to another network, while Phones says so (MOVED_SAID_MS, or until a phone pairs). */
@@ -732,7 +734,8 @@ export class NetworkService implements EngineTransport {
 
   /** This computer's IPv4 addresses on its networks now, as Phones shows them: the first is the codes' address. */
   private ipv4Now(): string[] {
-    const addresses = this.deps.interfaceAddresses?.(this.outBy) ?? localInterfaceAddresses(this.outBy);
+    const prefer = this.outBy === null ? this.stays : [...this.stays, this.outBy];
+    const addresses = this.deps.interfaceAddresses?.(prefer) ?? localInterfaceAddresses(prefer);
     return addresses.filter((a) => !a.includes(':'));
   }
 
@@ -761,10 +764,26 @@ export class NetworkService implements EngineTransport {
       return;
     }
     void this.deps.goesOutBy().then((address) => {
-      // Not said in time: as it was.
-      if (address !== undefined) this.outBy = address;
+      // Not said in time: as it was. An iPhone, on the cable or joined, is there for the internet: the hall's phones
+      // are seldom on its hotspot, so it never comes before another network for being the way out.
+      if (address !== undefined) this.outBy = address !== null && isPhoneHotspot(address) ? null : address;
       this.lookAtAddresses();
+      this.stay();
     });
+  }
+
+  /**
+   * The codes stay at the address chosen as the way out, or that phones are connected at, for as long as it is here
+   * (alpha.31): a 4G stick or an Android phone plugged in for the internet becomes the way out, and the hall's phones
+   * cannot reach it. One that was only first for want of a way out (a mixer's card, before the Wi-Fi is there) gives
+   * way. While Phones says this computer moved, the address before may be back in a moment (the Wi-Fi dropped): it is
+   * then the codes' again, and a phone still counted as connected was at that one.
+   */
+  private stay(): void {
+    const [first] = this.ipv4Now();
+    const phonesHere = !this.moved && this.connected.size > 0;
+    if (first !== undefined && (first === this.outBy || phonesHere))
+      this.stays = [...(this.moved ? this.stays.slice(0, 1) : []), first];
   }
 
   private stopWatchingAddresses(): void {
@@ -971,6 +990,8 @@ export class NetworkService implements EngineTransport {
     this.deps.settings.set(ON_SETTING, raw);
     this.deps.log('info', raw ? 'Network: turned on' : 'Network: turned off');
     this.triedAgain = 0;
+    // Turned on again, the way out decides afresh.
+    this.stays = [];
     if (raw) this.startServer();
     else void this.stopServer();
     this.changed();
