@@ -744,6 +744,10 @@ describe('the network in the main process', () => {
     tick(PAIRING_CODE_TTL_MS);
     expect(service.status().pairing).toBeNull();
     expect(service.pair(code, '192.168.1.50')).toMatchObject({ ok: false, status: 403 });
+    // Set on, or asleep with the steady clock standing: over by the computer's own.
+    expect(service.startPairing('remote', 'Placeholder phone')).toMatchObject({ ok: true });
+    setClock(PAIRING_CODE_TTL_MS);
+    expect(service.status().pairing).toBeNull();
   });
 
   it('shows the address and name it is given in place of this computer’s own, in its pairing link too (the guides’ pictures, Session 55)', () => {
@@ -1936,7 +1940,8 @@ describe('a pairing the network worker gave up on is undone (pairsafe27 858-B)',
     setClock(3_600_000);
     fromWorker({ type: 'gave-up', id: 81 });
     expect(devices.list()).toEqual([]);
-    expect(service.status().pairing?.code).toBe(code);
+    // Its code is over by then, by the computer's own clock.
+    expect(service.status().pairing).toBeNull();
   });
 
   it('a give-up that comes over a minute after the pairing undoes nothing', async () => {

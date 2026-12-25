@@ -68,7 +68,7 @@ import { referenceInputSchema } from '../../shared/library/shastra';
 import { type HallGroup, hallPicture } from '../../shared/stage/stage-layouts';
 import type { DeviceRepo, DeviceRow } from '../db/show/devices';
 import { isPhoneHotspot, localInterfaceAddresses } from './server/addresses';
-import { RateLimiter, steadyNow } from './server/limits';
+import { RateLimiter, steadyNow, timeLeft } from './server/limits';
 import type { NetworkWorker } from './network-worker';
 import type { PreviewSource } from './pictures/previews';
 import type { SecureListen, SecureStartResult, ServerOptions } from './server/server';
@@ -273,7 +273,7 @@ export interface NetworkDeps {
   log(level: 'info' | 'warn', message: string): void;
   notice?(text: string): void;
   now(): number;
-  /** The time by a clock nobody can set, which a pairing code ends by (limits.ts steadyNow when left out). */
+  /** The time by a clock nobody can set (limits.ts steadyNow when left out): a code ends by it too. */
   steady?: () => number;
   /**
    * Whether Drashti is let in (Session 54, access by Gmail): while it is not, every device's request, every pairing
@@ -468,12 +468,12 @@ const SEEN_WRITE_MS = 10 * 60 * 1000;
 /** A pairing the network's worker gave up on is undone only this soon after it was made (pairsafe27 858-B). */
 const PAIRED_UNDO_MS = 60_000;
 
-/** A pairing code on offer (startPairing): what it pairs, and until when (steady). */
+/** A pairing code on offer (startPairing): what it pairs, and how long it still works (ms). */
 interface PairingOffer {
   code: string;
   kind: DeviceKind;
   name: string;
-  endsAt: number;
+  left: () => number;
   wrong: number;
 }
 
@@ -571,7 +571,7 @@ export class NetworkService implements EngineTransport {
   private readonly pairedFor = new Map<number, PairingMade>();
   private pairingTimer: NodeJS.Timeout | null = null;
   /** The Chat QR (alpha.23): a code each phone that scans it pairs by, while it is shown. */
-  private chatInvite: { code: string; expiresAt: number; joins: Map<string, number> } | null = null;
+  private chatInvite: { code: string; left: () => number; joins: Map<string, number> } | null = null;
   private chatInviteTimer: NodeJS.Timeout | null = null;
   /** The day's earlier Chat QR codes (review S4): answered "ended", never a wrong try against a live code. */
   private endedChatCodes: string[] = [];
@@ -691,23 +691,23 @@ export class NetworkService implements EngineTransport {
     // that address, with the panel's secure lines already there, so nothing moves under it.
     const opening = this.serverState === 'listening' && (this.secureState === 'starting' || this.offerHeld);
     const pairing =
-      this.pairing && this.pairing.endsAt > this.steady() && !opening
+      this.pairing && this.pairing.left() > 0 && !opening
         ? {
             code: this.pairing.code,
             kind: this.pairing.kind,
             name: this.pairing.name,
             url: `${pairAt}/pair#c=${this.pairing.code}`,
             // By the computer's clock, which the window counts it down by.
-            expiresAt: this.deps.now() + this.pairing.endsAt - this.steady(),
+            expiresAt: this.deps.now() + this.pairing.left(),
           }
         : null;
-    const invite = this.chatInvite && this.chatInvite.expiresAt > this.chatNow() ? this.chatInvite : null;
+    const invite = this.chatInvite && this.chatInvite.left() > 0 ? this.chatInvite : null;
     const chatInvite: ChatInvite | null = invite
       ? {
           code: invite.code,
           // The chat's own page: a phone already paired keeps its pairing and joins with it (else pairs by the code).
           url: `${addresses[0] ?? `http://localhost:${port}`}${CHAT_PAGE}#c=${invite.code}`,
-          expiresAt: invite.expiresAt,
+          expiresAt: this.chatNow() + invite.left(),
         }
       : null;
     return {
@@ -806,7 +806,7 @@ export class NetworkService implements EngineTransport {
         }, MOVED_SAID_MS);
       }
       this.lastFirst = first;
-      if (this.pairing && this.pairing.endsAt > this.steady()) this.readySecure();
+      if (this.pairing && this.pairing.left() > 0) this.readySecure();
     }
     this.serverChanged();
   }
@@ -1356,7 +1356,7 @@ export class NetworkService implements EngineTransport {
       code,
       kind: kind.data,
       name,
-      endsAt: this.steady() + PAIRING_CODE_TTL_MS,
+      left: timeLeft(PAIRING_CODE_TTL_MS, () => this.deps.now(), this.steady),
       wrong: 0,
     };
     if (this.pairingTimer) clearTimeout(this.pairingTimer);
@@ -1421,8 +1421,8 @@ export class NetworkService implements EngineTransport {
   /** The device typed (or its QR code carried) this code: a new device, and its token, once. */
   pair(code: string, address: string): PairAnswer {
     if (!this.letIn()) return { ok: false, status: 503, message: STOPPED_REFUSAL };
-    const offer = this.pairing && this.pairing.endsAt > this.steady() ? this.pairing : null;
-    if (this.chatInvite && this.chatInvite.expiresAt <= this.chatNow()) this.endChatCode();
+    const offer = this.pairing && this.pairing.left() > 0 ? this.pairing : null;
+    if (this.chatInvite && this.chatInvite.left() <= 0) this.endChatCode();
     const invite = this.chatInvite;
     const wrong = {
       ok: false as const,
@@ -2155,7 +2155,11 @@ export class NetworkService implements EngineTransport {
     let code = newPairingCode();
     while (code === this.pairing?.code || this.endedChatCodes.includes(code)) code = newPairingCode();
     if (this.chatInvite) this.endChatCode();
-    this.chatInvite = { code, expiresAt: this.chatNow() + CHAT_INVITE_TTL_MS, joins: new Map() };
+    this.chatInvite = {
+      code,
+      left: timeLeft(CHAT_INVITE_TTL_MS, () => this.chatNow(), this.steady),
+      joins: new Map(),
+    };
     if (this.chatInviteTimer) clearTimeout(this.chatInviteTimer);
     this.chatInviteTimer = setTimeout(() => {
       this.chatInviteTimer = null;

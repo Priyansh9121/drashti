@@ -73,6 +73,11 @@ describe('camera-only authenticated signaling', () => {
       if (!next) throw new Error('Expected an invitation');
       expect(next.expiresAt).toBe(Date.now() + CAMERA_INVITATION_MS);
       expect(hub.admit(wire({ type: 'join', invitation: next.secret }), connection())).not.toBeNull();
+      // Asleep with the steady clock standing: over by the computer's own.
+      const slept = hub.invite('Placeholder slept');
+      if (!slept) throw new Error('Expected an invitation');
+      vi.setSystemTime(Date.now() + CAMERA_INVITATION_MS);
+      expect(hub.admit(wire({ type: 'join', invitation: slept.secret }), connection())).toBeNull();
     } finally {
       vi.useRealTimers();
     }

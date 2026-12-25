@@ -13,7 +13,7 @@ import {
   type WirelessCameraView,
 } from '../../shared/phones/wireless-camera';
 import { videoInputNameSchema, sameInputName } from '../../shared/video-and-sound/video-inputs';
-import { RateLimiter, steadyNow } from '../network/server/limits';
+import { RateLimiter, steadyNow, timeLeft } from '../network/server/limits';
 
 export interface CameraPhoneConnection {
   /** False means the bounded transport cannot accept this message. */
@@ -57,7 +57,7 @@ interface Receiver {
 interface Camera {
   id: string;
   name: string;
-  invitation: { digest: Buffer; expiresAt: number } | null;
+  invitation: { digest: Buffer; left: () => number } | null;
   credential: Buffer | null;
   phone: Phone | null;
   ready: boolean;
@@ -81,7 +81,7 @@ export class CameraSignalingHub {
   private readonly limits: RateLimiter;
   constructor(
     private readonly changed: (view: WirelessCameraView[]) => void,
-    /** A clock nobody can set: an invitation ends when its time has gone by. */
+    /** A clock nobody can set: an invitation ends by it, or by the computer's own if that comes first. */
     private readonly now: () => number = steadyNow,
   ) {
     this.limits = new RateLimiter(64, 128, now);
@@ -95,7 +95,7 @@ export class CameraSignalingHub {
         ? 'streaming'
         : camera.ready && camera.phone
           ? 'ready'
-          : camera.phone || (camera.invitation && camera.invitation.expiresAt > this.now())
+          : camera.phone || (camera.invitation && camera.invitation.left() > 0)
             ? 'waiting'
             : 'disconnected',
       receivers: camera.receivers.size,
@@ -179,7 +179,7 @@ export class CameraSignalingHub {
 
   private newInvitation(camera: Camera): CameraInvitation {
     const secret = token();
-    camera.invitation = { digest: digest(secret), expiresAt: this.now() + CAMERA_INVITATION_MS };
+    camera.invitation = { digest: digest(secret), left: timeLeft(CAMERA_INVITATION_MS, Date.now, this.now) };
     this.changed(this.view());
     // By the computer's clock, which Main and the window go by.
     return { cameraId: camera.id, secret, expiresAt: Date.now() + CAMERA_INVITATION_MS };
@@ -195,7 +195,7 @@ export class CameraSignalingHub {
       camera = [...this.cameras.values()].find(
         (candidate) =>
           candidate.invitation !== null &&
-          candidate.invitation.expiresAt > this.now() &&
+          candidate.invitation.left() > 0 &&
           credentialIs(message.invitation, candidate.invitation.digest),
       );
       if (!camera) return null;

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CalendarDay, CalendarView } from '../../shared/calendar/calendar';
 import { readCalendarFile } from '../../shared/calendar/calendar';
 import { CalendarRepo } from '../db/show/calendar';
@@ -102,6 +102,24 @@ describe('CalendarService', () => {
     const said = t.views.length;
     for (let i = 0; i < 60; i++) service.look();
     expect([t.views.length, t.set.length]).toEqual([said, said]);
+    service.dispose();
+  });
+
+  it('is read again a minute after the library refused it at a new date, not at every look (alpha.31)', () => {
+    const t = setup();
+    t.load(calendar('Placeholder calendar', ['2026-06-17', '2026-06-18']));
+    const service = t.make();
+    const read = vi.spyOn(t.repo, 'day').mockImplementationOnce(() => {
+      throw new Error('disk I/O error');
+    });
+    const later = new Date(2026, 5, 18, 9, 0).getTime();
+    t.setClock(later);
+    expect(() => service.look()).toThrow('disk I/O error');
+    for (let i = 0; i < 60; i++) service.look();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(t.set.at(-1)).toMatchObject({ date: '2026-06-17' });
+    t.runTo(later + 60_000);
+    expect(t.set.at(-1)).toMatchObject({ date: '2026-06-18' });
     service.dispose();
   });
 

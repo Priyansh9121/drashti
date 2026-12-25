@@ -58,6 +58,9 @@ export interface QuoteOfTheDayDeps {
   schedule?: (ms: number, run: () => void) => () => void;
 }
 
+/** A read the library refuses is tried again after this long. */
+const AGAIN_MS = 60_000;
+
 /** The quote of the day in the engine's state, for a stage layout's Quote box: one quote a date, from the quotes. */
 export class QuoteOfTheDay {
   private cancelTimer: (() => void) | null = null;
@@ -72,8 +75,14 @@ export class QuoteOfTheDay {
   refresh(): void {
     if (this.disposed) return;
     const now = this.deps.now();
+    // Both before the library is read: a read it refuses is tried again in a minute, not at every look.
     this.lastDate = localDateOf(now);
+    this.refreshIn(AGAIN_MS);
     this.deps.engine.setQuote(quoteOfTheDay(this.deps.quotes.list(), this.lastDate));
+    this.refreshIn(Math.max(1000, nextMidnight(now) + 500 - now));
+  }
+
+  private refreshIn(ms: number): void {
     this.cancelTimer?.();
     const schedule =
       this.deps.schedule ??
@@ -83,7 +92,7 @@ export class QuoteOfTheDay {
           clearTimeout(t);
         };
       });
-    this.cancelTimer = schedule(Math.max(1000, nextMidnight(now) + 500 - now), () => {
+    this.cancelTimer = schedule(ms, () => {
       this.refresh();
     });
   }

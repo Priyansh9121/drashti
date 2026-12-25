@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Quote } from '../../shared/wallpapers/idle';
 import { DEFAULT_IDLE_SETTINGS } from '../../shared/wallpapers/idle';
 import { openDatabase } from '../db/base/database';
@@ -82,6 +82,27 @@ describe('the quote of the day (a stage layout’s Quote box)', () => {
     expect(t.told).toHaveLength(1);
     t.setClock(new Date(2026, 5, 18, 9, 0).getTime());
     service.look();
+    expect(t.told).toHaveLength(2);
+    expect(t.told[1]).not.toEqual(before);
+    service.dispose();
+  });
+
+  it('is read again a minute after the library refused it at a new date, not at every look (alpha.31)', () => {
+    const t = setup();
+    t.quotes.create({ words: { en: 'Placeholder quote one' }, attribution: '' });
+    t.quotes.create({ words: { en: 'Placeholder quote two' }, attribution: '' });
+    const service = t.make();
+    const [before] = t.told;
+    const read = vi.spyOn(t.quotes, 'list').mockImplementationOnce(() => {
+      throw new Error('disk I/O error');
+    });
+    const later = new Date(2026, 5, 18, 9, 0).getTime();
+    t.setClock(later);
+    expect(() => service.look()).toThrow('disk I/O error');
+    for (let i = 0; i < 60; i++) service.look();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(t.told).toHaveLength(1);
+    t.runTo(later + 60_000);
     expect(t.told).toHaveLength(2);
     expect(t.told[1]).not.toEqual(before);
     service.dispose();

@@ -23,6 +23,9 @@ export interface CalendarDeps {
   log(level: 'info' | 'warn', message: string): void;
 }
 
+/** A read the library refuses is tried again after this long. */
+const AGAIN_MS = 60_000;
+
 export class CalendarService {
   private cancelTimer: (() => void) | null = null;
   private disposed = false;
@@ -42,12 +45,17 @@ export class CalendarService {
     const now = this.deps.now();
     const date = localDateOf(now);
     const another = date !== this.lastDate;
-    // Kept before the library is read: a read it refuses is not asked again at every look.
+    // Both before the library is read: a read it refuses is tried again in a minute, not at every look.
     this.lastDate = date;
+    this.refreshIn(AGAIN_MS);
     const view = this.view();
     this.deps.engine.setCalendar(view.today);
     if (another) this.deps.log('info', `Calendar: ${view.today ? 'an entry' : 'no entry'} for today`);
     this.deps.changed(view);
+    this.refreshIn(Math.max(1000, nextMidnight(now) + 500 - now));
+  }
+
+  private refreshIn(ms: number): void {
     this.cancelTimer?.();
     const schedule =
       this.deps.schedule ??
@@ -57,7 +65,7 @@ export class CalendarService {
           clearTimeout(t);
         };
       });
-    this.cancelTimer = schedule(Math.max(1000, nextMidnight(now) + 500 - now), () => {
+    this.cancelTimer = schedule(ms, () => {
       this.refresh();
     });
   }
