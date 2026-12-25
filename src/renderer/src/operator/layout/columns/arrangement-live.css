@@ -134,13 +134,6 @@
 .arrangement-transport [data-testid='up-next-dot'] + span {
   color: var(--color-next-fg);
 }
-.arrangement-live-warnings {
-  flex: none;
-  min-width: 0;
-}
-.arrangement-live-warnings:empty {
-  display: none;
-}
 .arrangement-live-actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;

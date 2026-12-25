@@ -67,23 +67,7 @@ describe('arrangement LIVE composition', () => {
 });
 
 describe('arrangement transport', () => {
-  it('keeps every warning after Back · Next · Oops, outside the tool scroller', () => {
-    const html = renderToStaticMarkup(
-      createElement(ArrangementTransport, {
-        upNext: mark('up-next'),
-        warnings: createElement('div', {}, mark('missing-file'), mark('missing-sound')),
-        back: mark('back'),
-        next: mark('next'),
-        oops: mark('oops'),
-      }),
-    );
-    order(html, ['up-next', 'back', 'next', 'oops', 'missing-file', 'missing-sound']);
-    expect(html).toContain('data-testid="live-warnings"');
-    expect(html).toContain('data-testid="live-transport"');
-    expect(html).not.toMatch(/overflow-(?:auto|scroll|hidden)|tool-drawer-scroll/u);
-  });
-
-  it('keeps the warning location empty without adding warning text when no warning exists', () => {
+  it('has Up next, then Back · Next · Oops, outside the tool scroller and with nothing under them', () => {
     const html = renderToStaticMarkup(
       createElement(ArrangementTransport, {
         upNext: mark('up-next'),
@@ -94,7 +78,9 @@ describe('arrangement transport', () => {
     );
     expect(html).toContain('data-testid="live-transport"');
     expect(html).not.toContain('undefined');
+    expect(html).not.toMatch(/overflow-(?:auto|scroll|hidden)|tool-drawer-scroll/u);
     order(html, ['up-next', 'back', 'next', 'oops']);
+    expect(html.endsWith(`${part('oops')}>oops</div></div></div>`)).toBe(true);
   });
 
   it('opts NextBack into the new order without changing its legacy arrangement', () => {
@@ -102,16 +88,13 @@ describe('arrangement transport', () => {
       platform: 'darwin',
       run: () => undefined,
       arranged: true,
-      warnings: mark('warning'),
     };
     const arranged = renderToStaticMarkup(createElement(NextBack, props));
     const legacy = renderToStaticMarkup(
       createElement(NextBack, { platform: 'darwin', run: () => undefined }),
     );
-    expect(arranged).toContain(part('warning'));
     expect(arranged).toContain('data-testid="show-oops"');
-    expect(arranged.indexOf('data-testid="up-next"')).toBeLessThan(arranged.indexOf(part('warning')));
-    expect(arranged.indexOf(part('warning'))).toBeGreaterThan(arranged.indexOf('data-testid="show-back"'));
+    expect(arranged.indexOf('data-testid="up-next"')).toBeLessThan(arranged.indexOf('data-testid="show-back"'));
     expect(legacy).not.toContain('data-testid="show-oops"');
     expect(legacy.indexOf('data-testid="show-back"')).toBeLessThan(legacy.indexOf('data-testid="up-next"'));
   });
