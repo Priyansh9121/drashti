@@ -10,7 +10,7 @@ import { differences, keep, NEW, OLD, start, troubles } from './hard-upgrade-run
  * itself made, opened by this build, by the earlier one again, and by this one again. By hand:
  *   DRASHTI_E2E_APP_DIR=<this build>  A31_OLD_APPS="25=<alpha.25's built folder>,30=<alpha.30's built folder>"
  *   A31_SHOTS=<folder for pictures and what was read>
- *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts a31-hard-upgrade
+ *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts hard-upgrade
  */
 
 for (const [version, dir] of OLD)

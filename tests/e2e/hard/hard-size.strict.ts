@@ -35,7 +35,7 @@ import { makeTestVideo } from '../helpers/shows/test-media';
  * For each action, three times, the least of: the work of the window's page and of the main process (processor time, so
  * a busy computer changes little) and the time by the clock. An action is judged by its work, and by how that grows from
  * half to the whole: what grows with the square of the library takes four times as long, not twice.
- *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts a31-hard-size
+ *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts hard-size
  * A31_SHARES=0.25,0.5,1 takes other sizes; A31_DATA=<folder> keeps the filled libraries (lib-<share>.sqlite) for the
  * next run; A31_OUT=<folder> keeps the figures. Placeholder words only.
  */

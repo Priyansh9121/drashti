@@ -10,7 +10,7 @@ import { freePort, setUpStream, streamSoundPage } from '../../helpers/shows/stre
  * an hour back and on again, a day, ten years. The file must hold every second of it, by a clock nobody can set, the
  * panel must say how long it has run, and nothing may warn or stop. The microphone is Chromium's stand-in, which beeps
  * evenly, so a hole is heard as two beeps too close together. Run by hand:
- *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts a31-hard-recording
+ *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts hard-recording
  * A31_OUT=<folder> keeps the recording and what was measured.
  */
 

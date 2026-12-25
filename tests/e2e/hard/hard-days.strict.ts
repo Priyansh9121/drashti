@@ -25,7 +25,7 @@ import { decodePng } from '../helpers/seeing/png-decode';
  * Animated timers as hardly anyone looks at them (alpha.31, the hard clock tests): the volcano with no label, at every
  * size, whose sky ended above the far ridges; and an animated clock that has stood for 27 days, whose lava, gold and
  * light were torn in stripes or hopped. Run by hand, its pictures looked at:
- *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts a31-hard-days
+ *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts hard-days
  * A31_OUT=<folder> keeps them; A31_SHOWS=<names> takes those shows alone. Placeholder words only.
  */
 

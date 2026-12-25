@@ -28,7 +28,7 @@ import { openToolPanel } from '../helpers/seeing/tool-window';
  * Drashtis, and written down as a test (in A31_OUT, else .scratch/a31-hard-monkey: *.found.ts, for hard-found.strict.ts).
  *   A31_SEED=1  A31_MINUTES=3 (the walk)  A31_MODE=pro|simple (both)  A31_SHORTEN=6 (minutes a find may take)
  *   A31_TOTAL=60 (minutes for the walk and all of that together)  A31_WINDOWS=1 (the small windows open all the time)
- *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts a31-hard-monkey
+ *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts hard-monkey
  * What the walk presses follows from what the window shows, so a busy computer can lead one seed another way: the steps
  * themselves are what is kept. To look into a find: A31_AGAIN=<its .json> A31_LAST=16 A31_TIMES=3 does its last steps
  * again, says every fault of each, and stops at none.

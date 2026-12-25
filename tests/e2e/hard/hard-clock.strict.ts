@@ -31,7 +31,7 @@ import { makeTestVideo } from '../helpers/shows/test-media';
  * countdowns to one over New Year, 29 February and the days the clocks change, in four zones; every count's first and
  * last seconds, in letters, in dots and in each animated timer; a computer that writes other digits; and the clock of a
  * computer set back and on in the middle of a show. Time is held or moved inside Drashti only. Run by hand:
- *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts a31-hard-clock
+ *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts hard-clock
  * A31_OUT=<folder> keeps pictures. Placeholder words and made pictures only.
  */
 

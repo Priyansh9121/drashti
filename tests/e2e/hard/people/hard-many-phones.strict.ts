@@ -7,7 +7,7 @@ import { DECK, hall, made, ModelPhone, ModelScreen, pause, portAt } from '../../
  * A full mandir on its worst Wi-Fi (alpha.31's hard tests), by hand: 40 phones and 10 second computers, each behind its
  * own seeded bad Wi-Fi, on Drashti's own servers and show engine. After every fault each has what LIVE has, none ever
  * went back to an older slide, no press is done twice or told wrongly, no screen forgot its pairing, and the servers'
- * memory is steady. No window: tests/e2e/a31-hard-network and a31-hard-node hold the real pages.
+ * memory is steady. No window: hard-network and hard-node hold the real pages.
  *   A31_SEED=<n>         repeats a run's chance
  *   A31_BREAKS=600       the breaks, in seconds, in place of 1, 20 and 45 (600: the test takes 12 minutes)
  */

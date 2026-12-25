@@ -289,7 +289,8 @@ export default defineConfig(
           patterns: [
             ...RENDERER_IMPORT_PATTERNS,
             {
-              regex: `^(\\.\\./)+(?!motion/policy(?:\\.ts)?$)(${OPERATOR_FOLDERS.join('|')})(/|$)`,
+              // motion/lt-…: a lower third's own movements, render/lower-third/motion/, not the operator window's motion/.
+              regex: `^(\\.\\./)+(?!motion/(?:policy(?:\\.ts)?$|lt-))(${OPERATOR_FOLDERS.join('|')})(/|$)`,
               message:
                 "The audience screens' drawing imports no operator window code: only render/, output/, engine/, ui/, styles/ and src/shared.",
             },

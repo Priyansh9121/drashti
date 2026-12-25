@@ -1,6 +1,6 @@
 import type { MenuItemConstructorOptions } from 'electron';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installMenu, installNodeMenu, type MenuActions, type NodeMenuActions } from '../menu/menu';
 import { secureWebPreferences } from './web-preferences';
@@ -116,7 +116,7 @@ describe('every window’s page: devTools off when packaged (ELEC1-A’s guard)'
       return e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') ? [path] : [];
     });
   const files = sources(MAIN).map((path) => ({
-    name: relative(MAIN, path),
+    name: relative(MAIN, path).split(sep).join('/'),
     text: readFileSync(path, 'utf8'),
   }));
 
@@ -158,10 +158,7 @@ describe('every window’s page: devTools off when packaged (ELEC1-A’s guard)'
       const own = /\bdevTools:\s*!packaged\(\)/u.test(p);
       // Never turned on again after secureWebPreferences: only its own rule says devTools.
       const sets = /\bdevTools\s*:/u.test(p);
-      expect(
-        name === join('windows', 'web-preferences.ts') || (secure && !sets) || own,
-        `${name}: ${p}`,
-      ).toBe(true);
+      expect(name === 'windows/web-preferences.ts' || (secure && !sets) || own, `${name}: ${p}`).toBe(true);
     }
   });
 });

@@ -45,6 +45,10 @@ describe("the audience screens' imports (lint)", () => {
       expect(await refused(file, "import 'electron';")).not.toEqual([]);
       expect(await refused(file, "import 'node:fs';")).not.toEqual([]);
     }
+    // A lower third's own movements are in render/ too; the operator window's motion/ is not, from any depth.
+    const film = 'src/renderer/src/render/lower-third/films/FilmLowerThird.tsx';
+    expect(await refused(film, "import '../motion/lt-motion-overlay-29';")).toEqual([]);
+    expect(await refused(film, "import '../../../motion/planted';")).not.toEqual([]);
     // The operator window's code may import its own folders.
     expect(
       await refused('src/renderer/src/operator/live/LivePreview.tsx', "import '../library/planted';"),

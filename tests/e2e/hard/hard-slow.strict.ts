@@ -48,7 +48,7 @@ import { makeTestVideo } from '../helpers/shows/test-media';
  * alpha.31's hard tests: the show on the oldest computer in the mandir (old-computer.ts, A31_PC). The hall is 1920 x 1080,
  * the slides are photos with words, Next is pressed by a real mouse, and each press is followed to the frame of every
  * screen that shows it.
- *   start    Drashti opened on a large library (A31_LAG_DATA, a31-worklag's), a hall and the stage set, build against
+ *   start    Drashti opened on a large library (A31_LAG_DATA, worklag's), a hall and the stage set, build against
  *            build in turns: cold (Chromium's caches gone, as after an update) and warm. The Library's button is pressed
  *            the moment it is there, as by a hurried volunteer: `usable` is when its first song is seen
  *   changes  each moving slide change played once, then Next pressed four times through it, 120 ms apart
@@ -493,7 +493,7 @@ const CACHES = [
 
 test('start: from the icon to a window that answers', async () => {
   const kept = process.env['A31_LAG_DATA'] ?? '';
-  expect(existsSync(join(kept, 'ready')), 'A31_LAG_DATA names a library a31-worklag made').toBe(true);
+  expect(existsSync(join(kept, 'ready')), 'A31_LAG_DATA names a library worklag made').toBe(true);
   const builds = (process.env['A31_SLOW_BUILDS'] ?? `${build}=${process.env['DRASHTI_E2E_APP_DIR'] ?? '.'}`)
     .split(',')
     .map((pair) => pair.split('='));

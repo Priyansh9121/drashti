@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { launchApp, operatorPage } from '../../helpers/helpers';
 
-/* What the a31-hard-upgrade specs share: which builds, starting one or another on a folder, and what is kept. */
+/* What the hard-upgrade specs share: which builds, starting one or another on a folder, and what is kept. */
 
 export const NEW = process.env['DRASHTI_E2E_APP_DIR'] ?? '.';
 export const OLD = new Map(

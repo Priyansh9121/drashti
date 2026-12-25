@@ -25,7 +25,7 @@ import { decodePng } from '../helpers/seeing/png-decode';
  * The hall's picture of every slide of two decks and of a few songs, once all fonts have come: the same after one more
  * arrival of fonts, and the same when the slide comes back after another (its texts gone and new). A31_OUT=<folder>
  * keeps the pictures, and A31_BEFORE=<folder>, a run's of another build, are compared with them dot by dot.
- *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts a31-hard-hall-same
+ *   node_modules/.bin/playwright test -c tests/settings/strict.playwright.config.ts hard-hall-same
  * Placeholder words only.
  */
 const OUT = process.env['A31_OUT'] ?? mkdtempSync(join(tmpdir(), 'a31-hall-same-'));

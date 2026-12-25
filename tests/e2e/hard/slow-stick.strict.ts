@@ -32,7 +32,7 @@ import { PLAYLIST, setUpPlaceholderShow } from '../helpers/shows/placeholder-sho
  * 5 seconds. Here Next is pressed every second, and every press is timed from the second it was due to the hall's first
  * frame with its slide. Not from the click as the window hears it: a click goes through Main as well, so while Main
  * stands still the window hears nothing, and a press that waited 5 seconds looked like one of 16 ms. By hand:
- *   DRASHTI_E2E_APP_DIR=<a build> ... playwright test -c tests/settings/strict.playwright.config.ts e2e/a31-slow-stick
+ *   DRASHTI_E2E_APP_DIR=<a build> ... playwright test -c tests/settings/strict.playwright.config.ts slow-stick
  *   A31_STICK_MBPS=15   how fast the stick is read
  */
 const MBPS = Number(process.env['A31_STICK_MBPS'] ?? '15');
