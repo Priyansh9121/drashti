@@ -1402,10 +1402,11 @@ export class StreamService {
     // A status the worker sent before it read the latest Record (bh-review, 16 Dec): about the recording before,
     // which a full disk stopped. It neither lets go of the new one nor says so again.
     const before = this.recordWanted && r.ask !== this.recordAsk;
-    if (this.recordWanted && !before && r.state === 'off' && r.message) {
+    const ended = this.recordWanted && !before && r.state === 'off' && r.message;
+    if (ended) {
       // The worker stopped the recording (the disk is nearly full): the stream goes on.
       this.recordWanted = false;
-      this.deps.notice(r.message);
+      this.deps.notice(ended);
     }
     this.recording = {
       ...this.recording,
@@ -1417,7 +1418,8 @@ export class StreamService {
       secondsLeft: left,
       message: status.error ?? (before ? null : r.message),
     };
-    this.saveState();
+    // A report comes each second: Main waits for a lock only when this one ended the recording.
+    this.saveState(ended ? undefined : []);
     this.changed();
     if (!this.videoInUse()) this.settleWorker();
     else this.checkPicture(status);
@@ -1700,9 +1702,9 @@ export class StreamService {
   }
 
   /**
-   * What is going on, kept on disk (no key): after a crash, Drashti knows to go live again. The change End, Stop, Go
-   * live or Record made waits through a moment's Windows lock (state-file.ts, `lockWaits`): lost, a crash would put the
-   * ended stream on air again.
+   * What is going on, kept on disk (no key): after a crash, Drashti knows to go live again. A change (End, Stop, Go
+   * live, Record, a recording that ended by itself) waits through a moment's Windows lock (state-file.ts, `lockWaits`):
+   * lost, a crash would put the ended stream on air again.
    */
   private saveState(lockWaits?: readonly number[]): void {
     try {
