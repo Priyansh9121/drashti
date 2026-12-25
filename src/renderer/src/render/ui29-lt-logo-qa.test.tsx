@@ -5,6 +5,7 @@ import { REVIEWED_LOWER_THIRDS } from '../../../shared/lower-third-29';
 import { LOWER_THIRD_TEMPLATES } from '../../../shared/lower-third-templates';
 import { lowerThirdSchema, NEW_LOWER_THIRD } from '../../../shared/lower-thirds';
 import { holdClock } from './clock';
+import { loadFilms } from './films-load';
 import { LowerThirdView } from './LowerThirdView';
 import { loadTemplateDesigns29 } from './template-designs-29';
 
@@ -18,8 +19,9 @@ const reviewed = REVIEWED_LOWER_THIRDS.map((animation) => ({
 }));
 const savedWords = ['Saved user name28', 'મારા સાચવેલ શબ્દો', 'Saved role28'];
 
-// An alpha.29 template draws nothing until its designs have loaded (template-lower-third-29.tsx), as on a screen.
-beforeAll(() => loadTemplateDesigns29());
+// An alpha.29 template draws nothing until its designs have loaded (template-lower-third-29.tsx), as on a screen; nor
+// does one with a story of its own until its piece has (films-load.ts).
+beforeAll(() => Promise.all([loadTemplateDesigns29(), loadFilms()]));
 afterEach(() => holdClock(null));
 
 /** Real LowerThirdView source, without an app/DOM/GPU: no fit, image loading or frame/perf claim. */
