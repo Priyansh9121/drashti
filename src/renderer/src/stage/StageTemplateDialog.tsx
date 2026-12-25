@@ -202,7 +202,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
           <Button
             variant="primary"
             icon={LayoutTemplate}
-            disabled={making}
+            busy={making}
             data-testid="stage-template-make"
             onClick={() => void make()}
           >

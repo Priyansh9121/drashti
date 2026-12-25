@@ -18,9 +18,9 @@
  * list's own handler alone (the open playlist's items and slide rows after a move). A focusable list remaining on the
  * page does not mean its handler restored focus: rename and removal still need the regional fallback when it did not.
  *
- * The operator window installs it (operator/main.tsx), and since alpha.31 the slide editor's and the Lower Thirds
- * studio's; a dialog there (ui/Dialog.tsx) closing after what opened it went gives the keyboard to where that was, the
- * same way (item 18: Set up Stage screen… goes as Screens opens). Never Picture in Picture's: with the keyboard on
+ * The operator window installs it (operator/main.tsx), and since alpha.31 the slide editor's, the Lower Thirds studio's
+ * and a node's; a dialog there (ui/Dialog.tsx) closing after what opened it went gives the keyboard to where that was,
+ * the same way (item 18: Set up Stage screen… goes as Screens opens). Never Picture in Picture's: with the keyboard on
  * nothing there, its keys run the show (operator/handed-keys31.ts). Other windows keep their dialogs' old ways.
  */
 

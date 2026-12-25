@@ -221,7 +221,8 @@ export function WordsEditor({ platform }: { platform: string }) {
             <Button
               variant="primary"
               kbd={saveKey}
-              disabled={saving || loading}
+              busy={saving}
+              disabled={loading}
               onClick={() => void saveWords()}
             >
               {open.mode === 'new' ? 'Make slides' : 'Save'}

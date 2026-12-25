@@ -180,7 +180,8 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={waits || busy !== null || doc === null}
+                busy={busy !== null}
+                disabled={waits || doc === null}
                 aria-describedby={waits ? 'manual-waits' : undefined}
                 onClick={() => {
                   run('print');
@@ -191,7 +192,8 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={waits || busy !== null || doc === null}
+                busy={busy !== null}
+                disabled={waits || doc === null}
                 aria-describedby={waits ? 'manual-waits' : undefined}
                 onClick={() => {
                   run('pdf');

@@ -1,14 +1,23 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { answersLate } from './a31-cards';
+import { approvedToken, PLACEHOLDER_PERSON } from './access';
 import {
+  chooseMenuItem,
+  importAndGetIds,
   launchApp,
+  lockPage,
   openLibrary,
   openSection,
   operatorPage,
   operatorReady,
   setUpScreen,
+  windowShowing,
   type PageGlobals,
 } from './helpers';
+import { makeTestVideo } from './test-media';
 import { openEditor, openToolPanel } from './tool-window';
 
 /*
@@ -84,8 +93,23 @@ test('a time of day: typed as it is said, a quarter of an hour on, by the arrow 
     const win = await operatorPage(app);
     await operatorReady(win);
     await openSection(win, 'timers');
+    // Whether this computer says 1 PM or 13 is known before the first picture: as wide in every frame as in that one.
+    const widths = win.evaluate(
+      () =>
+        new Promise<number[]>((done) => {
+          const seen: number[] = [];
+          const look = () => {
+            const field = document.querySelector<HTMLElement>('[data-testid="sabha-time"]');
+            if (field) seen.push(field.offsetWidth);
+            if (seen.length < 30) requestAnimationFrame(look);
+            else done([...new Set(seen)]);
+          };
+          look();
+        }),
+    );
     await win.getByTestId('timers').getByRole('button', { name: 'Countdown to the start…' }).click();
     const time = win.getByTestId('sabha-time');
+    expect(await widths, 'its widths in its first thirty frames').toHaveLength(1);
     const hours = time.getByRole('spinbutton', { name: 'Hours', exact: true });
     const minutes = time.getByRole('spinbutton', { name: 'Minutes', exact: true });
     const stands = (h: number, m: number) =>
@@ -300,40 +324,42 @@ const bothLooks = (key: Locator) =>
     return { busy, disabled, rests };
   });
 
+/** Pressed by the keyboard, and pressed again while the answer is held back, however slow the computer is. */
+const pressedTwice = async (app: ElectronApplication, key: Locator, channel: string) => {
+  const page = key.page();
+  await answersLate(app, channel, 60_000);
+  await key.focus();
+  await page.keyboard.press('Enter');
+  await expect(key).toBeDisabled();
+  // A `disabled` key loses it at the next frame: this is asked after two.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(
+    await key.evaluate((key) => key === document.activeElement),
+    'the keyboard is on it while its answer is on the way',
+  ).toBe(true);
+  const { busy, disabled, rests } = await bothLooks(key);
+  expect(busy, 'as a disabled key').toEqual(disabled);
+  expect(busy, 'and not as one that rests').not.toEqual(rests);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await expect(key, 'after two more presses').toBeFocused();
+  await expect(key).toHaveAttribute('aria-busy', 'true');
+  expect(await answersLate(app, channel, 0), 'sent once').toBe(1);
+};
+/** The keyboard is somewhere in the window: on a key, a field, or the part around the one that went. */
+const keyboardKept = (page: Page, after: string) =>
+  expect(page.locator(':focus'), `the keyboard after ${after}`).toHaveCount(1);
+
 test('a key whose own answer is on the way keeps the keyboard, looks switched off, and sends once', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_NETWORK_LOCAL: '1' });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    /** Pressed by the keyboard, and pressed again while the answer is held back, however slow the computer is. */
-    const pressedTwice = async (key: Locator, channel: string) => {
-      await answersLate(app, channel, 60_000);
-      await key.focus();
-      await win.keyboard.press('Enter');
-      await expect(key).toBeDisabled();
-      // A `disabled` key loses it at the next frame: this is asked after two.
-      await win.evaluate(
-        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-      );
-      expect(
-        await key.evaluate((key) => key === document.activeElement),
-        'the keyboard is on it while its answer is on the way',
-      ).toBe(true);
-      const { busy, disabled, rests } = await bothLooks(key);
-      expect(busy, 'as a disabled key').toEqual(disabled);
-      expect(busy, 'and not as one that rests').not.toEqual(rests);
-      await win.keyboard.press('Enter');
-      await win.keyboard.press('Space');
-      await expect(key, 'after two more presses').toBeFocused();
-      await expect(key).toHaveAttribute('aria-busy', 'true');
-      expect(await answersLate(app, channel, 0), 'sent once').toBe(1);
-    };
-
     await openSection(win, 'osc');
     await win.getByTestId('open-osc').click();
     const osc = win.getByTestId('osc-dialog');
     const save = osc.getByTestId('osc-save');
-    await pressedTwice(save, 'osc:configure');
+    await pressedTwice(app, save, 'osc:configure');
     await expect(save).toBeEnabled();
     await expect(save, 'and once it came').toBeFocused();
     await osc.getByRole('button', { name: 'Close OSC', exact: true }).click();
@@ -347,8 +373,96 @@ test('a key whose own answer is on the way keeps the keyboard, looks switched of
     await wifi.getByLabel('Network name', { exact: true }).fill('Placeholder network');
     await wifi.getByLabel('Wi-Fi security', { exact: true }).selectOption('nopass');
     const remember = wifi.getByRole('button', { name: 'Remember on this computer', exact: true });
-    await pressedTwice(remember, 'wifi:save');
+    await pressedTwice(app, remember, 'wifi:save');
     await expect(wifi.getByRole('button', { name: 'Edit Wi-Fi details', exact: true })).toBeFocused();
+    // This one goes with its answer: there is nothing to forget any more.
+    const forget = wifi.getByRole('button', { name: 'Forget Wi-Fi details', exact: true });
+    await pressedTwice(app, forget, 'wifi:forget');
+    await expect(forget).toHaveCount(0);
+    await expect(wifi.getByRole('button', { name: 'Set up Wi-Fi QR', exact: true })).toBeFocused();
+  } finally {
+    await app.close();
+  }
+});
+
+test('the access page, chat, the studio, Report a Problem and Combine videos: Enter twice sends once, and the keyboard is never nowhere', async () => {
+  test.setTimeout(150_000);
+  const { app, access } = await launchApp({}, undefined, { as: 'locked' });
+  try {
+    const lock = await lockPage(app);
+    await lock.getByTestId('access-gmail').fill(PLACEHOLDER_PERSON);
+    await pressedTwice(app, lock.getByTestId('access-request'), 'access:request');
+    await expect(lock.getByTestId('access-lock')).toHaveAttribute('data-step', 'waiting');
+    await keyboardKept(lock, 'Request Access');
+    await lock.getByTestId('access-have-token').click();
+    await lock.getByTestId('access-token').fill(approvedToken(access, PLACEHOLDER_PERSON));
+    await pressedTwice(app, lock.getByTestId('access-redeem'), 'access:redeem');
+
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await openSection(win, 'chat');
+    const chat = win.getByTestId('section-chat');
+    await chat.getByTestId('chat-text-box').fill('Placeholder words');
+    await pressedTwice(app, chat.getByTestId('chat-send'), 'chat:send');
+    await expect(chat.getByTestId('chat-message')).toHaveCount(1);
+    await expect(chat.getByTestId('chat-text-box')).toHaveValue('');
+    await keyboardKept(win, 'Send');
+
+    await openSection(win, 'lower-thirds');
+    await win.getByTestId('lower-third-studio').click();
+    const studio = await windowShowing(
+      app,
+      (page) => page.url().includes('lower-thirds.html'),
+      'the Lower Thirds studio',
+    );
+    await studio.getByTestId('lower-third-line').first().fill('Placeholder name');
+    await pressedTwice(app, studio.getByTestId('lower-third-save'), 'lowerthirds:save');
+    await keyboardKept(studio, 'Save');
+
+    await chooseMenuItem(app, 'report-problem');
+    const report = win.getByRole('dialog', { name: 'Report a Problem' });
+    await report.getByLabel('Find a feature').fill('markers');
+    await report.getByRole('checkbox', { name: 'Markers', exact: true }).click();
+    await report.getByLabel('What went wrong with Markers?').fill('Placeholder: a marker is lost.');
+    await pressedTwice(app, report.getByRole('button', { name: 'Review…' }), 'report:prepare');
+    await expect(report.getByTestId('report-review-subject')).toBeVisible();
+    await keyboardKept(win, 'Review…');
+    // Sent, the same key says Done: pressed for that, it closed the window before it said whether it went.
+    const send = report.getByRole('button', { name: /^(Send|Done)$/u });
+    await pressedTwice(app, send, 'report:send');
+    await expect(report.getByText(/^Sent: the admin has it\./u)).toBeVisible();
+    await expect(send).toHaveText('Done');
+    await expect(send).toBeFocused();
+    await win.keyboard.press('Enter');
+    await expect(report).toHaveCount(0);
+
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-controls-'));
+    const videos = ['Placeholder one.mp4', 'Placeholder two.mp4'].map((name) => join(dir, name));
+    for (const video of videos) await makeTestVideo(win, video, { seconds: 1, h264: true });
+    await importAndGetIds(win, videos);
+    await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.playlists.create('Placeholder playlist', null, false),
+    );
+    await openLibrary(win);
+    await win.getByTestId('library-tab-media').click();
+    const media = (name: string) =>
+      win.getByTestId('media-item').filter({ has: win.getByText(name, { exact: true }) });
+    await media('Placeholder one.mp4').click();
+    const two = media('Placeholder two.mp4');
+    await two.click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+    await two.click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Combine videos…', exact: true }).click();
+    const combine = win.getByTestId('combine-videos');
+    await combine
+      .getByLabel('Save combined video in playlist')
+      .selectOption({ label: 'Placeholder playlist' });
+    await pressedTwice(
+      app,
+      combine.getByRole('button', { name: 'Combine', exact: true }),
+      'media:combine-videos',
+    );
+    await expect(combine.getByTestId('combine-videos-job')).toHaveCount(1);
+    await keyboardKept(win, 'Combine');
   } finally {
     await app.close();
   }

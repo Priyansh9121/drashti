@@ -219,8 +219,11 @@ test('OSC on localhost runs every supported show action, rejects bad packets and
     await expect.poll(async () => (await status(win)).actions).toBe(beforeBundle + 2);
     expect((await state(win)).blackout).toBe(false);
     await win.getByTestId('osc-badge').click();
-    await dialog.getByTestId('osc-off').click();
+    // By the keyboard: its key goes with the answer, and the keyboard to the switch that turns it on again.
+    await dialog.getByTestId('osc-off').press('Enter');
     await expect(dialog.getByTestId('osc-state')).toHaveText('OSC is off');
+    await expect(dialog.getByTestId('osc-off')).toHaveCount(0);
+    await expect(dialog.getByTestId('osc-enabled')).toBeFocused();
     const released = await bind(port);
     await close(released.socket);
     await send(source.socket, port, packet('blackout', [true]));

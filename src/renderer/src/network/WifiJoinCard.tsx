@@ -206,6 +206,8 @@ function WifiJoinState({ editable }: { editable: boolean }) {
       if (result.ok) {
         setDetails(result.details);
         setEditing(false);
+        // Forget goes with its answer, as the form does: the keyboard to Edit from both.
+        wasEditing.current = true;
       } else setError(result.message);
     } catch {
       setError(FAILED);

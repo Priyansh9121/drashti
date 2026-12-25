@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { InputHTMLAttributes, ReactNode, Ref } from 'react';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import './toggle-forced-colors.css';
@@ -79,6 +79,7 @@ export function Toggle({
   className?: string;
   /** The id of words that describe the switch, said with it when it has focus (aria-describedby). */
   describedBy?: string;
+  ref?: Ref<HTMLButtonElement>;
 } & DataAttributes) {
   // How it is drawn is chosen in the Appearance window (switches/); what it is and does is the same in every one.
   const { style, ready, drawn, dark, dpr } = useSwitchesShown();

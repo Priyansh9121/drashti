@@ -288,7 +288,7 @@ export function ChatNameForm({
           variant="primary"
           size="lg"
           className="min-h-12"
-          disabled={busy}
+          busy={busy}
           data-testid="chat-name-save"
         >
           {onCancel ? 'Save name' : 'Join the chat'}
@@ -377,7 +377,7 @@ export function Composer() {
           size="lg"
           className="min-h-12"
           icon={Send}
-          disabled={sending}
+          busy={sending}
           data-testid="chat-send"
         >
           Send

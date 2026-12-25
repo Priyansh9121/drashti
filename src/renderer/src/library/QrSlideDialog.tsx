@@ -159,10 +159,10 @@ function QrSlideForm() {
       footer={
         <>
           <Button onClick={close}>Cancel</Button>
-          <Button icon={Download} disabled={!fits || busy !== null} onClick={() => void download()}>
+          <Button icon={Download} busy={busy !== null} disabled={!fits} onClick={() => void download()}>
             Download…
           </Button>
-          <Button variant="primary" disabled={!fits || busy !== null} onClick={() => void make()}>
+          <Button variant="primary" busy={busy !== null} disabled={!fits} onClick={() => void make()}>
             Make the slide
           </Button>
         </>
@@ -199,7 +199,7 @@ function QrSlideForm() {
                   else void change({ useLogo: on });
                 }}
               />
-              <Button size="sm" icon={ImagePlus} disabled={busy !== null} onClick={() => void choose()}>
+              <Button size="sm" icon={ImagePlus} busy={busy !== null} onClick={() => void choose()}>
                 Choose a Picture…
               </Button>
             </div>

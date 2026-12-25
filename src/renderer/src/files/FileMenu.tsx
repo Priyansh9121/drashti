@@ -138,7 +138,8 @@ function RenameDialog() {
             type="submit"
             form="rename-form"
             data-testid="rename-save"
-            disabled={saving || trimmed === '' || trimmed === renaming.name}
+            busy={saving}
+            disabled={trimmed === '' || trimmed === renaming.name}
           >
             Rename
           </Button>

@@ -199,7 +199,8 @@ export function AddVideoDialog({ playlistId, onClose }: { playlistId: string; on
           <Button
             variant="primary"
             data-testid="add-video-add"
-            disabled={chosen.length === 0 || busy}
+            busy={busy}
+            disabled={chosen.length === 0}
             onClick={() => void add()}
           >
             {chosen.length > 1 ? `Add ${String(chosen.length)} videos` : 'Add the video'}

@@ -110,7 +110,7 @@ function PresentationUnread({ id }: { id: string }) {
           <Button
             variant="primary"
             icon={RotateCcw}
-            disabled={trying}
+            busy={trying}
             data-testid="presentation-try-again"
             onClick={() => {
               setTrying(true);

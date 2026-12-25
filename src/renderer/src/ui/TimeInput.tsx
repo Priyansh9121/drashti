@@ -68,7 +68,8 @@ function runOut(draw: (left: number) => void): () => void {
  */
 let twelve: boolean | undefined;
 function twelveHours(): boolean {
-  if (typeof document === 'undefined') return true;
+  // Drawn with no page to ask on, it has all three drums. On a page it knows before its first picture, so its width stays.
+  if (typeof document === 'undefined' || !('createElement' in document)) return true;
   if (twelve === undefined) {
     const own = document.createElement('input');
     own.type = 'time';

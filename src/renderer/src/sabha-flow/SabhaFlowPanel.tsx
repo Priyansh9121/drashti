@@ -288,7 +288,7 @@ function FlowBody() {
                   size="sm"
                   icon={FileText}
                   data-testid="flow-choose"
-                  disabled={choosing}
+                  busy={choosing}
                   onClick={() => void chooseFlow()}
                 >
                   Choose PDF…

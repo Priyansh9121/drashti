@@ -162,7 +162,8 @@ function KirtanBundleForm() {
             variant="primary"
             data-console-magnetic30=""
             {...work}
-            disabled={busy || selected.size === 0 || selected.size > KIRTAN_BUNDLE_LIMIT}
+            busy={busy}
+            disabled={selected.size === 0 || selected.size > KIRTAN_BUNDLE_LIMIT}
             onClick={() => void saveBundle([...selected], includeMedia)}
           >
             Save bundle…

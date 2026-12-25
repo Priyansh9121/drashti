@@ -65,12 +65,7 @@ export function KeepChangesDialog({
             Throw them away
           </Button>
           {onSave && (
-            <Button
-              variant="primary"
-              data-autofocus={live ? undefined : ''}
-              disabled={saving}
-              onClick={onSave}
-            >
+            <Button variant="primary" data-autofocus={live ? undefined : ''} busy={saving} onClick={onSave}>
               Save changes
             </Button>
           )}

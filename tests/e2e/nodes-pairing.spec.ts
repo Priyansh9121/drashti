@@ -27,6 +27,8 @@ test('a node pairs with the code Main shows, and is cut off at once when removed
       'That code is wrong or has expired. Ask for a new code on Main.',
     );
     const nodeId = await pairNode(main, node);
+    // Its key has gone with the form: the keyboard stays by Main, not nowhere.
+    await expect(node.page.locator(':focus')).toContainText('Follows');
     const view = await nodeView(node.page);
     expect(view.paired?.main.addresses[0]).toBe('127.0.0.1');
     expect(view.paired?.main.fingerprint).toBe((await nodesStatus(main.win)).fingerprint);

@@ -109,7 +109,8 @@ function LinkWindow({ audio }: { audio: boolean }) {
             type="submit"
             form="link-download-form"
             data-testid="link-download"
-            disabled={submitting || !check?.ok}
+            busy={submitting}
+            disabled={!check?.ok}
           >
             Download
           </Button>

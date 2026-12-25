@@ -50,7 +50,8 @@ export function PlaylistCrossfadeDialog({
           <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"
-            disabled={!valid || saving}
+            busy={saving}
+            disabled={!valid}
             onClick={() => void save()}
             aria-label="Save crossfade"
           >

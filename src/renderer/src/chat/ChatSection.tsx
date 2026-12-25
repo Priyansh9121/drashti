@@ -310,7 +310,8 @@ function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) =
           size="sm"
           sending={sending}
           more={check.canSend}
-          disabled={!check.canSend || busy}
+          busy={busy}
+          disabled={!check.canSend}
           className="shrink-0"
           data-testid="chat-send"
         >
