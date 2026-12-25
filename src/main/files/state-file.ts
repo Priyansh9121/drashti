@@ -163,25 +163,25 @@ export function renameThroughLock(from: string, to: string, waits?: readonly num
 }
 
 /**
- * Taken away: a file, or a folder with all in it, or nothing there. rmSync alone leaves a read-only file on Windows, and
- * what a read-only folder holds on a Mac (alpha.31): unlink takes the file as it is, and only the folders to go are made
- * writable. A link goes itself, never what it leads to. What a program holds is refused, as before.
+ * Taken away: a file, or a folder with all in it, or nothing there (alpha.31). Each is looked at first, and rmSync is never
+ * asked: on Windows it leaves a read-only file, and whether it goes into a folder a link leads to is not known. unlink takes
+ * a link itself, and a file whatever its mode. A Mac takes nothing out of a read-only folder, so one that goes is made
+ * writable first. What a program holds is refused.
  */
 export function removeSync(path: string): void {
-  try {
-    rmSync(path, { recursive: true, force: true });
-  } catch {
-    const found = lstatSync(path, { throwIfNoEntry: false });
-    // Gone since: what held it was done with it.
-    if (!found) return;
-    if (!found.isDirectory()) {
-      unlinkSync(path);
-      return;
-    }
-    chmodSync(path, 0o700);
-    for (const name of readdirSync(path)) removeSync(join(path, name));
-    rmdirSync(path);
+  const found = lstatSync(path, { throwIfNoEntry: false });
+  if (!found) return;
+  if (!found.isDirectory()) {
+    unlinkSync(path);
+    return;
   }
+  try {
+    chmodSync(path, 0o700);
+  } catch {
+    // Taken away all the same, or what cannot be says so.
+  }
+  for (const name of readdirSync(path)) removeSync(join(path, name));
+  rmdirSync(path);
 }
 
 /** throughLock, off Main's thread (the day's chat; the remembered Wi-Fi details, F4: wifi-credential-store.ts). */
