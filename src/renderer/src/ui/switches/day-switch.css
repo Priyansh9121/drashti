@@ -198,3 +198,17 @@
 [data-day-wide] [data-day-says='word'] {
   display: inline-grid !important;
 }
+/* A contrast theme takes every ground but no drawing's own colour: the plain key and pill have the theme's edge and its
+   words' colour, and what lies on the glass keeps the glass's. */
+@media (forced-colors: active) {
+  [data-day-small] {
+    --day-plain-ink: CanvasText;
+    --day-bead: CanvasText;
+  }
+  [data-day-glass] [data-day-part='plain'] {
+    border: 1px solid CanvasText;
+  }
+  [data-day-glass] :is([data-day-part='far'], [data-day-part='bead']) {
+    forced-color-adjust: none;
+  }
+}

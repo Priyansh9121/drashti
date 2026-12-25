@@ -183,4 +183,9 @@
   .made-colour[aria-checked='true'] span {
     outline-color: Highlight;
   }
+  /* The colours to choose from, and the words tried on the picture, are what they are in a contrast theme too. */
+  .made-colour span,
+  .made-words {
+    forced-color-adjust: none;
+  }
 }
