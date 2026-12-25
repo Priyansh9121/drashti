@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
 import { HALL_DEPTHS, HALL_MOVES, HALL_MOVES_NAME, type HallMove } from '../../../shared/hall-moves';
@@ -952,11 +952,17 @@ export function TransitionGallery31({
   label,
   value,
   plain,
+  whom,
+  foot,
   onChoose,
   onClose,
 }: {
   /** What the change is for: the list's own name. */
   label: string;
+  /** Whose change it is, in a line of its own words; left out, the control it came from says it. */
+  whom?: string;
+  /** Under the list: whose it is to be instead. */
+  foot?: ReactNode;
   value: string;
   /** The choices that are no movement: the presentation's own, a cut. */
   plain: readonly (readonly [value: string, name: string])[];
@@ -971,8 +977,10 @@ export function TransitionGallery31({
   const [pointed, setPointed] = useState<string | null>(null);
   // A row ahead of the scrolling, so a sample comes into sight drawn.
   const [watching] = useState(() => watching31('.tg31-scroll', 160));
-  const [told, setTold] = useState(value);
-  const [stop, setStop] = useState(value);
+  const [last, setTold] = useState<string | null>(null);
+  const told = last ?? value;
+  const [at, setStop] = useState<string | null>(null);
+  const stop = at ?? value;
   const still = motionOff();
   const names = new Map<string, string>([...Object.entries(TRANSITION_NAMES), ...plain]);
   const note = transitionNote31(told);
@@ -984,7 +992,7 @@ export function TransitionGallery31({
   };
   const leave = () => {
     setPointed(null);
-    setTold(value);
+    setTold(null);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     let words = '';
@@ -1039,7 +1047,7 @@ export function TransitionGallery31({
   return (
     <Dialog
       title="Slide changes"
-      subtitle={still ? 'Movement is off, so these keep still.' : 'Point at one to see it move.'}
+      subtitle={`${whom ? `${whom}. ` : ''}${still ? 'Movement is off, so these keep still.' : 'Point at one to see it move.'}`}
       size="lg"
       className="h-[min(46rem,100%)]"
       bodyClassName="flex flex-col overflow-hidden! p-0!"
@@ -1096,6 +1104,7 @@ export function TransitionGallery31({
           ))}
         </div>
       </div>
+      {foot}
       <div className="tg31-note" data-testid="transition-gallery-note">
         <b>{names.get(told)}</b>
         {length && <span className="tabular-nums">{length / 1000} s</span>}

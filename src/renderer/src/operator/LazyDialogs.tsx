@@ -23,6 +23,7 @@ import { useVideoInputs } from '../video-inputs/video-inputs-store';
 import { toolPanel } from './AllTools';
 import { useKeysSheet } from './keys-sheet-store';
 import { newTimerSlide } from './LazyNewTimerSlide';
+import { slideChanges } from './LazySlideChanges';
 import { messagesPanel } from './MessagesSection';
 import { usePipUi } from './pip-store';
 import { readAhead31 } from './read-ahead31';
@@ -34,7 +35,7 @@ import { timeField, timerLook } from './TimersPanel';
  * owner's older Intel Macs: the window's start, tests/e2e/page-weight.spec.ts). What each does while closed stays here,
  * from the window's start (a store's connection, a right-click menu's item, Edit Video's stills); what it shows when
  * open is a chunk, asked for once the window has drawn and is idle, so it is there before it is first opened. The
- * playlists' template dialogs, the Network panel, the library's New timer slide, Report a Problem, the stage layout
+ * playlists' template dialogs, the Network panel, the library's New timer slide and Slide changes, Report a Problem, the stage layout
  * editor, the messages, a timer's look, the field for a time and the stage's small picture likewise, each from its own
  * file.
  */
@@ -99,6 +100,7 @@ const WARM = [
   pipLayouts,
   templateDialogs,
   newTimerSlide,
+  slideChanges,
   reportDialog,
   stageLayoutEditor,
   messagesPanel,

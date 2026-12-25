@@ -1023,6 +1023,19 @@ export class ImportedSlides {
         else delete slide.deck;
         continue;
       }
+      // The page as it is stored, its file not read (slidesForEdit's `stored`): only what stands beside it is new, as how
+      // it comes in.
+      const same = stored.get(slide.id);
+      if (
+        same &&
+        !ownPrepared &&
+        slide.sourceOccurrenceId === same.id &&
+        sameSource(slide.documentPage, same.documentPage) &&
+        sameData(contentOf(slide), contentOf(same))
+      ) {
+        slide.documentPage = same.documentPage;
+        continue;
+      }
       const original =
         ownPrepared ?? (!old && slide.sourceOccurrenceId ? native.get(slide.sourceOccurrenceId) : undefined);
       const originalRef = original?.documentPage;
