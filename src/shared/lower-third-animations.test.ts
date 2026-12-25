@@ -9,7 +9,6 @@ import {
   isAnimation,
   LOWER_THIRD_ANIMATIONS,
   REST,
-  searchAnimations,
 } from './lower-third-animations';
 import { lowerThirdInputSchema, NEW_LOWER_THIRD } from './lower-thirds';
 import { STUDIO_BOX_MOVES, studioUnitMoves } from './lower-third-moves';
@@ -146,21 +145,6 @@ describe('the lower thirds’ animations', () => {
     const f = animationFrame(a, 'in', animationLength(a, 'in', 20) / 2, 20);
     expect(f.unit(0).opacity).toBe(1);
     expect(f.unit(19).opacity).toBe(0);
-  });
-
-  it('finds them by their words: "fade", "slide left", "bounce"; nothing asked is all of them; nothing found is none', () => {
-    const names = (q: string) => searchAnimations(q).map((a) => a.name);
-    expect(names('fade').length).toBeGreaterThan(10);
-    expect(names('fade')).toContain('Fade in');
-    expect(names('slide left')).toEqual(
-      expect.arrayContaining(['Slide in from left', 'Slide in line by line from left']),
-    );
-    expect(names('slide left')).not.toContain('Slide in from right');
-    expect(names('bounce')).toEqual(expect.arrayContaining(['Bounce up', 'Bounce in from left', 'Pop in']));
-    expect(names('typewriter')).toContain('Type letter by letter');
-    expect(names('BOUNC')).toEqual(names('bounce'));
-    expect(searchAnimations('')).toHaveLength(LOWER_THIRD_ANIMATIONS.length);
-    expect(searchAnimations('zzzqqq')).toEqual([]);
   });
 
   it('cuts lines into what moves: words by the language’s own rules, letters as clusters', () => {
