@@ -696,6 +696,7 @@ import { cutText } from '../shared/words/text';
 import { mainClockStyle } from './engine/clock-style';
 import { STOPPED_REFUSAL } from '../shared/access/access';
 import { createOpeningWindow } from './access/access-ipc';
+import { anotherGmail } from './access/another-gmail';
 import { askThisComputer, type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
 import { followAccess, showCounter, streamCounter } from './access/effects';
 import { accessState, isLetIn, onAccessChange, simpleAccess } from './access/gate';
@@ -11652,6 +11653,36 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       () => undefined,
     );
   };
+  /** Help › Use Another Gmail… (alpha.31): asks, then signs this computer out and restarts at the lock. */
+  const useAnotherGmail =
+    behind &&
+    anotherGmail({
+      fromOperator,
+      service: behind.service,
+      goesOn: () => {
+        if (!nothingUp(engine.current.layers)) return 'something is on the screens';
+        if (streaming.inUse() || testOnAir) return 'the stream is on air or recording';
+        if (imports.busy || links.busy) return 'an import is running';
+        if (conversions.atWork) return 'a video or sound is being converted or saved';
+        if (handBackupRunning() || scheduledBackups.view().state === 'running') return 'a backup is running';
+        return null;
+      },
+      unsavedFirst,
+      ask: async (question) => {
+        const parent = operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : undefined;
+        return (await (parent ? dialog.showMessageBox(parent, question) : dialog.showMessageBox(question)))
+          .response;
+      },
+      say: (text) => {
+        sendToOperator(IPC.app.notice, { text });
+      },
+      nextStart: (problem) => {
+        crashJournal.add(problem);
+      },
+      restart: (sure) => {
+        quitAndRestart(sure, () => undefined);
+      },
+    });
   // ---- View › Access List… (Session 54, E4): the owner's computer only --------------------------------
   const accessList = startAccessList({
     watchdog,
@@ -12062,6 +12093,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     // Help › Report a Problem… (x49): the window asks for its picture and opens.
     reportProblem: () => {
       sendToOperator(IPC.app.showReport, { at: Date.now() });
+    },
+    anotherGmail: () => {
+      void useAnotherGmail?.();
     },
     // Help › About Drashti (alpha.28, ui29 P13), in either mode.
     about: () => {

@@ -523,6 +523,14 @@ export class ConvertService {
     }
   }
 
+  /** Something is being converted, or saved for a person, now: never what Drashti makes ready by itself. */
+  get atWork(): boolean {
+    return (
+      this.running !== null ||
+      [this.runningFile?.job, ...this.files].some((job) => job !== undefined && turnOf(job) === 0)
+    );
+  }
+
   list(): ConversionJob[] {
     return this.jobs.map((j) => ({ ...j }));
   }

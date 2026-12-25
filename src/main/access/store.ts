@@ -10,7 +10,7 @@ import {
   type AccessGrant,
   type AccessMode,
 } from '../../shared/access/access-protocol';
-import { readStateTwice, type StateRead, writePrivateState } from '../files/state-file';
+import { readStateTwice, type StateRead, throughLock, writePrivateState } from '../files/state-file';
 
 /*
  * This computer's way in (Session 54, E1): the Gmail, the grant and the secret the list gave when its token
@@ -29,6 +29,9 @@ import { readStateTwice, type StateRead, writePrivateState } from '../files/stat
  */
 
 export const ACCESS_FILE = 'access.json';
+
+/** How long clear() waits for a file another program holds on Windows (ms): Drashti is quitting, so nothing plays. */
+const CLEAR_WAITS_MS = [25, 50, 100, 250, 500, 1000];
 
 export interface StoredAccess {
   v: 1;
@@ -151,10 +154,16 @@ export class AccessStore {
     writePrivateState(this.file, JSON.stringify(checked, null, 2));
   }
 
-  /** Forgotten: this computer is not let in by it any more. */
+  /**
+   * Forgotten: this computer is not let in by it any more. The file itself goes last, at one stroke: whatever stops
+   * this before then has changed nothing. It was written a moment ago (whyNotForget), just when a Windows PC's
+   * antivirus reads it: such a lock is waited out.
+   */
   clear(): void {
-    rmSync(this.file, { force: true });
-    rmSync(`${this.file}.writing`, { force: true });
+    for (const file of [`${this.file}.writing`, this.file])
+      throughLock(() => {
+        rmSync(file, { force: true });
+      }, CLEAR_WAITS_MS);
     this.kept = null;
   }
 

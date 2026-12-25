@@ -8,7 +8,7 @@ On the Mac, **Cmd** is the ⌘ key; on Windows use **Ctrl** instead. On Windows 
 
 **This guide is inside Drashti too:** **Help**, then **Guides…**, with the presenter's guide (and in Pro Mode the admin's and the setup day's). Type a word in **Search the guides** to find every passage that holds it, by section, after up to three answers to questions such as "When a screen is black or frozen, what do I do?"; choose one to read it in its place. The guides need no internet. **Esc** closes it.
 
-**About Drashti**: **Help**, then **About Drashti** (the last item, after a line, in Pro Mode and Simple Mode) shows Drashti's three lamps, its version, what it is for and what it runs on. **Close** or **Esc** closes it.
+**About Drashti**: **Help**, then **About Drashti** (the last item, in Pro Mode and Simple Mode) shows Drashti's three lamps, its version, what it is for, what it runs on, and the Gmail this computer is let in for. **Close** or **Esc** closes it.
 
 ![The operator window: the playlist on the left, its rows in the middle, LIVE and the tools on the right](screenshots/operator-1920x1080.png)
 
@@ -426,6 +426,13 @@ With a token already, press **I Have a Token** at once, and type the Gmail it wa
 **Quit Drashti** always works there.
 
 ![The lock screen once access is asked for: waiting for approval, with Check Again and I Have a Token](screenshots/lock-request.png)
+
+**Another Gmail on this computer.** **Help**, then **About Drashti** shows the Gmail this computer is let in for, with **Use Another Gmail…** beside it (under **Help** too, in Pro Mode and Simple Mode). Press it, then **Sign out**: Drashti closes and starts again at the lock screen, with the Gmail box empty. Ask for access there with the other Gmail, as above. The library, the playlists and the settings stay as they are.
+
+- It needs the internet, and the other Gmail has to be approved: until its token comes, this computer cannot be used. Never do it just before a sabha.
+- It has to wait, and Drashti says why, while something is on the screens, the stream is on air or recording, an import, a conversion, a save or a backup is running, the access list does not answer, or slides or a lower third are not saved.
+- If Drashti says at its next start that it did not work, another program held its file, and this computer is still let in for the same Gmail: choose it again.
+- To come back to the first Gmail later, ask whoever looks after Drashti to give it access again: that brings a new token.
 
 **Simple Mode only.** Whoever approves access gives each Gmail Pro access (Pro Mode and Simple Mode) or Simple access (Simple Mode only). With Simple access, Drashti opens in Simple Mode and stays there: **Simple Mode only on this computer** shows where **Pro Mode** would be, **View** has no way to Pro Mode, and nothing on this computer, a phone or a MIDI pad reaches what Simple Mode refuses. A change they make reaches this computer within 15 seconds while it is online: moved to Simple access, Drashti goes to Simple Mode; given Pro access again, it goes back to Pro Mode by itself if its access had put it in Simple Mode.
 

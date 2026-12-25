@@ -100,6 +100,7 @@ const bridge: DrashtiBridge = {
       on(IPC.app.progress, ({ progress }) => {
         listener(progress);
       }),
+    anotherGmail: () => invoke(IPC.app.anotherGmail),
     getMode: () => invoke(IPC.app.getMode),
     setMode: (mode) => invoke(IPC.app.setMode, mode),
     onModeChanged: (listener) =>

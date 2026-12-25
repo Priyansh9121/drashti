@@ -337,6 +337,8 @@ export const IPC = {
     singleKeysChanged: 'app:single-keys-changed',
     /** main -> operator: a long task's progress, or null when it has ended. */
     progress: 'app:progress',
+    /** About Drashti's Use Another Gmail… (alpha.31), as Help's: Main asks the person, and does it. */
+    anotherGmail: 'app:another-gmail',
     /** Simple Mode or Pro Mode. */
     getMode: 'app:get-mode',
     /**
@@ -1694,6 +1696,7 @@ export interface InvokeContract {
     args: [on: boolean];
     result: { ok: true; on: boolean } | { ok: false; message: string };
   };
+  [IPC.app.anotherGmail]: { args: []; result: null };
   [IPC.app.getMode]: { args: []; result: OperatorMode };
   [IPC.app.setMode]: { args: [mode: OperatorMode]; result: ModeResult };
   [IPC.app.simplePlaylist]: { args: []; result: string | null };

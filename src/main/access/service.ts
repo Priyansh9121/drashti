@@ -24,7 +24,7 @@ import {
   normaliseToken,
 } from '../../shared/access/access-protocol';
 import { cutText } from '../../shared/words/text';
-import { readState, type StateRead, writePrivateState } from '../files/state-file';
+import { readState, type StateRead, throughLock, writePrivateState } from '../files/state-file';
 import type { AccessResult, KeptCheck, SignedAnswer } from './client';
 import { accessState, type AccessState, isLetIn, setAccessState } from './gate';
 import type { ComputerIdResult } from './identity';
@@ -114,6 +114,8 @@ export interface AccessKept {
   heard(answer: KeptAnswer): void;
   /** How long Drashti has run since the last answer with none after it. */
   offline(ms: number): void;
+  /** Forgotten, or thrown on with nothing changed. */
+  clear(): void;
 }
 
 /** The Gmail of the last request made from this computer (not a secret), so the next start can say what came of it. */
@@ -597,6 +599,34 @@ export class AccessService {
   count(kind: ActivityKind, n = 1): void {
     if (this.o.counts === false || !isLetIn() || !this.kept || !(n > 0)) return;
     this.add({ [kind]: Math.floor(n) });
+  }
+
+  /**
+   * Use Another Gmail… (another-gmail.ts): why this computer cannot be signed out now, in the person's words; null when
+   * it can. Only while the list answers (within two checks), as nobody is let in again without it. What is kept is
+   * written once more, so a data folder that takes no writes is found out here, with nothing changed.
+   */
+  whyNotForget(): string | null {
+    if (this.answered === null || this.misses > 0 || this.sinceAnswer() > 2 * this.every)
+      return 'the access list does not answer just now, and without it nobody could be let in again';
+    try {
+      this.o.kept.add({});
+    } catch {
+      return 'Drashti could not write in its data folder';
+    }
+    return null;
+  }
+
+  /**
+   * …and signed out, as Drashti quits for it: the Gmail last asked for (held by another program, it only stays), then
+   * the way in itself, the last and at one stroke. Thrown on, or stopped in the middle, this computer is let in as
+   * before; after it, nothing of it is asked, counted or written again.
+   */
+  forget(): void {
+    this.remember(null);
+    this.o.kept.clear();
+    this.dispose();
+    this.o.log('info', 'Access: signed out on this computer, for another Gmail');
   }
 
   /** Quitting: nothing more is asked or counted. */
@@ -1236,9 +1266,11 @@ export class AskedFile implements AccessAsked {
 
   write(gmail: string | null): void {
     if (gmail === null) {
-      rmSync(this.file, { force: true });
       // And a write of it cut short beside it, with the Gmail in it (F6).
-      rmSync(`${this.file}.writing`, { force: true });
+      for (const file of [this.file, `${this.file}.writing`])
+        throughLock(() => {
+          rmSync(file, { force: true });
+        });
       return;
     }
     mkdirSync(dirname(this.file), { recursive: true });

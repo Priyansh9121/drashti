@@ -327,6 +327,7 @@ function menuActions(
     backUpLibrary: nothing,
     restoreLibrary: nothing,
     useAsNode: nothing,
+    anotherGmail: nothing,
     scheduledBackups: nothing,
     eventsOut: nothing,
     dropFolder: nothing,
