@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { IPC } from '../../../shared/bridge/ipc';
 import { MEDIA_ID_PATTERN } from '../../../shared/video-and-sound/media';
 import type { ClipExportRequest, CombineInto } from '../../../shared/video-and-sound/video-copies';
+import type { VideoEditSnapshot } from '../../../shared/video-and-sound/video-edit';
 import type { Db } from '../../db/base/database';
 import type { MediaRepo } from '../../db/media/media';
 import { handle } from '../../ipc/handle';
@@ -36,6 +37,8 @@ export interface VideoCopyIpcDeps {
   libraryChanged(): void;
   /** S1 provides canonical identity; S2 supplies its actual pure original-quality export planner. */
   sourceId?: (mediaId: string) => string;
+  /** Combine videos… takes a video as Edit Video made it (VideoEditsRepo.read). */
+  videoEdit?: (mediaId: string) => VideoEditSnapshot | null;
   editedExport?: (request: ClipExportRequest) => ExportSourceResult;
   /**
    * Combine videos…' Also save a copy to a file: Export…'s save dialog (the operator window, Downloads at `name`): the
@@ -191,6 +194,7 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
     mediaDir: deps.mediaDir,
     workDir: join(deps.mediaDir, PIECES_FOLDER),
     row: (id) => deps.media.about(id),
+    edit: (id) => deps.videoEdit?.(id) ?? null,
     conversions: deps.conversions,
     // The save gate (alpha.22): only what plays, the stream or a recording holds a combine the operator asked for.
     idle: () => (deps.saveIdle ?? deps.idle)(),

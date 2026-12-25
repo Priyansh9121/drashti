@@ -804,7 +804,8 @@ export function setBackdrop(
 /**
  * The slide's background picture or video (a cue: it goes on the background
  * layer when the slide goes live), a video input by its name (Session 51: no file, the name alone in its
- * settings, each computer putting up its own input of that name), or none. Other cues stay as they are.
+ * settings, each computer putting up its own input of that name), or none. Other cues stay as they are. The slide's
+ * own gradient or picture goes, as this goes for one of those (setBackdrop): it would lie over it.
  */
 export function setBackgroundCue(
   slide: EditSlide,
@@ -816,8 +817,10 @@ export function setBackgroundCue(
   const old = slide.cues.find((c) => c.kind === 'background');
   const others = slide.cues.filter((c) => c.kind !== 'background');
   if (!media) return { ...slide, cues: others };
+  const { backdrop: _old, ...design } = slide.design ?? {};
   const cue = (mediaId: string | null, props: CueSettings) => ({
     ...slide,
+    ...(slide.design ? { design } : {}),
     cues: [
       {
         id: old?.id ?? newId(),

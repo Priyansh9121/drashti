@@ -115,11 +115,17 @@ export function combinePlaylistItems(
   const marked = new Set(playlist.marked);
   const chosen = playlist.items.filter((row) => marked.has(row.id)).filter(combinableRow);
   if (!chosen.some((row) => row.id === at)) return [];
+  const { media } = useMedia.getState();
   const distinct = new Map<string, { video: CombineVideo; row: string }>();
   for (const row of chosen)
     if (!distinct.has(row.mediaId))
       distinct.set(row.mediaId, {
-        video: { id: row.mediaId, name: row.mediaName ?? row.label, durationMs: row.durationMs },
+        video: {
+          id: row.mediaId,
+          name: row.mediaName ?? row.label,
+          // As Media has it: with its Edit Video changes.
+          durationMs: media.find((m) => m.id === row.mediaId)?.durationMs ?? row.durationMs,
+        },
         row: row.id,
       });
   if (distinct.size < 2) return [];
@@ -236,6 +242,10 @@ export function combineJobWords(job: CombineJob): string[] {
     for (const name of job.short)
       lines.push(
         `“${name}” is too short for the ${secondsWords(job.transitionMs)} transition: it is joined with a plain cut there.`,
+      );
+    for (const name of job.unedited)
+      lines.push(
+        `“${name}” goes in as its original: its edited copy is not ready. To have the edits in, wait until it is ready in Edit Video…, then Combine again.`,
       );
     for (const name of job.stops)
       lines.push(`“${name}” stops before its end: its last picture stands still from there.`);

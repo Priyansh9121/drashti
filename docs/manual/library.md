@@ -111,6 +111,7 @@ Good to know about it:
 - Videos from the same phone or camera are joined as they are, in seconds. Others are made to match the first one, which takes longer. Parts cut from a film in another program can be joined too.
 - The new video has the first one's picture size. A video of another shape gets black bars and is never stretched. A video with no sound is silent for its length.
 - A transition overlaps the two videos, so the new video is that much shorter. A video too short for it is joined with a plain cut.
+- A video changed in **Edit Video…** goes in with its changes once they are ready. Until then its original goes in, and the window says so.
 - It waits while a video or a sound plays, the stream is on air or a recording goes on.
 
 ![Combine videos: three videos in the order they will play](../screenshots/combine-videos.png)
