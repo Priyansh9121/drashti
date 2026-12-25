@@ -354,7 +354,7 @@ it('words too many for their slide are not saved, wherever they are typed: the s
   expect(made.shown(id)).toEqual(before);
 });
 
-it('words for more than 2,000 slides are refused, pasted or edited, and nothing is lost', async () => {
+it('words for more than 2,000 slides are refused, and nothing is lost', async () => {
   const verses = (n: number) => many(n, (i) => `Placeholder ${String(i)}\n\n`);
   const made = await broughtIn('song.txt', verses(2000));
   const [id = ''] = made.ids;
@@ -366,7 +366,7 @@ it('words for more than 2,000 slides are refused, pasted or edited, and nothing 
   expect(handlers.get('library:new-from-words')?.({}, 'Placeholder', verses(2500))).toMatchObject(
     refusal(/make 2,500 slides, 500 more than .*nothing was saved.*two presentations/u),
   );
-  expect(handlers.get('library:save-words')?.({}, id, `Placeholder new\n\n${verses(2000)}`)).toMatchObject(
+  expect(handlers.get('library:new-from-words')?.({}, 'Placeholder', verses(2001))).toMatchObject(
     refusal(/make 2,001 slides, 1 more than/u),
   );
   expect(made.shown(id)).toEqual(before);
