@@ -35,8 +35,6 @@ const PAGES = 6;
 
 const gallery = (page: Page) => page.getByTestId('transition-gallery');
 const tile = (page: Page, kind: string) => gallery(page).locator(`[role="option"][data-kind="${kind}"]`);
-const picture = (page: Page, name: string) =>
-  page.screenshot({ path: test.info().outputPath(`${name}.png`) });
 
 async function start(): Promise<{ app: ElectronApplication; win: Page; hall: Page }> {
   const { app } = await launchApp({
@@ -138,16 +136,13 @@ test('a PDF: Slide changes stands beside Edit slides, is for all its pages, and 
     const slides = await openHere(win, 'Placeholder programme');
     for (const size of SIZES) {
       await sizeOperatorWindow(app, win, size);
-      const name = `${String(size.width)}x${String(size.height)}`;
       await expect(slides.getByRole('button', { name: 'Edit slides' })).toBeVisible();
       await wholeInItsRow(
         slides.getByRole('button', { name: 'Slide changes', exact: true }),
         slides.getByTestId('slides-actions'),
       );
-      await picture(win, `main ${name}`);
       await slides.getByRole('button', { name: 'Slide changes', exact: true }).click();
       await expect(gallery(win)).toContainText(`For all ${String(PAGES)} pages`);
-      await picture(win, `main ${name} the list`);
       await win.keyboard.press('Escape');
       await expect(gallery(win)).toHaveCount(0);
       // In its menu too, by the same words.
@@ -256,7 +251,9 @@ test('an ordinary presentation, by the keyboard alone: a slide with its own keep
     await win.keyboard.press('Enter');
     await expect(gallery(win)).toContainText('For all 3 slides');
     await expect(gallery(win).getByLabel('1 slide has its own; use this for it too')).not.toBeChecked();
-    await win.keyboard.type('Through the u');
+    // The first that begins so, and on to the last of the Big moments.
+    await win.keyboard.type('Through');
+    for (let i = 0; i < 3; i++) await win.keyboard.press('ArrowRight');
     await expect(tile(win, 'universes')).toBeFocused();
     await win.keyboard.press('Enter');
     await expect.poll(async () => (await stored(win, id)).transition?.kind).toBe('universes');
@@ -293,7 +290,6 @@ test('the slide editor’s first row has the key for a PDF’s page, and for all
     for (const size of SIZES) {
       await sizeSlideEditor(app, ed, size);
       await wholeInItsRow(key, editor.getByTestId('editor-quick'));
-      await picture(ed, `editor ${String(size.width)}x${String(size.height)}`);
     }
     await key.click();
     await expect(gallery(ed)).toContainText('For this page');
@@ -307,7 +303,6 @@ test('the slide editor’s first row has the key for a PDF’s page, and for all
       .check();
     await expect(gallery(ed)).toContainText(`For all ${String(PAGES)} pages. Point at one`);
     await gallery(ed).getByLabel('1 page has its own; use this for it too').check();
-    await picture(ed, 'editor the list for all pages');
     await tile(ed, 'universes').click();
     await editor.getByTestId('save-slides').click();
     await expect.poll(async () => (await stored(win, id)).transition?.kind).toBe('universes');
