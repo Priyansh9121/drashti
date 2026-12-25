@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import type { AccessStandIn } from '../access-standin';
 import { answersLate } from './a31-cards';
 import { approvedToken, PLACEHOLDER_PERSON } from './access';
 import {
@@ -324,10 +325,39 @@ const bothLooks = (key: Locator) =>
     return { busy, disabled, rests };
   });
 
+/** An answer held back, and let go of: how often it was asked for meanwhile. */
+interface Late {
+  hold: () => Promise<unknown>;
+  letGo: () => Promise<number>;
+}
+const late = (app: ElectronApplication, channel: string): Late => ({
+  hold: () => answersLate(app, channel, 60_000),
+  letGo: () => answersLate(app, channel, 0),
+});
+/** The access list's own: the access page is told by the main process that it asks, once it does. */
+const listLate = (list: AccessStandIn, op: string): Late => {
+  const heard = () => list.calls.filter((call) => call === op).length;
+  const before = heard();
+  let go = () => {};
+  return {
+    hold: () => {
+      list.wait = new Promise((done) => {
+        go = done;
+      });
+      return Promise.resolve();
+    },
+    letGo: async () => {
+      await expect.poll(heard, 'the list has heard').toBeGreaterThan(before);
+      list.wait = null;
+      go();
+      return heard() - before;
+    },
+  };
+};
 /** Pressed by the keyboard, and pressed again while the answer is held back, however slow the computer is. */
-const pressedTwice = async (app: ElectronApplication, key: Locator, channel: string) => {
+const pressedTwice = async (key: Locator, answer: Late) => {
   const page = key.page();
-  await answersLate(app, channel, 60_000);
+  await answer.hold();
   await key.focus();
   await page.keyboard.press('Enter');
   await expect(key).toBeDisabled();
@@ -344,7 +374,7 @@ const pressedTwice = async (app: ElectronApplication, key: Locator, channel: str
   await page.keyboard.press('Space');
   await expect(key, 'after two more presses').toBeFocused();
   await expect(key).toHaveAttribute('aria-busy', 'true');
-  expect(await answersLate(app, channel, 0), 'sent once').toBe(1);
+  expect(await answer.letGo(), 'sent once').toBe(1);
 };
 /** The keyboard is somewhere in the window: on a key, a field, or the part around the one that went. */
 const keyboardKept = (page: Page, after: string) =>
@@ -359,7 +389,7 @@ test('a key whose own answer is on the way keeps the keyboard, looks switched of
     await win.getByTestId('open-osc').click();
     const osc = win.getByTestId('osc-dialog');
     const save = osc.getByTestId('osc-save');
-    await pressedTwice(app, save, 'osc:configure');
+    await pressedTwice(save, late(app, 'osc:configure'));
     await expect(save).toBeEnabled();
     await expect(save, 'and once it came').toBeFocused();
     await osc.getByRole('button', { name: 'Close OSC', exact: true }).click();
@@ -373,11 +403,11 @@ test('a key whose own answer is on the way keeps the keyboard, looks switched of
     await wifi.getByLabel('Network name', { exact: true }).fill('Placeholder network');
     await wifi.getByLabel('Wi-Fi security', { exact: true }).selectOption('nopass');
     const remember = wifi.getByRole('button', { name: 'Remember on this computer', exact: true });
-    await pressedTwice(app, remember, 'wifi:save');
+    await pressedTwice(remember, late(app, 'wifi:save'));
     await expect(wifi.getByRole('button', { name: 'Edit Wi-Fi details', exact: true })).toBeFocused();
     // This one goes with its answer: there is nothing to forget any more.
     const forget = wifi.getByRole('button', { name: 'Forget Wi-Fi details', exact: true });
-    await pressedTwice(app, forget, 'wifi:forget');
+    await pressedTwice(forget, late(app, 'wifi:forget'));
     await expect(forget).toHaveCount(0);
     await expect(wifi.getByRole('button', { name: 'Set up Wi-Fi QR', exact: true })).toBeFocused();
   } finally {
@@ -391,19 +421,21 @@ test('the access page, chat, the studio, Report a Problem and Combine videos: En
   try {
     const lock = await lockPage(app);
     await lock.getByTestId('access-gmail').fill(PLACEHOLDER_PERSON);
-    await pressedTwice(app, lock.getByTestId('access-request'), 'access:request');
+    await pressedTwice(lock.getByTestId('access-request'), listLate(access, 'request'));
     await expect(lock.getByTestId('access-lock')).toHaveAttribute('data-step', 'waiting');
     await keyboardKept(lock, 'Request Access');
     await lock.getByTestId('access-have-token').click();
     await lock.getByTestId('access-token').fill(approvedToken(access, PLACEHOLDER_PERSON));
-    await pressedTwice(app, lock.getByTestId('access-redeem'), 'access:redeem');
+    // Somebody new is given Simple, which has no chat of its own.
+    access.setMode(PLACEHOLDER_PERSON, 'pro');
+    await pressedTwice(lock.getByTestId('access-redeem'), listLate(access, 'redeem'));
 
     const win = await operatorPage(app);
     await operatorReady(win);
     await openSection(win, 'chat');
     const chat = win.getByTestId('section-chat');
     await chat.getByTestId('chat-text-box').fill('Placeholder words');
-    await pressedTwice(app, chat.getByTestId('chat-send'), 'chat:send');
+    await pressedTwice(chat.getByTestId('chat-send'), late(app, 'chat:send'));
     await expect(chat.getByTestId('chat-message')).toHaveCount(1);
     await expect(chat.getByTestId('chat-text-box')).toHaveValue('');
     await keyboardKept(win, 'Send');
@@ -416,7 +448,7 @@ test('the access page, chat, the studio, Report a Problem and Combine videos: En
       'the Lower Thirds studio',
     );
     await studio.getByTestId('lower-third-line').first().fill('Placeholder name');
-    await pressedTwice(app, studio.getByTestId('lower-third-save'), 'lowerthirds:save');
+    await pressedTwice(studio.getByTestId('lower-third-save'), late(app, 'lowerthirds:save'));
     await keyboardKept(studio, 'Save');
 
     await chooseMenuItem(app, 'report-problem');
@@ -424,12 +456,12 @@ test('the access page, chat, the studio, Report a Problem and Combine videos: En
     await report.getByLabel('Find a feature').fill('markers');
     await report.getByRole('checkbox', { name: 'Markers', exact: true }).click();
     await report.getByLabel('What went wrong with Markers?').fill('Placeholder: a marker is lost.');
-    await pressedTwice(app, report.getByRole('button', { name: 'Review…' }), 'report:prepare');
+    await pressedTwice(report.getByRole('button', { name: 'Review…' }), late(app, 'report:prepare'));
     await expect(report.getByTestId('report-review-subject')).toBeVisible();
     await keyboardKept(win, 'Review…');
     // Sent, the same key says Done: pressed for that, it closed the window before it said whether it went.
     const send = report.getByRole('button', { name: /^(Send|Done)$/u });
-    await pressedTwice(app, send, 'report:send');
+    await pressedTwice(send, late(app, 'report:send'));
     await expect(report.getByText(/^Sent: the admin has it\./u)).toBeVisible();
     await expect(send).toHaveText('Done');
     await expect(send).toBeFocused();
@@ -457,9 +489,8 @@ test('the access page, chat, the studio, Report a Problem and Combine videos: En
       .getByLabel('Save combined video in playlist')
       .selectOption({ label: 'Placeholder playlist' });
     await pressedTwice(
-      app,
       combine.getByRole('button', { name: 'Combine', exact: true }),
-      'media:combine-videos',
+      late(app, 'media:combine-videos'),
     );
     await expect(combine.getByTestId('combine-videos-job')).toHaveCount(1);
     await keyboardKept(win, 'Combine');
