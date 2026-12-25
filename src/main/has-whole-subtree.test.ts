@@ -228,19 +228,40 @@ describe('no :has() turns everything with a test’s name into a restyle', () =>
   });
 });
 
-/** Whether a selector styles any element at all that comes after another (`.a > * + *`, `.a ~ *`). */
-function anyoneAfter(selector: string): boolean {
+/** What stands in the brackets of a selector's own :is(), :where() and :not(): selectors too. :has() has a list of its own. */
+function insides(selector: string): string[] {
+  const out: string[] = [];
   let depth = 0;
+  let from = -1;
+  for (let at = 0; at < selector.length; at += 1) {
+    if (selector[at] === '(') {
+      if (depth === 0 && /:(?:is|where|not)$/u.test(selector.slice(0, at))) from = at + 1;
+      depth += 1;
+    } else if (selector[at] === ')') {
+      depth -= 1;
+      if (depth === 0 && from >= 0) {
+        out.push(...selectorsOf(selector.slice(from, at)));
+        from = -1;
+      }
+    }
+  }
+  return out;
+}
+/** Each part of a selector that comes after another (`a + b`, `a ~ b`), with that other, inside its brackets too. */
+function besides(selector: string): [before: string, after: string][] {
+  const found = insides(selector).flatMap(besides);
+  let depth = 0;
+  let before = '';
   let part = '';
   let sibling = false;
-  let found = false;
   for (const ch of `${selector.trim()} `) {
     if (ch === '(' || ch === '[') depth += 1;
     else if (ch === ')' || ch === ']') depth -= 1;
     if (depth > 0 || !/[\s>+~]/u.test(ch)) part += ch;
     else {
       if (part !== '') {
-        found = sibling && bare(part) === '*';
+        if (sibling) found.push([before, part]);
+        before = part;
         sibling = false;
         part = '';
       }
@@ -249,6 +270,8 @@ function anyoneAfter(selector: string): boolean {
   }
   return found;
 }
+/** Whether a selector styles any element at all that comes after another (`.a > * + *`, `.a ~ *`). */
+const anyoneAfter = (selector: string): boolean => besides(selector).some(([, after]) => bare(after) === '*');
 
 /*
  * alpha.31's `[data-testid='sound-levels'] > * + *`, for 4 px between two rows: an element put in anywhere in the window
@@ -265,11 +288,43 @@ describe('no rule is for any element at all that follows another', () => {
     expect(anyoneAfter('.a + .b *')).toBe(false);
     expect(anyoneAfter('.a > p + p')).toBe(false);
     expect(anyoneAfter('.a:not(* + .b) > *')).toBe(false);
+    // In brackets it is the same rule: a dialog that closed had the whole window restyled, 22 to 40 ms, for this one.
+    expect(anyoneAfter("svg.arrow:is([aria-haspopup='menu'] *, select + *)")).toBe(true);
+    expect(anyoneAfter("svg:is([aria-haspopup='menu'] .arrow, select + .arrow)")).toBe(false);
   });
 
   it('in every stylesheet of the window', () => {
     const found = windowStyleRules().flatMap(({ file, selectors }) =>
       selectors.filter(anyoneAfter).map((selector) => `${file}: ${selector}`),
+    );
+    expect(found).toEqual([]);
+  });
+});
+
+/** Whether a selector styles every element of a kind that comes after a bare tag (`.a > p + p`, `path ~ path`). */
+const tagAfterTag = (selector: string): boolean =>
+  besides(selector).some(([before, after]) => bare(before) !== null && bare(after) !== null);
+
+/*
+ * The same fault by two tags (alpha.31): what comes before is looked up by its class, id or attribute, and a tag has none,
+ * so such a rule is asked of everything that goes. For `path + path` in one small picture every path of the window was
+ * restyled as a dialog closed. The second and later ones are `path:not(:first-child)`.
+ */
+describe('no rule is for a tag that follows a tag', () => {
+  it('reads the selectors this guard is about', () => {
+    expect(tagAfterTag('[data-sheet] > svg > path + path')).toBe(true);
+    expect(tagAfterTag('.a li:not(.b) ~ li:not(.b)')).toBe(true);
+    expect(tagAfterTag('.a :is(p + p, .b)')).toBe(true);
+    expect(tagAfterTag('.a > path:not(:first-child)')).toBe(false);
+    expect(tagAfterTag('.a + p')).toBe(false);
+    expect(tagAfterTag('span:has(> .a:active) + [data-row-backing]')).toBe(false);
+    expect(tagAfterTag(":is([data-zone='left'], [data-zone='middle']) + hr")).toBe(false);
+    expect(tagAfterTag('.a:has(p + p)')).toBe(false);
+  });
+
+  it('in every stylesheet of the window', () => {
+    const found = windowStyleRules().flatMap(({ file, selectors }) =>
+      selectors.filter(tagAfterTag).map((selector) => `${file}: ${selector}`),
     );
     expect(found).toEqual([]);
   });
