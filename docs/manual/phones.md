@@ -38,7 +38,7 @@ Phones no longer send or receive files. Copy a volunteer's files to this compute
 
 ![The pairing page on a phone, with six boxes for the code Drashti shows](../screenshots/phone-pair.png)
 
-The Phones panel shows this computer’s current network address, including on a Mac. If its network changes, the panel’s address and codes follow while Drashti stays open; keep the phones on the same network and use the new address if they need to reconnect.
+The Phones panel shows this computer’s current network address, including on a Mac. If its network changes, the panel’s address and codes follow while Drashti stays open; keep the phones on the same network and use the new address if they need to reconnect. If the codes show another network than the one the phones are on, turn **Let paired phones and tablets connect** off and on again.
 
 ## The secure address
 
@@ -75,7 +75,7 @@ When this computer's address changes, Drashti makes a new certificate for it the
 
 ![The phone remote with a placeholder PDF live, and its notes](../screenshots/phone-remote-notes.png)
 
-**When the Wi-Fi is slow or drops out.** Wait: do not pair the phone again. It finds Drashti by itself, and what it could not get, such as a lower third's picture, comes by itself too. A tap that reaches Drashti late, when the show has moved on, changes nothing. Look at the phone, then tap again if you still want it.
+**When the Wi-Fi is slow or drops out.** Wait: do not pair the phone again. It finds Drashti by itself, and what it could not get, such as a lower third's picture, comes by itself too. A tap that reaches Drashti late, when the show has moved on, changes nothing, and after **Back**, **Clear slide** or a tapped slide the phone says so. Look at the phone, then tap again if you still want it.
 
 ## A stage display on a tablet
 

@@ -133,7 +133,7 @@ function StreamCard() {
           )}
         </ul>
       )}
-      {on && status?.noSound && <p className="text-xs text-warning">No sound is reaching it</p>}
+      {on && status?.noSound && <p className="text-xs text-warning-fg">No sound is reaching it</p>}
     </Card>
   );
 }

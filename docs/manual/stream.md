@@ -57,7 +57,7 @@ When the stream starts following a show already running, the current picture is 
 **How:**
 
 1. In the Stream panel, open **Record**.
-2. Choose **Record sound** or **Record video**. The header says **REC**.
+2. Choose **Record sound** or **Record video**. The header says **REC**. In Pro Mode, the panel says **Getting the recording ready…** until then: nothing is recorded before **REC** shows.
 3. Press **Stop sound recording** or **Stop video recording** when finished.
 4. The file goes to the **Recording folder** set in **Stream settings**.
 

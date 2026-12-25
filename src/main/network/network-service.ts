@@ -68,7 +68,7 @@ import { referenceInputSchema } from '../../shared/library/shastra';
 import { type HallGroup, hallPicture } from '../../shared/stage/stage-layouts';
 import type { DeviceRepo, DeviceRow } from '../db/show/devices';
 import { isPhoneHotspot, localInterfaceAddresses } from './server/addresses';
-import { RateLimiter } from './server/limits';
+import { RateLimiter, steadyNow, timeLeft } from './server/limits';
 import type { NetworkWorker } from './network-worker';
 import type { PreviewSource } from './pictures/previews';
 import type { SecureListen, SecureStartResult, ServerOptions } from './server/server';
@@ -177,7 +177,7 @@ export interface NetworkDeps {
    * (localInterfaceAddresses) unless given. A test's placeholders (Session 55): the guides' pictures never show a real
    * computer's address.
    */
-  interfaceAddresses?(outBy: string | null): string[];
+  interfaceAddresses?(prefer: readonly string[]): string[];
   /** Which of them this computer goes out by (goesOutBy, addresses.ts). Left out: the computer's own order holds. */
   goesOutBy?(): Promise<string | null | undefined>;
   engine: {
@@ -273,6 +273,8 @@ export interface NetworkDeps {
   log(level: 'info' | 'warn', message: string): void;
   notice?(text: string): void;
   now(): number;
+  /** The time by a clock nobody can set (limits.ts steadyNow when left out): a code ends by it too. */
+  steady?: () => number;
   /**
    * Whether Drashti is let in (Session 54, access by Gmail): while it is not, every device's request, every pairing
    * and every file is refused, here and in the worker. Left out (a test): let in.
@@ -466,16 +468,16 @@ const SEEN_WRITE_MS = 10 * 60 * 1000;
 /** A pairing the network's worker gave up on is undone only this soon after it was made (pairsafe27 858-B). */
 const PAIRED_UNDO_MS = 60_000;
 
-/** A pairing code on offer (startPairing): what it pairs, and until when. */
+/** A pairing code on offer (startPairing): what it pairs, and how long it still works (ms). */
 interface PairingOffer {
   code: string;
   kind: DeviceKind;
   name: string;
-  expiresAt: number;
+  left: () => number;
   wrong: number;
 }
 
-/** What a pairing the worker asked for made: its device, the code it used up (null if none), and when. */
+/** What a pairing the worker asked for made: its device, the code it used up (null if none), and when (steady). */
 interface PairingMade {
   deviceId: string;
   offer: PairingOffer | null;
@@ -496,6 +498,8 @@ export const OFFER_SETTLE_MS = 150;
  * redraws Phones and its codes, and the secure address follows; reading the addresses costs well under a millisecond.
  */
 export const ADDRESS_LOOK_MS = 2_000;
+/** The codes stay at an address once it was first at this many looks in a row (stay): a minute. */
+export const STAY_LOOKS = 30;
 /** How long Phones says this computer moved to another network, unless a phone pairs first. */
 export const MOVED_SAID_MS = 10 * 60_000;
 /** A worker that stopped by itself starts again this long after (as before alpha.28's quit fix: a second). */
@@ -550,8 +554,12 @@ export class NetworkService implements EngineTransport {
   /** While listening (alpha.28): this computer's addresses as last looked at, and the look's timer. */
   private addressKey: string | null = null;
   private addressTimer: ReturnType<typeof setInterval> | null = null;
-  /** The address it goes out by, as the system last said it (askWayOut). */
+  /** The address it goes out by, as the system last said it (askWayOut); never an iPhone's hotspot. */
   private outBy: string | null = null;
+  /** The addresses the codes stay at while they are here, whichever the way out is then (stay). */
+  private stays: string[] = [];
+  /** The first address at the last look, and at how many looks in a row it has been. */
+  private standing: { address: string | undefined; looks: number } = { address: undefined, looks: 0 };
   /** Its last first address on a network (never none): a different one is a move to another network. */
   private lastFirst: string | null = null;
   /** It moved to another network, while Phones says so (MOVED_SAID_MS, or until a phone pairs). */
@@ -569,7 +577,7 @@ export class NetworkService implements EngineTransport {
   private readonly pairedFor = new Map<number, PairingMade>();
   private pairingTimer: NodeJS.Timeout | null = null;
   /** The Chat QR (alpha.23): a code each phone that scans it pairs by, while it is shown. */
-  private chatInvite: { code: string; expiresAt: number; joins: Map<string, number> } | null = null;
+  private chatInvite: { code: string; left: () => number; joins: Map<string, number> } | null = null;
   private chatInviteTimer: NodeJS.Timeout | null = null;
   /** The day's earlier Chat QR codes (review S4): answered "ended", never a wrong try against a live code. */
   private endedChatCodes: string[] = [];
@@ -598,8 +606,10 @@ export class NetworkService implements EngineTransport {
   private readonly audioChanges: RateLimiter;
   private readonly slideSaves: RateLimiter;
   private savingSlide = false;
+  private readonly steady: () => number;
 
   constructor(private readonly deps: NetworkDeps) {
+    this.steady = deps.steady ?? steadyNow;
     this.audioChanges = new RateLimiter(5, 30, () => deps.now());
     this.slideSaves = new RateLimiter(5, 30, () => deps.now());
     this.chatJoins = new RateLimiter(CHAT_JOIN_RATE.perSecond, CHAT_JOIN_RATE.burst, () => this.chatNow());
@@ -687,22 +697,23 @@ export class NetworkService implements EngineTransport {
     // that address, with the panel's secure lines already there, so nothing moves under it.
     const opening = this.serverState === 'listening' && (this.secureState === 'starting' || this.offerHeld);
     const pairing =
-      this.pairing && this.pairing.expiresAt > this.deps.now() && !opening
+      this.pairing && this.pairing.left() > 0 && !opening
         ? {
             code: this.pairing.code,
             kind: this.pairing.kind,
             name: this.pairing.name,
             url: `${pairAt}/pair#c=${this.pairing.code}`,
-            expiresAt: this.pairing.expiresAt,
+            // By the computer's clock, which the window counts it down by.
+            expiresAt: this.deps.now() + this.pairing.left(),
           }
         : null;
-    const invite = this.chatInvite && this.chatInvite.expiresAt > this.chatNow() ? this.chatInvite : null;
+    const invite = this.chatInvite && this.chatInvite.left() > 0 ? this.chatInvite : null;
     const chatInvite: ChatInvite | null = invite
       ? {
           code: invite.code,
           // The chat's own page: a phone already paired keeps its pairing and joins with it (else pairs by the code).
           url: `${addresses[0] ?? `http://localhost:${port}`}${CHAT_PAGE}#c=${invite.code}`,
-          expiresAt: invite.expiresAt,
+          expiresAt: this.chatNow() + invite.left(),
         }
       : null;
     return {
@@ -727,7 +738,8 @@ export class NetworkService implements EngineTransport {
 
   /** This computer's IPv4 addresses on its networks now, as Phones shows them: the first is the codes' address. */
   private ipv4Now(): string[] {
-    const addresses = this.deps.interfaceAddresses?.(this.outBy) ?? localInterfaceAddresses(this.outBy);
+    const prefer = this.outBy === null ? this.stays : [...this.stays, this.outBy];
+    const addresses = this.deps.interfaceAddresses?.(prefer) ?? localInterfaceAddresses(prefer);
     return addresses.filter((a) => !a.includes(':'));
   }
 
@@ -756,10 +768,28 @@ export class NetworkService implements EngineTransport {
       return;
     }
     void this.deps.goesOutBy().then((address) => {
-      // Not said in time: as it was.
-      if (address !== undefined) this.outBy = address;
+      // Not said in time: as it was. An iPhone, on the cable or joined, is there for the internet: the hall's phones
+      // are seldom on its hotspot, so it never comes before another network for being the way out.
+      if (address !== undefined) this.outBy = address !== null && isPhoneHotspot(address) ? null : address;
       this.lookAtAddresses();
+      this.stay();
     });
+  }
+
+  /**
+   * The codes stay at an address for as long as it is here, once it stood first for a minute and is the way out, or
+   * phones are connected (alpha.31): a 4G stick or an Android phone plugged in for the internet becomes the way out,
+   * and the hall's phones cannot reach it. Not before the minute: a cable is all there is for some seconds as the
+   * computer wakes or changes its Wi-Fi. One first only for want of a way out (a mixer's card) gives way. While Phones
+   * says this computer moved, the address before may be back (the Wi-Fi dropped): it is then the codes' again.
+   */
+  private stay(): void {
+    const [first] = this.ipv4Now();
+    const looks = first === this.standing.address ? this.standing.looks + 1 : 1;
+    this.standing = { address: first, looks };
+    if (first === undefined || looks < STAY_LOOKS) return;
+    if (first === this.outBy || this.connected.size > 0)
+      this.stays = [...(this.moved ? this.stays.slice(0, 1) : []), first];
   }
 
   private stopWatchingAddresses(): void {
@@ -801,7 +831,7 @@ export class NetworkService implements EngineTransport {
         }, MOVED_SAID_MS);
       }
       this.lastFirst = first;
-      if (this.pairing && this.pairing.expiresAt > this.deps.now()) this.readySecure();
+      if (this.pairing && this.pairing.left() > 0) this.readySecure();
     }
     this.serverChanged();
   }
@@ -966,6 +996,9 @@ export class NetworkService implements EngineTransport {
     this.deps.settings.set(ON_SETTING, raw);
     this.deps.log('info', raw ? 'Network: turned on' : 'Network: turned off');
     this.triedAgain = 0;
+    // Turned on again, the way out decides afresh.
+    this.stays = [];
+    this.standing = { address: undefined, looks: 0 };
     if (raw) this.startServer();
     else void this.stopServer();
     this.changed();
@@ -1351,7 +1384,7 @@ export class NetworkService implements EngineTransport {
       code,
       kind: kind.data,
       name,
-      expiresAt: this.deps.now() + PAIRING_CODE_TTL_MS,
+      left: timeLeft(PAIRING_CODE_TTL_MS, () => this.deps.now(), this.steady),
       wrong: 0,
     };
     if (this.pairingTimer) clearTimeout(this.pairingTimer);
@@ -1392,7 +1425,7 @@ export class NetworkService implements EngineTransport {
       this.pairedFor.set(id, {
         deviceId: paired.device.id,
         offer: this.pairing === null ? offer : null,
-        at: this.deps.now(),
+        at: this.steady(),
       });
     return paired;
   }
@@ -1406,7 +1439,7 @@ export class NetworkService implements EngineTransport {
   private undoPairing(id: number): void {
     const made = this.pairedFor.get(id);
     this.pairedFor.delete(id);
-    if (!made || this.deps.now() - made.at > PAIRED_UNDO_MS) return;
+    if (!made || this.steady() - made.at > PAIRED_UNDO_MS) return;
     if (made.offer && this.pairing === null) this.pairing = made.offer;
     this.revokeDevice(made.deviceId);
     this.deps.log('info', 'Network: a pairing answered too late was undone');
@@ -1416,9 +1449,8 @@ export class NetworkService implements EngineTransport {
   /** The device typed (or its QR code carried) this code: a new device, and its token, once. */
   pair(code: string, address: string): PairAnswer {
     if (!this.letIn()) return { ok: false, status: 503, message: STOPPED_REFUSAL };
-    const now = this.deps.now();
-    const offer = this.pairing && this.pairing.expiresAt > now ? this.pairing : null;
-    if (this.chatInvite && this.chatInvite.expiresAt <= this.chatNow()) this.endChatCode();
+    const offer = this.pairing && this.pairing.left() > 0 ? this.pairing : null;
+    if (this.chatInvite && this.chatInvite.left() <= 0) this.endChatCode();
     const invite = this.chatInvite;
     const wrong = {
       ok: false as const,
@@ -2151,7 +2183,11 @@ export class NetworkService implements EngineTransport {
     let code = newPairingCode();
     while (code === this.pairing?.code || this.endedChatCodes.includes(code)) code = newPairingCode();
     if (this.chatInvite) this.endChatCode();
-    this.chatInvite = { code, expiresAt: this.chatNow() + CHAT_INVITE_TTL_MS, joins: new Map() };
+    this.chatInvite = {
+      code,
+      left: timeLeft(CHAT_INVITE_TTL_MS, () => this.chatNow(), this.steady),
+      joins: new Map(),
+    };
     if (this.chatInviteTimer) clearTimeout(this.chatInviteTimer);
     this.chatInviteTimer = setTimeout(() => {
       this.chatInviteTimer = null;

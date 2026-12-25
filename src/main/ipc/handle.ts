@@ -1,6 +1,7 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import { STOPPED_REFUSAL } from '../../shared/access/access';
 import type { InvokeChannel, InvokeResult } from '../../shared/bridge/ipc';
+import { isDamage } from '../library/pdf/pages';
 import { ipcRequestAllowed } from '../security/ipc-authority';
 
 /**
@@ -154,7 +155,8 @@ export function sayUnsaved(says: typeof unsaved): void {
 /**
  * What a request whose handler threw answers: not done, in words, in the shape its own refusal has (the slide editor
  * waited at "Saving…" for ever for an answer that never came, and nothing said why). `again`: only for now, so an Undo
- * keeps its step to be pressed again (renderer library/undo/undo.ts). Any other error is thrown on.
+ * keeps its step to be pressed again (renderer library/undo/undo.ts); never for a damaged library, where a step refused
+ * every time would stand before all the others. Any other error is thrown on.
  */
 function answerFor(channel: string, error: unknown, changes: boolean): unknown {
   const words = unsaved?.words(error) ?? null;
@@ -163,7 +165,7 @@ function answerFor(channel: string, error: unknown, changes: boolean): unknown {
   if (changes) unsaved?.tell(words);
   const refusal = lock?.refusals.get(channel)?.() as { ok?: unknown; message?: unknown } | null | undefined;
   if (refusal?.ok === false && typeof refusal.message === 'string')
-    return { ...refusal, message: words, again: true };
+    return { ...refusal, message: words, again: !isDamage(error) };
   throw error;
 }
 

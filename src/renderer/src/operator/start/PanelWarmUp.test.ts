@@ -196,7 +196,7 @@ describe('the primary button’s kind, kept in use', () => {
     expect(flat).toMatch(/^<span[^>]*aria-hidden="true"[^>]*inert=""[^>]*data-chip-warm-up=""/u);
     expect(flat).toMatch(/class="[^"]*overflow-hidden will-change-transform"/u);
     expect(flat).not.toContain('<svg');
-    expect(flat.match(/linear-gradient\(([^)]*)\)/u)?.[1]?.split(',').length).toBeGreaterThan(8);
+    expect(/linear-gradient\(([^)]*)\)/u.exec(flat)?.[1]?.split(',').length).toBeGreaterThan(8);
     expect(flat).toContain('box-shadow:0 28px 4px');
     expect(flat.lastIndexOf('<span class="absolute inset-px bg-panel"')).toBeGreaterThan(
       flat.indexOf('box-shadow'),

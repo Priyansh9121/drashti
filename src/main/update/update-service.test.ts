@@ -11,6 +11,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
   writeSync,
@@ -34,7 +35,12 @@ import { UpdateService } from './update-service';
 // as they are.
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof NodeFs>();
-  return { ...fs, createWriteStream: vi.fn(fs.createWriteStream), rmSync: vi.fn(fs.rmSync) };
+  return {
+    ...fs,
+    createWriteStream: vi.fn(fs.createWriteStream),
+    rmSync: vi.fn(fs.rmSync),
+    unlinkSync: vi.fn(fs.unlinkSync),
+  };
 });
 
 const servers: Server[] = [];
@@ -484,6 +490,54 @@ describe('a pending update, after a restart (Session 30)', () => {
     next.quit();
     expect(ran).toEqual([file]);
     expect(existsSync(join(t.dir, 'pending.json'))).toBe(false);
+  });
+
+  it('no room at the quit is said at the next start only, not at every start after it (alpha.31)', async () => {
+    const t = service('http://127.0.0.1:9', { current: '1.0.0' });
+    const file = pend(t.dir, '1.0.1', body);
+    const note = join(t.dir, 'pending.json');
+    writeFileSync(
+      note,
+      JSON.stringify({ version: '1.0.1', file, sha512: sha(body), why: 'Placeholder: no room' }),
+    );
+    const said = t.make();
+    await until(() => said.view().phase === 'ready');
+    expect(said.view()).toMatchObject({ installOnQuit: true, message: 'Placeholder: no room' });
+    // Drashti stopped with no quit, and there is room by now.
+    const next = t.make();
+    await until(() => next.view().phase === 'ready');
+    expect(next.view()).toMatchObject({ installOnQuit: true, message: null });
+    next.quit();
+    expect(t.installed).toEqual([file]);
+  });
+
+  it('turned off while Windows holds its note: said, and the switch stays on, as the update still installs (alpha.31)', async () => {
+    const t = service('http://127.0.0.1:9', { current: '1.0.0' });
+    pend(t.dir, '1.0.1', body);
+    const note = join(t.dir, 'pending.json');
+    const u = t.make();
+    await until(() => u.view().installOnQuit);
+    const real = vi.mocked(unlinkSync).getMockImplementation();
+    vi.mocked(unlinkSync).mockImplementation(() => {
+      throw Object.assign(new Error('EPERM: placeholder'), { code: 'EPERM' });
+    });
+    try {
+      expect(await u.setInstallOnQuit(false)).toMatchObject({
+        ok: true,
+        view: { installOnQuit: true, message: expect.stringContaining('could not be turned off') as string },
+      });
+      expect(existsSync(note)).toBe(true);
+    } finally {
+      if (real) vi.mocked(unlinkSync).mockImplementation(real);
+    }
+    // Let go: off, and the words go with it.
+    expect(await u.setInstallOnQuit(false)).toMatchObject({
+      ok: true,
+      view: { installOnQuit: false, message: null },
+    });
+    expect(existsSync(note)).toBe(false);
+    u.quit();
+    expect(t.installed).toEqual([]);
   });
 
   it('a signed Mac that stopped as it took the update is given it again, or the switch is off (alpha.31)', async () => {

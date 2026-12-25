@@ -176,7 +176,7 @@ describe('Sabha flow on a phone in the UI pass (alpha.28, P7; audit 6 P3, P4, P6
     expect(words(html)).toContain(FLOW_PHONE_WORDS.none);
   });
 
-  it('says it is reading only after half a second, in the page’s one way of waiting (ui/States Loading)', () => {
+  it('says it is reading only after 0.4 s, in the page’s one way of waiting (ui/States Loading)', () => {
     showing(null);
     for (const html of [section(), sheet()]) {
       expect(html).toMatch(

@@ -105,14 +105,14 @@ export function CentredPlace({ children, ...data }: { children: ReactNode } & Da
 }
 
 /**
- * Waiting for something to arrive (Sessions 31–36): said only after half a second, or at once where the
+ * Waiting for something to arrive (Sessions 31–36): said only after 0.4 s, or at once where the
  * wait is known to be long (`immediate`: starting the stream's picture, asking for an update). Its status
  * box is there from the start, its words hidden until then (keeping their room), so a screen reader hears
  * them as they come. The box says when it came and when its words showed (`data-since`, `data-shown-at`:
- * performance.now() as each reached the page, Session 37), so the half second can be checked on any machine.
+ * performance.now() as each reached the page, Session 37), so the 0.4 s can be checked on any machine.
  *
  * `unseen` (alpha.31): for a place whose shapes already stand there while it waits (OperatorSkeleton30). Those are drawn
- * and say nothing, so a screen reader is told here, in the same words after the same half second; no sign is drawn.
+ * and say nothing, so a screen reader is told here, in the same words after the same 0.4 s; no sign is drawn.
  *
  * Its sign is the one that goes with its words (ui/numbers/Waiting.tsx, alpha.31).
  */
@@ -129,7 +129,7 @@ export function Loading({
 }) {
   const shown = useLongWait(immediate);
   const box = useRef<HTMLDivElement>(null);
-  // Written as the page takes each in, before the half second's timer is even set (layout effects run first).
+  // Written as the page takes each in, before the wait's timer is even set (layout effects run first).
   useLayoutEffect(() => {
     box.current?.setAttribute('data-since', performance.now().toFixed(1));
   }, []);

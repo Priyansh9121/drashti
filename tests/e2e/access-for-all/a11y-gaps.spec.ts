@@ -137,7 +137,7 @@ test('in forced colours (a Windows contrast theme) the chosen tab and the focus 
 // D6: the approved Console keeps its quiet 1px rest line. Hold the original3:1 floor on BOTH
 // neighbours during hover, keyboard focus and actual dragging, for every approved palette.
 // At one pixel to a px, as most halls' screens draw: half a pixel off, a line of 1 px is smeared over two there.
-test('Console divider lines retain their quiet paint and meet 3:1 on both neighbours when active, all 55 colours', async () => {
+test('Console divider lines retain their quiet paint and meet 3:1 on both neighbours when active, in every colour', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id }, undefined, {}, [
     ...PLAIN_COLOURS,

@@ -170,7 +170,7 @@ export interface Place {
 
 /** Never pressed: what leaves this computer, ends Drashti, changes what it is, or writes outside the test's folder. */
 const NEVER =
-  /\bquit\b|print|sign out|sign in|check (for|now|again)|install|download|restart|as a node|back up library|restore library|diagnostics|^send/iu;
+  /\bquit\b|print|sign out|sign in|another gmail|check (for|now|again)|install|download|restart|as a node|back up library|restore library|diagnostics|^send/iu;
 /** In the menu, by its exact words: what opens a window of the Mac's own, which no page has (macsOwnOpens). */
 const MACS_OWN = new Set(['Automatic Error Reports…']);
 /** And Save Diagnostics' three: each saves a file on the Desktop, which here is a folder of the test's (savesOnDesktop). */

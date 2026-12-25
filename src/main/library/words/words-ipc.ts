@@ -8,6 +8,7 @@ import type { Db } from '../../db/base/database';
 import { handle } from '../../ipc/handle';
 import { log } from '../../logs/log';
 import { driveFull, errorCode, isFull } from '../../plain-errors';
+import { isDamage } from '../pdf/pages';
 import type { Revisions } from '../slides/revisions';
 import type { NewSlideLook } from './words';
 import { presentationFromWords, tooManySlides } from './words';
@@ -33,7 +34,8 @@ export interface WordsIpcDeps {
 
 const wordsSchema = z.string().max(200_000);
 /** A new presentation's name: cleaned as Rename… cleans a name, the window's and a phone's alike (C15, FT-1). */
-const nameSchema = cleanNameSchema(200);
+const NAME_MAX = 200;
+const nameSchema = cleanNameSchema(NAME_MAX);
 const onlyOperator = { ok: false as const, message: 'Only the operator window can change presentations.' };
 /** Undo of a kept change refused by the library (the owner's O6 A): the drive full, or any other reason. */
 const UNDO_FULL = driveFull('then Undo again', 'Could not undo: this computer’s drive');
@@ -64,7 +66,13 @@ export function registerWordsIpc({
     writeWords<NewFromWordsResult>(() => {
       const n = nameSchema.safeParse(name);
       const words = wordsSchema.safeParse(text);
-      if (!n.success) return { ok: false, message: 'Give the presentation a name.' };
+      if (!n.success)
+        return {
+          ok: false,
+          message: n.error.issues.some((i) => i.code === 'too_big')
+            ? `A presentation’s name has ${String(NAME_MAX)} letters at most.`
+            : 'Give the presentation a name.',
+        };
       if (!words.success) return { ok: false, message: 'Those words cannot be saved.' };
       // In one form, NFC (Sessions 31–36, I18N-6): text enters the library here.
       const typed = nfc(words.data);
@@ -115,6 +123,8 @@ export function registerWordsIpc({
     try {
       back = putBack();
     } catch (error) {
+      // A damaged library refuses it every time: said as any change's refusal is, and its step goes (ipc/handle.ts).
+      if (isDamage(error)) throw error;
       log.error(`Undo of a kept change refused (${errorCode(error) ?? 'no code'}); its copies are kept`);
       return { ok: false, again: true, message: isFull(error) ? UNDO_FULL : UNDO_NOT_SAVED };
     }

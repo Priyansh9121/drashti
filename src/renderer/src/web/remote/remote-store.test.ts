@@ -504,6 +504,43 @@ describe('the phone’s open playlist', () => {
     expect(tools.usePhoneTools.getState().docs.has('other')).toBe(true);
   });
 
+  it('asks again for the slides shown when their one read failed while the feed lives on, until they are there or refused', async () => {
+    await proHall();
+    vi.useFakeTimers();
+    try {
+      const deckReads = () => askedPaths().filter((url) => url === '/api/v1/presentations/deck').length;
+      /** The newest read answered, and what it sets going done. */
+      const said = async (status: number, body: object) => {
+        replies.at(-1)?.(
+          new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
+        );
+        await vi.advanceTimersByTimeAsync(0);
+      };
+      const refused = { ok: false, message: 'Placeholder: not now' };
+      remote.view({ presentationId: 'deck', item: null });
+      expect(deckReads()).toBe(1);
+      await said(500, refused);
+      expect(deckReads(), 'not at once').toBe(1);
+      await vi.advanceTimersByTimeAsync(remote.READ_AGAIN_MS);
+      expect(deckReads()).toBe(2);
+      await said(200, { ok: true, presentation: { id: 'deck' } });
+      expect(remote.useRemote.getState().doc).toMatchObject({ id: 'deck' });
+      await vi.advanceTimersByTimeAsync(remote.READ_AGAIN_MS * 3);
+      expect(deckReads(), 'there: never asked for again').toBe(2);
+
+      // Another one opened meanwhile: the first is not asked for again. One that is gone is asked for once.
+      remote.view({ presentationId: 'other', item: null });
+      await said(500, refused);
+      remote.view({ presentationId: 'deck', item: null });
+      await said(404, refused);
+      const asked = askedPaths().length;
+      await vi.advanceTimersByTimeAsync(remote.READ_AGAIN_MS * 3);
+      expect(askedPaths()).toHaveLength(asked);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a connection whose first hall read failed lets go of every row once a later hall answers, whoever reads it (a24-review-phonefix S2)', async () => {
     // A phone away while a deck was edited, then back with its first hall refused: the onOnline chain stopped, and a
     // later change naming another deck let go of that one alone, so the edited deck stayed as it was before.

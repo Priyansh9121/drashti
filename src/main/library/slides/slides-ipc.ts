@@ -55,8 +55,8 @@ export interface SlidesIpcDeps {
   changed: (presentationIds: string[]) => void;
   /** Slides saved (Session 55, Part 17a: from the slide editor's window): the operator window's Undo puts them back. */
   saved?: (saved: SlidesSaved, event: IpcMainInvokeEvent) => void;
-  /** The slide editor's window is open: the slides it asked for last are the ones it has. */
-  editorOpen?: () => boolean;
+  /** The slide editor's window is open with this page: the slides that it asked for last are the ones it has. */
+  editorOpen?: (page: IpcMainInvokeEvent['sender']) => boolean;
   /**
    * A deck's source preparation or Insert PDF pages brought back media deleted from Media, or changed how a file plays
    * (review3's S1 on F1, alpha.27): other presentations may show it, so Main tells every window, naming none.
@@ -232,7 +232,7 @@ export function registerSlidesIpc({
       if (editStoredRequest.safeParse(rawRequest).success)
         return {
           ...stored,
-          ...(inEditor?.id === doc.presentationId && editorOpen() ? { inEditor: true } : {}),
+          ...(inEditor?.id === doc.presentationId && editorOpen(inEditor.page) ? { inEditor: true } : {}),
         };
       const request = editSourceRequest.safeParse(rawRequest);
       if (request.success) inEditor = { id: doc.presentationId, page: e.sender };

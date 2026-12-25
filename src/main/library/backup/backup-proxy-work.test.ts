@@ -73,7 +73,10 @@ describe('a backup taken while a video’s smaller copy is being made (S36)', ()
     const { dir, mediaDir, work } = makingACopy();
     const dbFile = join(dir, 'drashti.sqlite');
     const db = new Database(dbFile);
-    db.exec('CREATE TABLE things (name TEXT)');
+    db.exec(
+      `CREATE TABLE things (name TEXT);
+       CREATE TABLE media (name TEXT, path TEXT, bytes INTEGER, missing INTEGER DEFAULT 0, deleted_at TEXT)`,
+    );
     db.pragma('user_version = 5');
     db.close();
     const drive = join(dir, 'drive');

@@ -243,6 +243,15 @@ describe('AppearanceService', () => {
     const again = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     again.start(new Computer(true));
     expect(again.shown().id).toBe(DARK);
+    // Unless it can be written as Drashti quits: nobody was told to choose again.
+    expect(service.setSwitches('tide')).toBe(true);
+    rmSync(join(dir, `${APPEARANCE_FILE}.writing`), { recursive: true });
+    service.stop();
+    expect(kept(dir)).toMatchObject({ choice: LIGHT, switches: 'tide' });
+    // Written, a quit writes nothing more.
+    rmSync(join(dir, APPEARANCE_FILE));
+    service.stop();
+    expect(existsSync(join(dir, APPEARANCE_FILE))).toBe(false);
   });
 
   it('sets aside a file it cannot read and follows the computer, saying so', () => {

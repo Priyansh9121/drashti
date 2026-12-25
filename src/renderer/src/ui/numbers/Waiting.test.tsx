@@ -1,9 +1,17 @@
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tellShow31 } from '../../motion/showpieces/show-asked';
 import { Loading } from '../panels/States';
 import type { WaitingKind } from './Waiting';
-import { going, Waiting, waitingFor, WaitWords } from './Waiting';
+import { going, useLongWait, Waiting, waitingFor, WaitWords } from './Waiting';
+
+// A page drawn to its words alone runs no effect: they are kept here, to be run by the one test that asks for them.
+const effects = vi.hoisted((): (() => unknown)[] => []);
+vi.mock('react', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  useEffect: (effect: () => unknown) => effects.push(effect),
+}));
 
 const KINDS: WaitingKind[] = ['short', 'files', 'making', 'joining', 'searching', 'long'];
 const drawn = (kind: WaitingKind, done?: number) =>
@@ -42,6 +50,21 @@ describe('the signs of waiting', () => {
     expect(renderToStaticMarkup(<Loading immediate label={words} />)).toContain(`data-waiting="${kind}"`);
     expect(renderToStaticMarkup(<WaitWords>{words}</WaitWords>)).toContain(`data-waiting="${kind}"`);
   });
+});
+
+it('a wait goes unsaid for 0.4 s, and one known to be long is said at once', () => {
+  const asked = vi.spyOn(globalThis, 'setTimeout').mockReturnValue(0 as unknown as NodeJS.Timeout);
+  const Wait = ({ known = false }: { known?: boolean }) => (useLongWait(known) ? 'said' : 'unsaid');
+  const after = (wait: ReactElement) => {
+    effects.length = 0;
+    asked.mockClear();
+    const words = renderToStaticMarkup(wait);
+    for (const effect of effects) effect();
+    return [words, asked.mock.calls.map(([, ms]) => ms)];
+  };
+  expect(after(<Wait />)).toEqual(['unsaid', [400]]);
+  expect(after(<Wait known />)).toEqual(['said', []]);
+  asked.mockRestore();
 });
 
 /** One watcher as the browser's, that says what the test has it say. */

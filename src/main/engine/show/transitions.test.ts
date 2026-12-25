@@ -181,6 +181,12 @@ describe('transitions', () => {
     });
     long.engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 0 });
     expect(long.engine.current.layers.background).toMatchObject({ fade: { durationMs: 1500 } });
+    // So a kirtan's Word by word, which comes line by line.
+    long.source.set('k', [{ ...textSlide('k', 'One'), kirtan: true }], [[bg('pic-2')]], {
+      transition: { kind: 'words', durationMs: 5000 },
+    });
+    long.engine.dispatch({ type: 'goLive', presentationId: 'k', slideIndex: 0 });
+    expect(long.engine.current.layers.background).toMatchObject({ fade: { durationMs: 1100 } });
   });
 
   it('do not run again when the live slide is refreshed or put back after a restart', () => {

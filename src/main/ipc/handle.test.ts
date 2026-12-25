@@ -237,6 +237,21 @@ describe('a change the library refused', () => {
     expect(logged).toEqual([`${IPC.library.saveSlides} failed`, `${IPC.library.saveSlides} failed`]);
   });
 
+  it('is not worth another try where the library file itself is damaged, so an Undo refused by it stands before no other', async () => {
+    const { said } = ready();
+    for (const code of ['SQLITE_CORRUPT', 'SQLITE_CORRUPT_VTAB', 'SQLITE_NOTADB']) {
+      handle(IPC.library.restoreRevision, () => {
+        throw Object.assign(new Error('placeholder: damaged, not full'), { code });
+      });
+      expect(await handlers.get(IPC.library.restoreRevision)?.(page, 'p-1'), code).toEqual({
+        ok: false,
+        message: 'Placeholder: the drive is full.',
+        again: false,
+      });
+    }
+    expect(said).toHaveLength(3);
+  });
+
   it('is told where the answer has no place for words too; reading is not', async () => {
     const { said } = ready();
     handle(IPC.flow.remove, () => full());

@@ -20,7 +20,11 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Pro Mode: Audio and Video are sliders with a − and a + key, and with no tool open, LIVE lists what is on the screens. Simple Mode: Picture in Picture is in the top bar.
 - Oops also takes back music or a short video started by mistake. Quitting asks first about slides and lower thirds you have not saved.
 - Safer in a sabha: on a Mac, Command+H no longer hides the hall’s picture. A weak Wi-Fi no longer unpairs a phone or a screen computer. Countdowns, videos and recordings stay right when the computer’s clock is changed.
-- On a slow computer most of the new slide changes are a plain Fade, and the big timers move less or stand still. To calm Drashti’s own window, use Motion and Moving in View › Appearance….
+- On a slow computer most of the new slide changes are a plain Fade, and the big timers move less or stand still.
+- An updated computer keeps its Motion. To see every new movement in Drashti’s own window, choose Bold in View › Appearance…; Calm and Reduced quieten it.
+- A backup no longer stops at a picture, video or sound that cannot be read: it names it. A scheduled backup keeps the good copy it already has of one that is damaged or missing here.
+- A press from a phone that arrives late, after the show has moved on, changes nothing.
+- While a recording gets ready, the Stream panel says so until REC shows.
 - Next, Back, Oops, Black-out and Clear all never move, whatever the colour.
 - A bundle for another mandir whose slides use a new slide change opens only in alpha.31.
 - Still open: on test computers Drashti rarely crashed while quitting, Next is slow now and then, and sound and picture can be slightly apart. Some older lower thirds pause for a moment the first time: open all the hall’s screens and take each one once before the sabha.

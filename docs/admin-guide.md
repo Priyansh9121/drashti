@@ -241,6 +241,8 @@ A click on a column's heading sorts by it, a second the other way (it opens with
 
 **Original documents.** The PDF and PowerPoint files Drashti keeps so their pages can be edited go with the library in every backup, with or without the media, and the size Drashti shows before a backup counts them. If one is missing or damaged on this computer, a scheduled backup keeps the whole copy an earlier one put on the drive, and says nothing. When there is no whole copy anywhere, the backup still goes ahead without it and says so once it has finished: "…1 original document was missing or damaged, so it isn’t in this backup: “Name”. Its slides are in the backup." A backup by hand says it at once; a scheduled one on a status card (**OK** closes it) and in **Scheduled Backups…** Its slides still play; only changing its pages in the editor needs the original, and a backup made before it went missing brings it back (restoring puts back the whole library as it was then).
 
+**Pictures, videos and sounds.** One that is damaged, missing or cannot be read does not stop a backup. A scheduled backup names it once it has finished, on a status card and in **Scheduled Backups…**, and keeps the good copy an earlier one put on the drive, if there is one. A backup by hand leaves out a file it cannot read, takes a damaged one as it is, and names both; it does not name a missing one.
+
 **Restoring.** Never restore during a sabha: the screens go black, with nothing on them afterwards.
 
 1. Choose **File**, then **Restore Library…**, and choose a backup folder (for a scheduled one, a "Drashti backup …" folder inside "Drashti scheduled backups"). Drashti asks first, then reads the whole backup.

@@ -216,7 +216,7 @@ describe('the chat’s wait, problem and empty day, each said as what it is (alp
     expect(composerProblem({ chat: day, problem: 'Placeholder refusal.' })).toBe('Placeholder refusal.');
   });
 
-  it('while it is read, says so only after half a second, in the page’s one way of waiting (ui/States Loading)', () => {
+  it('while it is read, says so only after 0.4 s, in the page’s one way of waiting (ui/States Loading)', () => {
     const html = place(null, null);
     expect(html).toMatch(/role="status"[^>]*><span class="[^"]*\binvisible\b[^"]*">.*Reading the chat…/su);
     expect(html).not.toContain('data-testid="chat-read-problem"');

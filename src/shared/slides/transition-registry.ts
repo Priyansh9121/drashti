@@ -152,14 +152,17 @@ export const isAddedTransition = (kind: TransitionKind): kind is AddedTransition
 /** The longest a change runs that plays because it was chosen (the lead, 23 Dec: nothing over about a second). */
 export const LONGEST_CHOSEN_MS31 = 1100;
 /** How long such a change is drawn, whatever it was saved with. */
-export const chosenLength31 = (kind: TransitionKind, durationMs: number): number =>
+const chosenLength31 = (kind: TransitionKind, durationMs: number): number =>
   Math.min(LONGEST_CHOSEN_MS31, isAddedTransition(kind) ? Math.max(300, durationMs) : durationMs);
 
-/** How long a hall draws a change: a Dawn saved with five seconds is over in one and a half. A deck's own is its own. */
-export function drawnLength(change: Transition): number {
+/**
+ * How long a hall draws a change: a Dawn saved with five seconds is over in one and a half. A deck's own is its own.
+ * `kirtan`: the slide coming on is a kirtan's, where Word by word is Line cascade, one of WORD_MOVES31.
+ */
+export function drawnLength(change: Transition, kirtan = false): number {
   const { kind, durationMs } = change;
   if (isDeckNativeTransition(change)) return durationMs;
-  if (WORD_MOVES31.includes(kind)) return chosenLength31(kind, durationMs);
+  if (WORD_MOVES31.includes(kind) || (kind === 'words' && kirtan)) return chosenLength31(kind, durationMs);
   return isPhase2Transition(kind) ? phase2Length(kind, durationMs) : durationMs;
 }
 
@@ -176,11 +179,11 @@ export const fadesPressedAgain = (kind: TransitionKind): boolean =>
 export function asPressed(
   chosen: Transition | undefined,
   at: number,
-  before: { shownAt: number; transition?: Transition } | null,
+  before: { shownAt: number; transition?: Transition; slide?: { kirtan?: boolean } } | null,
 ): Transition | undefined {
   if (!chosen || !fadesPressedAgain(chosen.kind)) return chosen;
   const since = before?.transition ? at - before.shownAt : -1;
-  if (before?.transition && since >= 0 && since < drawnLength(before.transition))
+  if (before?.transition && since >= 0 && since < drawnLength(before.transition, before.slide?.kirtan))
     return { kind: 'dissolve', durationMs: 500 };
   const least = leastTime(chosen.kind, 0);
   return chosen.durationMs >= least ? chosen : { ...chosen, durationMs: least };

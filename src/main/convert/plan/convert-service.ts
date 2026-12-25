@@ -772,31 +772,36 @@ export class ConvertService {
     said = 'A file converted already was used again: what uses it now uses its copy',
   ): void {
     const db = this.deps.db;
-    const more = moveMedia(db, originalId, done.converted_id);
-    const lists = Object.values(more) as (string[] | undefined)[];
-    if (lists.every((ids) => !ids || ids.length === 0)) return;
-    let was: Moved;
-    try {
-      was = movedSchema.parse(JSON.parse(done.moved));
-    } catch {
-      was = { cues: [], items: [], kirtans: [], elements: [], props: [], themes: [] };
-    }
-    const merged: Moved = {
-      cues: [...was.cues, ...more.cues],
-      items: [...was.items, ...more.items],
-      kirtans: [...was.kirtans, ...more.kirtans],
-      elements: [...was.elements, ...more.elements],
-      props: [...was.props, ...more.props],
-      themes: [...was.themes, ...more.themes],
-      tracks: [...(was.tracks ?? []), ...(more.tracks ?? [])],
-      // Kept for Undo as the first move kept them (they were left out here before).
-      decks: [...(was.decks ?? []), ...(more.decks ?? [])],
-      wallpapers: [...(was.wallpapers ?? []), ...(more.wallpapers ?? [])],
-      stageLayouts: [...(was.stageLayouts ?? []), ...(more.stageLayouts ?? [])],
-    };
-    db.prepare('UPDATE media_conversions SET moved = ? WHERE id = ?').run(JSON.stringify(merged), done.id);
+    // Moved and kept for Undo in one: refused between the two, no Undo would move them back.
+    const moved = db.transaction(() => {
+      const more = moveMedia(db, originalId, done.converted_id);
+      const lists = Object.values(more) as (string[] | undefined)[];
+      if (lists.every((ids) => !ids || ids.length === 0)) return null;
+      let was: Moved;
+      try {
+        was = movedSchema.parse(JSON.parse(done.moved));
+      } catch {
+        was = { cues: [], items: [], kirtans: [], elements: [], props: [], themes: [] };
+      }
+      const merged: Moved = {
+        cues: [...was.cues, ...more.cues],
+        items: [...was.items, ...more.items],
+        kirtans: [...was.kirtans, ...more.kirtans],
+        elements: [...was.elements, ...more.elements],
+        props: [...was.props, ...more.props],
+        themes: [...was.themes, ...more.themes],
+        tracks: [...(was.tracks ?? []), ...(more.tracks ?? [])],
+        // Kept for Undo as the first move kept them (they were left out here before).
+        decks: [...(was.decks ?? []), ...(more.decks ?? [])],
+        wallpapers: [...(was.wallpapers ?? []), ...(more.wallpapers ?? [])],
+        stageLayouts: [...(was.stageLayouts ?? []), ...(more.stageLayouts ?? [])],
+      };
+      db.prepare('UPDATE media_conversions SET moved = ? WHERE id = ?').run(JSON.stringify(merged), done.id);
+      return more;
+    })();
+    if (!moved) return;
     this.deps.log('info', said);
-    this.deps.libraryChanged(presentationsMoved(db, more));
+    this.deps.libraryChanged(presentationsMoved(db, moved));
   }
 
   /** Undo a conversion: everything that was moved to the copy goes back to the original. */
@@ -815,12 +820,15 @@ export class ConvertService {
     } catch {
       return { ok: false, message: 'That conversion cannot be undone.' };
     }
-    moveBack(this.deps.db, moved, row.original_id, row.converted_id);
-    this.deps.db
-      .prepare("UPDATE media_conversions SET undone_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
-      .run(id.data);
+    const { db } = this.deps;
+    db.transaction(() => {
+      moveBack(db, moved, row.original_id, row.converted_id);
+      db.prepare(
+        "UPDATE media_conversions SET undone_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+      ).run(id.data);
+    })();
     this.deps.log('info', 'A conversion was undone: the original is used again');
-    this.deps.libraryChanged(presentationsMoved(this.deps.db, moved));
+    this.deps.libraryChanged(presentationsMoved(db, moved));
     return { ok: true };
   }
 
@@ -1038,7 +1046,7 @@ export class ConvertService {
       },
     );
     child.stderr.on('data', (d: Buffer) => {
-      reader.push(d.toString());
+      reader.push(d);
     });
     const code = await new Promise<number | null>((resolve) => {
       child.on('error', () => {
@@ -1509,7 +1517,7 @@ export class ConvertService {
       },
     );
     child.stderr.on('data', (d: Buffer) => {
-      reader.push(d.toString());
+      reader.push(d);
     });
     const ended = new Promise<number | null>((resolve) => {
       child.on('error', () => {

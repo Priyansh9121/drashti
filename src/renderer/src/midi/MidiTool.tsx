@@ -16,14 +16,12 @@ export function openMidiDialog(): void {
   useMidiDialog.setState({ open: true });
 }
 
+export function closeMidiDialog(): void {
+  useMidiDialog.setState({ open: false });
+}
+
 /** The MIDI controller's window, wherever it was asked for. */
 export function MidiDialogHost() {
   const open = useMidiDialog((s) => s.open);
-  return open ? (
-    <MidiDialog
-      onClose={() => {
-        useMidiDialog.setState({ open: false });
-      }}
-    />
-  ) : null;
+  return open ? <MidiDialog onClose={closeMidiDialog} /> : null;
 }

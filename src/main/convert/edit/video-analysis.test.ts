@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MediaRepo } from '../../db/media/media';
 import { openDatabase, type Db } from '../../db/base/database';
 import { sha256File } from '../../import/media/media-store';
+import { filesIn } from '../../library/backup/backup';
 import type { DetailsRow } from '../../media/playing/media-details';
 import { testFfmpeg } from '../../testing/processes/ffmpeg-here';
 import { ConvertService, type CopyOptions, type FitResult } from '../plan/convert-service';
@@ -213,6 +214,11 @@ it.each([
     expect(analysis.get('m')).toMatchObject({ ok: true, analysis: { state: 'ready' } });
     expect(queued).toHaveBeenCalledTimes(1);
     expect(readdirSync(join(dir, 'video-analysis'))).toContain(`${digest}-song-v1.json`);
+    // It is made again as the song plays, so no backup takes it; a video's, which its editor waits for, goes along.
+    writeFileSync(join(dir, 'video-analysis', `${digest}-0-v1.json`), '{}');
+    const backedUp = (await filesIn(dir)).map((file) => file.path);
+    expect(backedUp).not.toContain(join('video-analysis', `${digest}-song-v1.json`));
+    expect(backedUp).toContain(join('video-analysis', `${digest}-0-v1.json`));
   },
   15_000,
 );

@@ -81,24 +81,24 @@ describe('ShowEngine', () => {
       });
     });
 
-    it('no other press of a phone that comes late, over a Wi-Fi that broke, undoes what the show has done since (alpha.31)', () => {
+    it('no other press of a phone that comes late, over a Wi-Fi that broke, undoes what the show has done since, and each says so (alpha.31)', () => {
       const { engine } = setup();
       engine.dispatch(goLive('p1', 1));
       const seen = { rev: engine.rev, session: engine.session };
       engine.dispatch(goLive('p1', 2));
       const now = engine.current;
-      for (const late of ['back', 'previous'] as const)
-        expect(engine.dispatch({ type: late, ...seen })).toEqual({
-          ok: true,
-          changed: false,
-          rev: engine.rev,
-        });
       for (const late of [
+        { type: 'back', ...seen },
+        { type: 'previous', ...seen },
         { ...goLive('p1', 0), ...seen },
         { type: 'playItem', playlistId: 'l1', itemId: 'i1', ...seen },
         { type: 'clearLayer', layer: 'slide', ...seen },
       ] as const)
-        expect(engine.dispatch(late)).toMatchObject({ ok: false, error: 'moved-on' });
+        expect(engine.dispatch(late), late.type).toEqual({
+          ok: false,
+          error: 'moved-on',
+          message: 'The show had moved on before this came through. Press it again if you still want it.',
+        });
       expect(engine.current).toBe(now);
       // Seen as it is now, or sent without a revision (Companion, an older phone): done.
       expect(engine.dispatch({ type: 'back', rev: engine.rev, session: engine.session })).toMatchObject({

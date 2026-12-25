@@ -187,13 +187,23 @@ function catchUpLive(): void {
   if (v?.item && viewing?.presentationId === v.presentationId && viewing.item === null) view(v, false);
 }
 
+/** How long after a read of the slides shown that failed they are asked for again (ms). */
+export const READ_AGAIN_MS = 3000;
+let readAgain: ReturnType<typeof setTimeout> | undefined;
+
 async function loadDoc(presentationId: string): Promise<void> {
+  clearTimeout(readAgain);
   if (!mayRead()) return;
   const r = await api<{ presentation: PresentationDoc }>(
     `/api/v1/presentations/${encodeURIComponent(presentationId)}`,
   );
-  if (r.ok && useRemote.getState().viewing?.presentationId === presentationId)
-    useRemote.setState({ doc: r.presentation });
+  if (useRemote.getState().viewing?.presentationId !== presentationId) return;
+  clearTimeout(readAgain);
+  if (r.ok) useRemote.setState({ doc: r.presentation });
+  // While the feed lives on nothing else asks for them, and the phone stayed at "Opening…" until the next thing went
+  // live. Not where Drashti's answer is that this phone may not have them, or that they are gone.
+  else if (![401, 403, 404].includes(r.status))
+    readAgain = setTimeout(() => void loadDoc(presentationId), READ_AGAIN_MS);
 }
 
 /** Show a playlist item's slides (it does not go live until a slide is tapped); on a phone, on the Show tab. */

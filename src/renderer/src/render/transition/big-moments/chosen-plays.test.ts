@@ -108,6 +108,11 @@ describe('a change the volunteer chose', () => {
         expect(drawn.movement, kind).toBe('calm');
         expect(drawn.words, kind).toBeNull();
         if (isAddedTransition(kind)) expect(drawn, kind).toMatchObject({ kind: 'dissolve', ms: 500 });
+        // The other three, saved long, end with the background the engine sent with them.
+        else
+          expect(hall(kind, more, { requestedMs: 5000 }).ms, kind).toBe(
+            drawnLength({ kind, durationMs: 5000 }),
+          );
       }
   });
 
@@ -163,8 +168,9 @@ describe('a change the volunteer chose', () => {
         expect(drawnLength({ kind, durationMs }), `${kind}, ${String(durationMs)}`).toBe(
           hall(kind, {}, { requestedMs: durationMs }).ms,
         );
-    // A kirtan's Word by word, drawn as Line cascade, too.
-    expect(hall('words', {}, { kirtan: true, requestedMs: 5000 }).ms).toBe(LONGEST_CHOSEN_MS31);
+    // A kirtan's Word by word, drawn as Line cascade, too, and on a weak computer.
+    for (const more of [{}, { weak: true }])
+      expect(hall('words', more, { kirtan: true, requestedMs: 5000 }).ms).toBe(LONGEST_CHOSEN_MS31);
   });
 });
 

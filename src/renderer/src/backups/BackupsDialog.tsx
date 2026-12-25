@@ -72,6 +72,12 @@ function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
           {leftOut ? ` ${leftOut}` : ''}
         </p>
       )}
+      {last?.older && (
+        <p data-testid="backups-older" className="text-warning-fg">
+          <AlertTriangle size={14} aria-hidden="true" className="mr-1 inline" />
+          {last.older}
+        </p>
+      )}
       {view.nextAt !== null && (
         <p data-testid="backups-next" className="text-muted">
           Next: <HumanDate30 value={view.nextAt} now={now} showTime />

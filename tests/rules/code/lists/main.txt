@@ -8,7 +8,7 @@ layouts.layout-default = "saral"
 layouts.legacy-layout-default = "saral"
 layouts.interface-motions = ["calm","lively","off"]
 layouts.motion-kinds = ["light","blaze","sweep"]
-colours.approved-30 = ids=["s82","s92","s83","s84","s85","s86","s87","s88","s89","s90","s91","s93","s94","s95","s96","s97","s98","s99","s100","s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=151936 sha=03d27a88bdde81fe
+colours.approved-30 = ids=["s82","s92","s83","s84","s85","s86","s87","s88","s89","s90","s91","s93","s94","s95","s96","s97","s98","s99","s100","s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=151933 sha=5b6775e68141b14a
 colours.colour-tokens = ["ink","panel","panel-2","panel-3","line","line-strong","field","fg","muted","faint","accent","primary-hi","primary","primary-lo","on-primary","primary-edge","live","live-edge","next","next-fg","next-wash","warning","warning-bg","warning-fg","success","success-bg","success-fg","danger","danger-strong","danger-bg","danger-fg","onair","rec","guide","selection"]
 colours.decoration-tokens = ["header","on-header","on-header-muted","header-ring","header-field","second","heading","header-2","strip","strip-2","layer","layer-edge"]
 colours.editor-marks = {"guide":"#17409f","selection":"#2563eb"}
@@ -134,7 +134,7 @@ menu.darwin.pro.03-View > 06 separator = {"type":"separator"}
 menu.darwin.pro.03-View > 07 Show Books, Templates and Kirtan Details = {"checked":false,"id":"show-extras","label":"Show Books, Templates and Kirtan Details","type":"checkbox"}
 menu.darwin.pro.03-View > 08 Show Safe Areas = {"checked":false,"id":"show-safe-areas","label":"Show Safe Areas","type":"checkbox"}
 menu.darwin.pro.03-View > 09 separator = {"type":"separator"}
-menu.darwin.pro.03-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (92) sha=6a68de2cb77601c6
+menu.darwin.pro.03-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (92) sha=0cebfda351f6c373
 menu.darwin.pro.03-View > 11 separator = {"type":"separator"}
 menu.darwin.pro.03-View > 12 Access List… = {"id":"access-list","label":"Access List…"}
 menu.darwin.pro.03-View > 13 separator = {"type":"separator"}
@@ -368,7 +368,7 @@ menu.win32.pro.02-View > 06 separator = {"type":"separator"}
 menu.win32.pro.02-View > 07 Show Books, Templates and Kirtan Details = {"checked":false,"id":"show-extras","label":"Show Books, Templates and Kirtan Details","type":"checkbox"}
 menu.win32.pro.02-View > 08 Show Safe Areas = {"checked":false,"id":"show-safe-areas","label":"Show Safe Areas","type":"checkbox"}
 menu.win32.pro.02-View > 09 separator = {"type":"separator"}
-menu.win32.pro.02-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (92) sha=6a68de2cb77601c6
+menu.win32.pro.02-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (92) sha=0cebfda351f6c373
 menu.win32.pro.02-View > 11 separator = {"type":"separator"}
 menu.win32.pro.02-View > 12 Access List… = {"id":"access-list","label":"Access List…"}
 menu.win32.pro.02-View > 13 separator = {"type":"separator"}
@@ -563,8 +563,8 @@ colours.console.s76 = "Black Royale" "Signature" dark look=["sweep"] vars=342:14
 colours.console.s78 = "Black Ember" "Signature" dark look=["sweep"] vars=342:406b7a0d6930ce9d
 colours.console.s79 = "White Royale" "Signature" light look=["sweep"] vars=342:ddfc60b82281be61
 colours.console.s80 = "White Platinum" "Signature" light look=["sweep"] vars=342:2d9c5c4c9155f8e8
-colours.console.s81 = "White Onyx" "Signature" light look=["sweep"] vars=342:872a43fba0c63023
-colours.console.s75 = "Palace Sunrise" "Signature" light look=["light","blaze","sweep"] vars=343:3efb670639f5f2d1
+colours.console.s81 = "White Onyx" "Signature" light look=["sweep"] vars=342:bb6fe214645f26c9
+colours.console.s75 = "Palace Sunrise" "Signature" light look=["light","blaze","sweep"] vars=343:8d73b2515d8be06e
 colours.console.s51 = "Obsidian and molten amber" "Jewels and metals" dark look=["light","sweep"] vars=342:d840eb4923c27d04
 colours.console.s52 = "Oxblood and smoked jade" "Jewels and metals" dark look=["light","sweep"] vars=342:8dcae9fd1aa72877
 colours.console.s53 = "Midnight indigo and copper" "Jewels and metals" dark look=["light","sweep"] vars=342:9f74718cd4648d41
@@ -572,7 +572,7 @@ colours.console.s54 = "Velvet moss and antique rose" "Jewels and metals" dark lo
 colours.console.s55 = "Royal blue and liquid gold" "Jewels and metals" dark look=["light","sweep"] vars=342:420f86e65cbc1f4d
 colours.console.s56 = "Sapphire and platinum" "Jewels and metals" dark look=["light","sweep"] vars=342:73fc9da7e7d2e616
 colours.console.s57 = "Saffron fire" "Jewels and metals" dark look=["light","sweep"] vars=342:fb0e9f0c599ff787
-colours.console.s58 = "Black, gold and red eclipse" "Jewels and metals" dark look=["light","sweep"] vars=342:92508531c60bf3aa
+colours.console.s58 = "Black, gold and red glow" "Jewels and metals" dark look=["light","sweep"] vars=342:92508531c60bf3aa
 colours.console.s59 = "Pearl and dawn gold" "Jewels and metals" light look=["light","sweep"] vars=342:915b258dcb656ff7
 colours.console.s60 = "Ruby and champagne" "Jewels and metals" dark look=["light","sweep"] vars=342:8dab0a5ae94c2085
 colours.console.s61 = "Black diamond" "Jewels and metals" dark look=["light","sweep"] vars=342:60bcacbb1d8a4b84

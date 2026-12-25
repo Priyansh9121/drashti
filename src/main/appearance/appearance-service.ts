@@ -400,10 +400,20 @@ export class AppearanceService {
     });
   }
 
+  /** The last writing failed (a full disk). */
+  private unkept = false;
+
+  /** As Drashti quits: what could not be written is written now, if it can be. */
+  stop(): void {
+    if (this.unkept) this.keep();
+  }
+
   private keep(): void {
     try {
       writeAppearance(this.deps.userData, this.settings);
+      this.unkept = false;
     } catch (error) {
+      this.unkept = true;
       this.deps.say(`Appearance: the choice could not be kept for the next start (${String(error)})`);
     }
   }

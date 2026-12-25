@@ -7,6 +7,15 @@
 /** The time by a clock nobody can set: the computer's as this process began, and what has gone by since. */
 export const steadyNow = (): number => Math.round(performance.timeOrigin + performance.now());
 
+/**
+ * What is left (ms) of `ms` from now, by whichever clock says less: the computer's own or the steady one. So a clock set
+ * back makes a code last no longer, and neither does a sleep the steady one may have stood through.
+ */
+export function timeLeft(ms: number, wall: () => number, steady: () => number): () => number {
+  const ends = { wall: wall() + ms, steady: steady() + ms };
+  return () => Math.min(ends.wall - wall(), ends.steady - steady());
+}
+
 /** A token bucket per key: `rate` a second on average, up to `burst` at once. */
 export class RateLimiter {
   private readonly buckets = new Map<string, { tokens: number; at: number }>();

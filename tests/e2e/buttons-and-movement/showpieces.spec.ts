@@ -1,13 +1,16 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
+import { NEW_LOWER_THIRD } from '../../../src/shared/lower-thirds/lower-thirds';
 import {
   chooseMenuItem,
   closeLibrary,
   importAndGetIds,
   openLibrary,
+  openSection,
   type PageGlobals,
 } from '../helpers/helpers';
 import { drawPicture, plain } from '../helpers/shows/placeholder-slides';
+import { makeTestTone } from '../helpers/shows/test-media';
 import { applyRun, launchMotionApp, MOTION_RUNS, owner } from '../helpers/operator-motion-native';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 
@@ -258,6 +261,79 @@ test('rows with a picture go as dust too, several together, and the rows left cl
     await expect.poll(() => played(win)).toEqual(['dust']);
     await expect(win.locator('[data-showpiece]')).toHaveCount(0);
     await expect.poll(async () => (await items.first().boundingBox())?.y).toBe(first?.y);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a lower third, a sound, an audio playlist, a picture and a presentation go as dust too, and Undo gathers each', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    const at = (name: string) => test.info().outputPath(name);
+    await drawPicture(win, at('Placeholder picture.png'), plain('60,90,160'));
+    writeFileSync(at('Placeholder words.txt'), 'Placeholder line one\n\nPlaceholder line two\n');
+    makeTestTone(at('Placeholder tone.wav'), { seconds: 2 });
+    await importAndGetIds(win, [at('Placeholder picture.png'), at('Placeholder words.txt')]);
+    const tones = await importAndGetIds(win, [at('Placeholder tone.wav')]);
+    await win.evaluate(
+      async ({ tones, input }) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const made = await d.music.create('Placeholder music');
+        if (!made.ok || !made.id) throw new Error('No audio playlist');
+        const added = await d.music.addTracks(made.id, tones, null);
+        if (!added.ok) throw new Error(added.message);
+        const third = await d.lowerThirds.save(null, input);
+        if (!third.ok) throw new Error(third.message);
+        await d.engine.dispatch({ type: 'clearAll' });
+      },
+      { tones, input: { ...NEW_LOWER_THIRD, lines: ['Placeholder name'] } },
+    );
+    await watch(win);
+    /** `row` by its own trash, and the question's Delete where it asks (what no playlist has goes at once); then Undo. */
+    const goes = async (row: Locator, trash: Locator, asks: boolean) => {
+      await expect(row).toBeVisible();
+      await quiet(win);
+      await row.hover();
+      await trash.click();
+      if (asks)
+        await win.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+      await expect(row).toHaveCount(0);
+      await expect.poll(() => played(win)).toEqual(['dust']);
+      await expect(win.locator('[data-showpiece]')).toHaveCount(0);
+      await undo(win);
+      await expect(row).toBeVisible();
+      await expect.poll(() => played(win)).toEqual(['gather']);
+      await expect(win.locator('[data-showpiece]')).toHaveCount(0);
+      expect(await row.evaluate((el) => getComputedStyle(el.closest('li') ?? el).opacity)).toBe('1');
+    };
+
+    await openSection(win, 'lower-thirds');
+    await goes(win.getByTestId('lower-third-row'), win.getByTestId('lower-third-delete'), false);
+
+    await openSection(win, 'audio');
+    const music = win.getByTestId('music-panel');
+    await music.getByTestId('music-playlist').click();
+    await goes(
+      music.getByTestId('music-track'),
+      music.getByRole('button', { name: 'Remove “Placeholder tone.wav” from the music' }),
+      false,
+    );
+    await goes(music.getByTestId('music-playlist'), music.getByTestId('music-delete'), true);
+
+    const library = await openLibrary(win);
+    await goes(
+      library.getByTestId('presentation-row').filter({ hasText: 'Placeholder words' }),
+      library.getByRole('button', { name: 'Delete “Placeholder words”' }),
+      false,
+    );
+    await win.getByTestId('library-tab-media').click();
+    await goes(
+      library.getByTestId('media-item').filter({ hasText: 'Placeholder picture' }),
+      library.getByRole('button', { name: 'Delete “Placeholder picture.png”' }),
+      false,
+    );
   } finally {
     await app.close();
   }

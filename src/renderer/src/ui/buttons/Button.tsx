@@ -142,7 +142,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Bu
    * the keyboard, which `disabled` loses at the next frame. That is for a key that is off for another reason.
    */
   busy?: boolean;
-  /** As `busy`, and the sign of a short wait takes its icon's place, once that is half a second. */
+  /** As `busy`, and the sign of a short wait takes its icon's place, once that is a long one (0.4 s). */
   waits?: boolean;
   ref?: Ref<HTMLButtonElement>;
   children?: ReactNode;

@@ -7,7 +7,11 @@ import { NOTICE_LEAST_PX, TOOL_HEAD_PX } from '../live/live-tool-split';
  * takes its room from what scrolls under the LIVE block and lies over nothing; null without one (the practice show),
  * where they float in the window's bottom-right corner as before.
  */
-export const useNoticePlace = create<{ place: HTMLElement | null }>(() => ({ place: null }));
+export const useNoticePlace = create<{ place: HTMLElement | null; hidden: number }>(() => ({
+  place: null,
+  /** How many cards of Pro Mode's place are out of sight in it now (countHidden31). */
+  hidden: 0,
+}));
 
 /**
  * What of the notices' place is wanted whole (px), with the place's own room around it: the newest notice (or an
@@ -149,4 +153,40 @@ export function fitInTool31(place: HTMLElement): boolean {
   if (atEnd > ended) place.scrollTop = 0;
   ended = atEnd;
   return folds;
+}
+
+/**
+ * The cards of Pro Mode's place that are out of sight in it now, for the most part: over an open tool in a small window
+ * the others are scrolled to, and nothing said that they are there. Not those folded behind the front message, whose
+ * edges and "2 more" say so.
+ */
+function hiddenCards(place: HTMLElement): DOMRect[] {
+  const area = place.firstElementChild;
+  const cards = place.querySelectorAll('[data-notice-card]:not(:empty)');
+  if (!area || cards.length === 0) return [];
+  const at = place.getBoundingClientRect();
+  const folded =
+    area.hasAttribute('data-stack') && getComputedStyle(area).getPropertyValue('--open').trim() === '0';
+  return [...cards]
+    .filter((card) => !(folded && card.matches("[data-stand='behind'], [data-more]")))
+    .map((card) => card.getBoundingClientRect())
+    .filter(({ top, bottom, height }) => {
+      const seen = Math.min(bottom, at.bottom) - Math.max(top, at.top);
+      return height > 0 && seen < Math.min(height, at.height) / 2;
+    });
+}
+
+/** Asked as the cards or their room change, and as the place is scrolled (motion/notices/notice-stack.ts). */
+export function countHidden31(place: HTMLElement): void {
+  const hidden = hiddenCards(place).length;
+  if (hidden !== useNoticePlace.getState().hidden) useNoticePlace.setState({ hidden });
+}
+
+/** Brings the next card up into sight, and after the last of them the place's end again. */
+export function showHidden31(place: HTMLElement): void {
+  const { top } = place.getBoundingClientRect();
+  const over = hiddenCards(place)
+    .map((card) => card.top)
+    .filter((at) => at < top);
+  place.scrollTop = over.length > 0 ? place.scrollTop + Math.max(...over) - CARD_GAP_PX - top : 0;
 }

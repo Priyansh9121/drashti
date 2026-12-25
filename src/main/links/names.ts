@@ -119,7 +119,8 @@ export async function claimFolder(dir: string, name: string): Promise<string> {
 /** The file name in a Content-Disposition header (filename* first, as RFC 6266 says), or null. */
 export function nameFromDisposition(header: string | null): string | null {
   if (!header) return null;
-  const star = /filename\*\s*=[^']*'[^']*'([^;]+)/iu.exec(header);
+  // The character set and the language hold no "=", so an endless filename*= is not read again from each of its starts.
+  const star = /filename\*\s*=[^'=]*'[^'=]*'([^;]+)/iu.exec(header);
   if (star?.[1]) {
     try {
       return decodeURIComponent(star[1].trim());

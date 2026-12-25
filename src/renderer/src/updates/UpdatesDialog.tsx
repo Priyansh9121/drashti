@@ -79,7 +79,7 @@ export function connectUpdates(): void {
   });
 }
 
-const close = () => {
+export const closeUpdates = () => {
   useUpdates.setState({ open: false });
 };
 
@@ -97,7 +97,7 @@ export function UpdatesDialog() {
     <Dialog
       title="Updates"
       size="md"
-      onClose={close}
+      onClose={closeUpdates}
       closeLabel="Close updates"
       testId="updates-dialog"
       footer={
@@ -112,7 +112,7 @@ export function UpdatesDialog() {
           >
             Check now
           </Button>
-          <Button onClick={close}>Close</Button>
+          <Button onClick={closeUpdates}>Close</Button>
         </>
       }
     >

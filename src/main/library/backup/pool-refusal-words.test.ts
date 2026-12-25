@@ -64,7 +64,10 @@ async function scheduled() {
   const dbFile = join(userData, LIBRARY_FILE);
   const db = new Database(dbFile);
   db.pragma('journal_mode = WAL');
-  db.exec('CREATE TABLE things (name TEXT)');
+  db.exec(
+    `CREATE TABLE things (name TEXT);
+     CREATE TABLE media (name TEXT, path TEXT, bytes INTEGER, missing INTEGER DEFAULT 0, deleted_at TEXT)`,
+  );
   db.pragma('user_version = 5');
   db.close();
   const done = await pooledBackup(

@@ -66,13 +66,21 @@ test('the lamp lights once, then Set Up Screens… opens the wizard at its Scree
   const { app, userData } = await launchApp(FIRST);
   const { win, welcome } = await welcomeOf(app);
   await expect(welcome.getByRole('heading', { name: 'Welcome to Drashti' })).toBeVisible();
-  // The lamp lights over 1.4 s: its parts move in turn, all within --dur-light (the breath after it).
+  // The lamp lights over 1.4 s: its parts move in turn, all within --dur-light (the breath after it). Read with its
+  // place in one look: on a full computer it had burnt down between two (25 Dec).
   const lamp = welcome.getByTestId('lit-lamp');
-  await expect(lamp).toBeVisible();
-  const flame = await lamp.locator('.lamp-flame').evaluate((el) => {
+  const { flame, drawn } = await welcome.evaluate((panel) => {
+    const el = panel.querySelector('[data-testid="lit-lamp"] .lamp-flame');
+    if (!el) throw new Error('No lamp is lit');
     const st = getComputedStyle(el);
-    return { names: st.animationName, durations: st.animationDuration, delays: st.animationDelay };
+    const p = panel.getBoundingClientRect();
+    const b = panel.querySelector('[data-art="emblem-welcome"]')?.getBoundingClientRect();
+    return {
+      flame: { names: st.animationName, delays: st.animationDelay, seen: el.checkVisibility() },
+      drawn: b ? { x: b.x - p.x, y: b.y - p.y, width: b.width, height: b.height } : null,
+    };
   });
+  expect(flame.seen).toBe(true);
   expect(flame.names).toBe('lamp-flame, lamp-breath');
   expect(flame.delays.split(', ')[1]).toBe('1.4s');
   // Lit and breathed, the drawn lamp gives way to Drashti's Blender lamp (alpha.28, ui29 P13), 72 × 72, in the same box
@@ -87,7 +95,6 @@ test('the lamp lights once, then Set Up Screens… opens the wizard at its Scree
       const b = panel.querySelector('[data-art="emblem-welcome"]')?.getBoundingClientRect();
       return b ? { x: b.x - p.x, y: b.y - p.y, width: b.width, height: b.height } : null;
     });
-  const drawn = await at();
   expect(drawn?.width).toBeCloseTo(72 * 1.7, 1);
   expect(drawn?.height).toBeCloseTo(90, 1);
   await expect(lamp).toHaveCount(0, { timeout: 10_000 });

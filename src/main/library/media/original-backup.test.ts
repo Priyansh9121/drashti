@@ -37,7 +37,7 @@ import { registerSlidesIpc } from '../slides/slides-ipc';
 import { themeLook } from '../slides/themes';
 
 /** The media file another program holds now (alpha.31): it can be listed, not read. */
-const locked = vi.hoisted(() => ({ end: '' }));
+const locked = vi.hoisted(() => ({ end: '', removals: false, moments: 0, gone: '' }));
 const inUse = vi.hoisted(
   () =>
     (path: unknown): Error | null =>
@@ -64,7 +64,13 @@ vi.mock('node:fs/promises', async (original) => {
     copyFile: async (...args: Parameters<typeof actual.copyFile>) => {
       const held = inUse(args[0]);
       if (held) throw held;
+      if (locked.gone && String(args[0]).endsWith(locked.gone)) await actual.rm(args[0]);
       return actual.copyFile(...args);
+    },
+    rm: async (...args: Parameters<typeof actual.rm>) => {
+      if (locked.removals || locked.moments-- > 0)
+        throw Object.assign(new Error('placeholder in use'), { code: 'EBUSY' });
+      return actual.rm(...args);
     },
   };
 });
@@ -726,24 +732,103 @@ describe('a media file that cannot be read stops no backup made by hand (alpha.3
       w.db
         .prepare("INSERT INTO media (id, kind, name, path) VALUES ('held', 'video', ?, 'ab/held.mp4')")
         .run('Placeholder arti');
+      // Imported with 128 bytes, or 64: the first was cut short since.
+      const row = w.db.prepare(
+        "INSERT INTO media (id, kind, name, path, bytes) VALUES (?, 'video', ?, ?, ?)",
+      );
+      row.run('cut', 'Placeholder katha', 'ab/cut.mp4', 128);
+      row.run('other', 'Placeholder whole', 'ab/other.mp4', 64);
       mkdirSync(join(w.mediaDir, 'ab'), { recursive: true });
       writeFileSync(join(w.mediaDir, 'ab', 'held.mp4'), Buffer.alloc(64, 1));
       writeFileSync(join(w.mediaDir, 'ab', 'other.mp4'), Buffer.alloc(64, 2));
+      writeFileSync(join(w.mediaDir, 'ab', 'cut.mp4'), Buffer.alloc(64, 3));
       locked.end = 'held.mp4';
       dialogs.media = true;
       const notices: string[] = [];
       await backUp(backupUi(w, notices));
       expect(notices).toEqual([
         expect.stringMatching(
-          /^Library backed up to .+, but 1 original document was missing or damaged, .+ 1 media file could not be read, so it is not in this backup: “Placeholder arti”\. The next backup tries again\.$/u,
+          /^Library backed up to .+, but 1 original document was missing or damaged, .+ 1 media file could not be read, so it is not in this backup: “Placeholder arti”\. The next backup tries again\. 1 media file is damaged in this backup, as no whole copy of it could be taken from this computer: “Placeholder katha”\.$/u,
         ),
       ]);
       const [folder = ''] = readdirSync(w.drive);
-      expect(readdirSync(join(w.drive, folder, 'Media', 'ab'))).toEqual(['other.mp4']);
+      expect(readdirSync(join(w.drive, folder, 'Media', 'ab'))).toEqual(['cut.mp4', 'other.mp4']);
       expect(checkBackup(join(w.drive, folder), LATEST_VERSION)).toMatchObject({ ok: true, media: true });
+      // Asked for again, it says so before anything is restored.
+      const ui = backupUi(w, notices);
+      dialogs.folder = join(w.drive, folder);
+      dialogs.boxes = [];
+      dialogs.response = 1;
+      await restore(ui);
+      expect(dialogs.boxes).toHaveLength(1);
+      expect(dialogs.boxes[0]?.detail).toContain(
+        '\n\n1 media file could not be read, so it is not in this backup: “Placeholder arti”.\n\n',
+      );
     } finally {
       locked.end = '';
       dialogs.media = false;
+      w.clean();
+    }
+  });
+
+  it('one that is gone once its turn comes is not in it, nor counted, nor an empty file of its name', async () => {
+    const w = originalWorld();
+    try {
+      writeFileSync(join(w.mediaDir, 'gone.mp4'), Buffer.alloc(64, 1));
+      writeFileSync(join(w.mediaDir, 'other.mp4'), Buffer.alloc(64, 2));
+      locked.gone = 'gone.mp4';
+      const made = await backupLibrary(w.db, w.drive, options(w.mediaDir));
+      expect(made.mediaFiles).toBe(1);
+      expect(made.mediaUnread).toBeUndefined();
+      expect(readdirSync(join(made.folder, 'Media'))).toEqual(['other.mp4']);
+    } finally {
+      locked.gone = '';
+      w.clean();
+    }
+  });
+
+  it('nor does its half copy, held for a moment on Windows: it goes, and the others are there', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    const w = originalWorld();
+    try {
+      writeFileSync(join(w.mediaDir, 'held.mp4'), Buffer.alloc(64, 1));
+      writeFileSync(join(w.mediaDir, 'other.mp4'), Buffer.alloc(64, 2));
+      locked.end = 'held.mp4';
+      // Longer than a small file's own waits (175 ms) last.
+      locked.moments = 4;
+      Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+      const made = await backupLibrary(w.db, w.drive, options(w.mediaDir));
+      expect(made).toMatchObject({ mediaFiles: 1, mediaUnread: ['held.mp4'] });
+      expect(readdirSync(join(made.folder, 'Media'))).toEqual(['other.mp4']);
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
+      Object.assign(locked, { end: '', moments: 0 });
+      w.clean();
+    }
+  });
+});
+
+describe('a backup made by hand that did not finish (alpha.31)', () => {
+  it.each([
+    ['ENOSPC', false],
+    ['ENOSPC', true],
+    ['EIO', true],
+  ])('says what is left there (%s, held: %s)', async (code, removals) => {
+    const w = originalWorld();
+    try {
+      const notices: string[] = [];
+      const read = () => Promise.reject(Object.assign(new Error('placeholder stop'), { code }));
+      locked.removals = removals;
+      await backUp({ ...backupUi(w, notices), read });
+      const [left] = readdirSync(w.drive);
+      expect(left === undefined, 'nothing is left where it can be removed').toBe(!removals);
+      expect(notices).toEqual([
+        expect.stringContaining(
+          left ? `Delete “${left}” there: it is not whole.` : 'Nothing was left there.',
+        ),
+      ]);
+    } finally {
+      locked.removals = false;
       w.clean();
     }
   });

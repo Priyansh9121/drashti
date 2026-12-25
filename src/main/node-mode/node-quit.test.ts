@@ -16,16 +16,22 @@ const quitEvent = () => {
 const node = (answers: boolean[], showing = 2, noConfirm = false) => {
   const manager = { quitting: vi.fn(), cancelQuitting: vi.fn() };
   const asked: number[] = [];
+  /** Whether its quit is watched, as last said, each time the question came and now. */
+  const watch = { now: false, asAsked: [] as boolean[] };
   const quit = new NodeQuit({
     showing: () => showing,
     noConfirm: () => noConfirm,
     ask: (n) => {
       asked.push(n);
+      watch.asAsked.push(watch.now);
       return answers.shift() ?? false;
+    },
+    closing: (goesAhead) => {
+      watch.now = goesAhead;
     },
     manager,
   });
-  return { quit, manager, asked };
+  return { quit, manager, asked, watch };
 };
 
 describe('a node’s “Quit Drashti?” (review S2)', () => {
@@ -81,6 +87,22 @@ describe('a node’s “Quit Drashti?” (review S2)', () => {
     expect(manager.cancelQuitting).toHaveBeenCalledOnce();
     quit.beforeQuit(quitEvent());
     expect(asked).toEqual([2, 2]);
+  });
+
+  it('is watched from Quit Drashti on, its own window’s X too: never while the question stands, nor once it is refused (alpha.31)', async () => {
+    const { quit, watch } = node([false, true, true]);
+    quit.beforeQuit(quitEvent());
+    await Promise.resolve();
+    expect(watch.now).toBe(false);
+    quit.windowClose(quitEvent());
+    expect(watch.now).toBe(true);
+    const event = quitEvent();
+    quit.beforeQuit(event);
+    event.preventDefault();
+    await Promise.resolve();
+    expect(watch.now).toBe(false);
+    quit.beforeQuit(quitEvent());
+    expect(watch).toEqual({ now: true, asAsked: [false, false, false] });
   });
 
   it('nothing showing, or the tests’ DRASHTI_NO_QUIT_CONFIRM: never asked, the quit goes ahead', () => {
