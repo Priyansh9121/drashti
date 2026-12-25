@@ -46,12 +46,21 @@ async function nonePlays(win: Page): Promise<void> {
 async function watch(win: Page): Promise<void> {
   await win.evaluate(() => {
     (globalThis as Seen).played31 = [];
+    // Dust and paper go behind LIVE, never over it; a question's own sparks may, and a change of the whole window does.
+    const overLive = (node: HTMLElement) => {
+      const live = document.querySelector('[data-testid="live-preview"]')?.getBoundingClientRect();
+      const at = node.getBoundingClientRect();
+      return (
+        /^(?:dust|gather|confetti)$/u.test(node.dataset['showpiece'] ?? '') &&
+        (!live || (at.right > live.left && at.left < live.right))
+      );
+    };
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes)
         for (const node of addedNodes)
           if (node instanceof HTMLElement && node.dataset['showpiece']) {
             (globalThis as Seen).played31?.push(
-              `${node.dataset['showpiece']}${getComputedStyle(node).pointerEvents === 'none' ? '' : ' takes presses'}`,
+              `${node.dataset['showpiece']}${getComputedStyle(node).pointerEvents === 'none' ? '' : ' takes presses'}${overLive(node) ? ' over LIVE' : ''}`,
             );
             // Its movements are made in the same turn as it is laid there, before this is told.
             (globalThis as Seen).figures31 = node.getAnimations({ subtree: true }).map(({ effect }) => {
