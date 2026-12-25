@@ -1783,10 +1783,10 @@ export function WarmUp({
     [scenes, groupSize],
   );
   // The LIVE picture's are all in (they come in and turn at idle moments: E188) and painted a group at a time, at its cap
-  // too: whole, and again a moment on beside the drawing they take the place of, they asked for 680 MB of the 590 there
-  // are on a Mac's own screen, and the window's own parts were left out with them (a first start's welcome, a part of
-  // its face missing).
-  const inTurn = page === 'live' && !gives && !hurry ? lots : null;
+  // and hurried too: whole, and again a moment on beside the drawing they take the place of, they asked for 680 MB of the
+  // 590 there are on a Mac's own screen, and the window's own parts were left out with them (a first start's welcome, a
+  // part of its face missing).
+  const inTurn = page === 'live' && !gives ? lots : null;
   const groups = page === 'live' && !gives ? null : lots;
   const [painted, setPainted] = useState(0);
   // Where it gives way: which lot is in, if any.
@@ -2182,6 +2182,19 @@ export function WarmUp({
             return;
           }
         }
+        // The LIVE picture's other groups once each first: a first press, or its cap, may end it at any moment.
+        const others = (inTurn?.length ?? 1) - 1;
+        if (others > 0) {
+          groupsLeft.current = true;
+          for (let n = others; n >= 0; n -= 1) {
+            flushSync(() => {
+              setPainted(n);
+            });
+            if (n > 0) await boundedFrames(1);
+            if (!warming()) return;
+          }
+          groupsLeft.current = false;
+        }
         // The native image needs its upload and a resumed draw, not two compositor cache hits.
         // Two bounded frames in the existing source complete its four-frame turn; caps stay the same.
         if (page === 'live' && uiParent) {
@@ -2213,12 +2226,12 @@ export function WarmUp({
         // A moment on: every change drawn again in part, as a show's next frame is.
         if (!gives) pauseClock(step.at + 50);
         await steadyFrames();
-        // The LIVE picture's other groups, each in the place of the one before it; at its cap part-way only.
-        for (let n = 1; n < (inTurn?.length ?? 1) && warming(); n += 1) {
+        // The other groups again, their pictures decoded, each in the place of the one before it; at its cap part-way only.
+        for (let n = 1; n <= others; n += 1) {
           flushSync(() => {
             setPainted(n);
           });
-          for (const on of atCap() ? [0] : [0, 50]) {
+          for (const on of hurry || atCap() ? [0] : [0, 50]) {
             pauseClock(step.at + on);
             await steadyFrames();
             if (!warming()) return;
