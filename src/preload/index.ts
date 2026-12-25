@@ -468,7 +468,6 @@ const bridge: DrashtiBridge = {
       }),
   },
   tools: {
-    onCalendar: (listener) => on(IPC.tools.openCalendar, () => listener()),
     onMessageChanged: (listener) => on(IPC.tools.messageChanged, listener),
     onTimerRemoved: (listener) => on(IPC.tools.timerRemoved, listener),
     onByKeyboard: (listener) => on(IPC.tools.byKeyboard, () => listener()),

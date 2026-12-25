@@ -803,7 +803,6 @@ export interface DrashtiBridge {
   };
   /** Message templates ("Car {plate} please move"). Showing one goes through the engine. */
   tools: {
-    onCalendar(listener: () => void): () => void;
     /** A message changed in its own small window (alpha.28, P11), as it was before: the operator window's Undo. */
     onMessageChanged(listener: (before: MessageTemplate) => void): () => void;
     /** A timer deleted in its own small window (alpha.31), as it was: the operator window's Undo. */

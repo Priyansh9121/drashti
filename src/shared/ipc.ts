@@ -259,7 +259,6 @@ export const IPC = {
   tools: {
     open: 'tools:open',
     command: 'tools:command',
-    openCalendar: 'tools:open-calendar',
     /** main -> operator: a message changed in its own small window (alpha.28, P11), as it was: Undo is here. */
     messageChanged: 'tools:message-changed',
     /** main -> operator: a timer deleted in its own small window (alpha.31), as it was: Undo is here. */
@@ -2313,7 +2312,6 @@ export interface InvokeContract {
 
 /** main -> renderer event channels and their payloads. */
 export interface EventContract {
-  [IPC.tools.openCalendar]: null;
   [IPC.tools.messageChanged]: MessageTemplate;
   [IPC.tools.timerRemoved]: TimerDefinition;
   [IPC.tools.byKeyboard]: null;

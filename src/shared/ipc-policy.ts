@@ -1058,7 +1058,6 @@ export const PAGE_METHODS = {
     'stream.watchPreview',
     'tools.open',
     'tools.close',
-    'tools.onCalendar',
     'tools.onMessageChanged',
     'tools.onTimerRemoved',
     'timers.create',
