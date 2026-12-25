@@ -5,6 +5,7 @@ import '../styles/app.css';
 import '../styles/windows.css';
 import { handShowFKeys31 } from '../operator/keys/handed-keys';
 import { AccessListApp } from './AccessListApp';
+import { installHeldPress } from '../ui/buttons/held-press';
 import { WindowBoundary } from '../ui/dialogs/WindowBoundary';
 import { reportRenderError } from '../ui/panels/render-errors';
 import { refuseElsewhere } from '../ui/panels/edit-undo';
@@ -14,6 +15,7 @@ import { refuseElsewhere } from '../ui/panels/edit-undo';
  * (src/main/access/access-list-window.ts). It asks the main process for everything: the list is the main
  * process's to ask, as the owner.
  */
+installHeldPress(window);
 handShowFKeys31(window);
 refuseElsewhere();
 const root = document.getElementById('root');
