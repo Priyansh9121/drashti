@@ -3,12 +3,10 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { arrangementGrid } from '../../../../src/renderer/src/operator/layout/arrangement-grid';
 const css = (file: string) => readFileSync(join(__dirname, '../../../../src/renderer/src', file), 'utf8');
-it('uses the owner room tracks only for Console and retains the archived Night geometry', () => {
-  expect(arrangementGrid('console', 1024).columns).toEqual([232, '1fr', 304, 72]);
-  expect(arrangementGrid('console', 1280).columns).toEqual([280, '1fr', 372, 84]);
-  expect(arrangementGrid('console', 1024).rows).toEqual([56, '1fr', 48, 54]);
-  expect(arrangementGrid('night', 1024).columns).toEqual([224, '1fr', 300, 58]);
-  expect(arrangementGrid('night', 1024).rows).toEqual([54, '1fr', 36, 42]);
+it('uses the owner room tracks for Console', () => {
+  expect(arrangementGrid(1024).columns).toEqual([232, '1fr', 304, 72]);
+  expect(arrangementGrid(1280).columns).toEqual([280, '1fr', 372, 84]);
+  expect(arrangementGrid(1024).rows).toEqual([56, '1fr', 48, 54]);
 });
 it('defines the exact room axes and compact boundary without a second override sheet', () => {
   const owner = css('styles/console-look.css');

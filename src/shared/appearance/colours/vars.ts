@@ -2,7 +2,6 @@ import type { Appearance } from './appearances';
 import { COLOUR_TOKENS, DECORATION_TOKENS } from './appearances';
 import { brandGold } from '../drawing/brand';
 import { nextFlame } from '../drawing/flame';
-import { setWordVars } from './set-words';
 import { wordmarkColours } from '../drawing/wordmark';
 import { ZONE_TOKENS, ZONES } from './zones';
 
@@ -47,9 +46,6 @@ export function appearanceVars(a: Appearance): Record<string, string> {
   for (const name of DECORATION_TOKENS) vars[`--color-${name}`] = a.decoration[name];
   for (const zone of ZONES)
     for (const name of ZONE_TOKENS) vars[`--zone-${zone}-${name}`] = a.zones[zone][name];
-  // alpha.29: a colour set's danger words for each zone, readable on the zone's own grounds (set-words.ts); 'initial'
-  // in any other appearance, so the window's own are drawn.
-  Object.assign(vars, setWordVars(a.combination, a.base));
   vars['--header-image'] = headerImage(a);
   vars['--strip-image'] = stripImage(a);
   const wordmark = wordmarkColours(a);

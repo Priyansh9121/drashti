@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { combinationManifest } from '../../../../src/shared/appearance/combinations/combination-manifest';
+import { BLACK } from '../../../../src/shared/appearance/colours/appearances';
+import { ownCombinationVars } from '../../../../src/shared/appearance/colours/own-combination-vars';
 
 describe('the approved Wallpaper consumes only published colour roles', () => {
   it('keeps the arranged chooser explicit without drag-over or drop opening it', () => {
@@ -25,7 +26,7 @@ describe('the approved Wallpaper consumes only published colour roles', () => {
       new URL(`../../../../src/renderer/src/wallpapers/${file}`, import.meta.url),
       'utf8',
     );
-    const roles = new Set(combinationManifest('mirror').roles);
+    const roles = new Set(Object.keys(ownCombinationVars(BLACK)));
     const used = [
       ...css.matchAll(
         /var\((--(?:zone-[a-z-]+|clear-[a-z-]+|wallpaper-(?:edge|toggle-fill|on-toggle|chosen-edge|on-chosen)))/gu,
@@ -118,9 +119,6 @@ describe('the Wallpaper row’s open chooser and its picker', () => {
       new URL('../../../../src/renderer/src/wallpapers/wallpaper-picker.css', import.meta.url),
       'utf8',
     );
-    const mirror = css.split(".wallpaper-picker[data-wallpaper-zone='right'] {")[1]?.split('}')[0];
-    expect(mirror).toContain('--wallpaper-selected: var(--zone-right-band);');
-    expect(mirror).toContain('--wallpaper-line: var(--zone-right-line);');
     expect(css).toContain('--color-panel-2: var(--wallpaper-selected);');
     expect(css).toContain('border-top: 1px solid var(--wallpaper-line);');
   });

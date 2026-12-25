@@ -659,16 +659,6 @@ export class ShastraRepo {
     return s ? { text: t.key, sections: s.path.split('/') } : null;
   }
 
-  /** The passage of one item (by id), as a key. */
-  itemKey(itemId: string): PassageKey | null {
-    const it = this.db
-      .prepare('SELECT text_id, section_id, number FROM shastra_items WHERE id = ?')
-      .get(itemId) as { text_id: string; section_id: string | null; number: number } | undefined;
-    if (!it) return null;
-    const where = this.keyOf(it.text_id, it.section_id);
-    return where ? { ...where, from: it.number, to: it.number } : null;
-  }
-
   /**
    * Passages found by their words in any language, accents ignored (as the
    * library's search): every word typed must start one of the item's words.

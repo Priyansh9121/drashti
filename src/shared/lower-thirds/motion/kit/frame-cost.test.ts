@@ -1,7 +1,7 @@
 /**
  * The lower-third motions' gross-regression bound (SC-PERF): never a speed test. On the sample band, no scene() has
  * more than 64 nodes, and no frame() costs over 2 ms, in bold, calm or reduced, over every owned phase at 60 fps
- * (still: one loop). The measured costs are about a hundred times under it (frame-cost.run.ts; SC-PERF-REPORT.md).
+ * (still: one loop). The costs measured for alpha.29 were about a hundred times under it.
  *
  * An out taken mid-loop (ctx.loopMsAtOut, out-from-loop.ts) is in the bound too: its first frame works out the carry
  * from the live loop pose (0.6-2 ms on the heaviest items, SC-CONT-REPORT-2), so each try of it gets a band of its own,

@@ -1,8 +1,7 @@
 import { ConsoleBrandTile, ConsoleModeGroup } from '../../ui/buttons/ConsoleHeaderParts';
-import { useRef, type ReactNode } from 'react';
-import { useTopBarFolds } from './top-bar-fold';
+import { useRef } from 'react';
+import { useTopBarRoom } from './top-bar-fold';
 import { HeaderCalendar } from './HeaderCalendar';
-import type { ToolRailPlacement } from '../tools/tool-dock-navigation';
 import './header-arrangement.css';
 // The bars in each Layout, and how their own controls answer (alpha.28 UI pass, P1).
 import './layout-topbar.css';
@@ -132,33 +131,23 @@ function Divider() {
 export function Header({
   platform,
   onOpenScreens,
-  extra,
   arranged = false,
   screensOpen = false,
-  day,
-  tools,
-  toolPlacement = 'topbar',
 }: {
   arranged?: boolean;
   /** Screens and sound stands open: its key is lit, as Stream's and Phones' are over theirs. */
   screensOpen?: boolean;
-  day?: ReactNode;
-  tools?: ReactNode;
-  toolPlacement?: ToolRailPlacement;
   platform: string;
   onOpenScreens: () => void;
-  /** More on the right (the Simple Mode switch). */
-  extra?: ReactNode;
 }) {
   // No ? in the top bar since alpha.27 (ui-top11, the lead's call A): Stream's and Phones' are in their panels'
   // headers (help/WhatIsThis.tsx, DialogAsk), as the room each held beside its button with Help off was a hole the size
   // of a button in the group (50 and 37 px between what was drawn, 15 elsewhere).
   // Phones on (Session 51, S2-3): the network's badge too, so the others give up their words at wider windows than
   // with Phones off (top-bar.ts).
-  // A side rail has no header chips to fold, but its states still need the same measured give-way order.
   const header = useRef<HTMLElement>(null);
   const keys = useRef<HTMLDivElement>(null);
-  useTopBarFolds(arranged && toolPlacement !== 'topbar', header, 0, 0);
+  useTopBarRoom(arranged, header);
   const crowded = useNetwork((s) => s.status?.on ?? false);
   const phonesOpen = useNetwork((s) => s.open);
   const streamOpen = useStream((s) => s.panelOpen);
@@ -219,8 +208,6 @@ export function Header({
       </Tooltip>
     </>
   );
-  const pip = <TopPip crowded={crowded} card={arranged} />;
-  const pipInTools = arranged && toolPlacement === 'topbar';
   return (
     <header
       ref={header}
@@ -230,9 +217,8 @@ export function Header({
         crowded && CROWDED_STATES_GAP,
       )}
       data-header-arranged={arranged ? '' : undefined}
-      // Where the arrangement's tools sit, and Phones on. With the tools here the group's words show only where the
-      // bar measures room for them (top-bar-fold.ts sets data-header-words-fit; header-arrangement.css).
-      data-header-tools={arranged ? toolPlacement : undefined}
+      // Phones on. The group's words show only where the bar measures room for them (top-bar-fold.ts sets
+      // data-header-words-fit; header-arrangement.css).
       data-header-crowded={arranged && crowded ? '' : undefined}
       data-header=""
       data-testid="app-header"
@@ -259,15 +245,8 @@ export function Header({
         </h1>
         <GujaratiName className={wordmarkClass(crowded)} />
       </div>
-      {arranged && <HeaderCalendar day={day} />}
+      {arranged && <HeaderCalendar />}
       {headerStates}
-      {arranged && (
-        <div className="arrangement-header-tools">
-          {tools}
-          {pipInTools && pip}
-        </div>
-      )}
-
       <div
         className="flex shrink-0 items-center gap-0.5 rounded-lg border border-header-field/40 p-0.5"
         data-top-group=""
@@ -286,7 +265,7 @@ export function Header({
               up it is lit: a red tint and a red dot in its icon's place (the same room, so nothing moves), its name the
               same and its tooltip saying so. Its tooltip names it, as it may show its icon alone (top-bar.ts), and then
               its ↗ goes with its words. */}
-          {!pipInTools && pip}
+          <TopPip crowded={crowded} card={arranged} />
           <Divider />
           {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. Since
               alpha.28.1 (the status bar went) how many screens show is in its icon's place, a pill of its own that opens
@@ -342,7 +321,6 @@ export function Header({
             </Button>
           </Tooltip>
         </ConsoleModeGroup>
-        {extra}
       </div>
     </header>
   );

@@ -242,7 +242,7 @@ export class AppearanceService {
         '--console-primary-image': paints.acbi,
         '--wordmark': paints.hdt,
         '--wordmark-rule': paints.hdd,
-        ...(approved ? {} : ownCombinationVars(shown, this.settings.arrangement)),
+        ...(approved ? {} : ownCombinationVars(shown)),
         ...(approved ? {} : ownSigns31(paints)),
       },
       motion: this.settings.motion,
@@ -381,11 +381,6 @@ export class AppearanceService {
     this.tell();
     this.deps.say(`Appearance: interface motion ${motion}`);
     return true;
-  }
-
-  /** The Layout: Saral is the only one (alpha.30), so there is nothing to change. */
-  setLayout(layout: string): boolean {
-    return layout === 'saral';
   }
 
   /** One of Drashti's own windows: told of every change until it closes, in the colour it `keepsTo` if it has one. */

@@ -153,12 +153,10 @@ export function ConsoleIcon30({
   icon: Shape,
   size,
   className,
-  strokeWidth,
 }: {
   icon: Icon;
   size: number;
   className?: string;
-  strokeWidth?: number;
 }) {
   const enabled = useConsoleMotion30();
   const [glyph, setGlyph] = useState<{ now: Icon; old: Icon | null; enabled: boolean }>({
@@ -203,7 +201,6 @@ export function ConsoleIcon30({
     const svg = host.current?.querySelector(':scope > span:last-child > svg');
     if (isTick31(svg) && !svg?.closest('[data-show-control]')) drawTick31(svg);
   }, [Shape]);
-  const stroke = strokeWidth === undefined ? {} : { strokeWidth };
   const Old = old;
   return (
     <span
@@ -218,13 +215,13 @@ export function ConsoleIcon30({
         key={Old ? iconKey30(Old) : 'empty'}
         style={{ gridArea: '1 / 1', display: 'grid', placeItems: 'center', width: size, height: size }}
       >
-        {Old && enabled && <Old size={size} {...stroke} />}
+        {Old && enabled && <Old size={size} />}
       </span>
       <span
         key={iconKey30(Shape)}
         style={{ gridArea: '1 / 1', display: 'grid', placeItems: 'center', width: size, height: size }}
       >
-        <Shape size={size} {...stroke} />
+        <Shape size={size} />
       </span>
     </span>
   );

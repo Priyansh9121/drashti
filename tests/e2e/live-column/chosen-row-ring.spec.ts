@@ -292,9 +292,6 @@ test('a chosen row’s inset keyboard ring in the playlists’ column: a 2 px pe
     };
     const dress = async (colour: string, layout: (typeof ACTIVE_LAYOUTS)[number]) => {
       await choose(win, colour);
-      expect(
-        await win.evaluate((l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l), layout),
-      ).toMatchObject({ ok: true });
       await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
     };
     for (const colour of COLOURS)

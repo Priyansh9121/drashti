@@ -7,7 +7,7 @@ import { useFeed } from './feed';
  * Whether this device is connected to Drashti, always in sight: Connected,
  * Connecting…, or Not connected with when it tries again (it does by itself).
  */
-export function ConnectionChip({ className }: { className?: string }) {
+export function ConnectionChip() {
   const state = useFeed((s) => s.state);
   const retryAt = useFeed((s) => s.retryAt);
   const reason = useFeed((s) => s.reason);
@@ -27,7 +27,6 @@ export function ConnectionChip({ className }: { className?: string }) {
           : state === 'connecting'
             ? 'border-line-strong bg-panel-2 text-muted'
             : 'border-warning/60 bg-warning-bg text-warning-fg',
-        className,
       )}
     >
       {state === 'connecting' ? (

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { startCountdownFields } from '../messages-and-timers/audience-timer';
 import { CALENDAR_FORMAT, readCalendarFile } from '../calendar/calendar';
-import { kirtanCategorySchema } from '../library/kirtans';
 import { mediaMarkersInputSchema, mediaMarkersSchema } from '../markers';
 import { messageTemplateSchema } from '../messages-and-timers/message-checks';
 import { nodeNameFrom, nodeNameSchema } from '../nodes/nodes-schema';
@@ -125,10 +124,8 @@ describe('the other names given to Drashti, cleaned the same way (X14)', () => {
     expect(read.ok ? read.calendar.name : read.message).toBe(KEPT);
   });
 
-  it('a phone’s video input’s, and a kirtans’ category’s', () => {
+  it('a phone’s video input’s', () => {
     expect(videoInputNameSchema.safeParse(NOTHING).success).toBe(false);
     expect(videoInputNameSchema.parse(MARKED)).toBe(KEPT);
-    expect(kirtanCategorySchema.safeParse(NOTHING).success).toBe(false);
-    expect(kirtanCategorySchema.parse(TABBED)).toBe(KEPT);
   });
 });

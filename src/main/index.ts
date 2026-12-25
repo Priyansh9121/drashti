@@ -7493,7 +7493,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     presentations,
     revisions,
     fromOperator,
-    lookFor: (themeId, size) => themeLook(themes.themeOrDefault(themeId), size.width, size.height),
     changed: contentChanged,
     mediaExists: (mediaId) => {
       const found = media.file(mediaId);
@@ -9861,10 +9860,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const parsed = passageIdSchema.safeParse(id);
     return parsed.success ? shastra.info(parsed.data) : null;
   });
-  handle(IPC.shastra.itemPassage, (_e, itemId) => {
-    const parsed = idSchema.safeParse(itemId);
-    return parsed.success ? shastra.itemPassage(parsed.data) : null;
-  });
   handle(IPC.shastra.remove, (e, textId) => {
     if (!fromOperator(e))
       return { ok: false as const, message: 'Only the operator window can remove a book.' };
@@ -12022,14 +12017,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return appearance.setMotion(motion)
       ? { ok: true as const }
       : { ok: false as const, message: 'Choose Calm, Lively or Off.' };
-  });
-  // The Layout (alpha.28 UI pass): Saral, Ek or Rekha, this computer's, as the appearance is.
-  handle(IPC.appearance.setLayout, (e, layout) => {
-    if (!fromOperator(e) || typeof layout !== 'string')
-      return { ok: false as const, message: 'Only the operator window can change the layout.' };
-    return appearance.setLayout(layout)
-      ? { ok: true as const }
-      : { ok: false as const, message: 'Choose Saral, Ek or Rekha.' };
   });
   // Moving: On or Off (Session 60, the owner's safety rule), this computer's, as the appearance is.
   handle(IPC.appearance.setMoving, (e, on) => {

@@ -185,12 +185,6 @@ export class ShastraService {
     return b ? { passageId: id, key: b.key, reference: b.display } : null;
   }
 
-  /** One item, by its id in the browser, as a passage. */
-  itemPassage(itemId: string): PassageInfo | null {
-    const key = this.deps.repo.itemKey(itemId);
-    return key ? this.info(passageId(key)) : null;
-  }
-
   search(query: string): ShastraHit[] {
     return this.deps.repo.search(query);
   }
