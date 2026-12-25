@@ -34,9 +34,11 @@ interface Room {
 
 /**
  * The room left and right of what the switch draws, in its own pixels, or why it cannot be read. alpha.31's toggle is a
- * dark groove, a little lighter towards its foot, whose end is round: so each row's commonest colour is that row's fill,
- * and what lies outside the pill's round ends (the bar's metal) and its 2 px edge are left out. So is the shadow that Pro's
- * raised key throws into it from the left, seen on a light groove alone: it begins at that edge and only fades.
+ * dark groove, a little lighter towards its foot, whose end is round: so each row's fill is the colour that most of the
+ * row is like. (The groove is drawn in two or three shades by turns, so in a row through the letters their one white may
+ * be its commonest single colour: at 1960 the groove itself was read as drawn, 26 Dec.) What lies outside the pill's
+ * round ends (the bar's metal) and its 2 px edge are left out. So is the shadow that Pro's raised key throws into it from
+ * the left, seen on a light groove alone: it begins at that edge and only fades.
  */
 async function pixelRoom(win: Page): Promise<Room | string> {
   const button = win.getByTestId(SWITCH);
@@ -44,7 +46,13 @@ async function pixelRoom(win: Page): Promise<Room | string> {
   const { width, height, rgba } = decodePng(
     await button.screenshot({ scale: 'css', animations: 'disabled' }),
   );
-  const at = (x: number, y: number) => (y * width + x) * 4;
+  /** The colour of a point, as one number; and how far two are apart, summed over red, green and blue. */
+  const colour = (x: number, y: number) => {
+    const i = (y * width + x) * 4;
+    return ((rgba[i] ?? 0) << 16) | ((rgba[i + 1] ?? 0) << 8) | (rgba[i + 2] ?? 0);
+  };
+  const apart = (a: number, b: number) =>
+    [16, 8, 0].reduce((sum, by) => sum + Math.abs(((a >> by) & 255) - ((b >> by) & 255)), 0);
   let first = Infinity;
   let last = -Infinity;
   for (let y = 2; y < height - 2; y++) {
@@ -52,18 +60,13 @@ async function pixelRoom(win: Page): Promise<Room | string> {
     const end = Math.ceil(radius - Math.sqrt(Math.max(0, (radius - 2) ** 2 - (y + 0.5 - radius) ** 2)));
     const counts = new Map<number, number>();
     for (let x = end; x < width - end; x++) {
-      const i = at(x, y);
-      const key = ((rgba[i] ?? 0) << 16) | ((rgba[i + 1] ?? 0) << 8) | (rgba[i + 2] ?? 0);
+      const key = colour(x, y);
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    const fill = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
-    const [fr, fg, fb] = [(fill >> 16) & 255, (fill >> 8) & 255, fill & 255];
-    const far = (x: number) => {
-      const i = at(x, y);
-      return (
-        Math.abs((rgba[i] ?? 0) - fr) + Math.abs((rgba[i + 1] ?? 0) - fg) + Math.abs((rgba[i + 2] ?? 0) - fb)
-      );
-    };
+    const like = (key: number) =>
+      [...counts].reduce((sum, [other, n]) => sum + (apart(key, other) > INK ? 0 : n), 0);
+    const fill = [...counts].sort(([a, n], [b, m]) => like(b) - like(a) || m - n)[0]?.[0] ?? 0;
+    const far = (x: number) => apart(colour(x, y), fill);
     let from = end;
     while (from < width - end && far(from) < far(from - 1)) from++;
     for (let x = from; x < width - end; x++) {
