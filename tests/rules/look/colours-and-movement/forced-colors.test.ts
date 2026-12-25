@@ -144,6 +144,41 @@ describe('words on the highlight in forced colours', () => {
   });
 });
 
+/*
+ * What alpha.31 draws on a ground of its own: the system takes that ground and leaves a drawing (SVG) its colours, so the
+ * four-colour switch's signs and the chosen slide change's tick could be black on black or white on white, and the colours
+ * to make a background in were empty rings.
+ */
+describe('drawings and colours that lose their ground in forced colours (alpha.31)', () => {
+  const forced = (path: string): string =>
+    read(path)
+      .replace(/\/\*[\s\S]*?\*\//gu, '')
+      .split('@media (forced-colors: active) {')
+      .slice(1)
+      .map((block) => block.slice(0, block.indexOf('\n}')).replace(/\s+/gu, ' '))
+      .join(' ');
+
+  it('the four-colour switch: its plain key has an edge, its signs the theme’s words’ colour, those on glass their own', () => {
+    const day = forced('ui/switches/day-switch.css');
+    expect(day).toContain('--day-plain-ink: CanvasText;');
+    expect(day).toContain('--day-bead: CanvasText;');
+    expect(day).toContain("[data-day-part='plain'] { border: 1px solid CanvasText; }");
+    expect(day).toContain("[data-day-part='far'], [data-day-part='bead']) { forced-color-adjust: none; }");
+  });
+
+  it('the chosen slide change’s tick is the theme’s words’ colour', () => {
+    expect(forced('editor/tools/transition-gallery.css')).toContain(
+      '.tg-plain [data-chosen-mark] svg { stroke: CanvasText; }',
+    );
+  });
+
+  it('a background’s colours to choose from, and the words tried on it, keep their own', () => {
+    expect(forced('wallpapers/make/make-background.css')).toContain(
+      '.made-colour span, .made-words { forced-color-adjust: none; }',
+    );
+  });
+});
+
 describe('a progress bar in forced colours (F5)', () => {
   const rules = forcedRules('ui/numbers/progress-forced-colors.css');
   sheetChecks('ui/numbers/Progress.tsx', 'ui/numbers/progress-forced-colors.css', rules);
