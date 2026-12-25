@@ -171,7 +171,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
       const [oldest] = readdirSync(w.scheduled)
         .filter((n) => n !== 'Media')
         .sort();
-      refuse.match = (path) => slash(path).endsWith(`/${oldest ?? 'none'}`);
+      refuse.match = (path) => slash(path).endsWith(`/${oldest ?? 'none'}/backup.json`);
       await expect(w.run(3, 1)).resolves.toMatchObject({ pruneError: 'EBUSY' });
       refuse.match = null;
       const left = w.restorable();
@@ -191,7 +191,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
       await w.run(1, 1);
       const [older] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
       w.add('second');
-      refuse.match = (path) => slash(path).endsWith(`/${older ?? 'none'}`);
+      refuse.match = (path) => slash(path).endsWith(`/${older ?? 'none'}/backup.json`);
       refuse.code = 'EIO';
       await expect(w.run(2, 1)).resolves.toMatchObject({ pruneError: 'EIO' });
       refuse.match = null;
@@ -208,7 +208,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
       w.media('placeholder-a.bin', 32);
       await w.run(1, 1);
       const [stuck] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
-      refuse.match = (path) => slash(path).endsWith(`/${stuck ?? 'none'}`);
+      refuse.match = (path) => slash(path).endsWith(`/${stuck ?? 'none'}/backup.json`);
       rmSync(join(w.mediaDir, 'placeholder-a.bin'));
       for (const day of [2, 3, 4]) {
         w.media(`placeholder-${String(day)}.bin`, 32);
@@ -220,6 +220,48 @@ describe('a prune error after a scheduled backup finished never removes that bac
         'placeholder-4.bin',
         'placeholder-a.bin',
       ]);
+    } finally {
+      w.close();
+    }
+  });
+
+  it.each(['drashti.sqlite', 'media.json', ''])(
+    'one file held in an old backup (“%s”; none: the folder): what is left is no backup, and goes once let go (alpha.31)',
+    async (name) => {
+      const w = world();
+      try {
+        w.add('first');
+        await w.run(1, 1);
+        const [older = 'none'] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
+        refuse.match = (path) => slash(path).endsWith(name ? `/${older}/${name}` : `/${older}`);
+        for (const day of [2, 3]) {
+          await expect(w.run(day, 1)).resolves.toMatchObject({ pruneError: 'EBUSY' });
+          expect(w.restorable(), 'only the newest is a backup').toHaveLength(1);
+          expect(readdirSync(join(w.scheduled, older))).toContain('.drashti-scheduled');
+        }
+        refuse.match = null;
+        const next = await w.run(4, 1);
+        expect(next.pruneError).toBeUndefined();
+        expect(existsSync(join(w.scheduled, older)), 'no copy of the library stays there').toBe(false);
+      } finally {
+        w.close();
+      }
+    },
+  );
+
+  it('a backup that did not finish, one file of it held: the next one takes it away (alpha.31)', async () => {
+    const w = world();
+    try {
+      w.add('first');
+      w.media('placeholder-a.bin', 32);
+      // The list of its media cannot be written, and the library's copy is held.
+      refuse.match = (path) => /\/(?:media\.json|drashti\.sqlite)$/u.test(slash(path));
+      await expect(w.run(1, 1), 'what stopped it is what is told').rejects.toMatchObject({ code: 'EBUSY' });
+      const [left = 'none'] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
+      expect(readdirSync(join(w.scheduled, left)).sort()).toEqual(['.drashti-scheduled', 'drashti.sqlite']);
+      refuse.match = null;
+      await expect(w.run(2, 1)).resolves.toMatchObject({ removed: 1 });
+      expect(existsSync(join(w.scheduled, left))).toBe(false);
     } finally {
       w.close();
     }
@@ -248,7 +290,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
       await w.run(1, 1);
       w.add('second');
       const [older] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
-      refuse.match = (path) => slash(path).endsWith(`/${older ?? 'none'}`);
+      refuse.match = (path) => slash(path).endsWith(`/${older ?? 'none'}/backup.json`);
       await expect(w.run(2, 1)).resolves.toMatchObject({ pruneError: 'EBUSY' });
       refuse.match = null;
       w.add('third');
