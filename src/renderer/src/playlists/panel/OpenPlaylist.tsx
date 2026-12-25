@@ -651,7 +651,10 @@ function MoveButtons({
       role="group"
       aria-label={`Move “${name}”`}
       data-testid="playlist-item-moves"
-      className={cx('mt-1 mb-1 flex flex-wrap items-center justify-end gap-1', hidden && 'invisible')}
+      className={cx(
+        'mt-1 mb-1 flex flex-wrap items-center justify-end gap-1 pr-1.5 pl-2.5',
+        hidden && 'invisible',
+      )}
     >
       {before}
       <Button

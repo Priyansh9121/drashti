@@ -69,6 +69,14 @@ test('Find in 60 rows moves and marks matches without choosing a row or changing
     await expect(find).toHaveCount(0);
     await openSection(win, 'audio');
     const music = win.getByTestId('music-panel');
+    const key = await music
+      .getByRole('button', { name: 'Find in audio playlist', exact: true })
+      .boundingBox();
+    const track = await music.getByTestId('music-track').first().boundingBox();
+    expect(
+      (track?.y ?? 0) - ((key?.y ?? 0) + (key?.height ?? 0)),
+      'Find stands clear of the first track',
+    ).toBeGreaterThanOrEqual(4);
     await music.getByRole('button', { name: 'Find in audio playlist', exact: true }).click();
     const trackFind = music.getByRole('textbox', { name: 'Find in audio playlist', exact: true });
     await trackFind.fill('Needle');

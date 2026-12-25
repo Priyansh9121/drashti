@@ -162,7 +162,7 @@ test('Pro Mode, Stage on with no Stage screen: Stage off’s Turn on Stage, the 
   }
 });
 
-test('Simple Mode by Enter twice on its switch, and Pro Mode again by Enter twice on Simple Mode’s: the keyboard stays in the window’s header, never on its body', async () => {
+test('Simple Mode by Enter twice on its switch, and Pro Mode again by Enter twice on Simple Mode’s: the keyboard stays on the mode’s own switch, never on the window’s body, and its ring never stands round the whole bar', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -171,7 +171,7 @@ test('Simple Mode by Enter twice on its switch, and Pro Mode again by Enter twic
     await win.keyboard.press('Enter');
     await win.keyboard.press('Enter');
     await expect(win.getByTestId('simple-mode')).toBeVisible();
-    await expect.poll(() => keyboardAt(win), { message: 'in Simple Mode' }).toBe('header');
+    await expect.poll(() => keyboardAt(win), { message: 'in Simple Mode' }).toBe('Interface mode: Simple');
     expect(
       await win.evaluate(() => document.activeElement?.closest('[data-testid="simple-mode"]') !== null),
     ).toBe(true);
@@ -179,7 +179,17 @@ test('Simple Mode by Enter twice on its switch, and Pro Mode again by Enter twic
     await win.keyboard.press('Enter');
     await win.keyboard.press('Enter');
     await expect(win.getByTestId('simple-mode')).toHaveCount(0);
-    await expect.poll(() => keyboardAt(win), { message: 'in Pro Mode again' }).toBe('header');
+    await expect.poll(() => keyboardAt(win), { message: 'in Pro Mode again' }).toBe('Interface mode: Pro');
+    // By the mouse, then a key: the ring comes, on that switch.
+    await win.getByTestId('simple-mode-switch').dblclick();
+    await expect.poll(() => keyboardAt(win), { message: 'by the mouse' }).toBe('Interface mode: Simple');
+    await win.keyboard.press('Shift');
+    expect(
+      await win.evaluate(() =>
+        [...document.querySelectorAll(':focus-visible')].map((el) => el.getAttribute('aria-label')),
+      ),
+      'what the ring stands round',
+    ).toEqual(['Interface mode: Simple']);
   } finally {
     await app.close();
   }

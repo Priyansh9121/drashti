@@ -320,6 +320,21 @@ test('Arrange groups elements, turns and flips them with Undo, and offers snappi
     await expect(editor.getByTestId('editor-guides')).toBeVisible();
     await editor.getByTestId('arrange-ungroup').click();
     await expect(editor.getByTestId('arrange-ungroup')).toBeDisabled();
+    for (const width of [900, 1280]) {
+      await sizeSlideEditor(app, ed, { width, height: width === 900 ? 560 : 720 });
+      await expect
+        .poll(
+          () =>
+            editor.getByTestId('editor-rulers').evaluate((rulers) => {
+              const along = [...rulers.querySelectorAll('text:not([text-anchor])')].map((number) =>
+                number.getBoundingClientRect(),
+              );
+              return Math.min(...along.slice(1).map((number, i) => number.left - (along[i]?.right ?? 0)));
+            }),
+          { message: `between the ruler’s numbers in a window ${String(width)} px wide` },
+        )
+        .toBeGreaterThanOrEqual(3);
+    }
     for (const size of [
       { width: 1024, height: 645 },
       { width: 1280, height: 720 },

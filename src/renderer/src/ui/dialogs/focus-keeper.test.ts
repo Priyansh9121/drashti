@@ -373,6 +373,27 @@ describe('the operator focus keeper', () => {
     expect(page.activeElement).toBe(next);
   });
 
+  it('keeps focus on the mode’s own switch in the other mode, never round the whole header', () => {
+    const modeSwitch = (mode: string, header: ReturnType<typeof page.node>) =>
+      page.node(
+        'span',
+        { role: 'group', 'aria-label': `Interface mode: ${mode}`, 'data-console-mode': mode },
+        header,
+      );
+    const old = page.node('header');
+    const button = page.node('button', {}, modeSwitch('Pro', old));
+    keeper.installFocusKeeper();
+    button.focus();
+    old.remove();
+    const next = page.node('header');
+    page.node('span', { role: 'group', 'aria-label': 'Placeholder other group' }, next);
+    const group = modeSwitch('Simple', next);
+    page.settle();
+    expect(page.activeElement).toBe(group);
+    expect(group.hasAttribute('data-focus-kept')).toBe(true);
+    expect(next.hasAttribute('data-focus-kept')).toBe(false);
+  });
+
   it('prefers the same control made again, but never guesses between duplicate test ids', () => {
     const main = page.node('main');
     const old = page.node('button', { 'data-testid': 'placeholder-action' }, main);

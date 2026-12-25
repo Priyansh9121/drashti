@@ -123,6 +123,9 @@ test('YouTube in Simple Mode imports to the open playlist at 1080p and can show 
   await expect.poll(() => labels(win, sunday), { timeout: 60_000 }).toEqual(['Placeholder video.mp4']);
   expect(await labels(win, youth)).toEqual([]);
 
+  await expect(win.getByTestId('link-status').getByRole('status')).toHaveText(
+    'Saved “Placeholder video.mp4”.',
+  );
   const show = win.getByTestId('link-show-saved');
   await expect(show).toHaveText(process.platform === 'darwin' ? 'Show in Finder' : 'Show in Explorer');
   await show.click();

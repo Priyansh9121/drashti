@@ -91,6 +91,27 @@ test('Pause and Back 15 s are whole, with no fade over them, while a video and a
         { above: 0, under: 0 },
         { above: 0, under: 0 },
       ]);
+      // A notice takes its room from the list alone, whose six rows then stand closer: none is out of sight.
+      await neverMoves(win, still, `a notice at ${String(width)} × ${String(height)}`, async () => {
+        await app.evaluate(({ BrowserWindow }) => {
+          for (const w of BrowserWindow.getAllWindows())
+            if (w.webContents.getURL().includes('index.html'))
+              w.webContents.send('app:notice', { text: 'Placeholder notice' });
+        });
+        await expect(win.getByTestId('operator-notice')).toBeVisible();
+      });
+      expect(
+        await win.getByTestId('on-screen-list').evaluate((list) => {
+          const room = list.closest('[data-testid="tool-drawer-scroll"]')?.getBoundingClientRect();
+          return [...list.querySelectorAll('li')]
+            .map((row) => ({ name: row.textContent, at: row.getBoundingClientRect() }))
+            .filter(({ at }) => !room || at.top < room.top - 0.5 || at.bottom > room.bottom + 0.5)
+            .map(({ name }) => name);
+        }),
+        `rows of what is on the screens out of sight under a notice at ${String(width)} × ${String(height)}`,
+      ).toEqual([]);
+      await win.getByTestId('operator-notice').getByRole('button', { name: 'Dismiss' }).click();
+      await expect(win.getByTestId('operator-notice')).toHaveCount(0);
     }
   } finally {
     await app.close();

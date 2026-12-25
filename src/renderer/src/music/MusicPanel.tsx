@@ -604,7 +604,7 @@ function Tracks({
             takeOut();
           }
         }}
-        className="relative max-h-56 space-y-1 overflow-y-auto focus:outline-none"
+        className={cx('relative max-h-56 space-y-1 overflow-y-auto focus:outline-none', pro && 'mt-1.5')}
         aria-label={`Tracks of ${playlist.name}`}
         data-testid="music-tracks"
       >
