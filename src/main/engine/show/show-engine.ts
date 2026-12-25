@@ -839,7 +839,8 @@ export class ShowEngine {
       'reading the place of the slide up',
       () => {
         const list = this.source.order(slide.presentationId, null);
-        return list && placeNow(was, list.slides);
+        // Every slide there another since: the one at its number, or the last, as where the slide itself is live.
+        return list && (placeNow(was, list.slides) ?? { goneAt: Math.min(was.at, list.slides.length - 1) });
       },
       null,
     );
@@ -1572,6 +1573,8 @@ export class ShowEngine {
       playlist?.item.kind === 'input' ||
       playlist?.item.kind === 'skip'
     ) {
+      // A sound's row live over it: where it is in what it plays in, for a second stop (slideAt).
+      if (order && slide && playlist && !from) was = { in: order.slides, at: slideIndex };
       // A picture, video or sound item, or a video input's (Session 51); or one that reads as nothing to play now,
       // its file or its input not here since the restart: Next carries on from its place, never from the start.
       actions.push({ type: 'live/item', playlist: playlist.cursor });
@@ -1668,9 +1671,9 @@ export class ShowEngine {
     } finally {
       this.restoringVideoEdits = false;
     }
-    // Gone, and at the place it left: the next change of its slides is told from there.
+    // Gone, and at the place it left, or under a sound's row: the next change of its slides is told from there.
     const { live } = this.state;
-    if (was && live.goneAt !== undefined) {
+    if (was && (slide || live.goneAt !== undefined)) {
       const slides = this.orderOf(live)?.slides ?? null;
       this.seen.set(live, this.seeing(live, { slide: was, row: null }, slides));
     }
