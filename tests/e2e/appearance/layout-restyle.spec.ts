@@ -57,6 +57,10 @@ test('an approved Console colour change restyles the operator page once, not twi
   const { app, win } = await launchMotionApp();
   try {
     await applyRun(win, bold);
+    // LIVE's warm-up over first: its 12,000 elements are not the page's, and a slow computer was still drawing them.
+    await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0, {
+      timeout: 60_000,
+    });
     await chooseMenuItem(app, 'appearance-window');
     await expect(dialog(win)).toBeVisible();
     // E9: the owner removed the alternative layout picker. The actual full-page
