@@ -62,7 +62,7 @@ it.each([
   for (const ph of ['in', 'rest', 'next', 'out']) {
     const normal = draw(id, {}, ph),
       grown = draw(id, { [id]: 70 }, ph);
-    const plates = normal.map((piece, i) => [piece, grown[i] as Piece30] as const);
+    const plates = normal.map((piece, i) => [piece, grown[i]!] as const);
     expect(plates.some(([a, b]) => width(a) === drawnWidth && width(b) === 70)).toBe(true);
     // the plate begins where it did, joined to its coin or its lamp; round things keep their size
     for (const [a, b] of plates)
@@ -84,7 +84,7 @@ it('NW-02 keeps its five cubes cubes for a long name, their fronts in the plane 
   expect(lined('rest')).toEqual(Array(5).fill(false));
   const [cube] = draw('NW-02', { 'NW-02': 70 }, 'next');
   const face = (turn: string) => cube?.faces.find(({ f }) => f.includes(turn))?.f ?? '';
-  expect(width(cube as Piece30)).toBe(14);
+  expect(width(cube!)).toBe(14);
   for (const turn of ['rotateY(90deg)', 'rotateY(-90deg)']) expect(face(turn)).toMatch(/width:14(\.0+)?cqw/);
   const [back = 0, front = 0] = [
     ...(cube?.faces.at(-1)?.f ?? '').matchAll(/translateZ\(([-\d.]+)cqw\)/g),
@@ -163,7 +163,7 @@ it('NW03 gives wide native clusters their measured tiles rather than shrinking e
 it('NW-17 takes a side’s gold lines away with the name on it, so the top it turns into is plain, as at rest', () => {
   const lined = (ph: string) =>
     draw('NW-17', {}, ph).map(({ faces }) =>
-      faces.map(({ f, t }) => /box-shadow/.test(f) || /box-shadow/.test(t)),
+      faces.map(({ f, t }) => f.includes('box-shadow') || t.includes('box-shadow')),
     );
   const [bottom, left, right, top, back, front] = [true, false, false, false, true, true];
   for (const ph of ['in', 'rest', 'next', 'out'])
