@@ -123,11 +123,9 @@ export function ColourShares({ id }: { id: string }) {
 
 export function AppearancePreview({
   appearance,
-  className,
   depth = false,
 }: {
   appearance: Appearance;
-  className?: string;
   depth?: boolean;
 }) {
   const c = appearance.colours;
@@ -177,7 +175,7 @@ export function AppearancePreview({
       data-a11y-picture=""
       data-testid="appearance-preview"
       data-look={depth ? 'depth' : undefined}
-      className={cx('flex aspect-video w-full flex-col overflow-hidden rounded-md border', className)}
+      className="flex aspect-video w-full flex-col overflow-hidden rounded-md border"
       data-silk={glass ? '' : undefined}
       style={{
         ...(glass ? { backgroundColor: c.ink, '--picture-silk': glass.rib } : { background: c.ink }),

@@ -152,7 +152,6 @@ async function header(arranged: boolean, placement: ToolRailPlacement, phones: b
       onOpenScreens: () => undefined,
       arranged,
       toolPlacement: placement,
-      day: 'Sabha · 14 Dec 2026',
       tools: createElement('div', { 'data-testid': 'placeholder-canonical-tool-target' }),
     }),
   );

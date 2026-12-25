@@ -32,7 +32,6 @@ async function draw(arrangement: ArrangementId, width = 1024) {
     onOpenSound: null,
     slots: { left: 'Owned list', middle: 'Owned slides', wallpaper: 'Owned Wallpaper', bar: 'Owned bottom' },
     renderTool: (id) => createElement('section', { 'data-owned-body': id }),
-    day: 'Sabha · 14 Dec 2026',
     dock: { controller, statuses: [] },
     columnSizes: { list: 270, live: 420 },
     onColumnResize: () => undefined,

@@ -132,23 +132,18 @@ function Divider() {
 export function Header({
   platform,
   onOpenScreens,
-  extra,
   arranged = false,
   screensOpen = false,
-  day,
   tools,
   toolPlacement = 'topbar',
 }: {
   arranged?: boolean;
   /** Screens and sound stands open: its key is lit, as Stream's and Phones' are over theirs. */
   screensOpen?: boolean;
-  day?: ReactNode;
   tools?: ReactNode;
   toolPlacement?: ToolRailPlacement;
   platform: string;
   onOpenScreens: () => void;
-  /** More on the right (the Simple Mode switch). */
-  extra?: ReactNode;
 }) {
   // No ? in the top bar since alpha.27 (ui-top11, the lead's call A): Stream's and Phones' are in their panels'
   // headers (help/WhatIsThis.tsx, DialogAsk), as the room each held beside its button with Help off was a hole the size
@@ -259,7 +254,7 @@ export function Header({
         </h1>
         <GujaratiName className={wordmarkClass(crowded)} />
       </div>
-      {arranged && <HeaderCalendar day={day} />}
+      {arranged && <HeaderCalendar />}
       {headerStates}
       {arranged && (
         <div className="arrangement-header-tools">
@@ -342,7 +337,6 @@ export function Header({
             </Button>
           </Tooltip>
         </ConsoleModeGroup>
-        {extra}
       </div>
     </header>
   );

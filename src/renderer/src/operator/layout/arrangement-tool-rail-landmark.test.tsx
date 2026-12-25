@@ -39,7 +39,6 @@ async function draw(arrangement: ArrangementLiveToolsProps['arrangement']) {
           bar: 'Owned bottom',
         },
         renderTool: (id) => createElement('section', { 'data-owned-body': id }),
-        day: 'Sabha · 15 Dec 2026',
         dock: { controller, statuses: [] },
       }),
     );

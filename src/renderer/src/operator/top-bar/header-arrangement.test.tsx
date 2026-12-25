@@ -73,13 +73,12 @@ async function header(arranged: boolean, facts: Facts = {}) {
     };
   });
   const { Header } = await import('./Header');
-  // The caller supplies the day and its one canonical tool host.
+  // The caller supplies its one canonical tool host.
   const props = {
     platform: 'win32',
     onOpenScreens: () => undefined,
     arranged,
     toolPlacement: facts.placement ?? 'topbar',
-    day: 'Sabha · 14 Dec 2026',
     tools: createElement('div', { 'data-testid': 'placeholder-canonical-tool-target' }),
   };
   return renderToStaticMarkup(createElement(Header, props));
@@ -189,11 +188,11 @@ describe('the arranged Header', () => {
     expect(html.match(/data-testid="open-pip"/gu)).toHaveLength(1);
   });
 
-  it('keeps the home name, supplied day and exactly one assembly-owned tool target', async () => {
+  it('keeps the home name, the date and exactly one assembly-owned tool target', async () => {
     const html = await header(true);
     expect(html).toContain('data-header-arranged=""');
     expect(html).toContain('data-testid="drashti-home"');
-    expect(html).toContain('Sabha · 14 Dec 2026');
+    expect(html).toMatch(/aria-label="Calendar\. Sabha · [^"]*\d{4}/u);
     expect(html.match(/data-testid="placeholder-canonical-tool-target"/gu)).toHaveLength(1);
     expect(html).not.toContain('data-testid="tool-rail-audio"');
   });

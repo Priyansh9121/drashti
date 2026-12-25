@@ -37,7 +37,6 @@ export interface ArrangementLiveToolsProps {
   readonly liveAccessory?: ReactNode;
   /** Original non-audio bodies supplied by App; the canonical AudioGroup uses its desk presentation. */
   readonly renderTool: (id: ToolId) => ReactNode;
-  readonly day?: ReactNode;
   readonly dock?: Pick<
     ComponentProps<typeof ToolDock>,
     'controller' | 'statuses' | 'modalBoundary' | 'openWindow'
@@ -57,7 +56,6 @@ export function ArrangementLiveTools({
   slots,
   liveAccessory,
   renderTool,
-  day,
   dock,
   columnSizes,
   onColumnResize,
@@ -108,7 +106,6 @@ export function ArrangementLiveTools({
                   onOpenScreens={onOpenScreens}
                   screensOpen={screensOpen}
                   arranged
-                  day={day}
                   toolPlacement={placement}
                   tools={placement === 'topbar' ? tools : undefined}
                 />

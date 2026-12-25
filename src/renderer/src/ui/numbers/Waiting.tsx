@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { followShow31, showSaid } from '../../motion/showpieces/show-asked';
 import { Words31 } from '../movement/Answers31';
-import { cx } from '../drawing/cx';
 import { watching31 } from '../lists/in-sight';
 import './waiting.css';
 
@@ -179,17 +178,13 @@ export function LateWait({ size, children }: { size: number; children: ReactNode
 export function WaitWords({
   children,
   kind = waitingFor(children),
-  done,
-  className,
 }: {
   children: string;
   kind?: WaitingKind;
-  done?: number | undefined;
-  className?: string;
 }) {
   return (
-    <span className={cx('inline-flex min-w-0 items-center gap-1.5', className)}>
-      <Waiting kind={kind} size={14} done={done} />
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <Waiting kind={kind} size={14} />
       <Words31>{children}</Words31>
     </span>
   );
