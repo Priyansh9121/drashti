@@ -785,7 +785,18 @@ export class Child {
       const name = () =>
         page === this.win ? 'the window' : basename(new URL(page.url()).pathname) || 'a window';
       page.on('pageerror', (e) => {
-        this.fault(`threw: ${plain(e.message)}`, `${name()} threw: ${e.stack ?? e.message}`);
+        const said = () => {
+          this.fault(`threw: ${plain(e.message)}`, `${name()} threw: ${e.stack ?? e.message}`);
+        };
+        // A window closed while it still fetches a part of itself is refused that part: nobody is there to miss it.
+        if (page === this.win || !e.message.startsWith('Failed to fetch dynamically imported module')) said();
+        else if (!page.isClosed())
+          page.waitForEvent('close', { timeout: 2_000 }).then(
+            () => undefined,
+            () => {
+              if (!page.isClosed()) said();
+            },
+          );
       });
       page.on('console', (m) => {
         if (m.type() !== 'error') return;
@@ -1715,7 +1726,13 @@ export class Child {
               .find((el) => drawn(el) && !question && live?.parentElement?.contains(el) !== true);
             if (lies) {
               const part = lies.closest('[role], [data-testid]') ?? lies;
-              covering ??= `${part.getAttribute('data-testid') ?? part.getAttribute('role') ?? part.tagName} “${lies.textContent.trim().slice(0, 40)}”`;
+              // One with no name of its own is said with all it carries, and what it hangs on.
+              const whole = (el: Element) => el.outerHTML.slice(0, 160).split('>')[0] ?? '';
+              const what =
+                part.getAttribute('data-testid') ??
+                part.getAttribute('role') ??
+                `${whole(part)}> in ${part.parentElement ? whole(part.parentElement) : 'nothing'}>`;
+              covering ??= `${what} “${lies.textContent.trim().slice(0, 40)}”`;
             }
             const col = Math.floor(((x - r.left) / r.width) * 24);
             const row = Math.floor(((y - r.top) / r.height) * 14);
