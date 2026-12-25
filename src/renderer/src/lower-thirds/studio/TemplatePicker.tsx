@@ -1,18 +1,17 @@
 import { LiquidHeart30 } from '../../ui/LiquidHeart30';
-import { designForStyle30 } from '../../../../shared/lower-third-clock-30';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { findTemplates, TEMPLATE_QUICK_WORDS } from '../../../../shared/lower-third-search';
-import { TIER_NAMES } from '../../../../shared/lower-third-choreographies';
+import { kindOfStyle, LOWER_THIRD_KINDS } from '../../../../shared/lower-third-kinds';
 import {
   RECOMMENDED_LOWER_THIRD_TEMPLATES,
   LOWER_THIRD_TEMPLATES as SAVED_TEMPLATE_ORDER,
   type LowerThirdTemplate,
-  templatesOfTier,
 } from '../../../../shared/lower-third-templates';
 import { Button, IconButton } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { burst31 } from '../../motion/burst31';
 import { Play, Heart } from '../../ui/icons';
+import { SectionTitle } from '../../ui/SectionTitle';
 import { usePageReducedMotion } from '../../render/page-reduced-motion';
 import { watching31 } from '../../ui/in-sight31';
 import { motionOff } from '../../ui/motion';
@@ -20,39 +19,38 @@ import { FindBox } from './FindBox';
 import { TILE_BACKDROP } from './backdrop';
 import { StudioPreview } from './StudioPreview';
 
-const LOWER_THIRD_TEMPLATES = [...SAVED_TEMPLATE_ORDER].sort(
-  (a, b) => Number(b.id.startsWith('lt30-')) - Number(a.id.startsWith('lt30-')),
-);
+/** The templates under one heading: a kind's, or the older designs'. Favourites and Recently used have none. */
+interface Shelf {
+  name?: string;
+  line?: string;
+  templates: readonly LowerThirdTemplate[];
+}
+const TEMPLATE_BY_ID = new Map(SAVED_TEMPLATE_ORDER.map((template) => [template.id, template]));
+const templatesById = (ids: readonly string[]) =>
+  ids.flatMap((id) => {
+    const template = TEMPLATE_BY_ID.get(id);
+    return template ? [template] : [];
+  });
+const KIND_SHELVES = LOWER_THIRD_KINDS.map((kind) => ({ ...kind, templates: templatesById(kind.designs) }));
+const olderOf = (templates: readonly LowerThirdTemplate[]): Shelf => ({
+  name: 'Older designs',
+  line: 'From earlier versions. On the screens they just fade in and out.',
+  templates: templates.filter((t) => !kindOfStyle(t.input.look.style)),
+});
+const ALL_SHELVES: readonly Shelf[] = [...KIND_SHELVES, olderOf(SAVED_TEMPLATE_ORDER)];
+/** Every template, as All templates shows them: by kind, then the older ones. */
+const LOWER_THIRD_TEMPLATES = ALL_SHELVES.flatMap((shelf) => shelf.templates);
 
-const COLLECTIONS = {
-  best: 'Recommended',
-  like: 'Like your two',
-  fresh: 'New',
-  scenes: 'Scenes',
-  older: 'Older designs',
-  all: 'All templates',
-  // alpha.28's tiers (the owner, 10 Dec 2026): Standard for any computer, Pro richer, Max the most animated.
-  standard: 'Standard',
-  pro: 'Pro',
-  max: 'Max',
-  favourites: 'Favourites',
-  recent: 'Recently used',
-} as const;
 /** The one it opens at stands first, and the longest list last (alpha.31, winlook: it stood eighth of eleven). */
-const COLLECTION_KEYS = [
-  'best',
-  'favourites',
-  'recent',
-  'standard',
-  'pro',
-  'max',
-  'like',
-  'fresh',
-  'scenes',
-  'older',
-  'all',
+const COLLECTIONS = [
+  { id: 'best', name: 'Recommended' },
+  { id: 'favourites', name: 'Favourites' },
+  { id: 'recent', name: 'Recently used' },
+  ...LOWER_THIRD_KINDS,
+  { id: 'older', name: 'Older designs' },
+  { id: 'all', name: 'All templates' },
 ] as const;
-type Collection = (typeof COLLECTION_KEYS)[number];
+type Collection = (typeof COLLECTIONS)[number]['id'];
 
 /*
  * Its four tags in words, for the tile's description (Session 58: the gallery's filters are words its one search box
@@ -73,48 +71,29 @@ const DIRECTIONS: Record<LowerThirdTemplate['direction'], string> = {
   centre: 'In the centre',
 };
 
-const TEMPLATE_BY_ID = new Map(LOWER_THIRD_TEMPLATES.map((template) => [template.id, template]));
 /** Under the templates' box: each quick word only if it finds a template. */
 const QUICK_WORDS = TEMPLATE_QUICK_WORDS.filter(
   (q) => findTemplates(LOWER_THIRD_TEMPLATES, q.word).length > 0,
 );
 
-/** The designs with a story of their own (alpha.31, render/films/) stand first where the richest and the newest are. */
-const filmsFirst = (group: string): LowerThirdTemplate[] => {
-  const of = (wanted: string) =>
-    LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === wanted);
-  return [...of('film'), ...of(group)];
-};
-
-function templatesIn(collection: Collection, favourites: readonly string[], recent: readonly string[]) {
+function shelvesOf(
+  collection: Collection,
+  favourites: readonly string[],
+  recent: readonly string[],
+): readonly Shelf[] {
   switch (collection) {
-    case 'like':
-      return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'like');
-    case 'fresh':
-      return filmsFirst('new');
-    case 'scenes':
-      return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'scene');
-    case 'older':
-      return LOWER_THIRD_TEMPLATES.filter((t) => !designForStyle30(t.input.look.style));
     case 'best':
-      return RECOMMENDED_LOWER_THIRD_TEMPLATES;
+      return [...KIND_SHELVES, olderOf(RECOMMENDED_LOWER_THIRD_TEMPLATES)];
     case 'all':
-      return LOWER_THIRD_TEMPLATES;
-    case 'max':
-      return filmsFirst('max');
-    case 'standard':
-    case 'pro':
-      return templatesOfTier(collection).filter(
-        (t) =>
-          designForStyle30(t.input.look.style)?.group === (collection === 'standard' ? 'std' : collection),
-      );
+      return ALL_SHELVES;
+    case 'older':
+      return ALL_SHELVES.slice(-1);
     case 'favourites':
-      return LOWER_THIRD_TEMPLATES.filter((t) => favourites.includes(t.id));
+      return [{ templates: LOWER_THIRD_TEMPLATES.filter((t) => favourites.includes(t.id)) }];
     case 'recent':
-      return recent.flatMap((id) => {
-        const template = TEMPLATE_BY_ID.get(id);
-        return template ? [template] : [];
-      });
+      return [{ templates: templatesById(recent) }];
+    default:
+      return KIND_SHELVES.filter((kind) => kind.id === collection);
   }
 }
 
@@ -147,8 +126,9 @@ export const TemplateTile = memo(function TemplateTile({
   onFavourite: (id: string) => void;
 }) {
   const { id, name, direction, kind, feel, speed, tier } = template;
+  const ofKind = kindOfStyle(template.input.look.style);
   const description = [
-    ...(tier === 'standard' ? [] : [TIER_NAMES[tier]]),
+    ...(ofKind ? [ofKind.name] : []),
     TAGS.kind[kind],
     DIRECTIONS[direction],
     TAGS.feel[feel] + ' feel',
@@ -300,15 +280,21 @@ export function Gallery({
     [collection, onFavourite],
   );
   const available = useMemo(
-    () => templatesIn(collection, favourites, recent),
+    () => shelvesOf(collection, favourites, recent),
     [collection, favourites, recent],
   );
-  const matches = useMemo(() => findTemplates(available, query), [available, query]);
+  const shelves = useMemo(
+    () =>
+      available
+        .map((shelf) => ({ ...shelf, templates: findTemplates(shelf.templates, query) }))
+        .filter((shelf) => shelf.templates.length > 0),
+    [available, query],
+  );
+  const matches = shelves.reduce((sum, shelf) => sum + shelf.templates.length, 0);
   // Searching Best 20, Favourites or Recently used: how many more All templates has.
   const asked = query.trim() !== '';
   const more = useMemo(
-    () =>
-      asked && collection !== 'all' ? findTemplates(LOWER_THIRD_TEMPLATES, query).length - matches.length : 0,
+    () => (asked && collection !== 'all' ? findTemplates(LOWER_THIRD_TEMPLATES, query).length - matches : 0),
     [asked, collection, matches, query],
   );
   // What the box found starts at the top.
@@ -321,7 +307,7 @@ export function Gallery({
       : collection === 'recent'
         ? 'Choose a template to see it here.'
         : null;
-  const count = `${String(matches.length)} template${matches.length === 1 ? '' : 's'}`;
+  const count = `${String(matches)} template${matches === 1 ? '' : 's'}`;
 
   return (
     <Dialog
@@ -333,21 +319,21 @@ export function Gallery({
     >
       <div className="shrink-0 space-y-3 border-b border-line px-5 py-3">
         <div role="group" aria-label="Template collections" className="flex flex-wrap gap-1.5">
-          {COLLECTION_KEYS.map((key) => (
+          {COLLECTIONS.map(({ id, name }) => (
             <Button
-              key={key}
-              {...(key === 'favourites' ? { ref: favouritesButton } : {})}
-              variant={key === collection ? 'strong' : 'ghost'}
+              key={id}
+              {...(id === 'favourites' ? { ref: favouritesButton } : {})}
+              variant={id === collection ? 'strong' : 'ghost'}
               size="sm"
               // One line, as wide as the box at every size of the window: what is spare is shared out beside the words.
               className="grow px-1!"
-              aria-pressed={key === collection}
+              aria-pressed={id === collection}
               onClick={() => {
-                setCollection(key);
+                setCollection(id);
                 setPlaying(null);
               }}
             >
-              {COLLECTIONS[key]}
+              {name}
             </Button>
           ))}
         </div>
@@ -364,8 +350,8 @@ export function Gallery({
             statusTestId="studio-template-status"
             words={QUICK_WORDS}
             found={more > 0 ? `${count}; ${String(more)} more in All templates` : count}
-            nothing={asked && matches.length === 0}
-            {...(collection === 'all' ? {} : { where: COLLECTIONS[collection] })}
+            nothing={asked && matches === 0}
+            {...(collection === 'all' ? {} : { where: COLLECTIONS.find((c) => c.id === collection)?.name })}
             actions={
               more > 0 && (
                 <Button
@@ -390,30 +376,38 @@ export function Gallery({
         </div>
       </div>
       <div ref={grid} className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-        {matches.length === 0 ? (
-          !asked &&
-          empty && (
-            <p role="status" className="text-sm text-muted">
-              {empty}
-            </p>
-          )
-        ) : (
-          <ul aria-label="Templates" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {matches.map((template) => (
-              <TemplateTile
-                key={template.id}
-                template={template}
-                active={playing === template.id}
-                favourite={favourites.includes(template.id)}
-                reduce={reduce}
-                onPlay={setPlaying}
-                onStop={stop}
-                onChoose={onChoose}
-                onFavourite={favourite}
-              />
+        {matches === 0
+          ? !asked &&
+            empty && (
+              <p role="status" className="text-sm text-muted">
+                {empty}
+              </p>
+            )
+          : shelves.map(({ name, line, templates }) => (
+              <div key={name ?? collection} className="not-first:mt-5">
+                {name && (
+                  <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
+                    <SectionTitle>{name}</SectionTitle>
+                    <p className="text-xs text-muted">{line}</p>
+                  </div>
+                )}
+                <ul aria-label={name ?? 'Templates'} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {templates.map((template) => (
+                    <TemplateTile
+                      key={template.id}
+                      template={template}
+                      active={playing === template.id}
+                      favourite={favourites.includes(template.id)}
+                      reduce={reduce}
+                      onPlay={setPlaying}
+                      onStop={stop}
+                      onChoose={onChoose}
+                      onFavourite={favourite}
+                    />
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
-        )}
       </div>
     </Dialog>
   );

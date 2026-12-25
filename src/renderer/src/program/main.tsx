@@ -8,6 +8,7 @@ import { programPicture } from '../../../shared/program';
 import type { ProgramContext } from '../../../shared/stream';
 import { connectEngine, useEngine } from '../engine/engine-store';
 import { holdClock } from '../render/clock';
+import { hallGoesFirst } from '../render/pointed';
 import { StreamPictureClock } from '../render/cue-clock';
 import { setPictureClock } from '../render/playback';
 import { watchGpuRestarts } from '../render/media-attempts';
@@ -345,6 +346,7 @@ function Program() {
 startCapture();
 // Before any picture plays: each is given to the stream's picture clock as its playback starts.
 setPictureClock((v) => pictures.take(v));
+hallGoesFirst();
 // How much this computer can draw, read once it is idle (render/capability.ts, sc-plow).
 followCapability();
 

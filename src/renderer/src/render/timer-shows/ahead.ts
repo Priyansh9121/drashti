@@ -27,13 +27,14 @@ export const sinceChange = (now: number): number => now - changedAt;
 
 type Page = Pick<Document, 'querySelector' | 'querySelectorAll'>;
 
-const restsFor = (page: Page, since: number, ms: number, videos: string): boolean =>
-  Math.abs(since) >= ms &&
-  page.querySelector(MOVING) === null &&
-  !Array.from(page.querySelectorAll<HTMLVideoElement>(videos)).some((v) => !v.paused && !v.ended);
+/** Whether one of these videos of the page plays: a film's, a camera's. */
+export const videoPlays = (page: Pick<Document, 'querySelectorAll'>, videos = 'video'): boolean =>
+  Array.from(page.querySelectorAll<HTMLVideoElement>(videos)).some((v) => !v.paused && !v.ended);
+const restsFor = (page: Page, since: number, ms: number, videos?: string): boolean =>
+  Math.abs(since) >= ms && page.querySelector(MOVING) === null && !videoPlays(page, videos);
 
 /** Whether the show on this page stands still, `since` its last change (ms). */
-export const showStands = (page: Page, since: number): boolean => restsFor(page, since, QUIET_MS, 'video');
+export const showStands = (page: Page, since: number): boolean => restsFor(page, since, QUIET_MS);
 
 /** Nothing is drawn ahead so soon after a change of the show, nor so near a countdown's last seconds. */
 const CALM_MS = 1000;
@@ -45,13 +46,9 @@ export const filmAlone = (page: Page, since: number): boolean =>
 export const comesOrGoes = (page: Pick<Document, 'querySelector'>): boolean =>
   page.querySelector('[data-transition], [data-lt-phase="in"], [data-lt-phase="out"]') !== null;
 
-/** The show's timers; and whether one of them is in its last ten seconds, which a hall counts with it. */
-let counting: readonly TimerState[] = [];
-export const timersAre = (timers: readonly TimerState[]): void => {
-  counting = timers;
-};
-export const lastSeconds = (now: number): boolean =>
-  counting.some((timer) => {
+/** Whether one of the show's timers is in its last ten seconds, which a hall counts with it. */
+export const lastSeconds = (timers: readonly TimerState[], now: number): boolean =>
+  timers.some((timer) => {
     const left = (zeroAt(timer, now) ?? Infinity) - now;
     return left > -CALM_MS && left < 10_000 + CALM_MS;
   });

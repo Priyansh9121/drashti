@@ -89,9 +89,9 @@ const WORDS = 7;
 describe('the moving light at its strongest', () => {
   const together = { three: meetings(POOLS, 4), five: meetings(BLAZE, 9) };
 
-  it('is behind Palace Sunrise, with five lights, and the thirteen Extreme master colours', () => {
+  it('is behind Palace Sunrise, with five lights, and the thirteen of Jewels and metals', () => {
     expect(five.map((c) => c.id)).toEqual(['s75']);
-    expect(lit.filter((c) => !five.includes(c)).every((c) => c.group === 'Extreme master')).toBe(true);
+    expect(lit.filter((c) => !five.includes(c)).every((c) => c.group === 'Jewels and metals')).toBe(true);
     expect(lit).toHaveLength(14);
     // Nor behind the ones of glass, whose silk is still: `w1` is a pane where that silk is hardest on its words.
     for (const c of APPROVED_COLOURS_30.filter((other) => !lit.includes(other))) {

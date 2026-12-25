@@ -40,6 +40,7 @@ describe('the films drawn once before one is wanted', () => {
   it('draws each once, first those that a saved lower third has', () => {
     const { drawn, take } = stages(2);
     const ahead = filmsAhead(['band', 'lt30-LG-05'], take);
+    expect(ahead.chip).toBe(true);
     let turns = 1;
     while (ahead.turn() === 'more') turns++;
     expect(drawn[0]).toBe('LG-05');

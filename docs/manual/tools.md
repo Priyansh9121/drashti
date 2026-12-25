@@ -33,13 +33,7 @@ The tools a sabha needs now and then each have a tool button, with the others at
 
 A lower third keeps clear of a message across the bottom of the hall's screens: it moves up out of the message's way, and back down when the message goes.
 
-Every lower third is **Standard**, **Pro** or **Max**:
-
-- **Standard**: a still design that fades in and out.
-- **Pro**: it comes in and goes out in its own way, with a light moving gently while it is up. Its words stay still.
-- **Max**: as **Pro**, with depth, light and sparkles, on a computer with a graphics chip. On one without, it plays as **Pro**.
-
-When one replaces another, it turns into the next, with no jump. In the studio you see all this in full. On the hall's screens and the stream, the 94 three-dimensional ones play in full too; every other one just fades in and out, a **Pro** or **Max** one with a faint light moving while it is up. On a computer set to reduce motion, each simply appears and goes.
+When one replaces another, it turns into the next, with no jump. The 106 three-dimensional ones play in full on the hall's screens and the stream, as in the studio. The older ones play in full in the studio alone: on the screens they just fade in and out, some with a faint light moving while they are up. On a computer set to reduce motion, each simply appears and goes.
 
 ![The Lower Thirds panel with one up: its button says Hide](../screenshots/lower-thirds.png)
 
@@ -48,8 +42,14 @@ When one replaces another, it turns into the next, with no jump. In the studio y
 **What it is.** A window of its own for making lower thirds, with a live preview and five tabs: **Words**, **Style**, **Animation**, **Background** and **Timing**. **Templates** opens **Lower third templates**: 414 ready-made ones to start from.
 
 - It opens at **Recommended**. **All templates**, **Favourites** and **Recently used** are there too.
-- The 94 three-dimensional ones are under **Standard**, **Pro**, **Max**, **Like your two**, **New** and **Scenes**. The other 308 are under **Older designs**.
-- **Find a template** finds one by a word of its name, its tier or its feel.
+- The 106 three-dimensional ones are in five kinds, each a heading in the list and a button at the top:
+  - **Simple**: plain slabs and cards, with one short movement.
+  - **Standard**: a clear plate with a movement of its own, for every speaker and kirtan.
+  - **Premium**: metal, glass, silk and gold, with depth and light.
+  - **Festive**: for utsavs, with flowers, lamps, a rangoli, a bell or a kite.
+  - **Playful**: for children and for fun, with a train, a neon sign or turning gears.
+- The other 308 are under **Older designs**.
+- **Find a template** finds one by a word of its name, its kind or its feel.
 - While a template is chosen, its own animation and style come first in **Animation** (under **This template’s own**) and in **Style**.
 
 **When you would use it.** Before the sabha, to make the night's lower thirds.
@@ -57,7 +57,7 @@ When one replaces another, it turns into the next, with no jump. In the studio y
 **How:**
 
 1. Press **Studio** (or **New…**) under **Lower Thirds**. With none made yet, **New lower third** starts your first one.
-2. Press **Templates**: it opens at **Recommended**. Choose **All templates**, **Standard**, **Pro** or **Max** to see more, and click one to start from it.
+2. Press **Templates**: it opens at **Recommended**. Choose a kind, such as **Festive**, to see it alone, or **All templates** for every one, and click one to start from it.
 3. In **Words**, type up to three lines (placeholder: "Placeholder Speaker", "Placeholder Title").
 4. Set the **Style**, **Animation**, **Background** and **Timing**.
 5. To see how it looks on the screens, choose **Behind the preview**: **Wallpaper** shows the hall's wallpaper, **Live** shows what the screens show now (**Dark** and **Light** are plain).
@@ -71,72 +71,72 @@ When one replaces another, it turns into the next, with no jump. In the studio y
 
 ## Designs with their own way in and out
 
-**What it is.** 48 designs for a lower third, each with its own way in, its own life while it is up and its own way out. The studio's **Animation** tab lists them after **Goes out**, under **Designs with their own way in, while up and out (Pro and Max)**, each under its family and tier, such as **Hairline (Pro)** or **Ornament (Max)**. A **Pro** one plays on every computer. A **Max** one is drawn in 3D on a computer with a graphics chip, and plays its flat **Pro** version on one without.
+**What it is.** 48 designs for a lower third, each with its own way in, its own life while it is up and its own way out. The studio's **Animation** tab lists them after **Goes out**, under **Designs with their own way in, while up and out**, each under its family, such as **Hairline** or **Ornament**. Six are drawn in 3D where the computer has a graphics chip, and play flat without one: **Corrugated sheet**, **Sheared volume** and the four under **Ornament**.
 
 **When you would use it.** When a lower third should arrive and leave with more character than a plain way in, for a guest speaker or a festival night.
 
 **How:**
 
 1. In the studio, open the **Animation** tab.
-2. Look after **Goes out**, or type in **Find an animation** a word of a design's name or family, or **pro** or **max**. The count under the box then says how many designs it found too.
+2. Look after **Goes out**, or type in **Find an animation** a word of a design's name or family. The count under the box then says how many designs it found too.
 3. Click a design. **Comes in** shows its name, and **Goes out** says **Its own way out**.
-4. Read the line under **Comes in**: whether it is **Pro** or **Max**, and why the preview shows less, when it does.
+4. Read the line under **Comes in**: how the design plays, and why the preview shows less, when it does.
 5. Press **Save**.
 
-The preview plays a design in full only when Drashti's **Motion** is **Bold** (**View**, **Appearance**, then **Appearance…**) and the computer has a graphics chip. Otherwise the line under **Comes in** says why it shows less: "This preview shows only its calm fade: Motion is Calm. Choose Bold in Appearance to see it play.", "This preview holds it still: Motion is Reduced in Appearance.", "This preview holds it still: this computer is set to reduce motion." or "This preview shows only its calm fade: this computer draws without a graphics chip." On the screens it just fades in and out, keeping a faint light moving while it is up, as the other **Pro** and **Max** lower thirds do (**Lower Thirds**, above).
+The preview plays a design in full only when Drashti's **Motion** is **Bold** (**View**, **Appearance**, then **Appearance…**) and the computer has a graphics chip. Otherwise the line under **Comes in** says why it shows less: "This preview shows only its calm fade: Motion is Calm. Choose Bold in Appearance to see it play.", "This preview holds it still: Motion is Reduced in Appearance.", "This preview holds it still: this computer is set to reduce motion." or "This preview shows only its calm fade: this computer draws without a graphics chip." On the screens it just fades in and out, keeping a faint light moving while it is up, as some of the older lower thirds do (**Lower Thirds**, above).
 
 The 48, as the studio lists them:
 
-| Under              | The design                                                                          |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| Hairline (Pro)     | Draw a hairline from the centre, lift the name above it and drop the role below     |
-| Hairline (Pro)     | Cluster shuttle                                                                     |
-| Hairline (Pro)     | Two hairlines meet from either side, then part to frame the name                    |
-| Ribbon (Pro)       | Unroll a ribbon from the left; the words ride in on it                              |
-| Ribbon (Pro)       | Unfold the ribbon from a narrow edge                                                |
-| Ribbon (Max)       | Corrugated sheet                                                                    |
-| Tab (Pro)          | Pop a gold tab, slide the plate out of it                                           |
-| Tab (Pro)          | Edge drawer                                                                         |
-| Tab (Pro)          | Turn the tab down on its hinge, then open the plate                                 |
-| Split bars (Pro)   | The name bar comes from the left and the role bar from the right; they meet         |
-| Split bars (Pro)   | Bars cross past each other, then settle into place                                  |
-| Split bars (Pro)   | Offset press                                                                        |
-| Side bar (Pro)     | Raise a gold side bar; the words slide out from behind it                           |
-| Side bar (Pro)     | Hinged plane                                                                        |
-| Side bar (Pro)     | Offset rule                                                                         |
-| Corner (Pro)       | Two corner brackets slide in and hold the name between them                         |
-| Corner (Pro)       | Dual aperture                                                                       |
-| Corner (Pro)       | Fill the plate from its corner on a diagonal                                        |
-| Underline (Pro)    | The name fades up; an underline sweeps under it, and glints while it is up          |
-| Underline (Pro)    | Continuous meander                                                                  |
-| Underline (Pro)    | Ink an underline stroke under the name, as if by hand                               |
-| Glint (Pro)        | Dotted edge                                                                         |
-| Glint (Pro)        | Orbital sheen                                                                       |
-| Glint (Max)        | Sheared volume                                                                      |
-| Word cascade (Pro) | The name rises word by word; the role follows                                       |
-| Word cascade (Pro) | Light relay                                                                         |
-| Word cascade (Pro) | Suspended line                                                                      |
-| Letters (Pro)      | Letters rise into the name one by one                                               |
-| Letters (Pro)      | Letters gather in from wide spacing                                                 |
-| Letters (Pro)      | Cluster cells                                                                       |
-| Typewriter (Pro)   | Type the name with a caret, then the role fades in                                  |
-| Typewriter (Pro)   | Double impression                                                                   |
-| Ticker (Pro)       | A ticker band runs in under the name from the right; the role lands on it and stays |
-| Ticker (Pro)       | Split flap                                                                          |
-| Swap (Pro)         | The name rolls up into place like a counter; the role rolls down                    |
-| Swap (Pro)         | Crossing weave                                                                      |
-| Swap (Pro)         | Suspended bands                                                                     |
-| Plate (Pro)        | Open the plate from a small circle at its edge                                      |
-| Plate (Pro)        | Top seam                                                                            |
-| Plate (Pro)        | Faceted junction                                                                    |
-| Plate (Pro)        | Tension plane                                                                       |
-| Plate (Pro)        | The plate breathes in; the name settles; the accent swells now and then             |
-| Plate (Pro)        | Lift the card from below with its shadow line, then the role                        |
-| Plate (Pro)        | The name alone first, then the plate grows round it                                 |
-| Ornament (Max)     | Trace emitter                                                                       |
-| Ornament (Max)     | Extruded frame                                                                      |
-| Ornament (Max)     | Twisted strip                                                                       |
-| Ornament (Max)     | Depth current                                                                       |
+| Under        | The design                                                                          |
+| ------------ | ----------------------------------------------------------------------------------- |
+| Hairline     | Draw a hairline from the centre, lift the name above it and drop the role below     |
+| Hairline     | Cluster shuttle                                                                     |
+| Hairline     | Two hairlines meet from either side, then part to frame the name                    |
+| Ribbon       | Unroll a ribbon from the left; the words ride in on it                              |
+| Ribbon       | Unfold the ribbon from a narrow edge                                                |
+| Ribbon       | Corrugated sheet                                                                    |
+| Tab          | Pop a gold tab, slide the plate out of it                                           |
+| Tab          | Edge drawer                                                                         |
+| Tab          | Turn the tab down on its hinge, then open the plate                                 |
+| Split bars   | The name bar comes from the left and the role bar from the right; they meet         |
+| Split bars   | Bars cross past each other, then settle into place                                  |
+| Split bars   | Offset press                                                                        |
+| Side bar     | Raise a gold side bar; the words slide out from behind it                           |
+| Side bar     | Hinged plane                                                                        |
+| Side bar     | Offset rule                                                                         |
+| Corner       | Two corner brackets slide in and hold the name between them                         |
+| Corner       | Dual aperture                                                                       |
+| Corner       | Fill the plate from its corner on a diagonal                                        |
+| Underline    | The name fades up; an underline sweeps under it, and glints while it is up          |
+| Underline    | Continuous meander                                                                  |
+| Underline    | Ink an underline stroke under the name, as if by hand                               |
+| Glint        | Dotted edge                                                                         |
+| Glint        | Orbital sheen                                                                       |
+| Glint        | Sheared volume                                                                      |
+| Word cascade | The name rises word by word; the role follows                                       |
+| Word cascade | Light relay                                                                         |
+| Word cascade | Suspended line                                                                      |
+| Letters      | Letters rise into the name one by one                                               |
+| Letters      | Letters gather in from wide spacing                                                 |
+| Letters      | Cluster cells                                                                       |
+| Typewriter   | Type the name with a caret, then the role fades in                                  |
+| Typewriter   | Double impression                                                                   |
+| Ticker       | A ticker band runs in under the name from the right; the role lands on it and stays |
+| Ticker       | Split flap                                                                          |
+| Swap         | The name rolls up into place like a counter; the role rolls down                    |
+| Swap         | Crossing weave                                                                      |
+| Swap         | Suspended bands                                                                     |
+| Plate        | Open the plate from a small circle at its edge                                      |
+| Plate        | Top seam                                                                            |
+| Plate        | Faceted junction                                                                    |
+| Plate        | Tension plane                                                                       |
+| Plate        | The plate breathes in; the name settles; the accent swells now and then             |
+| Plate        | Lift the card from below with its shadow line, then the role                        |
+| Plate        | The name alone first, then the plate grows round it                                 |
+| Ornament     | Trace emitter                                                                       |
+| Ornament     | Extruded frame                                                                      |
+| Ornament     | Twisted strip                                                                       |
+| Ornament     | Depth current                                                                       |
 
 ![The studio’s Animation tab: how a lower third comes in and goes out, found by a word](../screenshots/lower-thirds-studio.png)
 

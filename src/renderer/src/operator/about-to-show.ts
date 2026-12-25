@@ -1,9 +1,9 @@
 import type { DrashtiBridge } from '../../../shared/bridge';
-import type { EngineState } from '../../../shared/engine/state';
-import { playingNow } from '../../../shared/engine/playing';
 import { ON_AIR_REST_MS, type PointAtRow, REST_MS } from '../../../shared/point-ahead';
+import { playingHolds } from '../../../shared/save-waits';
 import { getCurrentEngineState } from '../engine/engine-store';
 import { sent } from '../engine/show-on31';
+import { engineNow } from '../render/clock';
 import { useStream } from '../stream/stream-store';
 
 /*
@@ -21,12 +21,10 @@ const say = (row: PointAtRow): void => {
   void (globalThis as { drashti?: DrashtiBridge }).drashti?.engine.pointAt(row).catch(() => undefined);
 };
 
-/** A film or a camera is on the screens. */
-const moves = (state: EngineState | null): boolean =>
-  state?.layers.background?.kind === 'input' ||
-  playingNow(state).some(({ ref, paused, sound }) => ref.layer !== 'audio' && !paused && !sound);
 const restMs = (): number =>
-  sent(useStream.getState().status) || moves(getCurrentEngineState()) ? ON_AIR_REST_MS : REST_MS;
+  sent(useStream.getState().status) || playingHolds(getCurrentEngineState(), engineNow()) === 'video'
+    ? ON_AIR_REST_MS
+    : REST_MS;
 
 let resting: ReturnType<typeof setTimeout> | undefined;
 const comes = (row: PointAtRow): void => {
