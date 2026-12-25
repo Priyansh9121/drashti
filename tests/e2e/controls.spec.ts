@@ -305,9 +305,9 @@ test('a key whose own answer is on the way keeps the keyboard, looks switched of
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    /** Pressed by the keyboard, and pressed again while the answer is held back. */
+    /** Pressed by the keyboard, and pressed again while the answer is held back, however slow the computer is. */
     const pressedTwice = async (key: Locator, channel: string) => {
-      await answersLate(app, channel, 900);
+      await answersLate(app, channel, 60_000);
       await key.focus();
       await win.keyboard.press('Enter');
       await expect(key).toBeDisabled();
@@ -326,6 +326,7 @@ test('a key whose own answer is on the way keeps the keyboard, looks switched of
       await win.keyboard.press('Space');
       await expect(key, 'after two more presses').toBeFocused();
       await expect(key).toHaveAttribute('aria-busy', 'true');
+      expect(await answersLate(app, channel, 0), 'sent once').toBe(1);
     };
 
     await openSection(win, 'osc');
@@ -335,7 +336,6 @@ test('a key whose own answer is on the way keeps the keyboard, looks switched of
     await pressedTwice(save, 'osc:configure');
     await expect(save).toBeEnabled();
     await expect(save, 'and once it came').toBeFocused();
-    expect(await answersLate(app, 'osc:configure', 0)).toBe(1);
     await osc.getByRole('button', { name: 'Close OSC', exact: true }).click();
 
     // A glass one, whose keys have rules of their own.
@@ -349,7 +349,6 @@ test('a key whose own answer is on the way keeps the keyboard, looks switched of
     const remember = wifi.getByRole('button', { name: 'Remember on this computer', exact: true });
     await pressedTwice(remember, 'wifi:save');
     await expect(wifi.getByRole('button', { name: 'Edit Wi-Fi details', exact: true })).toBeFocused();
-    expect(await answersLate(app, 'wifi:save', 0)).toBe(1);
   } finally {
     await app.close();
   }

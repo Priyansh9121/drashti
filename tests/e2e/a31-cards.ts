@@ -126,13 +126,20 @@ export const letGo = async (win: Page) => {
   await settled(win);
 };
 
-/** The main process answers on `channel` `ms` late, as a busy one does (quick-ticks.spec.ts); 0 puts it back, and says how often it was asked. */
+/**
+ * The main process answers on `channel` `ms` late, as a busy one does (quick-ticks.spec.ts). 0 puts it back, lets what
+ * still waits be answered now, and says how often it was asked.
+ */
 export const answersLate = (app: ElectronApplication, channel: string, ms: number) =>
   app.evaluate(
     ({ ipcMain }, { channel: on, ms: late }) => {
       type Handler = (...args: unknown[]) => unknown;
       const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })._invokeHandlers;
-      const kept = globalThis as { a31Answers?: Map<string, Handler>; a31Asked?: number };
+      const kept = globalThis as {
+        a31Answers?: Map<string, Handler>;
+        a31Asked?: number;
+        a31Waiting?: (() => void)[];
+      };
       kept.a31Answers ??= new Map();
       const run = kept.a31Answers.get(on) ?? handlers?.get(on);
       if (!handlers || !run) throw new Error(`No handler to hold back for ${on}`);
@@ -146,10 +153,14 @@ export const answersLate = (app: ElectronApplication, channel: string, ms: numbe
           : async (...args: unknown[]) => {
               kept.a31Asked = (kept.a31Asked ?? 0) + 1;
               // eslint-disable-next-line no-restricted-syntax -- in the main process: held back, as a busy one is
-              await new Promise((resolve) => setTimeout(resolve, late));
+              await new Promise<void>((resolve) => {
+                setTimeout(resolve, late);
+                (kept.a31Waiting ??= []).push(resolve);
+              });
               return run(...args);
             },
       );
+      if (late === 0) for (const go of kept.a31Waiting?.splice(0) ?? []) go();
       return asked;
     },
     { channel, ms },
