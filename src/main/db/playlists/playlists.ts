@@ -289,6 +289,7 @@ export class PlaylistRepo {
    * paired phone's Undo sends, up to 1,000 at once.
    */
   private kindStmt: Statement<[string], { is_folder: number; is_template: number }> | null = null;
+  private arrangementStmt: Statement<[string, string], { id: string }> | null = null;
   /** The plain playlists whose files have been looked at in this run (fromFolderIds). */
   private readonly lookedAt = new Set<string>();
 
@@ -343,6 +344,55 @@ export class PlaylistRepo {
     return kept;
   }
 
+  /** The places the import kept, with this hint, for what it did not find: in these playlists and all in them. */
+  keptPlaces(ids: readonly string[], hint: string): { id: string; label: string }[] {
+    const places = this.db.prepare(
+      `WITH RECURSIVE sub(id) AS (
+         SELECT id FROM playlists WHERE id = ? AND deleted_at IS NULL
+         UNION ALL SELECT p.id FROM playlists p JOIN sub ON p.parent_id = sub.id WHERE p.deleted_at IS NULL)
+       SELECT id, label FROM playlist_items
+        WHERE playlist_id IN (SELECT id FROM sub) AND kind = 'placeholder' AND hint = ? AND deleted_at IS NULL`,
+    );
+    return ids.flatMap((id) => places.all(id, hint) as { id: string; label: string }[]);
+  }
+
+  /**
+   * A presentation found at last, in the place kept for it: under the name its file gives it, in the arrangement it
+   * names there. The file's own doing, so no change made to the playlist (makeRoom).
+   */
+  fillKeptPlace(itemId: string, presentationId: string, arrangementRef: string | null): void {
+    this.db.transaction(() => {
+      const list = this.db
+        .prepare(
+          'SELECT id, updated_at FROM playlists WHERE id = (SELECT playlist_id FROM playlist_items WHERE id = ?)',
+        )
+        .get(itemId) as { id: string; updated_at: string } | undefined;
+      const arrangement =
+        arrangementRef === null ? undefined : this.arrangementOf(presentationId, arrangementRef);
+      this.db
+        .prepare(
+          `UPDATE playlist_items SET kind = 'presentation', presentation_id = ?, hint = NULL, arrangement_id = ?, order_mode = ?
+            WHERE id = ? AND kind = 'placeholder' AND deleted_at IS NULL`,
+        )
+        .run(
+          presentationId,
+          arrangement ?? null,
+          arrangement === undefined ? 'presentation' : 'arrangement',
+          itemId,
+        );
+      if (list)
+        this.db.prepare('UPDATE playlists SET updated_at = ? WHERE id = ?').run(list.updated_at, list.id);
+    })();
+  }
+
+  /** The arrangement a playlist item names, found by its id in the source file. */
+  private arrangementOf(presentationId: string, ref: string): string | undefined {
+    this.arrangementStmt ??= this.db.prepare(
+      'SELECT id FROM arrangements WHERE presentation_id = ? AND source_ref = ? ORDER BY position LIMIT 1',
+    );
+    return this.arrangementStmt.get(presentationId, ref)?.id;
+  }
+
   /** Insert a tree of playlists at the top level, after the ones already there. */
   insertTree(
     playlists: readonly NewPlaylist[],
@@ -359,10 +409,6 @@ export class PlaylistRepo {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const asMade = this.db.prepare('UPDATE playlists SET updated_at = created_at WHERE id = ?');
-    // The arrangement a playlist item names, found by its id in the source file.
-    const arrangementByRef = this.db.prepare(
-      'SELECT id FROM arrangements WHERE presentation_id = ? AND source_ref = ? ORDER BY position LIMIT 1',
-    );
     const top = (
       this.db
         .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM playlists WHERE parent_id IS NULL')
@@ -389,7 +435,7 @@ export class PlaylistRepo {
       list.items.forEach((item, i) => {
         const arrangement =
           item.kind === 'presentation' && item.arrangementRef
-            ? (arrangementByRef.get(item.presentationId, item.arrangementRef) as { id: string } | undefined)
+            ? this.arrangementOf(item.presentationId, item.arrangementRef)
             : undefined;
         insertItem.run(
           randomUUID(),
@@ -401,7 +447,7 @@ export class PlaylistRepo {
           item.label,
           item.kind === 'header' ? item.color : null,
           item.kind === 'placeholder' ? item.hint : null,
-          arrangement?.id ?? null,
+          arrangement ?? null,
           arrangement ? 'arrangement' : 'presentation',
         );
         counts.items++;

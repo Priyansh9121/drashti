@@ -403,6 +403,49 @@ describe('importing ProPresenter 6 files', () => {
     expect(mine()).toEqual(kept);
   });
 
+  it('puts a presentation imported later in the place a playlist kept for it, as the notice says', async () => {
+    const t = setup();
+    const file = t.write(
+      'Default.pro6pl',
+      pp6Playlist([
+        {
+          name: 'Sunday',
+          entries: [
+            { document: '/x/Placeholder Later.pro6', name: 'Later', arrangement: 0 },
+            { document: '/x/Not Here.pro6', name: 'Not Here' },
+          ],
+        },
+      ]),
+    );
+    await t.run([file]);
+    const list = t.playlists.list().find((p) => p.name === 'Sunday')?.id ?? '';
+    const [mine = ''] = t.playlists.addItems(list, 0, [{ kind: 'header', label: 'Placeholder of mine' }]);
+    const verse = { text: [{ rtf: cocoaRtf([['Placeholder verse', 72, [255, 255, 255]]]) }] };
+    const later = t.write(
+      'Placeholder Later.pro6',
+      pp6Presentation({
+        uuid: 'LATER',
+        groups: [{ name: 'Verse', uuid: 'G-V', slides: [verse] }],
+        arrangements: [{ name: 'Usual', groups: ['G-V', 'G-V'] }],
+      }),
+    );
+    await t.run([later]);
+    const again = (await t.run([file])).report?.items[0];
+    expect(again).toMatchObject({ outcome: 'replaced', message: 'Found now, and in its place: “Later”.' });
+    expect(again?.issues.map((i) => [i.code, i.message.slice(0, 10)])).toEqual([
+      ['missing-presentation', '“Not Here”'],
+    ]);
+    const items = t.playlists.itemsOf(list);
+    expect(items[0]?.id).toBe(mine);
+    expect(items[1]).toMatchObject({
+      kind: 'presentation',
+      presentationId: t.presentations.list()[0]?.id,
+      label: 'Later',
+      order: { mode: 'arrangement' },
+    });
+    expect(items[2]).toMatchObject({ kind: 'placeholder', label: 'Not Here' });
+  });
+
   it('keeps the arrangement a presentation plays in, and the one a playlist item names', async () => {
     const t = setup();
     const verse = { text: [{ rtf: cocoaRtf([['Placeholder verse', 72, [255, 255, 255]]]) }] };
