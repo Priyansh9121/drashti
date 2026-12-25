@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   combineRequestSchema,
@@ -20,6 +20,7 @@ import {
 } from './combine-plan';
 import type { ExportFileResult } from '../../../shared/library/export-file';
 import { exportMediaFile } from '../edit/export-file';
+import { emptyAtStart } from '../lighter-copies/quit-removal';
 import type { ConvertService, CopyOptions } from '../plan/convert-service';
 import { PiecedVideo } from '../making/pieced-video';
 import type { MediaInfo } from '../plan/plan';
@@ -118,18 +119,7 @@ export class CombineVideos {
   constructor(private readonly deps: CombineDeps) {
     // What a quit or a crash left of a combine (copied into Media, never listed): chosen now, removed shortly.
     void this.discard({ folder: deps.workDir });
-    // A work file still held (Windows: an FFmpeg that outlived its stop, a scanner) never stops Drashti starting: the
-    // folder is emptied at a later start (a22-review-combine2 S6).
-    try {
-      rmSync(deps.workDir, { recursive: true, force: true });
-    } catch {
-      /* Left for the next start. */
-    }
-    try {
-      mkdirSync(deps.workDir, { recursive: true });
-    } catch {
-      /* A combine then says it could not write in its own folder. */
-    }
+    emptyAtStart(deps.workDir);
   }
   /**
    * Whether what a combine left in Media may be removed now (a22-review-combine2 R-S1, R-S2): nothing playing, on air or

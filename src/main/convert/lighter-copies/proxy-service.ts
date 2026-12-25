@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { VideoProxy, VideoProxyResult } from '../../../shared/video-and-sound/video-copies';
@@ -19,6 +19,7 @@ import {
   slowComputer,
   type ProxyComputer,
 } from './proxy-plan';
+import { emptyAtStart } from './quit-removal';
 
 const keptSchema = z
   .array(
@@ -101,8 +102,7 @@ export class ProxyService {
   constructor(private readonly deps: ProxyDeps) {
     this.work = join(deps.mediaDir, 'video-proxy-work');
     // Only unpublished intermediates live here; registered immutable files live in the hash-named media folders.
-    rmSync(this.work, { recursive: true, force: true });
-    mkdirSync(this.work, { recursive: true });
+    emptyAtStart(this.work);
     const kept = keptSchema.safeParse(deps.kept.load());
     if (kept.success)
       for (const saved of kept.data) {

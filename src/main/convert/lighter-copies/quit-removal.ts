@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 
 /*
  * A part-file removed as Drashti quits, just after the FFmpeg writing it was killed (ConvertService.close: a part
@@ -61,4 +61,21 @@ export function removeAtQuit(paths: string | readonly string[], deps: QuitRemova
       }
     }
   return gone;
+}
+
+/**
+ * A work folder emptied as Drashti starts. A file in it still held (Windows: an FFmpeg that outlived its stop, a
+ * scanner) never stops Drashti starting: the folder is emptied at a later start (a22-review-combine2 S6).
+ */
+export function emptyAtStart(folder: string): void {
+  try {
+    rmSync(folder, { recursive: true, force: true });
+  } catch {
+    /* Left for the next start. */
+  }
+  try {
+    mkdirSync(folder, { recursive: true });
+  } catch {
+    /* What works in it then says it could not write in its own folder. */
+  }
 }
