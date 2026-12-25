@@ -159,6 +159,7 @@ export function changesAhead(
   let work = inTurn();
   let steppedIn: number | null = null;
   return {
+    chip: true,
     pauseMs: PAUSE_MS,
     turn() {
       const second = standingSecond(engineNow());

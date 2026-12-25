@@ -1,13 +1,17 @@
+import { playingHolds } from '../../../shared/save-waits';
+import { getCurrentEngineState } from '../engine/engine-store';
 import { sinceShowChanged } from '../engine/show-changed';
 import { engineNow } from './clock';
-import { pagePlace, pointedNow } from './pointed';
+import { goesSecond, pointedNow } from './pointed';
 import {
   comesOrGoes,
   filmAlone,
   lastSeconds,
+  QUIET_MS,
   showChanged,
   showStands,
   sinceChange,
+  videoPlays,
 } from './timer-shows/ahead';
 
 /*
@@ -17,10 +21,12 @@ import {
  * never while a slide's video plays in it, something of the show moves or has just changed, or nobody sees the page.
  *
  * A film behind the words may play from the first second to the last, as in many mandirs, and the show never stands
- * still. So where that alone has kept the rest waiting for twenty seconds, it goes on in single turns far apart: a turn
- * that holds the film for a frame is not seen, a row of them is; nor does one page's fall together with another's, for
- * the chip is one. And the one that the operator has come to in the lists (pointed.ts) waits for none of that: it may be
- * wanted within the second.
+ * still. What the graphics chip makes for the first time waits all the same, for as long as a film moves on any screen:
+ * the chip is one, and as the stream's page had it begin a drawing, the hall's film stood for three frames. One shown
+ * before it is made comes a moment late, and whole (films/late.ts). What needs no chip goes on beside a film that has
+ * kept it waiting for twenty seconds, in turns far apart. And the one that the operator has come to in the lists
+ * (pointed.ts) waits for none of that, for it may be wanted within the second; beside a film the hall's page makes it
+ * first, then the stream's.
  */
 
 /** 'more': another turn, please; 'later': not now, the others go first; 'none': it is all there. */
@@ -34,16 +40,19 @@ export interface Ahead {
   rest?: () => void;
   /** Whether it is about to be wanted: then it goes before the others, whatever plays. */
   now?: () => boolean;
+  /** Its turns have a graphics chip make things for the first time. */
+  chip?: boolean;
 }
 
 const PAUSE_MS = 20;
 /** How long a page that is busy is left alone before it is looked at again; and by what is about to be wanted. */
 const BUSY_MS = 1000;
 const SOON_MS = 100;
-/** How long only a film has moved before the rest goes on beside it; how far apart its turns are then, and the pages'. */
+/** How long only a film has moved before what needs no chip goes on beside it; and how far apart its turns are then. */
 const FILM_MS = 20_000;
 const APART_MS = 2000;
-const PAGE_MS = 250;
+/** How much later than the hall's page the stream's begins with what is about to be wanted, beside a film. */
+const SECOND_MS = 250;
 
 /** Nobody can see this page: its window is behind others, minimized or not up. */
 export const hidden = (): boolean =>
@@ -53,21 +62,29 @@ export const hidden = (): boolean =>
 let stoodAt = 0;
 const waitedLong = (): boolean => Math.abs(engineNow() - stoodAt) >= FILM_MS;
 
-/** Whether `ahead` has a turn now, and how long until the next one (ms); null: the show is busy. */
-function pace(ahead: Ahead): { now: boolean; next: number } | null {
+/** Whether a film or a camera moves on this page, or, as the show has it, on any: the stream may have none, the hall one. */
+const filmMoves = (): boolean =>
+  videoPlays(document) || playingHolds(getCurrentEngineState(), engineNow()) === 'video';
+/** When one was last seen to (the engine's clock). */
+let filmAt = -Infinity;
+const waitsForFilm = (ahead: Ahead): boolean =>
+  ahead.chip === true && !ahead.now?.() && Math.abs(engineNow() - filmAt) < QUIET_MS;
+
+/** How long after a turn of `ahead` its next one is (ms); null: it has none now. */
+function pace(ahead: Ahead): number | null {
   const now = engineNow();
   const { pauseMs = PAUSE_MS } = ahead;
-  if (hidden() || lastSeconds(now)) return null;
-  if (ahead.now?.()) return comesOrGoes(document) ? null : { now: true, next: pauseMs };
+  if (hidden() || lastSeconds(getCurrentEngineState()?.timers ?? [], now)) return null;
+  if (ahead.now?.()) return comesOrGoes(document) ? null : pauseMs;
+  if (waitsForFilm(ahead)) return null;
   const since = Math.min(Math.abs(sinceChange(now)), sinceShowChanged());
   if (showStands(document, since)) {
     stoodAt = now;
-    return { now: true, next: pauseMs };
+    return pauseMs;
   }
   // On a stream or in a recording a held frame stays for good.
-  if (!waitedLong() || pointedNow().onAir || !filmAlone(document, since)) return null;
-  const past = (now + APART_MS - ((pagePlace() * PAGE_MS) % APART_MS)) % APART_MS;
-  return { now: past < PAGE_MS, next: APART_MS - past };
+  const besideFilm = !ahead.chip && waitedLong() && !pointedNow().onAir && filmAlone(document, since);
+  return besideFilm ? APART_MS : null;
 }
 
 const all = new Set<Ahead>();
@@ -78,8 +95,10 @@ function rest(): void {
   drawing = null;
   held?.rest?.();
 }
-const first = (): Ahead | undefined =>
-  Array.from(all).find((ahead) => ahead.now?.()) ?? all.values().next().value;
+function first(): Ahead | undefined {
+  const ones = Array.from(all);
+  return ones.find((ahead) => ahead.now?.()) ?? ones.find((ahead) => !waitsForFilm(ahead)) ?? ones[0];
+}
 
 /** The wait before the next turn; undefined: none, or that turn is asked for. */
 let waits: ReturnType<typeof setTimeout> | undefined;
@@ -95,17 +114,13 @@ function ask(ms: number): void {
 }
 function next(): void {
   asked = false;
+  if (all.size > 0 && filmMoves()) filmAt = engineNow();
   const ahead = first();
   if (!ahead) return;
   const its = pace(ahead);
-  // Between turns far apart it keeps what it holds, through a press of Next too, or slides would have it begin anew.
-  if (drawing !== ahead || (its === null && !waitedLong())) rest();
+  if (drawing !== ahead || its === null) rest();
   if (its === null) {
     ask(ahead.now?.() ? SOON_MS : BUSY_MS);
-    return;
-  }
-  if (!its.now) {
-    ask(its.next);
     return;
   }
   drawing = ahead;
@@ -113,7 +128,7 @@ function next(): void {
   if (left !== 'more') all.delete(ahead);
   if (left === 'later') all.add(ahead);
   if (left !== 'more') rest();
-  ask(left === 'later' ? Math.max(BUSY_MS, its.next) : its.next);
+  ask(left === 'later' ? Math.max(BUSY_MS, its) : its);
 }
 
 /** Has `ahead` drawn while the show stands still, three seconds from now at the earliest, or at once. Its cancel. */
@@ -128,7 +143,7 @@ export function whenStill(ahead: Ahead): () => void {
     clearTimeout(waits);
     asked = false;
   }
-  if (!asked) ask(now ? 0 : PAUSE_MS);
+  if (!asked) ask(now ? (goesSecond() && filmMoves() ? SECOND_MS : 0) : PAUSE_MS);
   return () => {
     all.delete(ahead);
     if (drawing === ahead) rest();

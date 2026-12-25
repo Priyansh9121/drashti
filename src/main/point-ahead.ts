@@ -27,22 +27,6 @@ function or<T>(none: T, ask: () => T): T {
   }
 }
 
-/**
- * Gives each page that asks a place of its own for as long as it is `there` (when it draws ahead: render/when-still.ts),
- * and that of one that is gone to the next. Not its window's place in the system's list: that changes as others come,
- * and two pages had the same one.
- */
-export function places(there: (page: number) => boolean): (page: number) => number {
-  const pages: number[] = [];
-  return (page) => {
-    const its = pages.indexOf(page);
-    const free = its < 0 ? pages.findIndex((other) => !there(other)) : its;
-    const place = free < 0 ? pages.length : free;
-    pages[place] = page;
-    return place;
-  };
-}
-
 /** How often memory is looked at again while a clip is loaded ahead (ms). */
 export const MEMORY_CHECK_MS = 5000;
 

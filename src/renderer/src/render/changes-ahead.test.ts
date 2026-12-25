@@ -120,6 +120,7 @@ it('draws each once, a program at a time and none before it is there, first thos
   const { calls, doc } = page();
   const used = (): ChipChange[] => ['dawn', 'gl-page'];
   const ahead = changesAhead(16 / 9, used, backend, doc);
+  expect(ahead.chip).toBe(true);
   let left: string;
   do {
     const before = calls.programs + seen.drawn.length;
