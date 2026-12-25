@@ -469,7 +469,7 @@ describe('ImportService', () => {
     // What happened and what to do; the exit code goes to the log only.
     const said =
       'The import stopped unexpectedly: import the files again; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).';
-    await expect(done).resolves.toEqual({ ok: false, message: said });
+    await expect(done).resolves.toEqual({ ok: false, message: said, stopped: true });
     expect(mocks.failRun).toHaveBeenCalledWith(w?.runId, ['/a'], said);
     expect(mocks.onFinished).toHaveBeenCalledWith(null, undefined);
   });
@@ -541,7 +541,7 @@ describe('ImportService', () => {
       );
       const message =
         'The import was stopped: “Placeholder.txt” did not answer. Check the drive it is on, then import what is missing again.';
-      await expect(hung).resolves.toEqual({ ok: false, message });
+      await expect(hung).resolves.toEqual({ ok: false, message, stopped: true });
       expect(mocks.failRun).toHaveBeenCalledExactlyOnceWith(w?.runId, ['/stick'], message);
       expect(workers).toHaveLength(2);
       // One that ends in time is left alone.
@@ -568,7 +568,7 @@ describe('ImportService', () => {
       expect(workers, 'the next one started while the first may still end').toHaveLength(1);
       await vi.advanceTimersByTimeAsync(200);
       const message = 'The import was stopped. Check the drive it is on, then import what is missing again.';
-      await expect(hung).resolves.toEqual({ ok: false, message });
+      await expect(hung).resolves.toEqual({ ok: false, message, stopped: true });
       expect(mocks.failRun).toHaveBeenCalledExactlyOnceWith(w?.runId, ['/stick'], message);
       const second = workers[1];
       expect(second?.runId).toBeTruthy();

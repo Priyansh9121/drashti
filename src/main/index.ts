@@ -541,6 +541,7 @@ import { EventsOut, NO_SECURE_STORAGE_EVENTS } from './events/events-service';
 import { backupEvents, engineEvents, type ScreenState, screenEvents, streamEvents } from './events/sources';
 import { spawnEventsWorker } from './events/spawn-worker';
 import { DropFolder } from './import/files/drop-folder';
+import type { FolderImport } from './import/files/import-stops';
 import { DROP_SETTLE_MS } from '../shared/playlists/drop-folder';
 import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow/sabha-flow';
 import { OPENING_SOUND_MAX_BYTES } from '../shared/wallpapers/opening';
@@ -4007,6 +4008,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     screens: () => screenRepo.screens(),
     saveDisplayKey: (id, key) => {
       screenRepo.setDisplayKey(id, key);
+    },
+    displayKeyNotSaved: (error) => {
+      log.warn('A screen’s display could not be saved; its output opens all the same', error);
     },
     others: (key) => screens.others(key),
     openWindow: (config, display) => {
@@ -9675,15 +9679,16 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     log: (line) => log.info(line),
   });
   // ---- Smart playlists (Session 26c): a playlist that follows a folder on the computer ----
-  /** A test switch (never a packaged Drashti): a positive number of milliseconds, or null. */
+  /** A folder's files, brought in by themselves: the smart playlists' and the drop folder's. */
+  const importFromFolder = async (paths: string[], options: ImportOptions): Promise<FolderImport> => {
+    const result = await imports.start(paths, options);
+    return result.ok ? { ok: true, runId: result.run.id } : result;
+  };
   const smartFolders = new SmartFolders({
     db: libraryDb,
     playlists,
     turn: () => libraryTurns.turn(),
-    importFiles: async (paths, options) => {
-      const result = await imports.start(paths, options);
-      return result.ok ? { ok: true, runId: result.run.id } : { ok: false, message: result.message };
-    },
+    importFiles: importFromFolder,
     report: (runId) => importRepo.report(runId),
     importNotice,
     changed: playlistsChanged,
@@ -9710,10 +9715,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     db: libraryDb,
     settings,
     dataDir: userDataDir,
-    importFiles: async (paths, options) => {
-      const result = await imports.start(paths, options);
-      return result.ok ? { ok: true, runId: result.run.id } : { ok: false, message: result.message };
-    },
+    importFiles: importFromFolder,
     report: (runId) => importRepo.report(runId),
     onAir: () => streaming.inUse() || testOnAir,
     simpleMode: () => mode === 'simple',

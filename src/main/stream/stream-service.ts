@@ -53,6 +53,7 @@ import { RestartCap } from './restart-cap';
 import { QUIT_STREAM_MS, type StreamQuitEnd } from './quit-hold';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stoppedWhen } from '../../shared/library/recovery';
 import { fileStamp } from '../../shared/words/format';
 import { parsePlain } from '../../shared/words/plain-parse';
 import type { ClockStyle } from '../../shared/words/format';
@@ -173,6 +174,8 @@ const FFMPEG_MISSING =
 const savedStreamSchema = z.object({
   live: z.boolean(),
   recording: z.boolean(),
+  /** The file a sound recording was going into (alpha.31). */
+  sound: z.string().nullable().default(null),
   profileId: z.string(),
   at: z.number(),
 });
@@ -293,6 +296,8 @@ export class StreamService {
   private closing = false;
   /** The profile last saved with the state, for a save made when the library can no longer be read. */
   private savedProfileId: string | null = null;
+  /** The sound recording's file as last kept on disk. */
+  private savedSound: string | null = null;
   private profilesVersion = 0;
   /** Inside together's transaction (one inside it is part of it). */
   private keysTogether = false;
@@ -328,6 +333,7 @@ export class StreamService {
       },
       changed: () => {
         if (!this.soundRecording.inUse()) this.deps.log('info', 'Sound recording stopped');
+        if (this.soundFile() !== this.savedSound) this.saveState();
         this.changed();
       },
       notice: (message) => deps.notice(message),
@@ -378,6 +384,11 @@ export class StreamService {
   /** On air or recording: the profile in use and its inputs stay as they are. */
   inUse(): boolean {
     return this.videoInUse() || this.soundRecording.inUse();
+  }
+
+  /** The file a sound recording is going into now. */
+  private soundFile(): string | null {
+    return this.soundRecording.inUse() ? this.soundRecording.view(null).file : null;
   }
 
   private videoInUse(): boolean {
@@ -1638,6 +1649,7 @@ export class StreamService {
     this.stopRecordingInput = stopInput;
     this.recordingKind = 'sound';
     this.soundRecording.start(folder);
+    this.startHeartbeat();
     this.deps.log('info', 'Sound recording started');
     return { ok: true, status: this.status() };
   }
@@ -1698,7 +1710,7 @@ export class StreamService {
   private startHeartbeat(): void {
     this.heartbeat ??= setInterval(() => {
       // Refused, the next one is 5 s away: Main never waits for it during the show.
-      if (this.videoInUse()) this.saveState([]);
+      if (this.inUse()) this.saveState([]);
       else if (this.heartbeat) {
         clearInterval(this.heartbeat);
         this.heartbeat = null;
@@ -1712,6 +1724,7 @@ export class StreamService {
    * lost, a crash would put the ended stream on air again.
    */
   private saveState(lockWaits?: readonly number[]): void {
+    this.savedSound = this.soundFile();
     try {
       let profileId: string;
       try {
@@ -1726,6 +1739,7 @@ export class StreamService {
       const state: SavedStream = {
         live: this.liveWanted,
         recording: this.recordWanted,
+        sound: this.savedSound,
         profileId,
         at: this.deps.now(),
       };
@@ -1743,7 +1757,8 @@ export class StreamService {
    * ago, with the same profile; after that, only offer to. A new recording
    * file starts either way; the old one stays as it is and plays. Never after
    * a quit on purpose (`cleanQuit`, from restart recovery: Session 23), even if
-   * the file still says live.
+   * the file still says live. A sound recording never starts again by itself: it
+   * is said once that it ended, and where it is (alpha.31).
    */
   resumeAfterStop(options: { cleanQuit: boolean }): string | null {
     let saved: SavedStream;
@@ -1752,19 +1767,44 @@ export class StreamService {
     } catch {
       return null;
     }
-    if (!saved.live && !saved.recording) return null;
+    if (!saved.live && !saved.recording && saved.sound === null) return null;
     if (options.cleanQuit) {
       this.deps.log(
         'info',
         'The stream was in use when Drashti last quit on purpose: it does not start again',
       );
-      try {
-        writeFileSync(this.deps.stateFile, JSON.stringify({ ...saved, live: false, recording: false }));
-      } catch {
-        // Read as a clean quit next time too.
-      }
+      this.rewriteState({ ...saved, live: false, recording: false, sound: null });
       return null;
     }
+    if (saved.sound !== null) this.rewriteState({ ...saved, sound: null });
+    const said = [
+      saved.live || saved.recording ? this.resumeStream(saved) : null,
+      saved.sound === null ? null : this.soundEnded(saved.sound, saved.at),
+    ];
+    return said.filter((words) => words !== null).join(' ') || null;
+  }
+
+  /** What the last run kept, put right before this one goes on: one that cannot be written is only said again. */
+  private rewriteState(saved: SavedStream): void {
+    try {
+      writeFileSync(this.deps.stateFile, JSON.stringify(saved));
+    } catch {
+      // Said, or read as a clean quit, next time too.
+    }
+  }
+
+  /** What is said of a sound recording Drashti stopped in the middle of. */
+  private soundEnded(file: string, at: number): string {
+    const when = stoppedWhen(at);
+    const { folder } = this.recording;
+    const kept =
+      folder !== null && existsSync(join(folder, file))
+        ? ` What it recorded until then is kept in “${file}”.`
+        : '';
+    return `The sound recording ended when Drashti stopped unexpectedly${when ? `, ${when}` : ''}.${kept} Press Record sound to record again.`;
+  }
+
+  private resumeStream(saved: SavedStream): string | null {
     const profile = this.deps.profiles.get(saved.profileId);
     if (!profile) return null;
     if (this.activeProfile().id !== profile.id) this.deps.settings.set(PROFILE_SETTING, profile.id);
@@ -1778,12 +1818,7 @@ export class StreamService {
         stoppedAt: saved.at,
       };
       // Offered once: if Drashti stops again before the operator answers, it is not offered again.
-      const kept = { ...saved, live: false, recording: false };
-      try {
-        writeFileSync(this.deps.stateFile, JSON.stringify(kept));
-      } catch {
-        // Offered this time anyway.
-      }
+      this.rewriteState({ ...saved, live: false, recording: false, sound: null });
       this.changed();
       const when = ago > 0 ? ', more than 5 minutes ago' : '';
       return `Drashti stopped unexpectedly while ${what}${when}. Open the Stream panel to go live again.`;

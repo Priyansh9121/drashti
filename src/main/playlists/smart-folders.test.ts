@@ -79,6 +79,8 @@ function setup(
   const clock = { now: 1_000_000 };
   /** While set, an import waits for it (a look held part-way). */
   const held: { gate: Promise<void> | null } = { gate: null };
+  /** Files the import's process stops at, everything after them in the same import never read. */
+  const stopsAt = new Set<string>();
   const importFiles = async (paths: string[], options: ImportOptions) => {
     imports.push({ paths, options });
     if (held.gate) await held.gate;
@@ -86,6 +88,8 @@ function setup(
     for (const path of paths) {
       const bytes = await readFile(path).catch(() => null);
       const name = basename(path);
+      if (stopsAt.has(name))
+        return { ok: false as const, message: 'Placeholder: the import stopped.', stopped: true as const };
       const base = { id: randomUUID(), sourcePath: path, counts: NO_COUNTS, message: null, issues: [] };
       if (!bytes || bytes.toString() === 'broken') {
         items.push({ ...base, format: 'media', outcome: 'failed', name, target: null });
@@ -189,6 +193,7 @@ function setup(
     views,
     clock,
     held,
+    stopsAt,
     settle,
     shown,
     view,
@@ -286,6 +291,45 @@ describe('a smart playlist following a folder', () => {
     await settle(id);
     expect(imports).toHaveLength(1);
     expect(view(id)).toMatchObject({ copying: [], stalled: [] });
+  });
+
+  it('a deck the import’s process stops at each time holds up none of the others: left alone after three, said once, and joins once it changes (alpha.31)', async () => {
+    await put('Opening.mp4', 'video one');
+    await put('Week 1/Old.pptx', 'a deck that stops it');
+    await put('Week 1/Welcome.pptx', 'deck one');
+    await put('Week 1/Darshan.jpg', 'picture one');
+    const { service, settle, shown, imports, stopsAt, importNotice, view } = setup();
+    stopsAt.add('Old.pptx');
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    for (let i = 0; i < 4; i++) await settle(id);
+    expect([...shown(id)].sort()).toEqual(['# Week 1', 'Darshan.jpg', 'Opening.mp4', 'Welcome']);
+    // Four files, then a half, then each: the deck three times in all, and never again as it is.
+    expect(imports.filter(({ paths }) => paths.some((path) => basename(path) === 'Old.pptx'))).toHaveLength(
+      3,
+    );
+    const said = importNotice.mock.calls.filter(([notice]) => 'refused' in (notice as object));
+    expect(said).toEqual([
+      [
+        {
+          refused: [
+            {
+              name: 'Old.pptx',
+              reason:
+                'Drashti could not read it: the import stopped at it each time. It is left where it is; a new copy of it may work.',
+            },
+          ],
+        },
+      ],
+    ]);
+    expect(view(id)).toMatchObject({ adding: 0 });
+    stopsAt.clear();
+    await put('Week 1/Old.pptx', 'a new copy of the deck');
+    await settle(id);
+    expect(shown(id)).toContain('Old');
+    expect(warnings.splice(0)).toEqual(
+      Array(3).fill('Smart playlists: files from a followed folder could not be imported'),
+    );
   });
 
   it('waits while the stream is on air or recording, then adds what held still (Session 28)', async () => {

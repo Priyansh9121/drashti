@@ -63,6 +63,8 @@ function setup(options: { db?: Db; maxBytes?: number; air?: { on: boolean }; sim
   const views: DropFolderView[] = [];
   const clock = { now: 1_000_000 };
   const busy = new Set<string>();
+  /** Files the import's process stops at, everything after them in the same import never read. */
+  const stopsAt = new Set<string>();
   const watching = { failed: null as (() => void) | null, count: 0 };
   const scheduled: { ms: number; run: () => void }[] = [];
   let mediaChanged = 0;
@@ -73,6 +75,10 @@ function setup(options: { db?: Db; maxBytes?: number; air?: { on: boolean }; sim
     for (const path of paths) {
       const content = await readFile(path).catch(() => null);
       const name = basename(path);
+      if (stopsAt.has(name)) {
+        imports.push({ names: paths.map((p) => basename(p)), bytes });
+        return { ok: false as const, message: 'Placeholder: the import stopped.', stopped: true as const };
+      }
       const base = { id: randomUUID(), sourcePath: path, counts: NO_COUNTS, message: null, issues: [] };
       bytes.push(content?.length ?? -1);
       if (!content || content.toString() === 'broken') {
@@ -168,6 +174,7 @@ function setup(options: { db?: Db; maxBytes?: number; air?: { on: boolean }; sim
     views,
     clock,
     busy,
+    stopsAt,
     air,
     watching,
     scheduled,
@@ -468,6 +475,43 @@ describe('the drop folder', () => {
     await writeFile(join(folder, 'Stopped.mp4'), exported);
     await h.settle();
     expect(h.imports).toEqual([{ names: ['Stopped.mp4'], bytes: [exported.length] }]);
+    expect(h.service.view().notTaken).toEqual([]);
+  });
+
+  it('a file the import’s process stops at each time holds up none of the others: left alone after three, said once, and tried again once it changes or Drashti starts again (alpha.31)', async () => {
+    const h = setup();
+    h.stopsAt.add('B.png');
+    await h.service.setFolder(folder);
+    for (const name of ['A.png', 'B.png', 'C.png']) await put(name, `placeholder ${name}`);
+    for (let i = 0; i < 4; i++) await h.settle();
+    expect(h.dropped()).toEqual(['A.png', 'C.png']);
+    expect(h.imports.map((i) => i.names)).toEqual([
+      ['A.png', 'B.png', 'C.png'],
+      ['A.png', 'B.png'],
+      ['A.png'],
+      ['B.png'],
+      ['C.png'],
+    ]);
+    const reason =
+      'Drashti could not read it: the import stopped at it each time. It is left where it is; a new copy of it may work.';
+    const said = h.importNotice.mock.calls.filter(([notice]) => 'refused' in (notice as object));
+    expect(said).toEqual([[{ refused: [{ name: 'B.png', reason }] }]]);
+    expect(h.service.view()).toMatchObject({ waiting: 0, notTaken: [{ name: 'B.png', reason }] });
+    expect(await readFile(join(folder, 'B.png'), 'utf8'), 'the file as it lay').toBe('placeholder B.png');
+    // Others still come in; and Drashti started again tries it afresh, by itself now: three times.
+    await put('D.png', 'placeholder D');
+    await h.settle();
+    expect(h.dropped()).toEqual(['A.png', 'C.png', 'D.png']);
+    const again = setup({ db: h.db });
+    again.stopsAt.add('B.png');
+    await again.service.setFolder(folder);
+    for (let i = 0; i < 6; i++) await again.settle();
+    expect(again.imports.map((i) => i.names)).toEqual([['B.png'], ['B.png'], ['B.png']]);
+    // Changed, here too.
+    h.stopsAt.clear();
+    await put('B.png', 'placeholder B, a new copy');
+    await h.settle();
+    expect(h.dropped()).toEqual(['A.png', 'B.png', 'C.png', 'D.png']);
     expect(h.service.view().notTaken).toEqual([]);
   });
 

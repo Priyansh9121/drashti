@@ -428,6 +428,8 @@ export interface LinkEvents {
   removed(reason: NodeByeReason): void;
   /** Main refused this node for its version: Main's version (Session 14: the node offers to match it). */
   refusedVersion?(mainVersion: string | null): void;
+  /** A message of Main's could not be taken (alpha.31): the link goes on with the next one. */
+  failed?(error: unknown): void;
 }
 
 /** After a drop: try again soon, then every couple of seconds (a node should be back as soon as Main is). */
@@ -564,7 +566,13 @@ export class LinkClient {
       } catch {
         return;
       }
-      this.receive(message);
+      try {
+        this.receive(message);
+      } catch (error) {
+        // Thrown on, ws would hand over nothing after it, on a link that stays open: the node's screens stood still, then
+        // went black (alpha.31).
+        this.events.failed?.(error);
+      }
     });
     ws.on('error', (error) => {
       failure = error;
