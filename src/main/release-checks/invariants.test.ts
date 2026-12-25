@@ -13,7 +13,9 @@ const ROOT = join(__dirname, '..', '..', '..');
 
 describe("the README's invariants", () => {
   it('name code and tests that are there, each holding its phrase', () => {
-    expect(invariantProblems(readFileSync(join(ROOT, 'README.md'), 'utf8'), ROOT)).toEqual([]);
+    expect(
+      invariantProblems(readFileSync(join(ROOT, 'docs', 'reference', 'how-it-fits.md'), 'utf8'), ROOT),
+    ).toEqual([]);
   });
 
   it('say a file that is gone, a phrase that is not in its file, and a line with no test', () => {

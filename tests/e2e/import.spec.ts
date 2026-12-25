@@ -13,8 +13,8 @@ import { launchApp, openLibrary, operatorPage, outputReady } from './helpers';
  * while slides keep changing, and checks what does not depend on the
  * machine's speed: the import runs in its own process, everything comes in,
  * and every slide change still reaches the output. How fast (within a frame)
- * is the performance check, run by hand on the real machines (README,
- * "Performance check"): CI's virtual machines stall now and then, which made
+ * is the performance check, run by hand on the real machines (docs/reference/performance.md):
+ * CI's virtual machines stall now and then, which made
  * timing limits here flaky. All text is generated placeholder text.
  */
 

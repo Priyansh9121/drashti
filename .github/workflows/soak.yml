@@ -1,6 +1,6 @@
 name: Soak
 
-# The soak test (Session 15; README, "Soak test"): a sabha that never stops, for three hours, on
+# The soak test (Session 15; docs/reference/performance.md): a sabha that never stops, for three hours, on
 # macOS and Windows runners, started by hand only. Placeholder content and generated media; the
 # stream goes to FFmpeg on the runner, never the internet. It fails on a crash, a watchdog event,
 # a screen going black or memory that keeps growing, and keeps its report (the curves) either way.

@@ -4,7 +4,7 @@
 
 Until 26 Nov 2026 this was the README's "Running a show" section. It moved here whole, word for word, so that the README is short enough for GitHub to show all of it on the repository's front page. It says how each part of a show works, and why.
 
-- Names in quotes, such as "Backgrounds" or "Streaming and recording", are parts of this page or sections of the [README](../README.md); "above" and "below" mean there.
+- Names in quotes, such as "Backgrounds" or "Streaming and recording", are parts of this page or of [the reference pages](README.md#how-each-part-works); "above" and "below" mean there.
 - The steps, chapter by chapter, are in the [Drashti Manual](manual/start.md).
 
 The Manual keeps each tool in its chapter: [playlists, Find and M3U](manual/playlists.md#the-open-playlist), [playback, Resume and the time bar](manual/live.md#the-time-bar), [Audio and the levels](manual/audio.md), [the tools and QR downloads](manual/tools.md), [screens and shared show view](manual/screens.md), [streaming and YouTube](manual/stream.md), [appearance](manual/settings.md#appearance) and [reporting a problem](manual/help.md#report-a-problem). These are operating instructions; the sections below also describe how they work.

@@ -4,7 +4,7 @@ import { type NetworkInterfaceInfo, networkInterfaces } from 'node:os';
 
 /*
  * Who may talk to Drashti's network server, by address (the security model
- * in README "The local network"):
+ * in docs/reference/phones.md):
  *
  * - only from this computer, or from private and link-local addresses
  *   (192.168.x.x, 10.x.x.x, 172.16-31.x.x, 169.254.x.x; IPv6 unique-local

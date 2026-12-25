@@ -17,7 +17,7 @@ import { PERF_STOP_MS } from '../../src/shared/perf-limits';
  * The performance check, started by hand (pnpm test:perf, or the
  * "Performance" workflow): the app's own performance self-test, headless.
  * Not part of CI's runs, where virtual machines stall now and then. On the
- * mandir's machines run the installed app instead (README, "Performance check").
+ * mandir's machines run the installed app instead (docs/reference/performance.md).
  * It opens a real output, so on a computer someone is using it waits for
  * their agreement (DRASHTI_E2E_LOUD=1); otherwise run the workflow.
  */

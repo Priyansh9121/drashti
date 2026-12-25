@@ -72,7 +72,7 @@ describe('the pins', () => {
     );
     // Every place that names a yt-dlp release names the pinned one (a newer yt-dlp is read and named in each).
     for (const path of [
-      'README.md',
+      'docs/reference/importing.md',
       'LICENSES/yt-dlp/README.md',
       'scripts/release-assets.mjs',
       'src/main/links/youtube.ts',

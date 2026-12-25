@@ -8201,7 +8201,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
 
   // ---- the local network ----------------------------------------------------------
-  // Phones and tablets on the mandir's Wi-Fi, once paired (README "The local network"). Off until
+  // Phones and tablets on the mandir's Wi-Fi, once paired (docs/reference/phones.md). Off until
   // the operator turns it on (Pro Mode only); the server runs in a worker of its own.
   /** The playlist open in Pro Mode's window, as it says. */
   let openInPro: string | null = null;

@@ -13,7 +13,7 @@ import { posix, win32 } from 'node:path';
  * `switchesFor` takes it, for a test or a helper told by its parent.
  */
 
-/** What a packaged Drashti honours: the guides tell admins to use these (README, "Switches"). */
+/** What a packaged Drashti honours: the guides tell admins to use these (docs/reference/switches.md). */
 export const ADMIN_SWITCHES: ReadonlySet<string> = new Set([
   'DRASHTI_SELFTEST',
   'DRASHTI_SELFTEST_DIR',

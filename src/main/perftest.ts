@@ -13,8 +13,8 @@ import { describePriority } from './priority';
 import { plural } from '../shared/text';
 
 /*
- * Performance self-test, run by hand on the real machines (README,
- * "Performance check"): while a big import runs, slide changes must keep
+ * Performance self-test, run by hand on the real machines (docs/reference/performance.md):
+ * while a big import runs, slide changes must keep
  * reaching the screen within a frame. It imports a few hundred generated
  * placeholder lyrics files into a throwaway library while changing slides
  * every 40 ms from the operator window, and measures each change from the

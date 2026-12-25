@@ -14,7 +14,7 @@ security problem in Drashti, report it privately, so that it is fixed before any
 - **Never with a real key or token**: no stream key, password, token, PIN, pairing code, certificate, Gmail address
   or private name in the report. Use placeholder values. If a real one has been written somewhere public, say where,
   never what it is.
-- Say what you found, the Drashti version (the line along the very bottom of Drashti's window says it), the computer
+- Say what you found, the Drashti version (**Help › About Drashti** says it), the computer
   and its system, and the steps that show it.
 
 Something that does not work, but is not a security problem, goes in a
@@ -38,4 +38,4 @@ What Drashti keeps and guards, and the ways into it:
 - **the update check**, and the installers it points to.
 
 How each is kept, and what a window, a page, a phone or a node may do, is in the README's
-[Security model](README.md#security-model).
+[Security model](docs/reference/security.md#security-model).

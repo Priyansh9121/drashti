@@ -1,4 +1,4 @@
-// The architecture's invariants (Sessions 31–36, ARCH-6), listed in the README under "How it fits together":
+// The architecture's invariants (Sessions 31–36, ARCH-6), listed in docs/reference/how-it-fits.md:
 // each line names the code that holds it and the test that shows it, as `path` ("a phrase in it"). This
 // checks that every path named there is a file of the repository and holds its phrase, and that every line
 // names both its code ("held by") and its test ("tested by"), so the list cannot drift from the code
@@ -63,7 +63,7 @@ export function invariantProblems(readme, root) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
-  const problems = invariantProblems(readFileSync(join(root, 'README.md'), 'utf8'), root);
+  const problems = invariantProblems(readFileSync(join(root, 'docs/reference/how-it-fits.md'), 'utf8'), root);
   for (const p of problems) process.stdout.write(`${p}\n`);
   process.stdout.write(
     problems.length === 0 ? 'Every invariant names its code and its test, and they are there.\n' : '',
