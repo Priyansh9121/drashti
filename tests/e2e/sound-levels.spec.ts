@@ -370,6 +370,7 @@ test('a press far to the right on Audio’s rail is a glide in the sound itself,
   await audio.evaluate((to) => {
     const readings: [number, number][] = [];
     (globalThis as { glide?: typeof readings }).glide = readings;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the gain it was asked of, with apply()
     const own = AudioParam.prototype.setTargetAtTime;
     let from: number | null = null;
     AudioParam.prototype.setTargetAtTime = function (...args) {
