@@ -357,6 +357,19 @@ test('wallpapers in the Wallpaper row’s picker: pictures dropped or imported, 
           });
         }),
     );
+  /**
+   * The line knows that the pointer or the keyboard has left it: it is told in a turn of its own (UndoBar.tsx), and on a
+   * slow computer the clock moved on before that, on a time that still stood still.
+   */
+  const letGo = async () => {
+    await win.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        }),
+    );
+    await drawn();
+  };
   /** The pointer off the left column and the line: on the top bar's left end, where nothing is. */
   const away = async () => {
     const box = await win.getByTestId('app-header').boundingBox();
@@ -391,6 +404,7 @@ test('wallpapers in the Wallpaper row’s picker: pictures dropped or imported, 
   // The pointer gone, the focus that click gave it does not keep the line (the review's F1): the 1 s it had left, made
   // at least 2 s, then it goes, saying the change before until then.
   await away();
+  await letGo();
   await later(1_999);
   await drawn();
   await expect(line).toBeVisible();
@@ -412,6 +426,7 @@ test('wallpapers in the Wallpaper row’s picker: pictures dropped or imported, 
   await expect(line).toBeVisible();
   await expect(undoOnLine).toBeFocused();
   await pickerTile(win, 'Placeholder sunrise').focus();
+  await letGo();
   await later(9_999);
   await drawn();
   await expect(line).toBeVisible();
