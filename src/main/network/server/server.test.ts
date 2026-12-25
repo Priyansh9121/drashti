@@ -816,110 +816,127 @@ describe('the network server', () => {
     expect((await pair('123456')).status).toBe(429);
   });
 
-  it('sends the whole state, then each change; answers the clock; cuts off a removed device at once', async () => {
-    const { port, server: s, host } = await start();
-    s.engine(snapshot(5));
-    const { ws, messages } = await feed(port);
-    ws.send(JSON.stringify({ type: 'hello', token: REMOTE_TOKEN }));
-    await until(() => messages.some((m) => m.type === 'engine'));
-    expect(messages[0]).toEqual({ type: 'welcome', device: { name: 'Placeholder phone', kind: 'remote' } });
-    expect(messages[1]).toMatchObject({ type: 'engine', message: { kind: 'snapshot', rev: 5 } });
-    await until(() => host.connectedNow.includes('d-remote'));
-    s.engine({
-      kind: 'patch',
-      version: ENGINE_STATE_VERSION,
-      baseRev: 5,
-      rev: 6,
-      ops: [{ path: ['blackout'], value: true }],
-      sentAt: Date.now(),
-    });
-    await until(() => messages.length === 3);
-    expect(messages[2]).toMatchObject({ type: 'engine', message: { kind: 'patch', rev: 6 } });
-    // The engine's word of the time alone, at no new revision: sent on too, and not taken for one missed.
-    s.engine({
-      kind: 'patch',
-      version: ENGINE_STATE_VERSION,
-      baseRev: 6,
-      rev: 6,
-      ops: [],
-      sentAt: Date.now(),
-    });
-    await until(() => messages.length === 4);
-    expect(messages[3]).toMatchObject({ type: 'engine', message: { kind: 'patch', rev: 6, ops: [] } });
-    expect(host.resyncs).toBe(0);
-    // A patch that does not follow on asks the main process for a fresh snapshot.
-    s.engine({
-      kind: 'patch',
-      version: ENGINE_STATE_VERSION,
-      baseRev: 9,
-      rev: 10,
-      ops: [],
-      sentAt: Date.now(),
-    });
-    expect(host.resyncs).toBe(1);
-    const t0 = Date.now();
-    ws.send(JSON.stringify({ type: 'clock', t0 }));
-    await until(() => messages.some((m) => m.type === 'clock'));
-    const clock = messages.find((m) => m.type === 'clock');
-    expect(clock).toMatchObject({ type: 'clock', t0 });
-    expect(Math.abs((clock?.type === 'clock' ? clock.server : 0) - Date.now())).toBeLessThan(1000);
-    expect(clock).not.toHaveProperty('clockSet');
-    // How far Drashti's clock has been set goes with the change, the clock's answer and a whole copy (alpha.31).
-    messages.length = 0;
-    s.engine({
-      kind: 'patch',
-      version: ENGINE_STATE_VERSION,
-      baseRev: 6,
-      rev: 7,
-      ops: [],
-      sentAt: Date.now(),
-      clockSet: -3_600_000,
-    });
-    ws.send(JSON.stringify({ type: 'clock', t0 }));
-    ws.send(JSON.stringify({ type: 'resync' }));
-    await until(() => messages.length === 3);
-    expect(messages).toMatchObject([
-      { type: 'engine', message: { kind: 'patch', clockSet: -3_600_000 } },
-      { type: 'clock', t0, clockSet: -3_600_000 },
-      { type: 'engine', message: { kind: 'snapshot', rev: 7, clockSet: -3_600_000 } },
-    ]);
-    // Two clocks that drifted 1.2 s apart over quiet hours: no figure of the worker's own (the reader's find). One that
-    // was set: the engine's word of it goes first, and the answer has its figure.
-    const real = Date.now.bind(Date);
-    let ahead = 1200;
-    const now = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead);
-    try {
-      messages.length = 0;
-      ws.send(JSON.stringify({ type: 'clock', t0: 1 }));
-      await until(() => messages.length === 1);
-      expect(messages[0]).toMatchObject({ type: 'clock', t0: 1, clockSet: -3_600_000 });
-      ahead += 7_200_000;
-      ws.send(JSON.stringify({ type: 'clock', t0: 2 }));
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(messages).toHaveLength(1);
+  // On Windows no answer waits for the engine's word of a clock that was set (clock-answers.ts): both ways are walked.
+  it.each(['darwin', 'win32'] as const)(
+    'sends the whole state, then each change; answers the clock; cuts off a removed device at once (%s)',
+    async (system) => {
+      const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue(system);
+      const { port, server: s, host } = await start();
+      platform.mockRestore();
+      s.engine(snapshot(5));
+      const { ws, messages } = await feed(port);
+      ws.send(JSON.stringify({ type: 'hello', token: REMOTE_TOKEN }));
+      await until(() => messages.some((m) => m.type === 'engine'));
+      expect(messages[0]).toEqual({ type: 'welcome', device: { name: 'Placeholder phone', kind: 'remote' } });
+      expect(messages[1]).toMatchObject({ type: 'engine', message: { kind: 'snapshot', rev: 5 } });
+      await until(() => host.connectedNow.includes('d-remote'));
       s.engine({
         kind: 'patch',
         version: ENGINE_STATE_VERSION,
-        baseRev: 7,
-        rev: 8,
-        ops: [],
+        baseRev: 5,
+        rev: 6,
+        ops: [{ path: ['blackout'], value: true }],
         sentAt: Date.now(),
-        clockSet: 3_600_000,
       });
       await until(() => messages.length === 3);
-      expect(messages.slice(1)).toMatchObject([
-        { type: 'engine', message: { kind: 'patch', clockSet: 3_600_000 } },
-        { type: 'clock', t0: 2, clockSet: 3_600_000 },
+      expect(messages[2]).toMatchObject({ type: 'engine', message: { kind: 'patch', rev: 6 } });
+      // The engine's word of the time alone, at no new revision: sent on too, and not taken for one missed.
+      s.engine({
+        kind: 'patch',
+        version: ENGINE_STATE_VERSION,
+        baseRev: 6,
+        rev: 6,
+        ops: [],
+        sentAt: Date.now(),
+      });
+      await until(() => messages.length === 4);
+      expect(messages[3]).toMatchObject({ type: 'engine', message: { kind: 'patch', rev: 6, ops: [] } });
+      expect(host.resyncs).toBe(0);
+      // A patch that does not follow on asks the main process for a fresh snapshot.
+      s.engine({
+        kind: 'patch',
+        version: ENGINE_STATE_VERSION,
+        baseRev: 9,
+        rev: 10,
+        ops: [],
+        sentAt: Date.now(),
+      });
+      expect(host.resyncs).toBe(1);
+      const t0 = Date.now();
+      ws.send(JSON.stringify({ type: 'clock', t0 }));
+      await until(() => messages.some((m) => m.type === 'clock'));
+      const clock = messages.find((m) => m.type === 'clock');
+      expect(clock).toMatchObject({ type: 'clock', t0 });
+      expect(Math.abs((clock?.type === 'clock' ? clock.server : 0) - Date.now())).toBeLessThan(1000);
+      expect(clock).not.toHaveProperty('clockSet');
+      // How far Drashti's clock has been set goes with the change, the clock's answer and a whole copy (alpha.31).
+      messages.length = 0;
+      s.engine({
+        kind: 'patch',
+        version: ENGINE_STATE_VERSION,
+        baseRev: 6,
+        rev: 7,
+        ops: [],
+        sentAt: Date.now(),
+        clockSet: -3_600_000,
+      });
+      ws.send(JSON.stringify({ type: 'clock', t0 }));
+      ws.send(JSON.stringify({ type: 'resync' }));
+      await until(() => messages.length === 3);
+      expect(messages).toMatchObject([
+        { type: 'engine', message: { kind: 'patch', clockSet: -3_600_000 } },
+        { type: 'clock', t0, clockSet: -3_600_000 },
+        { type: 'engine', message: { kind: 'snapshot', rev: 7, clockSet: -3_600_000 } },
       ]);
-    } finally {
-      now.mockRestore();
-    }
-    const closed = new Promise<number>((resolve) => ws.on('close', (code) => resolve(code)));
-    s.setDevices(devices.filter((d) => d.id !== 'd-remote'));
-    expect(await closed).toBe(4000);
-    expect(messages.at(-1)).toEqual({ type: 'bye', reason: 'revoked' });
-    await until(() => host.connectedNow.length === 0);
-  });
+      // Two clocks that drifted 1.2 s apart over quiet hours: no figure of the worker's own (the reader's find). One that
+      // was set: the engine's word of it goes first, and the answer has its figure.
+      const real = Date.now.bind(Date);
+      let ahead = 1200;
+      const now = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead);
+      try {
+        messages.length = 0;
+        ws.send(JSON.stringify({ type: 'clock', t0: 1 }));
+        await until(() => messages.length === 1);
+        expect(messages[0]).toMatchObject({ type: 'clock', t0: 1, clockSet: -3_600_000 });
+        ahead += 7_200_000;
+        ws.send(JSON.stringify({ type: 'clock', t0: 2 }));
+        if (system === 'win32') {
+          // Told at once, and the engine's time still: nothing of what this worker alone has seen.
+          await until(() => messages.length === 2);
+          const [told] = messages.splice(1);
+          expect(told).toMatchObject({ type: 'clock', t0: 2, clockSet: -3_600_000 });
+          expect(Math.abs((told?.type === 'clock' ? told.server : 0) - real())).toBeLessThan(500);
+        } else {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          expect(messages).toHaveLength(1);
+        }
+        s.engine({
+          kind: 'patch',
+          version: ENGINE_STATE_VERSION,
+          baseRev: 7,
+          rev: 8,
+          ops: [],
+          sentAt: Date.now(),
+          clockSet: 3_600_000,
+        });
+        if (system === 'win32') ws.send(JSON.stringify({ type: 'clock', t0: 2 }));
+        await until(() => messages.length === 3);
+        expect(messages.slice(1)).toMatchObject([
+          { type: 'engine', message: { kind: 'patch', clockSet: 3_600_000 } },
+          { type: 'clock', t0: 2, clockSet: 3_600_000 },
+        ]);
+        const last = messages.at(-1);
+        expect(Math.abs((last?.type === 'clock' ? last.server : 0) - Date.now())).toBeLessThan(500);
+      } finally {
+        now.mockRestore();
+      }
+      const closed = new Promise<number>((resolve) => ws.on('close', (code) => resolve(code)));
+      s.setDevices(devices.filter((d) => d.id !== 'd-remote'));
+      expect(await closed).toBe(4000);
+      expect(messages.at(-1)).toEqual({ type: 'bye', reason: 'revoked' });
+      await until(() => host.connectedNow.length === 0);
+    },
+  );
 
   it('tells a phone which presentations changed when Drashti names them, and nothing named otherwise (QA24-PHONE-C)', async () => {
     const { port, server: s } = await start();

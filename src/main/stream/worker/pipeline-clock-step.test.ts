@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ExitFirstChild, exitFirstChild } from '../../testing/processes/exit-first-child';
-import { StreamPipeline } from './pipeline';
+import { STOP_KILL_MS, StreamPipeline } from './pipeline';
 
 /*
  * The computer's clock set to another time, or the computer asleep, while Drashti streams with no sound from the page
@@ -138,6 +138,9 @@ describe('the clock set to another time while Drashti streams and records', () =
       expect(says(), 'seconds on air, and of the recording').toEqual([30, 30]);
     } finally {
       p.stop();
+      // Waited for as the worker does: Windows removes no folder while the recording in it is still open.
+      await vi.advanceTimersByTimeAsync(STOP_KILL_MS);
+      await p.allGone();
       rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });

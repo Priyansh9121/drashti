@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { ImportItemReport, ImportProgress } from '../../../shared/library/import';
 import { readInfo } from '../../convert/plan/read-info';
-import { openDatabase } from '../../db/base/database';
+import { type Db, openDatabase } from '../../db/base/database';
 import { ImportRepo } from '../../db/media/imports';
 import { ffmpegHere, testFfmpeg } from '../../testing/processes/ffmpeg-here';
 import { MediaStore } from '../media/media-store';
@@ -32,7 +32,12 @@ import { makeZip } from '../testing/zip-writer';
  */
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-hostile-'));
-afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+const libraries: Db[] = [];
+afterAll(() => {
+  // Closed first: Windows removes no folder with an open file in it.
+  for (const db of libraries) db.close();
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+});
 const ffmpeg = testFfmpeg();
 
 const SONG = '[Verse 1]\nPlaceholder line\n';
@@ -57,6 +62,7 @@ function world(options: { ffmpeg?: boolean } = {}) {
   ];
   for (const folder of [stick, mediaDir, temp]) mkdirSync(folder, { recursive: true });
   const db = openDatabase(join(at, 'drashti.sqlite'));
+  libraries.push(db);
   const media = new MediaStore(db, {
     dir: mediaDir,
     freeBytes: () => 1024 ** 4,

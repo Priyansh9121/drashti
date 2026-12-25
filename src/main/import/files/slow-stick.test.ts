@@ -9,7 +9,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import Database from 'better-sqlite3';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { ImportRunSummary } from '../../../shared/library/import';
-import { openDatabase } from '../../db/base/database';
+import { type Db, openDatabase } from '../../db/base/database';
 import { ImportRepo } from '../../db/media/imports';
 import { importKirtanBundle } from '../kirtans/kirtan-bundle-import';
 import { MediaStore } from '../media/media-store';
@@ -60,7 +60,12 @@ vi.mock('node:fs/promises', async (original) => {
 });
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-stick-'));
-afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+const libraries: Db[] = [];
+afterAll(() => {
+  // Closed first: Windows removes no folder with an open file in it.
+  for (const db of libraries) db.close();
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+});
 
 /** 4 MB: over 2.5 s from the slow stick, for each time it is read. */
 const CLIP = Buffer.alloc(4 * 1024 * 1024, 7);
@@ -77,6 +82,7 @@ function world() {
   for (const folder of [stick, mediaDir, temp]) mkdirSync(folder, { recursive: true });
   const file = join(at, 'drashti.sqlite');
   const db = openDatabase(file);
+  libraries.push(db);
   const media = new MediaStore(db, { dir: mediaDir, freeBytes: () => 1024 ** 4 });
   const items = (run: ImportRunSummary) =>
     (new ImportRepo(db).report(run.id)?.items ?? []).map((i) => `${i.outcome}: ${i.name ?? ''}`);
