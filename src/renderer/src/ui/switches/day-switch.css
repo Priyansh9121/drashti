@@ -33,12 +33,13 @@
     width: 100%;
     height: 100%;
   }
-  /* With none of its four colours chosen, in the bar: no glass, a place in the bar's own colour. */
+  /* With none of its four colours chosen, in the bar: no glass, a place in the bar's own colour with an edge that is seen. */
   & [data-day-part='plain'] {
     position: absolute;
     inset: 0;
     border-radius: 999px;
     background: color-mix(in srgb, var(--day-plain-ink) 14%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day-plain-ink) 55%, transparent);
   }
   /* The evening's light, along the foot of the pill. */
   & svg[data-day-part='evening'] {
@@ -78,7 +79,8 @@
   }
   & [data-day-part='bead'] {
     position: absolute;
-    left: calc(50% - var(--day-high) * 0.13);
+    /* As far from the disc as from the sun, whose rays go out further. */
+    left: calc(50% - var(--day-high) * (0.13 - 0.01 * var(--day-sign)));
     top: calc(var(--day-high) * 0.37);
     width: calc(var(--day-high) * 0.26);
     height: calc(var(--day-high) * 0.26);
@@ -120,17 +122,20 @@
 [data-day-switch]:has([aria-checked='true']:active) [data-day-part='knob'] {
   scale: 0.96;
 }
-/* In the top bar: clear of the keys beside it, whose tray goes 3 px past them. */
-[data-header] :is([data-day-size='small'], [data-day-small]) {
-  --day-plain-ink: var(--console-hdt, var(--color-on-header));
-  margin-inline-start: 3px;
-}
-/* The top bar's round key, and the pill it opens over the bar. */
+/*
+ * In the top bar: a round key, clear of the keys beside it, whose tray goes 3 px past them. Open, it is as wide as the pill
+ * (day-bar.ts says how it gets there), and nothing is under it but the bar.
+ */
 [data-day-small] {
+  --day-plain-ink: var(--console-hdt, var(--color-on-header));
+  --day-bead: var(--console-bar-bead, var(--day-plain-ink));
   position: relative;
   display: inline-flex;
   flex: none;
+  justify-content: flex-end;
+  width: 32px;
   height: 32px;
+  margin-inline-start: 3px;
 
   & [data-day-key] {
     --day-high: 36.36px;
@@ -140,11 +145,55 @@
     height: 32px;
     border-radius: 999px;
   }
-  & > [data-day-switch] {
+}
+[data-day-wide] [data-day-small] {
+  width: 132px;
+
+  & [data-day-key] {
+    z-index: 1;
+    pointer-events: none;
+  }
+  &:not([data-day-moving]) [data-day-key] {
+    visibility: hidden;
+  }
+  /* Over the place it will have the keys are still on their way out: only what is drawn of the pill takes a press. */
+  &[data-day-moving] {
+    pointer-events: none;
+  }
+}
+/* What is drawn of the pill on its way out of the key; it stands still in it, where each of its signs can be pressed. */
+[data-day-grows] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  [data-day-moving] > & {
+    overflow: hidden;
+    border-radius: 999px;
+
+    /* Its end that is still on the way has an edge too. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 16px;
+      border: 1.5px solid color-mix(in srgb, var(--day-plain-ink) 45%, transparent);
+      border-right: 0;
+      border-radius: 16px 0 0 16px;
+      pointer-events: none;
+    }
+  }
+  & > * {
     position: absolute;
     top: 0;
     right: 0;
-    z-index: 30;
-    box-shadow: 0 0 0 4px var(--color-header, var(--color-panel));
+    pointer-events: auto;
   }
+}
+/* Open, Audience and Stage go on saying what they said (day-bar.ts): a press on one moves no key under the hand. */
+[data-day-wide] [data-day-says='none'] {
+  display: none !important;
+}
+[data-day-wide] [data-day-says='word'] {
+  display: inline-grid !important;
 }

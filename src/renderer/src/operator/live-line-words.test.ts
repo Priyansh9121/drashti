@@ -45,6 +45,20 @@ it('lets the LIVE badge own the prefix once, including the folded-audio tooltip'
   expect(line.props.shows).toBe(true);
 });
 
+it('cut, it keeps which slide it is whole, and its whole words in its title', () => {
+  const drawn = (text: string) => renderToStaticMarkup(words(null, false, text));
+  const name = 'Placeholder evening 2';
+  expect(drawn(`${name} · slide 2 of 12`)).toMatch(
+    new RegExp(
+      `title="${name} · slide 2 of 12"[^>]*><span[^>]*truncate[^>]*>${name}</span><span[^>]*shrink-0[^>]*> · slide 2 of 12</span>`,
+      'u',
+    ),
+  );
+  // What else is up, and what names no slide, is cut at its end as before.
+  for (const text of ['Nothing live', 'Placeholder picture', `${name} · slide 2 of 12 (cleared) · Audio`])
+    expect(drawn(text)).toContain(`>${text}</span>`);
+});
+
 describe('the live line is one part whatever the sound does', () => {
   it('is the same element, with no key, round the same line, with no sound, the sound drawn, and the sound given way', () => {
     for (const line of [NONE, DRAWN, GIVEN_WAY]) {

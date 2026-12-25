@@ -535,80 +535,80 @@ menu.win32.locked.00-File = {"label":"File"} (1)
 menu.win32.locked.00-File > 00 quit = {"role":"quit"}
 menu.win32.locked.01-editMenu = {"role":"editMenu"}
 colours.console.count = 74
-colours.console.s82 = "Pearl Day" "Day and night" light look=[] vars=397:37ee74f4da1a3e9a
-colours.console.s92 = "White Onyx and Black Amber" "Day and night" light look=[] vars=397:331d186c44e9be2f
-colours.console.s83 = "Pearl Night" "Day and night" dark look=[] vars=397:baaf70d71f8b0192
-colours.console.s84 = "Desert" "Day and night" light look=[] vars=397:f359f91eaa25a040
-colours.console.s85 = "Storm" "Day and night" dark look=[] vars=397:e259085aac924f40
-colours.console.s86 = "Polar Day" "Day and night" light look=[] vars=397:85f89f1e1f4ff2d9
-colours.console.s87 = "Polar Night" "Day and night" dark look=[] vars=397:be23dfe3934add27
-colours.console.s88 = "Ivory Paper" "Day and night" light look=[] vars=397:44d3aadc52e020d8
-colours.console.s89 = "Midnight Ink" "Day and night" dark look=[] vars=397:03aa7df31632fe07
-colours.console.s90 = "Limestone" "Day and night" light look=[] vars=397:e6ecd0e8b9e300bd
-colours.console.s91 = "Espresso" "Day and night" dark look=[] vars=397:87a2e15d4fc81ba4
-colours.console.s93 = "Clear Noon" "Made for a purpose" light look=[] vars=397:eed66136eb57172e
-colours.console.s94 = "Candlelight" "Made for a purpose" dark look=[] vars=397:f917d96706dbfd7f
-colours.console.s95 = "Festival Lamps" "Made for a purpose" dark look=[] vars=397:5df4604520beb7bb
-colours.console.s96 = "Sky and Sunflower" "Made for a purpose" light look=[] vars=397:b7d00fdecff45a6e
-colours.console.s97 = "Denim and Copper" "Made for a purpose" dark look=[] vars=397:6ce945f55e85dc71
-colours.console.s98 = "Graphite and Ice" "Made for a purpose" dark look=[] vars=397:e3df64c4ca2511b7
-colours.console.s99 = "Sandstone and Cobalt" "Made for a purpose" light look=[] vars=397:e73debfe6bfdb12c
-colours.console.s100 = "Sapphire and Pearl" "Made for a purpose" dark look=[] vars=397:b74c00e643a72d84
-colours.console.s76 = "Black Royale" "Signature" dark look=["sweep"] vars=397:03183fd55b02c74f
-colours.console.s78 = "Black Ember" "Signature" dark look=["sweep"] vars=397:e1d8899ee9cee6a6
-colours.console.s79 = "White Royale" "Signature" light look=["sweep"] vars=397:49d595f4d30d479f
-colours.console.s80 = "White Platinum" "Signature" light look=["sweep"] vars=397:5422db7a881c52c0
-colours.console.s81 = "White Onyx" "Signature" light look=["sweep"] vars=397:0f9b37552b7b5b7b
-colours.console.s75 = "Palace Sunrise" "Signature" light look=["light","blaze","sweep"] vars=398:941a2fe286194906
-colours.console.s51 = "Obsidian and molten amber" "Jewels and metals" dark look=["light","sweep"] vars=397:2a257d5cae0f6c6c
-colours.console.s52 = "Oxblood and smoked jade" "Jewels and metals" dark look=["light","sweep"] vars=397:c255a35df7832a04
-colours.console.s53 = "Midnight indigo and copper" "Jewels and metals" dark look=["light","sweep"] vars=397:49f4bb6dacb66846
-colours.console.s54 = "Velvet moss and antique rose" "Jewels and metals" dark look=["light","sweep"] vars=397:9ed5afd3b5d85d18
-colours.console.s55 = "Royal blue and liquid gold" "Jewels and metals" dark look=["light","sweep"] vars=397:36fb5aabb602e9d7
-colours.console.s56 = "Sapphire and platinum" "Jewels and metals" dark look=["light","sweep"] vars=397:efc4729c925851c4
-colours.console.s57 = "Saffron fire" "Jewels and metals" dark look=["light","sweep"] vars=397:7082be98b6425cca
-colours.console.s58 = "Black, gold and red eclipse" "Jewels and metals" dark look=["light","sweep"] vars=397:b8e6f0a69e7e9862
-colours.console.s59 = "Pearl and dawn gold" "Jewels and metals" light look=["light","sweep"] vars=397:21fde864d2a2006f
-colours.console.s60 = "Ruby and champagne" "Jewels and metals" dark look=["light","sweep"] vars=397:e46620d2363559ec
-colours.console.s61 = "Black diamond" "Jewels and metals" dark look=["light","sweep"] vars=397:d5367dffcb4d03f3
-colours.console.s62 = "Royal sunrise" "Jewels and metals" dark look=["light","sweep"] vars=397:89bbea30c9ff9221
-colours.console.s63 = "Titanium and molten orange" "Jewels and metals" dark look=["light","sweep"] vars=397:6883869d428005ec
-colours.console.s31 = "Black, silver bar, gold" "Classic" dark look=["sweep"] vars=397:6a7d1e3ba71f4337
-colours.console.s32 = "Black, gold bar, silver" "Classic" dark look=["sweep"] vars=397:57a11a3aa7f1181c
-colours.console.s33 = "Black, blue bar, gold" "Classic" dark look=["sweep"] vars=397:1bb7588c0e318165
-colours.console.s34 = "Royal blue, gold bar, white" "Classic" dark look=["sweep"] vars=397:9f66e17debe144dd
-colours.console.s35 = "Royal blue, silver bar, orange" "Classic" dark look=["sweep"] vars=397:a9239ecb9a13f80a
-colours.console.s36 = "White, blue bar, gold" "Classic" light look=["sweep"] vars=397:20389351fc8fb950
-colours.console.s37 = "White, black bar, gold" "Classic" light look=["sweep"] vars=397:a8388255e374b910
-colours.console.s38 = "Silver, blue bar, orange" "Classic" light look=["sweep"] vars=397:b3f52b4a6452e5d3
-colours.console.s39 = "Black, orange bar, white" "Classic" dark look=["sweep"] vars=397:19db362804c539b3
-colours.console.s40 = "White, orange bar, blue" "Classic" light look=["sweep"] vars=397:f9a2648198cced93
-colours.console.s41 = "Black titanium, pure gold" "Classic" dark look=["sweep"] vars=397:9871620faf3eecbf
-colours.console.s42 = "Midnight navy, champagne bar" "Classic" dark look=["sweep"] vars=397:c84ca9e995574a3a
-colours.console.s43 = "Royal blue, platinum bar, gold" "Classic" dark look=["sweep"] vars=397:404fcadb3d5afb6b
-colours.console.s44 = "Black, ruby bar, gold" "Classic" dark look=["sweep"] vars=397:7efcc23a96ae8c83
-colours.console.s45 = "White, ruby bar, champagne" "Classic" light look=["sweep"] vars=397:a890da1b4a681c33
-colours.console.s46 = "White, sapphire bar, saffron" "Classic" light look=["sweep"] vars=397:b64f1d5f1bfe7130
-colours.console.s47 = "Ivory, champagne bar, sapphire" "Classic" light look=["sweep"] vars=397:1064ecd36551ea1c
-colours.console.s11 = "Shiny gold on black" "Shiny" dark look=["sweep"] vars=397:bdeaf02b1480e4da
-colours.console.s12 = "Shiny gold on ivory" "Shiny" light look=["sweep"] vars=397:aa091faeae93d23a
-colours.console.s13 = "Shiny orange on black" "Shiny" dark look=["sweep"] vars=397:e5a203fedfcba2b1
-colours.console.s14 = "Shiny orange on white" "Shiny" light look=["sweep"] vars=397:fb30399087a55327
-colours.console.s15 = "Shiny silver on black" "Shiny" dark look=["sweep"] vars=397:610e95c8f1377304
-colours.console.s16 = "Shiny silver on white" "Shiny" light look=["sweep"] vars=397:7109528a4ad1a9b6
-colours.console.s17 = "Shiny red on black" "Shiny" dark look=["sweep"] vars=398:99621e115d38474c
-colours.console.s18 = "Shiny red on white" "Shiny" light look=["sweep"] vars=398:1a930056e9298ad6
-colours.console.s19 = "Shiny blue on black" "Shiny" dark look=["sweep"] vars=397:0feebf34e8367352
-colours.console.s20 = "Shiny blue on white" "Shiny" light look=["sweep"] vars=397:8059c669489f294d
-colours.console.s21 = "Piano black" "Shiny" dark look=["sweep"] vars=397:f498e82e4e51081a
-colours.console.s22 = "Pearl white" "Shiny" light look=["sweep"] vars=397:c6f8bb8b6fc1ed92
-colours.console.s23 = "Shiny champagne on black" "Shiny" dark look=["sweep"] vars=397:9aa58672ca345d63
-colours.console.s24 = "Shiny champagne on ivory" "Shiny" light look=["sweep"] vars=397:4b915d7da9ebe7f4
-colours.console.s25 = "Shiny ruby on black" "Shiny" dark look=["sweep"] vars=398:64be195137438447
-colours.console.s26 = "Shiny saffron on white" "Shiny" light look=["sweep"] vars=397:7db582ab9d0d1635
-colours.console.s27 = "Shiny platinum on white" "Shiny" light look=["sweep"] vars=397:cf3a54bb8e60aec9
-colours.console.s01 = "Simple black" "Simple" dark look=[] vars=397:f5734fb08569ed02
-colours.console.s02 = "Simple white" "Simple" light look=[] vars=397:632f364cf6f17119
-colours.console.follow-dark = s83 dark look=[] vars=397:baaf70d71f8b0192
-colours.console.follow-light = s82 light look=[] vars=397:37ee74f4da1a3e9a
-colours.console.own-sample = dark look=["sweep"] vars=397:6513978ca4a0857b
+colours.console.s82 = "Pearl Day" "Day and night" light look=[] vars=398:dd2410370b048295
+colours.console.s92 = "White Onyx and Black Amber" "Day and night" light look=[] vars=398:c21fe07ae3035955
+colours.console.s83 = "Pearl Night" "Day and night" dark look=[] vars=398:df81b7adbf2232b9
+colours.console.s84 = "Desert" "Day and night" light look=[] vars=398:963e4a2201631f2c
+colours.console.s85 = "Storm" "Day and night" dark look=[] vars=398:1a025a67e3c8dc69
+colours.console.s86 = "Polar Day" "Day and night" light look=[] vars=398:0c1fa64fbbff8061
+colours.console.s87 = "Polar Night" "Day and night" dark look=[] vars=398:a1e090080b954b2c
+colours.console.s88 = "Ivory Paper" "Day and night" light look=[] vars=398:ad8d1337bc213ca0
+colours.console.s89 = "Midnight Ink" "Day and night" dark look=[] vars=398:61113de6c57f716d
+colours.console.s90 = "Limestone" "Day and night" light look=[] vars=398:4b8e078757684c7c
+colours.console.s91 = "Espresso" "Day and night" dark look=[] vars=398:c3641705d5306ce1
+colours.console.s93 = "Clear Noon" "Made for a purpose" light look=[] vars=398:3bee2c799f7e4cd3
+colours.console.s94 = "Candlelight" "Made for a purpose" dark look=[] vars=398:1574c37fcd5f4c74
+colours.console.s95 = "Festival Lamps" "Made for a purpose" dark look=[] vars=398:846b2ee4fd5b00e7
+colours.console.s96 = "Sky and Sunflower" "Made for a purpose" light look=[] vars=398:c55fc0da9a4c2af0
+colours.console.s97 = "Denim and Copper" "Made for a purpose" dark look=[] vars=398:e354dfa7a0427702
+colours.console.s98 = "Graphite and Ice" "Made for a purpose" dark look=[] vars=398:0c9dfe03c6c62bd6
+colours.console.s99 = "Sandstone and Cobalt" "Made for a purpose" light look=[] vars=398:d151fc36a68830ed
+colours.console.s100 = "Sapphire and Pearl" "Made for a purpose" dark look=[] vars=398:6fe60f46b77edd66
+colours.console.s76 = "Black Royale" "Signature" dark look=["sweep"] vars=398:052ca1b492fcfafa
+colours.console.s78 = "Black Ember" "Signature" dark look=["sweep"] vars=398:b84ec1355b53dfcc
+colours.console.s79 = "White Royale" "Signature" light look=["sweep"] vars=398:bfbb209c7d3a62e4
+colours.console.s80 = "White Platinum" "Signature" light look=["sweep"] vars=398:f9147076fb139213
+colours.console.s81 = "White Onyx" "Signature" light look=["sweep"] vars=398:19cf88872cdb5f7a
+colours.console.s75 = "Palace Sunrise" "Signature" light look=["light","blaze","sweep"] vars=399:7715dfb7fa9f3386
+colours.console.s51 = "Obsidian and molten amber" "Jewels and metals" dark look=["light","sweep"] vars=398:55e2bc56353962f0
+colours.console.s52 = "Oxblood and smoked jade" "Jewels and metals" dark look=["light","sweep"] vars=398:0b9c5b75e887c33b
+colours.console.s53 = "Midnight indigo and copper" "Jewels and metals" dark look=["light","sweep"] vars=398:2ea0ee66ffd38052
+colours.console.s54 = "Velvet moss and antique rose" "Jewels and metals" dark look=["light","sweep"] vars=398:2526af0837eb32fd
+colours.console.s55 = "Royal blue and liquid gold" "Jewels and metals" dark look=["light","sweep"] vars=398:e5de223a922095eb
+colours.console.s56 = "Sapphire and platinum" "Jewels and metals" dark look=["light","sweep"] vars=398:7edf37f9f206dc96
+colours.console.s57 = "Saffron fire" "Jewels and metals" dark look=["light","sweep"] vars=398:815d2c941a4530cb
+colours.console.s58 = "Black, gold and red eclipse" "Jewels and metals" dark look=["light","sweep"] vars=398:3b7c1c61b6ca10ca
+colours.console.s59 = "Pearl and dawn gold" "Jewels and metals" light look=["light","sweep"] vars=398:1d9f03f2d0dd06af
+colours.console.s60 = "Ruby and champagne" "Jewels and metals" dark look=["light","sweep"] vars=398:7b7be9a3719cd36d
+colours.console.s61 = "Black diamond" "Jewels and metals" dark look=["light","sweep"] vars=398:9efedb3eeee66aac
+colours.console.s62 = "Royal sunrise" "Jewels and metals" dark look=["light","sweep"] vars=398:a1ebe60d35e9a8dc
+colours.console.s63 = "Titanium and molten orange" "Jewels and metals" dark look=["light","sweep"] vars=398:53a7612247a09d50
+colours.console.s31 = "Black, silver bar, gold" "Classic" dark look=["sweep"] vars=398:52698768dc48b69e
+colours.console.s32 = "Black, gold bar, silver" "Classic" dark look=["sweep"] vars=398:b11492fe85459e1d
+colours.console.s33 = "Black, blue bar, gold" "Classic" dark look=["sweep"] vars=398:848fe63335ead139
+colours.console.s34 = "Royal blue, gold bar, white" "Classic" dark look=["sweep"] vars=398:0db565375d4a18e7
+colours.console.s35 = "Royal blue, silver bar, orange" "Classic" dark look=["sweep"] vars=398:aa47cdef62f59201
+colours.console.s36 = "White, blue bar, gold" "Classic" light look=["sweep"] vars=398:4e278dffa5c6f8e3
+colours.console.s37 = "White, black bar, gold" "Classic" light look=["sweep"] vars=398:c922475eef1b95cb
+colours.console.s38 = "Silver, blue bar, orange" "Classic" light look=["sweep"] vars=398:1600794956a8d571
+colours.console.s39 = "Black, orange bar, white" "Classic" dark look=["sweep"] vars=398:da06786e6eee0348
+colours.console.s40 = "White, orange bar, blue" "Classic" light look=["sweep"] vars=398:5405bedec1241bdf
+colours.console.s41 = "Black titanium, pure gold" "Classic" dark look=["sweep"] vars=398:e04a82a7e4d76b43
+colours.console.s42 = "Midnight navy, champagne bar" "Classic" dark look=["sweep"] vars=398:fdd8b40ae9fef7fa
+colours.console.s43 = "Royal blue, platinum bar, gold" "Classic" dark look=["sweep"] vars=398:c1445190db9e1462
+colours.console.s44 = "Black, ruby bar, gold" "Classic" dark look=["sweep"] vars=398:ef24a639664a379a
+colours.console.s45 = "White, ruby bar, champagne" "Classic" light look=["sweep"] vars=398:fda66e092b6167bd
+colours.console.s46 = "White, sapphire bar, saffron" "Classic" light look=["sweep"] vars=398:c749e11dcde115f7
+colours.console.s47 = "Ivory, champagne bar, sapphire" "Classic" light look=["sweep"] vars=398:b7ae7cbad8e3134c
+colours.console.s11 = "Shiny gold on black" "Shiny" dark look=["sweep"] vars=398:87b757927abecbaa
+colours.console.s12 = "Shiny gold on ivory" "Shiny" light look=["sweep"] vars=398:ed3f2120e9d7c9fc
+colours.console.s13 = "Shiny orange on black" "Shiny" dark look=["sweep"] vars=398:dbb28dc84c9501c7
+colours.console.s14 = "Shiny orange on white" "Shiny" light look=["sweep"] vars=398:ad51c77aaa177710
+colours.console.s15 = "Shiny silver on black" "Shiny" dark look=["sweep"] vars=398:faa76dec9c53f545
+colours.console.s16 = "Shiny silver on white" "Shiny" light look=["sweep"] vars=398:3d1f0e6e9fd0ca72
+colours.console.s17 = "Shiny red on black" "Shiny" dark look=["sweep"] vars=399:9f439f1ba7f277b8
+colours.console.s18 = "Shiny red on white" "Shiny" light look=["sweep"] vars=399:bdcee360ea2e3d72
+colours.console.s19 = "Shiny blue on black" "Shiny" dark look=["sweep"] vars=398:0e50e4d9c45c703f
+colours.console.s20 = "Shiny blue on white" "Shiny" light look=["sweep"] vars=398:8fc2623b089f419b
+colours.console.s21 = "Piano black" "Shiny" dark look=["sweep"] vars=398:8741f53dd23baece
+colours.console.s22 = "Pearl white" "Shiny" light look=["sweep"] vars=398:e9fb5f2d21177b67
+colours.console.s23 = "Shiny champagne on black" "Shiny" dark look=["sweep"] vars=398:fb69a8e64bf456d0
+colours.console.s24 = "Shiny champagne on ivory" "Shiny" light look=["sweep"] vars=398:03a03ef535a686f0
+colours.console.s25 = "Shiny ruby on black" "Shiny" dark look=["sweep"] vars=399:7e52dd006ab8fd9c
+colours.console.s26 = "Shiny saffron on white" "Shiny" light look=["sweep"] vars=398:afcaa4df5782998a
+colours.console.s27 = "Shiny platinum on white" "Shiny" light look=["sweep"] vars=398:4213c41cbec9f480
+colours.console.s01 = "Simple black" "Simple" dark look=[] vars=398:38bd0ffcfcfc1cf9
+colours.console.s02 = "Simple white" "Simple" light look=[] vars=398:5ecae97b5ddaa45e
+colours.console.follow-dark = s83 dark look=[] vars=398:df81b7adbf2232b9
+colours.console.follow-light = s82 light look=[] vars=398:dd2410370b048295
+colours.console.own-sample = dark look=["sweep"] vars=398:ad14070cf1c4dd64

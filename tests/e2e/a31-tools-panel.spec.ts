@@ -185,29 +185,29 @@ test('one card goes along the bar’s keys, over the middle alone, and a press d
   await expect(win.getByTestId('open-network')).not.toHaveAttribute('data-chosen');
 });
 
-test('the bar’s keys keep their words beside the switch for the time of day, which is a round key where both have no room', async () => {
+test('the bar’s keys keep their words beside the round key for the time of day, and beside its pill as it is open', async () => {
   await slidesOf(win, KIRTAN).first().click();
   const bar = win.getByTestId('app-header');
   await sizeOperatorWindow(app, win, { width: 1366, height: 768 });
   await expect(bar.getByTestId('day-key')).toBeVisible();
-  for (const [width, day] of [
-    [1440, 'day-switch'],
-    [1470, 'day-switch'],
-    [1920, 'day-switch'],
-  ] as const) {
-    await sizeOperatorWindow(app, win, { width, height: 900 });
-    await expect(bar.getByTestId(day), String(width)).toBeVisible();
-    await expect(bar, String(width)).toHaveAttribute('data-header-words-fit', '');
-    await expect(win.getByTestId('open-stream').getByText('Stream'), String(width)).toBeInViewport({
-      ratio: 1,
-    });
-    const [keys, switches] = [
-      await win.locator('[data-top-keys]').boundingBox(),
-      await bar.getByTestId(day).boundingBox(),
-    ];
-    if (!keys || !switches) throw new Error('not drawn');
-    expect(keys.x + keys.width, 'the light’s own tray ends before it').toBeLessThanOrEqual(switches.x);
-  }
+  for (const width of [1440, 1470, 1920])
+    for (const day of ['day-key', 'day-switch']) {
+      const when = `${String(width)}, ${day}`;
+      await sizeOperatorWindow(app, win, { width, height: 900 });
+      if (day === 'day-switch') await bar.getByTestId('day-key').click();
+      await expect(bar.getByTestId(day), when).toBeVisible();
+      await expect(bar.locator('[data-day-moving]'), when).toHaveCount(0);
+      await expect(bar, when).toHaveAttribute('data-header-words-fit', '');
+      await expect(win.getByTestId('open-stream').getByText('Stream'), when).toBeInViewport({ ratio: 1 });
+      const [keys, switches] = [
+        await win.locator('[data-top-keys]').boundingBox(),
+        await bar.getByTestId(day).boundingBox(),
+      ];
+      if (!keys || !switches) throw new Error('not drawn');
+      expect(keys.x + keys.width, 'the light’s own tray ends before it').toBeLessThanOrEqual(switches.x);
+      await win.keyboard.press('Escape');
+      await expect(bar.getByTestId('day-switch'), when).toHaveCount(0);
+    }
 });
 
 test('the tools’ whole panel never covers the show, at any size, and has every tool in sight', async () => {

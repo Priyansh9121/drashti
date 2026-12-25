@@ -220,9 +220,10 @@ export function LiveLineWords({
     >
       {/* In the arranged top bar a live line (anything but "Nothing live") shortens before tools fold, keeping at least
           the room "Nothing live" takes, its full words in its title or its tooltip (top-bar-fold.ts; the lead's ruling
-          of 16 Dec 2026). */}
+          of 16 Dec 2026). Which slide it is stays whole. */}
       <Truncate
         text={words}
+        tail={/ · slide \d+ of \d+$/u.exec(words)?.[0]}
         systemTip={!tip}
         className={cx('font-medium', !onAir && 'text-muted')}
         data-testid="live-text"

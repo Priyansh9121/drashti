@@ -75,6 +75,7 @@ export function Tooltip({
   shows,
   fill = false,
   pointer = true,
+  after = DELAY_MS,
   className,
   children,
 }: {
@@ -103,6 +104,11 @@ export function Tooltip({
    * under the pointer (a playlist row's whole name, alpha.27).
    */
   pointer?: boolean;
+  /**
+   * How long the pointer rests on it first, in ms. Where one is given it has to lie still so long, whichever tip was up
+   * just before: what the words would lie over is in use (the sun switch's four, over LIVE's zoom, alpha.31).
+   */
+  after?: number;
   /**
    * Its element's wrapper as a flex item, in place of inline-flex (or fill's): `flex min-w-0` for a status bar item that
    * cuts its own words with "…" (alpha.28 UI pass, P1), so the wrapper shrinks as the item did before it had one.
@@ -175,6 +181,7 @@ export function Tooltip({
       setOpen(true);
     } else {
       const fast =
+        after === DELAY_MS &&
         document.body.matches('.operator,.editor') &&
         window.matchMedia('(hover:hover) and (pointer:fine)').matches &&
         tooltipWarm30(lastPointerTip30, Date.now());
@@ -204,7 +211,7 @@ export function Tooltip({
           setQuietly(false);
           setOpen(true);
         }
-      }, DELAY_MS);
+      }, after);
     }
   };
   const hide = useCallback(() => {
@@ -332,7 +339,8 @@ export function Tooltip({
       onPointerMove={
         pointer
           ? (e) => {
-              if (inside.current && !waiting.current) return;
+              const moves = after !== DELAY_MS && timer.current !== null && !open;
+              if (inside.current && !waiting.current && !moves) return;
               inside.current = true;
               enter(e.clientX, e.clientY);
             }

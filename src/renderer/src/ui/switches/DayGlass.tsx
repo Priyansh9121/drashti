@@ -173,7 +173,19 @@ export function DayGlass({
   );
 }
 
-/** The knob alone, as a round key (the top bar where the pill has no room); with no stop, a plain disc and the bead. */
+/** The four times of day in little, the light ones in the colour's own metal: the key's sign in every other colour. */
+const FOUR = (
+  <svg data-day-sign="" viewBox="-30 -30 60 60" fill="var(--day-bead)">
+    <path d="M-15.6 -5.1A7 7 0 0 1 -1.6 -5.1Z" />
+    <circle cx={8.6} cy={-8.6} r={7} />
+    <g fill="var(--day-plain-ink)">
+      <path d="M-6.1 1.6A7 7 0 0 0 -6.1 15.6Z" />
+      <path d="M7.8 1.6A7 7 0 1 0 15.6 10.8A6.6 6.6 0 0 1 7.8 1.6Z" />
+    </g>
+  </svg>
+);
+
+/** The knob alone, as the top bar's round key; with no stop, a plain disc and the four signs. */
 export function DayKey({ stop }: { stop: number }) {
   const id = useId().replace(/[^\w-]/gu, '');
   return (
@@ -186,7 +198,7 @@ export function DayKey({ stop }: { stop: number }) {
       ) : (
         <>
           <span data-day-part="plain" />
-          <span data-day-part="bead" />
+          {FOUR}
         </>
       )}
     </span>

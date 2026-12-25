@@ -639,7 +639,8 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
   const Mark = endedWell31(notice) ? CircleCheck : Info;
   // A new video in Media (alpha.22: a row's trimmed video): Show in Media, in Pro Mode, whose library has Media.
   const media = useNotice((s) => (s.media?.text === notice ? s.media.mediaId : null));
-  const undo = useNotice((s) => (s.undo?.text === notice ? s.undo.run : null));
+  const own = useNotice((s) => (s.undo?.text === notice ? s.undo : null));
+  const undo = own?.run;
   // Its words on the Layout's own whole text-xs line (Saral's 16 px, Ek's 18, Rekha's 17), never leading-snug: 1.375
   // times the font size gave Rekha 17.1875 px lines (P4, 13 Dec: operator-fit's notices at their most, a Dismiss cut a
   // sixteenth of a pixel by Windows' whole-pixel scrolling), and Saral 16.5 and Ek 17.875 (GA28b: a25-ui3-followups
@@ -694,18 +695,20 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
         </button>
       )}
       {/* Report a Problem with this notice's words and the feature they name (x49, Q60-38). */}
-      <button
-        type="button"
-        onClick={() => {
-          void showReport({ notice });
-        }}
-        // 24 px tall, as every target, and no wider, so the card's words wrap as before (alpha.21: the 16 px link failed
-        // the target-size check once the live column's Audio buttons came under the notice; 4 px wider, the words
-        // wrapped a line more on a Mac and the card covered the levels' Sound on).
-        className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-muted underline hover:bg-panel-3 hover:text-fg"
-      >
-        Report this…
-      </button>
+      {!own && (
+        <button
+          type="button"
+          onClick={() => {
+            void showReport({ notice });
+          }}
+          // 24 px tall, as every target, and no wider, so the card's words wrap as before (alpha.21: the 16 px link failed
+          // the target-size check once the live column's Audio buttons came under the notice; 4 px wider, the words
+          // wrapped a line more on a Mac and the card covered the levels' Sound on).
+          className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-muted underline hover:bg-panel-3 hover:text-fg"
+        >
+          Report this…
+        </button>
+      )}
       <button
         type="button"
         aria-label="Dismiss"

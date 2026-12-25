@@ -45,6 +45,8 @@ const HOLES = 'video, [data-day-switch], [data-day-key]';
 /** What a copy never has: a tooltip, and all that leaves, is on its way out with the press. */
 const NOT_COPIED =
   "[data-showpiece31], [data-day-was], [role='tooltip'], [data-leaving-host], script, style, iframe";
+/** Longer than the top bar takes to open for the switch (day-bar.ts), in ms. */
+const BAR_MOVES = 400;
 /** So far out of sight a part's shade may still be seen, in px. */
 const SHADE = 24;
 
@@ -178,8 +180,8 @@ export function near(hand: Element, quiet = 60): void {
     ready?.node.remove();
     ready = null;
     clearTimeout(due);
-    // Going live changes the window too.
-    if (may()) due = setTimeout(make, quiet);
+    // Going live changes the window too. And while the top bar opens for the switch nothing else is made: it says when.
+    if (may()) due = setTimeout(make, hand.closest('[data-day-moving]') ? BAR_MOVES : quiet);
     else end?.();
   };
   const watch = new MutationObserver((all) => {
@@ -207,9 +209,11 @@ export function near(hand: Element, quiet = 60): void {
 
 /**
  * The show's own, which nothing ever holds, whatever its size or place: LIVE with Up next, Next, Back and Oops, and the bar
- * with Clear all, the other clears and Black-out.
+ * with Clear all, the other clears and Black-out. The top bar too: it says what is live, and as that changes it measures
+ * what has room in it (operator/top-bar-fold.ts), where a held part has the size it had.
  */
-const SHOW = "[data-testid='live-column'], [data-testid='arrangement-live'], [data-testid='layer-bar']";
+const SHOW =
+  "[data-testid='live-column'], [data-testid='arrangement-live'], [data-testid='layer-bar'], [data-header]";
 /** No part is held longer than this (ms), whatever becomes of the window's frames or of the change. */
 const HELD_AT_MOST = 300;
 

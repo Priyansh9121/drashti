@@ -111,6 +111,8 @@ class Part {
       ? this.hovered
       : (what.includes('[data-day-was]') && ('dayWas' in this.dataset || 'showpiece31' in this.dataset)) ||
         (what.includes('[data-day-switch]') && 'daySwitch' in this.dataset) ||
+        (what.includes('[data-header]') && 'header' in this.dataset) ||
+        (what.includes('[data-day-moving]') && 'dayMoving' in this.dataset) ||
         what.includes(`[data-testid='${this.dataset['testid'] ?? '-'}']`);
   closest = (what: string): Part | null => (this.matches(what) ? this : (this.parent?.closest(what) ?? null));
 }
@@ -328,13 +330,15 @@ describe('while the window changes under it', () => {
     gone();
   });
 
-  it('never holds the show’s own: LIVE with Next, Back and Oops, and the bar with Clear all and Black-out', () => {
+  it('never holds the show’s own: LIVE with Next, Back and Oops, the bar with Clear all and Black-out, and the top bar, which measures itself', () => {
     const own = ['live-column', 'arrangement-live', 'layer-bar'].map((testid) => {
       const part = named(testid, {}, named(`in ${testid}`));
       part.dataset['testid'] = testid;
       return part;
     });
-    body.append(named('middle', {}, named('beside'), ...own));
+    const top = named('top', {}, named('in the top bar'));
+    top.dataset['header'] = '';
+    body.append(named('middle', {}, named('beside'), ...own, top));
     const { turned, gone } = lay();
     void turned(() => new Promise(() => undefined));
     expect(held()).toEqual(['beside']);
@@ -415,6 +419,19 @@ describe('while the hand rests on the switch', () => {
     gone();
     expect(copies()).toHaveLength(0);
     expect(changed).toHaveLength(0);
+  });
+
+  it('is made once the top bar has opened for it, never on its way: that takes 280 ms', () => {
+    const opens = new Part();
+    opens.dataset['dayMoving'] = '';
+    opens.append(hand);
+    rests();
+    vi.advanceTimersByTime(280);
+    expect(copies()).toHaveLength(0);
+    delete opens.dataset['dayMoving'];
+    changes(opens);
+    vi.advanceTimersByTime(100);
+    expect(copies()).toHaveLength(1);
   });
 
   it('never is of a window that has changed since, and lets one be that changes all the time', () => {
