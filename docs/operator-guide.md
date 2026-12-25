@@ -137,7 +137,7 @@ Do these about 30 minutes before the sabha starts.
 **Record the sabha:**
 
 1. Open **Record** in **Stream** in Pro Mode, or under **LIVE** in Simple Mode. In Pro Mode, the **Record** menu or **Stream settings** chooses the folder.
-2. Press **Record sound** to save the chosen sound input as a sound file (WAV), or **Record video** to save the stream’s chosen layout (about 3 GB an hour at the Good internet setting). Both work off air or while the stream is on air.
+2. Press **Record sound** to save the chosen sound input as a sound file (WAV), or **Record video** to save the stream’s chosen layout (about 3 GB an hour at the Good internet setting). Both work off air or while the stream is on air. In Pro Mode, Stream says **Getting the recording ready…** until **REC** shows: nothing is recorded before that.
 3. Press the recording’s **Stop** button when finished.
 
 If the drive cannot save the video recording, it stops and says why, a full drive too. Check the drive’s connection and free space before starting a new recording; the stream carries on. If the video encoder stops, Stream says it is trying again; the recording carries on in a new part once pictures return.
