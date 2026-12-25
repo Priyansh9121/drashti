@@ -1,3 +1,4 @@
+// eslint-disable-next-line no-restricted-imports -- only this test: a style sheet comes empty to a unit test any other way
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { barFraction, barSpan, keyPress, keyTarget, leftText, timeAt, timeWords } from './time-bar';
