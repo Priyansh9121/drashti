@@ -126,7 +126,9 @@ export function DayGlass({
   // In the bar the pill of another colour is a plain one: the glass is made for its own four colours.
   const bar = size === 'small';
   const pill = rest >= 0 ? rest : bar ? -1 : dark ? 3 : 1;
-  useLayoutEffect(paint, [rest, dark, whole]);
+  useLayoutEffect(() => {
+    paint();
+  }, [paint, whole]);
   return (
     <span data-day-glass="" aria-hidden="true">
       {bar && (whole || rest < 0) && <span data-day-part="plain" />}

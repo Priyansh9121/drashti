@@ -341,6 +341,130 @@ test('while anything is live, and with movement off, it is a plain change of col
   }
 });
 
+test('volunteers read words: at 1440 the pill makes way for what is live before the bar’s keys lose theirs', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 830 });
+    await choose(win, 's82');
+    const bar = win.getByTestId('app-header');
+    const pill = bar.getByTestId('day-switch');
+    const round = bar.getByTestId('day-key');
+    const LONG = 'Specimen_Demo_Paper 2';
+    // Audience and Stage with their On or Off, unseen, after them.
+    const WORDS = ['Stream', 'Phones', 'Picture in Picture', 'Audience', 'Stage'].map(
+      (word) => expect.stringMatching(`^${word}`) as unknown,
+    );
+    await win.evaluate(
+      async (names) => {
+        const { library } = (globalThis as PageGlobals).drashti;
+        for (const [name, slides] of names) {
+          const words = Array.from({ length: slides }, (_, i) => `Placeholder ${String(i + 1)}`).join('\n\n');
+          const made = await library.newFromWords(name, words);
+          if (!made.ok) throw new Error(made.message);
+        }
+      },
+      [
+        [LONG, 2],
+        ['Placeholder A', 12],
+      ] as [string, number][],
+    );
+    const goLive = async (name: string) => {
+      await openLibrary(win);
+      await win.getByTestId('presentation-row').filter({ hasText: name }).first().click();
+      await closeLibrary(win);
+      await win.getByTestId('slide-thumb').first().click();
+      await expectLiveWords(win, new RegExp(`^${name} · slide 1 of `, 'u'));
+    };
+    /** Which of the two stands there, with every key's words beside it and nothing over the bar's end. */
+    const says = async (which: Locator, when: string) => {
+      await expect(which, when).toBeVisible();
+      await expect
+        .poll(
+          () =>
+            bar.evaluate((header) => {
+              const group = header.querySelector('[data-top-group]');
+              const wide = (part: Element) => part.getBoundingClientRect().width;
+              return {
+                words: [...(group?.querySelectorAll('[data-header-words]') ?? [])]
+                  .filter((words) => wide(words) > 20)
+                  .map((words) => words.textContent),
+                past: Math.max(0, (group?.getBoundingClientRect().right ?? Infinity) - innerWidth),
+              };
+            }),
+          when,
+        )
+        .toEqual({ words: WORDS, past: 0 });
+    };
+    // In every frame one of the two is there: never both, never neither.
+    await win.evaluate(() => {
+      const seen = { frames: 0, wrong: 0, turns: [] as string[] };
+      Object.assign(globalThis, { sunSeen: seen });
+      const look = () => {
+        const all = [
+          ...document.querySelectorAll('[data-header] :is([data-testid="day-switch"], [data-day-key])'),
+        ];
+        seen.frames += 1;
+        if (all.length !== 1) seen.wrong += 1;
+        const now = all[0]?.getAttribute('data-testid') ?? 'none';
+        if (seen.turns.at(-1) !== now) seen.turns.push(now);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+
+    await says(pill, 'nothing live');
+    await goLive(LONG);
+    await says(round, 'live');
+    await win.keyboard.press('ArrowRight');
+    await expectLiveWords(win, `${LONG} · slide 2 of 2`);
+    await says(round, 'the next slide');
+    // It stays so for a shorter name too, slide after slide.
+    await goLive('Placeholder A');
+    await says(round, 'a shorter name');
+    await dispatch(win, { type: 'clearAll' });
+    await says(pill, 'nothing live again');
+
+    // One that fits beside the pill: the tenth slide of twelve is no reason to give way.
+    await win.getByTestId('slide-thumb').first().click();
+    for (let slide = 2; slide <= 12; slide++) {
+      await win.keyboard.press('ArrowRight');
+      await expectLiveWords(win, `Placeholder A · slide ${String(slide)} of 12`);
+      await says(pill, `slide ${String(slide)}`);
+    }
+    const seen = await win.evaluate(
+      () =>
+        (globalThis as unknown as { sunSeen: { frames: number; wrong: number; turns: string[] } }).sunSeen,
+    );
+    expect(seen.frames).toBeGreaterThan(100);
+    expect(seen.wrong, 'frames with both or neither').toBe(0);
+    expect(seen.turns).toEqual(['day-switch', 'day-key', 'day-switch']);
+
+    // A colour on its way as a long name goes live: the light is gone, the colour is there, and the round key.
+    await goLive(LONG);
+    await dispatch(win, { type: 'clearAll' });
+    // What was cleared is cut before the keys lose a word, and pointing at it says the whole.
+    await says(pill, 'a long name cleared');
+    const line = win.getByTestId('live-text');
+    expect(await line.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect(line).toHaveAttribute('title', `Cleared: ${LONG} · slide 1 of 2`);
+    await rests(win, pill, 'Day');
+    await quiet(win);
+    await stop(pill, 'Night').click();
+    await win.keyboard.press('ArrowRight');
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's83');
+    await says(round, 'live on the way');
+    await expect(round).toHaveAccessibleName('Time of day: Night');
+    await expect(win.locator("[data-showpiece31='day'], [data-day-was]")).toHaveCount(0);
+
+    // Another size asks again: there is room for both.
+    await sizeOperatorWindow(app, win, { width: 1920, height: 1000 });
+    await says(pill, 'at 1920, live');
+  } finally {
+    await app.close();
+  }
+});
+
 /** The show's own, by name: no change of colours ever holds one of them. */
 const SHOW_OWN = {
   LIVE: '[data-testid="live-preview"]',
@@ -378,14 +502,14 @@ test('under its copy the window is held for a moment: never the show’s own, an
     await win.evaluate(async () => {
       const { library, playlists } = (globalThis as PageGlobals).drashti;
       const made = await library.newFromWords(
-        'Placeholder slides',
+        'Placeholder A',
         Array.from({ length: 48 }, (_, i) => `Placeholder ${String(i + 1)}`).join('\n\n'),
       );
       if (!made.ok) throw new Error(made.message);
       for (let i = 1; i <= 40; i++) await playlists.create(`Placeholder list ${String(i)}`, null, false);
     });
     await openLibrary(win);
-    await win.getByTestId('presentation-row').filter({ hasText: 'Placeholder slides' }).click();
+    await win.getByTestId('presentation-row').filter({ hasText: 'Placeholder A' }).click();
     await expect(win.getByTestId('slide-list').getByTestId('slide-thumb')).toHaveCount(48);
 
     // A list scrolled down, and a field with words and a place in them, as a hand leaves them for the switch.
@@ -393,9 +517,12 @@ test('under its copy the window is held for a moment: never the show’s own, an
     // It has come in, to its last part of a pixel.
     await sheet.evaluate(async (el) => {
       const box = () => JSON.stringify(el.getBoundingClientRect());
-      for (let same = 0, had = ''; same < 12; same = box() === had ? same + 1 : 0) {
-        had = box();
+      let had = '';
+      for (let same = 0; same < 12;) {
         await new Promise((next) => requestAnimationFrame(next));
+        const now = box();
+        same = now === had ? same + 1 : 0;
+        had = now;
       }
     });
     const field = sheet.getByRole('searchbox').first();
@@ -456,9 +583,7 @@ test('under its copy the window is held for a moment: never the show’s own, an
           for (const [part, had] of sizes) {
             const hold = part.closest(held);
             if ((hold === null || hold === part) && had !== size(part))
-              kept.places.push(
-                `${part.localName} ${part.className.toString().slice(0, 40)}: ${had} is ${size(part)}`,
-              );
+              kept.places.push(`${part.localName} ${part.className.slice(0, 40)}: ${had} is ${size(part)}`);
           }
           kept.frames += 1;
           if (kept.places.length < 20) requestAnimationFrame(look);
