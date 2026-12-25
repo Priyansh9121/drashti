@@ -676,7 +676,7 @@ export class StreamPipeline {
       },
     );
     child.stderr.on('data', (chunk: Buffer) => {
-      reader.push(chunk.toString());
+      reader.push(chunk);
     });
     child.stdin.on('error', () => undefined);
     /** This encoder went (it stopped, or never started): true when it was the current one, not stopped on purpose. */
@@ -1312,7 +1312,7 @@ export class StreamPipeline {
       },
     );
     spawned.stderr?.on('data', (chunk: Buffer) => {
-      reader.push(chunk.toString());
+      reader.push(chunk);
     });
     spawned.stdin?.on('error', () => undefined);
     // A failed spawn can report error and close without exit, including absent stdio.
