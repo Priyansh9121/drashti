@@ -305,6 +305,80 @@ describe('finding 1: the 15 days count from the list’s own time, so a clock se
   });
 });
 
+describe('alpha.31: a date once set far ahead, then put right, is no time gone by, and gains nothing', () => {
+  const kept = () => JSON.parse(readFileSync(file(), 'utf8')) as Record<string, unknown>;
+  /** One check with the date 30 days ahead; the date put right, and the list's answer heard once more. */
+  const aheadOnce = async (): Promise<AccessService> => {
+    const s = await letIn(PERSON, { mode: 'pro' });
+    clock.wall += 30 * DAY;
+    await passBoth(ACCESS_CHECK_EVERY_MS);
+    clock.wall -= 30 * DAY;
+    await passBoth(ACCESS_CHECK_EVERY_MS);
+    return s;
+  };
+  /** Drashti started without the internet, and what it comes to; then quit. */
+  const offline = async () => {
+    google.offline = true;
+    const s = await startOffline();
+    const { phase, reason } = accessState();
+    quit(s);
+    return { phase, reason };
+  };
+  const OPEN = { phase: 'in', reason: null };
+  const SHUT = { phase: 'locked', reason: 'no-contact' };
+
+  it('a start without the internet an hour after the list’s answer opens; 16 days after it, not', async () => {
+    quit(await aheadOnce());
+    passOff(HOUR);
+    expect(await offline()).toEqual(OPEN);
+    passOff(16 * DAY);
+    expect(await offline()).toEqual(SHUT);
+  });
+
+  it('the date set back again and again brings nothing back: the latest day seen since the answer counts', async () => {
+    quit(await aheadOnce());
+    passOff(10 * DAY);
+    expect(await offline()).toEqual(OPEN);
+    passOff(6 * DAY);
+    expect(await offline()).toEqual(SHUT);
+    for (const back of [15 * DAY, HOUR, 30 * DAY]) {
+      clock.wall -= back;
+      expect(await offline()).toEqual(SHUT);
+    }
+  });
+
+  it('taken off the list meanwhile: stopped at the list’s first answer, and shut from then on', async () => {
+    quit(await aheadOnce());
+    revoke();
+    passOff(10 * DAY);
+    const s = await startOffline();
+    expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'revoked' });
+    quit(s);
+    expect((await offline()).phase).toBe('locked');
+  });
+
+  it('a file as alpha.30 wrote it counts as it did there, until the list has answered once', async () => {
+    quit(await aheadOnce());
+    const { clockSeen: _clockSeen, ...before } = kept();
+    writeFileSync(file(), JSON.stringify(before));
+    expect(await offline()).toEqual(SHUT);
+    google.offline = false;
+    const s = await startOffline();
+    expect(accessState().phase).toBe('in');
+    quit(s);
+    expect(await offline()).toEqual(OPEN);
+  });
+
+  it('the file edited by hand gains no day: the list’s own signed time counts', async () => {
+    quit(await aheadOnce());
+    passOff(16 * DAY);
+    for (const edit of [{ clockSeen: 0 }, { clockSeen: 0, lastAt: 0, offlineMs: 0 }]) {
+      writeFileSync(file(), JSON.stringify({ ...kept(), ...edit }));
+      expect(await offline()).toEqual(SHUT);
+    }
+  });
+});
+
 describe('finding 3: an answer kept here is believed only for this grant', () => {
   it('another grant’s signed Pro answer on this computer, put into a Simple grant’s access.json, opens nothing at once', async () => {
     const first = await letIn(PERSON, { mode: 'pro' });

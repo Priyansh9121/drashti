@@ -724,8 +724,9 @@ export class AccessService {
    * nothing at once. The time since it is the longer of this computer's clock since the list's own time (the check's own
    * time as the list signed it, or the answer's serverTime if that is earlier, or alone from a list that echoes none:
    * Session 55 review, a clock set forward for that check gains nothing, and the time this data folder says the answer
-   * was heard, which nothing signs, is never read), never read as earlier than the latest `at` sent (a clock set back
-   * changes nothing), and the time Drashti has run since without an answer (kept as it runs). An answer that let it in
+   * was heard, which nothing signs, is never read), never read as earlier than the latest it has been seen at since that
+   * answer (a clock set back changes nothing; one set ahead before it, and put right, is no time gone by: alpha.31), and
+   * the time Drashti has run since without an answer (kept as it runs). An answer that let it in
    * but whose 15 days are up marks the start overdue: with no answer, the lock says to ask for access again.
    */
   private keptLetIn(): { since: number; from: number; answer: KeptCheck } | null {
@@ -743,7 +744,7 @@ export class AccessService {
     }
     if (a.status !== 'in') return null;
     const from = Math.min(a.at ?? a.serverTime, a.serverTime);
-    const byClock = Math.max(this.o.now(), kept.lastAt, from) - from;
+    const byClock = Math.max(this.o.now(), kept.clockSeen ?? kept.lastAt, from) - from;
     const since = Math.max(byClock, kept.offlineMs ?? 0);
     if (since >= this.stopAfter) {
       this.overdue = true;
