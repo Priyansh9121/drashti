@@ -1,6 +1,7 @@
 import { DEFAULT_DARK, DEFAULT_LIGHT } from '../helpers/seeing/approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { contrastRatio, luminance, over } from '../../../src/shared/words/contrast';
 import { expectNoSeriousA11yIssues, settled } from '../helpers/a11y';
 import {
   chooseMenuItem,
@@ -13,6 +14,8 @@ import {
   setUpScreen,
   type PageGlobals,
 } from '../helpers/helpers';
+import { PLAIN_COLOURS } from '../helpers/seeing/pixels';
+import { decodePng } from '../helpers/seeing/png-decode';
 import { goLive, makeSlides } from '../helpers/shows/placeholder-slides';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 
@@ -236,14 +239,169 @@ for (const kind of ['calm', 'lively'] as const) {
   });
 }
 
+interface Paint {
+  hex: string;
+  alpha: number;
+}
+/** A word of the top bar in one frame of a colour's change. */
+interface BarWord {
+  what: string;
+  /** The colour the window says it has in that frame. */
+  look: string;
+  ink: Paint;
+  /** What is painted behind it, the furthest first: a fill, a gradient's stops, or none for the silk itself. */
+  behind: Paint[][];
+  opacity: number;
+}
+
+/**
+ * Every word of the top bar in every frame until the window has had the colour `want` for twenty. A bar of glass is seen
+ * through, over the still silk (styles/glass-material.css), and so are the ends of its groove: each paint is given with
+ * how much of it there is. What cannot be read ends the reading at once, with its words.
+ */
+const barWords = (win: Page, want: string) =>
+  win.evaluate(
+    (want) =>
+      new Promise<BarWord[]>((resolve, reject) => {
+        const pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+        const known = new Map<string, Paint>();
+        const read = (colour: string): Paint => {
+          const before = known.get(colour);
+          if (before) return before;
+          if (!pen || !CSS.supports('color', colour)) throw new Error(`No colour to be read: ${colour}`);
+          pen.clearRect(0, 0, 1, 1);
+          pen.fillStyle = colour;
+          pen.fillRect(0, 0, 1, 1);
+          const [r = 0, g = 0, b = 0, a = 0] = pen.getImageData(0, 0, 1, 1).data;
+          const paint = {
+            hex: `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`,
+            alpha: a / 255,
+          };
+          known.set(colour, paint);
+          return paint;
+        };
+        /** A box's own paints, its fill first: of its pictures the first named lies on top. */
+        const paintsOf = (el: Element): Paint[][] => {
+          const { backgroundColor, backgroundImage } = getComputedStyle(el);
+          const pictures =
+            backgroundImage === 'none' ? [] : backgroundImage.split(/, (?=(?:url|[a-z-]*gradient)\()/u);
+          return [
+            [read(backgroundColor)],
+            ...pictures.reverse().map((picture) => {
+              if (picture.startsWith('url(') && el.matches('[data-light-ground]')) return [];
+              const stops = picture.match(/(?:rgba?|hsla?|oklch|oklab|color)\([^()]*\)/gu) ?? [];
+              if (stops.length === 0) throw new Error(`A ground that cannot be read: ${picture}`);
+              return stops.map(read);
+            }),
+          ];
+        };
+        const seen: BarWord[] = [];
+        let frames = 0;
+        const sample = () => {
+          const look = document.documentElement.dataset['appearance'] ?? '';
+          const header = document.querySelector('[data-header]');
+          if (!header) throw new Error('No header');
+          for (const el of header.querySelectorAll<HTMLElement>("[data-variant='ghost']")) {
+            if (el.getBoundingClientRect().width === 0 || el.matches(':hover, :disabled')) continue;
+            const { color } = getComputedStyle(el);
+            const behind: Paint[][] = [];
+            let opacity = 1;
+            for (let at: Element | null = el; at; at = at.parentElement) {
+              opacity *= Number(getComputedStyle(at).opacity);
+              if (behind[0]?.length === 1 && behind[0][0]?.alpha === 1) continue;
+              behind.unshift(...paintsOf(at));
+            }
+            // Pro / Simple's words stand in a groove of its own (buttons.css 9), not on the bar.
+            const place = el.closest('.console-mode-group') ? 'the groove' : 'the bar';
+            seen.push({
+              what: `${el.getAttribute('aria-label') ?? el.textContent}, ${color} on ${place} of ${look}`,
+              look,
+              ink: read(color),
+              behind,
+              opacity,
+            });
+          }
+          if (look === want) frames += 1;
+          if (frames === 20) resolve(seen);
+          else requestAnimationFrame(next);
+        };
+        const next = () => {
+          try {
+            sample();
+          } catch (error) {
+            reject(error instanceof Error ? error : new Error(String(error)));
+          }
+        };
+        requestAnimationFrame(next);
+      }),
+    want,
+  );
+
+/** The darkest and the lightest of several paints. */
+const ends = (paints: readonly Paint[]): Paint[] => {
+  const byLight = [...paints].sort((a, b) => luminance(a.hex) - luminance(b.hex));
+  return [...byLight.slice(0, 1), ...byLight.slice(-1)];
+};
+
+/** The darkest and the lightest of what the window's ground has under the bar, in a picture with nothing over it. */
+async function groundUnderBar(win: Page): Promise<Paint[]> {
+  const clip = await win.locator('[data-header]').boundingBox();
+  if (!clip) throw new Error('No header');
+  const { rgba } = decodePng(
+    await win.screenshot({
+      clip,
+      scale: 'css',
+      animations: 'disabled',
+      style: '[data-light-ground] > * { opacity: 0 !important; }',
+    }),
+  );
+  const seen = new Set<string>();
+  for (let at = 0; at < rgba.length; at += 4) seen.add(rgba.subarray(at, at + 3).join());
+  return ends(
+    [...seen].map((rgb) => ({
+      hex: `#${rgb
+        .split(',')
+        .map((v) => Number(v).toString(16).padStart(2, '0'))
+        .join('')}`,
+      alpha: 1,
+    })),
+  );
+}
+
+/** The faintest a word is, from the darkest to the lightest its ground can be: every paint laid over what is behind it. */
+function faintest({ what, look, ink, behind }: BarWord, silk: ReadonlyMap<string, Paint[]>): number {
+  let grounds: Paint[] = [];
+  for (const paint of behind) {
+    const stops = paint.length > 0 ? paint : (silk.get(look) ?? []);
+    grounds = ends(
+      stops.flatMap((stop) =>
+        stop.alpha === 1
+          ? [stop]
+          : grounds.map((ground) => ({ hex: over(stop.hex, stop.alpha, ground.hex), alpha: 1 })),
+      ),
+    );
+  }
+  const [dark, light] = grounds;
+  if (!dark || !light) throw new Error(`Nothing solid behind ${what}`);
+  const words = [dark, light].map((ground) => over(ink.hex, ink.alpha, ground.hex));
+  // A word as light as some part of its ground is not seen there.
+  if (words.some((word) => luminance(word) >= luminance(dark.hex) && luminance(word) <= luminance(light.hex)))
+    return 1;
+  return Math.min(...[dark, light].map((ground, i) => contrastRatio(words[i] ?? '', ground.hex)));
+}
+
+const shownLook = async (win: Page) => (await win.locator('html').getAttribute('data-appearance')) ?? '';
+
 test('chip-enabled dark/light appearance changes keep header words at 4.5:1 in every sampled frame; modes change without capture', async () => {
-  const { app } = await launchApp(WITH_CHIP);
+  const { app } = await launchApp(WITH_CHIP, undefined, {}, PLAIN_COLOURS);
   try {
     const win = await ready(app, 'yes');
     await motion(win, 'lively');
     await observe(win);
     for (const size of SIZES) {
       await sizeOperatorWindow(app, win, size);
+      // The silk of each colour as it lies under the bar at this size: in a change's first frames, of the one before.
+      const silk = new Map([[await shownLook(win), await groundUnderBar(win)]]);
       for (const look of [DEFAULT_DARK.id, DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
         // The mode change before this has ended: its word turns light as the knob slides off it (buttons.css, 200 ms).
         // What is read here is the colour's change alone.
@@ -253,61 +411,21 @@ test('chip-enabled dark/light appearance changes keep header words at 4.5:1 in e
           )
           .toBe(0);
         // Start before the preload draws; do not wait for animations to finish before reading contrast.
-        const samples = win.evaluate(
-          (want) =>
-            new Promise<{ what: string; ratio: number; opacity: number }[]>((resolve) => {
-              const seen: { what: string; ratio: number; opacity: number }[] = [];
-              const rgb = (text: string) => (text.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number);
-              const luminance = (c: number[]) =>
-                c
-                  .map((v) => {
-                    const x = v / 255;
-                    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-                  })
-                  .reduce((sum, v, i) => sum + v * ([0.2126, 0.7152, 0.0722][i] ?? 0), 0);
-              let frames = 0;
-              const sample = () => {
-                const header = document.querySelector('[data-header]');
-                if (!header) throw new Error('No header');
-                const bar = [luminance(rgb(getComputedStyle(header).backgroundColor))];
-                for (const el of header.querySelectorAll<HTMLElement>("[data-variant='ghost']")) {
-                  if (el.getBoundingClientRect().width === 0 || el.matches(':hover, :disabled')) continue;
-                  const st = getComputedStyle(el);
-                  const fg = luminance(rgb(st.color));
-                  // Pro / Simple's words stand in a dark groove of its own (buttons.css 9), not on the bar: there
-                  // they are read on each end of the groove's paint.
-                  const groove = el.closest('.console-mode-group');
-                  const grounds = groove
-                    ? (getComputedStyle(groove).backgroundImage.match(/rgb\([^)]*\)/gu) ?? []).map((stop) =>
-                        luminance(rgb(stop)),
-                      )
-                    : bar;
-                  if (grounds.length === 0) throw new Error('The groove of Pro / Simple has no paint');
-                  let opacity = 1;
-                  for (let parent: Element | null = el; parent; parent = parent.parentElement)
-                    opacity *= Number(getComputedStyle(parent).opacity);
-                  const ratio = Math.min(
-                    ...grounds.map((bg) => (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)),
-                  );
-                  const what = `${el.getAttribute('aria-label') ?? el.textContent}, ${st.color} on ${
-                    groove ? 'the groove' : getComputedStyle(header).backgroundColor
-                  }`;
-                  seen.push({ what, ratio, opacity });
-                }
-                if (document.documentElement.dataset['appearance'] === want) frames += 1;
-                if (frames === 20) resolve(seen);
-                else requestAnimationFrame(sample);
-              };
-              requestAnimationFrame(sample);
-            }),
-          look,
-        );
-        await chooseMenuItem(app, `appearance-${look}`);
-        await expect(win.locator('html')).toHaveAttribute('data-appearance', look);
-        const readings = await samples;
-        expect(readings.length).toBeGreaterThan(0);
+        const samples = barWords(win, look);
+        const [readings] = await Promise.all([
+          samples,
+          chooseMenuItem(app, `appearance-${look}`).then(() =>
+            expect(win.locator('html')).toHaveAttribute('data-appearance', look),
+          ),
+        ]);
+        silk.set(look, await groundUnderBar(win));
+        for (const place of ['the groove', 'the bar'])
+          expect(
+            readings.filter((reading) => reading.look === look && reading.what.includes(place)).length,
+            `the words on ${place}`,
+          ).toBeGreaterThan(0);
         for (const reading of readings) {
-          expect(reading.ratio, reading.what).toBeGreaterThanOrEqual(4.5);
+          expect(faintest(reading, silk), reading.what).toBeGreaterThanOrEqual(4.5);
           expect(reading.opacity, reading.what).toBe(1);
         }
         await noCapture(win);
