@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { closeLibrary, openLibrary, type PageGlobals } from './helpers';
+import { closeLibrary, holdStill, letTimePass, openLibrary, type PageGlobals } from './helpers';
 import { expectLiveWords } from './live-words';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { cutOff, sizeOperatorWindow } from './window-size';
@@ -290,7 +290,7 @@ test('a key pressed in the middle of the movement is the one that is seen there,
       await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await win.mouse.down();
       const down = await button.boundingBox();
-      await win.waitForTimeout(150);
+      await letTimePass(win, 150, 'a hand holds a key down so long');
       const held = await button.boundingBox();
       await win.mouse.up();
       expect.soft(Math.abs((down?.x ?? 0) - (from?.x ?? 0)), `${when}: it was on its way`).toBeLessThan(150);
@@ -341,37 +341,36 @@ test('it stays open under the hand and closes when the hand has gone, never a ke
       await sign(name).click();
       await expect(html).toHaveAttribute('data-appearance', id);
       await expect(sign(name)).toBeChecked();
-      await win.waitForTimeout(500);
-      await expect(pill, name).toBeVisible();
+      await holdStill(() => pill.isVisible(), 500, `after ${name} it stays open`);
     }
     // The names wait for a hand that lies still a whole second: under them is LIVE.
     const tip = win.getByRole('tooltip');
     await sign('Day').hover();
-    await win.waitForTimeout(600);
-    await expect(tip).toHaveCount(0);
+    await holdStill(async () => (await tip.count()) === 0, 600, 'no name yet');
     await expect(tip).toHaveText('Day: Pearl Day');
 
     // The hand goes, and comes back in time.
     await away(win);
-    await win.waitForTimeout(400);
+    await holdStill(() => pill.isVisible(), 400, 'it waits for the hand');
     await sign('Night').hover();
-    await win.waitForTimeout(1000);
-    await expect(pill).toBeVisible();
+    await holdStill(() => pill.isVisible(), 1000, 'the hand is back on it');
     // It goes for good, by a key of the tray: nothing moves while it is there, however long.
     const audience = bar(win).getByTestId('switch-audience');
     await audience.hover();
-    await win.waitForTimeout(1500);
-    await expect(pill).toBeVisible();
+    await holdStill(() => pill.isVisible(), 1500, 'the hand is on a key of the tray');
     // Turned off there, it says Off as the bar closes: until then no key moves for it, and none under the hand.
     const before = await win.evaluate(() =>
       [...document.querySelectorAll('[data-top-keys] button')].map((one) => one.getBoundingClientRect().left),
     );
     await audience.click();
-    // Its colour, its name for a screen reader and its hint say so at once.
+    // Its colour, its name for a screen reader and its card (gone with the press, there again with the hand) say so at once.
     await expect(audience).toHaveAttribute('data-on', 'false');
     await expect(audience).not.toBeChecked();
+    await bar(win).getByTestId('open-pip').hover();
+    await audience.hover();
     await expect(win.getByTestId('top-card')).toContainText('Press to turn them on');
-    await win.waitForTimeout(400);
+    await expect(pill).toBeVisible();
+    await letTimePass(win, 400, 'any movement would have ended');
     const after = await win.evaluate(() =>
       [...document.querySelectorAll('[data-top-keys] button')].map((one) => one.getBoundingClientRect().left),
     );
@@ -410,14 +409,13 @@ test('it stays open under the hand and closes when the hand has gone, never a ke
     await win.getByTestId('live-preview').click();
     await expect(pill).toHaveCount(0, { timeout: 700 });
     await open(win);
-    await win.waitForTimeout(500);
+    await letTimePass(win, 500, 'two presses, not a double one');
     await sign('Dusk').click();
     await expect(pill).toHaveCount(0, { timeout: 700 });
     // A double press on the key is one.
     await away(win);
     await key.dblclick();
-    await win.waitForTimeout(600);
-    await expect(pill).toBeVisible();
+    await holdStill(() => pill.isVisible(), 600, 'the second press of a double one closes nothing');
     await expect(html).toHaveAttribute('data-appearance', 's92');
 
     // What happens on the screens is nothing to it: it stays as it is, open or shut.
