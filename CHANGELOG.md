@@ -2,7 +2,7 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
-## Unreleased
+## 1.0.0-alpha.31 (25 Dec 2026)
 
 - Untried on show hardware (an older Intel Mac, a Windows PC, a projector): test before going live.
 - Update the computers of one hall together, before a sabha, never during one. Phones and web pages left open load themselves again, but not a tab in a private window. A phone paired as Remote or Stage on the secure address may need to scan a new code once.
