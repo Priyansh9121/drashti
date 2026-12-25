@@ -72,6 +72,37 @@ test('the access page is in Eclipse Night whatever is chosen; Drashti opens in t
   }
 });
 
+test('the graphics chip’s word reaches the access page though it comes after the page: only then does its card move', async () => {
+  const { app } = await launchApp(
+    {
+      DRASHTI_TEST_MOTION_AT_START: 'lively',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      DRASHTI_TEST_GPU_SAID: 'late',
+    },
+    undefined,
+    { as: 'locked' },
+  );
+  try {
+    const lock = await lockPage(app);
+    const page = lock.locator('html');
+    await expect(page).toHaveAttribute('data-opened', '');
+    await expect(page).toHaveAttribute('data-chip', 'unknown');
+    await expect(page).toHaveAttribute('data-console-motion30', 'off');
+    await app.evaluate(() => {
+      (globalThis as { drashtiTestGpuSaid?: () => void }).drashtiTestGpuSaid?.();
+    });
+    await expect(page).toHaveAttribute('data-chip', 'yes');
+    await expect(page).toHaveAttribute('data-console-motion30', 'on');
+    await expect(page).toHaveAttribute('data-appearance', 's83');
+    // Loaded anew, it knows at once, and is in its own colour still.
+    await lock.reload();
+    await expect(page).toHaveAttribute('data-chip', 'yes');
+    await expect(page).toHaveAttribute('data-appearance', 's83');
+  } finally {
+    await app.close();
+  }
+});
+
 test('a sky whose file cannot be read takes nothing with it: the card stands, and is used', async () => {
   const { app } = await launchApp({}, undefined, { as: 'locked' });
   try {

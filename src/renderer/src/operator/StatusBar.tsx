@@ -38,7 +38,7 @@ import { SwitchedOffStatus } from './ScreenSwitches';
 import { connectNodes, openDashboard, useNodes } from '../nodes/nodes-store';
 import { nodeWarnings } from '../../../shared/nodes';
 import { useTimeOfDay } from '../render/useNow';
-import { BackupWarning } from '../backups/BackupsDialog';
+import { BackupWarning } from '../backups/BackupWarning';
 import { UpdateStatus } from '../updates/UpdatesDialog';
 import { LinkStatus } from '../links/LinkDialog';
 import { showSave, stopSave, useSaves } from '../markers/save-store';

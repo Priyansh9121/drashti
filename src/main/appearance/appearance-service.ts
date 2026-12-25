@@ -88,7 +88,8 @@ export function createConsoleAppearanceService(deps: AppearanceDeps): Appearance
 export class AppearanceService {
   private settings: AppearanceSettings;
   private computer: ComputerTheme | null = null;
-  private readonly windows = new Set<AppearanceWindow>();
+  /** Each with the colour it keeps to, where it has one. */
+  private readonly windows = new Map<AppearanceWindow, string | undefined>();
   private readonly listeners = new Set<(now: AppearanceNow) => void>();
 
   constructor(
@@ -383,13 +384,13 @@ export class AppearanceService {
     return layout === 'saral';
   }
 
-  /** One of Drashti's own windows: told of every change until it closes. */
-  track(win: AppearanceWindow): void {
+  /** One of Drashti's own windows: told of every change until it closes, in the colour it `keepsTo` if it has one. */
+  track(win: AppearanceWindow, keepsTo?: string): void {
     if (this.windows.has(win)) return;
-    this.windows.add(win);
+    this.windows.set(win, keepsTo);
     const changed = () => {
       if (this.windows.has(win) && !win.isDestroyed())
-        sendToPage(win as BrowserWindow, IPC.appearance.changed, this.nowFor(win));
+        sendToPage(win as BrowserWindow, IPC.appearance.changed, this.nowFor(win, keepsTo));
     };
     win.on('show', changed);
     win.on('hide', changed);
@@ -427,11 +428,11 @@ export class AppearanceService {
 
   private tell(): void {
     const now = this.now();
-    const background = this.background();
-    for (const win of this.windows) {
+    for (const [win, keepsTo] of this.windows) {
       if (win.isDestroyed()) continue;
-      win.setBackgroundColor(background);
-      sendToPage(win as BrowserWindow, IPC.appearance.changed, { ...now, windowVisible: this.visible(win) });
+      win.setBackgroundColor(this.background(keepsTo));
+      const own = keepsTo === undefined ? now : this.now(keepsTo);
+      sendToPage(win as BrowserWindow, IPC.appearance.changed, { ...own, windowVisible: this.visible(win) });
     }
     for (const listener of this.listeners) listener(now);
   }

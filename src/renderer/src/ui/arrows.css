@@ -219,7 +219,8 @@ svg[data-fold-chevron] {
       --arm: -90deg;
     }
   }
-  &:is([data-open], [aria-expanded='true'] > *) {
+  /* A <summary> says it itself (ui/MoreAbout.tsx). Not every button: the right side's key is open as its arrow is not. */
+  &:is([data-open], summary[aria-expanded='true'] > *) {
     --arrow-turn: 1;
   }
 }

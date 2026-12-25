@@ -9,21 +9,25 @@ import { Field } from '../ui/Field';
 import { CalendarDays, Monitor, Plus, Timer } from '../ui/icons';
 import { START_COUNTDOWN_NAME } from '../../../shared/timer-look';
 import { TimerKeys } from './TimerKeys';
-import { TimerLookDialog } from './TimerLookDialog';
 import { openCalendar } from '../calendar/calendar-store';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { insetCard } from '../ui/cards';
 import { TOOL_ROW } from './tool-row';
+import { chunk31 } from '../ui/chunk31';
 import { cx } from '../ui/cx';
 import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { useRowsDrawn } from '../ui/rows-drawn';
-import { TimeInput } from '../ui/TimeInput';
 import { dispatch } from './actions';
 import { useOperateOnly } from '../simple/simple-features-store';
 
 const NO_TIMERS: TimerState[] = [];
+
+export const timerLook = chunk31(() => import('./TimerLookDialog'));
+const TimerLookDialog = timerLook.part((m) => m.TimerLookDialog);
+export const timeField = chunk31(() => import('../ui/TimeInput'));
+const TimeInput = timeField.part((m) => m.TimeInput);
 
 /**
  * One card a timer, as a message has (alpha.31): its name and time, then its keys in words: Start (or Pause, or Stop for a

@@ -1,0 +1,54 @@
+import { create } from 'zustand';
+import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
+import type { RowTrimView, TrimMediaKind } from '../../../shared/trim';
+import { useNotice } from '../operator/actions';
+
+/* What opens a file's start, end and markers, or a row's Trim: the dialog itself comes late (operator/LazyDialogs.tsx). */
+export const useMarkersDialog = create<{ media: MediaSummary | null; trim: RowTrimView | null }>(() => ({
+  media: null,
+  trim: null,
+}));
+
+export function openMarkers(media: MediaSummary): void {
+  useMarkersDialog.setState({ media, trim: null });
+}
+
+export async function openPlaylistTrim(itemId: string, kind?: TrimMediaKind): Promise<void> {
+  const trim = await window.drashti.media.rowTrim(itemId);
+  if (!trim) {
+    useNotice.setState({
+      text:
+        kind === 'audio'
+          ? 'The original audio is unavailable. Add it to the playlist again.'
+          : 'The original video is unavailable. Add the original video to the playlist again.',
+    });
+    return;
+  }
+  useMarkersDialog.setState({
+    trim,
+    media: {
+      id: trim.sourceId,
+      name: trim.sourceName,
+      kind: trim.kind,
+      missing: false,
+      unplayable: null,
+      format: null,
+      convertedTo: null,
+    },
+  });
+}
+
+/** A playlist's media item as this dialog takes it (Session 26e: it opens from a card and the slide grid too). */
+export const markersMedia = (item: Extract<PlaylistItemInfo, { kind: 'media' }>): MediaSummary => ({
+  id: item.mediaId,
+  name: item.label,
+  kind: item.media,
+  missing: item.missing,
+  unplayable: item.unplayable,
+  format: null,
+  convertedTo: null,
+});
+
+export const closeMarkers = () => {
+  useMarkersDialog.setState({ media: null, trim: null });
+};

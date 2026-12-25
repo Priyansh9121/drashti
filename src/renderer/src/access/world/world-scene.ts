@@ -35,11 +35,14 @@ export class WorldScene {
   };
   private readonly quick: { COMPLETION_STATUS_KHR: number } | null;
 
+  /** `size` is the canvas's before its context is made: a change of it later makes the page wait for the chip. */
   constructor(
     readonly canvas: HTMLCanvasElement,
     private readonly fine: boolean,
+    size: readonly [width: number, height: number],
     keep = false,
   ) {
+    this.fit(...size);
     const gl = canvas.getContext('webgl2', {
       alpha: false,
       antialias: false,
@@ -159,12 +162,19 @@ export class WorldScene {
       gl.uniform1i(this.to(name), i);
   }
 
+  private fit(width: number, height: number): void {
+    const { canvas } = this;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+  }
+
   draw(shot: Shot, width: number, height: number): void {
-    const { gl, canvas } = this;
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
+    this.fit(width, height);
+    this.paint(shot, width, height);
+  }
+  /** Over the whole canvas, or a corner of it this large. */
+  private paint(shot: Shot, width: number, height: number): void {
+    const { gl } = this;
     const camera = cameraOf(shot.orbit);
     const before = shot.ownSun && onPicture(shot.sun, camera) !== null;
     gl.viewport(0, 0, width, height);
@@ -189,15 +199,25 @@ export class WorldScene {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  /** Draws a moment and tells how many milliseconds the graphics chip took over it. The page is not held up meanwhile. */
+  /**
+   * Draws a moment this large and tells how many milliseconds the graphics chip took over it. The page is not held up
+   * meanwhile, and the canvas, not on the page yet, keeps its size.
+   */
   async time(shot: Shot, width: number, height: number): Promise<number> {
-    const { gl } = this;
+    const { gl, canvas } = this;
+    if (canvas.width < width || canvas.height < height) this.fit(width, height);
     const began = performance.now();
-    this.draw(shot, width, height);
+    this.paint(shot, width, height);
     const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
+    // Asked again by messages: timers one after another come 4 ms apart, which reads a quick chip as a middling one.
+    const { port1, port2 } = new MessageChannel();
     while (done && !gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED)
-      await new Promise((later) => setTimeout(later));
+      await new Promise((later) => {
+        port1.onmessage = later;
+        port2.postMessage(null);
+      });
+    port1.close();
     gl.deleteSync(done);
     return gl.isContextLost() ? Infinity : performance.now() - began;
   }

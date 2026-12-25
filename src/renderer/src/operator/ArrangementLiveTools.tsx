@@ -7,7 +7,7 @@ import { arrangementGrid } from './arrangement-grid';
 import { EdgeKey } from '../ui/EdgeKey';
 import { useLeftFolded } from './left-fold';
 import { AudioGroup } from '../music/AudioGroup';
-import { MarkerJumps } from '../markers/MarkersDialog';
+import { MarkerJumps } from '../markers/MarkerJumps';
 import { PlayingBars } from '../markers/PlayingBars';
 import { showFocusedControl } from '../markers/bar-room';
 import { ResumeOffers } from '../markers/ResumeOffers';
