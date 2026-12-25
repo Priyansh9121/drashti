@@ -1,4 +1,5 @@
 import type { CameraState, DeviceChoice, SoundState } from '../../../shared/stream/stream';
+import { isSystemCopy } from '../../../shared/video-and-sound/sound-devices';
 import { reportInputs, useProgram } from './program-store';
 
 /*
@@ -29,10 +30,7 @@ export async function listDevices(): Promise<void> {
   const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
   const pick = (kind: MediaDeviceKind, fallback: string) =>
     all
-      .filter(
-        (d) =>
-          d.kind === kind && d.deviceId !== '' && d.deviceId !== 'default' && d.deviceId !== 'communications',
-      )
+      .filter((d) => d.kind === kind && d.deviceId !== '' && !isSystemCopy(d.deviceId))
       .map((d, i) => ({ id: d.deviceId, label: d.label || `${fallback} ${i + 1}` }));
   useProgram.setState({
     cameras: pick('videoinput', 'Camera'),
