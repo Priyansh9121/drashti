@@ -53,7 +53,7 @@ export interface Pointed {
   /** The stream or a recording runs: what nobody has asked for waits. */
   onAir: boolean;
 }
-/** A page that asks hears its place among this computer's windows too, each another: when it draws ahead (when-still.ts). */
+/** A page that asks hears its own place among this computer's pages too: when it draws ahead (when-still.ts). */
 export type PointedFor = Pointed & { place: number };
 export const NOTHING_POINTED: Pointed = { clip: null, style: null, timerId: null, onAir: false };
 

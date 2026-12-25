@@ -281,7 +281,7 @@ export function layWas(light: Element): Laid {
   // Taken: it is no longer the waiting's to take away.
   ready = null;
   end?.();
-  let free = () => undefined as void;
+  let free = (): void => undefined;
   // The light is over, something goes live, or another movement is laid over the window: at once.
   const watch = new MutationObserver(() => {
     if (light.isConnected) return;
