@@ -679,7 +679,7 @@ import { devServerUrl, pagesSkipWarmUp, rendererDir } from './windows/renderer';
 import { bringForward } from './windows/quit-question';
 import { pageAlive, sendToPage } from './windows/send';
 import { quietTests, startQuietTests } from './windows/quiet';
-import { readRole, startingRole, writeRole } from './app/role';
+import { keepRole, readRole, startingRole, writeRole } from './app/role';
 import { removeOldRoles } from './app/old-roles';
 import { startNode } from './node-mode/node-app';
 import { narrowPrivateFiles } from './files/private-files';
@@ -1932,7 +1932,10 @@ function boot(): void {
       role = choice === 1 ? 'node' : 'main';
     }
   }
-  if (!selfTesting && readRole(userData) !== role) writeRole(userData, role);
+  if (!selfTesting)
+    keepRole(userData, role, (line) => {
+      log.warn(line);
+    });
   log.info(`Starting as ${role === 'node' ? 'a node' : 'Main'}`);
   // Its secrets that others can read (written before X08, or a data folder copied without its modes): this user's.
   narrowPrivateFiles(userData, (line) => {

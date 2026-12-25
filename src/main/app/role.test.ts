@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { knownRole, readRole, startingRole, writeRole } from './role';
+import { keepRole, knownRole, readRole, startingRole, writeRole } from './role';
 
 /* Main or Node (Session 13): what Drashti starts as without asking. */
 
@@ -33,6 +33,32 @@ describe('the role', () => {
     expect(knownRole(dir, 'something else')).toBe('node');
     writeFileSync(join(dir, 'drashti-role.json'), '{"role": "neither"}');
     expect(readRole(dir)).toBeNull();
+  });
+});
+
+describe('the role a start chose, kept for the next (alpha.31)', () => {
+  it('one that cannot be written is said, and never stops the start; kept once it can be', () => {
+    dir = mkdtempSync(join(tmpdir(), 'drashti-role-'));
+    const lines: string[] = [];
+    const keep = () => {
+      keepRole(dir, 'main', (line) => lines.push(line));
+    };
+    // As a full drive, or a file another program holds, refuses it.
+    mkdirSync(join(dir, 'drashti-role.json.writing'));
+    keep();
+    expect(readRole(dir)).toBeNull();
+    expect(lines).toEqual([expect.stringContaining('The role could not be kept')]);
+    rmSync(join(dir, 'drashti-role.json.writing'), { recursive: true });
+    keep();
+    expect(readRole(dir)).toBe('main');
+    expect(lines).toHaveLength(1);
+  });
+
+  it('is how Drashti’s own start keeps it', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const boot = main.slice(main.indexOf('function boot('));
+    expect(boot.slice(0, boot.search(/^\}/mu))).toContain('keepRole(userData, role,');
+    expect(boot.slice(0, boot.search(/^\}/mu))).not.toContain('writeRole(');
   });
 });
 
