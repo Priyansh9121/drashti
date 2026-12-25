@@ -47,6 +47,10 @@ test('Simple Mode’s right column stands still at every height of the window', 
         const parts = [...root.querySelectorAll('[data-testid], button')].filter(
           (el) => !el.closest('[data-chip-warm-up]'),
         );
+        // What nobody found has not moved either: LIVE's picture and its two keys are among what is measured.
+        for (const id of ['live-preview', 'show-back', 'show-next'])
+          if (!parts.some((el) => el.getAttribute('data-testid') === id))
+            throw new Error(`Not measured: ${id}`);
         const place = (el: Element) => Math.round(el.getBoundingClientRect().top * 10) / 10;
         const at = parts.map(place);
         const out = new Set<string>();
