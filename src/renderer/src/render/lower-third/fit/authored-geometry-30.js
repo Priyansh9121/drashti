@@ -3139,6 +3139,8 @@ export const buildAuthored30 = (s, names) => {
                 w,
                 { ...P.plate, top: mixc(P.P, W, 0.22) },
                 {
+                  // the side that turns into the front brings its gold lines
+                  all: ph === 'next',
                   front: cut(wd(cur), k * w, 0, W5, 7.6),
                   right: ph === 'rest' ? '' : cut(wd(nxt), k * w, 0, W5, 7.6),
                   bg: { right: P.plate.front, left: P.plate.front },

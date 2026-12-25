@@ -75,6 +75,13 @@ it('NW-02 keeps its five cubes cubes for a long name, their fronts in the plane 
   expect(draw('NW-02', {}, 'next').map(order)).toEqual([0, 1, 2, 3, 4]);
   // Of two neighbours the one nearer the middle of the screen is in front: no side stands over a letter.
   expect(draw('NW-02', { 'NW-02': 70 }, 'next').map(order)).toEqual([0, 1, 2, 6, 5]);
+  // The side that turns into the front has the front's gold lines all the way.
+  const lined = (ph: string) =>
+    draw('NW-02', {}, ph).map(({ faces }) =>
+      faces.some(({ f }) => f.includes('rotateY(90deg)') && f.includes('box-shadow')),
+    );
+  expect(lined('next')).toEqual(Array(5).fill(true));
+  expect(lined('rest')).toEqual(Array(5).fill(false));
   const [cube] = draw('NW-02', { 'NW-02': 70 }, 'next');
   const face = (turn: string) => cube?.faces.find(({ f }) => f.includes(turn))?.f ?? '';
   expect(width(cube as Piece30)).toBe(14);
