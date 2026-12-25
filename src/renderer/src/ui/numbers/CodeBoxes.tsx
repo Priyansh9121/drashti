@@ -56,7 +56,7 @@ function Boxes({ boxes, size, letters, at }: { boxes: number; size: number; lett
     <span
       key={box}
       data-code-box=""
-      data-at={Math.floor(here / size) === box ? '' : undefined}
+      data-code-at={Math.floor(here / size) === box ? '' : undefined}
       data-half={size === 1 && box * 2 === boxes ? '' : undefined}
     >
       {Array.from({ length: size }, (_cell, i) => {
@@ -67,7 +67,7 @@ function Boxes({ boxes, size, letters, at }: { boxes: number; size: number; lett
             key={i}
             data-code-cell={letter === '' ? 'empty' : ''}
             data-letter={letter === '' ? undefined : letter}
-            data-at={place === here ? '' : undefined}
+            data-code-at={place === here ? '' : undefined}
           />
         );
       })}

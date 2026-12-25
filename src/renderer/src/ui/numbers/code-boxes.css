@@ -112,14 +112,14 @@ body.web [data-code-row] {
 }
 
 /* Where the next letter goes: its box lit, and in it a still line where the dot was. */
-[data-code-row]:focus-within [data-code-box][data-at] {
+[data-code-row]:focus-within [data-code-box][data-code-at] {
   outline: 2px solid var(--code-lit);
   outline-offset: -1px;
 }
-[data-code-row]:is([data-state='taken'], [data-code-plays]) [data-code-box][data-at] {
+[data-code-row]:is([data-state='taken'], [data-code-plays]) [data-code-box][data-code-at] {
   outline: none;
 }
-[data-code-row]:focus-within [data-code-cell='empty'][data-at]::before {
+[data-code-row]:focus-within [data-code-cell='empty'][data-code-at]::before {
   width: 2px;
   height: min(1.1em, 60%);
   border-radius: 1px;
@@ -212,7 +212,7 @@ body.web [data-code-row] {
   [data-code-box] {
     border-color: CanvasText;
   }
-  [data-code-row]:focus-within [data-code-box][data-at] {
+  [data-code-row]:focus-within [data-code-box][data-code-at] {
     outline-color: Highlight;
   }
   [data-code-cell='empty']::before {

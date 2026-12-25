@@ -67,7 +67,11 @@ let stream: Page;
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
-  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' }));
+  // One colour space for the whole run: the Mac keeps a wide-colour screen's picture in one of its own for some designs,
+  // and the same colours are then other numbers in a screenshot, though nothing on the screen differs.
+  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' }, undefined, {}, [
+    '--force-color-profile=srgb',
+  ]));
   win = await operatorPage(app);
   await operatorReady(win);
   await setUpScreen(win, 'Main Hall', 0);
