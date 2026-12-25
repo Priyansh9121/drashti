@@ -38,6 +38,8 @@ interface SetupView {
   /** The display the controls are on, windowed outputs or not (Session 50: marked wherever a display is offered). */
   controlsDisplayId: number | null;
   outputs: Record<number, OutputChoice>;
+  /** `outputs` as the screens were read: the same choice still in it was not made here, and follows the screens. */
+  asRead: Record<number, OutputChoice>;
   /** The step was skipped: the screens stay as they are. */
   outputsSkipped: boolean;
   devices: AudioDevice[];
@@ -67,6 +69,7 @@ const closed: SetupView = {
   operatorDisplayId: null,
   controlsDisplayId: null,
   outputs: {},
+  asRead: {},
   outputsSkipped: false,
   devices: [],
   sound: 'skip',
@@ -81,35 +84,69 @@ const closed: SetupView = {
 
 export const useSetup = create<SetupView>(() => closed);
 
+/** Whether the display's job was chosen here, by hand. */
+const byHand = (s: SetupView, displayId: number): boolean => s.outputs[displayId] !== s.asRead[displayId];
+
+/**
+ * The displays, each as it is used now: by a screen showing on it, in a group with its role, and its languages. One
+ * chosen here by hand stays as chosen.
+ */
+function asScreensAre(s: SetupView, snapshot: ScreensSnapshot): Partial<SetupView> {
+  const asRead: Record<number, OutputChoice> = {};
+  const outputs: Record<number, OutputChoice> = {};
+  for (const { id } of snapshot.displays) {
+    const group = groupOn(snapshot, id);
+    const read: OutputChoice = group
+      ? {
+          use: group.role === 'stage' ? 'stage' : 'audience',
+          languages: group.languages ? [...group.languages] : null,
+        }
+      : { use: 'none', languages: null };
+    asRead[id] = read;
+    outputs[id] = (byHand(s, id) ? s.outputs[id] : undefined) ?? read;
+  }
+  return { displays: snapshot.displays, asRead, outputs };
+}
+
+/** The display the controls are on, as it is now. */
+async function readControls(): Promise<void> {
+  const { operatorDisplayId, controlsDisplayId } = await window.drashti.setup.state();
+  useSetup.setState({ operatorDisplayId, controlsDisplayId });
+}
+
+/**
+ * The wizard's list as the screens are now, while it is open: a display plugged in, which sets itself, was not in it, or
+ * was there as Not used, and Done took its screen away again (alpha.31). Not while Done's answer is on its way, nor while
+ * Keep these screens? waits: they are looked at again after it.
+ */
+function followScreens(): void {
+  const s = useSetup.getState();
+  const { snapshot } = useScreens.getState();
+  if (!snapshot || !s.open || s.busy || s.applied) return;
+  useSetup.setState(asScreensAre(s, snapshot));
+}
+let following = false;
+
 /**
  * Open the wizard, starting from the setup as it is: at its Welcome, or (from the first start's own
  * welcome, which has just said hello) at a later step.
  */
 export async function openSetup(from = 0): Promise<void> {
   useSetup.setState({ ...closed, open: true, busy: true, step: from });
-  const [state, snapshot, sound] = await Promise.all([
-    window.drashti.setup.state(),
-    window.drashti.screens.get(),
+  const [sound] = await Promise.all([
     window.drashti.audio.getOutput(),
+    readControls(),
+    // At once: a change of the screens told while the sound outputs are still being read is newer.
+    window.drashti.screens.get().then((snapshot) => useScreens.setState({ snapshot })),
   ]);
-  useScreens.setState({ snapshot });
-  // Each display as it is used now: by a screen showing on it, in a group with its role, and its languages.
-  const outputs: Record<number, OutputChoice> = {};
-  for (const d of snapshot.displays) {
-    const group = groupOn(snapshot, d.id);
-    const languages = group?.languages ?? null;
-    outputs[d.id] = group
-      ? { use: group.role === 'stage' ? 'stage' : 'audience', languages: languages ? [...languages] : null }
-      : { use: 'none', languages: null };
-  }
-  useSetup.setState({
-    busy: false,
-    displays: snapshot.displays,
-    operatorDisplayId: state.operatorDisplayId,
-    controlsDisplayId: state.controlsDisplayId,
-    outputs,
-    devices: sound.devices,
-    sound: sound.chosen,
+  useSetup.setState({ busy: false, devices: sound.devices, sound: sound.chosen });
+  followScreens();
+  if (following) return;
+  following = true;
+  useScreens.subscribe((now, before) => {
+    if (now.snapshot === before.snapshot || !useSetup.getState().open) return;
+    followScreens();
+    void readControls();
   });
 }
 
@@ -143,7 +180,7 @@ export function chooseOutput(displayId: number, choice: Partial<OutputChoice>): 
   }));
 }
 
-/** The plan Finish applies. */
+/** The plan as Finish says it, every display in it. */
 export function planOf(s: SetupView): SetupPlan {
   return {
     outputs: s.outputsSkipped
@@ -166,7 +203,9 @@ export async function finishScreens(coverOperator = false): Promise<void> {
 export async function finishSetup(coverOperator = false): Promise<void> {
   const s = useSetup.getState();
   useSetup.setState({ busy: true, problem: null, askCover: false, wentBack: false });
-  const plan = planOf(s);
+  const { outputs, sound } = planOf(s);
+  // The displays whose job was chosen here: every other stays as it is, whatever has changed it meanwhile.
+  const plan: SetupPlan = { outputs: outputs?.filter((o) => byHand(s, o.displayId)) ?? null, sound };
   const result = await window.drashti.setup.finish(plan, { coverOperator });
   if (!result.ok) {
     useSetup.setState({
@@ -174,6 +213,7 @@ export async function finishSetup(coverOperator = false): Promise<void> {
       askCover: result.confirm === 'covers-operator',
       problem: result.confirm ? null : result.message,
     });
+    followScreens();
     return;
   }
   useScreens.setState({ snapshot: result.snapshot });
@@ -280,12 +320,8 @@ export function watchKeepScreens(): void {
       wentBack: true,
       problem: null,
     });
+    followScreens();
     // The change may have moved the controls (off an output, to a display free then): marked where they are now.
-    void window.drashti.setup.state().then((state) => {
-      useSetup.setState({
-        operatorDisplayId: state.operatorDisplayId,
-        controlsDisplayId: state.controlsDisplayId,
-      });
-    });
+    void readControls();
   });
 }

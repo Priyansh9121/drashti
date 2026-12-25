@@ -308,3 +308,119 @@ describe('Set Up Screens… opens on the screens as they are (Session 55)', () =
     expect(uses).toEqual({ 1: 'none', 2: 'none', 3: 'stage' });
   });
 });
+
+// A display plugged in sets itself (Session 55), the wizard open or not: it was not in the wizard's list, or was there
+// as Not used, and Done took the screen away again.
+describe('Set Up Screens… follows the screens while it is open (alpha.31)', () => {
+  /** Displays 1 and 2 as it opens, 2 the hall's; then 3 is plugged in, and is the stage's at once. */
+  const opened: ScreensSnapshot = {
+    ...after,
+    displays: [display(1), display(2)],
+    status: [showing('s2', 2)],
+  };
+  const none = { use: 'none', languages: null };
+  const hall = { use: 'audience', languages: null };
+  const stage = { use: 'stage', languages: null };
+
+  /** The wizard, open on those two; every plan Done or Finish sent; and what `finish` answers. */
+  async function atDisplays(finish: object = { ok: true, snapshot: after, showing: 2 }) {
+    const plans: unknown[] = [];
+    let sounds = (): void => undefined;
+    const sound = new Promise((done) => {
+      sounds = () => done({ chosen: null, devices: [], state: 'default', checked: true });
+    });
+    (globalThis as { window?: unknown }).window = {
+      drashti: {
+        setup: {
+          state: () => Promise.resolve({ operatorDisplayId: null, controlsDisplayId: 1 }),
+          finish: (plan: { outputs: unknown }) => {
+            plans.push(plan.outputs);
+            return Promise.resolve(finish);
+          },
+        },
+        screens: { get: () => Promise.resolve(opened), pending: () => Promise.resolve(null) },
+        audio: { getOutput: () => sound },
+      },
+    };
+    const { setup, screens, keep } = await fresh();
+    const opening = setup.openSetup(1);
+    const plugged = (snapshot: ScreensSnapshot) => screens.useScreens.setState({ snapshot });
+    const shown = () => {
+      const { displays, outputs } = setup.useSetup.getState();
+      return displays.map((d) => [d.id, outputs[d.id]]);
+    };
+    return { setup, keep, plugged, shown, plans, opening, sounds };
+  }
+
+  it('a display plugged in is there with the job it was given, and Done, with nothing changed, leaves every one', async () => {
+    const { setup, plugged, shown, plans, opening, sounds } = await atDisplays();
+    sounds();
+    await opening;
+    expect(shown()).toEqual([
+      [1, none],
+      [2, hall],
+    ]);
+    plugged(after);
+    expect(shown()).toEqual([
+      [1, none],
+      [2, hall],
+      [3, stage],
+    ]);
+    // Pulled out again.
+    plugged(opened);
+    expect(shown()).toHaveLength(2);
+    plugged(after);
+    await setup.finishScreens();
+    expect(plans).toEqual([[]]);
+  });
+
+  it('a job given to a display already there is said; one chosen here by hand stays, and alone is sent', async () => {
+    const { setup, plugged, shown, plans, opening, sounds } = await atDisplays();
+    sounds();
+    await opening;
+    setup.chooseOutput(2, { use: 'stage' });
+    plugged({ ...after, status: [showing('s2', 2), showing('s3', 1)] });
+    expect(shown()).toEqual([
+      [1, stage],
+      [2, stage],
+      [3, none],
+    ]);
+    await setup.finishScreens();
+    expect(plans).toEqual([[{ displayId: 2, use: 'stage', languages: null }]]);
+  });
+
+  it('plugged in while the sound outputs are still being read, or while Done was refused', async () => {
+    const { setup, plugged, shown, opening, sounds } = await atDisplays({
+      ok: false,
+      message: 'Placeholder',
+    });
+    await vi.waitFor(() => expect(setup.useSetup.getState().busy).toBe(true));
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    plugged(after);
+    sounds();
+    await opening;
+    expect(shown()).toHaveLength(3);
+    const refused = setup.finishScreens();
+    plugged(opened);
+    await refused;
+    expect(shown()).toHaveLength(2);
+  });
+
+  it('what Done set stands while Keep these screens? waits; gone back, the list is as the screens are', async () => {
+    const { setup, keep, plugged, shown, opening, sounds } = await atDisplays();
+    sounds();
+    await opening;
+    setup.watchKeepScreens();
+    setup.chooseOutput(1, { use: 'audience' });
+    setup.useSetup.setState({ applied: { 1: 'audience' }, finished: { showing: 2 } });
+    keep.useKeepScreens.setState({ pending: { deadline: 1, coversControls: true } });
+    plugged(after);
+    expect(shown()).toHaveLength(2);
+    keep.useKeepScreens.setState({ pending: null, answered: 'went-back' });
+    expect(shown()).toEqual([
+      [1, hall],
+      [2, hall],
+      [3, stage],
+    ]);
+  });
+});
