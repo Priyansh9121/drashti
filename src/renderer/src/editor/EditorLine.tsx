@@ -8,9 +8,9 @@ import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import { writeAnew } from './AddTools';
 import { useEditor } from './editor-store';
 import { BESIDE_WHEN_NARROW } from './editor-fold';
-import { findSlide } from './ops';
+import { findSlide, slideWord } from './ops';
 import { PdfToolLine } from './PdfTools';
-import { named, slideWord } from './slide-actions';
+import { named } from './slide-actions';
 import { type Zoom, zoomIn, zoomLabel, zoomOut } from './zoom';
 
 /** What can be done next with what is chosen, for someone who has never been here; then how to let go of it. */

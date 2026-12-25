@@ -24,6 +24,7 @@ import {
 import { select, useEditor } from './editor-store';
 import type { PdfCanvasTool } from './pdf-marks';
 import { Cluster, Divider, GROUP_ROW, Tool } from './RibbonParts';
+import { SlideChangesKey } from './SlideTransition';
 
 /*
  * What can be done with a PDF's page, in words anyone knows (alpha.31): on the page, the marks and words; to the page, or
@@ -217,6 +218,12 @@ export function PdfTools(p: PdfToolsProps) {
               Words on every page…
             </Tool>
           </Part>
+        </>
+      )}
+      {big && (
+        <>
+          <Divider />
+          <SlideChangesKey disabled={busy} />
         </>
       )}
       <Divider />

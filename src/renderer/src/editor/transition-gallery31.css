@@ -77,15 +77,16 @@
 }
 .tg31-tile [data-chosen-mark] svg,
 .tg31-plain [data-chosen-mark] svg {
-  stroke: var(--color-panel);
+  /* The key's own face: it stands dark on a light panel in some looks. */
+  stroke: var(--k3-face-b, var(--color-panel));
 }
 .tg31-note {
   display: flex;
   flex-shrink: 0;
   align-items: baseline;
   gap: 10px;
-  /* Two lines, always: nothing moves as the pointer goes from tile to tile. */
-  height: calc(2.9em + 20px);
+  /* Three lines, always, as the longest needs: nothing moves as the pointer goes from tile to tile. */
+  height: calc(4.35em + 20px);
   padding: 10px 20px;
   overflow: hidden;
   border-top: 1px solid var(--color-line);
@@ -140,7 +141,7 @@
   text-align: center;
   white-space: nowrap;
 }
-.tg31-sample p + p {
+.tg31-sample p:not(:first-child) {
   top: 62%;
   font-size: 6.2cqw;
   font-weight: 500;
@@ -150,13 +151,13 @@
   font-size: 11cqw;
   font-weight: 700;
 }
-.tg31-sample[data-sample='refrain-hold'] p + p {
+.tg31-sample[data-sample='refrain-hold'] p:not(:first-child) {
   top: 62%;
 }
 .tg31-sample p span {
   display: inline-block;
 }
-.tg31-sample p > span + span {
+.tg31-sample p > span:not(:first-child) {
   margin-left: 0.28em;
 }
 /* Where both slides' words fade through each other in one place, each is told from the other by standing apart. */

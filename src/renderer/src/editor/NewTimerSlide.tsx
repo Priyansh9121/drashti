@@ -258,7 +258,7 @@ export function NewTimerSlideInLibrary({
   const [read, setRead] = useState<EditSlidesResult | null>(null);
   useEffect(() => {
     let live = true;
-    void window.drashti.library.slidesForEdit(presentationId).then((result) => {
+    void window.drashti.library.slidesForEdit(presentationId, { stored: true }).then((result) => {
       if (live) setRead(result);
     });
     return () => {
@@ -269,7 +269,7 @@ export function NewTimerSlideInLibrary({
   const size = useMemo(() => (doc ? { width: doc.width, height: doc.height } : null), [doc]);
   const add = async (slide: EditSlide): Promise<string | null> => {
     // What the presentation is now, so nothing changed meanwhile is lost.
-    const now = await window.drashti.library.slidesForEdit(presentationId);
+    const now = await window.drashti.library.slidesForEdit(presentationId, { stored: true });
     if (!now.ok) return now.message;
     const saved = await window.drashti.library.saveSlides(
       presentationId,

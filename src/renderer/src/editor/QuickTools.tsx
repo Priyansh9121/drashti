@@ -38,7 +38,7 @@ import {
 } from './object-actions';
 import { findSlide, mapElements, setShapeFill } from './ops';
 import { Divider, GROUP_ROW, NamedTool, NumberTool, Tool } from './RibbonParts';
-import { SlideTransition } from './SlideTransition';
+import { SlideChangesKey } from './SlideTransition';
 import { USUAL_FONT, useWords } from './use-words';
 
 /*
@@ -118,7 +118,6 @@ export function QuickTools({ pictures, savePdf }: { pictures: Pictures; savePdf:
 }
 
 function SlideTools({ pictures, savePdf }: { pictures: Pictures; savePdf: (() => void) | null }) {
-  const master = useEditor((s) => s.doc?.master?.id === s.slideId);
   return (
     <>
       <Tool big icon={Type} testId="quick-words" onClick={addTextBox}>
@@ -129,11 +128,7 @@ function SlideTools({ pictures, savePdf }: { pictures: Pictures; savePdf: (() =>
       <AddTool what="timer" big />
       <Divider />
       <BackgroundTool pictures={pictures} />
-      {!master && (
-        <NamedTool name="How it comes in">
-          <SlideTransition className="w-46" />
-        </NamedTool>
-      )}
+      <SlideChangesKey />
       <Divider />
       <Tool
         big
