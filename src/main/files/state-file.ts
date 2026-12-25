@@ -1,4 +1,17 @@
-import { closeSync, existsSync, openSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  closeSync,
+  existsSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -147,6 +160,28 @@ export function renameThroughLock(from: string, to: string, waits?: readonly num
   throughLock(() => {
     renameSync(from, to);
   }, waits);
+}
+
+/**
+ * Taken away: a file, or a folder with all in it, or nothing there. rmSync alone leaves a read-only file on Windows, and
+ * what a read-only folder holds on a Mac (alpha.31): unlink takes the file as it is, and only the folders to go are made
+ * writable. A link goes itself, never what it leads to. What a program holds is refused, as before.
+ */
+export function removeSync(path: string): void {
+  try {
+    rmSync(path, { recursive: true, force: true });
+  } catch {
+    const found = lstatSync(path, { throwIfNoEntry: false });
+    // Gone since: what held it was done with it.
+    if (!found) return;
+    if (!found.isDirectory()) {
+      unlinkSync(path);
+      return;
+    }
+    chmodSync(path, 0o700);
+    for (const name of readdirSync(path)) removeSync(join(path, name));
+    rmdirSync(path);
+  }
 }
 
 /** throughLock, off Main's thread (the day's chat; the remembered Wi-Fi details, F4: wifi-credential-store.ts). */

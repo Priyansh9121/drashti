@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { AppInfo } from '../../../shared/help/app-info';
 import { appInfoParts } from '../../../shared/help/app-info';
+import { useAccess } from '../access/access-store';
 import darkLamps from '../assets/art/about-dark.webp';
 import lightLamps from '../assets/art/about-light.webp';
 import { play31 } from '../motion/answers/answers';
@@ -18,7 +19,8 @@ import './about.css';
  * (the `about` slot, 480 × 270; the lit lamp drawn first, and kept should the picture not load), then its name and
  * version as the status bar says them, what it is for, and what it runs on. The picture is decoration: the words
  * say everything. Since alpha.31 they are brass lamps (tools/ui-art/build_about_lamps.py) on a round stand in a light
- * from above; as the window opens the light comes on and the lamps are lit one after the other, once (about.css).
+ * from above; as the window opens the light comes on and the lamps are lit one after the other, once (about.css). And
+ * under it all the Gmail this computer is let in for, with Use Another Gmail… (main/access/another-gmail.ts).
  */
 const LAMPS = { light: lightLamps, dark: darkLamps } as const;
 
@@ -112,6 +114,7 @@ function Stage({ children }: { children: ReactNode }) {
 
 export function AboutDialog() {
   const open = useAbout((s) => s.open);
+  const gmail = useAccess((s) => s.view?.gmail ?? null);
   const [info, setInfo] = useState<AppInfo | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -158,6 +161,26 @@ export function AboutDialog() {
           <p className="text-xs text-muted" data-testid="about-runs-on">
             {parts.rest.replace(/^ · /, '')}
           </p>
+        )}
+        {gmail !== null && (
+          <div
+            className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-3 text-sm"
+            data-testid="about-gmail"
+          >
+            <p className="text-muted">
+              Let in for <span className="wrap-anywhere text-fg">{gmail}</span>
+            </p>
+            <Button
+              data-testid="about-another-gmail"
+              onClick={() => {
+                // Main asks over the window itself, or says there why it has to wait.
+                closeAbout();
+                void window.drashti.app.anotherGmail();
+              }}
+            >
+              Use Another Gmail…
+            </Button>
+          </div>
         )}
       </div>
     </Dialog>

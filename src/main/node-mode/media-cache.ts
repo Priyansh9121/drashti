@@ -7,6 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { rename } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -14,7 +15,7 @@ import { formatBytes } from '../../shared/words/format';
 import { MEDIA_ID_PATTERN } from '../../shared/video-and-sound/media';
 import { MEDIA_EXT_PATTERN, type MediaWant, type NodeMediaStatus } from '../../shared/nodes/nodes';
 import { diskFreeBytes, sha256File } from '../import/media/media-store';
-import { readJsonText } from '../files/state-file';
+import { readJsonText, throughLockLater } from '../files/state-file';
 
 /*
  * A node's copies of Main's media (Session 13): files by their content hash
@@ -544,7 +545,9 @@ export class MediaCache {
       throw new Error('the copy did not match its hash; it will be copied again');
     }
     this.hashFailures.delete(mediaId);
-    renameSync(part, this.pathOf(sha256, ext));
+    // Through a moment's lock on Windows (its antivirus reading what was just written), the node going on meanwhile:
+    // without it, all of it was copied again.
+    await throughLockLater(() => rename(part, this.pathOf(sha256, ext)));
     this.index.files.set(sha256, { ext, bytes: checked.bytes, wantedAt: this.now() });
     this.save();
     this.deps.log('info', `Media copies: ${mediaId} copied`);

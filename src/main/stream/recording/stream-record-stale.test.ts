@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,10 @@ import type { FromStreamWorker, ToStreamWorker, WorkerRecording, WorkerStatus } 
  * stop with the latest number stops what the operator asked for. A made-up key, this computer only; nothing goes live.
  */
 
+vi.mock(import('node:fs'), async (original) => {
+  const actual = await original();
+  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+});
 vi.mock('electron', () => ({
   dialog: {},
   MessageChannelMain: class {
@@ -36,7 +40,9 @@ let dir = '';
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-stream-record-stale-'));
 });
+const platform = Object.getOwnPropertyDescriptor(process, 'platform') ?? {};
 afterEach(() => {
+  Object.defineProperty(process, 'platform', platform);
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
@@ -180,6 +186,32 @@ describe('a recording the worker stopped for a full disk, recorded again (bh-rev
       // The operator is shown the file's name (the service's status), not its folder.
       expect(stream.status().recording).toMatchObject({ state: 'recording', file: basename(b) });
       expect(stream.stopRecording()).toMatchObject({ ok: true });
+    } finally {
+      stream.close();
+    }
+  });
+
+  it('on Windows a report each second never makes Main wait for a scanner’s lock, and the one that ends the recording is kept', () => {
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    const { stream, worker, lastAsk } = recordingService();
+    const kept = () => JSON.parse(readFileSync(join(dir, 'stream-state.json'), 'utf8')) as object;
+    /** The file held for the next two moves: how often it was tried while the report was taken. */
+    const triesOf = (recording: Partial<WorkerRecording>) => {
+      vi.mocked(renameSync).mockReset();
+      for (let n = 0; n < 2; n++)
+        vi.mocked(renameSync).mockImplementationOnce(() => {
+          throw Object.assign(new Error('Placeholder: held.'), { code: 'EPERM' });
+        });
+      worker(recording, lastAsk());
+      return vi.mocked(renameSync).mock.calls.length;
+    };
+    const file = join(dir, 'Placeholder recording.mkv');
+    try {
+      expect(stream.startRecording()).toMatchObject({ ok: true });
+      for (let second = 0; second < 3; second++)
+        expect(triesOf({ state: 'recording', file, since: 1000 }), 'tried once, no wait').toBe(1);
+      expect(triesOf({ state: 'off', file, since: 1000, message: FULL }), 'kept at the third try').toBe(3);
+      expect(kept()).toMatchObject({ live: false, recording: false });
     } finally {
       stream.close();
     }

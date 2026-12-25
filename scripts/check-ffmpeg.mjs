@@ -34,7 +34,6 @@ const EMULATED_TIMEOUT_MS = 480_000;
 
 /** Each packaged app's video out program: [label, command, arguments] (an Intel Mac's under Rosetta). */
 const videoOutPrograms = [];
-/** Each packaged app's translation engine, the same way. */
 
 /** Each packaged app: [label, command, arguments]. */
 function packagedApps() {

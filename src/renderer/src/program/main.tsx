@@ -33,6 +33,7 @@ import {
   stopEncoder,
   stopPreview,
   stopVideoOut,
+  warmUpBegan,
   warmUpOver,
 } from './capture';
 import { useProgram } from './program-store';
@@ -162,6 +163,10 @@ function Program() {
   }, [chipless]);
   const ready = fontsReady && (warmed || (toldNoGpu && (!began || stopped)));
   if (context?.picture && fontsReady && !ready && !began) setBegan(true);
+  // Nothing but black is drawn from here until it is over: an encoder that waits for the show goes on waiting.
+  useEffect(() => {
+    if (began) warmUpBegan();
+  }, [began]);
   // Its warm-up over: an encoder that came meanwhile waits for the show from now (capture.ts warmUpOver; sc-warm,
   // stream-pictures.spec.ts:346: a recording begun as this page comes up gives it its encoder before its warm-up begins).
   useEffect(() => {

@@ -1,6 +1,7 @@
-import { readdirSync, rmSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { plural } from '../../../shared/words/text';
+import { removeSync } from '../../files/state-file';
 import { errorCode } from '../../plain-errors';
 import { IMPORTING } from '../media/media-store';
 import { ORIGINALS_STAGING_DIR } from '../media/originals-store';
@@ -17,7 +18,7 @@ export function removeStoppedImports(mediaDir: string, log: (line: string) => vo
     for (const name of readdirSync(mediaDir)) {
       if (!name.startsWith(IMPORTING) && name !== ORIGINALS_STAGING_DIR) continue;
       try {
-        rmSync(join(mediaDir, name), { recursive: true, force: true });
+        removeSync(join(mediaDir, name));
         removed += 1;
       } catch (error) {
         // One a program still holds (Windows) waits for the next start, and keeps none of the others.

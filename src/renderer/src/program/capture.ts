@@ -69,6 +69,9 @@ let sending: Promise<void> = Promise.resolve();
  * end the page still draws the show, its pictures (3 s at most) and its frames on time (2 s at most each time); the
  * longest any stream waits for its first frame is then the warm-up's own longest (render/warm-up/WarmUp.tsx
  * WARM_UP_LONGEST_MS, 14.9 s) and SHOW_WAIT_MS.
+ * And a wait that runs out while the page still warms up begins again (warmUpBegan): it draws nothing but black until
+ * then. On a slow computer the warm-up begins some seconds after the encoder's coming and goes to its cap, so those 15 s
+ * ran out first and the stream began with black (alpha.30, stream-pictures.spec.ts:351 on CI's Windows: ~40 s of it).
  *
  * Captured, not read, after it (alpha.22's third gate, stream-pictures.spec.ts:303 on CI's Mac): a capture can give its
  * frames well after it took them (its first ones ~0.2 s late there), so a frame read just after the show came on screen
@@ -98,6 +101,12 @@ const SHOW_WAIT_MS = 15_000;
 let showWaitFrom = 'the encoder came';
 /** Whether the page's warm-up is over (warmUpOver): the waits for the show start again from then, once. */
 let warmUpOverYet = false;
+/** Whether the page has begun to warm up (warmUpBegan): it draws nothing but black until that is over. */
+let warmUpBegun = false;
+/** How often a wait begins again while the page warms up. The warm-up ends by its own clock long before: never for good. */
+const WARMING_ROUNDS = 5;
+/** Whether a wait that has run out begins again: only while the page warms up, and only so often. */
+const waitsOn = (round: number): boolean => warmUpBegun && !warmUpOverYet && round < WARMING_ROUNDS;
 /** Whether the newest frame was taken as captured once the show was on screen (`shown`, in capture()). */
 let latestShown = false;
 const HOLD_MAX_MS = 1000;
@@ -482,12 +491,18 @@ function waitForShowVideoOut(): void {
   armVideoOutWait();
 }
 
-/** Video out's wait for the show, SHOW_WAIT_MS from now (then it takes the page as it is). */
-function armVideoOutWait(): void {
+/** Video out's wait for the show, SHOW_WAIT_MS from now (then it takes the page as it is, unless it still warms up). */
+function armVideoOutWait(round = 0): void {
   // eslint-disable-next-line no-restricted-syntax -- capture's plumbing: the longest video out waits for the show, never a frame drawn
   videoOutWait = setTimeout(() => {
     videoOutWait = null;
     if (onScreen || !videoOut) return;
+    if (waitsOn(round)) {
+      videoOutWaitFrom = 'its wait began again';
+      say('the page still warms up: video out goes on waiting for the show');
+      armVideoOutWait(round + 1);
+      return;
+    }
     videoOutWaited = true;
     say(
       `the show was not on screen ${String(SHOW_WAIT_MS / 1000)} s after ${videoOutWaitFrom}: it takes the page as it is`,
@@ -504,18 +519,29 @@ function waitForShow(): void {
   armShowWait();
 }
 
-/** The encoder's wait for the show, SHOW_WAIT_MS from now (then it takes the page as it is). */
-function armShowWait(): void {
+/** The encoder's wait for the show, SHOW_WAIT_MS from now (then it takes the page as it is, unless it still warms up). */
+function armShowWait(round = 0): void {
   // eslint-disable-next-line no-restricted-syntax -- capture's plumbing: the longest the encoder waits for the show, never a frame drawn
   showWait = setTimeout(() => {
     showWait = null;
     if (onScreen || !encoder) return;
+    if (waitsOn(round)) {
+      showWaitFrom = 'its wait began again';
+      say('the page still warms up: the encoder goes on waiting for the show');
+      armShowWait(round + 1);
+      return;
+    }
     waitedOut = true;
     say(
       `the show was not on screen ${String(SHOW_WAIT_MS / 1000)} s after ${showWaitFrom}: it takes the page as it is`,
     );
     handOver();
   }, SHOW_WAIT_MS);
+}
+
+/** The page begins to warm up (program/main.tsx): a wait for the show never runs out before that is over (waitsOn). */
+export function warmUpBegan(): void {
+  warmUpBegun = true;
 }
 
 /**

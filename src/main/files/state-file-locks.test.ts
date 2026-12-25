@@ -8,6 +8,12 @@ import { writePriority } from '../app/priority';
 import { writeRole } from '../app/role';
 import { DEFAULT_APPEARANCE, writeAppearance } from '../appearance/appearance-file';
 import { WaitingFile } from '../outputs/setup/screens-setup';
+import { initialEngineState } from '../../shared/engine/state';
+import { reportReference } from '../../shared/help/report';
+import { writeDeckAnimations } from '../import/deck/deck-setting';
+import { LiveStateWriter, quitOnPurpose } from '../recovery/live-state';
+import { ReportOutbox } from '../report/outbox';
+import { writeVideoInputs } from '../video-inputs/video-inputs-file';
 import { writePrivateBeside, writePrivateState } from './state-file';
 
 /*
@@ -257,6 +263,8 @@ describe('on Windows, a moment’s lock does not lose one of this computer’s o
       'keep-screens.json',
       () => new WaitingFile(join(dir, 'keep-screens.json')).keep([]),
     ],
+    ['decks with their animations', 'deck-animations.json', () => writeDeckAnimations(dir, true)],
+    ['the video inputs', 'drashti-video-inputs.json', () => writeVideoInputs(dir, [])],
   ] as const)('%s: held three times, it is in place; held on, its error stands', (_what, name, write) => {
     const kept = join(dir, name);
     writeFileSync(kept, words('old'));
@@ -266,6 +274,59 @@ describe('on Windows, a moment’s lock does not lose one of this computer’s o
     expect(trouble.waits).toEqual([25, 50, 100]);
     trouble.always.renameSync = 'EPERM';
     expect(thrown(write)).toBe('EPERM');
+  });
+});
+
+/* These say in the log that they could not be kept, and go on. */
+describe('on Windows, a moment’s lock does not lose what is kept as Drashti quits, or a report for sending', () => {
+  it('the show and the mark of a quit on purpose: each held three times, and the next start finds both', () => {
+    const files = { state: join(dir, 'live-state.json'), cleanMark: join(dir, 'live-state.clean') };
+    const said: string[] = [];
+    const quit = () => {
+      const writer = new LiveStateWriter(files, { log: (line) => said.push(line) });
+      writer.update(initialEngineState());
+      writer.markClean();
+      return writer.session;
+    };
+    // The show's three, the show in its place ('' is no answer: it works), then the mark's.
+    trouble.next.renameSync = [...HELD, '', ...HELD];
+    const session = quit();
+    expect(existsSync(files.state)).toBe(true);
+    expect(quitOnPurpose(files)).toBe(session);
+    expect(trouble.waits).toEqual([25, 50, 100, 25, 50, 100]);
+    expect(said).toEqual([]);
+    trouble.always.renameSync = 'EPERM';
+    quit();
+    expect(said).toHaveLength(2);
+    expect(quitOnPurpose(files)).toBe(session);
+  });
+
+  it('a report: held three times, it is kept', () => {
+    const said: string[] = [];
+    const outbox = new ReportOutbox({
+      dir,
+      send: () => Promise.reject(new Error('not sent in this test')),
+      canSend: () => false,
+      onAir: () => false,
+      now: () => Date.UTC(2026, 11, 3),
+      setTimer: () => () => undefined,
+      changed: () => undefined,
+      reached: () => undefined,
+      log: (line) => said.push(line),
+    });
+    const id = 'f'.repeat(32);
+    trouble.next.renameSync = [...HELD];
+    outbox.prepared({
+      id,
+      reference: reportReference(id),
+      prepared: Date.UTC(2026, 11, 3),
+      subject: 'Placeholder subject',
+      text: 'Placeholder text as reviewed.',
+      call: { id, written: Date.UTC(2026, 11, 3), from: 'pro', features: [], files: [] },
+    });
+    expect(existsSync(join(dir, id, 'report.json'))).toBe(true);
+    expect(trouble.waits).toEqual([25, 50, 100]);
+    expect(said).toEqual([]);
   });
 });
 

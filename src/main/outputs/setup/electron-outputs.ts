@@ -2,6 +2,7 @@ import { app, BrowserWindow, type Display, screen } from 'electron';
 import type { DisplayInfo, ScreenConfig } from '../../../shared/screens/screens';
 import { log } from '../../logs/log';
 import { windowIcon } from '../../windows/app-icon';
+import { placeWindow, standAt } from '../../windows/place-window';
 import { loadPage } from '../../windows/renderer';
 import { secureWebPreferences } from '../../windows/web-preferences';
 import type { OutputWindow } from '../output-manager';
@@ -196,10 +197,12 @@ export function createOutputWindow(
   const show = showWhenReady(win);
   void loadPage(win, 'output', { screen: config.id });
   const contentsId = win.webContents.id;
+  let place = b;
   const handle: OutputWindow = {
     webContentsId: contentsId,
     setBounds: (bounds) => {
-      if (!options.windowed && !win.isDestroyed()) win.setBounds(bounds);
+      place = bounds;
+      if (!options.windowed && !win.isDestroyed()) placeWindow(win, bounds);
     },
     close: () => {
       show.cancel();
@@ -214,7 +217,10 @@ export function createOutputWindow(
     },
     show: () => {
       away = false;
-      if (!win.isDestroyed()) win.showInactive();
+      if (win.isDestroyed()) return;
+      win.showInactive();
+      // Put back out of sight: Windows may size it for its display only as it is seen.
+      if (!options.windowed) standAt(win, place);
     },
     // However it closed (its own close, destroy(), Electron's quit): the manager is told (review S1).
     onClosed: (listener) => {

@@ -11,6 +11,7 @@ import {
   updateManifestSchema,
 } from '../../shared/help/updates';
 import { RateGate } from '../app/rate-gate';
+import { writePrivateState } from '../files/state-file';
 import { downloadFile, DownloadStopped, sha512Of } from './download';
 import { FILE_CHANGED, type Installer } from './installer';
 
@@ -34,6 +35,8 @@ const pendingSchema = z.object({
   matchMain: z.boolean().optional(),
   /** A signed Mac was given it at a start, and no quit has come since (alpha.31). */
   given: z.literal(true).optional(),
+  /** Why the last quit did not install it (no room on the drive): said in the update window at the next start (alpha.31). */
+  why: z.string().optional(),
 });
 type Pending = z.infer<typeof pendingSchema>;
 const NOT_SAVED =
@@ -195,7 +198,7 @@ export class UpdateService {
       if (!ready.ok) {
         drop(ready.cause ?? 'this Mac would not take it');
         this.message = ready.message;
-      }
+      } else if (p.why !== undefined) this.message = p.why;
       this.taken = mac && ready.ok;
       this.checked = checkedNow(file);
       this.checkedSha512 = p.sha512;
@@ -593,8 +596,20 @@ export class UpdateService {
     // The installer checks the bytes once more, last, against the release's SHA-512 (D5). On a slow computer the quit's
     // deadline can end Drashti meanwhile (quit-deadline.ts): the say-so goes only afterwards, so the next quit does it.
     const ran = this.deps.installer.atQuit(this.downloaded, this.checkedSha512);
-    this.forget();
+    if (!ran.ok && ran.waits) this.waitWith(ran.message);
+    else this.forget();
     if (!ran.ok) this.deps.log('warn', `Updates: not installed: ${ran.message}`);
+  }
+
+  /** The say-so stays for the next quit, with why. Written beside and moved: on a full drive the one there stays whole. */
+  private waitWith(why: string): void {
+    const pending = this.readPending();
+    if (!pending) return;
+    try {
+      writePrivateState(join(this.deps.dir, PENDING), JSON.stringify({ ...pending, why }));
+    } catch {
+      this.deps.log('warn', 'Updates: why the update was not installed could not be saved');
+    }
   }
 
   /** An admin allows a look once a day (never a download), or not. */

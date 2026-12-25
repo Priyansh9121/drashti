@@ -309,6 +309,8 @@ export interface DrashtiBridge {
     onSingleKeysChanged(listener: (on: boolean) => void): () => void;
     /** A long task's progress (a backup), or null when it has ended. */
     onProgress(listener: (progress: TaskProgress | null) => void): () => void;
+    /** Use Another Gmail…: Main asks the person, says why it has to wait, or signs out and starts again. */
+    anotherGmail(): Promise<null>;
     /** Simple Mode or Pro Mode. */
     getMode(): Promise<OperatorMode>;
     /**

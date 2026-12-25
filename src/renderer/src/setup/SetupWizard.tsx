@@ -3,6 +3,7 @@ import { describeDisplay } from '../../../shared/screens/display-match';
 import { shortcutText } from '../../../shared/controls/keymap';
 import { DISPLAY_JOB_WORDS } from '../../../shared/screens/screens';
 import { LANG_NAMES } from '../../../shared/slides/themes';
+import { outputsToChoose } from '../../../shared/video-and-sound/sound-devices';
 import { CONTROLS_HERE } from '../screens/DisplayRow';
 import { LanguagePicker } from '../screens/LanguagePicker';
 import { Badge } from '../ui/drawing/Badge';
@@ -192,7 +193,10 @@ function SoundStep() {
   const sound = useSetup((s) => s.sound);
   const name = useId();
   const chosenId = sound === 'skip' ? null : (sound?.id ?? '');
-  const options = [{ id: '', label: 'The computer’s default output' }, ...devices];
+  const options = [
+    { id: '', label: 'The computer’s default output' },
+    ...outputsToChoose(devices, sound === 'skip' ? null : sound),
+  ];
   return (
     <div className="space-y-3">
       <p className="text-sm">

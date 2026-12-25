@@ -1,4 +1,4 @@
-import { renameSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -7,7 +7,7 @@ import {
   VIDEO_INPUTS_MAX,
   type VideoInput,
 } from '../../shared/video-and-sound/video-inputs';
-import { readStateTwice, setAside } from '../files/state-file';
+import { readStateTwice, renameThroughLock, setAside } from '../files/state-file';
 
 /*
  * This computer's video inputs (Session 50): each camera or capture input the operator named in Media ("Input
@@ -94,5 +94,5 @@ export function writeVideoInputs(
   const body = chosen === null ? { version: 1, inputs: kept } : { version: 1, inputs: kept, chosen };
   // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
   writeFileSync(`${file}.writing`, JSON.stringify(body, null, 2), { flush: true });
-  renameSync(`${file}.writing`, file);
+  renameThroughLock(`${file}.writing`, file);
 }

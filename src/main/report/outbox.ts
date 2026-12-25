@@ -4,7 +4,6 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,6 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AccessErrorCode } from '../../shared/access/access-protocol';
 import { REPORT_LIMITS, type ReportCallReport } from '../../shared/help/report';
+import { renameThroughLock } from '../files/state-file';
 
 /*
  * Help › Report a Problem…'s outbox (x49, the owner's Q60-38 and his "Yes, all A" to Q60-42): each report in a folder of
@@ -403,7 +403,7 @@ export class ReportOutbox {
       const file = join(folder, 'report.json');
       // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
       writeFileSync(`${file}.new`, JSON.stringify(r), { encoding: 'utf8', flush: true });
-      renameSync(`${file}.new`, file);
+      renameThroughLock(`${file}.new`, file);
     } catch (error) {
       this.deps.log(
         `Report ${r.reference}: could not be kept (${error instanceof Error ? error.message : String(error)})`,

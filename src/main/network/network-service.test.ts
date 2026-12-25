@@ -669,7 +669,7 @@ describe('the network in the main process', () => {
       vi.advanceTimersByTime(START_AGAIN_MS[0] ?? 0);
       fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
       expect(service.status()).toMatchObject({ state: 'listening', message: null });
-      vi.advanceTimersByTime(60 * 60_000);
+      vi.advanceTimersByTime(START_AGAIN_MS.at(-1) ?? 0);
       expect(spawns()).toBe(2);
       service.setOn(false);
       service.setOn(true);
