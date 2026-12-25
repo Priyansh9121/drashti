@@ -79,7 +79,7 @@ function rest(): void {
   held?.rest?.();
 }
 const first = (): Ahead | undefined =>
-  Array.from(all).find((ahead) => ahead.now?.()) ?? (all.values().next().value as Ahead | undefined);
+  Array.from(all).find((ahead) => ahead.now?.()) ?? all.values().next().value;
 
 /** The wait before the next turn; undefined: none, or that turn is asked for. */
 let waits: ReturnType<typeof setTimeout> | undefined;

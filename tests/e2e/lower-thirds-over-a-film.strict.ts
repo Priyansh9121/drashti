@@ -61,7 +61,7 @@ type Watching = typeof globalThis & {
   thirds?: Seen[];
   counts?: { at: number; cover: number }[];
   steps?: Step[];
-  frames?: number[];
+  drawnAt?: number[];
   lost?: { at: number; frames: number }[];
 };
 
@@ -121,7 +121,7 @@ const watch = (page: Page) =>
       const uncovered = /rgb\(0, 0, 0\) (-?[\d.]+)%, transparent/u.exec(el.style.maskImage)?.[1] ?? '100';
       return (Number(el.style.opacity || 1) * Math.max(0, Number(uncovered))) / 100;
     };
-    const frames: number[] = (all.frames = []);
+    const frames: number[] = (all.drawnAt = []);
     const look = () => {
       const at = performance.timeOrigin + performance.now();
       frames.push(at);
@@ -160,7 +160,7 @@ const watch = (page: Page) =>
 /** What was seen since it was last asked. */
 const taken = (page: Page) =>
   page.evaluate(() => {
-    const { thirds = [], counts = [], steps = [], lost = [], frames = [] } = globalThis as Watching;
+    const { thirds = [], counts = [], steps = [], lost = [], drawnAt: frames = [] } = globalThis as Watching;
     return {
       thirds: thirds.splice(0),
       counts: counts.splice(0),
@@ -353,7 +353,7 @@ test('over a film that never stops, each lower third and countdown comes whole, 
     await expect(hall.locator('canvas[data-timer-show]')).toHaveCount(1);
     await letTimePass(win, 2500, 'it is up');
     const counted = (await both()).hall.counts.map((c) => c.cover);
-    const [least = 0, most = 0] = [counted[0], Math.max(...counted)];
+    const [least = 0, most] = [counted[0], Math.max(...counted)];
     console.log(
       `the countdown, slowed ${String(slower)} times: first frame ${least.toFixed(2)} of ${most.toFixed(2)}`,
     );
