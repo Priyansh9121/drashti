@@ -17,7 +17,8 @@
  * background-position 0 1px is drawn), and the gradient itself as a rectangle on whole pixels. Once into a fresh canvas
  * (resumed) and once after clearing it whole (cleared), each in sRGB and in the display's colours (Display P3), each
  * canvas drawn once. And a picture drawn see-through in the display's colours, the other kind Lively Depth compact made
- * new (drawSeeThroughPicture). Nothing is shown, so nothing looks different.
+ * new (drawSeeThroughPicture). And a key's own light and its band of many stops, each in a box of soft edges, in a resumed
+ * pass (drawKeyLights). Nothing is shown, so nothing looks different.
  *
  * Off the start's path (sc-panim round 4): each canvas is handed to the graphics chip as it is drawn (its host's `send`:
  * a picture of it made, then let go), never read back. A pixel read back waits for everything the chip has to draw
@@ -43,18 +44,21 @@ export const STRIP_KIND_IDLE_MS = 250;
 
 /**
  * The passes drawn, one canvas each: the strip in sRGB and the display's colours, resumed and cleared; then a picture
- * drawn see-through in the display's colours (`seeThrough`: see drawSeeThroughPicture).
+ * drawn see-through in the display's colours (`seeThrough`: see drawSeeThroughPicture); then a key's lights in them, resumed
+ * (`lights`: see drawKeyLights).
  */
 export const STRIP_KIND_PASSES: readonly {
   space: PredefinedColorSpace;
   cleared: boolean;
   seeThrough?: true;
+  lights?: true;
 }[] = [
   { space: 'srgb', cleared: false },
   { space: 'display-p3', cleared: false },
   { space: 'srgb', cleared: true },
   { space: 'display-p3', cleared: true },
   { space: 'display-p3', cleared: false, seeThrough: true },
+  { space: 'display-p3', cleared: false, lights: true },
 ];
 
 /** How see-through the picture is drawn: any opacity short of whole is the same kind of drawing. */
@@ -68,6 +72,7 @@ export type StripPen = Pick<
   | 'closePath'
   | 'createLinearGradient'
   | 'createPattern'
+  | 'createRadialGradient'
   | 'fill'
   | 'fillRect'
   | 'lineTo'
@@ -88,12 +93,12 @@ export function paintStripPiece(pen: StripPen): void {
   pen.fillRect(0, 0, STRIP_KIND_PIECE.width, STRIP_KIND_PIECE.height);
 }
 
-/** Draws one pass into a fresh canvas's pen: the path, the tiled strip, then the strip. */
-export function drawStripKinds(pen: StripPen, piece: CanvasImageSource, cleared: boolean): void {
+/**
+ * A path wider and taller than 64 px is drawn multisampled (a smaller one can be drawn from a mask, a pass of no
+ * multisampling): the strip's chevron and the panel's corners in the tool slot's pass.
+ */
+function drawPath(pen: StripPen): void {
   const { width, height } = STRIP_KIND_CANVAS;
-  if (cleared) pen.clearRect(0, 0, width, height);
-  // A path wider and taller than 64 px is drawn multisampled (a smaller one can be drawn from a mask, a pass of no
-  // multisampling): the strip's chevron and the panel's corners in the tool slot's pass.
   pen.fillStyle = '#000000';
   pen.beginPath();
   pen.moveTo(8, height - 8);
@@ -101,6 +106,12 @@ export function drawStripKinds(pen: StripPen, piece: CanvasImageSource, cleared:
   pen.lineTo(width - 8, height - 8);
   pen.closePath();
   pen.fill();
+}
+
+/** Draws one pass into a fresh canvas's pen: the path, the tiled strip on whole pixels and between them, then the strip. */
+export function drawStripKinds(pen: StripPen, piece: CanvasImageSource, cleared: boolean): void {
+  if (cleared) pen.clearRect(0, 0, STRIP_KIND_CANVAS.width, STRIP_KIND_CANVAS.height);
+  drawPath(pen);
   // The strip moved a pixel within its box: its gradient as a repeated picture, undithered as the page draws it. First:
   // a canvas pen dithers from its first gradient on, pictures too (job5: "…HardwareImage(0)…]+Dither SrcOver").
   const tiled = pen.createPattern(piece, 'repeat');
@@ -108,6 +119,10 @@ export function drawStripKinds(pen: StripPen, piece: CanvasImageSource, cleared:
     tiled.setTransform({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 1 });
     pen.fillStyle = tiled;
     pen.fillRect(4, 40, 64, 24);
+    // And between pixels, its edges softened: a row's picture not yet in the display's colours is turned into them as it is
+    // drawn, for its first frame alone ("…x4->1).rgba) + AnalyticRRectRenderStep + LocalMatrix[CoordNormalize[
+    // HardwareImage(0)]+PreAlpha+sRGB+Gamut+sRGB+PostAlpha] SrcOver": 4 ms on a busy Mac, 25 Dec 2026).
+    pen.fillRect(4.5, 76.5, 64, 24);
   }
   // The strip, on whole pixels: no edge to soften, drawn over what is there (Src: it is opaque), dithered.
   pen.fillStyle = stripGradient(pen, 64);
@@ -129,6 +144,29 @@ export function drawSeeThroughPicture(pen: StripPen, piece: CanvasImageSource): 
     pen.fillRect(4, 4, 64, 24);
     pen.globalAlpha = 1;
   }
+}
+
+/**
+ * A key's light (round, of four stops at most) and its band (five to eight), each see-through in a box whose edges fall
+ * between pixels, as a round-cornered one is drawn, beside a path. The page draws both in resumed passes as a tool first
+ * folds open and as its card comes up; the warm-up's own keys were drawn in one only by chance of its frames
+ * ("RP((BGRA8+D24_S8 x4->1).rgba w/ msaa load) + AnalyticRRectRenderStep + LocalMatrix[RadialGradient4+…", and
+ * "LinearGradient8+…": Lively Depth compact, 25 Dec 2026).
+ */
+export function drawKeyLights(pen: StripPen): void {
+  drawPath(pen);
+  const light = pen.createRadialGradient(36, 52, 0, 36, 52, 32);
+  const band = pen.createLinearGradient(4, 0, 68, 0);
+  for (const [ink, last] of [
+    [light, 2],
+    [band, 5],
+  ] as const)
+    for (let stop = 0; stop <= last; stop++)
+      ink.addColorStop(stop / last, `rgba(60, 74, 90, ${String(1 - stop / (2 * last))})`);
+  pen.fillStyle = light;
+  pen.fillRect(4.5, 40.5, 64, 24);
+  pen.fillStyle = band;
+  pen.fillRect(4.5, 4.5, 64, 24);
 }
 
 /** A fresh canvas no one sees: its pen, and the canvas itself as a picture. */
@@ -161,6 +199,7 @@ export function warmStripKinds(host: StripKindsHost): () => void {
     if (piece && pen) {
       paintStripPiece(piece.pen);
       if (pass.seeThrough) drawSeeThroughPicture(pen.pen, piece.source);
+      else if (pass.lights) drawKeyLights(pen.pen);
       else drawStripKinds(pen.pen, piece.source, pass.cleared);
       host.send(pen);
     }
