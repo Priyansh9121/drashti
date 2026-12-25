@@ -1,4 +1,4 @@
-import { fitInTool31, useNoticePlace, wantedWhole } from '../../operator/notices/notice-place';
+import { countHidden31, fitInTool31, useNoticePlace, wantedWhole } from '../../operator/notices/notice-place';
 import { keepsOrder31 } from './notice-order';
 import { followShow31 } from '../showpieces/show-asked';
 import { flourish31 } from '../showpieces/showpiece';
@@ -60,6 +60,12 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
   const fit = () => {
     const low = tooLow();
     area.toggleAttribute('data-low', low && area.hasAttribute('data-stack'));
+    count();
+  };
+  /** How many cards of Pro Mode's place are out of sight (operator/notices/NoticeMore.tsx says so). */
+  const count = () => {
+    const { place } = useNoticePlace.getState();
+    if (place && place === area.parentElement && 'inTool' in place.dataset) countHidden31(place);
   };
   const settle = () => {
     const cards = [...area.querySelectorAll<HTMLElement>(PASSING)];
@@ -90,6 +96,7 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
   const unfollow = followShow31(mayMove);
   const holder = area.parentElement;
   holder?.addEventListener('pointerenter', mayMove);
+  holder?.addEventListener('scroll', count, { passive: true });
   const room = new ResizeObserver(fit);
   for (const box of [area, holder, holder?.parentElement]) if (box) room.observe(box);
   area.addEventListener('animationstart', measure);
@@ -100,6 +107,8 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
     unfollow();
     room.disconnect();
     holder?.removeEventListener('pointerenter', mayMove);
+    holder?.removeEventListener('scroll', count);
+    useNoticePlace.setState({ hidden: 0 });
     area.removeEventListener('animationstart', measure);
   };
 }

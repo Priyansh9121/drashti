@@ -497,6 +497,94 @@ test('Pro Mode, under Stage off, the screens’ line and N items not imported: t
   }
 });
 
+test('Pro Mode over an open tool in a small window: “+2” says how many cards are out of sight, a press brings the next, and nothing moves for it', async () => {
+  test.setTimeout(120_000);
+  const { app, win, errors } = await start(DISPLAYS);
+  try {
+    await plugIn(app, 1);
+    await expect(win.getByTestId('screens-said')).toBeVisible();
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.screenSwitches.turn('stage', false));
+    await expect(win.getByTestId('switch-off-stage')).toHaveCount(1);
+    await win.mouse.move(10, 400);
+    await selectLiveTool(win, 'timers');
+    await tell(app, 1, null);
+    await expect(win.getByTestId('import-notice')).toHaveCount(1);
+    const sign = win.getByTestId('notices-hidden');
+    const still31 = async () => [
+      await boxOf(win.getByTestId('live-preview')),
+      await boxOf(win.getByTestId('show-back')),
+      await boxOf(win.getByTestId('show-next')),
+      await boxOf(win.getByTestId('show-oops')),
+      await boxOf(win.getByTestId('group-timers-toggle')),
+      await boxOf(win.getByTestId('notice-place')),
+    ];
+    /** What the place shows, the lowest first: the message, and the status cards. */
+    const cards31 = async () => {
+      const { front, status } = await seenInPlace(win);
+      return [front, ...status];
+    };
+
+    for (const [width, height, least] of [
+      [1024, 645, 1],
+      [1093, 540, 2],
+    ] as const) {
+      const where = `${String(width)} × ${String(height)}`;
+      await sizeOperatorWindow(app, win, { width, height });
+      await settledFrames(win);
+      // A card of which less than half shows (the edge of one that ends at the place's end) is out of sight too.
+      const outOfSight = async () =>
+        (await cards31()).filter((card) => {
+          const [seen, , height] = card.split(' ');
+          return card === 'out of sight' || Number(seen) < Number(height) / 2;
+        }).length;
+      expect(await outOfSight(), where).toBeGreaterThanOrEqual(least);
+      await expect(sign, where).toHaveText(`+${String(await outOfSight())}`);
+      const stood = await still31();
+      await win.screenshot({ path: test.info().outputPath(`hidden-${String(width)}.png`) });
+
+      // On no word and no sign of the message it lies beside, and 32 px of it take the press.
+      const drawn = await boxOf(sign);
+      const icon = await boxOf(front(win).locator('svg').first());
+      expect(drawn.x + drawn.width, where).toBeLessThanOrEqual(icon.x + 1);
+      const middle = drawn.y + drawn.height / 2;
+      for (const [x, y] of [
+        [drawn.x + 1, middle - 15],
+        [drawn.x + 1, middle + 15],
+        [drawn.x + 30, middle],
+      ] as const)
+        expect(
+          await sign.evaluate((button, at) => button.contains(document.elementFromPoint(at.x, at.y)), {
+            x,
+            y,
+          }),
+          `${where}: hit at ${String(Math.round(x - drawn.x))}, ${String(Math.round(y - middle))}`,
+        ).toBe(true);
+
+      // Press by press each card comes whole into sight, and the message again after the last.
+      await win.getByTestId('show-next').focus();
+      const met = new Set<number>();
+      for (let press = 0; press < 3; press++) {
+        (await cards31()).forEach((card, nth) => card === 'whole' && met.add(nth));
+        await win.mouse.click(drawn.x + drawn.width / 2, middle);
+        await expect(sign, where).toHaveText(`+${String(await outOfSight())}`);
+      }
+      expect([...met].sort(), where).toEqual([0, 1, 2]);
+      await expect(win.getByTestId('show-next'), 'the keyboard stays where it was').toBeFocused();
+      expect(await still31(), `${where}: LIVE, the show's keys, the tool and the place`).toEqual(stood);
+      await win.getByTestId('notice-place').evaluate((place) => {
+        place.scrollTop = 0;
+      });
+    }
+
+    // Where all go in, nothing is said.
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    await expect(sign).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 /** A screen computer, as the main process tells the window of it: offline, or none at all. */
 const screenComputer = async (app: ElectronApplication, win: Page, offline: boolean) => {
   const status = await win.evaluate(() => (globalThis as PageGlobals).drashti.nodes.status());

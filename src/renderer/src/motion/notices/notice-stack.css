@@ -152,6 +152,23 @@
 }
 
 /*
+ * "+2": cards of Pro Mode's place that are out of sight, scrolled to (operator/notices/NoticeMore.tsx). It lies on the
+ * lowest card's line, in the free edge every card has before its sign: over no word, and in no room of its own.
+ */
+[data-notices-hidden] {
+  position: absolute;
+  bottom: 11px;
+  left: 0;
+  /* 32 px take the press, all of the rest to its right: at its left is the line between two columns, to drag. */
+  &[data-targets] > button {
+    --compact-y-cap: 4px;
+    --compact-left-cap: 0px;
+    --compact-right-share: 2;
+    --compact-right-cap: 10px;
+  }
+}
+
+/*
  * A newer one comes, or the front one goes: each card takes one step. Open, they spread from the front card, and before
  * they fold they go back to where they will lie. --way31 is how far that is, as the script measured it.
  */
