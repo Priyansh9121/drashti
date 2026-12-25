@@ -649,7 +649,8 @@ function sky(ctx: CanvasRenderingContext2D, f: ShowFrame, way: Way, past: number
       ctx.lineWidth = 6 * u;
       ctx.beginPath();
       for (let k = 0; k <= 8; k++) ctx.lineTo(...at(p - 0.04 * k));
-      ctx.stroke();
+      // All of it in at the burst, there is nothing left to draw: asked for, it is a kind of drawing of its own.
+      if (hy !== ey) ctx.stroke();
       const out = new Streaks();
       for (let k = 0; k < 44; k++) {
         const back = 0.42 * chance(k, 40);
