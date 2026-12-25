@@ -23,6 +23,8 @@ const code = vi.hoisted(() => ({
   allStands: vi.fn<() => boolean>(),
 }));
 const load = vi.hoisted(() => vi.fn());
+/** What the page says on itself. */
+const saysOnItself = vi.hoisted((): { worlds?: string } => ({}));
 /** What the page asks of React and of the computer. */
 const page = vi.hoisted(() => ({
   kept: [] as { deps?: readonly unknown[]; stop?: unknown; ref?: { current: unknown } }[],
@@ -30,8 +32,7 @@ const page = vi.hoisted(() => ({
   queued: [] as (() => void)[],
   open: [] as readonly string[],
   reduced: false,
-  /** What it says on itself. */
-  says: {} as { worlds?: string },
+  says: saysOnItself,
 }));
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof React>()),
@@ -201,7 +202,7 @@ it('has the changes of the chip drawn as the show stands still, and no more once
 });
 
 /** A page drawn with these, its effects run as React runs them. */
-function drawnWith(next: UpNext | null, open: readonly string[] = [], reduced = false): void {
+function Drawn(next: UpNext | null, open: readonly string[] = [], reduced = false): void {
   Object.assign(page, { at: 0, open, reduced });
   useBigMomentsAhead(next, { width: 1920, height: 1080 });
   for (const run of page.queued.splice(0)) run();
@@ -213,43 +214,43 @@ const others = () => code.changesAhead.mock.lastCall?.[1]();
 
 it('has the worlds for as long as what is live or open has them, whichever slide is next', async () => {
   // Open in the operator's window, and nothing live yet.
-  drawnWith(null, ['dawn', 'universes']);
+  Drawn(null, ['dawn', 'universes']);
   await vi.advanceTimersByTimeAsync(5000);
   expect(code.holdUniverses).toHaveBeenCalledOnce();
   expect(others(), 'without the worlds').toEqual(['dawn']);
   // Live, another open, and at its last slide: the same worlds all the while.
-  drawnWith(slide('lens', 'universes'), ['dawn', 'universes']);
-  drawnWith(slide('lens', 'universes'), []);
+  Drawn(slide('lens', 'universes'), ['dawn', 'universes']);
+  Drawn(slide('lens', 'universes'), []);
   expect(others()).toEqual(['lens']);
-  drawnWith(null, ['universes']);
+  Drawn(null, ['universes']);
   await vi.advanceTimersByTimeAsync(60_000);
   expect(code.holdUniverses).toHaveBeenCalledOnce();
   expect(code.letGoUniverses).not.toHaveBeenCalled();
   // Chosen no more.
-  drawnWith(slide('dawn'));
+  Drawn(slide('dawn'));
   await vi.advanceTimersByTimeAsync(60_000);
   expect(code.letGoUniverses).toHaveBeenCalledOnce();
 });
 
 it('makes none where motion is reduced', async () => {
-  drawnWith(slide('universes'), ['universes'], true);
+  Drawn(slide('universes'), ['universes'], true);
   await vi.advanceTimersByTimeAsync(1000);
   expect(load).not.toHaveBeenCalled();
-  drawnWith(slide('universes'), ['universes']);
+  Drawn(slide('universes'), ['universes']);
   await vi.advanceTimersByTimeAsync(5000);
   expect(code.holdUniverses).toHaveBeenCalledOnce();
 });
 
 it('has them beside a film from the moment that Next itself comes with them, and not before', async () => {
   films = [FILM];
-  drawnWith(slide('universes'), ['universes']);
+  Drawn(slide('universes'), ['universes']);
   await vi.advanceTimersByTimeAsync(30_000);
   expect(code.holdUniverses).not.toHaveBeenCalled();
-  drawnWith({ ...slide('universes'), universes: true } as UpNext, ['universes']);
+  Drawn({ ...slide('universes'), universes: true } as UpNext, ['universes']);
   await vi.advanceTimersByTimeAsync(20);
   expect(code.holdUniverses).toHaveBeenCalledOnce();
   // Pressed, and Next is another: they stay, for the presentation has them.
-  drawnWith(slide('universes'), ['universes']);
+  Drawn(slide('universes'), ['universes']);
   await vi.advanceTimersByTimeAsync(60_000);
   expect(code.holdUniverses).toHaveBeenCalledOnce();
   expect(code.letGoUniverses).not.toHaveBeenCalled();
