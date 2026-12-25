@@ -107,6 +107,14 @@ export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSi
   return cx(base, 'whitespace-nowrap', fade, weight(variant), variants[variant], sizes[size]);
 }
 
+/** What `busy` lays over a key. Its form is not sent either, which Enter in a field presses the key for. */
+const BUSY = {
+  'aria-busy': true,
+  'aria-disabled': true,
+  'data-busy': '',
+  onClick: (event: { preventDefault: () => void }) => event.preventDefault(),
+};
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, ButtonWork30 {
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -129,7 +137,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Bu
    * A class name cannot do it: whitespace-normal and the button's own whitespace-nowrap would both apply.
    */
   wrap?: boolean;
-  /** What it was pressed for goes on: the sign of a short wait takes its icon's place, once that is half a second. */
+  /**
+   * What it was pressed for goes on: it looks switched off (busyAsDisabled, src/main/css-group-has.ts) and a press does nothing, but it keeps
+   * the keyboard, which `disabled` loses at the next frame. That is for a key that is off for another reason.
+   */
+  busy?: boolean;
+  /** As `busy`, and the sign of a short wait takes its icon's place, once that is half a second. */
   waits?: boolean;
   ref?: Ref<HTMLButtonElement>;
   children?: ReactNode;
@@ -145,6 +158,7 @@ export function Button({
   instant = false,
   wrap = false,
   waits = false,
+  busy = waits,
   className,
   children,
   type = 'button',
@@ -193,6 +207,7 @@ export function Button({
         paint.capturePointer(event.detail > 0, event.currentTarget);
         onClick?.(event);
       }}
+      {...(busy && BUSY)}
     >
       <ButtonPaint30
         {...paint}

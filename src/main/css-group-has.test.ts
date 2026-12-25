@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { groupHasAsSubject } from './css-group-has';
+import { busyAsDisabled, groupHasAsSubject } from './css-group-has';
 
 // What Tailwind built for each group-has utility the renderer uses (alpha.29, out/renderer/assets/index-*.css).
 const BUILT = [
@@ -45,7 +45,19 @@ describe('group-has utilities with the class as the subject (sc-panim)', () => {
 
   it('is applied to the renderer build only, after its CSS is made', () => {
     const config = readFileSync(join(__dirname, '..', '..', 'electron.vite.config.ts'), 'utf8');
-    expect(config).toContain("import { groupHasAsSubject } from './src/main/css-group-has';");
+    expect(config).toContain("import { busyAsDisabled, groupHasAsSubject } from './src/main/css-group-has';");
     expect(config).toMatch(/plugins: \[react\(\), tailwindcss\(\), [^\]]*groupHasSubject\(\)\]/u);
   });
+});
+
+it('draws a busy key by every rule for a disabled one, and changes nothing else', () => {
+  expect(
+    busyAsDisabled(
+      String.raw`.disabled\:opacity-40:disabled{opacity:.4}[data-variant]:not(:disabled,[aria-disabled=true]):active{top:1px}.group-disabled\:x:is(:where(.group):disabled *){top:0}`,
+    ),
+  ).toBe(
+    String.raw`.disabled\:opacity-40:is(:disabled,[data-busy]){opacity:.4}[data-variant]:not(:is(:disabled,[data-busy]),[aria-disabled=true]):active{top:1px}.group-disabled\:x:is(:where(.group):is(:disabled,[data-busy]) *){top:0}`,
+  );
+  const config = readFileSync(join(__dirname, '..', '..', 'electron.vite.config.ts'), 'utf8');
+  expect(config).toContain('file.source = busyAsDisabled(groupHasAsSubject(file.source).css);');
 });

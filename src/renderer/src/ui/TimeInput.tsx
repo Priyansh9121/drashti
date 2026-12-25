@@ -342,7 +342,7 @@ export function TimeInput({
         })}
       </span>
       <span data-time-quarters="">
-        {([1, -1] as const).map((way) => (
+        {([-1, 1] as const).map((way) => (
           <button
             key={way}
             type="button"

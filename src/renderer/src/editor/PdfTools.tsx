@@ -225,7 +225,8 @@ export function PdfTools(p: PdfToolsProps) {
           icon={Download}
           big={big}
           testId="pdf-save-copy"
-          disabled={busy}
+          busy={p.saving}
+          disabled={blocked}
           title="A PDF file of these pages as they are now. The first file stays as it is."
           workState={p.saving ? 'busy' : undefined}
           successKey={p.copied}

@@ -625,7 +625,6 @@
       :is([data-list-column-head], [data-choice-groove], .console-mode-group)[data-console-choice-group]
       [data-console-choice-pill] {
       --k3-down: 2px;
-      border-radius: 9px;
       background-color: transparent;
       background-image: var(--k3-face);
       background-repeat: no-repeat;
@@ -634,6 +633,9 @@
         inset 0 0 0 1px var(--k3-rim),
         var(--k3-stand),
         0 7px 8px -4px var(--k3-cast);
+    }
+    & [data-choice-groove][data-console-choice-group] [data-console-choice-pill] {
+      border-radius: 9px;
     }
     & [data-choice-groove] > [aria-selected='false'] {
       &:hover {

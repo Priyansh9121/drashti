@@ -176,7 +176,8 @@ export function PdfCopyOut({
           </Button>
           <Button
             variant="primary"
-            disabled={busy || unclear || indices.length === 0}
+            busy={busy}
+            disabled={unclear || indices.length === 0}
             title={indices.length === 0 ? 'Tick a page first' : undefined}
             onClick={() => void confirm()}
           >

@@ -157,13 +157,7 @@ export function PdfInsertDialog({
         </>
       ) : (
         <>
-          <Button
-            size="lg"
-            variant="primary"
-            icon={FolderOpen}
-            disabled={busy}
-            onClick={() => void open(null)}
-          >
+          <Button size="lg" variant="primary" icon={FolderOpen} busy={busy} onClick={() => void open(null)}>
             Choose a PDF file…
           </Button>
           {sources === null && !problem && <Loading label="Looking for PDFs in the library…" />}
@@ -182,7 +176,7 @@ export function PdfInsertDialog({
                       icon={FileText}
                       className="w-full justify-start! text-left"
                       data-testid="pdf-insert-source"
-                      disabled={busy}
+                      busy={busy}
                       onClick={() => void open(source.id)}
                     >
                       <span className="min-w-0 flex-1 break-words">{source.name}</span>
