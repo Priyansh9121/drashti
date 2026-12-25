@@ -82,11 +82,11 @@ export function copyInto(
   mediaId: string,
   dir: string,
 ): Promise<ExportFileResult> {
-  const pickDest = (name: string): Promise<string | null> => {
-    if (!plainFileName(name)) return Promise.resolve(null);
-    const safe = safeName(name, '');
-    if (safe === '') return Promise.resolve(null);
-    const dest = join(dir, safe);
+  // Asked of the name as Media has it: the one offered here is made safe already, for Export…'s dialog.
+  const name = video(mediaId)?.name ?? '';
+  const pickDest = (offered: string): Promise<string | null> => {
+    if (!plainFileName(name) || safeName(name, '') === '') return Promise.resolve(null);
+    const dest = join(dir, offered);
     return Promise.resolve(dirname(dest) === dir ? dest : null);
   };
   return exportMediaFile({ video, pickDest }, mediaId);
