@@ -330,12 +330,11 @@
        bar's; where the bar is dark it is the dark one of every colour. The knob is as it is everywhere. */
     & .console-mode-group {
       --bar-dark: clamp(0, (l - 0.5) * 99, 1);
-      background:
-        linear-gradient(
+      background: linear-gradient(
           180deg,
           oklch(from var(--console-hdt) 0.1156 0.0032 285.9 / var(--bar-dark)),
           oklch(from var(--console-hdt) 0.2238 0.0077 285.8 / var(--bar-dark))
-        ),
+        )
         color-mix(in srgb, var(--console-hd), #000000 var(--glass-well, 14%));
       box-shadow:
         inset 0 2px 5px oklch(from var(--console-hdt) 0 0 0 / calc(0.3 + 0.5 * var(--bar-dark))),
@@ -391,6 +390,15 @@
     /* Six parts of the window are the ground's: the middle and the list; three are the panels' and the bars'. */
     & [data-light-ground31] [data-zone='left']:not([data-zone] *) {
       background-color: color-mix(in srgb, var(--console-bg) var(--console-pa), transparent);
+    }
+    /* The Library or the Sabha flow lies over the list in the panels' own shade: so does the strip under it, with Wallpaper. */
+    &
+      [data-light-ground31]
+      [data-zone='left']:has(
+        :is([data-testid='library-sheet'], [data-testid='sabha-flow']):not([data-aside='true'])
+      )
+      ~ [data-arrangement-slot='wallpaper'] {
+      background-color: var(--console-s1);
     }
     /* While something is open the silk in the middle is a third quieter than in an empty place, so that no light in the window
        is stronger than Next. */

@@ -202,16 +202,22 @@ const noBand = (win: Page) => expect(win.locator('[data-band]')).toHaveCount(0);
  * being alpha.29's: a top bar of 56 px with the diya's tile before the name, its buttons keys of smoked glass, the word
  * Screens again at 1280 (the ten tools are in the rail now, not in the bar), and the left column 280 px wide between the
  * bar and the wallpaper's 48 px and the show bar's 54 px: 720 - 56 - 48 - 54 = 562 tall. Read on this Mac at 21b7dcfff,
- * dark and light alike.
+ * dark and light alike. 25 Dec: the switch of four colours stands before Pro and Simple, at 1280 its one round key: 32 px,
+ * 3 px clear of the keys and the bar's 6 px between things, so Stream and Screens stand 41 px further left (938 and 1082
+ * before). The keys from Stream to Stage lie in one tray (operator/top-cards.css), 3 px past them on every side. And the
+ * left column has a key at its edge that folds it (operator/ArrangementGrid.tsx), 24 px round its divider.
  */
 const PLACES = {
   header: [0, 0, 1280, 56],
   name: [50, 14, 60, 26],
-  stream: [938, 11, 32, 32],
-  screens: [1082, 11, 68, 32],
+  stream: [897, 11, 32, 32],
+  screens: [1041, 11, 68, 32],
+  tray: [0, 0, 0, 0],
+  four: [0, 0, 0, 0],
   live: [215, 13, 28],
   liveEnd: 8,
   under: [0, 56, 280, 562],
+  fold: [268, 66, 24, 24],
 } as const;
 
 /*
@@ -268,6 +274,7 @@ async function fingerprint(win: Page) {
     const stream = header?.querySelector('[data-testid="open-stream"]') ?? null;
     const screens =
       [...(header?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Screens') ?? null;
+    const tray = header?.querySelector('[data-top-keys]') ?? null;
     const live = document.querySelector('[data-testid="live-status"]');
     const liveBox = box(live);
     const liveRect = live?.getBoundingClientRect();
@@ -296,6 +303,9 @@ async function fingerprint(win: Page) {
         css(screens, 'background-color'),
         box(screens, { x: moved }),
       ],
+      // What Stream and Screens lie in, and the four colours' key after them.
+      tray: [css(tray, 'background-color'), box(tray)],
+      four: box(header?.querySelector('[data-day-small]') ?? null),
       // LIVE's line: its colour; where it starts and how tall it is; and how far before the tools it ends (PLACES).
       live: [
         css(live, 'color'),
@@ -311,8 +321,9 @@ async function fingerprint(win: Page) {
       ],
       row: [css(row, 'border-top-color'), css(row, 'background-color')],
       heading: [css(heading, 'color')],
-      // What comes under the header: where the first panel sits.
-      under: box(document.querySelector('section')),
+      // What comes under the header: where the left column's own panel sits, and the key that folds it.
+      under: box(document.querySelector('[data-testid="column-left"] section')),
+      fold: box(document.querySelector('[data-testid="left-fold"]')),
       // Its name as a screen reader hears it: its fold button's (in the drawer a tool's strip holds no words of its own,
       // only the button named by its aria-label: ui/Panel.tsx, GA28c's small-window :75), else its words.
       headingText: heading
@@ -324,11 +335,11 @@ async function fingerprint(win: Page) {
 
 /**
  * What a colour draws where Black and White always drew everything, from the approved list's own paints (alpha.31): the
- * top bar in its own paint and words, its edge the metal trim (an image, so the border's colour is clear), its buttons
- * smoked glass so the metal shows through them; what is live said in the bar's words while nothing is; the chosen tab a
+ * top bar in its own paint and words, its edge the metal trim (an image, so the border's colour is clear), its buttons in
+ * one tray of smoked glass so the metal shows through it, and clear themselves; what is live said in the bar's words while nothing is; the chosen tab a
  * key standing in its tray; the chosen row its own solid tint and no edge; a panel's heading in the quiet words; each in
  * its place (PLACES). A colour of glass (25 Dec 2026) has no colour under its bar, which is a pane over its silk, and its
- * bar's buttons are panes of white light.
+ * bar's tray is a pane of white light.
  */
 async function drawnFor(win: Page, a: Appearance) {
   const paint = activePaint(a.id);
@@ -346,14 +357,17 @@ async function drawnFor(win: Page, a: Appearance) {
   return {
     header: [barGround(a.id), words, CLEAR, PLACES.header],
     name: [words, PLACES.name],
-    stream: [words, smoked, PLACES.stream],
-    screens: [words, CLEAR, smoked, PLACES.screens],
+    stream: [words, CLEAR, PLACES.stream],
+    screens: [words, CLEAR, CLEAR, PLACES.screens],
+    tray: [smoked, PLACES.tray],
+    four: PLACES.four,
     live: [words, PLACES.live, PLACES.liveEnd],
     tab: [true, await keyFace(win)],
     row: [CLEAR, rgb(approvedConsoleVars30(paint)['--console-selected'] ?? '')],
     // It folds its tool, so it is a key: the quiet word that reads on every ground of the colour, a key's too.
     heading: [rgb(quietAnywhere(paint))],
     under: PLACES.under,
+    fold: PLACES.fold,
     // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
     headingText: FIRST_PANEL_HEADING,
   };
