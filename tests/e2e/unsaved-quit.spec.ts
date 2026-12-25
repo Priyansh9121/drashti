@@ -11,6 +11,7 @@ import {
   killApp,
   launchApp,
   openLibrary,
+  openSection,
   operatorPage,
   operatorReady,
   outputPage,
@@ -21,11 +22,12 @@ import {
   type PageGlobals,
 } from './helpers/helpers';
 import { alive } from './helpers/processes';
+import { makeTestVideo } from './helpers/shows/test-media';
 
 /*
  * alpha.31, sudden death: "Quit Drashti?" is only asked while a screen shows or the stream is on, so with nothing on the
- * screens a quit threw away changes not saved in the slide editor or the Lower Thirds studio, or words still in New
- * presentation, without a word. Their own question holds such a quit, which goes on by itself once they are saved or
+ * screens a quit threw away changes not saved in the slide editor or the Lower Thirds studio, or in the operator window's
+ * own dialogs (words in New presentation, a stage layout, a Picture in Picture layout, a file's markers), without a word. Their own question holds such a quit, which goes on by itself once they are saved or
  * thrown away; with a show on, Quit Drashti takes them with it, as before.
  */
 const NOTES = 'Placeholder notes not saved yet';
@@ -375,4 +377,77 @@ test('words in New presentation with a show on: Quit Drashti? names them and goe
   } finally {
     if (alive(d.pid)) await killApp(d.app);
   }
+});
+
+test('a stage layout, a Picture in Picture layout and a file’s markers not saved: a quit asks about each, and goes on once it is saved or thrown away', async () => {
+  test.setTimeout(180_000);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-unsaved-'));
+  const dialogs: { name: string; change: (win: Page) => Promise<void>; kept: string }[] = [
+    {
+      name: 'stage layout',
+      change: async (win) => {
+        await openSection(win, 'stage');
+        await win.getByTestId('stage-edit-layout').click();
+        const editor = win.getByTestId('stage-layout-editor');
+        await editor.getByTestId('stage-layout-new').click();
+        await editor.getByTestId('stage-layout-name').fill('Placeholder kept');
+      },
+      kept: "SELECT COUNT(*) FROM stage_layouts WHERE name LIKE '%' || ? || '%'",
+    },
+    {
+      name: 'Picture in Picture layout',
+      change: async (win) => {
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.pip.openLayoutEditor(null));
+        const editor = win.getByTestId('pip-layout-editor');
+        await editor.getByTestId('pip-layout-duplicate').click();
+        await editor.getByTestId('pip-layout-name').fill('Placeholder kept');
+      },
+      kept: "SELECT COUNT(*) FROM app_meta WHERE key = 'setting.pip.layouts' AND value LIKE '%' || ? || '%'",
+    },
+    {
+      name: 'markers',
+      change: async (win) => {
+        const video = await makeTestVideo(win, join(dir, 'Placeholder unsaved clip.webm'), {
+          seconds: 3,
+          hue: 120,
+          tone: 300,
+        });
+        await importAndGetIds(win, [video]);
+        await openLibrary(win);
+        await win.getByRole('tab', { name: 'Media' }).click();
+        await win.getByTestId('media-markers').first().click();
+        const dialog = win.getByTestId('markers-dialog');
+        await dialog.getByTestId('marker-name').fill('Placeholder kept');
+        await dialog.getByTestId('marker-add').click();
+      },
+      kept: "SELECT COUNT(*) FROM media WHERE markers LIKE '%' || ? || '%'",
+    },
+  ];
+  for (const { name, change, kept } of dialogs)
+    for (const [press, saved] of [
+      ['Save changes', 1],
+      ['Throw them away', 0],
+    ] as const)
+      await test.step(`${name}: ${press}`, async () => {
+        const d = await open();
+        try {
+          await change(d.win);
+          const ask = d.win.getByTestId('keep-changes');
+          await quit(d.app);
+          await expect(ask, 'the quit asks').toBeVisible();
+          await ask.getByRole('button', { name: 'Keep editing' }).click();
+          await expect(ask).toHaveCount(0);
+          await holdStill(() => alive(d.pid), 1000, 'Drashti runs on');
+          await quit(d.app);
+          await expect(ask, 'the next quit asks again').toBeVisible();
+          await ask
+            .getByRole('button', { name: press })
+            .click({ noWaitAfter: true })
+            .catch(() => undefined);
+          await gone(d.pid);
+          expect(counted(d.library, kept, 'Placeholder kept')).toBe(saved);
+        } finally {
+          if (alive(d.pid)) await killApp(d.app);
+        }
+      });
 });

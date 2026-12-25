@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { keyText } from '../../../../shared/controls/keymap';
 import { parseLyrics } from '../../../../shared/words/lyrics';
 import { Button } from '../../ui/buttons/Button';
 import { Dialog } from '../../ui/dialogs/Dialog';
 import { KeepChangesDialog } from '../../ui/dialogs/KeepChanges';
+import { useQuitAsks } from '../../ui/dialogs/quit-asks';
 import { Field, Textarea, TextInput } from '../../ui/panels/Field';
 import { MoreAbout } from '../../ui/panels/MoreAbout';
 import { Notice } from '../../ui/dialogs/Notice';
@@ -35,29 +36,9 @@ export function WordsEditor({ platform }: { platform: string }) {
     setAsking(false);
   }
   const dirty = open && (text !== '' || name.trim() !== '');
-  // Quitting asks first: main is told, and told again once the question is gone with the words kept, as a quit may wait
-  // for its answer.
-  useEffect(() => {
-    void window.drashti.words.dirty(dirty);
-  }, [dirty]);
-  const stays = dirty && !asking && !saving;
-  useEffect(() => {
-    if (stays) void window.drashti.words.dirty(true);
-  }, [stays]);
-  useEffect(
-    () =>
-      window.drashti.words.onAskClose(() => {
-        setAsking(true);
-      }),
-    [],
-  );
-  // Gone with the page (Simple Mode, a window that stopped working): nobody is there to ask, so no quit waits for it.
-  useEffect(
-    () => () => {
-      void window.drashti.words.dirty(false);
-    },
-    [],
-  );
+  useQuitAsks('words', dirty, asking || saving, () => {
+    setAsking(true);
+  });
   if (!open) return null;
   // Its key as this computer writes it: ⌘↩ on a Mac, Ctrl+Enter on Windows (alpha.24, keyplat R5).
   const saveKey = keyText('Mod+Enter', platform);

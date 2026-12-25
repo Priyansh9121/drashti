@@ -13,7 +13,7 @@ The left column holds the playlists, in folders, and under them the wallpapers. 
 1. Press **+ New**, then **New playlist**.
 2. Type its name (for example "Placeholder Ravi Sabha") and press Enter.
 3. The new playlist opens in the middle. Click another playlist to switch to it.
-4. Drag a playlist onto a folder to put it there.
+4. To keep it in a folder, click the folder first, then press **+ New**: the new playlist is made inside. A playlist already made stays where it is.
 
 ![The operator window: the playlists on the left, one open in the middle](../screenshots/operator-1280x720.png)
 
