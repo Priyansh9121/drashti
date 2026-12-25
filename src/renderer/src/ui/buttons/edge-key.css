@@ -1,0 +1,63 @@
+/*
+ * The round key on a side panel's edge (EdgeKey.tsx): white and polished in every colour, as in the owner's film, so that it
+ * is found at once on a dark panel and has a fine edge of its own on a white one. 24 px to see, 32 and 34 to hit.
+ */
+.edge-key {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+
+  & button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid light-dark(rgb(24 28 38 / 22%), rgb(0 0 0 / 45%));
+    /* The shape and the shadow of a switch's ball, whose drawing was timed (tests/e2e/helpers/seeing/measured-ways.ts). */
+    border-radius: calc(infinity * 1px);
+    /* To its line's outer edge: from inside the line it would be a picture repeated, another thing to draw. */
+    background: linear-gradient(#ffffff, #e9eaee) border-box;
+    color: #16181d;
+    box-shadow: 0 2px 4px 0 light-dark(rgb(24 28 38 / 26%), rgb(0 0 0 / 60%));
+  }
+  /* Counted from inside its line. What is hit goes on past the edge only: over its own panel it would take from the controls that end beside it. */
+  & button::before {
+    content: '';
+    position: absolute;
+    inset: -6px -9px -6px -1px;
+    border-radius: 16px;
+  }
+  &[data-side='right'] button::before {
+    inset: -6px -1px -6px -9px;
+  }
+  & button:active {
+    background: linear-gradient(#dfe0e5, #eeeff2) border-box;
+  }
+
+  & button:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Under the mouse it comes forward, and gives as it is pressed; what is hit keeps its place. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'] body:not([data-by-key]) .edge-key-face {
+    transition: scale var(--a30-hover) var(--a30-out);
+    &:hover {
+      scale: 1.1;
+    }
+    &:active {
+      scale: 0.94;
+      transition-duration: var(--a30-press);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .edge-key button {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+}

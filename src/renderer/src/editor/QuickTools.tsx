@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
-import { Select } from '../ui/Field';
+import { LOWER_THIRD_FONTS } from '../../../shared/lower-thirds/templates/lower-third-fonts';
+import { Select } from '../ui/panels/Field';
 import {
   AArrowDown,
   AArrowUp,
@@ -20,13 +20,13 @@ import {
   Trash2,
   Type,
   Underline,
-} from '../ui/icons';
-import { cx } from '../ui/cx';
+} from '../ui/drawing/icons';
+import { cx } from '../ui/drawing/cx';
 import { AddTool, addTextBox, type Pictures } from './AddTools';
 import { ColourTool } from './ColourTool';
-import { BackgroundTool } from './DesignTools';
+import { BackgroundTool } from './tools/DesignTools';
 import { commit, useEditor } from './editor-store';
-import { CropDialog } from './InsertTools';
+import { CropDialog } from './tools/InsertTools';
 import {
   alignSelected,
   deleteSelectedObjects,
@@ -35,9 +35,9 @@ import {
   orderSelected,
   theseNames,
   turnSelected,
-} from './object-actions';
+} from './canvas/object-actions';
 import { findSlide, mapElements, setShapeFill } from './ops';
-import { Divider, GROUP_ROW, NamedTool, NumberTool, Tool } from './RibbonParts';
+import { Divider, GROUP_ROW, NamedTool, NumberTool, Tool } from './tools/RibbonParts';
 import { SlideChangesKey } from './SlideTransition';
 import { USUAL_FONT, useWords } from './use-words';
 

@@ -1,7 +1,7 @@
 import { makePictureCopy } from './make-copy';
 
 /*
- * The hidden window that makes pictures' sharpened copies (Session 26f; src/main/media/sharpened.ts): one at a
+ * The hidden window that makes pictures' sharpened copies (Session 26f; src/main/media/pictures/sharpened.ts): one at a
  * time, each picture's bytes through the bridge and the copy back the same way. The display copies have a window
  * and a page of their own (display-main.ts, display-copy.html).
  */

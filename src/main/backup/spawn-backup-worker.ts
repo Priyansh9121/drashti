@@ -1,7 +1,7 @@
 import { join } from 'node:path';
-import { log } from '../log';
+import { log } from '../logs/log';
 import { type FromBackupWorker, HURRY, type ToBackupWorker } from './protocol';
-import { forkUtility } from '../utility-fork';
+import { forkUtility } from '../app/utility-fork';
 
 export interface BackupWorker {
   post(message: ToBackupWorker): void;

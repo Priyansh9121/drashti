@@ -61,7 +61,7 @@ it('the engine’s word of the time ends no such hold, and is no change of the s
   vi.resetModules();
   const { connectEngineSource, useEngine } = await import('./engine-store');
   const { onShowChanged } = await import('./show-changed');
-  const clock = await import('../render/clock');
+  const clock = await import('../render/timer/clock');
   const hearClock = vi.spyOn(clock, 'hearClock');
   let send: (message: EngineMessage) => void = () => undefined;
   const state = initialEngineState();
@@ -173,7 +173,7 @@ async function preparedGo(operator = true, lead = 120) {
   vi.useFakeTimers();
   vi.resetModules();
   const { connectEngineSource, useEngine } = await import('./engine-store');
-  const cue = await import('../render/cue-started');
+  const cue = await import('../render/video/start/cue-started');
   let send: (message: EngineMessage) => void = () => undefined;
   const resync = vi.fn();
   const state = initialEngineState();

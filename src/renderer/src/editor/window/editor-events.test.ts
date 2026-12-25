@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TextElement } from '../../../../shared/model';
-import type { EditDoc } from '../../../../shared/slide-edit';
+import type { TextElement } from '../../../../shared/slides/model';
+import type { EditDoc } from '../../../../shared/decks/slide-edit';
 import { commit, setCloseWindow, stopEditing, useEditor } from '../editor-store';
 import { findSlide, mapElements, newSlide } from '../ops';
-import { finishTextEditing } from '../TextBoxEditor';
+import { finishTextEditing } from '../words/TextBoxEditor';
 import { closeAsked, editAsked, editorHasChanges } from './editor-events';
 
-vi.mock('../TextBoxEditor', () => ({ finishTextEditing: vi.fn() }));
+vi.mock('../words/TextBoxEditor', () => ({ finishTextEditing: vi.fn() }));
 
 const box: TextElement = {
   id: 'box',

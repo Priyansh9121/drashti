@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react';
-import { shortcutText } from '../../../shared/keymap';
-import { useKeymapNow } from '../operator/single-keys-store';
-import { PlacedInParent } from '../render/Placed';
-import { SlideView } from '../render/SlideView';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { LogOut } from '../ui/icons';
-import { Kbd } from '../ui/Kbd';
+import { shortcutText } from '../../../shared/controls/keymap';
+import { useKeymapNow } from '../operator/keys/single-keys-store';
+import { PlacedInParent } from '../render/slide/Placed';
+import { SlideView } from '../render/slide/SlideView';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { LogOut } from '../ui/drawing/icons';
+import { Kbd } from '../ui/drawing/Kbd';
 import { openWelcome } from '../setup/Welcome';
-import { Columns } from '../operator/Layout';
-import { LiveLines, LivePreview } from '../operator/LivePreview';
-import { NextBack, Oops } from '../operator/NextBack';
-import type { OperatorAction } from '../../../shared/keymap';
+import { Columns } from '../operator/layout/Layout';
+import { LiveLines, LivePreview } from '../operator/live/LivePreview';
+import { NextBack, Oops } from '../operator/keys/NextBack';
+import type { OperatorAction } from '../../../shared/controls/keymap';
 import { runPractice, stopPractice, usePractice } from './practice-store';
 
 /*

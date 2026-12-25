@@ -1,5 +1,5 @@
-import type { RestoreOutcome } from '../library/backup';
-import type { Pages } from '../library/pages';
+import type { RestoreOutcome } from '../library/backup/backup';
+import type { Pages } from '../library/pdf/pages';
 import { BackupStopped } from './pooled';
 import type { FromBackupWorker, ToBackupWorker } from './protocol';
 import type { BackupWorker } from './spawn-backup-worker';
@@ -38,7 +38,7 @@ function answerOf<T extends FromBackupWorker['type']>(
 }
 
 /**
- * A library file read whole (library/pages.ts) in a backup worker of its own, for a backup or a restore by hand: a large
+ * A library file read whole (library/pdf/pages.ts) in a backup worker of its own, for a backup or a restore by hand: a large
  * one, or one on a slow stick, never holds the show up (alpha.31).
  */
 export async function readInWorker(
@@ -50,7 +50,7 @@ export async function readInWorker(
   return (await answerOf(worker, { type: 'read', file, readonly }, 'read', ms)).pages;
 }
 
-/** The library put in order (library/in-order.ts) in a backup worker of its own. */
+/** The library put in order (library/backup/in-order.ts) in a backup worker of its own. */
 export async function mendInWorker(worker: BackupWorker, file: string): Promise<void> {
   await answerOf(worker, { type: 'mend', file }, 'mended');
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RenderSlide } from '../model';
+import type { RenderSlide } from '../slides/model';
 import { mediaToPreload } from './preload';
 
 const slide: RenderSlide = {

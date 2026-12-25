@@ -1,9 +1,9 @@
-import { isLowerThirdAnimation } from '../../../shared/lower-third-animations';
-import type { LowerThird, LowerThirdInput, LowerThirdLook } from '../../../shared/lower-thirds';
+import { isLowerThirdAnimation } from '../../../shared/lower-thirds/designs/lower-third-animations';
+import type { LowerThird, LowerThirdInput, LowerThirdLook } from '../../../shared/lower-thirds/lower-thirds';
 import { lowerThirdLookSchema, lowerThirdSecondsSchema } from '../../../shared/testing/alpha17-lower-third';
 
 /*
- * Test fixture from v1.0.0-alpha.17 (9befbc8a): lookOf/lookColumn from main/db/lower-thirds.ts.
+ * Test fixture from v1.0.0-alpha.17 (9befbc8a): lookOf/lookColumn from main/db/show/lower-thirds.ts.
  * The shared fixture supplies the schemas and enumerations from the same tag.
  */
 

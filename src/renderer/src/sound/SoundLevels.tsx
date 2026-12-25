@@ -6,26 +6,26 @@ import {
   SOUND_KINDS,
   type SoundKind,
   type SoundLevel,
-} from '../../../shared/sound';
+} from '../../../shared/video-and-sound/sound';
 import { useEngine } from '../engine/engine-store';
 import { useNotice } from '../operator/actions';
-import { cx } from '../ui/cx';
-import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
-import { AlertTriangle, Speaker, Volume2, VolumeX } from '../ui/icons';
-import { Tooltip } from '../ui/Tooltip';
+import { cx } from '../ui/drawing/cx';
+import { ConsoleIcon30 } from '../ui/buttons/ConsoleButtonPaint';
+import { AlertTriangle, Speaker, Volume2, VolumeX } from '../ui/drawing/icons';
+import { Tooltip } from '../ui/panels/Tooltip';
 import { connectSound, useSound } from '../screens/sound-store';
 import { latestSender } from './latest-sender';
 import { StepKey, useLevelHands } from './LevelHands';
 // The sliders' quiet rail and thumb (the LIVE column audit's L6), wherever the levels are drawn.
-import '../ui/level.css';
-import '../operator/layout-live.css';
+import '../ui/panels/level.css';
+import '../operator/live/layout-live.css';
 
 /*
  * The sound's two levels (X33, the owner's ask of 19 Nov 2026: "a volume button for both audio and video ... including a
  * mute checkbox like a green or red toggle"), just above Audio under LIVE, in Pro and Simple Mode alike: Audio's (the
  * audio playlists and every sound) and Video's (the videos' sound), each 0 to 100 % with its switch, green with "Sound
  * on" or red with "Muted", an icon on each, so it never rests on colour alone. What they are is the engine's state
- * (shared/sound.ts), the one place every page that plays sound reads; the status bar says what is muted (MutedStatus).
+ * (shared/video-and-sound/sound.ts), the one place every page that plays sound reads; the status bar says what is muted (MutedStatus).
  */
 
 const NAMES: Readonly<Record<SoundKind, string>> = { audio: 'Audio', video: 'Video' };
@@ -64,7 +64,7 @@ export function SoundLevels({
   // Below 700 px tall the two levels share one row (alpha.28, ui29 P4e, the owner's "Compact LIVE block", 10 Dec): the
   // LIVE block keeps its whole 16:9 picture and still stands in CI's 1024 × 645 and Windows' 1008 × 681, 140 px left
   // under it (LiveColumn's LIVE_REST_MIN_PX). Each switch is then its icon and colour alone and each percent is said,
-  // not shown: both stay in the accessibility tree (a28-ui-live-size.spec.ts). Where Simple Mode's strip (its "strip"
+  // not shown: both stay in the accessibility tree (ui-live-size.spec.ts). Where Simple Mode's strip (its "strip"
   // container, SimpleApp.tsx) is under the 240 px they need side by side (6 + 124 + 8 + 96 + 6: a scrollbar's room
   // beside the LIVE column at its least, Windows' 17 px or a Mac's classic 11), they go one under the other, 4 px apart,
   // their sliders on one line as above 700 px tall, so neither ever lies over the other (operator-fit on GitHub
@@ -150,7 +150,7 @@ function LevelLine({
   );
   const mute = <MuteSwitch kind={kind} muted={level.muted} nameId={`${id}-name`} />;
   // Drawn as quietly as the time bars (the LIVE column audit's L6): its own track a 4 px rail with the level filled in
-  // the accent up to the thumb's centre, and the look's own 14 px thumb (ui/level.css, from --live-level); the native bar
+  // the accent up to the thumb's centre, and the look's own 14 px thumb (ui/panels/level.css, from --live-level); the native bar
   // went, which at 100 % was a heavy bar louder than Next. Muted, the fill takes the muted colour, so the row reads muted
   // beside its red switch (O7). The input keeps its 24 px target (targets-24.spec.ts). The Sound desk's is larger, and
   // its rail empty while muted (sound-desk.css).
@@ -252,7 +252,7 @@ function MuteSwitch({ kind, muted, nameId }: { kind: SoundKind; muted: boolean; 
 
 /**
  * What cannot be heard, said in red while it is (X33), so the hall is never silent unseen: a kind muted, or left at 0 %
- * (shared/sound.ts silentWords). In the status bar until alpha.28.1, a card with the notices since (NoticeArea): its
+ * (shared/video-and-sound/sound.ts silentWords). In the status bar until alpha.28.1, a card with the notices since (NoticeArea): its
  * place is there always, to be read out, and takes no room while it says nothing.
  */
 export function MutedStatus() {

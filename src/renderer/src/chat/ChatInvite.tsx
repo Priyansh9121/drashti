@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import type { ChatInvite } from '../../../shared/chat';
-import type { NetworkStatus } from '../../../shared/network';
-import { Button } from '../ui/Button';
-import { MessagesSquare } from '../ui/icons';
-import { SectionTitle } from '../ui/Panel';
-import { useTimeOfDay } from '../render/useNow';
+import type { ChatInvite } from '../../../shared/phones/chat';
+import type { NetworkStatus } from '../../../shared/phones/network';
+import { Button } from '../ui/buttons/Button';
+import { MessagesSquare } from '../ui/drawing/icons';
+import { SectionTitle } from '../ui/panels/Panel';
+import { useTimeOfDay } from '../render/timer/useNow';
 import { QR_CARD31, QrCode } from '../network/QrCode';
 import { connectChat, useChat } from './chat-store';
 
 /*
  * The pairing dialog's "Chat" QR (alpha.23, QA23-CHAT-1; the owner: "a few people scan and a group is created"): shown
- * for a while (shared/chat.ts CHAT_INVITE_TTL_MS), it lets more people into the chat, each phone that scans it paired
+ * for a while (shared/phones/chat.ts CHAT_INVITE_TTL_MS), it lets more people into the chat, each phone that scans it paired
  * by itself as a chat-only device (it reads and writes the chat, and nothing else). Pro Mode's, as pairing is.
  */
 

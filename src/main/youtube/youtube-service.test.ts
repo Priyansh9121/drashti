@@ -11,16 +11,16 @@ import {
   STANDIN_CLIENT_SECRET,
   type GoogleStandIn,
 } from '../../../tests/youtube-standin';
-import type { StreamStatus } from '../../shared/stream';
+import type { StreamStatus } from '../../shared/stream/stream';
 import {
   YOUTUBE_KEY_STILL_GOES,
   YOUTUBE_WORDS,
   type YouTubeResult,
   type YouTubeStatus,
-} from '../../shared/youtube';
-import { openDatabase, type Db } from '../db/database';
-import { SettingsRepo } from '../db/settings';
-import { StreamProfileRepo } from '../db/stream-profiles';
+} from '../../shared/stream/youtube';
+import { openDatabase, type Db } from '../db/base/database';
+import { SettingsRepo } from '../db/base/settings';
+import { StreamProfileRepo } from '../db/show/stream-profiles';
 import { endStream } from '../stream/end-stream';
 import { keptBy, NO_SECURE_STORAGE, type SecureStorage, StreamKeyStore } from '../stream/key-store';
 import { StreamService, type StreamServiceDeps } from '../stream/stream-service';

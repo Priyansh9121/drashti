@@ -1,9 +1,9 @@
 import { mediaToPreload, type PreloadMedia } from '../../../shared/engine/preload';
 import type { EngineState, UpNext } from '../../../shared/engine/state';
-import { DEFAULT_LIVE_GROUP_LOOK, type LiveGroupLook } from '../../../shared/looks';
-import type { Lang } from '../../../shared/model';
-import { hasPicture, lowerThird, programPicture } from '../../../shared/program';
-import type { StreamLayout } from '../../../shared/stream';
+import { DEFAULT_LIVE_GROUP_LOOK, type LiveGroupLook } from '../../../shared/controls/looks';
+import type { Lang } from '../../../shared/slides/model';
+import { hasPicture, lowerThird, programPicture } from '../../../shared/screens/program';
+import type { StreamLayout } from '../../../shared/stream/stream';
 
 /** Only the current picture's addresses and identity, never a retained engine state. */
 export interface CurrentPictureSelection {

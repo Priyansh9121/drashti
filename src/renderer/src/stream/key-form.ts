@@ -1,4 +1,4 @@
-import type { StreamProfiles, StreamProfilesResult } from '../../../shared/stream';
+import type { StreamProfiles, StreamProfilesResult } from '../../../shared/stream/stream';
 
 /** What Save key does to Stream settings' key field (KeyField), told by the form. */
 export interface KeyForm {

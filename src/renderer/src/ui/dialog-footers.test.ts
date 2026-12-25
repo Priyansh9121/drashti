@@ -42,7 +42,7 @@ function block(text: string, open: number): string {
 
 /**
  * A prop's string default in its file's destructured props (`keepLabel = 'Keep editing',`), or null: a button whose
- * words are only that prop ({keepLabel}) says those words unless it is given others (ui/KeepChanges.tsx, rc6).
+ * words are only that prop ({keepLabel}) says those words unless it is given others (ui/dialogs/KeepChanges.tsx, rc6).
  */
 function stringDefault(file: string, prop: string): string | null {
   const name = prop.replace(/\$/gu, '\\$');
@@ -106,8 +106,8 @@ describe('dialog footers: one order and one look', () => {
   it('reads the dialogs’ footers', () => {
     // Dozens of dialogs have one; Keep your changes? and Combine videos among them.
     expect(footers.length).toBeGreaterThan(50);
-    expect(footers.some((f) => f.at.startsWith('ui/KeepChanges.tsx'))).toBe(true);
-    expect(footers.some((f) => f.at.startsWith('library/CombineVideosDialog.tsx'))).toBe(true);
+    expect(footers.some((f) => f.at.startsWith('ui/dialogs/KeepChanges.tsx'))).toBe(true);
+    expect(footers.some((f) => f.at.startsWith('library/videos/CombineVideosDialog.tsx'))).toBe(true);
   });
 
   it('Cancel and Close are never a ghost and never pushed to the left: the same edged button in every dialog', () => {
@@ -138,10 +138,10 @@ describe('dialog footers: one order and one look', () => {
 
   it('“keep your changes?” asks the same way everywhere: Keep editing quiet at the left, throwing away in danger', () => {
     const asks = footers.filter((f) => f.buttons.some((b) => b.words === 'Keep editing'));
-    // Keep your changes? (ui/KeepChanges.tsx) and Edit Video's own (library/EditVideoDialog.tsx).
+    // Keep your changes? (ui/dialogs/KeepChanges.tsx) and Edit Video's own (library/videos/EditVideoDialog.tsx).
     expect(asks.map((f) => f.at.split(':')[0]).sort()).toEqual([
-      'library/EditVideoDialog.tsx',
-      'ui/KeepChanges.tsx',
+      'library/videos/EditVideoDialog.tsx',
+      'ui/dialogs/KeepChanges.tsx',
     ]);
     for (const f of asks) {
       const [keep, away] = f.buttons;

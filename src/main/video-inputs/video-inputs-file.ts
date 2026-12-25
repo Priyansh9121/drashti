@@ -6,8 +6,8 @@ import {
   VIDEO_INPUT_NAME_MAX,
   VIDEO_INPUTS_MAX,
   type VideoInput,
-} from '../../shared/video-inputs';
-import { readStateTwice, setAside } from '../state-file';
+} from '../../shared/video-and-sound/video-inputs';
+import { readStateTwice, setAside } from '../files/state-file';
 
 /*
  * This computer's video inputs (Session 50): each camera or capture input the operator named in Media ("Input

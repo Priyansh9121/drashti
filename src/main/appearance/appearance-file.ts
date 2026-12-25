@@ -8,20 +8,20 @@ import {
   LAYOUTS,
   type InterfaceMotion,
   type Layout,
-} from '../../shared/appearance/appearances';
-import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/derive';
-import { SWITCH_STYLES, type SwitchStyle } from '../../shared/appearance/switches';
-import { readStateTwice, setAside } from '../state-file';
+} from '../../shared/appearance/colours/appearances';
+import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/colours/derive';
+import { SWITCH_STYLES, type SwitchStyle } from '../../shared/appearance/switches/switches';
+import { readStateTwice, setAside } from '../files/state-file';
 import {
   ARRANGEMENT_IDS,
   DEFAULT_ARRANGEMENT,
   arrangementOrDefault,
   type ArrangementId,
-} from '../../shared/appearance/arrangements';
+} from '../../shared/appearance/arrangements/arrangements';
 import {
   readArrangementColourState,
   type ArrangementColourState,
-} from '../../shared/appearance/arrangement-colour-state';
+} from '../../shared/appearance/colours/arrangement-colour-state';
 
 /*
  * The appearance this computer shows (Sessions 39–40): kept in the data folder beside the role, never in the

@@ -1,4 +1,4 @@
-import type { LinkCaptionTrack, VideoDetails, YouTubeChoice } from '../../shared/links';
+import type { LinkCaptionTrack, VideoDetails, YouTubeChoice } from '../../shared/library/links';
 import type { LinkErrorCode } from './http';
 import type { YoutubeProblemCode } from './youtube';
 import type { YtDlpLaunch } from './youtube-run';

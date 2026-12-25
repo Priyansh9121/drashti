@@ -1,4 +1,4 @@
-import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers';
+import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers/wallpapers';
 
 export interface WallpaperRowModel {
   words: string;

@@ -1,19 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Ref } from 'react';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
 import {
   encodeWifiQr,
   readWifiJoin,
   WIFI_ENTERPRISE_REFUSAL,
   type WifiJoinDetails,
   type WifiJoinResult,
-} from '../../../shared/wifi-qr';
-import { Button } from '../ui/Button';
-import { Field, Select, TextInput } from '../ui/Field';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Checkbox } from '../ui/Toggle';
-import { WaitWords } from '../ui/Waiting';
+} from '../../../shared/phones/wifi-qr';
+import { Button } from '../ui/buttons/Button';
+import { Field, Select, TextInput } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { WaitWords } from '../ui/numbers/Waiting';
 import { QrCode } from './QrCode';
 
 const PRIVATE = { [REPORT_PRIVATE_ATTR]: '' };

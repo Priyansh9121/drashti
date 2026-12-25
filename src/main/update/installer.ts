@@ -4,7 +4,7 @@ import { closeSync, createReadStream, openSync, readSync, statSync, writeFileSyn
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { log } from '../log';
+import { log } from '../logs/log';
 import { SYSTEM_HELPERS, windowsRoot } from '../system/helper-paths';
 
 /*

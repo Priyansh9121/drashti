@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { CALENDAR_LANGS } from '../calendar';
-import { lowerThirdSchema } from '../lower-thirds';
-import { MESSAGE_SECONDS } from '../message-look';
-import { messageLookSchema } from '../message-checks';
-import { STAGE_MESSAGE_SIZES, stageColorSchema } from '../stage-message';
-import { hexColorSchema, idSchema } from '../model-schema';
+import { CALENDAR_LANGS } from '../calendar/calendar';
+import { lowerThirdSchema } from '../lower-thirds/lower-thirds';
+import { MESSAGE_SECONDS } from '../messages-and-timers/message-look';
+import { messageLookSchema } from '../messages-and-timers/message-checks';
+import { STAGE_MESSAGE_SIZES, stageColorSchema } from '../stage/stage-message';
+import { hexColorSchema, idSchema } from '../slides/model-schema';
 import { playingSchema } from './playing';
 import {
   type AudioChoice,
@@ -81,7 +81,7 @@ const pipSourceChoice = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('input'), inputId: id }),
 ]);
 
-/** A Picture in Picture layout's id (alpha.28, P10: shared/pip-layouts.ts), never the layout itself. */
+/** A Picture in Picture layout's id (alpha.28, P10: shared/pip/pip-layouts.ts), never the layout itself. */
 const pipLayoutId = z.string().min(1).max(128);
 
 /** An audio playlist as the main process reads it from the library (its tracks in play order). */
@@ -186,7 +186,7 @@ export const engineCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('putBack') }),
   /**
    * Put it back no longer offered (alpha.27, the owner's review of 8 Dec, item 7: it lingered): the operator window
-   * sends it 10 s after Clear all (operator/put-back-offer.ts, its time held while the pointer or keyboard is on Put it
+   * sends it 10 s after Clear all (operator/keys/put-back-offer.ts, its time held while the pointer or keyboard is on Put it
    * back), and Clear all is back in its place. Only the offer ends: nothing is put back or taken down.
    */
   z.object({ type: z.literal('dropPutBack') }),

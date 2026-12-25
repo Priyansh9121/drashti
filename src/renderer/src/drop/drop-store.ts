@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { DropFolderView } from '../../../shared/drop-folder';
+import type { DropFolderView } from '../../../shared/playlists/drop-folder';
 
 /*
  * The drop folder in the operator window (Session 28): the dialog, opened by File › Drop Folder…. How it

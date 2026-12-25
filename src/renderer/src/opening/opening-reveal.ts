@@ -1,8 +1,8 @@
-import { OPENING_TIMES } from '../../../shared/opening';
-import { OPENING_REVEAL, openingLightFor } from '../../../shared/opening-light';
+import { OPENING_TIMES } from '../../../shared/wallpapers/opening';
+import { OPENING_REVEAL, openingLightFor } from '../../../shared/wallpapers/opening-light';
 
 /*
- * The lamp-light reveal's glow (alpha.28, the owner's pick of 11 Dec 2026; shared/opening-light.ts): its look, as it
+ * The lamp-light reveal's glow (alpha.28, the owner's pick of 11 Dec 2026; shared/wallpapers/opening-light.ts): its look, as it
  * holds, and its one track over the two seconds. Only transform and opacity move (the compositor's alone), on one
  * radial gradient drawn once at its own size (will-change keeps it from being drawn again as it grows): no filter, no
  * blur. Still (reduced motion, Interface motion Off): no bloom, the glow there whole and crossfaded to the photo.

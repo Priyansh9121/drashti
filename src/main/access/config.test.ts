@@ -6,7 +6,7 @@ import {
   accessConfigReal,
   accessKeyShaped,
   parseSetupLine,
-} from '../../shared/access-config';
+} from '../../shared/access/access-config';
 
 /*
  * The access list's address and public key built into Drashti (Session 54, E1): placeholders until the

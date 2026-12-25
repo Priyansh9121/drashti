@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MANUAL_CHAPTERS } from '../../shared/manual';
-import { featureGroups, guessFeatures, reportFeatures, SOMETHING_ELSE } from '../../shared/report-features';
+import { MANUAL_CHAPTERS } from '../../shared/help/manual';
+import {
+  featureGroups,
+  guessFeatures,
+  reportFeatures,
+  SOMETHING_ELSE,
+} from '../../shared/help/report-features';
 
 /*
  * Help › Report a Problem…'s features are the Drashti Manual's (x49, Q60-38: one catalogue with x37's Manual): every

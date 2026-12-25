@@ -1,6 +1,6 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
-import { STOPPED_REFUSAL } from '../../shared/access';
-import type { InvokeChannel, InvokeResult } from '../../shared/ipc';
+import { STOPPED_REFUSAL } from '../../shared/access/access';
+import type { InvokeChannel, InvokeResult } from '../../shared/bridge/ipc';
 import { ipcRequestAllowed } from '../security/ipc-authority';
 
 /**
@@ -154,7 +154,7 @@ export function sayUnsaved(says: typeof unsaved): void {
 /**
  * What a request whose handler threw answers: not done, in words, in the shape its own refusal has (the slide editor
  * waited at "Saving…" for ever for an answer that never came, and nothing said why). `again`: only for now, so an Undo
- * keeps its step to be pressed again (renderer library/undo.ts). Any other error is thrown on.
+ * keeps its step to be pressed again (renderer library/undo/undo.ts). Any other error is thrown on.
  */
 function answerFor(channel: string, error: unknown, changes: boolean): unknown {
   const words = unsaved?.words(error) ?? null;

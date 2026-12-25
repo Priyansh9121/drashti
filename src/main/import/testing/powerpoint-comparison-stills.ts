@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { readZipEntries } from '../zip';
+import { readZipEntries } from '../files/zip';
 import { eotOf, fontPanose, sfntFromWoff } from './embedded-font';
 import { DECK_HEIGHT, makeTestDeck, placeholderDeckMedia } from './make-deck';
 import { makeZip } from './zip-writer';

@@ -1,20 +1,25 @@
 import { existsSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
-import type { BackupRun, BackupSchedule, BackupsResult, ScheduledBackupsView } from '../../shared/backups';
+import type {
+  BackupRun,
+  BackupSchedule,
+  BackupsResult,
+  ScheduledBackupsView,
+} from '../../shared/library/backups';
 import {
   backupScheduleSchema,
   keptBackupSchedule,
   leftOutText,
   SCHEDULED_FOLDER,
-} from '../../shared/backups';
-import { nextScheduleTime, scheduleTimes } from '../../shared/schedule';
+} from '../../shared/library/backups';
+import { nextScheduleTime, scheduleTimes } from '../../shared/calendar/schedule';
 import type { BackupWorker } from './spawn-backup-worker';
-import { plural } from '../../shared/text';
-import { parsePlain } from '../../shared/plain-parse';
+import { plural } from '../../shared/words/text';
+import { parsePlain } from '../../shared/words/plain-parse';
 import { isInsideOrSame } from '../media/contained';
 
 /*
- * Scheduled backups (shared/backups.ts) as the main process runs them: the
+ * Scheduled backups (shared/library/backups.ts) as the main process runs them: the
  * schedule from the library's settings, the times as they come (by the
  * schedules' clock, like the arti's), and one backup worker at a time. A
  * time with no folder there is skipped, with a warning; while the stream is

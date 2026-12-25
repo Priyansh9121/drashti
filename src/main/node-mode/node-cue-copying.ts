@@ -1,4 +1,4 @@
-import type { NodeVideoCueReport } from '../../shared/nodes';
+import type { NodeVideoCueReport } from '../../shared/nodes/nodes';
 
 /** One word for each screen, on one cue. */
 const words = (
@@ -12,11 +12,11 @@ const words = (
  * each of its screens. Its screens' first frame cannot come before the whole file is here (node-app.ts: a page's request
  * for it waits for the copy, and its word is dropped until then), and Main waited for it: a playlist's crossfade into a
  * large video held every hall screen on the outgoing video's last frame until this one computer had copied the file.
- * Told `copying`, Main does not wait for it (engine/cue-participants.ts NodeCopies; Q60-44 A, the video plays on
+ * Told `copying`, Main does not wait for it (engine/videos/cue-participants.ts NodeCopies; Q60-44 A, the video plays on
  * everywhere else). Once the file lands, `loading` for each screen: Main waits for its first frame again, as before N2,
  * so a copy done before Go is waited for as it always was. A page that says a cue ready before it draws it (its warm-up,
  * or a key and fill screen under a cover: K27) says so once a cue, and this computer drops that word while the file is
- * copying (engine/cue-ready-word.ts nodeCueWord): it is kept, and said, `ready`, as the file lands (K30, bh-review
+ * copying (engine/videos/cue-ready-word.ts nodeCueWord): it is kept, and said, `ready`, as the file lands (K30, bh-review
  * B2-1). Before, Main listed that screen again as loading and Go waited for good.
  */
 export class NodeCueCopying {
@@ -50,7 +50,7 @@ export class NodeCueCopying {
   }
 
   /**
-   * A hall page's picture word that node-app.ts dropped (`word` as engine/cue-ready-word.ts cueReadyWord reads it): one
+   * A hall page's picture word that node-app.ts dropped (`word` as engine/videos/cue-ready-word.ts cueReadyWord reads it): one
    * on the cue whose file is still copying is kept, a ready (K30) until the file lands, anything else forgetting it.
    */
   dropped(cueId: unknown, screenId: string | undefined, word: boolean | 'withdrawn' | null): void {

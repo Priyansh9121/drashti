@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SabhaFlow, SabhaFlowChoice } from '../../../shared/sabha-flow';
-import { FIRST_PDF_ONLY, FLOW_CHOSEN_IN_PRO, ONLY_A_PDF } from '../../../shared/sabha-flow-drop';
+import type { SabhaFlow, SabhaFlowChoice } from '../../../shared/sabha-flow/sabha-flow';
+import { FIRST_PDF_ONLY, FLOW_CHOSEN_IN_PRO, ONLY_A_PDF } from '../../../shared/sabha-flow/sabha-flow-drop';
 import {
   cancelDroppedFlow,
   chooseFlow,

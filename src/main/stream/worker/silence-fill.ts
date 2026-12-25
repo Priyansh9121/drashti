@@ -1,4 +1,4 @@
-import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream';
+import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream/stream';
 
 /*
  * When the stream's encoder writes silence in place of sound (pipeline.ts fillSilence: "Sound keeps the clock; without

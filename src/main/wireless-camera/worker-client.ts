@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { CameraSignal, WirelessCameraView } from '../../shared/wireless-camera';
+import type { CameraSignal, WirelessCameraView } from '../../shared/phones/wireless-camera';
 import type { CameraInvitation } from './signaling-hub';
 import type { CameraSecureServerOptions } from './secure-server';
 import { spawnCameraWorker, type CameraWorkerProcess } from './worker-process';

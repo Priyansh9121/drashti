@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from '../db/database';
+import { LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from '../db/base/database';
 import { sourceWrite } from './source-write';
 
 describe('prepared-source hidden-media writes', () => {

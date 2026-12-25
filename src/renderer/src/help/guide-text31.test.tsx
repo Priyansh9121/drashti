@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
-import { parseMarkdown } from '../../../shared/markdown';
+import { parseMarkdown } from '../../../shared/words/markdown';
 import { GuideText } from './GuideText';
 
 const long = parseMarkdown(

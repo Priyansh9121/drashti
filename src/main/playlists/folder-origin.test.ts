@@ -1,7 +1,7 @@
 import { posix, win32 } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { openDatabase } from '../db/database';
-import { PlaylistRepo } from '../db/playlists';
+import { openDatabase } from '../db/base/database';
+import { PlaylistRepo } from '../db/playlists/playlists';
 import { filesFitFolders, markedFromFolder } from './folder-origin';
 import { makeFolderPlaylist } from './folder-playlist';
 

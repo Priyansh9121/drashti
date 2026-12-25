@@ -1,5 +1,5 @@
-import type { ScreenState } from '../../../shared/screens';
-import type { BadgeTone } from '../ui/Badge';
+import type { ScreenState } from '../../../shared/screens/screens';
+import type { BadgeTone } from '../ui/drawing/Badge';
 
 /** How a screen stands, in words, wherever a screen is named. */
 export const SCREEN_STATES: Record<ScreenState, { text: string; tone: BadgeTone }> = {

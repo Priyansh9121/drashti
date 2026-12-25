@@ -2,20 +2,20 @@ import { BrowserWindow, type IpcMainInvokeEvent, type Rectangle, type WebContent
 import { z } from 'zod';
 import type { CommandResult, EngineCommand } from '../../shared/engine/commands';
 import type { EngineState } from '../../shared/engine/state';
-import { IPC } from '../../shared/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 import {
   type LowerThird,
   type StudioCloseReason,
   type StudioClosing,
   type StudioOpen,
   STUDIO_TITLE,
-} from '../../shared/lower-thirds';
-import { STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../../shared/lower-third-words';
-import { idSchema } from '../../shared/model-schema';
-import type { StudioLiveMessage } from '../../shared/studio-live';
+} from '../../shared/lower-thirds/lower-thirds';
+import { STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../../shared/lower-thirds/lower-third-words';
+import { idSchema } from '../../shared/slides/model-schema';
+import type { StudioLiveMessage } from '../../shared/lower-thirds/studio-live';
 import { ownWindowKey } from '../access/access-list-window';
 import { handle } from '../ipc/handle';
-import type { RendererWatchdog } from '../watchdog';
+import type { RendererWatchdog } from '../app/selftest/watchdog';
 import { windowIcon } from '../windows/app-icon';
 import { QuitQuestion } from '../windows/quit-question';
 import { loadPage } from '../windows/renderer';
@@ -110,7 +110,7 @@ export class LowerThirdsStudio {
     });
     win.webContents.on('before-input-event', (event, input) => {
       const own = ownWindowKey(input, process.platform);
-      // Undo and Redo go on to its page and the menu, which asks the window with the keyboard (ui/edit-undo.ts).
+      // Undo and Redo go on to its page and the menu, which asks the window with the keyboard (ui/panels/edit-undo.ts).
       if (own === null || own === 'undo' || own === 'redo') return;
       event.preventDefault();
       if (own === 'close') win.close();
@@ -303,7 +303,7 @@ const openSchema = z.union([
 
 /**
  * The studio's own channels: open it (the operator window), and show or hide a lower third as the library has it
- * (the operator window or the studio; Simple Mode refuses them: main/simple-mode.ts).
+ * (the operator window or the studio; Simple Mode refuses them: main/modes/simple-mode.ts).
  */
 export function handleStudio(o: {
   studio: LowerThirdsStudio;

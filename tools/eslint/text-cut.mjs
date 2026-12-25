@@ -2,12 +2,12 @@ import { relative, sep } from 'node:path';
 import ts from 'typescript';
 
 /*
- * drashti/text-cut (Sessions 31–36, I18N-5): words are cut with cutText (src/shared/text.ts), which never
+ * drashti/text-cut (Sessions 31–36, I18N-5): words are cut with cutText (src/shared/words/text.ts), which never
  * splits a letter. `.slice(0, n)`, `.substring(0, n)` or `.substr(0, n)` on a string counts UTF-16 units and
  * can cut a Gujarati or Hindi conjunct (ક્ષ, क्ष), a vowel sign or an emoji in two. The receiver's type
  * decides (an array's slice is fine). Ids and codes (a colour, a time, a hash, a pairing code) and cuts at a
  * character the code found (an extension's dot, a newline) are allowed by name in eslint.config.mjs:
- * `allow` lists each as [file, the call's text, why]. src/main/text-cut-lint.test.ts plants one.
+ * `allow` lists each as [file, the call's text, why]. tests/rules/code/text-cut-lint.test.ts plants one.
  */
 
 const CUTS = new Set(['slice', 'substring', 'substr']);
@@ -30,7 +30,7 @@ export default {
       },
     ],
     messages: {
-      cut: 'Cut words with cutText (src/shared/text.ts): {{call}} can split a letter (ક્ષ, क्ष). An id or a code: allow it by name in eslint.config.mjs (drashti/text-cut).',
+      cut: 'Cut words with cutText (src/shared/words/text.ts): {{call}} can split a letter (ક્ષ, क्ष). An id or a code: allow it by name in eslint.config.mjs (drashti/text-cut).',
     },
   },
   create(context) {

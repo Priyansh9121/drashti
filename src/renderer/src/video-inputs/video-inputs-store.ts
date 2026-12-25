@@ -4,10 +4,10 @@ import type {
   VideoInput,
   VideoInputFields,
   VideoInputStatus,
-} from '../../../shared/video-inputs';
+} from '../../../shared/video-and-sound/video-inputs';
 import { dispatch } from '../operator/actions';
-import { loadOnceDrawnAndIdle } from '../render/once-drawn-idle';
-import { inputDeviceNames } from '../render/video-input-state';
+import { loadOnceDrawnAndIdle } from '../render/warm-up/once-drawn-idle';
+import { inputDeviceNames } from '../render/video/video-input-state';
 import { inputOfName } from './words';
 
 /*

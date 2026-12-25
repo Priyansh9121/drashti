@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Mark } from '../../ui/Mark';
-import { Notice } from '../../ui/Notice';
-import { Loading } from '../../ui/States';
+import { Mark } from '../../ui/drawing/Mark';
+import { Notice } from '../../ui/dialogs/Notice';
+import { Loading } from '../../ui/panels/States';
 import { ConnectionChip } from '../Connection';
 import { api, current, forgetPairing, keepPairing } from '../device';
 import { startFeed, useFeed } from '../feed';

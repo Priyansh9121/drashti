@@ -1,30 +1,30 @@
 /*
  * The window's own tokens (alpha.28 UI pass): the --d-* colours, corners, type and the hooks every area uses
- * (data-section-title), said on <html> as data-layout="saral" (src/shared/appearance/draw.ts), calm and warm. The two
+ * (data-section-title), said on <html> as data-layout="saral" (src/shared/appearance/colours/draw.ts), calm and warm. The two
  * Layouts beside it, Ek and Rekha, went in alpha.31: nobody could choose them since alpha.30. Each area's own look is in
  * its own file (reports/ui29/build/P0-contract.md says where).
  *
  * Every colour is a mix of the shown appearance's own colours, never one of its own, so every appearance draws it
- * (src/main/layout-contrast.test.ts measures the words on each). The audience's screens (body.output) and the phones
+ * (tests/rules/look/colours-and-movement/layout-contrast.test.ts measures the words on each). The audience's screens (body.output) and the phones
  * (body.web) never take data-layout: the phones draw with the same tokens.
  *
  * Nothing here moves. A change of appearance is drawn at once (the preload ends every transition in the same call:
- * src/preload/index.ts), and the motion's own rules are ui/motion.css's.
+ * src/preload/index.ts), and the motion's own rules are ui/movement/motion.css's.
  */
-@import '../render/layout-fonts.css';
+@import '../render/letters/layout-fonts.css';
 
 /* ---------- the colours: one set, said again in every zone so it mixes that zone's own surfaces ---------- */
 :root,
 body,
 [data-zone] {
   /* What a pointed-at or pressed control is drawn on: the surface it rests on (the zone's own panel, as Saral's sides warm
-     it: P2's layout-left.css), so the fills keep the words' contrast there (src/main/layout-contrast.test.ts). */
+     it: P2's layout-left.css), so the fills keep the words' contrast there (tests/rules/look/colours-and-movement/layout-contrast.test.ts). */
   --d-hover-base: var(--color-panel);
   /* The look's next colour (bhagwa) warms what is pointed at, and the sides. */
   --d-warm: var(--color-next);
   --d-hover: color-mix(in oklab, var(--d-hover-base) 88%, var(--d-warm) 12%);
   --d-hover-strong: color-mix(in oklab, var(--d-hover-base) 84%, var(--d-warm) 16%);
-  /* Pressed: the stronger fill, under the Sutra's sink and shade (ui/motion.css). */
+  /* Pressed: the stronger fill, under the Sutra's sink and shade (ui/movement/motion.css). */
   --d-press: var(--d-hover-strong);
   --d-lit: color-mix(in oklab, var(--d-warm) 60%, transparent);
   /* Never set --color-panel from a --d-* token: these are said from --color-panel in every zone, so that would be a

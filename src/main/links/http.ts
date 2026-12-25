@@ -1,4 +1,4 @@
-import { downloadHostAllowed } from '../../shared/links';
+import { downloadHostAllowed } from '../../shared/library/links';
 
 /*
  * The download process's requests (Session 25b). Redirects are never

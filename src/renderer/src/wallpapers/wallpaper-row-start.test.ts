@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FileTarget } from '../files/file-menu';
 import { fileMenuEntries } from '../files/file-menu';
-import { usePlaylists } from '../playlists/playlist-store';
+import { usePlaylists } from '../playlists/panel/playlist-store';
 import type * as WallpaperStore from './wallpaper-store';
 import { watchWallpapers } from './wallpaper-store';
 import { startWallpaperRow } from './WallpaperRow';

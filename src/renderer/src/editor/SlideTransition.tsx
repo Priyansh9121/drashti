@@ -1,13 +1,13 @@
 import { useCallback, useState } from 'react';
-import { chunk31 } from '../ui/chunk31';
-import { Sparkles } from '../ui/icons';
-import { TransitionSelect31 } from '../ui/TransitionOptions30';
+import { chunk31 } from '../ui/chunk';
+import { Sparkles } from '../ui/drawing/icons';
+import { TransitionSelect31 } from '../ui/movement/TransitionOptions';
 import { commit, sayDone, useEditor } from './editor-store';
 import { findSlide, mapSlide } from './ops';
-import { Tool } from './RibbonParts';
-import { changeOf, chosenTransition, plainFor, withChange } from './slide-changes';
+import { Tool } from './tools/RibbonParts';
+import { changeOf, chosenTransition, plainFor, withChange } from './tools/slide-changes';
 
-const slideChanges = chunk31(() => import('./SlideChanges'));
+const slideChanges = chunk31(() => import('./tools/SlideChanges'));
 
 /** How the slide shown comes on: the one choice of it in the tools (its time and pace are in Motion). */
 export function SlideTransition({ className }: { className?: string }) {

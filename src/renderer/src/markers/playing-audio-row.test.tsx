@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AudioLayer, initialEngineState } from '../../../shared/engine/state';
 import { useEngine } from '../engine/engine-store';
 import type * as EngineStore from '../engine/engine-store';
-import { useMode } from '../operator/mode-store';
-import type * as ModeStore from '../operator/mode-store';
+import { useMode } from '../operator/top-bar/mode-store';
+import type * as ModeStore from '../operator/top-bar/mode-store';
 import { usePractice } from '../practice/practice-store';
 import type * as PracticeStore from '../practice/practice-store';
-import { holdClock } from '../render/clock';
+import { holdClock } from '../render/timer/clock';
 import * as Bars from './PlayingBars';
 
 // SSR must read each real store's current fixture rather than its construction snapshot.
@@ -23,7 +23,7 @@ vi.mock('../engine/engine-store', async (original) => {
     ),
   };
 });
-vi.mock('../operator/mode-store', async (original) => {
+vi.mock('../operator/top-bar/mode-store', async (original) => {
   const actual = await original<typeof ModeStore>();
   return {
     ...actual,

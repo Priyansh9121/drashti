@@ -1,5 +1,5 @@
 import { BrowserWindow } from 'electron';
-import { packaged, sw } from '../switches';
+import { packaged, sw } from '../app/switches';
 import { loadPage } from './renderer';
 import { secureWebPreferences } from './web-preferences';
 

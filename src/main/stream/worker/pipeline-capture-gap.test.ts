@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type * as ChildProcess from 'node:child_process';
 import type * as Fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
 import { AUDIO_TRACK, MkvWriter } from './mkv';
 import { StreamPipeline } from './pipeline';
 

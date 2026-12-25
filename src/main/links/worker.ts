@@ -1,5 +1,5 @@
 import { constants, setPriority } from 'node:os';
-import { diskFreeBytes } from '../disk-free';
+import { diskFreeBytes } from '../logs/disk-free';
 import { electronGet } from './electron-get';
 import type { ToWorker } from './protocol';
 import { linkWorker } from './worker-logic';

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { type Db, openDatabase } from '../db/database';
-import { PlaylistRepo } from '../db/playlists';
-import { PresentationRepo } from '../db/presentations';
+import { type Db, openDatabase } from '../db/base/database';
+import { PlaylistRepo } from '../db/playlists/playlists';
+import { PresentationRepo } from '../db/library/presentations';
 import {
   KIRTAN_PRESENTATION_NAME,
   PLACEHOLDERS_CHECKED_KEY,
   seedLibrary,
   seedPlaceholders,
   TEST_PRESENTATION_NAME,
-} from '../db/seed';
+} from '../db/base/seed';
 import { placeholderUses, removeUntouchedPlaceholders } from './placeholders';
 
 /*

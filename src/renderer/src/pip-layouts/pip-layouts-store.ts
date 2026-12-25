@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Rect } from '../../../shared/model';
+import type { Rect } from '../../../shared/slides/model';
 import {
   DEFAULT_PIP_LAYOUT_ID,
   duplicatePipLayout,
@@ -12,7 +12,7 @@ import {
   type PipLayoutBoxKind,
   type PipLayoutsResult,
   pipLayoutWithBox,
-} from '../../../shared/pip-layouts';
+} from '../../../shared/pip/pip-layouts';
 
 /*
  * Picture in Picture's layouts on a page (alpha.28, P10): the library's list as main tells it (any window that shows

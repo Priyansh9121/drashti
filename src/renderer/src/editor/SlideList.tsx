@@ -1,23 +1,33 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
-import { drawnGroupColor } from '../../../shared/group-colors';
-import type { RenderSlide } from '../../../shared/model';
-import type { EditSlide } from '../../../shared/slide-edit';
-import { slidesOf } from '../../../shared/slide-edit';
-import { OversetMark } from '../render/measure';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { dragsOver } from '../ui/drags-over';
-import '../ui/drop-line.css';
-import { ArrowDown, ArrowUp, Check, Combine, CopyPlus, EyeOff, Plus, SquareCheck, Trash2 } from '../ui/icons';
-import { nearing31, type Nearing31 } from '../ui/in-sight31';
-import type { MenuEntry, MenuPlace } from '../ui/Menu';
-import { isMenuKey, Menu, menuBelow, menuPlace } from '../ui/Menu';
-import { isSelectAll } from '../ui/select-many';
-import { plural } from '../ui/text';
-import { Truncate } from '../ui/Truncate';
+import { drawnGroupColor } from '../../../shared/slides/group-colors';
+import type { RenderSlide } from '../../../shared/slides/model';
+import type { EditSlide } from '../../../shared/decks/slide-edit';
+import { slidesOf } from '../../../shared/decks/slide-edit';
+import { OversetMark } from '../render/letters/measure';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { dragsOver } from '../ui/lists/drags-over';
+import '../ui/lists/drop-line.css';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Combine,
+  CopyPlus,
+  EyeOff,
+  Plus,
+  SquareCheck,
+  Trash2,
+} from '../ui/drawing/icons';
+import { nearing31, type Nearing31 } from '../ui/lists/in-sight';
+import type { MenuEntry, MenuPlace } from '../ui/dialogs/Menu';
+import { isMenuKey, Menu, menuBelow, menuPlace } from '../ui/dialogs/Menu';
+import { isSelectAll } from '../ui/lists/select-many';
+import { plural } from '../ui/drawing/text';
+import { Truncate } from '../ui/lists/Truncate';
 import { chooseSlide, chooseSlides, setChosenSlides } from './chosen-slides';
-import { HIDE_WHEN_SHORT, ONE_ROW_WHEN_SHORT } from './editor-fold';
+import { HIDE_WHEN_SHORT, ONE_ROW_WHEN_SHORT } from './canvas/editor-fold';
 import { useEditor } from './editor-store';
 import { pictureOf, SmallSlide } from './SmallSlide';
 import { canJoinSlides, findSlide, moveSlidesTo, slideWord } from './ops';
@@ -31,7 +41,7 @@ import {
   movedSlides,
   moveChosenSlides,
 } from './slide-actions';
-import { finishTextEditing } from './TextBoxEditor';
+import { finishTextEditing } from './words/TextBoxEditor';
 
 /** How far outside the list in view a slide's picture is drawn already, so scrolling finds it there. */
 const DRAWN_AHEAD_PX = 900;
@@ -203,7 +213,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       )}
       data-testid="editor-slides"
       data-direction={horizontal ? 'across' : 'down'}
-      // The one drop line stands upright between slides laid across (ui/drop-line.css).
+      // The one drop line stands upright between slides laid across (ui/lists/drop-line.css).
       data-drop-across={horizontal ? '' : undefined}
       onKeyDown={onKeyDown}
       onDragLeave={(e) => {

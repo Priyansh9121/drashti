@@ -129,7 +129,7 @@ describe('a control of a row given focus in the room (Y02)', () => {
 });
 
 /*
- * The arranged LIVE's split (operator/live-tool-split.ts; the lead's B, 16 Dec): at a squeeze the bar's room and the
+ * The arranged LIVE's split (operator/live/live-tool-split.ts; the lead's B, 16 Dec): at a squeeze the bar's room and the
  * rows after Go are given less than a row (26 px for the bar at 1024 × 645 with a cue up), and scroll in it. Keyboard
  * focus moving into either brings the focused control in whole (the lead's condition 2), by the room's own scroll alone.
  */

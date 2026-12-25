@@ -1,5 +1,5 @@
-import type { WaveformData } from '../../../shared/video-analysis';
-import { WAVE_BOX } from '../ui/time-bar';
+import type { WaveformData } from '../../../shared/video-and-sound/video-analysis';
+import { WAVE_BOX } from '../ui/numbers/time-bar';
 import { useAnalysis } from '../video-analysis/use-analysis';
 
 /*

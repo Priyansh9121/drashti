@@ -1,10 +1,10 @@
 import { useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent, RefObject } from 'react';
-import type { CropRect, CropShape, PercentBox, PixelSize } from '../../../shared/picture-look';
-import { CROP_SHAPES, dragCrop, FULL_CROP, shapedCrop } from '../../../shared/picture-look';
-import { placed } from '../render/picture-looks';
-import { radioKeys, radioTabIndex } from '../ui/radio';
-import { stillHeld } from '../ui/still-held';
+import type { CropRect, CropShape, PercentBox, PixelSize } from '../../../shared/slides/picture-look';
+import { CROP_SHAPES, dragCrop, FULL_CROP, shapedCrop } from '../../../shared/slides/picture-look';
+import { placed } from '../render/slide/picture-looks';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
+import { stillHeld } from '../ui/lists/still-held';
 
 /*
  * The crop's box (the Picture editor's, Session 55, Part 5): a frame dragged over the whole picture, its sides and

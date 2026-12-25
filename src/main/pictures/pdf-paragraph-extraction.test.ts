@@ -4,8 +4,8 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type * as PdfJs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { editablePdfPage } from '../../shared/pdf-edit-page';
-import { pdfParagraphs } from '../../shared/pdf-paragraphs';
+import { editablePdfPage } from '../../shared/pdf/pdf-edit-page';
+import { pdfParagraphs } from '../../shared/pdf/pdf-paragraphs';
 
 let pdfjs: typeof PdfJs;
 let workerBefore: PropertyDescriptor | undefined;

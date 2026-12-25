@@ -1,4 +1,4 @@
-import { slideShowing } from '../picture-look';
+import { slideShowing } from '../slides/picture-look';
 import type { EngineState } from './state';
 
 /** What holds a moment by the computer's clock, in the show's state and in what Back, Oops and Put it back keep. */
@@ -30,7 +30,7 @@ const atItsStart = (seek: unknown, startedAt: number, startMs: number): boolean 
  * (its `seek`). Called again it gives the same object for the same one, so what the engine compares stays comparable.
  */
 export function momentsMovedBy(by: number, done = new WeakMap<object, unknown>()): <T>(value: T) => T {
-  /** A live zoom's word for the slide it is of, by when that came on (shared/picture-look.ts); a background's stays. */
+  /** A live zoom's word for the slide it is of, by when that came on (shared/slides/picture-look.ts); a background's stays. */
   const showing = (word: string): string => {
     const shownAt = /^slide:(\d+)$/u.exec(word)?.[1];
     return shownAt === undefined ? word : slideShowing(Number(shownAt) + by);
@@ -72,9 +72,9 @@ export function momentsMovedBy(by: number, done = new WeakMap<object, unknown>()
 /**
  * The show as one page draws it (alpha.31): by a time that nobody sets. Each message says how far Main's clock has been
  * set in all since this run began (`clockSet`), every moment in the state moved with it; the page takes that off again,
- * here from the state and in its own clock (renderer/src/render/clock.ts), in one step. So to a page nothing happened:
+ * here from the state and in its own clock (renderer/src/render/timer/clock.ts), in one step. So to a page nothing happened:
  * what it knows by when it went up (a slide's showing, a sound's, a lower third's), a transition half way, a video, all
- * stay as they are, and are the same objects. What shows the time of day itself adds it (shared/wall-clock.ts).
+ * stay as they are, and are the same objects. What shows the time of day itself adds it (shared/messages-and-timers/wall-clock.ts).
  */
 export class PageTime {
   private clockSet = 0;

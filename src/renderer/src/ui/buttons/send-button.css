@@ -1,0 +1,15 @@
+/* The key that sends (ui/buttons/SendButton.tsx). */
+
+/* "Sent" is an answer, not a key that cannot be pressed: as clear as any words, though its box is empty again. */
+[data-send='sent']:disabled {
+  color: var(--color-fg) !important;
+  opacity: 1 !important;
+}
+[data-send='sent'] [data-console-icon30] {
+  color: var(--color-success);
+}
+/* The plane itself is on its way: the one on the key has gone. */
+[data-plane-out] [data-console-icon30] > span:first-child,
+[data-plane-out][data-send='send'] [data-console-icon30] {
+  visibility: hidden;
+}

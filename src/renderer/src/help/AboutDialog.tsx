@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { AppInfo } from '../../../shared/app-info';
-import { appInfoParts } from '../../../shared/app-info';
+import type { AppInfo } from '../../../shared/help/app-info';
+import { appInfoParts } from '../../../shared/help/app-info';
 import darkLamps from '../assets/art/about-dark.webp';
 import lightLamps from '../assets/art/about-light.webp';
-import { play31 } from '../motion/answers31';
-import { CONSOLE_GLIDE30, CONSOLE_OUT30 } from '../motion/console-motion30';
-import { flourish31 } from '../motion/showpiece31';
-import { Art } from '../ui/Art';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { LitLamp } from '../ui/Mark';
+import { play31 } from '../motion/answers/answers';
+import { CONSOLE_GLIDE30, CONSOLE_OUT30 } from '../motion/console/console-motion';
+import { flourish31 } from '../motion/showpieces/showpiece';
+import { Art } from '../ui/drawing/Art';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { LitLamp } from '../ui/drawing/Mark';
 import { closeAbout, useAbout } from './about-store';
 import './about.css';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TextElement } from '../../../shared/model';
-import { slideElementSchema } from '../../../shared/model-schema';
+import type { TextElement } from '../../../shared/slides/model';
+import { slideElementSchema } from '../../../shared/slides/model-schema';
 import { groupColor, LYRICS_STYLE, nameFromFile, parseLyricsText } from './text';
 
 const parse = (text: string, name = 'Placeholder Song.txt') => parseLyricsText(Buffer.from(text), name);

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NOTES_MAX, newestVersion, releaseNotes } from '../../../scripts/release-notes.mjs';
-import { updateManifestSchema } from '../../shared/updates';
+import { updateManifestSchema } from '../../shared/help/updates';
 
 /*
  * A release's notes come from its section of CHANGELOG.md (scripts/release-notes.mjs): the Release

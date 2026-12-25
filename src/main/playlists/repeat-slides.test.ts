@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REPEAT, repeatPresentationId } from '../../shared/repeat';
-import type { PlayItem } from '../engine/playlist-source';
-import { MemorySlideSource } from '../engine/slide-source';
-import { textSlide } from '../engine/testing';
+import { DEFAULT_REPEAT, repeatPresentationId } from '../../shared/playlists/repeat';
+import type { PlayItem } from '../engine/show/playlist-source';
+import { MemorySlideSource } from '../engine/show/slide-source';
+import { textSlide } from '../engine/show/testing';
 import { RepeatSlides } from './repeat-slides';
 
 /*

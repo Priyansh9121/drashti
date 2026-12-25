@@ -1,33 +1,43 @@
-import { Words31 } from '../ui/Answers31';
-import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
-import { useWorkProps30 } from '../operator/operator-work30';
-import { useMode } from '../operator/mode-store';
+import { Words31 } from '../ui/movement/Answers31';
+import { ConsoleIcon30 } from '../ui/buttons/ConsoleButtonPaint';
+import { useWorkProps30 } from '../operator/start/operator-work';
+import { useMode } from '../operator/top-bar/mode-store';
 import { useMemo } from 'react';
-import { PlaylistFind, useRowFind } from '../playlists/PlaylistFind';
-import { dragsOver } from '../playlists/drag';
-import { exportPlaylistFile, importPlaylistFile } from '../playlists/m3u-actions';
+import { PlaylistFind, useRowFind } from '../playlists/panel/PlaylistFind';
+import { dragsOver } from '../playlists/rows/drag';
+import { exportPlaylistFile, importPlaylistFile } from '../playlists/add/m3u-actions';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { formatDuration } from '../../../shared/format';
-import type { MusicPlaylist } from '../../../shared/music';
-import { useShowBesideMusic } from '../engine/show-on31';
-import { connectConversions, jobFor, useConvert } from '../library/convert-store';
-import { jobBusy } from '../library/converting';
-import { loadMedia, useMedia } from '../library/library-store';
-import { Button, IconButton } from '../ui/Button';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { TextInput } from '../ui/Field';
-import { cx } from '../ui/cx';
-import { rowClass } from '../ui/ListRow';
-import { isMenuKey, Menu, MenuButton, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
+import { formatDuration } from '../../../shared/words/format';
+import type { MusicPlaylist } from '../../../shared/video-and-sound/music';
+import { useShowBesideMusic } from '../engine/show-on';
+import { connectConversions, jobFor, useConvert } from '../library/videos/convert-store';
+import { jobBusy } from '../library/videos/converting';
+import { loadMedia, useMedia } from '../library/list/library-store';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { TextInput } from '../ui/panels/Field';
+import { cx } from '../ui/drawing/cx';
+import { rowClass } from '../ui/lists/ListRow';
+import { isMenuKey, Menu, MenuButton, menuBelow, menuPlace, type MenuPlace } from '../ui/dialogs/Menu';
 import { fileMenuProps } from '../files/FileMenu';
 import { trackTarget } from '../files/targets';
-import { plural } from '../ui/text';
-import { ArrowDown, ArrowUp, Import, Link2, ListMusic, ListPlus, Pencil, Play, Plus } from '../ui/icons';
-import { Checkbox } from '../ui/Toggle';
-import { LineFigure } from '../ui/LineFigure';
-import { EmptyState } from '../ui/States';
-import { Truncate } from '../ui/Truncate';
+import { plural } from '../ui/drawing/text';
+import {
+  ArrowDown,
+  ArrowUp,
+  Import,
+  Link2,
+  ListMusic,
+  ListPlus,
+  Pencil,
+  Play,
+  Plus,
+} from '../ui/drawing/icons';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState } from '../ui/panels/States';
+import { Truncate } from '../ui/lists/Truncate';
 import {
   clickedMany,
   connectMusic,
@@ -39,7 +49,7 @@ import {
   takeOutTracks,
   useMusic,
 } from './music-store';
-import { isRemoveKey } from '../playlists/playlist-shared';
+import { isRemoveKey } from '../playlists/panel/playlist-shared';
 import {
   BoxOverlay,
   boxChoice,
@@ -48,15 +58,15 @@ import {
   isSelectAll,
   rowsTouching,
   useBoxSelect,
-} from '../ui/select-many';
-import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
+} from '../ui/lists/select-many';
+import { SteadyRoom, useSteadyRoom } from '../ui/panels/steady-room';
 import { MusicPlayer, useMusicPlaying } from './MusicPlayer';
 import { createAudioPlaylist, dropSounds, importSounds, takesSounds } from './audio-actions';
 import { SoundBars } from './SoundBars';
 import { TrackDelete } from './TrackDelete';
 import { trackRowClass } from './track-row';
-import { TrashButton } from '../ui/TrashButton';
-import { Waiting } from '../ui/Waiting';
+import { TrashButton } from '../ui/buttons/TrashButton';
+import { Waiting } from '../ui/numbers/Waiting';
 import { openLinkForAudio } from '../links/link-store';
 import './music-panel.css';
 
@@ -320,7 +330,7 @@ function AudioPlaylists({
   const marked = useMusic((s) => s.markedLists);
   const listRef = useRef<HTMLUListElement>(null);
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/panels/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,
@@ -532,7 +542,7 @@ function Tracks({
   const marked = all.filter((id) => ids.includes(id));
   const many = marked.length > 1;
   const boxBase = useRef<string[]>([]);
-  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/steady-room.tsx).
+  // The chosen bar's room held while a box is dragged, so the list never moves under it (ui/panels/steady-room.tsx).
   const [barRoom, barHeight, holdBar] = useSteadyRoom();
   const box = useBoxSelect({
     list: listRef,

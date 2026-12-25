@@ -1,20 +1,23 @@
-import { LiquidHeart30 } from '../../ui/LiquidHeart30';
+import { LiquidHeart30 } from '../../ui/drawing/LiquidHeart';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { findTemplates, TEMPLATE_QUICK_WORDS } from '../../../../shared/lower-third-search';
-import { kindOfStyle, LOWER_THIRD_KINDS } from '../../../../shared/lower-third-kinds';
+import {
+  findTemplates,
+  TEMPLATE_QUICK_WORDS,
+} from '../../../../shared/lower-thirds/templates/lower-third-search';
+import { kindOfStyle, LOWER_THIRD_KINDS } from '../../../../shared/lower-thirds/templates/lower-third-kinds';
 import {
   RECOMMENDED_LOWER_THIRD_TEMPLATES,
   LOWER_THIRD_TEMPLATES as SAVED_TEMPLATE_ORDER,
   type LowerThirdTemplate,
-} from '../../../../shared/lower-third-templates';
-import { Button, IconButton } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
-import { burst31 } from '../../motion/burst31';
-import { Play, Heart } from '../../ui/icons';
-import { SectionTitle } from '../../ui/SectionTitle';
-import { usePageReducedMotion } from '../../render/page-reduced-motion';
-import { watching31 } from '../../ui/in-sight31';
-import { motionOff } from '../../ui/motion';
+} from '../../../../shared/lower-thirds/templates/lower-third-templates';
+import { Button, IconButton } from '../../ui/buttons/Button';
+import { Dialog } from '../../ui/dialogs/Dialog';
+import { burst31 } from '../../motion/showpieces/burst';
+import { Play, Heart } from '../../ui/drawing/icons';
+import { SectionTitle } from '../../ui/panels/SectionTitle';
+import { usePageReducedMotion } from '../../render/slide/page-reduced-motion';
+import { watching31 } from '../../ui/lists/in-sight';
+import { motionOff } from '../../ui/movement/motion';
 import { FindBox } from './FindBox';
 import { TILE_BACKDROP } from './backdrop';
 import { StudioPreview } from './StudioPreview';

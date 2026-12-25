@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { StreamProfile } from '../../../shared/stream';
+import type { StreamProfile } from '../../../shared/stream/stream';
 import {
   YOUTUBE_DESCRIPTION_MAX,
   YOUTUBE_PRIVACIES,
@@ -8,21 +8,21 @@ import {
   YOUTUBE_WORDS,
   type YouTubeBroadcast,
   type YouTubePrivacy,
-} from '../../../shared/youtube';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { DateInput, writeDate } from '../ui/DateInput';
-import { Field, Select, Textarea, TextInput } from '../ui/Field';
-import { HoldButton } from '../ui/HoldButton';
-import { CalendarDays, RefreshCw } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Loading } from '../ui/States';
-import { Waiting } from '../ui/Waiting';
-import { Toggle } from '../ui/Toggle';
-import { usePersistentState } from '../ui/persist';
-import { writeTime } from '../ui/time-wheel';
-import { TimeInput } from '../ui/TimeInput';
+} from '../../../shared/stream/youtube';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { DateInput, writeDate } from '../ui/numbers/DateInput';
+import { Field, Select, Textarea, TextInput } from '../ui/panels/Field';
+import { HoldButton } from '../ui/buttons/HoldButton';
+import { CalendarDays, RefreshCw } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Loading } from '../ui/panels/States';
+import { Waiting } from '../ui/numbers/Waiting';
+import { Toggle } from '../ui/buttons/Toggle';
+import { usePersistentState } from '../ui/panels/persist';
+import { writeTime } from '../ui/numbers/time-wheel';
+import { TimeInput } from '../ui/numbers/TimeInput';
 import { useStream } from './stream-store';
 import { connectYouTube, loadUpcoming, useYouTube, youtubeAction } from './youtube-store';
 import { linkWords, whenWords } from './youtube-words';
@@ -334,7 +334,7 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
   useEffect(() => {
     if (channel !== null) void loadUpcoming();
   }, [channel]);
-  // Sign in goes as it is pressed, and the keyboard waits on this part (ui/focus-keeper.ts): never on Cancel, which a
+  // Sign in goes as it is pressed, and the keyboard waits on this part (ui/dialogs/focus-keeper.ts): never on Cancel, which a
   // second Enter would press. Signed in, it goes on to what is done next.
   const signsIn = useRef(false);
   const scheduleKey = useRef<HTMLButtonElement>(null);

@@ -14,7 +14,7 @@ export const DID_NOT_LOAD =
 
 /**
  * How long a page waits before it opens itself again (ms): Drashti answers a device at most 200 requests at once, then
- * 50 a second (src/main/network/server.ts perAddress), and a page is 25 to 70 files, so opening it again at once could
+ * 50 a second (src/main/network/server/server.ts perAddress), and a page is 25 to 70 files, so opening it again at once could
  * be refused for coming too fast ("wait a moment") and fail again. 1.5 s gives back 75.
  */
 export const OPEN_AGAIN_AFTER_MS = 1500;

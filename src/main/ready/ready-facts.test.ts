@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PlaylistItemInfo } from '../../shared/playlists';
+import type { PlaylistItemInfo } from '../../shared/playlists/playlists';
 import { missingInPlaylist, readyReport, type ReadyDeps } from './ready-facts';
 
 const media = (

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ScreenRole } from '../../shared/screens';
-import type { StudioLiveMessage, StudioLivePicture } from '../../shared/studio-live';
+import type { ScreenRole } from '../../shared/screens/screens';
+import type { StudioLiveMessage, StudioLivePicture } from '../../shared/lower-thirds/studio-live';
 import {
   type CapturedImage,
   hallScreenOf,

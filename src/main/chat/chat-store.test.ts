@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type * as FsPromises from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHAT_HISTORY_MAX, CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME } from '../../shared/chat';
+import { CHAT_HISTORY_MAX, CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME } from '../../shared/phones/chat';
 import { ChatStore } from './chat-store';
 
 /**

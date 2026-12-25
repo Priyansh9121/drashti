@@ -1,0 +1,168 @@
+/*
+ * alpha.31, on trial: what a shiny colour wears besides its top bar and its keys. The room is black glass, white glass or
+ * a deep colour; its edges are trimmed with one polished metal, as a piano or the dashboard of a fine car: a line under
+ * the top bar, over the show bar and between the panels, the window's name, the tools' icons, what is chosen.
+ * Still paint: nothing here moves or repaints. A colour with no metal of its own keeps its plain lines (`ems`, `wms`).
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] body:not(#k3) {
+    --sh-across: linear-gradient(90deg, var(--console-ems-across));
+
+    /* 1. The trim: 2 px across. */
+    & [data-header] {
+      border-bottom: 2px solid transparent;
+      border-image: var(--sh-across) 1;
+    }
+    & :is([data-testid='layer-bar'], [data-testid='simple-buttons']) {
+      border-top: 2px solid transparent;
+      border-image: var(--sh-across) 1;
+    }
+    /* Under the name of a drawer or a dialog too, over the line that is there. */
+    & :is([role='dialog'], [role='alertdialog']) header {
+      border-image: var(--sh-across) 1;
+    }
+
+    /* 2. The window's name in the same metal, where the bar is dark enough to show it. The words that give under a press
+       (ui/movement/smooth.css) wear it themselves: on what is round them, they would leave their metal as they move. */
+    & [data-header] h1:not(:has([data-press31])),
+    & [data-header] h1 [data-press31] {
+      background-image: linear-gradient(100deg, var(--console-wms));
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* 3. The tools' icons in metal; the open tool's words stay the words' own colour. */
+    & :is(.placed-tools, .tool-panel) [data-tool-icon] {
+      color: var(--console-ic);
+    }
+    /* What runs: a lamp in the key's corner on a dark ground of its own, as the lit Picture in Picture key's is. */
+    & .placed-tools [data-tool-status] > :is(svg, [data-tool-status-badge]) {
+      translate: -5px 5px;
+    }
+    & .placed-tools [data-tool-status] > svg {
+      border-radius: 50%;
+      background: #1b1519;
+      box-shadow: 0 0 0 3px #1b1519;
+      color: #e6e4e8;
+    }
+    & .placed-tools [data-tool-status='running'] > svg {
+      color: #ff453a;
+      fill: currentcolor;
+    }
+    & .placed-tools [data-tool-status='attention'] > svg {
+      color: #f4bd2a;
+    }
+    & :is([data-testid='playlist-title'], [data-section-title]) ~ [data-variant] svg {
+      color: inherit;
+    }
+
+    /* 4. What is chosen: a raised plate with a metal edge down its side; its end under Rename and Delete is the same
+       plate, or the light on it would stop there. */
+    --l31-plate: linear-gradient(
+      180deg,
+      light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 7%)),
+      transparent 55%
+    );
+    & [data-row-backing] {
+      background-image: var(--l31-plate);
+    }
+    &
+      :is(
+        [data-testid='playlist-node'],
+        [data-testid='presentation-row'],
+        [data-testid='studio-row'] > button,
+        [data-queue-item]:not([data-item-kind='header'])
+      )[aria-current='true'],
+    & .list-row-selected:has(> [data-testid='presentation-row']) {
+      background-image: linear-gradient(180deg, var(--console-eds)), var(--l31-plate);
+      background-origin: border-box;
+      background-repeat: no-repeat;
+      background-size:
+        4px 100%,
+        100% 100%;
+      /* First the keyboard's line beside the edge, while it is on the row (operator/layout/columns/arrangement-left.css). */
+      box-shadow:
+        var(--row-key-line, 0 0 #0000),
+        inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 12%)),
+        0 1px 0 light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 60%)),
+        0 6px 10px -6px light-dark(rgb(30 30 40 / 28%), rgb(0 0 0 / 60%));
+    }
+    &
+      :is(
+        [data-testid='playlist-node'],
+        [data-testid='presentation-row'],
+        [data-queue-item]
+      )[aria-current='true']::before,
+    & .list-row-selected:has(> [data-testid='presentation-row'])::before {
+      content: none;
+    }
+    /* The Library's chosen row has Add to playlist under its name: the whole row is the plate, its name's button no
+       second one on it. The light ends where it did, so the words stand on the ground they had. */
+    & .list-row-selected:has(> [data-testid='presentation-row']) {
+      border-color: transparent;
+      border-radius: 11px;
+      background-color: var(--console-selected);
+      background-size:
+        4px 100%,
+        100% 3.5rem;
+    }
+    /* By its parent alone, never after the :has() (tests/rules/code/has-whole-subtree.test.ts); the class twice for its weight. */
+    & .list-row-selected.list-row-selected > [data-testid='presentation-row']:not(:active) {
+      background: none;
+      box-shadow: var(--row-key-line, none);
+    }
+    & [data-testid='slide-thumb'][data-next='true'] {
+      background-image: linear-gradient(180deg, var(--console-eds));
+    }
+
+    /* The show bar under a soft light, and what is live as a piece of red lacquer. */
+    & :is([data-testid='layer-bar'], [data-testid='simple-buttons']) {
+      background-image: linear-gradient(
+        180deg,
+        light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 5%)),
+        transparent 70%
+      );
+    }
+    & [data-header] [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live) {
+      background-image: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 22%),
+        transparent 26%,
+        transparent 70%,
+        rgb(0 0 0 / 18%)
+      );
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 40%),
+        inset 0 -1px 0 rgb(0 0 0 / 30%);
+    }
+
+    /* The levels in the colour's own metal, in Simple Mode as in Pro. */
+    & .live-level:not([data-muted='true'] *) {
+      --live-level-fill: var(--console-sl, var(--color-primary));
+    }
+    /* A switch that is on: in a colour whose main button is as good as the track of one that is off, a paint of its own. */
+    & [aria-checked='true'] > [data-toggle-track] {
+      border-color: var(--console-tgf, var(--color-primary-hi));
+      background-color: var(--console-tg, var(--color-primary));
+    }
+
+    /* 5. Up next, a plate of the same glass, its picture in a metal frame. */
+    & [data-testid='up-next'] {
+      background-image: linear-gradient(
+        180deg,
+        light-dark(rgb(255 255 255 / 70%), rgb(255 255 255 / 6%)),
+        transparent 60%
+      );
+      box-shadow:
+        inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 12%)),
+        inset 0 0 0 1px var(--console-ln),
+        0 8px 12px -8px light-dark(rgb(30 30 40 / 28%), rgb(0 0 0 / 70%));
+    }
+  }
+}
+
+/* A small picture of a shiny colour (appearance/AppearancePreview.tsx): its own bar. Here, where the bar's file is found. */
+[data-testid='appearance-preview'] > [data-part='header'][data-metal] {
+  background-image: var(--picture-bar);
+  background-size: 100% 100%;
+}

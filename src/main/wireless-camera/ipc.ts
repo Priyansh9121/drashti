@@ -1,5 +1,5 @@
 import type { IpcMainInvokeEvent } from 'electron';
-import { IPC, type InvokeChannel } from '../../shared/ipc';
+import { IPC, type InvokeChannel } from '../../shared/bridge/ipc';
 import { handle, refusedLater } from '../ipc/handle';
 import type { WirelessCamerasService } from './camera-service';
 import type { CameraReceiverOwners } from './receiver-owners';

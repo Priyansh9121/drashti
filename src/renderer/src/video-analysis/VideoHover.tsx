@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { markerTime } from '../../../shared/markers';
-import { STORY_FRAMES, storyFrame } from '../../../shared/video-analysis';
-import { Film } from '../ui/icons';
+import { STORY_FRAMES, storyFrame } from '../../../shared/video-and-sound/video-analysis';
+import { Film } from '../ui/drawing/icons';
 import { useAnalysis } from './use-analysis';
 
 /** One JPEG strip, never a hidden video or a seek into a live player. */

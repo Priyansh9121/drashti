@@ -1,7 +1,7 @@
 import { type PointerEvent, useEffect, useEffectEvent, useRef } from 'react';
-import type { SoundKind } from '../../../shared/sound';
-import { IconButton } from '../ui/Button';
-import { Minus, Plus } from '../ui/icons';
+import type { SoundKind } from '../../../shared/video-and-sound/sound';
+import { IconButton } from '../ui/buttons/Button';
+import { Minus, Plus } from '../ui/drawing/icons';
 import { FINE_STEP, gripAt, KEY_STEP, levelAt, type Wheel, wheeled } from './level-steps';
 
 /*

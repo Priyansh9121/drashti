@@ -3,8 +3,8 @@ import type * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { EDITABLE_SOURCE_LIMITS } from '../../shared/editable-source';
-import type { ShapeElement, SlideElement } from '../../shared/model';
+import { EDITABLE_SOURCE_LIMITS } from '../../shared/decks/editable-source';
+import type { ShapeElement, SlideElement } from '../../shared/slides/model';
 import type { FromPptxReader } from './pptx-reader-protocol';
 import { readEditableWithTiming } from './pptx-source-timing';
 

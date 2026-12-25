@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { WirelessCameraReceiverEvent, WirelessCamerasStatus } from '../../shared/wireless-camera-api';
+import type {
+  WirelessCameraReceiverEvent,
+  WirelessCamerasStatus,
+} from '../../shared/phones/wireless-camera-api';
 import { CameraReceiverOwners, type CameraOwnersDeps } from './receiver-owners';
 
 function required<T>(value: T | undefined): T {

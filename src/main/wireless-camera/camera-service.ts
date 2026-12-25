@@ -10,15 +10,19 @@ import {
   wirelessCameraDevice,
   wirelessCameraId,
   type WirelessCameraView,
-} from '../../shared/wireless-camera';
+} from '../../shared/phones/wireless-camera';
 import type {
   WirelessCameraConfigView,
   WirelessCameraPairingResult,
   WirelessCameraReceiverEvent,
   WirelessCamerasResult,
   WirelessCamerasStatus,
-} from '../../shared/wireless-camera-api';
-import { videoInputNameSchema, type VideoInputResult, type VideoInputsView } from '../../shared/video-inputs';
+} from '../../shared/phones/wireless-camera-api';
+import {
+  videoInputNameSchema,
+  type VideoInputResult,
+  type VideoInputsView,
+} from '../../shared/video-and-sound/video-inputs';
 import type { CameraTlsStore, CameraTlsConfig, CameraTlsResult } from './tls-config';
 import { CameraWorkerClient } from './worker-client';
 import type { CameraKeptInput } from './worker-protocol';

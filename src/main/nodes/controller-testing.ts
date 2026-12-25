@@ -1,13 +1,13 @@
 /* Placeholder-only helpers for controller and engine unit tests. */
 import type { EngineCommand } from '../../shared/engine/commands';
-import { NOTHING_POINTED } from '../../shared/point-ahead';
-import { openDatabase } from '../db/database';
-import { NodeRepo } from '../db/nodes';
-import { ScreenRepo } from '../db/screens';
-import { SettingsRepo } from '../db/settings';
-import { ShowEngine, type EngineOptions } from '../engine/show-engine';
-import type { PlaylistSource } from '../engine/playlist-source';
-import { makeSource } from '../engine/testing';
+import { NOTHING_POINTED } from '../../shared/playlists/point-ahead';
+import { openDatabase } from '../db/base/database';
+import { NodeRepo } from '../db/show/nodes';
+import { ScreenRepo } from '../db/show/screens';
+import { SettingsRepo } from '../db/base/settings';
+import { ShowEngine, type EngineOptions } from '../engine/show/show-engine';
+import type { PlaylistSource } from '../engine/show/playlist-source';
+import { makeSource } from '../engine/show/testing';
 import { NodeService, type NodeServiceDeps } from './node-service';
 import type { LinkWorker } from './link-worker';
 import type { FromLinkWorker, ToLinkWorker } from './worker/protocol';

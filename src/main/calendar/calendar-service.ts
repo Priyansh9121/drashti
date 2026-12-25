@@ -1,10 +1,10 @@
-import type { CalendarDay, CalendarResult, CalendarView } from '../../shared/calendar';
-import { localDateOf, nextMidnight } from '../../shared/calendar';
+import type { CalendarDay, CalendarResult, CalendarView } from '../../shared/calendar/calendar';
+import { localDateOf, nextMidnight } from '../../shared/calendar/calendar';
 import type { CommandResult } from '../../shared/engine/commands';
-import type { CalendarRepo } from '../db/calendar';
+import type { CalendarRepo } from '../db/show/calendar';
 
 /*
- * Today's Samvat date and tithi (src/shared/calendar.ts), as the main
+ * Today's Samvat date and tithi (src/shared/calendar/calendar.ts), as the main
  * process keeps it: the loaded calendars' entry for today's date (by the
  * engine's clock, this computer's local date) goes into the engine's state,
  * again just after midnight and whenever a calendar is loaded or removed.

@@ -1,4 +1,4 @@
-import { cameraCaptureConstraints, type CameraCaptureOptions } from '../../../shared/wireless-camera';
+import { cameraCaptureConstraints, type CameraCaptureOptions } from '../../../shared/phones/wireless-camera';
 
 interface CaptureDeps {
   secure(): boolean;

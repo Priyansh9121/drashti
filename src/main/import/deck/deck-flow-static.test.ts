@@ -2,11 +2,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { readPptxDeck } from '../pictures';
+import { readPptxDeck } from '../pictures/pictures';
 import { makeTestPptx } from '../testing/make-pptx';
 import { addTestPptxShadow } from '../testing/pptx-shadow';
 import { makeZip } from '../testing/zip-writer';
-import { readZipEntries } from '../zip';
+import { readZipEntries } from '../files/zip';
 import { runDeck } from './deck-flow';
 
 async function setAdvance(file: string, advanceMs: number): Promise<void> {

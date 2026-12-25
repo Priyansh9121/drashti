@@ -5,10 +5,10 @@ import {
   type ManualChapterId,
   type ManualRead,
   manualStart,
-} from '../../../shared/manual';
-import { parseMarkdown, passagesOf } from '../../../shared/markdown';
-import type { OperatorMode } from '../../../shared/mode';
-import { useMode } from '../operator/mode-store';
+} from '../../../shared/help/manual';
+import { parseMarkdown, passagesOf } from '../../../shared/words/markdown';
+import type { OperatorMode } from '../../../shared/controls/mode';
+import { useMode } from '../operator/top-bar/mode-store';
 
 /*
  * The Drashti Manual's window (x37, Session 60): Help › Drashti Manual…, in either mode, and a panel's "?". Open or

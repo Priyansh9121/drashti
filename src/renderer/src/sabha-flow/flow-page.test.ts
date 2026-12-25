@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { SabhaFlow } from '../../../shared/sabha-flow';
+import type { SabhaFlow } from '../../../shared/sabha-flow/sabha-flow';
 import { FlowPage } from './FlowPage';
 
 /*

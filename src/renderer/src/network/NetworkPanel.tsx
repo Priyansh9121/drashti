@@ -1,6 +1,6 @@
-import { Words31 } from '../ui/Answers31';
-import { GlideDetails30 } from '../ui/GlideDetails30';
-import { humanDate30 } from '../ui/human-date30';
+import { Words31 } from '../ui/movement/Answers31';
+import { GlideDetails30 } from '../ui/movement/GlideDetails';
+import { humanDate30 } from '../ui/numbers/human-date';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   DEVICE_KIND_HELP,
@@ -10,29 +10,29 @@ import {
   type DeviceKind,
   type NetworkStatus,
   type SecureAddressView,
-} from '../../../shared/network';
+} from '../../../shared/phones/network';
 import { DialogAsk } from '../help/WhatIsThis';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { Faces } from '../ui/Faces';
-import { Field, NumberInput, TextInput } from '../ui/Field';
-import { MessageSquare, Pencil, Smartphone, TabletSmartphone, Trash2 } from '../ui/icons';
-import type { Icon } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Toggle } from '../ui/Toggle';
-import { useTimeOfDay } from '../render/useNow';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { Faces } from '../ui/drawing/Faces';
+import { Field, NumberInput, TextInput } from '../ui/panels/Field';
+import { MessageSquare, Pencil, Smartphone, TabletSmartphone, Trash2 } from '../ui/drawing/icons';
+import type { Icon } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Toggle } from '../ui/buttons/Toggle';
+import { useTimeOfDay } from '../render/timer/useNow';
 import { closeNetwork, networkAction, useNetwork } from './network-store';
 import { ChatInviteSection } from '../chat/ChatInvite';
-import { CodeShown } from '../ui/CodeBoxes';
+import { CodeShown } from '../ui/numbers/CodeBoxes';
 import { QR_CARD31, QrCode } from './QrCode';
 import { WifiJoinCard } from './WifiJoinCard';
 import { notUsed, notUsedDevices } from './not-used';
-import { useMode } from '../operator/mode-store';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import { MoreAbout } from '../ui/MoreAbout';
+import { useMode } from '../operator/top-bar/mode-store';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
  * The local network's panel (Pro Mode): on or off, the address a phone

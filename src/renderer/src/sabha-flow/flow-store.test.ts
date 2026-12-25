@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SabhaFlow } from '../../../shared/sabha-flow';
+import type { SabhaFlow } from '../../../shared/sabha-flow/sabha-flow';
 
 /*
  * The operator window's Sabha flow store (a22-review-flow round 2, S10): a Remove that Main refuses (it throws: the

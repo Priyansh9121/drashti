@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { isLocalAddress } from '../network/addresses';
+import { isLocalAddress } from '../network/server/addresses';
 
 /*
  * Where events out may go (Session 28, decision 20): an address on the local network unless this one is

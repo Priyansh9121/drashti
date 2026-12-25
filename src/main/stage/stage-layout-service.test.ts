@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { NO_LOOK } from '../../shared/looks';
-import type { StageLayout } from '../../shared/stage-layouts';
-import { newStageBox, standardAsBoxes } from '../../shared/stage-layouts';
-import { openDatabase } from '../db/database';
-import { LookRepo } from '../db/looks';
-import { ScreenRepo } from '../db/screens';
-import { SettingsRepo } from '../db/settings';
-import { StageLayoutRepo } from '../db/stage-layouts';
-import { NO_PLAYLISTS } from '../engine/playlist-source';
-import { ShowEngine } from '../engine/show-engine';
-import { makeSource, RecordingTransport } from '../engine/testing';
+import { NO_LOOK } from '../../shared/controls/looks';
+import type { StageLayout } from '../../shared/stage/stage-layouts';
+import { newStageBox, standardAsBoxes } from '../../shared/stage/stage-layouts';
+import { openDatabase } from '../db/base/database';
+import { LookRepo } from '../db/show/looks';
+import { ScreenRepo } from '../db/show/screens';
+import { SettingsRepo } from '../db/base/settings';
+import { StageLayoutRepo } from '../db/show/stage-layouts';
+import { NO_PLAYLISTS } from '../engine/show/playlist-source';
+import { ShowEngine } from '../engine/show/show-engine';
+import { makeSource, RecordingTransport } from '../engine/show/testing';
 import { LookService } from '../looks/look-service';
 import { BACKGROUND_UNDO_SETTING, StageLayoutService } from './stage-layout-service';
-import { mediaInUse } from '../library/media-uses';
+import { mediaInUse } from '../library/media/media-uses';
 
 /*
  * Stage layouts: made and saved in the editor; since Session 55 one is chosen for every stage screen (no longer per

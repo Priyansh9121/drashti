@@ -1,25 +1,31 @@
-import { slideCanvas } from '../../../shared/document-page';
-import { DECK_MOTION_APPROXIMATION } from '../../../shared/deck-edit-motion';
+import { slideCanvas } from '../../../shared/pdf/document-page';
+import { DECK_MOTION_APPROXIMATION } from '../../../shared/decks/deck-edit-motion';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { keyText, SHOW_F_KEYS } from '../../../shared/keymap';
-import { editorKeys } from '../../../shared/window-keys';
-import { isTyping, shortcutKey } from '../operator/useKeymap';
-import { loadMedia } from '../library/library-store';
-import { Button, IconButton } from '../ui/Button';
-import { usePersistentState } from '../ui/persist';
-import { cx } from '../ui/cx';
-import { ConfirmDialog, Dialog, useFocusTrap } from '../ui/Dialog';
-import { KeepChangesDialog, SAVES_LIBRARY, savesLive } from '../ui/KeepChanges';
-import { plural } from '../ui/text';
+import { keyText, SHOW_F_KEYS } from '../../../shared/controls/keymap';
+import { editorKeys } from '../../../shared/controls/window-keys';
+import { isTyping, shortcutKey } from '../operator/keys/useKeymap';
+import { loadMedia } from '../library/list/library-store';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { usePersistentState } from '../ui/panels/persist';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog, Dialog, useFocusTrap } from '../ui/dialogs/Dialog';
+import { KeepChangesDialog, SAVES_LIBRARY, savesLive } from '../ui/dialogs/KeepChanges';
+import { plural } from '../ui/drawing/text';
 import { useEngine } from '../engine/engine-store';
 import { showQuiet } from '../engine/show-quiet';
-import { TabPanel } from '../ui/Tabs';
-import { AlertTriangle, Pin, PinOff, SlidersHorizontal, X } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { Loading } from '../ui/States';
-import { WaitWords } from '../ui/Waiting';
-import { Canvas } from './Canvas';
-import { foldNow, HIDE_WHEN_NARROW, HIDE_WHEN_SHORT, tabDropsRibbon, useEditorFold } from './editor-fold';
+import { TabPanel } from '../ui/panels/Tabs';
+import { AlertTriangle, Pin, PinOff, SlidersHorizontal, X } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { Loading } from '../ui/panels/States';
+import { WaitWords } from '../ui/numbers/Waiting';
+import { Canvas } from './canvas/Canvas';
+import {
+  foldNow,
+  HIDE_WHEN_NARROW,
+  HIDE_WHEN_SHORT,
+  tabDropsRibbon,
+  useEditorFold,
+} from './canvas/editor-fold';
 import {
   acceptSourceConversion,
   cancelSourceConversion,
@@ -33,26 +39,26 @@ import {
   tell,
   useEditor,
 } from './editor-store';
-import { FindPanel } from './FindPanel';
-import { Inspector } from './Inspector';
-import { MediaPicker, naturalSize } from './MediaPicker';
-import type { Point } from './geometry';
+import { FindPanel } from './tools/FindPanel';
+import { Inspector } from './canvas/Inspector';
+import { MediaPicker, naturalSize } from './tools/MediaPicker';
+import type { Point } from './canvas/geometry';
 import { addElement, changeSlide, findSlide, newMedia, setBackdrop, setSoundCue, slideWord } from './ops';
-import { ArrangeGroup, DesignGroup, InsertGroup, MotionGroup, SlidesGroup } from './Ribbon';
+import { ArrangeGroup, DesignGroup, InsertGroup, MotionGroup, SlidesGroup } from './tools/Ribbon';
 import { type Saving, saveSlides } from './save-slides';
-import { finishTextEditing, pauseTyping, redoAny, undoAny } from './TextBoxEditor';
+import { finishTextEditing, pauseTyping, redoAny, undoAny } from './words/TextBoxEditor';
 import { EditorTop } from './EditorTop';
 import { QuickTools } from './QuickTools';
 import { READ_WHEN, SlideList } from './SlideList';
 import { editorHasChanges } from './window/editor-events';
-import { WordsGroup } from './WordsGroup';
-import { TranslationDialog } from './TranslationDialog';
-import { useMode } from '../operator/mode-store';
-import { zoomIn, zoomOut } from './zoom';
-import { SOURCE_CONVERSION_WARNING } from './source-conversion';
-import { PdfDialogs, PdfRow } from './PdfWork';
+import { WordsGroup } from './tools/WordsGroup';
+import { TranslationDialog } from './words/TranslationDialog';
+import { useMode } from '../operator/top-bar/mode-store';
+import { zoomIn, zoomOut } from './canvas/zoom';
+import { SOURCE_CONVERSION_WARNING } from './source/source-conversion';
+import { PdfDialogs, PdfRow } from './pdf/PdfWork';
 import { usePdfWork } from './use-pdf-work';
-import { SourceIssues, sourceNotes } from './SourceIssues';
+import { SourceIssues, sourceNotes } from './source/SourceIssues';
 
 /*
  * The slide editor (PLAN.md 5.2, Session 7), since Session 55 (Part 17a) in a window of its own, as a presentation

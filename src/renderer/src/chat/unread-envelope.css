@@ -16,7 +16,7 @@
     visibility: hidden;
   }
 }
-/* On Chat's key it is a lamp in the corner, as every running tool's is (styles/shine31.css). */
+/* On Chat's key it is a lamp in the corner, as every running tool's is (styles/shine.css). */
 [data-tool-status] [data-envelope] {
   fill: #1b1519;
   stroke-width: 1.5;

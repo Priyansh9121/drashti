@@ -8,16 +8,16 @@ import {
   type PointerEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { FOLLOW } from '../../../../shared/appearance/appearances';
-import { STOP_NAMES, SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
-import { nearing31 } from '../in-sight31';
-import { Near31 } from '../Near31';
-import { onPagePress } from '../page-press';
-import { onePress, radioKeys, radioTabIndex } from '../radio';
-import { Tooltip } from '../Tooltip';
-import { answering31 } from '../../motion/answers31';
+import { FOLLOW } from '../../../../shared/appearance/colours/appearances';
+import { STOP_NAMES, SWITCH_STOPS } from '../../../../shared/appearance/switches/switch-stops';
+import { nearing31 } from '../lists/in-sight';
+import { Near31 } from '../Near';
+import { onPagePress } from '../buttons/page-press';
+import { onePress, radioKeys, radioTabIndex } from '../buttons/radio';
+import { Tooltip } from '../panels/Tooltip';
+import { answering31 } from '../../motion/answers/answers';
 import { useAppearance } from '../../appearance/appearance-store';
-import { DAY_WIDE } from '../../operator/top-bar-fold';
+import { DAY_WIDE } from '../../operator/top-bar/top-bar-fold';
 import { DayGlass, DayKey } from './DayGlass';
 import { beadStand, paintDay, standAt, standing } from './day-look';
 import { nearDay, stopOf, turnTo } from './day-turn';

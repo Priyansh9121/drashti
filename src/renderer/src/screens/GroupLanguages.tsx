@@ -1,10 +1,10 @@
-import type { Lang } from '../../../shared/model';
-import type { ScreenRole } from '../../../shared/screens';
+import type { Lang } from '../../../shared/slides/model';
+import type { ScreenRole } from '../../../shared/screens/screens';
 import { useEngine } from '../engine/engine-store';
 import { openStageLayouts, STANDARD } from '../stage/stage-layouts-store';
-import { Button } from '../ui/Button';
-import { LayoutTemplate } from '../ui/icons';
-import { useSavedSetting } from '../ui/saved-setting';
+import { Button } from '../ui/buttons/Button';
+import { LayoutTemplate } from '../ui/drawing/icons';
+import { useSavedSetting } from '../ui/dialogs/saved-setting';
 import { LanguagePicker } from './LanguagePicker';
 import { screensAction, useScreens } from './screens-store';
 
@@ -12,7 +12,7 @@ import { screensAction, useScreens } from './screens-store';
  * A screen group's languages for a kirtan's slides, in Screens (and the Stream panel for the stream's group): Session
  * 55, Part 12, moved them here from the group's Look, as Looks went. As Screens' setup has them (which a save answers
  * with, so a refused tick goes back), each tick saved at once; a second tick before the first is saved is made to the
- * first (ui/saved-setting.ts). A stage group's say where its layout is chosen, as its Look's did.
+ * first (ui/dialogs/saved-setting.ts). A stage group's say where its layout is chosen, as its Look's did.
  */
 export function GroupLanguages({ groupId, role }: { groupId: string; role: ScreenRole }) {
   const saved = useScreens((s) => s.snapshot?.groups.find((g) => g.id === groupId)?.languages ?? null);

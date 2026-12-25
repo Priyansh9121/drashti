@@ -1,0 +1,607 @@
+/*
+ * alpha.31's look, on trial (not built until the owner says yes). The approved picture's calm: one clean red frame, few
+ * outlines, one gold button in a place, room round what matters. Paint only, except Up next's own height.
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] {
+    --l31-soft: inset 0 0 0 1px var(--console-ln);
+
+    /* 1. LIVE: one red frame, no second corners over it, and no line under Next. */
+    & [data-testid='live-corners'] [data-corner],
+    & [data-next-flame] {
+      display: none;
+    }
+    & [data-testid='live-corners']::before {
+      border-width: 3px;
+      inset: -1px;
+      border-radius: 12px;
+    }
+    & [data-testid='live-corners']:not([data-lit='true'])::before {
+      border-width: 1px;
+      border-color: var(--console-ln);
+    }
+
+    & #live-preview-title[data-lit='false'] {
+      color: var(--console-quiet-s1);
+      & [data-testid='live-dot'] {
+        background: transparent;
+        box-shadow: inset 0 0 0 2px var(--console-quiet-s1);
+      }
+    }
+
+    /* 2. The top bar: the tile and the name, what is live, the screens; no third mark and no fences. */
+    & [data-header] {
+      background-image: var(--console-hdi, none);
+      /* A little larger than the bar: a rendered strip's own rim stays outside it. */
+      background-position: center;
+      background-size: calc(100% + 8px) calc(100% + 2px);
+      border-bottom: 1px solid var(--console-ln);
+    }
+    & [data-header] [data-wordmark],
+    & [data-header] span.w-px {
+      display: none;
+    }
+    & [data-header] .console-brand-tile {
+      background-color: var(--console-tl);
+      background-image: var(--console-tli);
+      color: var(--console-tlt);
+    }
+    /* The LIVE line keeps the lit pill's room while it says Off, so its badge never steps aside as something goes live. */
+    & [data-header] [data-testid='live-status'] {
+      padding: 3px 12px 3px 4px;
+    }
+    & [data-header] [data-header-states],
+    & [data-header] [data-header-states] > div,
+    & [data-header] [data-testid='live-status']:not(:has(> [data-live-badge-room] > [data-badge].bg-live)) {
+      background-color: transparent;
+      border-color: transparent;
+    }
+    /* Audience and Stage: a dot and the word, as the picture; the small screen only where the words have no room. */
+    & [data-header][data-header-words-fit] [data-testid='screen-switches'] [data-console-icon30] {
+      display: none;
+    }
+    & [data-header] h1 {
+      font-size: 17px;
+    }
+    /* The line between the columns goes on beside the Wallpaper, down to the show bar: what drags it ends above. */
+    & [data-arrangement-slot='wallpaper'] {
+      position: relative;
+      z-index: 1;
+      box-shadow:
+        1px 0 0 var(--console-ln),
+        1px 0 0 var(--l31-glass, var(--console-s1));
+    }
+    & [data-header] [data-top-group] {
+      gap: 6px;
+    }
+    & [data-header] [data-testid='screen-switches'] [data-on='true'] [data-header-words] > span {
+      display: none;
+    }
+    & [data-header] [data-top-pip] [data-opens-window] {
+      display: none;
+    }
+    & [data-header] [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live) {
+      background-color: var(--console-lvp, #d91e2a);
+      padding: 3px 12px 3px 4px;
+    }
+    /* By a mark of its own, not by what it holds: one rule that finds by what is held and paints a * had whatever came
+       into a row or a column styled again with all of it (alpha.31). */
+    & [data-header] [data-testid='live-status'][data-on-air] {
+      & :is(*, [data-badge].bg-live) {
+        color: var(--console-lvpt, #ffffff);
+        background-color: transparent;
+        font-weight: 700;
+      }
+      & :is([data-badge].bg-live) > span {
+        background-color: var(--console-lvpt, #ffffff);
+      }
+    }
+
+    & [data-header] [data-badge]:not(.bg-live) {
+      border-color: transparent;
+      background-color: oklch(from var(--console-hdt) l c h / 0.12);
+      color: var(--console-hdt);
+    }
+
+    /* 3. The open tool's own mark: in the rail a lit piece of glass (operator/tools/tool-pill.css). */
+    & [data-tool-open-bar] {
+      display: none;
+    }
+    & [data-variant]:has(> [data-tool-open-bar]) {
+      box-shadow: inset 0 0 0 2px var(--console-rail-ring);
+    }
+    & .placed-tools [aria-expanded='true'] [data-tool-icon] {
+      outline: none;
+    }
+
+    /* 4. Buttons: filled and soft inside one faint line, as the picture. */
+    & :is([data-variant='secondary'], [data-variant='strong']):not(:disabled):not([data-header] *) {
+      background-color: var(--console-s2);
+      box-shadow: var(--l31-soft);
+      &:hover {
+        background-color: var(--console-s3);
+      }
+    }
+    &
+      :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
+      :is([data-clear-room] > button, [data-testid='bar-lower-thirds']) {
+      box-shadow: var(--l31-soft);
+    }
+    /* In an open tool, whose cards have the buttons' own fill, and for the two that cover or empty the screens: a step up. */
+    & .arrangement-tool-body :is([data-variant='secondary'], [data-variant='strong']):not(:disabled),
+    & [data-bar-room='clear-all'] button:not(:disabled):not([data-header] *),
+    & :is([data-testid='blackout-button'], [data-testid='simple-blackout'])[data-dimmed='true'] {
+      --console-work-face-ground30: var(--console-s3);
+      background-color: var(--console-s3);
+      &:hover {
+        background-color: color-mix(in oklab, var(--console-s3), var(--console-tx) 6%);
+      }
+    }
+    /* A button that shows its work is painted by a face of its own: the same fill as the buttons beside it, and no gold
+       while it cannot be pressed. */
+    & :is([data-variant='secondary'], [data-variant='strong']) {
+      --console-work-face-ground30: var(--console-s2);
+      &:not(:disabled):hover {
+        --console-work-face-ground30: var(--console-s3);
+      }
+    }
+    &
+      [data-variant='primary']:disabled:not(
+        [data-console-work-state30='busy'],
+        [data-console-work-state30='done']
+      ) {
+      --console-work-face-ground30: var(--console-s2);
+      --console-work-face-image30: none;
+      background-color: var(--console-s2);
+      background-image: none;
+      border-color: transparent;
+      color: var(--console-quiet-s3);
+      opacity: 0.6;
+    }
+    & [data-variant='primary']:not(:disabled) {
+      box-shadow:
+        inset 0 0 0 1px var(--console-ned, transparent),
+        inset 0 1px 0 rgb(255 255 255 / 35%),
+        0 1px 2px rgb(0 0 0 / 30%);
+      &:hover {
+        box-shadow:
+          inset 0 0 0 1px var(--console-ned, transparent),
+          inset 0 1px 0 rgb(255 255 255 / 45%),
+          0 2px 6px rgb(0 0 0 / 28%);
+      }
+    }
+
+    /* 5. Up next: the picture of what comes, large enough to read, its words in two lines. */
+    & [data-testid='up-next'] {
+      height: auto;
+      gap: 12px;
+      padding: 6px;
+      margin-top: 8px;
+      background-color: var(--console-s2);
+      & [data-testid='next-up'] {
+        width: 72px;
+        height: 40.5px;
+        border-radius: 7px;
+        border-width: 2px;
+        box-shadow: none;
+      }
+      & [data-testid='up-next-words'] {
+        font-size: 14px;
+        line-height: 19px;
+        & > span:nth-of-type(2) {
+          display: block;
+          font-size: 11px;
+          line-height: 15px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          color: var(--console-next-s2);
+        }
+        & > [data-testid='up-next-dot'] {
+          display: none;
+        }
+        /* Which slide comes, said beside "Up next": at its name's end a long name cut it off. */
+        &[data-up-next-slide31] > span:nth-of-type(2) {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          &::after {
+            content: var(--up-next-slide31);
+          }
+        }
+        & [data-up-next-number31] {
+          display: none;
+        }
+        & > span:last-child {
+          display: block;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      }
+      /* A short window: 16 px of it go to the open tool under LIVE, which keeps its 190. */
+      @media (max-height: 699.98px) {
+        padding: 3px 6px;
+        margin-top: 4px;
+        & [data-testid='next-up'] {
+          width: 56px;
+          height: 31.5px;
+        }
+      }
+      @media (min-height: 820px) {
+        & [data-testid='next-up'] {
+          width: 100px;
+          height: 56px;
+        }
+        /* A long name on two lines, as tall as the picture beside it. */
+        & [data-testid='up-next-words'] {
+          white-space: normal;
+          & > span:last-child {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+          }
+        }
+      }
+    }
+
+    /* Simple Mode's next line, the same way: its name over its words, its picture large enough to read. */
+    @media (min-height: 820px) {
+      & [data-testid='next-line'] {
+        min-height: 48px;
+        /* The unseen copy that sets its height: its name's line over it, and as wide as the words beside the picture. */
+        &::before {
+          padding-top: 21px;
+          padding-inline-start: 84px;
+        }
+        & > div {
+          align-items: center;
+          padding-top: 6px;
+          gap: 12px;
+        }
+        & [data-testid='next-up'] {
+          width: 72px;
+          height: 40.5px;
+          border-radius: 7px;
+        }
+        & [data-testid='next-caption'] {
+          align-self: center;
+          padding-top: 0;
+          &::before {
+            content: 'Up next';
+            display: block;
+            font-size: 11px;
+            line-height: 15px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--console-next-s1);
+          }
+        }
+      }
+    }
+
+    /* 6. The lists: what is live is lifted, with a red bar and its red dot; what is next has a gold bar and its word; the
+       row pointed at a plain step. No boxes, and never red over a whole row: it turns pink on white and maroon on black. */
+    & [data-testid='slide-thumb'] {
+      border-color: transparent;
+      border-radius: 9px;
+      &[aria-current='true'] {
+        /* On a light ground a little of the bar's own colour, or it is plain grey. */
+        background-color: light-dark(
+          color-mix(
+            in oklab,
+            color-mix(in oklab, var(--console-bg), var(--console-tx) 5%),
+            var(--console-hd) 14%
+          ),
+          color-mix(in oklab, var(--console-bg), var(--console-tx) 9%)
+        );
+        background-image: linear-gradient(var(--console-live), var(--console-live));
+        background-origin: border-box;
+        background-repeat: no-repeat;
+        background-size: 4px 100%;
+        box-shadow: none;
+      }
+      &[data-next='true'] {
+        background-color: transparent;
+        background-image: linear-gradient(var(--console-nx), var(--console-nx));
+        background-origin: border-box;
+        background-repeat: no-repeat;
+        background-size: 4px 100%;
+        box-shadow: none;
+      }
+    }
+    /* NEXT's word reads at 7:1, so in 22 of the 55 colours it has the words' own: a line under it says whose it is, in the
+       colour of the bar at the card's edge. */
+    & [data-next-tag]:not([data-playlist-filmstrip='compact'] *) {
+      box-shadow: inset 0 -2px 0 var(--console-nx);
+    }
+    & [data-zone='middle'] [data-testid='slide-thumb']:not([aria-current], [data-next]):hover,
+    & [data-zone='middle'] [data-testid='slide-thumb'][data-next='true']:hover {
+      background-color: color-mix(in oklab, var(--console-bg), var(--console-tx) 5%);
+      box-shadow: none;
+    }
+    & [data-zone='middle'] [data-testid='playlist-item'] {
+      border-color: transparent;
+      border-radius: 9px;
+      &.list-row-selected {
+        background-color: var(--console-s1);
+      }
+    }
+    & :is([data-testid='playlist-node'], [data-testid='presentation-row'])[aria-current='true'] {
+      background-image: linear-gradient(var(--console-ac), var(--console-ac));
+      background-origin: border-box;
+      background-repeat: no-repeat;
+      background-size: 3px 100%;
+      /* The keyboard's line beside the edge, while it is on the row (operator/layout/columns/arrangement-left.css). */
+      box-shadow: var(--row-key-line, none);
+    }
+    /* A presentation's name starts where its slides' names do. */
+    & [data-zone='middle'] [data-playlist-layout='list'] [data-item-body] > span:has(> [data-label]) {
+      margin-inline-start: 7px;
+    }
+    & [data-zone='middle'] [data-group-line] {
+      display: none;
+    }
+    & [data-queue-item] {
+      /* The list round it already gives the rest of the panel's room (operator/layout/columns/arrangement-left.css), in a small window too. */
+      width: calc(100% - 8px);
+      margin-inline-start: 8px;
+      border-radius: 8px;
+      &[aria-current='true'] {
+        background-color: var(--console-s2);
+        background-image: linear-gradient(var(--console-ac), var(--console-ac));
+        background-origin: border-box;
+        background-repeat: no-repeat;
+        background-size: 3px 100%;
+        box-shadow: var(--row-key-line, none);
+        border-inline-start-color: transparent;
+        font-weight: 700;
+      }
+      &[data-item-kind='header'] {
+        color: var(--console-quiet-s1);
+        font-size: 11px;
+        font-weight: 700;
+      }
+    }
+    & .sound-desk [data-testid^='sound-level-']:not(:has([data-muted='true'])) .live-level {
+      --live-level-fill: var(--console-sl, var(--color-primary));
+    }
+    & :is([data-testid='simple-buttons'], [data-testid='layer-bar']) {
+      border-top-color: var(--console-ln);
+    }
+    & [data-testid='sound-desk'] {
+      border-color: transparent;
+    }
+    &
+      :is(
+        [data-testid='blackout-button'],
+        [data-testid='simple-blackout'],
+        [data-testid='wallpaper-button'],
+        [data-testid='simple-wallpaper']
+      )[data-dimmed='true'] {
+      box-shadow: var(--l31-soft);
+    }
+
+    /* The open tool's name beside its fold, as every small title, in both modes. */
+    & [data-testid='tool-drawer-scroll'] [data-tool-strip] [data-panel-heading] > button[aria-label]::after {
+      content: attr(aria-label);
+      margin-inline-start: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--console-quiet-s1);
+    }
+    /* Audio's + is the one metal key in such a line: room for its foot, which lay over the box under it. */
+    & [data-testid='tool-drawer-scroll'] [data-tool-strip]:has([data-testid='audio-add']) {
+      padding-block-end: 4px;
+    }
+    /* The others' quiet keys have a metal edge too, which touched the first box under them: clear of it, where the window
+       is tall enough to give it. */
+    @media (min-height: 760px) {
+      & [data-testid='tool-drawer-scroll'] [data-tool-strip]:has([data-variant='ghost']) {
+        padding-block-end: 4px;
+      }
+    }
+    /* Simple Mode's list of tools scrolls, and has the room to keep them well apart. */
+    &
+      [data-testid='tool-drawer-scroll']:not(.arrangement-tool-body)
+      [data-tool-strip]:has([data-testid='audio-add']) {
+      padding-block: 4px 8px;
+    }
+
+    /* The show bar: a dot large enough to see on each small button with something up. */
+    & [data-clear-room] > button[data-lit] > span[aria-hidden='true']:last-child {
+      width: 6px;
+      height: 6px;
+      top: 4px;
+      right: 4px;
+    }
+
+    /* What is on the screens, where the open tool goes while none is open: its colours (operator/live/on-screen-list.css has its
+       rows, which stay in a contrast theme and with the contrast turned up). */
+    & .on-screen-list li {
+      color: var(--console-quiet-s1);
+      &[data-up] {
+        color: var(--console-tx);
+      }
+    }
+    /* With no tool open and no sound playing, the strip's empty row is lent to LIVE and the list. The strip itself never
+       moves and keeps its size (operator/live/use-live-tool-split.ts reads this). */
+    & .arrangement-side:has(.on-screen-list) > [data-arrangement-slot='desk'] {
+      /* While a sound plays, the empty foot of the list alone: with a video playing too, at 1280 × 720, it makes room for
+         one whole key in each of LIVE's two rows. */
+      margin-block-start: -8px;
+      &:has(.sound-desk__row:empty) {
+        margin-block-start: calc(-1 * var(--sound-desk-playing));
+      }
+    }
+    /* The 15 s keys in line with the picture over them, with room for the keys' own edge under them. */
+    & [data-testid='marker-jumps'] {
+      padding: 8px var(--room-panel, 12px) 6px;
+    }
+    /* A short window: LIVE's own room over the bar is enough, and its 8 px go to the rows. By the window's height alone,
+       so nothing that comes or goes changes it. */
+    @media (height < 780px) {
+      & .arrangement-live [class~='group/playing-bars'] > :first-child {
+        padding-top: 0;
+      }
+    }
+    /* At a squeeze these rows are one key tall (operator/live/live-tool-split.ts): the key starts at the top, whole. As tall
+       in all as before, or the split would measure another height each time and never come to rest. */
+    & [data-live-lower-scrolls='true'] [data-testid='marker-jumps'] {
+      padding-block: 1px 13px;
+    }
+    /* An empty tool says its words and gives its keys whole in a short room; its picture waits for more. */
+    & .arrangement-tool-body [data-empty='compact'] {
+      @container (height < 230px) {
+        padding-block: 8px;
+        & > [data-empty-tile] {
+          display: none;
+        }
+      }
+    }
+    & .on-screen-dot {
+      border-color: var(--console-quiet-s1);
+      opacity: 0.7;
+    }
+    /* On the screens now, whatever it is: LIVE's red. The colour's accent is Next's too in all but one of the 55. */
+    & .on-screen-dot-up {
+      border-color: transparent;
+      background: var(--console-live) border-box;
+      opacity: 1;
+    }
+
+    /* 7. Small titles: the words alone, smaller. */
+    & [data-zone='left'] [data-strip] :is(h2, h3).font-display {
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      & svg {
+        display: none;
+      }
+    }
+    & [data-section-title] {
+      letter-spacing: 0.1em;
+    }
+    /* In a dialog it leads its part: larger than the names and words under it, and not in capitals. */
+    & :is([role='dialog'], [role='alertdialog']) [data-section-title] {
+      font-size: var(--text-base);
+      line-height: var(--text-base--line-height);
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--color-fg);
+    }
+
+    /* The Library and Sabha flow switch: level with the rows under it, in two halves. */
+    & .arrangement-list-head[data-list-column-head] {
+      padding-inline: calc(var(--room-panel) + 3px) calc(var(--room-panel) - 5px);
+      &::before {
+        inset: calc(var(--room-gap) - 3px) calc(var(--room-panel) - 8px) 3px var(--room-panel);
+        box-shadow: var(--l31-soft);
+      }
+      & > button {
+        justify-content: center;
+        @media (min-width: 1200px) {
+          flex: 1 1 0;
+        }
+      }
+    }
+    /* The open playlist's name: whole on two lines where one is too short for it, and the lines under it starting where
+       it starts without its icon. */
+    @media (max-width: 1199px) {
+      & [data-zone='middle'] {
+        --under-name: 12px;
+      }
+      & [data-strip] > svg:first-child:has(~ [data-testid='playlist-title']) {
+        display: none;
+      }
+      & [data-strip] > [data-testid='playlist-title'] {
+        white-space: normal;
+        font-size: 15px;
+        line-height: 18px;
+        /* Pro Mode's ends at two lines; Simple Mode's is never cut (OpenPlaylist.tsx). */
+        &.truncate {
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+        }
+      }
+    }
+
+    /* 8. The wallpaper: its picture, then its name, from the left. */
+    & .arrangement-wallpaper-main {
+      justify-content: flex-start;
+      text-align: start;
+      gap: 10px;
+      & .arrangement-wallpaper-thumbnail {
+        border-radius: 4px;
+      }
+      & .arrangement-wallpaper-words {
+        flex: 1;
+        text-align: start;
+      }
+    }
+
+    /* 10. The opening page: room between its parts, filled cards, and its four starts alike. */
+    & .today {
+      gap: clamp(14px, 3.2vh, 30px);
+    }
+    & :is(.today-card, .today-tile, .today-step, .today-chip, .today-quick-menu[data-variant]) {
+      border-color: var(--console-ln);
+      background-color: var(--console-s1);
+      box-shadow: none;
+    }
+    & :is(.today-tile, .today-quick-menu[data-variant]:not(:disabled)):hover {
+      background-color: var(--console-s2);
+    }
+    /* Recent: two share the row rather than leave its half empty with their names cut; one alone is as wide as a start. */
+    & .today-recent {
+      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+      & > li:only-child {
+        max-width: calc(50% - 0.3125rem);
+      }
+    }
+    & .today-quick .today-icon {
+      border-color: transparent;
+      background-color: transparent;
+    }
+    @media (max-width: 1199px) {
+      & .today {
+        gap: 14px;
+      }
+      & .today-quick .today-icon {
+        width: 20px;
+      }
+      & .today-quick .today-tile-name {
+        white-space: normal;
+        text-wrap: balance;
+      }
+    }
+    /* A button with a painted face of its own hides an inner line: its line is its border. */
+    & [data-variant]:not([data-variant='primary']):has(> [data-console-work-face30]) {
+      border-color: var(--console-ln);
+    }
+    & .today-quick-menu[data-variant] {
+      padding-inline: 12px;
+      gap: 10px;
+      font-weight: 500;
+      --console-work-face-ground30: var(--console-s1);
+      &:not(:disabled):hover {
+        --console-work-face-ground30: var(--console-s2);
+      }
+      & > :is([data-console-icon30], svg) {
+        /* 16 px in the room of its neighbours' icons, 32 px and 20 in a small window: its words start where theirs do. */
+        margin-inline: 8px;
+        @media (max-width: 1199px) {
+          margin-inline: 2px;
+        }
+      }
+    }
+
+    /* 9. No single word left on a last line. */
+    & p:not(.truncate) {
+      text-wrap: pretty;
+    }
+    & :is(h2, h3):not(.truncate, .truncate *, [data-strip] *) {
+      text-wrap: balance;
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { slidesOf } from '../../../shared/slide-edit';
+import { slidesOf } from '../../../shared/decks/slide-edit';
 import { type EditorView, showSlide, useEditor } from './editor-store';
 
 /*

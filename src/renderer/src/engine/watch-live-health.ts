@@ -1,4 +1,4 @@
-import { videoQualityDelta, type LiveHealthReport } from '../../../shared/live-health-report';
+import { videoQualityDelta, type LiveHealthReport } from '../../../shared/stream/live-health-report';
 
 /** Low-frequency counters only: no screenshots or continuous frame requests. */
 export function watchLiveHealth(send: (report: LiveHealthReport) => void, live: () => boolean): () => void {

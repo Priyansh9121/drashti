@@ -3,7 +3,7 @@
 // jobs made, write what a release carries besides them:
 //
 //   drashti-update.json   what Drashti's update check reads: the version, notes, and each platform's
-//                         file with its size and SHA-512 (src/shared/updates.ts)
+//                         file with its size and SHA-512 (src/shared/help/updates.ts)
 //   SHA256SUMS.txt        every file's SHA-256, for checking a download by hand
 //   ffmpeg-9.0.2.tar.xz   FFmpeg's source (GPL: offered with every release; pinned and checked here)
 //   yt-dlp-2026.11.23.tar.gz, mutagen-1.48.1.tar.gz
@@ -54,7 +54,7 @@ const hash = async (file, algorithm, encoding) => {
 };
 
 // The repository Drashti's update check reads (build/downloads.json's: UPDATE_BASE's path in
-// src/shared/updates.ts) is the only one a release is for (D13). Every address below is built from --repo, and a
+// src/shared/help/updates.ts) is the only one a release is for (D13). Every address below is built from --repo, and a
 // packaged Drashti refuses an update's file from any other, so a release for another stops here, before anything
 // is written.
 const listed = JSON.parse(readFileSync(join('build', 'downloads.json'), 'utf8'));

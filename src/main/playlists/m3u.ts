@@ -1,11 +1,11 @@
 import { open, stat } from 'node:fs/promises';
 import { posix, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isNetworkPath, mayLookAt, notOpenedShare, shareOf } from '../import/media-resolver';
-import type { ImportItemReport } from '../../shared/import';
-import { itemsMadeBy } from '../../shared/import-items';
-import type { M3uNotTaken } from '../../shared/m3u';
-import type { NewItem } from '../../shared/playlists';
+import { isNetworkPath, mayLookAt, notOpenedShare, shareOf } from '../import/media/media-resolver';
+import type { ImportItemReport } from '../../shared/library/import';
+import { itemsMadeBy } from '../../shared/playlists/import-items';
+import type { M3uNotTaken } from '../../shared/playlists/m3u';
+import type { NewItem } from '../../shared/playlists/playlists';
 
 export class M3uError extends Error {}
 

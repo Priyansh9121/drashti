@@ -1,5 +1,5 @@
-import { leaveThenRelease } from '../../render/gpu-release';
-import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../shared/capability-profile';
+import { leaveThenRelease } from '../../render/lower-third/max/gpu-release';
+import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../shared/screens/capability-profile';
 import { sunSeen, THROUGH } from './world-air';
 import { cameraOf, onPicture, type Moment, type Orbit } from './world-day';
 import { GRAIN, OVER_ALL, WORLD } from './world-shaders';

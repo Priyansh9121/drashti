@@ -3,8 +3,8 @@
  * its code or the system's own text, which go to the log only.
  */
 
-import { formatBytes } from '../shared/format';
-import { placeOf } from './uncaught';
+import { formatBytes } from '../shared/words/format';
+import { placeOf } from './app/uncaught';
 
 /**
  * What Drashti was doing with the file: reading one it was given (an import, a backup to restore),

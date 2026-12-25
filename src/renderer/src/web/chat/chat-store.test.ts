@@ -7,7 +7,7 @@ import {
   type ChatMessage,
   type ChatPhoneView,
   chatDeletePath,
-} from '../../../../shared/chat';
+} from '../../../../shared/phones/chat';
 import type * as ChatStore from './chat-store';
 
 const feed = vi.hoisted(() => ({

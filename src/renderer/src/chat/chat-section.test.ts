@@ -1,16 +1,16 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { ChatOperatorView } from '../../../shared/chat';
-import { CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME } from '../../../shared/chat';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import type { ChatOperatorView } from '../../../shared/phones/chat';
+import { CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME } from '../../../shared/phones/chat';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
 import { type ChatContentsProps, ChatContentsView, ChatPeople } from './ChatSection';
 import { REMOVE_ALL_WORDS } from './chat-view';
 
 /*
  * The operator's Chat section's open part (QA23-CHAT-1): the day's messages, the text box and the people, with Remove…
  * only in Pro Mode; and all of it inside the one box the page marks private, which Report a Problem's picture of the
- * window blanks (shared/report-private.ts, main/report/private-parts.ts). Placeholder names and words only.
+ * window blanks (shared/help/report-private.ts, main/report/private-parts.ts). Placeholder names and words only.
  */
 
 const VIEW: ChatOperatorView = {

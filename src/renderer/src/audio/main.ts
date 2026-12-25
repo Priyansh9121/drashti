@@ -1,19 +1,19 @@
 import { startLiveHealth } from '../engine/start-live-health';
 import { loudnessEase } from './loudness-ease';
 import { retainCueSounds } from './cue-start-sounds';
-import { CuedStartKeeper } from '../render/cued-start';
+import { CuedStartKeeper } from '../render/video/start/cued-start';
 import { applyVideoEnvelope } from './video-envelope';
-import { reportVideoCue, reportLoadedVideoCue } from '../render/video-cue-report';
+import { reportVideoCue, reportLoadedVideoCue } from '../render/video/start/video-cue-report';
 import { videoSoundGain } from './sounds';
 import { bandsText, type ToneChain, toneThrough } from './tone-chain';
-import type { AudioDevice } from '../../../shared/audio';
-import { resolveOutput } from '../../../shared/audio';
+import type { AudioDevice } from '../../../shared/video-and-sound/audio';
+import { resolveOutput } from '../../../shared/video-and-sound/audio';
 import type { EngineState } from '../../../shared/engine/state';
-import { playbackSpanMs, SOUND_LIMITS } from '../../../shared/media';
-import { kindLevel, musicAside, soundGain, StepAside } from '../../../shared/sound';
+import { playbackSpanMs, SOUND_LIMITS } from '../../../shared/video-and-sound/media';
+import { kindLevel, musicAside, soundGain, StepAside } from '../../../shared/video-and-sound/sound';
 import { connectEngine, useEngine } from '../engine/engine-store';
-import { engineNow } from '../render/clock';
-import { startPlayback } from '../render/playback';
+import { engineNow } from '../render/timer/clock';
+import { startPlayback } from '../render/video/playback';
 import { type Sound, soundMoved, soundsOf } from './sounds';
 
 /*
@@ -22,11 +22,11 @@ import { type Sound, soundMoved, soundsOf } from './sounds';
  * show engine like an output and plays every sound on the output the
  * operator chose, in step with the pictures.
  *
- * Session 55, Part 7 (shared/sound.ts): every sound goes through Web Audio, each through a gain of its own, so a file
+ * Session 55, Part 7 (shared/video-and-sound/sound.ts): every sound goes through Web Audio, each through a gain of its own, so a file
  * plays at its even loudness (a quiet one made louder than an element's volume can) and the music steps aside under a
  * video with sound, fading over about a second. Its element's volume still carries its own volume and fades.
  *
- * X33: the operator's Audio and Video levels and mutes are in that gain too (shared/sound.ts soundGain, the one sum the
+ * X33: the operator's Audio and Video levels and mutes are in that gain too (shared/video-and-sound/sound.ts soundGain, the one sum the
  * stream's page plays by as well). Moving one only eases each gain there, in a few tens of milliseconds, so it never
  * clicks, and never stops, starts again or moves a sound in its file.
  */

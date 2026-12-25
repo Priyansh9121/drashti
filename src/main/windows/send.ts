@@ -1,5 +1,5 @@
 import type { BrowserWindow } from 'electron';
-import type { EventChannel, EventContract } from '../../shared/ipc';
+import type { EventChannel, EventContract } from '../../shared/bridge/ipc';
 
 /*
  * Sending to a window's page (Session 20). As Drashti quits, a window's page is destroyed before the

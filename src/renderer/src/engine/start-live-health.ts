@@ -1,4 +1,4 @@
-import type { DrashtiBridge } from '../../../shared/bridge';
+import type { DrashtiBridge } from '../../../shared/bridge/bridge';
 import { nothingUp } from '../../../shared/engine/state';
 import { useEngine } from './engine-store';
 import { watchLiveHealth } from './watch-live-health';

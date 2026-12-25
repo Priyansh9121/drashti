@@ -1,8 +1,8 @@
 import type { EngineState } from '../../../shared/engine/state';
-import type { GroupLayer } from '../../../shared/looks';
+import type { GroupLayer } from '../../../shared/controls/looks';
 
 /*
- * The hall's picture at full frame in the stream's Camera layout (shared/program.ts: a picture or video going
+ * The hall's picture at full frame in the stream's Camera layout (shared/screens/program.ts: a picture or video going
  * live, or a picture slide). Since Session 51 it is drawn by the same Scene as the Slides layout's, so the
  * picture-in-picture box shows with it as the hall's screens have it, coming, swapping and going as theirs do.
  * The background, the slide and the box, as on the hall's screens; the Lower Thirds panel's lower third and the

@@ -1,8 +1,8 @@
 // Immutable A-H reference proof; runtime20 source equivalence is checked separately.
 import { describe, expect, it } from 'vitest';
-import { A_H_ARRANGEMENT_IDS as ARRANGEMENT_IDS } from './arrangements';
-import { WALLPAPER_COLOUR_TOKENS, colourVar } from './combination-contract';
-import { combinationManifest } from './combination-manifest';
+import { A_H_ARRANGEMENT_IDS as ARRANGEMENT_IDS } from './arrangements/arrangements';
+import { WALLPAPER_COLOUR_TOKENS, colourVar } from './combinations/combination-contract';
+import { combinationManifest } from './combinations/combination-manifest';
 
 describe('approved section-1b Wallpaper picker actual-ground contract', () => {
   it('adds both exact inherited names without a fallback colour', () => {

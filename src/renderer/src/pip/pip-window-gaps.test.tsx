@@ -2,9 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState, type PipLayer } from '../../../shared/engine/state';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
-import { PANEL_HELP } from '../../../shared/panel-help';
-import type { VideoInput } from '../../../shared/video-inputs';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip/pip';
+import { PANEL_HELP } from '../../../shared/help/panel-help';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
 import type * as EngineStore from '../engine/engine-store';
 import { useEngine } from '../engine/engine-store';
 import type * as WindowStore from './pip-window-store';
@@ -42,7 +42,7 @@ const BOX: PipLayer = {
   shownAt: 1,
 };
 
-/** The window's storage, shared with the operator window's (ui/persist.ts keeps its things under drashti.ui.). */
+/** The window's storage, shared with the operator window's (ui/panels/persist.ts keeps its things under drashti.ui.). */
 function storage(kept: Record<string, unknown>): Storage {
   const items = new Map(Object.entries(kept).map(([k, v]) => [`drashti.ui.${k}`, JSON.stringify(v)]));
   return {

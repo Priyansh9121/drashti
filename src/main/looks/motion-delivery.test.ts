@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineState } from '../../shared/engine/state';
-import { DEFAULT_GROUP_LOOK, NO_LOOK } from '../../shared/looks';
-import type { LookRepo } from '../db/looks';
+import { DEFAULT_GROUP_LOOK, NO_LOOK } from '../../shared/controls/looks';
+import type { LookRepo } from '../db/show/looks';
 import { LookService } from './look-service';
 
 function source() {

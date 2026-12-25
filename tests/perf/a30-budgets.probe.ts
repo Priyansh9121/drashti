@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { EditSlidesResult } from '../../src/shared/slide-edit';
+import type { EditSlidesResult } from '../../src/shared/decks/slide-edit';
 import {
   importAndGetIds,
   launchApp,
@@ -23,15 +23,15 @@ import {
   outputReady,
   type PageGlobals,
   setUpScreen,
-} from '../e2e/helpers';
+} from '../e2e/helpers/helpers';
 import type { AccessStandIn } from '../access-standin';
-import { instanceLines } from '../e2e/log-lines';
-import { lastStartPhases } from '../e2e/recovery-figure';
-import { makeTestVideo } from '../e2e/test-media';
+import { instanceLines } from '../e2e/helpers/log-lines';
+import { lastStartPhases } from '../e2e/helpers/shows/recovery-figure';
+import { makeTestVideo } from '../e2e/helpers/shows/test-media';
 
 /*
  * alpha.30's speed, size and "any laptop" budgets (the owner, 19 Dec 2026: "an optimised fast app and smaller app"; the
- * lead's A30-SLOW-LAPTOP-NEXT). Opt-in on this Mac only (tests/a30-budgets.playwright.config.ts), never on CI: its
+ * lead's A30-SLOW-LAPTOP-NEXT). Opt-in on this Mac only (tests/settings/budgets.playwright.config.ts), never on CI: its
  * figures are this computer's, and alpha.29's (6a023b2b65) were measured here, quiet and muted, the same way
  * (a30-budgets.json, with how and when). A budget fails when alpha.30 is bigger or slower than alpha.29 by more than
  * its band (the larger of a floor and alpha.29's own spread); a figure the product itself bounds (a live command within

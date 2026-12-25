@@ -10,7 +10,7 @@ import {
   type PdfPageReceipt,
   type PreparedSource,
   type PreparedSourcePage,
-} from '../../shared/editable-source';
+} from '../../shared/decks/editable-source';
 import { sourceCheckpoint, sourceTimeLeft, type SourceRead } from '../documents/source-reader';
 import { validateEditablePdfPage } from './editable-pdf-validation';
 

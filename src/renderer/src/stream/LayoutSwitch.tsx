@@ -1,7 +1,7 @@
-import type { StreamLayout } from '../../../shared/stream';
-import { cx } from '../ui/cx';
-import { Camera, Presentation } from '../ui/icons';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import type { StreamLayout } from '../../../shared/stream/stream';
+import { cx } from '../ui/drawing/cx';
+import { Camera, Presentation } from '../ui/drawing/icons';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 import { streamAction } from './stream-store';
 import { STREAM_FAILED } from './stream-failed-words';
 
@@ -90,7 +90,7 @@ export function LayoutSwitch({
   );
 }
 
-/** What the stream shows in a layout, within Session 9's rules (shared/program.ts). */
+/** What the stream shows in a layout, within Session 9's rules (shared/screens/program.ts). */
 export const LAYOUT_SHOWS: Record<StreamLayout, string> = {
   camera:
     'The camera, with the slide’s words as a lower third along the bottom (six lines at most). Black-out and the Wallpaper are for the hall: the camera stays and the words go. Messages run along the top; the stage message never shows.',

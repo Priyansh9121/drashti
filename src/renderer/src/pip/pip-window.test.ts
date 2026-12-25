@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { engineCommandSchema } from '../../../shared/engine/commands';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip/pip';
 import { goLive, lastKindFrom, showCommand } from './pip-window';
 
 /*

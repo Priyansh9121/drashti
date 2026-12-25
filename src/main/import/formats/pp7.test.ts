@@ -1,9 +1,9 @@
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { MediaElement, ShapeElement, TextElement } from '../../../shared/model';
+import type { MediaElement, ShapeElement, TextElement } from '../../../shared/slides/model';
 import { cocoaRtf } from '../testing/pp6-fixtures';
 import { pp7Playlists, pp7Presentation, pp7Theme } from '../testing/pp7-fixtures';
-import { ProtobufError } from '../protobuf';
+import { ProtobufError } from '../files/protobuf';
 import { parsePp7, pp7Color, pp7KindOf, pp7Shadow, urlPath } from './pp7';
 import { TEMPLATES_LIBRARY } from './pp6';
 

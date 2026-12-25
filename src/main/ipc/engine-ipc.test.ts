@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ShowEngine } from '../engine/show-engine';
-import { makeSource, RecordingTransport } from '../engine/testing';
+import { ShowEngine } from '../engine/show/show-engine';
+import { makeSource, RecordingTransport } from '../engine/show/testing';
 import { runEngineCommand } from './engine-ipc';
 
 describe('runEngineCommand', () => {

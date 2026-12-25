@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NO_COUNTS, type ImportItemReport } from '../../shared/import';
-import type { NewItem } from '../../shared/playlists';
+import { NO_COUNTS, type ImportItemReport } from '../../shared/library/import';
+import type { NewItem } from '../../shared/playlists/playlists';
 import { importM3u, parseM3u, readM3u, writeM3u } from './m3u';
 
 describe('M3U local files only', () => {

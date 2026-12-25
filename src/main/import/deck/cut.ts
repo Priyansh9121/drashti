@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { ffmpegEnv } from '../../stream/worker/ffmpeg-env';
 import type { MoviePlan } from './plan';
 import { HOLD_SETTLE_MS, plannedLength } from './plan';
-import { libraryInput } from '../../media/ffmpeg-input';
-import { pictureLine } from '../../media/ffmpeg-words';
-import { parseFfmpegInfo } from '../../convert/plan';
+import { libraryInput } from '../../media/playing/ffmpeg-input';
+import { pictureLine } from '../../media/playing/ffmpeg-words';
+import { parseFfmpegInfo } from '../../convert/plan/plan';
 
 /*
  * Cutting a deck's movie into its steps (Session 54, C2, from C1's cut-clips.mjs and its findings: assister/

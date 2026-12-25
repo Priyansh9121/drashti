@@ -1,4 +1,4 @@
-import type { WatchdogEvent } from '../watchdog';
+import type { WatchdogEvent } from '../app/selftest/watchdog';
 
 /** The operator's own windows, as the watchdog names them: whether words are typed there that only the page has. */
 const TYPED_IN: ReadonlyMap<string, boolean> = new Map([

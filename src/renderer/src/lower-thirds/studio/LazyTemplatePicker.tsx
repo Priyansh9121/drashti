@@ -1,14 +1,14 @@
 import { useCallback } from 'react';
-import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../../motion/console-motion30';
-import { showpiece31 } from '../../motion/showpiece31';
-import { Button } from '../../ui/Button';
-import { chunk31 } from '../../ui/chunk31';
-import { LayoutTemplate } from '../../ui/icons';
-import { usePersistentState } from '../../ui/persist';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../../motion/console/console-motion';
+import { showpiece31 } from '../../motion/showpieces/showpiece';
+import { Button } from '../../ui/buttons/Button';
+import { chunk31 } from '../../ui/chunk';
+import { LayoutTemplate } from '../../ui/drawing/icons';
+import { usePersistentState } from '../../ui/panels/persist';
 import { makeNew, useStudio } from './studio-store';
 
 /*
- * The studio's Templates button, and the gallery it opens (TemplatePicker.tsx) as a chunk of its own (ui/chunk31.ts):
+ * The studio's Templates button, and the gallery it opens (TemplatePicker.tsx) as a chunk of its own (ui/chunk.ts):
  * the 200 templates' list and their tiles are not part of the studio's start. Pressed before it is there, the button
  * shows that it is working until the gallery opens.
  */

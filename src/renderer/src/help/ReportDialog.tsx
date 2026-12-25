@@ -1,14 +1,19 @@
 import { useEffect, useMemo } from 'react';
-import { formatBytes } from '../../../shared/format';
-import type { LogPeriod } from '../../../shared/log-period';
-import { REPORT_LIMITS, reportStateWords, reportWhen, type ReportStateView } from '../../../shared/report';
-import { featureGroups } from '../../../shared/report-features';
-import { useMode } from '../operator/mode-store';
-import { SectionTitle } from '../ui/SectionTitle';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select, Textarea, TextInput } from '../ui/Field';
-import { Checkbox } from '../ui/Toggle';
+import { formatBytes } from '../../../shared/words/format';
+import type { LogPeriod } from '../../../shared/help/log-period';
+import {
+  REPORT_LIMITS,
+  reportStateWords,
+  reportWhen,
+  type ReportStateView,
+} from '../../../shared/help/report';
+import { featureGroups } from '../../../shared/help/report-features';
+import { useMode } from '../operator/top-bar/mode-store';
+import { SectionTitle } from '../ui/panels/SectionTitle';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, Textarea, TextInput } from '../ui/panels/Field';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { CrashFilesChoice } from './CrashFilesChoice';
 import {
   backToWrite,

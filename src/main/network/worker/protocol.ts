@@ -1,9 +1,9 @@
-import type { ChatEvent } from '../../../shared/chat';
+import type { ChatEvent } from '../../../shared/phones/chat';
 import type { EngineMessage } from '../../../shared/engine/protocol';
-import type { NetworkChange } from '../../../shared/network';
-import type { DeviceAnswer, DeviceAuth, DeviceRequest, PairAnswer } from '../../../shared/network-api';
-import type { PreviewSource } from '../previews';
-import type { SecureListen, SecureStartResult, ServerOptions, StartResult } from '../server';
+import type { NetworkChange } from '../../../shared/phones/network';
+import type { DeviceAnswer, DeviceAuth, DeviceRequest, PairAnswer } from '../../../shared/phones/network-api';
+import type { PreviewSource } from '../pictures/previews';
+import type { SecureListen, SecureStartResult, ServerOptions, StartResult } from '../server/server';
 
 /*
  * What the main process and the network worker (a utility process) say to

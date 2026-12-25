@@ -1,6 +1,6 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { FULL_CROP, PLAIN } from '../../../shared/picture-look';
+import { FULL_CROP, PLAIN } from '../../../shared/slides/picture-look';
 import { CropBox } from './CropBox';
 import { EditorForm } from './PictureEditor';
 

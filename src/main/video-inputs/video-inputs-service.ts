@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { BackgroundLayer, InputBackground, PipLayer } from '../../shared/engine/state';
-import { nfc } from '../../shared/nfc';
+import { nfc } from '../../shared/words/nfc';
 import {
   type CameraAccess,
   inputNamed,
@@ -14,11 +14,11 @@ import {
   type VideoInputResult,
   type VideoInputsView,
   type VideoInputStatus,
-} from '../../shared/video-inputs';
+} from '../../shared/video-and-sound/video-inputs';
 import type { CameraSystem } from './camera';
 import { readVideoInputsKept, writeVideoInputs } from './video-inputs-file';
-import { cleanRenameName } from '../../shared/rename-name';
-import { wirelessCameraId } from '../../shared/wireless-camera';
+import { cleanRenameName } from '../../shared/words/rename-name';
+import { wirelessCameraId } from '../../shared/phones/wireless-camera';
 
 /*
  * Video inputs as the main process keeps them (Session 50): this computer's list (named in Pro Mode's Media, kept
@@ -37,7 +37,7 @@ import { wirelessCameraId } from '../../shared/wireless-camera';
 /**
  * How long after a restart the screens have to say whether the input put back is there. Counted from the show put
  * back, before any window has opened: CI's Mac took up to 8.1 s from Drashti starting to a screen's first frame
- * after a crash (tests/e2e/recovery-figure.ts), so 20 s (Session 51; 8 before). Only a screen's first word ends
+ * after a crash (tests/e2e/helpers/shows/recovery-figure.ts), so 20 s (Session 51; 8 before). Only a screen's first word ends
  * the wait sooner; with none, the recovery notice waits this long.
  */
 export const RESTORE_WAIT_MS = 20_000;
@@ -190,7 +190,7 @@ export class VideoInputsService {
   }
 
   /**
-   * The input a playlist item or a slide's background cue names (Session 51: shared/video-inputs.ts inputNamed),
+   * The input a playlist item or a slide's background cue names (Session 51: shared/video-and-sound/video-inputs.ts inputNamed),
    * or null when this computer has none of that name.
    */
   named(name: string): VideoInput | null {

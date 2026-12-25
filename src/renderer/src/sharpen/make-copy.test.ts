@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { SharpenJobView } from '../../../shared/pictures';
+import type { SharpenJobView } from '../../../shared/slides/pictures';
 import { makePictureBlob, makePictureCopy } from './make-copy';
 
 afterEach(() => vi.unstubAllGlobals());

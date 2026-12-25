@@ -1,10 +1,10 @@
 import type { DragEvent } from 'react';
-import type { NewItem } from '../../../shared/playlists';
-import { useConvert } from '../library/convert-store';
-import { copyFor } from '../library/converting';
-import { importFromButton31, importPaths } from '../library/import-store';
+import type { NewItem } from '../../../shared/playlists/playlists';
+import { useConvert } from '../library/videos/convert-store';
+import { copyFor } from '../library/videos/converting';
+import { importFromButton31, importPaths } from '../library/import/import-store';
 import { useNotice } from '../operator/actions';
-import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag';
+import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/rows/drag';
 import { musicAction, useMusic } from './music-store';
 
 /*

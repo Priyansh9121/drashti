@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AccessView } from '../../../shared/access';
+import type { AccessView } from '../../../shared/access/access';
 import { tokenTaken } from './lock-steps';
 
 /*

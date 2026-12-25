@@ -1,8 +1,8 @@
 import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import type { SoundFile } from '../db/sound';
-import type { Loudness } from '../../shared/sound';
+import type { SoundFile } from '../db/media/sound';
+import type { Loudness } from '../../shared/video-and-sound/sound';
 import type { SoundRead } from './read-sound';
 import {
   AFTER_IMPORT_MS,

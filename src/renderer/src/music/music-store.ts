@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import type { MusicPlaylist, MusicResult, MusicView } from '../../../shared/music';
-import { describeSome, inParts, pushRemoval } from '../library/undo';
+import type { MusicPlaylist, MusicResult, MusicView } from '../../../shared/video-and-sound/music';
+import { describeSome, inParts, pushRemoval } from '../library/undo/undo';
 import { useNotice } from '../operator/actions';
-import { dustAway31, gatherBack31 } from '../motion/dust31';
+import { dustAway31, gatherBack31 } from '../motion/showpieces/dust';
 
 /* Audio playlists in the operator window (Session 14): the library's lists, and which one the panel shows. */
 

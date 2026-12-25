@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { MediaMarkers } from '../../../shared/markers';
 import { markerTime } from '../../../shared/markers';
-import { keepScene, type VideoAnalysis } from '../../../shared/video-analysis';
-import { Button } from '../ui/Button';
+import { keepScene, type VideoAnalysis } from '../../../shared/video-and-sound/video-analysis';
+import { Button } from '../ui/buttons/Button';
 
 /** Suggestions affect only the editor draft, including a row's own trim and named points. */
 export function SceneSuggestions({

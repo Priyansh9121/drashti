@@ -15,12 +15,12 @@ import {
   type ChatPerson,
   type ChatState,
   chatDay,
-} from '../../shared/chat';
-import { syncFolderOfLater } from '../folder-sync';
-import { renameThroughLock, writePrivateBeside, writePrivateState } from '../state-file';
+} from '../../shared/phones/chat';
+import { syncFolderOfLater } from '../files/folder-sync';
+import { renameThroughLock, writePrivateBeside, writePrivateState } from '../files/state-file';
 
 /*
- * The chat's day on the Drashti computer (alpha.23, QA23-CHAT-1, shared/chat.ts): the messages shown, the people's
+ * The chat's day on the Drashti computer (alpha.23, QA23-CHAT-1, shared/phones/chat.ts): the messages shown, the people's
  * names and the chat-only phones (paired for the day: their tokens' hashes only), in memory and in one small file in
  * the data folder, never in the library (so never in a backup, nor in the library a Report a Problem sends). It is
  * written a moment after a change, whole or not at all (written beside, then moved into place). A file from an

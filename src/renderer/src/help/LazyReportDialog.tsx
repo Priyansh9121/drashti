@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { chunk31 } from '../ui/chunk31';
-import { Dialog } from '../ui/Dialog';
-import { Loading } from '../ui/States';
+import { chunk31 } from '../ui/chunk';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Loading } from '../ui/panels/States';
 import { closeReport, useReport } from './report-store';
 
 export const reportDialog = chunk31(() => import('./ReportDialog'));

@@ -1,14 +1,14 @@
 import type * as ChildProcesses from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
-import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
+import { type ExitFirstChild, exitFirstChild } from '../../testing/processes/exit-first-child';
 import { StreamPipeline, connectionMessage } from './pipeline';
 import type { WorkerLive } from './protocol';
 
 /*
  * Why a connection stopped, said from what its FFmpeg said last (a22-exitreaders, after x58), when its exit is told
  * before those last words are read, as a busy computer may: each FFmpeg here is a stand-in that ends that way
- * (testing/exit-first-child.ts). And the waits that keep a live stream safe: one reconnect only, none once the stream
+ * (testing/processes/exit-first-child.ts). And the waits that keep a live stream safe: one reconnect only, none once the stream
  * is ended or stopped, and one for a program that never started (its 'error' and 'close', and no 'exit', as Node tells
  * a spawn that fails). Nothing is started and nothing goes anywhere; a made-up key.
  */

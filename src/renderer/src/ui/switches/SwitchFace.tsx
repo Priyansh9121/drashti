@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { SwitchStyle } from '../../../../shared/appearance/switches';
-import { followShow31 } from '../../motion/show-asked31';
-import { flourish31 } from '../../motion/showpiece31';
-import { cx } from '../cx';
+import type { SwitchStyle } from '../../../../shared/appearance/switches/switches';
+import { followShow31 } from '../../motion/showpieces/show-asked';
+import { flourish31 } from '../../motion/showpieces/showpiece';
+import { cx } from '../drawing/cx';
 import { canvasSize, drawFace, drawStill, onward, type Size } from './face';
 import type { Drawing } from './kit';
 

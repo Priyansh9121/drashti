@@ -90,7 +90,7 @@
   height: 100%;
 }
 
-/* Mute, − and +: as tall as the window has room for, and 32 px to the hand (ui/hit-areas30.css). */
+/* Mute, − and +: as tall as the window has room for, and 32 px to the hand (ui/buttons/hit-areas.css). */
 .sound-desk :is([data-testid^='sound-mute-'], [data-testid^='sound-less-'], [data-testid^='sound-more-']) {
   width: 32px;
   height: 28px;

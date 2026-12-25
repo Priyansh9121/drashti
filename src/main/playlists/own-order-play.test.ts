@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { openDatabase } from '../db/database';
-import { PlaylistRepo } from '../db/playlists';
-import { DbSlideSource, PresentationRepo } from '../db/presentations';
-import { ShowEngine } from '../engine/show-engine';
-import { RecordingTransport } from '../engine/testing';
-import { repeatPresentationId } from '../../shared/repeat';
+import { openDatabase } from '../db/base/database';
+import { PlaylistRepo } from '../db/playlists/playlists';
+import { DbSlideSource, PresentationRepo } from '../db/library/presentations';
+import { ShowEngine } from '../engine/show/show-engine';
+import { RecordingTransport } from '../engine/show/testing';
+import { repeatPresentationId } from '../../shared/playlists/repeat';
 import { RepeatSlides } from './repeat-slides';
 
 /*

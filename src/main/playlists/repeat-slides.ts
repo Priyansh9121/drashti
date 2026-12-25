@@ -1,13 +1,13 @@
-import type { PresentationDoc, SlideInfo } from '../../shared/library';
-import type { RenderSlide } from '../../shared/model';
-import type { RepeatSettings } from '../../shared/repeat';
-import { repeatPlaylistOf, repeatPresentationId } from '../../shared/repeat';
-import type { PlayItem } from '../engine/playlist-source';
-import type { PlayedSlide, PlayOrder, SlideSource } from '../engine/slide-source';
+import type { PresentationDoc, SlideInfo } from '../../shared/library/library';
+import type { RenderSlide } from '../../shared/slides/model';
+import type { RepeatSettings } from '../../shared/playlists/repeat';
+import { repeatPlaylistOf, repeatPresentationId } from '../../shared/playlists/repeat';
+import type { PlayItem } from '../engine/show/playlist-source';
+import type { PlayedSlide, PlayOrder, SlideSource } from '../engine/show/slide-source';
 
 /*
  * A Repeat Slides playlist as the slides it goes round (Session 26d;
- * shared/repeat.ts): played as one presentation of its own,
+ * shared/playlists/repeat.ts): played as one presentation of its own,
  * `repeat:<playlistId>`, so the engine's auto-advance times every step on
  * every screen at once and goes back to the first after the last.
  *

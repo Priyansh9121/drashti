@@ -1,5 +1,5 @@
-import type { TimerShow } from '../../../../shared/timer-look';
-import { engineNow } from '../clock';
+import type { TimerShow } from '../../../../shared/messages-and-timers/timer-look';
+import { engineNow } from '../timer/clock';
 import { QUIET_MS, sinceChange } from './ahead';
 import { holdArt, letGoArt } from './art';
 import { letGoDrawings } from './store';

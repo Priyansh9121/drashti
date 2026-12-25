@@ -1,11 +1,11 @@
-import { OPENING_MS, OPENING_START_HOLD_MS, OPENING_UNSEEN_HOLD_MS } from '../../shared/opening';
+import { OPENING_MS, OPENING_START_HOLD_MS, OPENING_UNSEEN_HOLD_MS } from '../../shared/wallpapers/opening';
 
 /*
- * Whether the opening plays as Drashti starts (Session 55, the owner's brief of 3 Nov 2026, shared/opening.ts): once,
+ * Whether the opening plays as Drashti starts (Session 55, the owner's brief of 3 Nov 2026, shared/wallpapers/opening.ts): once,
  * when a person starts Drashti, on Main's operator window. Never when Drashti starts again by itself or for a reason
  * of its own: after an unexpected stop in the last three hours (a crash, the watchdog's restart: the show comes back
  * first, and the recovery figure is as it was; a stop longer ago, a computer switched off with Drashti open the day
- * before, starts afresh as after a quit on purpose, shared/recovery.ts, and so the opening plays: the owner's answer
+ * before, starts afresh as after a quit on purpose, shared/library/recovery.ts, and so the opening plays: the owner's answer
  * of 4 Nov 2026), after a restore, at the first start of a new
  * version (an update's), or when the operator window's page is loaded again (the watchdog's reload, Reload Operator
  * Window). Never on a node, in a self-test, or in a test that does not ask for it (DRASHTI_TEST_OPENING=1). Never

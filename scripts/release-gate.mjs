@@ -74,7 +74,7 @@ const LIST_URL =
 const SPKI_START = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA';
 
 /**
- * The access list Drashti asks (Session 54, src/shared/access-config.ts, given as its text): its address and public
+ * The access list Drashti asks (Session 54, src/shared/access/access-config.ts, given as its text): its address and public
  * key must be the owner's real ones, never placeholders, or every Drashti it reached would stay locked: a release is
  * never made without the lock, nor with a lock nobody can open. The same rules as accessConfigReal.
  */
@@ -91,7 +91,7 @@ export function accessCheck(configText) {
   const missing = urlOk ? 'public key is' : keyOk ? 'address is' : 'address and public key are';
   return {
     ok: false,
-    line: `The access list’s ${missing} not built in (src/shared/access-config.ts): put in the line the owner’s Set up… shows.`,
+    line: `The access list’s ${missing} not built in (src/shared/access/access-config.ts): put in the line the owner’s Set up… shows.`,
   };
 }
 
@@ -323,7 +323,7 @@ async function main() {
   }
   results.push(ciCheck(runs, jobsOf, sha, annotationsOf));
   results.push(...(await filesCheck(dir)));
-  results.push(accessCheck(readFileSync('src/shared/access-config.ts', 'utf8')));
+  results.push(accessCheck(readFileSync('src/shared/access/access-config.ts', 'utf8')));
   const failed = results.filter((r) => !r.ok);
   process.stdout.write(`The release gate for Drashti ${version} (${short(sha)}):\n`);
   for (const r of results) process.stdout.write(`  ${r.ok ? 'passed' : 'FAILED'}  ${r.line}\n`);

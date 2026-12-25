@@ -8,7 +8,7 @@ import type { PlayingRef } from '../../../shared/engine/playing';
  * at the time under it on every screen, the second computer, the stream and key and fill, a move at most every
  * SCRUB_EVERY_MS (each screen has the time to show it; none is sent more than a screen can draw); let go, it moves there
  * once more and plays on from there (paused before, it stays paused); so too, from where it was last held, when the hand is
- * gone with no release heard (ui/TimeBar.tsx). Esc puts it back where it would be had it never been moved. A click (a press let go with no move between) moves it once, as before. A sound
+ * gone with no release heard (ui/numbers/TimeBar.tsx). Esc puts it back where it would be had it never been moved. A click (a press let go with no move between) moves it once, as before. A sound
  * jumps where it is let go, as an ordinary player's sound plays on while its bar is dragged: its row has no scrub.
  * The engine's own commands (the time bar's Pause, move and Play), sent in turn: a move never lands before the Pause
  * before it. Its Pause and Play say they are a drag's: Oops takes back neither (alpha.31).

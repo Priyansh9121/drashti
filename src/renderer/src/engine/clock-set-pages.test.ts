@@ -3,12 +3,12 @@ import { momentsMovedBy } from '../../../shared/engine/moments';
 import { diffState } from '../../../shared/engine/patch';
 import type { EngineMessage } from '../../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, type EngineState, initialEngineState } from '../../../shared/engine/state';
-import { NEW_LOWER_THIRD } from '../../../shared/lower-thirds';
-import type { RenderSlide } from '../../../shared/model';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import { NEW_LOWER_THIRD } from '../../../shared/lower-thirds/lower-thirds';
+import type { RenderSlide } from '../../../shared/slides/model';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip/pip';
 import { wordsOnABusyComputer } from '../../../shared/testing/busy-computer';
-import type { TimerState } from '../../../shared/timers';
-import type { Playback } from '../render/playback';
+import type { TimerState } from '../../../shared/messages-and-timers/timers';
+import type { Playback } from '../render/video/playback';
 
 /*
  * The clock of Drashti's computer put right in the middle of a sabha, as every page of the show reads it (alpha.31, the
@@ -16,12 +16,12 @@ import type { Playback } from '../render/playback';
  * coming in by Whirlwind, its video with sound, a video in the box, one behind, music, a lower third, a message and
  * timers up. The same show is filmed twice, every 20 ms, once with the clock left alone: nothing may differ, whenever the
  * clock is set and whatever by, but what shows the time of day. Each video and sound is the real player's
- * (render/playback.ts) on a stand-in for its element.
+ * (render/video/playback.ts) on a stand-in for its element.
  */
 
 const START = Date.UTC(2026, 11, 23, 10, 0);
 const HOUR = 3_600_000;
-/** How often Main says the time by itself (ms): main/engine/clock-step.ts, CLOCK_WORD_MS. */
+/** How often Main says the time by itself (ms): main/engine/timers/clock-step.ts, CLOCK_WORD_MS. */
 const CLOCK_WORD_MS = 8000;
 /** How long Main takes to see its clock was set (ms; at most CLOCK_LOOK_MS, 200, and the message's way). */
 const SEEN_AFTER = 180;
@@ -177,12 +177,12 @@ async function film(
   vi.setSystemTime(START + (reader.away ?? 0));
   const from = performance.now();
   const { connectEngineSource, useEngine } = await import('./engine-store');
-  const { clockJumps, engineNow, setClockOffset, waitForClockWord } = await import('../render/clock');
-  const { fadeAt, firstShowing, nextShowing } = await import('../render/SlideLayerView');
-  const { pipPlayerKey } = await import('../render/pip');
-  const { startPlayback } = await import('../render/playback');
+  const { clockJumps, engineNow, setClockOffset, waitForClockWord } = await import('../render/timer/clock');
+  const { fadeAt, firstShowing, nextShowing } = await import('../render/slide/SlideLayerView');
+  const { pipPlayerKey } = await import('../render/pip-box/pip');
+  const { startPlayback } = await import('../render/video/playback');
   const { soundsOf } = await import('../audio/sounds');
-  const { formatTimer } = await import('../../../shared/timers');
+  const { formatTimer } = await import('../../../shared/messages-and-timers/timers');
   const time = () => performance.now() - from;
   // ---- Main
   let set = 0;
@@ -527,7 +527,7 @@ describe('the clock put right while a slide comes in, as every page reads it', (
       vi.resetModules();
       vi.setSystemTime(START);
       const from = performance.now();
-      const page = await import('../render/clock');
+      const page = await import('../render/timer/clock');
       page.waitForClockWord();
       let clockSet = 0;
       let there = 0;
@@ -565,7 +565,7 @@ describe('the clock put right while a slide comes in, as every page reads it', (
       vi.resetModules();
       vi.setSystemTime(START);
       const from = performance.now();
-      const page = await import('../render/clock');
+      const page = await import('../render/timer/clock');
       page.waitForClockWord();
       let off = 0;
       for (const { sent, comes } of wordsOnABusyComputer(percent, CLOCK_WORD_MS)) {
@@ -608,7 +608,7 @@ describe('the clock put right while a slide comes in, as every page reads it', (
   }, 120_000);
 
   it('a clock and a countdown to a time of day go by the new time', async () => {
-    const { timerDuration } = await import('../../../shared/timers');
+    const { timerDuration } = await import('../../../shared/messages-and-timers/timers');
     for (const reader of READERS) {
       const { wall, mainAt } = await film(reader, 90 * 60_000, 1000, 0);
       expect(wall?.[0], reader.name).toBe(
@@ -621,7 +621,7 @@ describe('the clock put right while a slide comes in, as every page reads it', (
 
   it('a computer that slept: the show goes on to the time it is now, at Main’s first word', async () => {
     vi.resetModules();
-    const page = await import('../render/clock');
+    const page = await import('../render/timer/clock');
     page.waitForClockWord();
     const at = page.engineNow();
     vi.setSystemTime(at + 600_000);

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Badge } from '../ui/Badge';
-import { RollNumber30 } from '../ui/RollNumber30';
-import { UnreadBadge30 } from '../ui/UnreadBadge30';
-import { consolePointerMotion30 } from '../ui/use-console-motion30';
+import { Badge } from '../ui/drawing/Badge';
+import { RollNumber30 } from '../ui/numbers/RollNumber';
+import { UnreadBadge30 } from '../ui/drawing/UnreadBadge';
+import { consolePointerMotion30 } from '../ui/buttons/use-console-motion';
 import './unread-envelope.css';
 
 /** How long it stands open once read. */

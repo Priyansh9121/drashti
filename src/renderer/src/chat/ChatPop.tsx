@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
-import { CHAT_OPERATOR_ID } from '../../../shared/chat';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import { usePopPlace } from '../operator/pop-place';
+import { CHAT_OPERATOR_ID } from '../../../shared/phones/chat';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
+import { usePopPlace } from '../operator/layout/pop-place';
 import { toolHereNow } from '../simple/simple-features-store';
-import { X } from '../ui/icons';
-import { duration, motionOff } from '../ui/motion';
-import { arriveTransient, leaveTransient } from '../ui/transient-motion';
+import { X } from '../ui/drawing/icons';
+import { duration, motionOff } from '../ui/movement/motion';
+import { arriveTransient, leaveTransient } from '../ui/movement/transient-motion';
 import {
   arrivals,
   CHAT_POP_FADE_TOKEN,
@@ -161,7 +161,7 @@ export function ChatPopup() {
       }}
     />
   );
-  // Over the middle column's foot (operator/pop-place.ts), centred, never wider than the middle.
+  // Over the middle column's foot (operator/layout/pop-place.ts), centred, never wider than the middle.
   if (place)
     return createPortal(
       <div className="pointer-events-none absolute inset-x-2 bottom-2 z-40 flex justify-center">{view}</div>,

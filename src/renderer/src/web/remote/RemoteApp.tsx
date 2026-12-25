@@ -1,41 +1,46 @@
-import { RollNumber30 } from '../../ui/RollNumber30';
-import { UnreadBadge30, useUnreadSource30 } from '../../ui/UnreadBadge30';
+import { RollNumber30 } from '../../ui/numbers/RollNumber';
+import { UnreadBadge30, useUnreadSource30 } from '../../ui/drawing/UnreadBadge';
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { EngineState } from '../../../../shared/engine/state';
-import { backgroundCueOf, type PresentationDoc } from '../../../../shared/library';
-import { itemPlayOrder, type OrderedSlide, ownOrderItem, playOrder } from '../../../../shared/order';
-import type { PlaylistItemInfo } from '../../../../shared/playlists';
-import { isRunning } from '../../../../shared/timers';
+import { backgroundCueOf, type PresentationDoc } from '../../../../shared/library/library';
+import {
+  itemPlayOrder,
+  type OrderedSlide,
+  ownOrderItem,
+  playOrder,
+} from '../../../../shared/playlists/order';
+import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
+import { isRunning } from '../../../../shared/messages-and-timers/timers';
 import { useEngine } from '../../engine/engine-store';
 import { PhoneStopped } from '../Stopped';
-import { preloadFonts } from '../../render/fonts';
-import { PlacedInParent } from '../../render/Placed';
-import { PreviewPicture, PreviewsContext } from '../../render/previews';
-import { LiveVideoLinks } from '../../render/live-video';
+import { preloadFonts } from '../../render/letters/fonts';
+import { PlacedInParent } from '../../render/slide/Placed';
+import { PreviewPicture, PreviewsContext } from '../../render/slide/previews';
+import { LiveVideoLinks } from '../../render/video/live-video';
 import { liveVideoLink } from '../live-video';
-import { pipName } from '../../render/pip';
+import { pipName } from '../../render/pip-box/pip';
 import { Scene } from '../../render/Scene';
-import { textLang } from '../../render/lang';
-import { useTimeOfDay } from '../../render/useNow';
-import { groupLookIn, type LiveGroupLook } from '../../../../shared/looks';
+import { textLang } from '../../render/letters/lang';
+import { useTimeOfDay } from '../../render/timer/useNow';
+import { groupLookIn, type LiveGroupLook } from '../../../../shared/controls/looks';
 import {
   SCREEN_SWITCHES,
   type ScreenSwitch,
   type ScreenSwitches,
   SWITCH_NAMES,
-} from '../../../../shared/screen-switches';
-import { languageView } from '../../../../shared/language-view';
-import { deckSlideAt } from '../../../../shared/deck-show';
-import { nextCaption } from '../../../../shared/next-caption';
-import { isPhoneDeck } from '../../../../shared/phone-decks';
-import { PHONE_REFUSAL } from '../../../../shared/phone-rule';
-import { SlideView } from '../../render/SlideView';
-import { TimerText } from '../../render/TimerText';
-import { Mark } from '../../ui/Mark';
-import { Badge, LiveBadge } from '../../ui/Badge';
-import { Button } from '../../ui/Button';
-import { cx } from '../../ui/cx';
+} from '../../../../shared/screens/screen-switches';
+import { languageView } from '../../../../shared/words/language-view';
+import { deckSlideAt } from '../../../../shared/decks/deck-show';
+import { nextCaption } from '../../../../shared/captions/next-caption';
+import { isPhoneDeck } from '../../../../shared/phones/phone-decks';
+import { PHONE_REFUSAL } from '../../../../shared/phones/phone-rule';
+import { SlideView } from '../../render/slide/SlideView';
+import { TimerText } from '../../render/timer/TimerText';
+import { Mark } from '../../ui/drawing/Mark';
+import { Badge, LiveBadge } from '../../ui/drawing/Badge';
+import { Button } from '../../ui/buttons/Button';
+import { cx } from '../../ui/drawing/cx';
 import {
   ChevronLeft,
   ChevronRight,
@@ -49,9 +54,9 @@ import {
   Repeat2,
   Timer,
   Video,
-} from '../../ui/icons';
-import { Notice } from '../../ui/Notice';
-import { Loading } from '../../ui/States';
+} from '../../ui/drawing/icons';
+import { Notice } from '../../ui/dialogs/Notice';
+import { Loading } from '../../ui/panels/States';
 import { current } from '../device';
 import { startFeed, useFeed } from '../feed';
 import { ConnectionChip } from '../Connection';
@@ -64,12 +69,12 @@ import { DeviceViewer } from '../viewer/DeviceViewer';
 import { LookCloser, LookOverlay, LookThrough } from '../viewer/LookCloser';
 import { slideTitle } from '../viewer/pages';
 import { type RemoteTab, setNotesOpen, startRemote, useRemote, type Viewing } from './remote-store';
-import { ClockStyleContext } from '../../render/clock-style';
-import { namedBackground } from '../../render/named-background';
-import { formatClock, validClockStyle } from '../../../../shared/format';
-import { Clears } from './Clears';
-import { LiveLines } from './LiveLines';
-import type { RemoteSimple } from '../../../../shared/network-phone';
+import { ClockStyleContext } from '../../render/timer/clock-style';
+import { namedBackground } from '../../render/wallpaper/named-background';
+import { formatClock, validClockStyle } from '../../../../shared/words/format';
+import { Clears } from './playing/Clears';
+import { LiveLines } from './playing/LiveLines';
+import type { RemoteSimple } from '../../../../shared/phones/network-phone';
 import { FlowLayer, FlowSection } from './FlowSheet';
 import { type RemoteLayout, useLayout } from './layout';
 import {
@@ -80,9 +85,9 @@ import {
   type PhoneControls,
   TIMER_ALONE_WORDS,
 } from './phone-mode';
-import { PlaylistTab } from './PlaylistTab';
+import { PlaylistTab } from './playing/PlaylistTab';
 import { useSimple } from './simple';
-import { Swipes, type SwipeWay } from './swipe';
+import { Swipes, type SwipeWay } from './playing/swipe';
 import { ChatBanner, ChatPanel, useUnread } from '../chat/ChatView';
 import { chatShowOnScreen, startChat, useChat } from '../chat/chat-store';
 

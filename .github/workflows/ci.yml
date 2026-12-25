@@ -33,7 +33,7 @@ on:
         type: boolean
         default: false
       screenshots:
-        description: 'Take the screenshots (tests/e2e/screenshots.spec.ts and screenshots-pdf.spec.ts) and keep them as an artifact'
+        description: 'Take the screenshots (tests/e2e/screens/screenshots.spec.ts and screenshots-pdf.spec.ts) and keep them as an artifact'
         type: boolean
         default: false
       unit:
@@ -41,7 +41,7 @@ on:
         type: string
         default: ''
       pixels_base:
-        description: 'Quick check: compare what the audience screens show with this earlier commit (its full SHA, 40 hexadecimal characters; tests/e2e/audience-pixels.spec.ts)'
+        description: 'Quick check: compare what the audience screens show with this earlier commit (its full SHA, 40 hexadecimal characters; tests/e2e/pictures/audience-pixels.spec.ts)'
         type: string
         default: ''
 
@@ -647,7 +647,7 @@ jobs:
           done
           if [ "$SCREENSHOTS" = "true" ]; then
             export DRASHTI_SCREENSHOTS=1
-            [ ${#specs[@]} -gt 0 ] || specs=(tests/e2e/screenshots.spec.ts tests/e2e/screenshots-pdf.spec.ts)
+            [ ${#specs[@]} -gt 0 ] || specs=(tests/e2e/screens/screenshots.spec.ts tests/e2e/screens/screenshots-pdf.spec.ts)
           fi
           extra=()
           if [ "${REPEAT:-1}" -gt 1 ]; then extra+=("--repeat-each=$REPEAT"); fi
@@ -717,7 +717,7 @@ jobs:
             release/*/*.exe
           if-no-files-found: error
           retention-days: 7
-      # A failed test keeps its Drashti's crash files in its folder (Session 39: tests/e2e/helpers.ts; a
+      # A failed test keeps its Drashti's crash files in its folder (Session 39: tests/e2e/helpers/helpers.ts; a
       # passing test's folder is removed, playwright.config.ts). The report is public, and a crash file
       # holds the process's memory: this job's environment holds no secret (README, "When Drashti crashes
       # in a test"). A run where many tests crashed keeps the earliest files, up to 200 MB.
@@ -929,7 +929,7 @@ jobs:
   # Session 41: the same end-to-end suite in Black, on Windows. CI's computers are set light, so the two jobs
   # above run it in White (Follow the computer), as a dark computer runs it in Black. Here every Drashti a test
   # starts begins in Black (DRASHTI_TEST_APPEARANCE), except in the tests of Follow the computer, the default and
-  # a choice kept over a restart, which give their own switch (tests/e2e/helpers.ts, OWN_APPEARANCE). The same
+  # a choice kept over a restart, which give their own switch (tests/e2e/helpers/helpers.ts, OWN_APPEARANCE). The same
   # runs as the jobs above, but not a quick check or a Mac-only run; no unit tests (the Windows job above runs
   # them) and no packaging.
   app-black:

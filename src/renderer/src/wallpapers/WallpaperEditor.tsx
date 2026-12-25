@@ -1,16 +1,16 @@
-import { useWorkProps30 } from '../operator/operator-work30';
+import { useWorkProps30 } from '../operator/start/operator-work';
 import { useState } from 'react';
 import {
   WALLPAPER_FADE_MAX_MS,
   WALLPAPER_SECONDS_MAX,
   WALLPAPER_SECONDS_MIN,
-} from '../../../shared/wallpapers';
-import { MediaStill } from '../render/MediaStill';
-import { Button, IconButton } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, NumberInput } from '../ui/Field';
-import { ArrowDown, ArrowUp, ImagePlus, X } from '../ui/icons';
-import { Truncate } from '../ui/Truncate';
+} from '../../../shared/wallpapers/wallpapers';
+import { MediaStill } from '../render/video/MediaStill';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, NumberInput } from '../ui/panels/Field';
+import { ArrowDown, ArrowUp, ImagePlus, X } from '../ui/drawing/icons';
+import { Truncate } from '../ui/lists/Truncate';
 import { importWallpapers, saveWallpaper, useWallpapers } from './wallpaper-store';
 
 /*

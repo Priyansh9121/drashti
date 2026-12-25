@@ -1,4 +1,4 @@
-import { type Tone, TONE_EASE_S, toneFilters } from '../../../shared/playback-settings';
+import { type Tone, TONE_EASE_S, toneFilters } from '../../../shared/playlists/playback-settings';
 
 /*
  * A sound's tone (alpha.20, Sound and picture…: Bass, Treble, Voice boost), heard alike in the hall (audio/main.ts) and

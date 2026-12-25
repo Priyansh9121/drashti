@@ -1,10 +1,10 @@
 import { create } from 'zustand';
-import type { AudioDevice } from '../../../shared/audio';
-import type { Lang } from '../../../shared/model';
-import type { DisplayInfo, ScreenGroupConfig, ScreensSnapshot } from '../../../shared/screens';
-import type { OutputUse, SetupPlan } from '../../../shared/setup';
-import type { DeviceChoice, StreamLayout } from '../../../shared/stream';
-import { useKeepScreens } from '../operator/keep-screens-store';
+import type { AudioDevice } from '../../../shared/video-and-sound/audio';
+import type { Lang } from '../../../shared/slides/model';
+import type { DisplayInfo, ScreenGroupConfig, ScreensSnapshot } from '../../../shared/screens/screens';
+import type { OutputUse, SetupPlan } from '../../../shared/help/setup';
+import type { DeviceChoice, StreamLayout } from '../../../shared/stream/stream';
+import { useKeepScreens } from '../operator/top-bar/keep-screens-store';
 import { useScreens } from '../screens/screens-store';
 
 /*

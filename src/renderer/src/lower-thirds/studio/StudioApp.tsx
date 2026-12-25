@@ -1,22 +1,22 @@
-import '../../ui/hit-areas30';
-import { ConsoleChoicePill } from '../../ui/ConsoleChoicePill';
+import '../../ui/buttons/hit-areas';
+import { ConsoleChoicePill } from '../../ui/buttons/ConsoleChoicePill';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { isLowerThirdStyle30 } from '../../../../shared/lower-third-identity-30';
-import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
-import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-third-words';
+import { isLowerThirdStyle30 } from '../../../../shared/lower-thirds/templates/lower-third-identity';
+import { resolveLowerThirdTier } from '../../../../shared/lower-thirds/lifecycle/lower-third-tier';
+import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-thirds/lower-third-words';
 import { connectEngine, useEngine } from '../../engine/engine-store';
-import { Button } from '../../ui/Button';
-import { answerUndo } from '../../ui/edit-undo';
-import { choiceCard } from '../../ui/choice';
-import { chunk31 } from '../../ui/chunk31';
-import { cx } from '../../ui/cx';
-import { Captions, Play, Plus, Trash2 } from '../../ui/icons';
-import { Notice } from '../../ui/Notice';
-import { radioKeys, radioTabIndex } from '../../ui/radio';
-import { LineFigure } from '../../ui/LineFigure';
-import { CentredPlace, EmptyState } from '../../ui/States';
-import { Truncate } from '../../ui/Truncate';
+import { Button } from '../../ui/buttons/Button';
+import { answerUndo } from '../../ui/panels/edit-undo';
+import { choiceCard } from '../../ui/buttons/choice';
+import { chunk31 } from '../../ui/chunk';
+import { cx } from '../../ui/drawing/cx';
+import { Captions, Play, Plus, Trash2 } from '../../ui/drawing/icons';
+import { Notice } from '../../ui/dialogs/Notice';
+import { radioKeys, radioTabIndex } from '../../ui/buttons/radio';
+import { LineFigure } from '../../ui/drawing/LineFigure';
+import { CentredPlace, EmptyState } from '../../ui/panels/States';
+import { Truncate } from '../../ui/lists/Truncate';
 import {
   BACKDROP_NAMES,
   BACKDROPS,
@@ -249,7 +249,7 @@ export function StudioApp() {
   const behindWords = behind.kind === 'wallpaper' ? undefined : behind.words;
   const dirty = isDirty({ draft, saved });
   const hasWords = shownLines(draft.lines).length > 0;
-  // Every screen moves calmly: Pro and Max play in full only here, except alpha.30's own (authored-lower-third-30.tsx).
+  // Every screen moves calmly: Pro and Max play in full only here, except alpha.30's own (authored-lower-third.tsx).
   const { tier, drawing } = resolveLowerThirdTier(draft);
   const fadesOnScreens =
     tier !== 'standard' && drawing === 'tiered' && !isLowerThirdStyle30(draft.look.style);

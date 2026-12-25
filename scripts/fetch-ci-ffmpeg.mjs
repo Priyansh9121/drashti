@@ -8,7 +8,7 @@
 // unpacked; one that does not match fails loudly and is never used. The download is kept in
 // ~/.cache/drashti/ffmpeg-ci/ (CI caches it by that SHA-256) and tried three times (download-source.mjs). If it
 // still cannot be had, a warning says why and the tests that need it are skipped, as they were before: a network
-// blip never fails CI. Only the tests proven on Linux use it (src/main/testing/ffmpeg-here.ts, testFfmpeg).
+// blip never fails CI. Only the tests proven on Linux use it (src/main/testing/processes/ffmpeg-here.ts, testFfmpeg).
 // Licence: GPL version 3 (LICENSES/ffmpeg/README.md).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -49,7 +49,7 @@ const TRY_MS = 180_000;
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The folder the program goes in, under a checkout (the tests find it there: src/main/testing/ffmpeg-here.ts). */
+/** The folder the program goes in, under a checkout (the tests find it there: src/main/testing/processes/ffmpeg-here.ts). */
 export const ciFfmpegDir = (checkout) => join(checkout, 'vendor', 'ffmpeg-ci', 'linux-x64');
 
 async function sha256Of(file) {

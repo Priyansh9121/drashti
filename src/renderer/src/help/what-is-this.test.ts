@@ -1,12 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { OperatorMode } from '../../../shared/mode';
+import type { OperatorMode } from '../../../shared/controls/mode';
 import { endWindow, freshWindow } from './fresh-window';
 
 /*
  * Help on demand (alpha.24, the owner's "too congusted all around"): while Help is off, no "?" is drawn at all (so
- * none is a Tab stop either), the panels' and the sections' under LIVE too (ui/Panel.tsx draws them through
+ * none is a Tab stop either), the panels' and the sections' under LIVE too (ui/panels/Panel.tsx draws them through
  * useWhatIsThis); with Help on, each shows exactly as before, in Pro Mode only, as before. The status bar's switch says
  * which it is (help-switch.test.ts). Drawn to markup: unit tests run without a page.
  */
@@ -15,7 +15,7 @@ import { endWindow, freshWindow } from './fresh-window';
 async function drawn(mode: OperatorMode, helpOn: boolean) {
   freshWindow(mode, helpOn);
   const { useWhatIsThis } = await import('./WhatIsThis');
-  const { Panel } = await import('../ui/Panel');
+  const { Panel } = await import('../ui/panels/Panel');
   function Asker({ topic }: { topic: 'live' | 'controls' }) {
     return useWhatIsThis(topic).button;
   }
@@ -80,7 +80,7 @@ describe('the ? with Help off and on', () => {
     // Its name, from its label, as before...
     expect(asker('live')).toContain('aria-label="What is this? LIVE"');
     // ...and no title: a screen reader read the same words again as its description, on all 23 of them. Its tip is
-    // the window's own tooltip (ui/Tooltip.tsx), not linked to it, as an icon button's is.
+    // the window's own tooltip (ui/panels/Tooltip.tsx), not linked to it, as an icon button's is.
     expect(asker('live')).not.toContain('title=');
     expect(asker('controls')).not.toContain('title=');
     expect(section).not.toContain('title="What is this?');

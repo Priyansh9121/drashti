@@ -1,27 +1,27 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { slideCanvas } from '../../../shared/document-page';
-import type { MadeSlidePlace, SlidePlace } from '../../../shared/page-part';
-import type { CropRect, CropShape } from '../../../shared/picture-look';
-import { FULL_CROP } from '../../../shared/picture-look';
-import { renderEditedSlide } from '../../../shared/slide-design';
-import type { EditDoc } from '../../../shared/slide-edit';
+import { slideCanvas } from '../../../shared/pdf/document-page';
+import type { MadeSlidePlace, SlidePlace } from '../../../shared/pdf/page-part';
+import type { CropRect, CropShape } from '../../../shared/slides/picture-look';
+import { FULL_CROP } from '../../../shared/slides/picture-look';
+import { renderEditedSlide } from '../../../shared/slides/slide-design';
+import type { EditDoc } from '../../../shared/decks/slide-edit';
 import { CropBox, cropForShape, CropShapes } from '../pictures/CropBox';
-import { plural } from '../ui/text';
+import { plural } from '../ui/drawing/text';
 import { cropReadout } from '../pictures/crop-box';
-import { PlacedInParent } from '../render/Placed';
-import { SlideView } from '../render/SlideView';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { dragsOver } from '../ui/drags-over';
-import { Field, Select } from '../ui/Field';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import { PlacedInParent } from '../render/slide/Placed';
+import { SlideView } from '../render/slide/SlideView';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { dragsOver } from '../ui/lists/drags-over';
+import { Field, Select } from '../ui/panels/Field';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 import { findSlide } from './ops';
 
 /*
  * Make a slide… (alpha.21, the owner's "add a slide button to create a slide in drashti"): a PDF page as the editor has
  * it now, with the Picture editor's box over it (the whole page to begin with): drag it, its sides or corners, or use
  * the arrows; a shape keeps it 16:9 for the screens. Make the slide draws that part from the page itself at the hall's
- * picture size (main/library/pdf-editor.ts makeSlide), and keeps it as a presentation of one slide, in the open
+ * picture size (main/library/pdf/pdf-editor.ts makeSlide), and keeps it as a presentation of one slide, in the open
  * playlist or the library only. The PDF's own slides are not changed; the operator window's Undo takes the slide away.
  */
 

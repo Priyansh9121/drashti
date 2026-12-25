@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
-import { IPC } from '../../shared/ipc';
-import { isToolWindowKind, toolCommandAllowed, toolWindowPage } from '../../shared/tool-windows';
+import { IPC } from '../../shared/bridge/ipc';
+import { isToolWindowKind, toolCommandAllowed, toolWindowPage } from '../../shared/controls/tool-windows';
 
 const fakes = vi.hoisted(() => {
   const windows: FakeWindow[] = [];
@@ -57,7 +57,7 @@ vi.mock('./web-preferences', () => ({
   secureWebPreferences: () => ({ sandbox: true, nodeIntegration: false }),
 }));
 vi.mock('../access/access-list-window', () => ({ ownWindowKey: () => null }));
-import { RendererWatchdog } from '../watchdog';
+import { RendererWatchdog } from '../app/selftest/watchdog';
 import { OperatorToolWindows } from './operator-tool-windows';
 
 beforeEach(() => {

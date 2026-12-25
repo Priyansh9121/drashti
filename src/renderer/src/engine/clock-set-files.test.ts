@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { timerFadesAt } from '../../../shared/audience-timer';
+import { timerFadesAt } from '../../../shared/messages-and-timers/audience-timer';
 import { PageTime } from '../../../shared/engine/moments';
 import { type EngineState, initialEngineState } from '../../../shared/engine/state';
-import { resumeOffered } from '../../../shared/play-history';
-import { DEFAULT_TIMER_LOOK } from '../../../shared/timer-look';
-import { setWallAhead } from '../../../shared/wall-clock';
+import { resumeOffered } from '../../../shared/playlists/play-history';
+import { DEFAULT_TIMER_LOOK } from '../../../shared/messages-and-timers/timer-look';
+import { setWallAhead } from '../../../shared/messages-and-timers/wall-clock';
 
 /*
  * A background that goes up after the computer's clock was set (alpha.31): on a page its `startedAt` is Main's own

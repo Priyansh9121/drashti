@@ -238,7 +238,7 @@
       color-mix(in oklab, var(--console-s2), #000000 42%)
     );
     border-color: light-dark(var(--console-tx), rgb(255 255 255 / 14%));
-    /* The bead of the time line, the song's own colour through it (buttons31.css, 10). */
+    /* The bead of the time line, the song's own colour through it (buttons.css, 10). */
     --live-level-fill: var(--mp-loud);
     background: linear-gradient(
       color-mix(in oklab, var(--mp-shell), #ffffff 12%) 0%,

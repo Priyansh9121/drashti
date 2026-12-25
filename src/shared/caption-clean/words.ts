@@ -1,12 +1,12 @@
-import { checkCaptionWord, isCaptionLanguage, type CaptionWord } from '../caption-words';
-import type { SpeechLanguage } from '../speech';
+import { checkCaptionWord, isCaptionLanguage, type CaptionWord } from '../captions/caption-words';
+import type { SpeechLanguage } from '../captions/speech';
 import { cleanPhraseKey } from './key';
 
 /*
  * Words left out of captions (alpha.24, QA24-CAPCLEAN-1): besides Drashti's own list (shared/caption-clean/list.ts,
  * kept as hashes, never as words), the admin's own words per language, kept in the library (migration 094) as
  * Caption Words are: File › Live Captions… › Words Left Out…, Pro Mode. Each entry is a word, or two or three words
- * left out only together, checked as a caption word is (shared/caption-words.ts). The same file as Caption Words'
+ * left out only together, checked as a caption word is (shared/captions/caption-words.ts). The same file as Caption Words'
  * for Import… and Export…. Every caption is checked against every language's words.
  */
 

@@ -1,6 +1,6 @@
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import type { Corners, Point, ScreenBlend, ScreenGeometry } from '../../../shared/screen-geometry';
+import type { Corners, Point, ScreenBlend, ScreenGeometry } from '../../../shared/screens/screen-geometry';
 import {
   applyMatrix,
   cornersProblem,
@@ -12,21 +12,21 @@ import {
   nothingSet,
   pinnedCorners,
   warpMatrix,
-} from '../../../shared/screen-geometry';
-import type { NodeDisplays, ScalingMode, ScreenConfig } from '../../../shared/screens';
-import { SCALING_MODES, SCALING_WORDS } from '../../../shared/screens';
-import { connectDrawingMode, useDrawingMode } from '../operator/drawing-mode';
-import { isTyping, shortcutKey } from '../operator/useKeymap';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { ownUndo } from '../ui/edit-undo';
-import { Select, TextInput } from '../ui/Field';
-import { Redo2, RotateCcw, Undo2 } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { Checkbox } from '../ui/Toggle';
+} from '../../../shared/screens/screen-geometry';
+import type { NodeDisplays, ScalingMode, ScreenConfig } from '../../../shared/screens/screens';
+import { SCALING_MODES, SCALING_WORDS } from '../../../shared/screens/screens';
+import { connectDrawingMode, useDrawingMode } from '../operator/layout/drawing-mode';
+import { isTyping, shortcutKey } from '../operator/keys/useKeymap';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { ownUndo } from '../ui/panels/edit-undo';
+import { Select, TextInput } from '../ui/panels/Field';
+import { Redo2, RotateCcw, Undo2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { screensAction, useScreens } from './screens-store';
 import './adjust-picture-forced-colors.css';
-import { stillHeld } from '../ui/still-held';
+import { stillHeld } from '../ui/lists/still-held';
 
 /*
  * Adjust the picture… (x27, the owner's Q-x27-3 A): one screen's output scaling and corner-pin, and its ramps when it
@@ -404,7 +404,7 @@ export function AdjustPicture({
     send(next);
   };
   // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z while this is open (typing in a field undoes the typing): taken here, and
-  // from the Edit menu too (ui/edit-undo.ts), so it never acts on something else meanwhile.
+  // from the Edit menu too (ui/panels/edit-undo.ts), so it never acts on something else meanwhile.
   const steps = useRef({ undo, redo });
   useEffect(() => {
     steps.current = { undo, redo };

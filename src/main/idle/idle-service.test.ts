@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Quote } from '../../shared/idle';
-import { DEFAULT_IDLE_SETTINGS } from '../../shared/idle';
-import { openDatabase } from '../db/database';
-import { QuoteRepo } from '../db/quotes';
+import type { Quote } from '../../shared/wallpapers/idle';
+import { DEFAULT_IDLE_SETTINGS } from '../../shared/wallpapers/idle';
+import { openDatabase } from '../db/base/database';
+import { QuoteRepo } from '../db/library/quotes';
 import { IDLE_SETTING, oldIdleRotation, QuoteOfTheDay } from './idle-service';
 
 /*

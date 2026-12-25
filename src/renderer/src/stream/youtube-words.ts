@@ -1,4 +1,4 @@
-import { YOUTUBE_PRIVACY_WORDS, type YouTubeLink } from '../../../shared/youtube';
+import { YOUTUBE_PRIVACY_WORDS, type YouTubeLink } from '../../../shared/stream/youtube';
 
 /* How the operator window writes a YouTube broadcast (x31). */
 

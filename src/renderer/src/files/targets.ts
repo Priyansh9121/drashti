@@ -1,12 +1,12 @@
-import type { PresentationSummary } from '../../../shared/library';
-import { onSlideOf } from '../../../shared/picture-on-slide';
-import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
-import { isPassageId } from '../../../shared/shastra';
-import { isRepeatId } from '../../../shared/repeat';
+import type { PresentationSummary } from '../../../shared/library/library';
+import { onSlideOf } from '../../../shared/slides/picture-on-slide';
+import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists/playlists';
+import { isPassageId } from '../../../shared/library/shastra';
+import { isRepeatId } from '../../../shared/playlists/repeat';
 import { openSlideEditor } from '../editor/open-editor';
-import { requestRemoval } from '../library/import-store';
-import { leaveItem, selectPresentation, setLibraryTab } from '../library/library-store';
-import { requestMediaRemoval } from '../library/media-removal';
+import { requestRemoval } from '../library/import/import-store';
+import { leaveItem, selectPresentation, setLibraryTab } from '../library/list/library-store';
+import { requestMediaRemoval } from '../library/list/media-removal';
 import { markersMedia, openMarkers } from '../markers/markers-dialog';
 import { openPictureEditor } from '../pictures/picture-editor';
 import {
@@ -15,11 +15,11 @@ import {
   videoRowLeavesLibrary,
   startRenaming,
   usePlaylists,
-} from '../playlists/playlist-store';
-import { isVideoRow } from '../playlists/row-removal';
-import type { MiddleRow } from '../playlists/rows';
-import type { MenuEntry } from '../ui/Menu';
-import { ListPlus, Presentation, SlidersHorizontal, SquareDashed, Timer } from '../ui/icons';
+} from '../playlists/panel/playlist-store';
+import { isVideoRow } from '../playlists/rows/row-removal';
+import type { MiddleRow } from '../playlists/rows/rows';
+import type { MenuEntry } from '../ui/dialogs/Menu';
+import { ListPlus, Presentation, SlidersHorizontal, SquareDashed, Timer } from '../ui/drawing/icons';
 import type { FileKind, FileTarget } from './file-menu';
 import { revealFile } from './FileMenu';
 import { askRenameWithUndo } from './rename-in-window';
@@ -103,7 +103,7 @@ export function libraryMedia(m: MediaSummary, first: MenuEntry[] = []): FileTarg
 const takeOut = { label: 'Remove from playlist', run: requestRemoveMarkedItems };
 /**
  * A video's row in Pro Mode (the owner's review, 8 Dec 2026, item 5): its video leaves the Library too where nothing
- * else uses it (playlists/row-removal.ts); used elsewhere, the Library keeps it and the Undo line says why.
+ * else uses it (playlists/rows/row-removal.ts); used elsewhere, the Library keeps it and the Undo line says why.
  */
 const takeOutVideo = { label: 'Remove from playlist and Library', run: requestRemoveMarkedItems };
 

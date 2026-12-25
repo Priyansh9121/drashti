@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import type { OperatorAction } from '../../../shared/keymap';
-import { keyText, quickKey } from '../../../shared/keymap';
-import type { QuickPin } from '../../../shared/quick-bar';
-import { pinKey } from '../../../shared/quick-bar';
-import { Kbd } from '../ui/Kbd';
-import { isMenuKey, Menu, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
+import type { OperatorAction } from '../../../shared/controls/keymap';
+import { keyText, quickKey } from '../../../shared/controls/keymap';
+import type { QuickPin } from '../../../shared/controls/quick-bar';
+import { pinKey } from '../../../shared/controls/quick-bar';
+import { Kbd } from '../ui/drawing/Kbd';
+import { isMenuKey, Menu, menuBelow, menuPlace, type MenuPlace } from '../ui/dialogs/Menu';
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,9 +15,9 @@ import {
   PinOff,
   Presentation,
   Video,
-} from '../ui/icons';
-import type { Icon } from '../ui/icons';
-import { Truncate } from '../ui/Truncate';
+} from '../ui/drawing/icons';
+import type { Icon } from '../ui/drawing/icons';
+import { Truncate } from '../ui/lists/Truncate';
 import { movePin, unpin, useQuickBar } from './quick-bar-store';
 
 /*

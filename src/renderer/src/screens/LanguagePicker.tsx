@@ -1,10 +1,10 @@
 import { useId } from 'react';
-import type { Lang } from '../../../shared/model';
-import { LANG_NAMES } from '../../../shared/themes';
-import { USUAL_ORDER } from '../../../shared/tracks';
-import { IconButton } from '../ui/Button';
-import { ArrowDown, ArrowUp } from '../ui/icons';
-import { Checkbox } from '../ui/Toggle';
+import type { Lang } from '../../../shared/slides/model';
+import { LANG_NAMES } from '../../../shared/slides/themes';
+import { USUAL_ORDER } from '../../../shared/words/tracks';
+import { IconButton } from '../ui/buttons/Button';
+import { ArrowDown, ArrowUp } from '../ui/drawing/icons';
+import { Checkbox } from '../ui/buttons/Toggle';
 
 /**
  * Which languages a screen group shows of a kirtan's slides, and in what

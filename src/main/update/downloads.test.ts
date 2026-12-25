@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { UPDATE_BASE } from '../../shared/updates';
+import { UPDATE_BASE } from '../../shared/help/updates';
 
 /*
  * The release's installers under names that never change (build/downloads.json, Session 18), so that
@@ -73,7 +73,7 @@ describe('the downloads', () => {
 /*
  * A release is for the repository Drashti's update check reads, and no other (D13): scripts/release-assets.mjs builds
  * every address in the update from its --repo, and a packaged Drashti refuses an update's file from any other
- * repository (src/shared/updates.ts), so a release for one stops before anything is written.
+ * repository (src/shared/help/updates.ts), so a release for one stops before anything is written.
  */
 describe('a release for another repository (D13)', () => {
   const script = join(app, 'scripts', 'release-assets.mjs');

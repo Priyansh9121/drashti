@@ -1,10 +1,10 @@
-import { RollNumber30 } from '../ui/RollNumber30';
-import { WORDS_IF_NARROWER } from '../operator/top-bar';
-import { cx } from '../ui/cx';
-import { Smartphone } from '../ui/icons';
-import { Tooltip } from '../ui/Tooltip';
+import { RollNumber30 } from '../ui/numbers/RollNumber';
+import { WORDS_IF_NARROWER } from '../operator/top-bar/top-bar';
+import { cx } from '../ui/drawing/cx';
+import { Smartphone } from '../ui/drawing/icons';
+import { Tooltip } from '../ui/panels/Tooltip';
 import { openNetwork, useNetwork } from './network-store';
-import { useMode } from '../operator/mode-store';
+import { useMode } from '../operator/top-bar/mode-store';
 import { NetworkPanel } from './LazyNetworkPanel';
 
 /**
@@ -18,7 +18,7 @@ export function NetworkBadge({
 }: {
   className?: string;
   /**
-   * In a crowded top bar (Session 51, operator/top-bar.ts): below 1280 px wide, how many devices beside its icon,
+   * In a crowded top bar (Session 51, operator/top-bar/top-bar.ts): below 1280 px wide, how many devices beside its icon,
    * its words for screen readers (and said when the mouse rests on it), so ON AIR and REC fit beside it.
    */
   compact?: boolean;
@@ -77,7 +77,7 @@ export function NetworkBadge({
         <button
           type="button"
           aria-label="Show Wi-Fi join QR"
-          // It answers the pointer and a press on its badge (operator/layout-topbar.css).
+          // It answers the pointer and a press on its badge (operator/top-bar/layout-topbar.css).
           data-bar-answer={failed ? 'badge-warning' : 'badge'}
           className="min-h-6 min-w-6 shrink-0 rounded-sm text-left"
           onClick={openNetwork}

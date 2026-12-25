@@ -8,14 +8,14 @@ import {
   type Appearance,
   type AppearanceView,
   type OwnAppearance,
-} from '../../../shared/appearance/appearances';
-import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/approved-appearance30';
-import { ARRANGEMENT_IDS, type ArrangementId } from '../../../shared/appearance/arrangements';
-import { COLOUR_GROUPS } from '../../../shared/appearance/colour-count.fixture';
-import { combinationAppearance } from '../../../shared/appearance/combination-appearance.fixture';
-import { deriveAppearance } from '../../../shared/appearance/derive';
-import { parseDraftCatalogue } from '../../../shared/appearance/draft-combination-schema';
-import { inWindowOrder } from '../../../shared/appearance/window-order';
+} from '../../../shared/appearance/colours/appearances';
+import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/colours/approved-appearance';
+import { ARRANGEMENT_IDS, type ArrangementId } from '../../../shared/appearance/arrangements/arrangements';
+import { COLOUR_GROUPS } from '../../../shared/appearance/colours/colour-count.fixture';
+import { combinationAppearance } from '../../../shared/appearance/combinations/combination-appearance.fixture';
+import { deriveAppearance } from '../../../shared/appearance/colours/derive';
+import { parseDraftCatalogue } from '../../../shared/appearance/combinations/draft-combination-schema';
+import { inWindowOrder } from '../../../shared/appearance/arrangements/window-order';
 import bigLive from '../../../shared/appearance/catalogues/big-live.json';
 import broadcastBridge from '../../../shared/appearance/catalogues/broadcast-bridge.json';
 import companionDesk from '../../../shared/appearance/catalogues/companion-desk.json';
@@ -38,11 +38,11 @@ import studio from '../../../shared/appearance/catalogues/studio.json';
 import videoWatch from '../../../shared/appearance/catalogues/video-watch.json';
 import { AppearanceDialog } from './AppearanceDialog';
 import type * as AppearanceStoreModule from './appearance-store';
-import type * as DialogModule from '../ui/Dialog';
+import type * as DialogModule from '../ui/dialogs/Dialog';
 
 /*
  * The Appearance window draws the colour sets in inWindowOrder's order (window-order.ts), the order View › Appearance
- * lists them in (src/main/appearance-menu-order.test.ts builds that menu from the same list): so the menu's order is
+ * lists them in (src/main/menu/appearance-menu-order.test.ts builds that menu from the same list): so the menu's order is
  * the window's, for every bundled catalogue and for the owner's own list, with one of one's own. Nothing is starred
  * (the menu has no stars).
  */
@@ -55,7 +55,7 @@ vi.mock('./appearance-store', async (original) => ({
   ) => select({ open: true, view: state.view, problem: null }),
   useArrangementSelection: () => ({ arrangement: 'mirror', chooseArrangement: () => Promise.resolve() }),
 }));
-vi.mock('../ui/Dialog', async (original) => ({
+vi.mock('../ui/dialogs/Dialog', async (original) => ({
   ...(await original<typeof DialogModule>()),
   Dialog: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));

@@ -1,8 +1,8 @@
-import { Toggle } from '../ui/Toggle';
+import { Toggle } from '../ui/buttons/Toggle';
 import { setStepsAside, useSound } from './sound-store';
 
 /*
- * Audio's Music steps aside switch (Session 55, Part 7, K; shared/sound.ts): on (the default), the music (a sound, or
+ * Audio's Music steps aside switch (Session 55, Part 7, K; shared/video-and-sound/sound.ts): on (the default), the music (a sound, or
  * an audio playlist's track) fades down over about a second under a video with sound, or a slide's or a deck's own
  * sound playing over it (the owner's answer of 30 Oct), never stopping, and back up when that ends or is cleared; off,
  * it plays on as loud as it was.

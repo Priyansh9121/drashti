@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { killAllLetGo, letGo, letGoCount } from '../../system/let-go';
-import { termDeafChild } from '../../testing/term-deaf-child';
-import type { NetworkServer, ServerHost } from '../server';
+import { termDeafChild } from '../../testing/processes/term-deaf-child';
+import type { NetworkServer, ServerHost } from '../server/server';
 import type { FromNetworkWorker } from './protocol';
 import { runNetworkWorker } from './run';
 
@@ -17,7 +17,7 @@ const seen = vi.hoisted(() => ({
   host: null as ServerHost | null,
   stop: vi.fn<NetworkServer['stop']>(),
 }));
-vi.mock('../server', () => ({
+vi.mock('../server/server', () => ({
   NetworkServer: class {
     readonly host: ServerHost;
     readonly stop = seen.stop;

@@ -11,10 +11,10 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
-import { DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../src/shared/timer-look';
-import designs from '../e2e/a31-lower-thirds.json';
-import { beepAfterFlash, beepTimes, flashTimes, median, readFrames, readSound } from '../e2e/av-sync';
-import { type Device, device, networkOn, pairByQr, pairingCode } from '../e2e/devices';
+import { DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../src/shared/messages-and-timers/timer-look';
+import designs from '../e2e/every-colour/a31-lower-thirds.json';
+import { beepAfterFlash, beepTimes, flashTimes, median, readFrames, readSound } from '../e2e/video/av-sync';
+import { type Device, device, networkOn, pairByQr, pairingCode } from '../e2e/helpers/shows/devices';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -28,11 +28,11 @@ import {
   outputReady,
   type PageGlobals,
   testDisplays,
-} from '../e2e/helpers';
-import { logLines } from '../e2e/log-lines';
-import { freePort, streamPage, streamSoundPage, TEST_KEY } from '../e2e/stream-helpers';
-import { audioPage } from '../e2e/time-bar-helpers';
-import { sizeOperatorWindow } from '../e2e/window-size';
+} from '../e2e/helpers/helpers';
+import { logLines } from '../e2e/helpers/log-lines';
+import { freePort, streamPage, streamSoundPage, TEST_KEY } from '../e2e/helpers/shows/stream-helpers';
+import { audioPage } from '../e2e/helpers/seeing/time-bar-helpers';
+import { sizeOperatorWindow } from '../e2e/helpers/seeing/window-size';
 import {
   evening,
   eveningMedia,

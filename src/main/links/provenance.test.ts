@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { savedKind, TAKEN_KINDS, WAITING_KINDS } from '../../shared/links';
-import { IMAGE_EXTENSIONS, SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from '../../shared/media';
-import { importableExtensions, simpleImportExtensions } from '../import/scan';
+import { savedKind, TAKEN_KINDS, WAITING_KINDS } from '../../shared/library/links';
+import { IMAGE_EXTENSIONS, SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from '../../shared/video-and-sound/media';
+import { importableExtensions, simpleImportExtensions } from '../import/files/scan';
 import { markFromInternet, zoneIdentifier } from './zone';
 
 /*

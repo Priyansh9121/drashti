@@ -4,16 +4,16 @@ import { layWas, near, windowStyles } from './day-was';
 /*
  * The window as it was, over the window, for the sun switch's crossing: drawn by the page's own styles in the colours it
  * had, only what is in sight, ready while the hand rests on the switch and never of a window that has changed since.
- * The whole of it in the running app: tests/e2e/sun-switch.spec.ts.
+ * The whole of it in the running app: tests/e2e/appearance/sun-switch.spec.ts.
  */
 let may = true;
 let changed: ((all: unknown[]) => void)[] = [];
 let frames: (() => void)[] = [];
 /** What the window itself is asked to tell. */
 let told: Record<string, (event: { target: unknown }) => void> = {};
-vi.mock('../../motion/showpiece31', () => ({ showpiece31: () => may }));
-vi.mock('../fold', () => ({ seenOf: (part: Part) => part.getBoundingClientRect() }));
-vi.mock('../motion', () => ({ copyCanvases: () => 0 }));
+vi.mock('../../motion/showpieces/showpiece', () => ({ showpiece31: () => may }));
+vi.mock('../panels/fold', () => ({ seenOf: (part: Part) => part.getBoundingClientRect() }));
+vi.mock('../movement/motion', () => ({ copyCanvases: () => 0 }));
 
 type Look = Record<string, string>;
 /** Only what a copy asks of a page: a box from the left, the top, wide and high, and how it is drawn. */

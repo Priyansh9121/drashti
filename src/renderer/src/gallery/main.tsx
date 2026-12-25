@@ -1,10 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../render/fonts.css';
+import '../render/letters/fonts.css';
 import '../styles/app.css';
-import '../styles/windows31.css';
+import '../styles/windows.css';
 import { Gallery } from './Gallery';
-import { reportRenderError } from '../ui/render-errors';
+import { reportRenderError } from '../ui/panels/render-errors';
 
 /*
  * The component gallery, for development: every shared component in each of

@@ -73,7 +73,7 @@ const pass = (name, what) => {
 };
 
 const GUIDES = ['operator-guide.md', 'presenter-guide.md', 'admin-guide.md', 'setup-day.md'];
-/** The Drashti Manual's chapters (x37, Session 60), beside the guides in manual/ (src/main/manual.test.ts: exactly these). */
+/** The Drashti Manual's chapters (x37, Session 60), beside the guides in manual/ (src/main/guides/manual.test.ts: exactly these). */
 const MANUAL = readdirSync(join('docs', 'manual'))
   .filter((f) => f.endsWith('.md'))
   .sort();

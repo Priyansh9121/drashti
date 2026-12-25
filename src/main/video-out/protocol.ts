@@ -1,4 +1,4 @@
-import type { VideoOutWay } from '../../shared/video-out';
+import type { VideoOutWay } from '../../shared/screens/video-out';
 
 /*
  * The main process and the video-out process (a utility process, ./worker.ts) talk in these messages. Frames never

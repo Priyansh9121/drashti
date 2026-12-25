@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DeviceInfo } from '../../../shared/network';
+import type { DeviceInfo } from '../../../shared/phones/network';
 import { NOT_USED_MS, notUsed, notUsedDevices } from './not-used';
 
 /* NET-1 question 2, option A (alpha.27): which paired devices count as not used for 8 weeks. */

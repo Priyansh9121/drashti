@@ -1,29 +1,29 @@
-import { useWorkProps30 } from '../operator/operator-work30';
+import { useWorkProps30 } from '../operator/start/operator-work';
 import { useEffect, useRef, useState } from 'react';
-import { formatDuration } from '../../../shared/format';
+import { formatDuration } from '../../../shared/words/format';
 import type { MediaMarkers, PlaybackMarker } from '../../../shared/markers';
 import { markerTime, parseMarkerTime } from '../../../shared/markers';
-import { mediaUrl } from '../../../shared/media';
-import type { MediaSummary } from '../../../shared/playlists';
-import { type RowTrimView, trimmedTitle } from '../../../shared/trim';
+import { mediaUrl } from '../../../shared/video-and-sound/media';
+import type { MediaSummary } from '../../../shared/playlists/playlists';
+import { type RowTrimView, trimmedTitle } from '../../../shared/video-and-sound/trim';
 import { useEngine } from '../engine/engine-store';
-import { pulsePressed31 } from '../motion/pulse31';
-import { useTrimPreparing } from '../playlists/PreparingMark';
-import { exportMedia } from '../library/export-file';
+import { pulsePressed31 } from '../motion/showpieces/pulse';
+import { useTrimPreparing } from '../playlists/rows/PreparingMark';
+import { exportMedia } from '../library/import/export-file';
 import { rememberAudioTrim } from './audio-trim-undo';
-import { insetCard } from '../ui/cards';
-import { Button, IconButton } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { KeepChangesDialog } from '../ui/KeepChanges';
-import { Field, TextInput } from '../ui/Field';
-import { Bookmark, Download, Play, X } from '../ui/icons';
-import { plural } from '../ui/text';
-import { Checkbox } from '../ui/Toggle';
+import { insetCard } from '../ui/lists/cards';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { KeepChangesDialog } from '../ui/dialogs/KeepChanges';
+import { Field, TextInput } from '../ui/panels/Field';
+import { Bookmark, Download, Play, X } from '../ui/drawing/icons';
+import { plural } from '../ui/drawing/text';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { showSave, stopSave, useSaves } from './save-store';
 import { closeMarkers } from './markers-dialog';
 import { Timeline } from './Timeline';
-import { MoreAbout } from '../ui/MoreAbout';
-import { WaitWords } from '../ui/Waiting';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { WaitWords } from '../ui/numbers/Waiting';
 
 /*
  * Playback markers (Session 14, shared/markers.ts): a video's or sound's

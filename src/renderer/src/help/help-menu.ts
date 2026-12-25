@@ -1,7 +1,7 @@
 import { type HelpState, setHelp, useHelp } from './help-store';
 
 /*
- * Help › Show Help (alpha.24, helpmenu): the menu bar's item (main/help-menu.ts) kept in step with the status bar's Help
+ * Help › Show Help (alpha.24, helpmenu): the menu bar's item (main/menu/help-menu.ts) kept in step with the status bar's Help
  * switch both ways. The switch stays this window's, remembered on this computer as before (help-store.ts); the main
  * process is told how it stands, as the window starts and at each change, and ticks the item; the item chosen turns the
  * switch as the main process asks, as the switch's own click does.

@@ -1,5 +1,5 @@
-import type { ChatMessage } from '../../../shared/chat';
-import { CHAT_LINES_MAX, CHAT_TEXT_MAX, cleanChatText } from '../../../shared/chat';
+import type { ChatMessage } from '../../../shared/phones/chat';
+import { CHAT_LINES_MAX, CHAT_TEXT_MAX, cleanChatText } from '../../../shared/phones/chat';
 
 /*
  * The operator's Chat section's words and counts (QA23-CHAT-1), apart from the window: the day's messages as a
@@ -74,7 +74,7 @@ const characters = (n: number) => `${String(n)} ${n === 1 ? 'character' : 'chara
 /**
  * Whether the text box's words can be sent, and the line under it: how many are left near the limit, or how many too
  * many past it (the words stay in the box, whole, for the operator to shorten). Counted as Main counts them, once
- * cleaned as Main cleans them (shared/chat.ts cleanChatText: the ends of each line trimmed, control characters out):
+ * cleaned as Main cleans them (shared/phones/chat.ts cleanChatText: the ends of each line trimmed, control characters out):
  * in UTF-16 units, as a text box's maxLength does (an emoji is two). Main checks again: its limits are the ones that
  * count.
  */

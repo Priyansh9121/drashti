@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { Words31 } from '../ui/Answers31';
+import { Words31 } from '../ui/movement/Answers31';
 import {
   ACCESS_NAME_MAX,
   ACCESS_NOTE_MAX,
@@ -11,19 +11,19 @@ import {
   modeCell,
   REVOKE_QUESTION,
   typedDays,
-} from '../../../shared/access-list';
+} from '../../../shared/access/access-list';
 import {
   ACCESS_UNLIMITED,
   gmailKey,
   gmailShaped,
   type AccessLength,
   type AccessMode,
-} from '../../../shared/access-protocol';
-import { Button } from '../ui/Button';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { Field, NumberInput, Select, Textarea, TextInput } from '../ui/Field';
-import { Notice } from '../ui/Notice';
-import { Checkbox } from '../ui/Toggle';
+} from '../../../shared/access/access-protocol';
+import { Button } from '../ui/buttons/Button';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { Field, NumberInput, Select, Textarea, TextInput } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
+import { Checkbox } from '../ui/buttons/Toggle';
 import {
   addGmail,
   closeDialog,
@@ -322,7 +322,7 @@ export function AddGmailDialog() {
         label="Gmail"
         error={tried && !shaped ? 'That does not look like an email address: check it.' : null}
       >
-        {/* Taken by the dialog once it has heard where the keyboard came from (ui/Dialog.tsx), not by autoFocus before
+        {/* Taken by the dialog once it has heard where the keyboard came from (ui/dialogs/Dialog.tsx), not by autoFocus before
             it: autoFocus left it nothing to give the keyboard back to but itself, gone with it (alpha.27, a-settings). */}
         <TextInput
           data-autofocus=""

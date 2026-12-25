@@ -4,7 +4,7 @@ import {
   SWITCH_NAMES,
   SWITCH_OFF_WORDS,
   switchOffQuestion,
-} from '../../../shared/screen-switches';
+} from '../../../shared/screens/screen-switches';
 import { BigQuestion, Key } from './KeepQuestion';
 import { useOutput } from './output-store';
 

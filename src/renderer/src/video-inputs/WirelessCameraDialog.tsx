@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { Words31 } from '../ui/Answers31';
+import { Words31 } from '../ui/movement/Answers31';
 import type { LiveFit } from '../../../shared/engine/state';
-import type { VideoInput } from '../../../shared/video-inputs';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import { wirelessCameraId } from '../../../shared/wireless-camera';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
+import { wirelessCameraId } from '../../../shared/phones/wireless-camera';
 import type {
   WirelessCameraPairingResult,
   WirelessCamerasResult,
   WirelessCamerasStatus,
-} from '../../../shared/wireless-camera-api';
-import { pulsePressed31 } from '../motion/pulse31';
+} from '../../../shared/phones/wireless-camera-api';
+import { pulsePressed31 } from '../motion/showpieces/pulse';
 import { QrCode } from '../network/QrCode';
-import { insetCard } from '../ui/cards';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select, TextInput } from '../ui/Field';
-import { Notice } from '../ui/Notice';
+import { insetCard } from '../ui/lists/cards';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, TextInput } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
 import { InputPicture, useSmallPicture } from './InputPicture';
 import { closeInputDialog, NO_INPUTS, saveInput, useVideoInputs } from './video-inputs-store';
 import { FIT_WORDS, nameProblem, nextInputName, NO_SOUND, RENAMING } from './words';
-import { MoreAbout } from '../ui/MoreAbout';
-import { Waiting } from '../ui/Waiting';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { Waiting } from '../ui/numbers/Waiting';
 
 type Pairing = Extract<WirelessCameraPairingResult, { ok: true }>['pairing'];
 const stateWords = {

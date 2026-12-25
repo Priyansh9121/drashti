@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import type { Passage } from '../../../shared/markdown';
-import { cutText } from '../../../shared/text';
-import { nearing31 } from '../ui/in-sight31';
-import { Near31 } from '../ui/Near31';
+import type { Passage } from '../../../shared/words/markdown';
+import { cutText } from '../../../shared/words/text';
+import { nearing31 } from '../ui/lists/in-sight';
+import { Near31 } from '../ui/Near';
 
 /** What a search found under one heading: where that is, in words, and its passages. */
 export interface FoundPart {

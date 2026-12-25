@@ -1,11 +1,11 @@
 import type * as ChildProcesses from 'node:child_process';
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
+import { type ExitFirstChild, exitFirstChild } from '../../testing/processes/exit-first-child';
 import { StreamPipeline } from './pipeline';
 
 /*

@@ -1,14 +1,14 @@
 import { recordingPort } from '../program/recording-input';
 import { startLiveHealth } from '../engine/start-live-health';
-import type { ProgramContext } from '../../../shared/stream';
+import type { ProgramContext } from '../../../shared/stream/stream';
 import { connectEngine, useEngine } from '../engine/engine-store';
-import { holdClock } from '../render/clock';
-import { watchGpuRestarts } from '../render/media-attempts';
+import { holdClock } from '../render/timer/clock';
+import { watchGpuRestarts } from '../render/video/media-attempts';
 import { listDevices } from '../program/camera';
 import { useProgram } from '../program/program-store';
 import { StreamSound } from '../program/sound';
 import { EncoderAudio } from '../program/encoder-audio';
-import { reportRenderError } from '../ui/render-errors';
+import { reportRenderError } from '../ui/panels/render-errors';
 
 // The page has no React root to catch its faults: an error thrown in it, or a promise of its left rejected,
 // goes to the log as the other screens' pages' render errors do (N11).

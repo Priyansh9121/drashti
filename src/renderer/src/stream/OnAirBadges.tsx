@@ -1,7 +1,7 @@
 import './on-air.css';
 import { useStream } from './stream-store';
-import { cx } from '../ui/cx';
-import { Radio, VolumeX } from '../ui/icons';
+import { cx } from '../ui/drawing/cx';
+import { Radio, VolumeX } from '../ui/drawing/icons';
 
 /*
  * ON AIR and REC: the stream is public now, and it is being recorded. Kept

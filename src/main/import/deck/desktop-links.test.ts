@@ -3,14 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openDatabase } from '../../db/database';
-import { ImportRepo } from '../../db/imports';
-import { MediaStore } from '../media-store';
-import { runImport } from '../pipeline';
-import type * as StandIn from '../stand-in-converter';
+import { openDatabase } from '../../db/base/database';
+import { ImportRepo } from '../../db/media/imports';
+import { MediaStore } from '../media/media-store';
+import { runImport } from '../work/pipeline';
+import type * as StandIn from '../work/stand-in-converter';
 import { makeTestPptx } from '../testing/make-pptx';
 import { makeZip } from '../testing/zip-writer';
-import { readZipEntries } from '../zip';
+import { readZipEntries } from '../files/zip';
 import { NO_FILE } from './links';
 
 /*
@@ -24,7 +24,7 @@ const SLIDE_RELS = 'ppt/slides/_rels/slide1.xml.rels';
 
 /** What the stand-in for PowerPoint was given: the deck's bytes and its first slide's links. */
 const handed = vi.hoisted(() => [] as { sha256: string; rels: string }[]);
-vi.mock('../stand-in-converter', async (original) => {
+vi.mock('../work/stand-in-converter', async (original) => {
   const actual = await original<typeof StandIn>();
   return {
     ...actual,

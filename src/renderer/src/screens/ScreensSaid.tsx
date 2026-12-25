@@ -1,18 +1,18 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { SET_UP_STAGE } from '../../../shared/screen-switches';
-import { useScreenSwitches } from '../operator/screen-switches-store';
-import type { ScreensSaid } from '../../../shared/screens';
-import { saidShort } from '../../../shared/screens';
-import { saidTips, saidWith } from '../../../shared/screens-said';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Info, Monitor, MonitorOff, Settings, Tv, X } from '../ui/icons';
-import { Tooltip } from '../ui/Tooltip';
+import { SET_UP_STAGE } from '../../../shared/screens/screen-switches';
+import { useScreenSwitches } from '../operator/top-bar/screen-switches-store';
+import type { ScreensSaid } from '../../../shared/screens/screens';
+import { saidShort } from '../../../shared/screens/screens';
+import { saidTips, saidWith } from '../../../shared/screens/screens-said';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Info, Monitor, MonitorOff, Settings, Tv, X } from '../ui/drawing/icons';
+import { Tooltip } from '../ui/panels/Tooltip';
 
 /*
  * Screens that set themselves (Session 55; the owner, 29 Oct 2026: a display plugged in had to be set up by hand).
- * A display plugged in is used at once by the main process (outputs/auto-screens.ts), and the window says what it
+ * A display plugged in is used at once by the main process (outputs/setup/auto-screens.ts), and the window says what it
  * did in one line: "“PLACEHOLDER PJ” shows the audience picture." with Change…, which opens Screens at that display
  * (one click there gives it another job, remembered by the display). Once, too, how to extend when the computer
  * mirrors its screen onto the projector. In Pro Mode and Simple Mode alike (Simple Mode changes no screen: no
@@ -82,7 +82,7 @@ export function ScreensSaidNotice({ onChange }: { onChange: ((displayId: number)
     if (untrue !== undefined) close(untrue);
   }, [untrue]);
   return (
-    // No box of its own: each line is one of the status cards, in their order (motion/notice-stack31.css).
+    // No box of its own: each line is one of the status cards, in their order (motion/notices/notice-stack.css).
     <div role="status" className="contents" data-testid="screens-said-place">
       {said.map((line) => line.id !== untrue && <SaidLine key={line.id} said={line} onChange={onChange} />)}
     </div>
@@ -137,11 +137,11 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
     <div
       data-testid="screens-said"
       data-kind={said.kind}
-      // The hall shows the desktop, not the show: no message ever covers it (operator/notice-place.ts).
+      // The hall shows the desktop, not the show: no message ever covers it (operator/notices/notice-place.ts).
       data-hall31={said.kind === 'mirroring' ? '' : undefined}
       data-notice-card=""
       className={cx(
-        // Since alpha.28.1 a card with the notices (operator/StatusBar.tsx's NoticeArea), 4 px above it as theirs.
+        // Since alpha.28.1 a card with the notices (operator/notices/StatusBar.tsx's NoticeArea), 4 px above it as theirs.
         'pointer-events-auto mt-1 flex h-6 shrink-0 items-center gap-1.5 rounded-sm pl-1.5 whitespace-nowrap',
         warning ? 'bg-warning-bg text-warning-fg' : 'bg-panel-2 text-fg',
       )}
@@ -195,7 +195,7 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
           </Button>
         </Tooltip>
       )}
-      {/* 24 × 24 (WCAG 2.5.8), as the notices' own; the 4 px beside it are its press area's (ui/hit-areas30.css). */}
+      {/* 24 × 24 (WCAG 2.5.8), as the notices' own; the 4 px beside it are its press area's (ui/buttons/hit-areas.css). */}
       <Tooltip content={tips.dismiss} describes={false}>
         <button
           type="button"

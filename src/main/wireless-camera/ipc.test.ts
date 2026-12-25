@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { IPC, type InvokeChannel } from '../../shared/ipc';
-import type { WirelessCamerasStatus } from '../../shared/wireless-camera-api';
+import { IPC, type InvokeChannel } from '../../shared/bridge/ipc';
+import type { WirelessCamerasStatus } from '../../shared/phones/wireless-camera-api';
 import { registerCameraIpc, type CameraIpcDeps } from './ipc';
 import { CameraReceiverOwners, type CameraOwnersDeps } from './receiver-owners';
 

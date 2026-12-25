@@ -1,13 +1,13 @@
 import { extname, isAbsolute, join } from 'node:path';
-import { blurOfId, copyOfId, displayOfId, MEDIA_ID_PATTERN } from '../../shared/media';
+import { blurOfId, copyOfId, displayOfId, MEDIA_ID_PATTERN } from '../../shared/video-and-sound/media';
 import { realPlace } from '../media/contained';
 import type { EngineState } from '../../shared/engine/state';
-import type { MediaWant } from '../../shared/nodes';
-import { MEDIA_EXT_PATTERN } from '../../shared/nodes';
-import { mediaInState } from '../../shared/node-media';
-import { deckPictures } from '../../shared/deck-show';
-import type { DeckSlide } from '../../shared/deck';
-import type { Db } from '../db/database';
+import type { MediaWant } from '../../shared/nodes/nodes';
+import { MEDIA_EXT_PATTERN } from '../../shared/nodes/nodes';
+import { mediaInState } from '../../shared/nodes/node-media';
+import { deckPictures } from '../../shared/decks/deck-show';
+import type { DeckSlide } from '../../shared/decks/deck';
+import type { Db } from '../db/base/database';
 
 /*
  * What each node should have copies of, in order (Session 13):
@@ -35,7 +35,7 @@ export interface CopyFiles {
   display?(mediaId: string): MediaWant | null;
   /** A picture's blurred copy (Session 55, Part 5, D), if it has one ready and is drawn with it. */
   blurred?(mediaId: string): MediaWant | null;
-  /** A copy a node asked for, by its id (shared/media.ts copyMediaId, or blurMediaId). */
+  /** A copy a node asked for, by its id (shared/video-and-sound/media.ts copyMediaId, or blurMediaId). */
   source(copyId: string): { path: string; sha256: string; bytes: number; ext: string } | null;
 }
 

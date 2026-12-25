@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { EventsOutView } from '../../../shared/events-out';
+import type { EventsOutView } from '../../../shared/controls/events-out';
 
 /*
  * Events out in the operator window (Session 28): the dialog, opened by File › Events Out…. The addresses

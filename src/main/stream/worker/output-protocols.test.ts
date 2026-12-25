@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
+import { ffmpegHere, testFfmpeg } from '../../testing/processes/ffmpeg-here';
 import { connectionArgs } from './pipeline';
 
 /*

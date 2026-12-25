@@ -1,4 +1,4 @@
-import { NetworkServer } from '../server';
+import { NetworkServer } from '../server/server';
 import { killAllLetGo, letGo } from '../../system/let-go';
 import type { FromNetworkWorker, ToNetworkWorker, WorkerAnswers, WorkerQuestion } from './protocol';
 

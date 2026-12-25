@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AccessGrant } from '../../shared/access-protocol';
-import { fileStamp } from '../../shared/format';
+import type { AccessGrant } from '../../shared/access/access-protocol';
+import { fileStamp } from '../../shared/words/format';
 import {
   draftProblem,
   REPORT_LIMITS,
@@ -24,12 +24,12 @@ import {
   type ReportPrepared,
   type ReportRow,
   type ReportStateView,
-} from '../../shared/report';
-import { type LogPeriod, periodRange } from '../../shared/log-period';
-import { cutText } from '../../shared/text';
+} from '../../shared/help/report';
+import { type LogPeriod, periodRange } from '../../shared/help/log-period';
+import { cutText } from '../../shared/words/text';
 import type { AccessClient } from '../access/client';
-import type { CrashFile } from '../crash-files';
-import type { NodeDiagnosticsInput } from '../diagnostics';
+import type { CrashFile } from '../logs/crash-files';
+import type { NodeDiagnosticsInput } from '../logs/diagnostics';
 import { REPORTS_KEPT_WAITING, ReportOutbox, type ReportState, type StoredReport } from './outbox';
 import type { TakenPicture } from './window-picture';
 import {

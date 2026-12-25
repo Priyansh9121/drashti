@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { Button } from '../ui/Button';
-import { AlertTriangle } from '../ui/icons';
+import { Button } from '../ui/buttons/Button';
+import { AlertTriangle } from '../ui/drawing/icons';
 import { connectBackups, useBackups } from './backups-store';
 
 /**

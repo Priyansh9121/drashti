@@ -1,5 +1,5 @@
-import { SPEECH_RATE as RECORDING_RATE } from '../../../shared/speech';
-export { SPEECH_RATE as RECORDING_RATE } from '../../../shared/speech';
+import { SPEECH_RATE as RECORDING_RATE } from '../../../shared/captions/speech';
+export { SPEECH_RATE as RECORDING_RATE } from '../../../shared/captions/speech';
 
 /** Mono samples at any rate to 16 kHz 16-bit: each output sample the average of the input it stands for. */
 export class RecordingResampler {

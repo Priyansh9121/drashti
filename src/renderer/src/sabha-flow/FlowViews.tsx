@@ -1,12 +1,12 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
-import type { SabhaFlow, SabhaFlowStatus } from '../../../shared/sabha-flow';
-import { flowLine, statusWords, textLang } from '../../../shared/sabha-flow-lines';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Film, MoreHorizontal, Pencil, Plus, Trash2 } from '../ui/icons';
-import { isMenuKey, Menu, menuBelow, menuPlace, type MenuEntry, type MenuPlace } from '../ui/Menu';
-import { Notice } from '../ui/Notice';
-import { RowAction } from '../ui/RowDelete';
+import type { SabhaFlow, SabhaFlowStatus } from '../../../shared/sabha-flow/sabha-flow';
+import { flowLine, statusWords, textLang } from '../../../shared/sabha-flow/sabha-flow-lines';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Film, MoreHorizontal, Pencil, Plus, Trash2 } from '../ui/drawing/icons';
+import { isMenuKey, Menu, menuBelow, menuPlace, type MenuEntry, type MenuPlace } from '../ui/dialogs/Menu';
+import { Notice } from '../ui/dialogs/Notice';
+import { RowAction } from '../ui/buttons/RowDelete';
 import { FlowLineWords } from './FlowNowNext';
 import { keepInSight } from './keep-in-sight';
 
@@ -30,8 +30,8 @@ import { keepInSight } from './keep-in-sight';
  * reached as they are, and keeps its room, as the playlists' ⋯ does: nothing lies over a row's words.
  */
 
-export type { FlowView } from '../../../shared/sabha-flow-lines';
-export { flowViews, statusWords } from '../../../shared/sabha-flow-lines';
+export type { FlowView } from '../../../shared/sabha-flow/sabha-flow-lines';
+export { flowViews, statusWords } from '../../../shared/sabha-flow/sabha-flow-lines';
 
 export function FlowStatusNotice({
   status,

@@ -1,11 +1,11 @@
-import { orderedPlaylistItems } from '../../../shared/playlist-playback';
+import { orderedPlaylistItems } from '../../../shared/playlists/playlist-playback';
 import { create } from 'zustand';
 import type { EngineState } from '../../../shared/engine/state';
-import type { OperatorAction } from '../../../shared/keymap';
-import type { PresentationDoc } from '../../../shared/library';
-import type { RenderSlide } from '../../../shared/model';
-import type { PlaylistItemInfo } from '../../../shared/playlists';
-import type { PracticeAction, Practice } from '../../../shared/practice';
+import type { OperatorAction } from '../../../shared/controls/keymap';
+import type { PresentationDoc } from '../../../shared/library/library';
+import type { RenderSlide } from '../../../shared/slides/model';
+import type { PlaylistItemInfo } from '../../../shared/playlists/playlists';
+import type { PracticeAction, Practice } from '../../../shared/slides/practice';
 import {
   PRACTICE_START,
   practiceLabels,
@@ -13,13 +13,13 @@ import {
   practiceState,
   practiceStep,
   practiceWords,
-} from '../../../shared/practice';
+} from '../../../shared/slides/practice';
 import { useEngine } from '../engine/engine-store';
 import { useNotice } from '../operator/actions';
-import { itemOrder, rowName } from '../playlists/rows';
+import { itemOrder, rowName } from '../playlists/rows/rows';
 
 /*
- * The practice show (Session 26g), in this window only: its own little state (shared/practice.ts),
+ * The practice show (Session 26g), in this window only: its own little state (shared/slides/practice.ts),
  * never sent to the main process. While it is on, the window's keys, MIDI pads and show buttons
  * work it instead of the show, and LIVE and the show controls draw it; the outputs, nodes, the
  * stream, recordings, phones and the API never hear of it, and nothing is saved.

@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APPEARANCE_FILE, isNewInstall } from './appearance-file';
-import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
-import { hexToOklch } from '../../shared/appearance/oklch';
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
+import { hexToOklch } from '../../shared/appearance/colours/oklch';
 import { type ComputerTheme, createConsoleAppearanceService } from './appearance-service';
 
 /*
@@ -78,7 +78,7 @@ function aWindow() {
   };
 }
 
-/** The owner's colours of one family (approved-appearance30.ts), by id. */
+/** The owner's colours of one family (approved-appearance.ts), by id. */
 const idsOf = (family: string) => APPROVED_APPEARANCES_30.filter((a) => a.family === family).map((a) => a.id);
 
 /** What Follow the computer shows on a dark computer and on a light one: the first approved colour of each. */

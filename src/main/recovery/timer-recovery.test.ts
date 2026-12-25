@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EngineState } from '../../shared/engine/state';
 import { initialEngineState } from '../../shared/engine/state';
-import { BUILT_IN_TIMER_LOOK, timerAloneSlide } from '../../shared/timer-slides';
-import { ShowEngine } from '../engine/show-engine';
-import { makeSource, RecordingTransport } from '../engine/testing';
+import { BUILT_IN_TIMER_LOOK, timerAloneSlide } from '../../shared/messages-and-timers/timer-slides';
+import { ShowEngine } from '../engine/show/show-engine';
+import { makeSource, RecordingTransport } from '../engine/show/testing';
 import type { RecoveryFiles } from './live-state';
 import { savedFrom, toRestore } from './live-state';
 

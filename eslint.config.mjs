@@ -125,49 +125,53 @@ export default defineConfig(
             ['src/main/backup/scheduled-backups.ts', 'toTimeString().slice(0, 5)', 'a time, as 13:05'],
             ['src/main/macros/macro-scheduler.ts', 'toTimeString().slice(0, 5)', 'a time, as 13:05'],
             ['src/main/nodes/certificate.ts', '.slice(0, 14)', 'a certificate’s time, as 20261017093000'],
-            ['src/shared/calendar.ts', 'toISOString().slice(0, 10)', 'a date, as 2026-10-17'],
+            ['src/shared/calendar/calendar.ts', 'toISOString().slice(0, 10)', 'a date, as 2026-10-17'],
             ['src/main/import/formats/pp6.ts', '.slice(0, 7)', 'a colour, #rrggbb'],
             ['src/main/import/formats/pp7.ts', '.slice(0, 7)', 'a colour, #rrggbb'],
-            ['src/main/library/themes.ts', 'background.slice(0, 7)', 'a colour, #rrggbb'],
+            ['src/main/library/slides/themes.ts', 'background.slice(0, 7)', 'a colour, #rrggbb'],
             [
-              'src/renderer/src/editor/Inspector.tsx',
+              'src/renderer/src/editor/canvas/Inspector.tsx',
               '.slice(0, 7)',
               'a colour, #rrggbb without its opacity',
             ],
-            ['src/renderer/src/editor/SlidePanel.tsx', 'background.slice(0, 7)', 'a colour, #rrggbb'],
+            ['src/renderer/src/editor/canvas/SlidePanel.tsx', 'background.slice(0, 7)', 'a colour, #rrggbb'],
             // The slide editor's groups along its top (Session 55, Part 17a): colours, and find and replace's matches.
             [
-              'src/renderer/src/editor/WordsGroup.tsx',
+              'src/renderer/src/editor/tools/WordsGroup.tsx',
               '.slice(0, 7)',
               'a colour, #rrggbb without its opacity',
             ],
-            ['src/renderer/src/editor/Ribbon.tsx', '.slice(0, 7)', 'a colour, #rrggbb'],
+            ['src/renderer/src/editor/tools/Ribbon.tsx', '.slice(0, 7)', 'a colour, #rrggbb'],
             [
               'src/renderer/src/editor/ColourTool.tsx',
               '.slice(0, 7)',
               'a colour, #rrggbb without its opacity',
             ],
             [
-              'src/renderer/src/editor/find-replace.ts',
+              'src/renderer/src/editor/tools/find-replace.ts',
               '.slice(0, Math.max(0, start - from))',
               'the words before a match: the match was found there',
             ],
             [
-              'src/main/import/media-store.ts',
+              'src/main/import/media/media-store.ts',
               'sha256.slice(0, 2)',
               'a hash’s first two letters, its folder',
             ],
-            ['src/main/import/stand-in-converter.ts', 'hash.slice(0, ', 'a hash'],
-            ['src/main/convert/combine-plan.ts', "digest('hex').slice(0, 32)", 'a hash'],
+            ['src/main/import/work/stand-in-converter.ts', 'hash.slice(0, ', 'a hash'],
+            ['src/main/convert/combine/combine-plan.ts', "digest('hex').slice(0, 32)", 'a hash'],
             [
-              'src/main/import/deck/quicklook.ts',
+              'src/main/import/deck/keynote/quicklook.ts',
               "html.slice(0, html.lastIndexOf(')') + 1)",
               'a page’s styles, up to the last bracket found in them',
             ],
-            ['src/main/import/deck/quicklook.ts', 'rest.slice(0, end)', 'a file’s name, up to its bracket'],
+            [
+              'src/main/import/deck/keynote/quicklook.ts',
+              'rest.slice(0, end)',
+              'a file’s name, up to its bracket',
+            ],
             ['src/main/index.ts', "(a.mediaId ?? '-').slice(0, 8)", 'a media id’s start, for the log'],
             [
-              'src/main/log-who.ts',
+              'src/main/logs/log-who.ts',
               'id.slice(0, letters)',
               'an access-list id’s first hex letters, for diagnostics',
             ],
@@ -182,28 +186,40 @@ export default defineConfig(
               'a pairing code, in two halves',
             ],
             [
-              'src/renderer/src/ui/CodeBoxes.tsx',
+              'src/renderer/src/ui/numbers/CodeBoxes.tsx',
               '.slice(0, ',
               'a pairing code’s letters, and one as typed up to one of them',
             ],
             [
-              'src/renderer/src/ui/code-figures.ts',
+              'src/renderer/src/ui/numbers/code-figures.ts',
               'near.slice(0, ',
               'a code as typed, up to one of its letters',
             ],
             [
-              'src/renderer/src/ui/code-figures.ts',
+              'src/renderer/src/ui/numbers/code-figures.ts',
               'typed.slice(0, MOST_TYPED)',
               'a paste looked through for a code, shown to nobody past its boxes',
             ],
-            ['src/renderer/src/ui/time-wheel.ts', 'figures.slice(0, ', 'a time’s figures as typed, as 1930'],
-            ['src/shared/nodes.ts', '.slice(0, 16)', 'a fingerprint’s hex letters'],
+            [
+              'src/renderer/src/ui/numbers/time-wheel.ts',
+              'figures.slice(0, ',
+              'a time’s figures as typed, as 1930',
+            ],
+            ['src/shared/nodes/nodes.ts', '.slice(0, 16)', 'a fingerprint’s hex letters'],
             ['src/main/nodes/link-server.ts', 'version.slice(0, 40)', 'a version, as 1.0.0-alpha.6'],
-            ['src/main/network/addresses.ts', 'a.slice(0, zone)', 'an address without its zone'],
+            ['src/main/network/server/addresses.ts', 'a.slice(0, zone)', 'an address without its zone'],
             // Cut at a character the code found.
-            ['src/main/convert/trim.ts', 'name.slice(0, dot)', 'a file’s name before its extension’s dot'],
+            [
+              'src/main/convert/trim/trim.ts',
+              'name.slice(0, dot)',
+              'a file’s name before its extension’s dot',
+            ],
             ['src/main/links/unzip.ts', 'leaf.slice(0, dot)', 'a file’s name before its extension’s dot'],
-            ['src/renderer/src/playlists/add-made.tsx', 'last.slice(0, dot)', 'a file’s name before its dot'],
+            [
+              'src/renderer/src/playlists/add/add-made.tsx',
+              'last.slice(0, dot)',
+              'a file’s name before its dot',
+            ],
             [
               'src/main/links/names.ts',
               'name.slice(0, name.length - ext.length)',
@@ -211,7 +227,7 @@ export default defineConfig(
             ],
             ['src/main/stream/worker/progress.ts', 'buffer.slice(0, at)', 'FFmpeg’s output up to a newline'],
             [
-              'src/main/library-redaction.ts',
+              'src/main/logs/library-redaction.ts',
               's.slice(0, at + len - 1)',
               'never shown: the text read only up to a longer name’s last character, to find a shorter name there',
             ],
@@ -221,24 +237,24 @@ export default defineConfig(
               'a font’s name without its style',
             ],
             ['src/main/import/rtf/rtf.ts', '.slice(0, dash)', 'a font’s name before its dash'],
-            ['src/shared/text.ts', 'text.slice(0, room + 2)', 'cutText’s own look, past where it cuts'],
+            ['src/shared/words/text.ts', 'text.slice(0, room + 2)', 'cutText’s own look, past where it cuts'],
             [
-              'src/shared/text.ts',
+              'src/shared/words/text.ts',
               'text.trimStart().slice(0, 24)',
               'only its first letter is taken, far before the cut',
             ],
-            ['src/shared/translit.ts', 'line.slice(0, at)', 'a line up to the letter made a capital'],
+            ['src/shared/words/translit.ts', 'line.slice(0, at)', 'a line up to the letter made a capital'],
             [
-              'src/shared/translit.ts',
+              'src/shared/words/translit.ts',
               '.slice(0, TOLD_BY)',
               'letters a language is told by, shown to nobody',
             ],
             [
-              'src/shared/lyrics.ts',
+              'src/shared/words/lyrics.ts',
               'rest.slice(0, TEXT_MOST.letters)',
               'one letter with more marks than a slide holds, no letter of any language',
             ],
-            ['src/shared/access-protocol.ts', 'a.slice(0, at)', 'an email address up to its @'],
+            ['src/shared/access/access-protocol.ts', 'a.slice(0, at)', 'an email address up to its @'],
             [
               'src/main/import/formats/docx.ts',
               'run.text.slice(0, run.text.length - cut)',
@@ -294,10 +310,10 @@ export default defineConfig(
       'src/renderer/src/output/**/*.{ts,tsx}',
       'src/renderer/src/program/**/*.{ts,tsx}',
       'src/renderer/src/web/stage/**/*.{ts,tsx}',
-      'src/shared/idle.ts',
-      'src/shared/picture-look.ts',
+      'src/shared/wallpapers/idle.ts',
+      'src/shared/slides/picture-look.ts',
       // A stage layout's timer and clock boxes, their colours and flash (Session 54).
-      'src/shared/stage-timer.ts',
+      'src/shared/stage/stage-timer.ts',
     ],
     ignores: ['**/*.test.ts'],
     rules: {
@@ -310,7 +326,7 @@ export default defineConfig(
         ].map(([object, property]) => ({
           object,
           property,
-          message: "The audience screens run on the engine's clock: use engineNow() (render/clock.ts).",
+          message: "The audience screens run on the engine's clock: use engineNow() (render/timer/clock.ts).",
         })),
         { object: 'Math', property: 'random', message: 'Every screen must draw the same frame: no chance.' },
       ],
@@ -372,22 +388,22 @@ export default defineConfig(
   {
     // End-to-end tests wait for a condition, never for a while (Sessions 31–36, TST-6, TST-7): where time
     // itself is tested, or something must not happen, or Drashti must have saved the show before it is
-    // stopped dead, tests/e2e/helpers.ts says so (letTimePass, holdStill, savedLive, nodeSaved).
+    // stopped dead, tests/e2e/helpers/helpers.ts says so (letTimePass, holdStill, savedLive, nodeSaved).
     files: ['tests/e2e/**/*.ts'],
-    ignores: ['tests/e2e/helpers.ts'],
+    ignores: ['tests/e2e/helpers/helpers.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
         {
           selector: "CallExpression[callee.property.name='waitForTimeout']",
           message:
-            'Wait for a condition (a locator, expect.poll), or say why time must pass: letTimePass, holdStill, savedLive or nodeSaved (tests/e2e/helpers.ts).',
+            'Wait for a condition (a locator, expect.poll), or say why time must pass: letTimePass, holdStill, savedLive or nodeSaved (tests/e2e/helpers/helpers.ts).',
         },
         {
           selector:
             "NewExpression[callee.name='Promise'] CallExpression[callee.name='setTimeout'][arguments.0.type='Identifier']",
           message:
-            'A sleep: wait for a condition (expect.poll), or say why time must pass: letTimePass or holdStill (tests/e2e/helpers.ts).',
+            'A sleep: wait for a condition (expect.poll), or say why time must pass: letTimePass or holdStill (tests/e2e/helpers/helpers.ts).',
         },
       ],
     },

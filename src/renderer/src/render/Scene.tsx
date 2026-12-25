@@ -1,35 +1,35 @@
-import { useCuedStart } from './useCuedStart';
-import type { VideoCue, VideoCrossfade } from '../../../shared/video-cue';
+import { useCuedStart } from './video/start/useCuedStart';
+import type { VideoCue, VideoCrossfade } from '../../../shared/video-and-sound/video-cue';
 import {
   preparedOutputState,
   translationBottom,
   translationTop,
-} from '../../../shared/prepared-output-state';
+} from '../../../shared/slides/prepared-output-state';
 import type { CSSProperties, ReactNode, ComponentProps } from 'react';
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { CalendarDay } from '../../../shared/calendar';
-import { samvatText } from '../../../shared/calendar';
+import type { CalendarDay } from '../../../shared/calendar/calendar';
+import { samvatText } from '../../../shared/calendar/calendar';
 import type { BackgroundLayer, EngineState, MessageItem, PipLayer } from '../../../shared/engine/state';
 import { nothingUpBehindBox } from '../../../shared/engine/state';
-import type { GroupLayer, LiveGroupLook, Movement } from '../../../shared/looks';
-import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
-import type { TimerState } from '../../../shared/timers';
-import type { Size } from '../../../shared/scaling';
-import type { ScalingMode } from '../../../shared/screens';
-import { BackgroundMedia } from './BackgroundMedia';
-import { slotKey } from './background-slots';
-import { CanvasClip } from './canvas-clip';
-import { useEntrance } from './entrance';
-import { NothingUp, nothingUpShows, WallpaperCover } from './NothingUp';
-import { LANG_FONT_STACK } from './fonts';
-import { OWN_DIRECTION, textLang } from './lang';
-import { keyOf, MEDIA_WAIT_MS, SlideLayerView } from './SlideLayerView';
-import { SlideLowerThird } from './LowerThird';
-import { LowerThirdView } from './LowerThirdView';
-import { knownPictures } from './known-pictures';
-import { BackgroundBox, ScreenPictures } from './picture-looks';
-import { TimerText } from './TimerText';
-import { useLiveHere } from './live-here';
+import type { GroupLayer, LiveGroupLook, Movement } from '../../../shared/controls/looks';
+import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/controls/looks';
+import type { TimerState } from '../../../shared/messages-and-timers/timers';
+import type { Size } from '../../../shared/screens/scaling';
+import type { ScalingMode } from '../../../shared/screens/screens';
+import { BackgroundMedia } from './wallpaper/BackgroundMedia';
+import { slotKey } from './wallpaper/background-slots';
+import { CanvasClip } from './slide/canvas-clip';
+import { useEntrance } from './transition/entrance';
+import { NothingUp, nothingUpShows, WallpaperCover } from './wallpaper/NothingUp';
+import { LANG_FONT_STACK } from './letters/fonts';
+import { OWN_DIRECTION, textLang } from './letters/lang';
+import { keyOf, MEDIA_WAIT_MS, SlideLayerView } from './slide/SlideLayerView';
+import { SlideLowerThird } from './lower-third/LowerThird';
+import { LowerThirdView } from './lower-third/LowerThirdView';
+import { knownPictures } from './slide/known-pictures';
+import { BackgroundBox, ScreenPictures } from './slide/picture-looks';
+import { TimerText } from './timer/TimerText';
+import { useLiveHere } from './slide/live-here';
 import {
   type PipBand,
   pipMainPlaces,
@@ -40,8 +40,8 @@ import {
   pipShownFor,
   pipShowsHere,
   type PipSlot,
-} from './pip';
-import { pipLayoutFrameAt } from './pip-layout';
+} from './pip-box/pip';
+import { pipLayoutFrameAt } from './pip-box/pip-layout';
 import {
   PipBox,
   type PipHolder,
@@ -52,13 +52,13 @@ import {
   PipSourcePicture,
   usePipMainDissolve,
   usePipRun,
-} from './PipLayerView';
-import { MESSAGE_BAND, MESSAGE_TEXT } from '../../../shared/safe-areas';
-import { bandSidePx } from './title-safe';
-import { useHeightOf } from './height-of';
-import { AudienceTimerView } from './AudienceTimer';
-import { HallMessages } from './HallMessages';
-import { CaptionsView } from './CaptionsView';
+} from './pip-box/PipLayerView';
+import { MESSAGE_BAND, MESSAGE_TEXT } from '../../../shared/screens/safe-areas';
+import { bandSidePx } from './slide/title-safe';
+import { useHeightOf } from './slide/height-of';
+import { AudienceTimerView } from './timer/AudienceTimer';
+import { HallMessages } from './slide/HallMessages';
+import { CaptionsView } from './captions-line/CaptionsView';
 
 /** A message's words, live timers and today's Samvat date. */
 function MessageText({
@@ -180,14 +180,14 @@ function BackgroundPicture({
   covered?: boolean;
   /** The operator window's previews (QA23-CUELIVE-1): their work for a cue's Go moment after LIVE's picture's start. */
   cueStartFirst?: boolean;
-  /** LIVE's preview alone: its cued picture says when it has started at Go (render/cue-started.ts). */
+  /** LIVE's preview alone: its cued picture says when it has started at Go (render/video/start/cue-started.ts). */
   cueStartTeller?: boolean;
   cue?: VideoCue | null;
   crossfade?: VideoCrossfade | null;
   background: BackgroundLayer | null;
   annotate: boolean;
   movement: Movement;
-  /** Told which background is drawn now (the main picture's alone: render/BackgroundMedia.tsx). */
+  /** Told which background is drawn now (the main picture's alone: render/wallpaper/BackgroundMedia.tsx). */
   onDrawn?: (key: string | null) => void;
 }) {
   // A scheduled Cue has a decoded frame already, but keeps the previous colour until its Go moment.
@@ -232,9 +232,9 @@ function BackgroundPicture({
 
 /**
  * One of the main picture's pictures (Session 50): always in its own place, so a background or a slide never
- * loads again as the box comes and goes; drawn, or ready unseen while a swap goes out (render/pip.ts pipPlaces).
+ * loads again as the box comes and goes; drawn, or ready unseen while a swap goes out (render/pip-box/pip.ts pipPlaces).
  * Session 52: in a swap, the one that changes there dissolves into the one replacing it in the box's time, never
- * a cut at the middle, the upper of the two added light for light over the other (render/pip.ts pipMainPlaces):
+ * a cut at the middle, the upper of the two added light for light over the other (render/pip-box/pip.ts pipMainPlaces):
  * opacity alone, the two adding up to the whole picture at every moment with nothing laid under them, the same on
  * every screen, a key and fill pair's too. Session 51 moved it with the box, whole on the screen's black.
  */
@@ -277,7 +277,7 @@ function MainSlot({
  * on the pictures it is for), messages, the Wallpaper (Session 55, in the Logo's place), black-out.
  * The operator preview and every output use this same component; the preview sets `annotate` to mark problems the
  * audience never sees. What a screen shows of it is its group's settings (`look`: its layers, languages and slide
- * style, by its role and its languages in Screens). With nothing up, render/NothingUp.tsx says what shows (Part 6's
+ * style, by its role and its languages in Screens). With nothing up, render/wallpaper/NothingUp.tsx says what shows (Part 6's
  * chosen wallpaper; black with none chosen). The announcements ticker along the bottom went after alpha.25.
  */
 const SceneBody = memo(function SceneBody({
@@ -339,13 +339,13 @@ const SceneBody = memo(function SceneBody({
   translationGroupId?: string | null;
   /**
    * LIVE's preview (alpha.28): told the band of standard messages this picture draws as it changes, so the box's drag
-   * handle is where the box is drawn, clear of it (operator/PipLive.tsx).
+   * handle is where the box is drawn, clear of it (operator/pip/PipLive.tsx).
    */
   onBand?: (band: PipBand) => void;
 }) {
   const state = useCuedStart(rawState, cueStartFirst, engineState ?? rawState);
   const captionRoot = useRef<HTMLDivElement>(null);
-  // Clipped at the canvas's edges, but on a screen warped out of square (x27: render/canvas-clip.ts).
+  // Clipped at the canvas's edges, but on a screen warped out of square (x27: render/slide/canvas-clip.ts).
   const canvasClip = useContext(CanvasClip);
   const { layers } = state;
   const shown = (layer: GroupLayer) => look.layers.includes(layer);
@@ -397,7 +397,7 @@ const SceneBody = memo(function SceneBody({
     }
     setCovers({ was: coverNow, key: wantedKey, slide: slideKey, held });
   }
-  // The picture-in-picture box (Session 50, render/pip.ts): where this group's role shows it (else drawn as if
+  // The picture-in-picture box (Session 50, render/pip-box/pip.ts): where this group's role shows it (else drawn as if
   // there were none), a video input only on this computer's own pages, and the slides in it only
   // while a slide is up and the group shows the slides.
   const live = useLiveHere();
@@ -453,7 +453,7 @@ const SceneBody = memo(function SceneBody({
   const mainEmpty =
     (background === null || nothingDrawnYet) && (slideKey === null || (slideComing && drawnSlide === null));
   // Nothing up on these screens (the box counts), as the scene says it (data-nothing-up): what shows then (Session 55,
-  // render/NothingUp.tsx: Part 6's chosen wallpaper; black with none chosen).
+  // render/wallpaper/NothingUp.tsx: Part 6's chosen wallpaper; black with none chosen).
   // Q60-51 (the owner's "never black", x52's A11): with the box up over a background whose first frame has not come,
   // what shows with nothing up stays under the box until it does; not with the box swapped into the background's
   // place (its own picture is there). QA24-WALLBLACK-2 (the owner's A, alpha.24): so does a box over nothing else, so
@@ -461,7 +461,7 @@ const SceneBody = memo(function SceneBody({
   // nothingUpBehindBox, which LIVE's line for a missing wallpaper and the PiP preview follow too.
   const nothingUpNow = mainEmpty && nothingUpBehindBox(up) ? nothingUpShows(state) : null;
   // Where it is drawn (QA24-WALLBLACK-2, lead 2's option A): in the main picture's background place, so with a box up
-  // it is the background a Swap and a Swap back dissolve (render/pip.ts pipMainPlaces), never a cut and never black;
+  // it is the background a Swap and a Swap back dissolve (render/pip-box/pip.ts pipMainPlaces), never a cut and never black;
   // kept there unseen while the box is swapped, as the background is (keptBackground), so it is whole at once when it
   // comes back. One place with a box or none, so it is never drawn again as the box comes and goes.
   const nothingDrawn = mainEmpty ? nothingUpShows(state) : null;
@@ -560,7 +560,7 @@ const SceneBody = memo(function SceneBody({
   const boxRun = run.layer !== null && boxHere(run.layer) ? run : null;
   // The main picture as the box up has it; while it swaps, as drawn (they change places at the swap's middle),
   // the picture that changes there dissolving into the one replacing it in the box's time (Session 52,
-  // render/pip.ts pipMainPlaces).
+  // render/pip-box/pip.ts pipMainPlaces).
   const upRun = up !== null && run.layer === up ? run : null;
   // In a layout, or moving into or out of one (alpha.28, P10): the pictures stay in their boxes (a swap moves the
   // boxes), the slides made smaller into theirs (PipShowFrame), over the layout's colour.

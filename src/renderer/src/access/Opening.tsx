@@ -1,7 +1,7 @@
-import type { OpeningWork } from '../../../shared/access';
-import { Waiting } from '../ui/Waiting';
+import type { OpeningWork } from '../../../shared/access/access';
+import { Waiting } from '../ui/numbers/Waiting';
 
-/** What is done to the library before Drashti opens (main/library/in-order.ts), as this page's address says it. */
+/** What is done to the library before Drashti opens (main/library/backup/in-order.ts), as this page's address says it. */
 const DOING: Record<OpeningWork, readonly [what: string, more: string]> = {
   'in-order': ['Putting your library in order.', 'This takes up to half a minute.'],
   restore: [

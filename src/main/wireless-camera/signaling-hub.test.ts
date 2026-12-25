@@ -7,7 +7,7 @@ import {
   CAMERA_RECEIVERS_MAX,
   type CameraServerMessage,
   type CameraSignal,
-} from '../../shared/wireless-camera';
+} from '../../shared/phones/wireless-camera';
 import { CameraSignalingHub } from './signaling-hub';
 
 const wire = (value: unknown): string => JSON.stringify(value);

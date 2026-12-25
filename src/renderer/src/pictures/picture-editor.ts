@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { OnSlide } from '../../../shared/picture-on-slide';
+import type { OnSlide } from '../../../shared/slides/picture-on-slide';
 import { addFileMenuItems } from '../files/file-menu';
 import { useNotice } from '../operator/actions';
 import { savePictureItems } from './save-picture';

@@ -1,9 +1,9 @@
 import { create } from 'zustand';
-import type { PendingScreens } from '../../../shared/keep-screens';
-import type { ScreenSwitch } from '../../../shared/screen-switches';
-import type { OutputContext } from '../../../shared/screens';
-import { setClockOffset } from '../render/clock';
-import { watchGpuRestarts, watchMediaReady } from '../render/media-attempts';
+import type { PendingScreens } from '../../../shared/screens/keep-screens';
+import type { ScreenSwitch } from '../../../shared/screens/screen-switches';
+import type { OutputContext } from '../../../shared/screens/screens';
+import { setClockOffset } from '../render/timer/clock';
+import { watchGpuRestarts, watchMediaReady } from '../render/video/media-attempts';
 
 interface OutputView {
   context: OutputContext | null;

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { slideCanvas } from '../../../shared/document-page';
-import type { SlideElement } from '../../../shared/model';
-import { TIMER_KIND_NAMES } from '../../../shared/timers';
+import { slideCanvas } from '../../../shared/pdf/document-page';
+import type { SlideElement } from '../../../shared/slides/model';
+import { TIMER_KIND_NAMES } from '../../../shared/messages-and-timers/timers';
 import { useEngine } from '../engine/engine-store';
-import { TimerForm } from '../operator/TimerForm';
-import { Dialog } from '../ui/Dialog';
+import { TimerForm } from '../operator/timers/TimerForm';
+import { Dialog } from '../ui/dialogs/Dialog';
 import {
   ArrowUp,
   Circle,
@@ -18,9 +18,9 @@ import {
   Square,
   Timer,
   Type,
-} from '../ui/icons';
-import type { MenuEntry, MenuPlace } from '../ui/Menu';
-import { Menu, menuBelow } from '../ui/Menu';
+} from '../ui/drawing/icons';
+import type { MenuEntry, MenuPlace } from '../ui/dialogs/Menu';
+import { Menu, menuBelow } from '../ui/dialogs/Menu';
 import { commit, currentLook, noteMade, sayDone, startEditing, useEditor } from './editor-store';
 import type { ShapeChoice } from './ops';
 import {
@@ -32,9 +32,9 @@ import {
   newTimerElement,
   slideWord,
 } from './ops';
-import { pdfLineAnew } from './pdf-marks';
-import { Tool } from './RibbonParts';
-import { finishTextEditing } from './TextBoxEditor';
+import { pdfLineAnew } from './pdf/pdf-marks';
+import { Tool } from './tools/RibbonParts';
+import { finishTextEditing } from './words/TextBoxEditor';
 
 /*
  * What is put on the slide: words, a shape, a timer (a picture is the window's own work: SlideEditor.tsx). The same from

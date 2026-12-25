@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EDITABLE_SOURCE_LIMITS, type EditablePdfJob } from '../../../shared/editable-source';
+import { EDITABLE_SOURCE_LIMITS, type EditablePdfJob } from '../../../shared/decks/editable-source';
 import { drawEditablePdf } from './editable-main';
 
 /*
  * Edit slides on a PDF reads every page's words and shapes in the hidden pictures window before the editor shows
- * (src/main/library/imported-slides.ts). Session 57: on CI's Mac the generated 100-page placeholder PDF stayed at
- * "Opening the slides…" past the editor's 30 s (tests/e2e/import-timing.spec.ts): the window gave way for 10 ms and
+ * (src/main/library/slides/imported-slides.ts). Session 57: on CI's Mac the generated 100-page placeholder PDF stayed at
+ * "Opening the slides…" past the editor's 30 s (tests/e2e/import/import-timing.spec.ts): the window gave way for 10 ms and
  * then asked Main whether it might go on at each of a page's small steps (about ten a page), so most of the opening
  * was waiting, and on a busy Mac each of those waits takes far longer than 10 ms. Here the window runs against a
  * stand-in PDF and a stand-in page reader whose steps take only the time the test says, on a clock of the test's own.
@@ -40,7 +40,7 @@ vi.mock('pdfjs-dist', () => ({
   }),
 }));
 
-vi.mock('../../../shared/pdf-edit-page', () => ({
+vi.mock('../../../shared/pdf/pdf-edit-page', () => ({
   editablePdfPage: async (
     _doc: unknown,
     page: { index: number },

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { placeholderComputer } from '../../../tests/access-core';
 import { accessStandIn, type AccessStandIn } from '../../../tests/access-standin';
-import { reportReference, type ReportCallReport } from '../../shared/report';
+import { reportReference, type ReportCallReport } from '../../shared/help/report';
 import {
   ACCESS_CALL_TIMEOUT_MS,
   ACCESS_REPORT_TIMEOUT_MS,

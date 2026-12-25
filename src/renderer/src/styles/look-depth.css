@@ -10,13 +10,13 @@
  * between them, an open one's heading in the words' own colour; LIVE is its red frame with a light red ring round the
  * picture and a light red tint in the live row. Show controls (Back, Next, the clears, Black-out) still change at once
  * and keep their shape: app.css's [data-show-control] rule takes every transition off them. The look sets no motion of
- * its own: its colours change with the buttons' own transitions (ui/Button.tsx, --dur-hover), and the sections' folding
- * and the window's motion are ui/motion.ts's.
+ * its own: its colours change with the buttons' own transitions (ui/buttons/Button.tsx, --dur-hover), and the sections' folding
+ * and the window's motion are ui/movement/motion.ts's.
  *
  * Only the operator window loads this file (operator/main.tsx, once): never the screens in the hall, the stream, the
  * stage display or the phones. Every surface it draws is one the appearance's rules measure (a zone's ink, panel,
- * panel-2 and panel-3: src/shared/appearance/rules.ts), but for a control's hover and press, a section's row and LIVE's
- * tint, where src/main/look-depth.test.ts measures the words at 4.5:1. In forced colours (Windows' contrast themes) none of it
+ * panel-2 and panel-3: src/shared/appearance/colours/rules.ts), but for a control's hover and press, a section's row and LIVE's
+ * tint, where tests/rules/look/colours-and-movement/look-depth.test.ts measures the words at 4.5:1. In forced colours (Windows' contrast themes) none of it
  * applies: the system paints the window as before. docs/design.md lists the tokens.
  */
 @media not (forced-colors: active) {
@@ -70,7 +70,7 @@
    */
   :root[data-window-look='depth'] :is(body, [data-zone]) {
     --state-fill: var(--color-panel-3);
-    /* Opaque, so a fold's fading copy of a section's insides is drawn on the row's own colour (ui/fold.ts). */
+    /* Opaque, so a fold's fading copy of a section's insides is drawn on the row's own colour (ui/panels/fold.ts). */
     --state-row: color-mix(in srgb, var(--color-fg) 3%, var(--color-panel));
   }
   :root[data-window-look='depth'][data-base='dark'] :is(body, [data-zone]) {
@@ -135,7 +135,7 @@
 
   /*
    * The columns as panels, each its own box's full width (so no column is narrower or wider than the layout says:
-   * operator/Layout.tsx), with the light along the top; the splitters' gaps between them show the ground. The 4 px each
+   * operator/layout/Layout.tsx), with the light along the top; the splitters' gaps between them show the ground. The 4 px each
    * side that a transparent border-inline gap once took is the square inner viewport's margin below instead (the lead's
    * ruling on CI run 46805865714): its content has the room it had with that gap, never 4 px less on each side, and at
    * the end of the left column and the middle that margin is the column splitter's 4 px too (below), never 4 px more.
@@ -172,15 +172,15 @@
     :is([data-depth-column-content], [data-testid='column-middle'] > :is(main, section)) {
     margin: var(--depth-gap);
     overflow: clip;
-    /* A key at its edge keeps the ring it is set in (styles/buttons31.css). */
+    /* A key at its edge keeps the ring it is set in (styles/buttons.css). */
     overflow-clip-margin: 2px;
   }
   :root[data-window-look='depth'] :is([data-testid='column-middle'], [data-testid='column-right']) {
     overflow: clip;
   }
   /*
-   * The column splitter reaches 4 px back into the left column and the middle (ui/splitter-targets.css), over the end
-   * they keep empty for it (pr-1, operator/Layout.tsx). Here the inner viewport's own margin is that empty end, so
+   * The column splitter reaches 4 px back into the left column and the middle (ui/panels/splitter-targets.css), over the end
+   * they keep empty for it (pr-1, operator/layout/Layout.tsx). Here the inner viewport's own margin is that empty end, so
    * they keep no second one (U03: the inset and the reserve were counted twice, 12 px of each one's content where the
    * inset takes 8). The middle wherever it has that viewport (a main, or the practice show's section). The chat card's
    * place then needs no -mr-1 to span the whole middle, and reaches no further than it.
@@ -311,7 +311,7 @@
    * Back, Next and the next picture's row, and Up next's line (Oops's until alpha.28 UI P5: Oops is on the LIVE word's
    * line now, which reaches out as the picture does), reach the inset's room back with it, so Back and the next picture
    * start at the picture's left edge and Next ends at its right, as in a flat look (they were 4 px inside them):
-   * their own padding (px-3, operator/NextBack.tsx) less the inset, inside their box, so nothing reaches past the
+   * their own padding (px-3, operator/keys/NextBack.tsx) less the inset, inside their box, so nothing reaches past the
    * column's room (a margin would, and a scrolling LIVE column would scroll sideways by it).
    */
   :root[data-window-look='depth']
@@ -352,7 +352,7 @@
    * (SimpleApp.tsx, pr-0): the strip's own start is the room between them. The rule above gave it back its 12 px there,
    * which the strip lost: 244 px for Audio and Video at the LIVE column's least, not the 256 they were sized for, and
    * under a classic scrollbar Audio's mute lay over "Video" (operator-fit on GitHub Windows, run 49657591120;
-   * ui29-simple-sound-strip.spec.ts).
+   * simple-sound-strip.spec.ts).
    */
   @media (max-height: 699px) {
     :root[data-window-look='depth']
@@ -367,7 +367,7 @@
       inset 0 1px 0 var(--depth-light),
       0 0 0 4px var(--state-live-ring);
   }
-  /* The live row: its red frame (playlists/SlideRow.tsx), tinted inside; never a glow under it. */
+  /* The live row: its red frame (playlists/rows/SlideRow.tsx), tinted inside; never a glow under it. */
   :root[data-window-look='depth'] [data-testid='slide-thumb'][aria-current='true'] {
     background-color: var(--state-live-base);
     box-shadow: inset 0 0 0 9999px var(--state-live-tint);

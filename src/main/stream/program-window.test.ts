@@ -2,7 +2,7 @@ import { BrowserWindow, type Session, type WebContents } from 'electron';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as Switches from '../switches';
+import type * as Switches from '../app/switches';
 import {
   aloneInItsPage,
   applyStreamSessionSecurity,
@@ -45,7 +45,7 @@ vi.mock('electron', () => ({
 }));
 vi.mock('../windows/renderer', () => ({ loadPage: () => Promise.resolve() }));
 vi.mock('../windows/web-preferences', () => ({ secureWebPreferences: () => ({}) }));
-vi.mock('../switches', async (actual) => ({
+vi.mock('../app/switches', async (actual) => ({
   ...(await actual<typeof Switches>()),
   packaged: () => run.packaged,
 }));

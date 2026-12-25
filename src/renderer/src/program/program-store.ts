@@ -5,7 +5,7 @@ import type {
   ProgramContext,
   ProgramInputs,
   SoundState,
-} from '../../../shared/stream';
+} from '../../../shared/stream/stream';
 
 /** The stream's page: what it was told, and what it found. */
 interface ProgramStore {

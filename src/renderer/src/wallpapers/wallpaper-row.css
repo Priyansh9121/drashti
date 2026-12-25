@@ -24,7 +24,7 @@
 }
 
 /* The approved colours name none of these roles: clear on the column's own ground, and the key's hint quieter than the
-   words again (alpha.31). The two buttons themselves are keys (styles/buttons31.css). */
+   words again (alpha.31). The two buttons themselves are keys (styles/buttons.css). */
 :root[data-arrangement='console'][data-appearance] .arrangement-wallpaper-row {
   --wallpaper-surface: transparent;
   --wallpaper-text: var(--console-tx);
@@ -68,9 +68,9 @@
   color: var(--wallpaper-text);
 }
 
-/* One key and no half of one: the rail's, as large as a playlist's tile there (operator/left-rail.css), and the on and off
-   at the foot of the chooser that it opens. Over the rules that join two halves (styles/console-look30.css,
-   styles/buttons31.css). */
+/* One key and no half of one: the rail's, as large as a playlist's tile there (operator/layout/columns/left-rail.css), and the on and off
+   at the foot of the chooser that it opens. Over the rules that join two halves (styles/console-look.css,
+   styles/buttons.css). */
 .arrangement-wallpaper-row[data-one-key] {
   grid-template-columns: minmax(0, 1fr);
   padding: 4px 12px;

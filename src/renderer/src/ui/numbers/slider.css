@@ -1,0 +1,65 @@
+/*
+ * What a slider shows while it is held (ui/panels/Field.tsx): its value in a small bubble over the knob, with the name of the
+ * place it stands at, and a mark at every such place. The carrier is as wide as the knob's way, so its own transform
+ * takes the bubble along; the slider keeps its box, and nothing beside it moves.
+ */
+[data-slider] {
+  position: relative;
+}
+[data-slider-says] {
+  position: absolute;
+  inset: 0 7px;
+  pointer-events: none;
+}
+[data-slider-says] > i {
+  position: absolute;
+  top: calc(50% + 9px);
+  width: 2px;
+  height: 4px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-field);
+}
+[data-slider-says] > span {
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc(var(--live-level) * 100%));
+}
+[data-slider-says] > span > b {
+  position: absolute;
+  bottom: calc(50% + 13px);
+  left: 0;
+  translate: -50%;
+  padding: 3px 8px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 8px;
+  background: var(--color-panel-3);
+  color: var(--color-fg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slider-says] > span > b::before {
+  content: attr(data-value) / '';
+}
+[data-slider-says] > span > b[data-stop]::after {
+  content: attr(data-stop) / '';
+  display: block;
+  color: var(--color-muted);
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-console-motion30='on'] body:not([data-by-key]) [data-slider-now] {
+    transition:
+      opacity var(--a30-hover) var(--a30-out),
+      scale var(--a30-hover) var(--a30-out);
+    transform-origin: 50% 100%;
+    @starting-style {
+      opacity: 0;
+      scale: 0.86;
+    }
+  }
+}

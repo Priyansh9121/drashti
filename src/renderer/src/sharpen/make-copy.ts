@@ -1,5 +1,5 @@
-import { copySize, sharpenPixels } from '../../../shared/picture-look';
-import type { SharpenJobView } from '../../../shared/pictures';
+import { copySize, sharpenPixels } from '../../../shared/slides/picture-look';
+import type { SharpenJobView } from '../../../shared/slides/pictures';
 import { readDisplaySource } from './source-blob';
 
 export async function makePictureBlob(job: SharpenJobView): Promise<Blob> {

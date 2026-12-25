@@ -1,5 +1,5 @@
 /**
- * Migration 48: files between Drashti and its phones (Session 54, D3 and D4; shared/phone-files.ts).
+ * Migration 48: files between Drashti and its phones (Session 54, D3 and D4; shared/phones/phone-files.ts).
  * `playlists.shared_at` says when a playlist was shared with phones and tablets (Remote devices list it under
  * "Shared from Drashti"), NULL when it is not; `media.from_device` and `presentations.from_device` name the
  * device a file came from when a phone added it ("Add from this Phone…": a picture, video or sound is media, a

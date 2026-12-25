@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RenameAnswer } from '../../../shared/rename-name';
+import type { RenameAnswer } from '../../../shared/words/rename-name';
 import { type RenameWays, renameWithUndo } from './rename-undo';
 
 /*

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AudioPlaylistRepo } from '../db/audio-playlists';
-import { openDatabase } from '../db/database';
-import { PlaylistRepo } from '../db/playlists';
+import { AudioPlaylistRepo } from '../db/media/audio-playlists';
+import { openDatabase } from '../db/base/database';
+import { PlaylistRepo } from '../db/playlists/playlists';
 import { FOLDER_AUDIOS_SETTING, syncFolderAudios } from './folder-audios';
 
 function library() {

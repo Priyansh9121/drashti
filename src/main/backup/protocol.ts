@@ -1,5 +1,5 @@
-import type { RestoreOutcome } from '../library/backup';
-import type { Pages } from '../library/pages';
+import type { RestoreOutcome } from '../library/backup/backup';
+import type { Pages } from '../library/pdf/pages';
 import type { PooledOptions, PooledResult } from './pooled';
 
 /* Messages between the main process and the backup worker (a scheduled backup, or a library read whole for one
@@ -15,9 +15,9 @@ export type ToBackupWorker =
   | { type: 'resume' }
   | { type: 'cancel' }
   | { type: 'read'; file: string; readonly: boolean }
-  /** The library put in order at a start (library/in-order.ts), as a check asked. */
+  /** The library put in order at a start (library/backup/in-order.ts), as a check asked. */
   | { type: 'mend'; file: string }
-  /** The restore a start has to do before the library opens (library/backup.ts applyPendingRestore). */
+  /** The restore a start has to do before the library opens (library/backup/backup.ts applyPendingRestore). */
   | { type: 'restore'; userData: string; schema: number; app: string };
 
 export type FromBackupWorker =

@@ -49,3 +49,4 @@ Long pages, for whoever changes that part: how it works, and why.
 - [Releases](reference/releases.md): how one is made, signed and offered as an update.
 - [Downloading and opening it the first time](reference/downloading.md): each computer, step by step.
 - [Open risks](reference/risks.md): what is not sure yet.
+- [The folders in detail](reference/folders.md): what each folder holds, folder by folder.

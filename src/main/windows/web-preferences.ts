@@ -9,14 +9,14 @@ import {
   type CapabilityInputs,
   type CapabilityProfile,
   type PerformanceMode,
-} from '../../shared/capability-profile';
-import { packaged, sw } from '../switches';
+} from '../../shared/screens/capability-profile';
+import { packaged, sw } from '../app/switches';
 import { renderingGpuNow } from './rendering-gpu';
 
 export const preloadPath = (): string => join(__dirname, '../preload/index.js');
 
 /**
- * How Main tells each page to draw (alpha.29, sc-plow; shared/capability-profile.ts): a packaged Drashti's pages read
+ * How Main tells each page to draw (alpha.29, sc-plow; shared/screens/capability-profile.ts): a packaged Drashti's pages read
  * their computer and adapt to it; development, the end-to-end tests and the self-tests draw as they always have,
  * unless a test asks (DRASHTI_TEST_PERFORMANCE) or the Performance check does (DRASHTI_PERF_MODE: never
  * DRASHTI_PERF_PROFILE, which names the check's trace folder).

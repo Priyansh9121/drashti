@@ -1,21 +1,21 @@
 import { useEffect, useId, useRef } from 'react';
-import { describeDisplay } from '../../../shared/display-match';
-import { shortcutText } from '../../../shared/keymap';
-import { DISPLAY_JOB_WORDS } from '../../../shared/screens';
-import { LANG_NAMES } from '../../../shared/themes';
+import { describeDisplay } from '../../../shared/screens/display-match';
+import { shortcutText } from '../../../shared/controls/keymap';
+import { DISPLAY_JOB_WORDS } from '../../../shared/screens/screens';
+import { LANG_NAMES } from '../../../shared/slides/themes';
 import { CONTROLS_HERE } from '../screens/DisplayRow';
 import { LanguagePicker } from '../screens/LanguagePicker';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { Field, Select } from '../ui/Field';
-import { Monitor, ScanEye, Volume2 } from '../ui/icons';
-import { Kbd } from '../ui/Kbd';
-import { Notice } from '../ui/Notice';
-import { Loading } from '../ui/States';
-import { plural } from '../ui/text';
-import type { DeviceChoice } from '../../../shared/stream';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select } from '../ui/panels/Field';
+import { Monitor, ScanEye, Volume2 } from '../ui/drawing/icons';
+import { Kbd } from '../ui/drawing/Kbd';
+import { Notice } from '../ui/dialogs/Notice';
+import { Loading } from '../ui/panels/States';
+import { plural } from '../ui/drawing/text';
+import type { DeviceChoice } from '../../../shared/stream/stream';
 import { useFirstGroupLook } from '../screens/screens-store';
 import { LAYOUT_SHOWS, LayoutSwitch } from '../stream/LayoutSwitch';
 import { useStream, watchProgram } from '../stream/stream-store';
@@ -31,9 +31,9 @@ import {
   STEPS,
   useSetup,
 } from './setup-store';
-import { burst31 } from '../motion/burst31';
-import { MoreAbout } from '../ui/MoreAbout';
-import { Truncate } from '../ui/Truncate';
+import { burst31 } from '../motion/showpieces/burst';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { Truncate } from '../ui/lists/Truncate';
 
 const useStreamStatus = () => useStream((s) => s.status);
 

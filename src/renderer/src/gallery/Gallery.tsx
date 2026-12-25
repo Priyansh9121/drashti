@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Badge, LiveBadge, MissingBadge, UnplayableBadge } from '../ui/Badge';
-import type { ButtonSize, ButtonVariant } from '../ui/Button';
-import { Button, IconButton } from '../ui/Button';
-import { ComingIn } from '../ui/ComingIn';
-import { DateInput } from '../ui/DateInput';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { HoldButton } from '../ui/HoldButton';
-import { KeepChangesDialog, savesLive } from '../ui/KeepChanges';
-import { ColorInput, Field, NumberInput, Select, Slider, Textarea, TextInput } from '../ui/Field';
+import { Badge, LiveBadge, MissingBadge, UnplayableBadge } from '../ui/drawing/Badge';
+import type { ButtonSize, ButtonVariant } from '../ui/buttons/Button';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { ComingIn } from '../ui/numbers/ComingIn';
+import { DateInput } from '../ui/numbers/DateInput';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { HoldButton } from '../ui/buttons/HoldButton';
+import { KeepChangesDialog, savesLive } from '../ui/dialogs/KeepChanges';
+import { ColorInput, Field, NumberInput, Select, Slider, Textarea, TextInput } from '../ui/panels/Field';
 import {
   BlackOut,
   Eraser,
@@ -26,24 +26,24 @@ import {
   Wallpaper,
   Trash2,
   X,
-} from '../ui/icons';
-import { Kbd } from '../ui/Kbd';
-import { ListRow } from '../ui/ListRow';
-import { Menu, MenuButton, menuPlace } from '../ui/Menu';
-import type { MenuEntry, MenuPlace } from '../ui/Menu';
-import { TimeInput } from '../ui/TimeInput';
-import { Notice } from '../ui/Notice';
-import { Panel, SectionTitle } from '../ui/Panel';
-import { Progress } from '../ui/Progress';
-import { Splitter } from '../ui/Splitter';
-import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/States';
-import { TabPanel, Tabs } from '../ui/Tabs';
-import { Checkbox, Toggle } from '../ui/Toggle';
-import { Tooltip } from '../ui/Tooltip';
-import { Truncate } from '../ui/Truncate';
-import type { WaitingKind } from '../ui/Waiting';
-import { Waiting } from '../ui/Waiting';
-import { shortcutText } from '../../../shared/keymap';
+} from '../ui/drawing/icons';
+import { Kbd } from '../ui/drawing/Kbd';
+import { ListRow } from '../ui/lists/ListRow';
+import { Menu, MenuButton, menuPlace } from '../ui/dialogs/Menu';
+import type { MenuEntry, MenuPlace } from '../ui/dialogs/Menu';
+import { TimeInput } from '../ui/numbers/TimeInput';
+import { Notice } from '../ui/dialogs/Notice';
+import { Panel, SectionTitle } from '../ui/panels/Panel';
+import { Progress } from '../ui/numbers/Progress';
+import { Splitter } from '../ui/panels/Splitter';
+import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/panels/States';
+import { TabPanel, Tabs } from '../ui/panels/Tabs';
+import { Checkbox, Toggle } from '../ui/buttons/Toggle';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { Truncate } from '../ui/lists/Truncate';
+import type { WaitingKind } from '../ui/numbers/Waiting';
+import { Waiting } from '../ui/numbers/Waiting';
+import { shortcutText } from '../../../shared/controls/keymap';
 
 /**
  * The computer the gallery is open on, as the app names it (darwin, Apple silicon or Intel alike, or win32), so its key

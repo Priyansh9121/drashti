@@ -1,4 +1,4 @@
-import { BYE_TEXT, type ByeReason } from '../../../../shared/network';
+import { BYE_TEXT, type ByeReason } from '../../../../shared/phones/network';
 
 /** Why the device was sent to pairing, from the address's ?why=: only a reason of its own (security NET-9), else null. */
 export function byeReason(why: string | null): ByeReason | null {

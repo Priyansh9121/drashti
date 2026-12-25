@@ -1,32 +1,37 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PresentationDoc } from '../../shared/library';
-import type { CapturedPicture } from '../../shared/pdf-copy';
-import type { RenderSlide } from '../../shared/model';
+import type { PresentationDoc } from '../../shared/library/library';
+import type { CapturedPicture } from '../../shared/pdf/pdf-copy';
+import type { RenderSlide } from '../../shared/slides/model';
 import type { CommandResult, EngineCommand } from '../../shared/engine/commands';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
-import { IPC, type InvokeChannel } from '../../shared/ipc';
-import { STOPPED_REFUSAL } from '../../shared/access';
-import { SIMPLE_MODE_REFUSAL, simpleModeRefuses } from '../../shared/mode';
+import { IPC, type InvokeChannel } from '../../shared/bridge/ipc';
+import { STOPPED_REFUSAL } from '../../shared/access/access';
+import { SIMPLE_MODE_REFUSAL, simpleModeRefuses } from '../../shared/controls/mode';
 import {
   DEVICE_KINDS,
   type NetworkStatus,
   PAIRING_CODE_TTL_MS,
   SECURE_COULD_NOT,
   SECURE_WAIT_MS,
-} from '../../shared/network';
-import { DEVICE_OPS, type DeviceOp, type DeviceRequest, REMOTE_COMMANDS } from '../../shared/network-api';
-import { messageItemId } from '../../shared/messages';
-import { PHONE_REFUSAL, type PhoneWords } from '../../shared/phone-rule';
-import { DEFAULT_PIP_PLACE } from '../../shared/pip';
-import type { ScreenSwitches } from '../../shared/screen-switches';
-import { openDatabase } from '../db/database';
-import { DeviceRepo } from '../db/devices';
-import { simpleModeRefusesWhole } from '../simple-mode';
+} from '../../shared/phones/network';
+import {
+  DEVICE_OPS,
+  type DeviceOp,
+  type DeviceRequest,
+  REMOTE_COMMANDS,
+} from '../../shared/phones/network-api';
+import { messageItemId } from '../../shared/messages-and-timers/messages';
+import { PHONE_REFUSAL, type PhoneWords } from '../../shared/phones/phone-rule';
+import { DEFAULT_PIP_PLACE } from '../../shared/pip/pip';
+import type { ScreenSwitches } from '../../shared/screens/screen-switches';
+import { openDatabase } from '../db/base/database';
+import { DeviceRepo } from '../db/show/devices';
+import { simpleModeRefusesWhole } from '../modes/simple-mode';
 import type { OscAction } from '../osc/mapping';
-import type { SimplePhoneScope } from '../simple-mode-phones';
+import type { SimplePhoneScope } from '../modes/simple-mode-phones';
 import type { NetworkWorker } from './network-worker';
 import { NetworkService, OFFER_SETTLE_MS, OP_CHANNEL, type NetworkDeps } from './network-service';
-import { hashToken } from './tokens';
+import { hashToken } from './server/tokens';
 import type { FromNetworkWorker, ToNetworkWorker } from './worker/protocol';
 
 /* The main process's side of the network, with a stand-in worker; made-up tokens and placeholder names. */
@@ -39,7 +44,7 @@ import type { FromNetworkWorker, ToNetworkWorker } from './worker/protocol';
  * with the rule aside (its code stays until alpha.24 deletes it). phone-rule-service.test.ts has the rule itself.
  */
 
-/** A phone's answer in the phone rule's words (shared/phone-rule.ts), before anything runs. */
+/** A phone's answer in the phone rule's words (shared/phones/phone-rule.ts), before anything runs. */
 const refusedAs = (words: PhoneWords) => ({
   status: 403,
   body: { ok: false, message: PHONE_REFUSAL[words] },
@@ -63,7 +68,7 @@ function ruleAside(service: NetworkService): void {
 /** A phone's address on the local network (made up). */
 const PHONE = '192.168.1.20';
 
-/** What a phone is told in Simple Mode for what its window does not do (shared/mode.ts simplePhoneRefusalText). */
+/** What a phone is told in Simple Mode for what its window does not do (shared/controls/mode.ts simplePhoneRefusalText). */
 const PHONE_WORDS =
   'Simple Mode on Drashti’s computer: a phone does only what Simple Mode does there (playlists, playback and Audio). On the Drashti computer, a double-click on Pro Mode leaves it.';
 
@@ -1280,7 +1285,7 @@ describe('the network in the main process', () => {
       body: { ok: false, message: PHONE_WORDS },
     });
     expect(commands).toEqual([]);
-    // What the window is refused too keeps the window's own words (the engine's refusal, shared/mode.ts).
+    // What the window is refused too keeps the window's own words (the engine's refusal, shared/controls/mode.ts).
     expect(controller('command', { type: 'showPip', source: { kind: 'slides' } })).toEqual({
       status: 403,
       body: { ok: false, error: 'forbidden', message: SIMPLE_MODE_REFUSAL },

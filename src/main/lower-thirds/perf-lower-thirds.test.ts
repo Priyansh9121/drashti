@@ -1,14 +1,17 @@
-import { LOWER_THIRD_DESIGNS_30, fallbackNameChangeClock30 } from '../../shared/lower-third-clock-30';
+import {
+  LOWER_THIRD_DESIGNS_30,
+  fallbackNameChangeClock30,
+} from '../../shared/lower-thirds/lifecycle/lower-third-clock';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isAnimation } from '../../shared/lower-third-animations';
-import { LOWER_THIRD_DESIGNS } from '../../shared/lower-third-designs';
-import { NEW_LOWER_THIRD_TEMPLATES_29 } from '../../shared/lower-third-designs-29';
-import { OFFERED } from '../../shared/lower-third-studio';
-import { LOWER_THIRD_TEMPLATES } from '../../shared/lower-third-templates';
-import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdSchema } from '../../shared/lower-thirds';
-import { isPerfScenario } from '../perf-scenarios';
+import { isAnimation } from '../../shared/lower-thirds/designs/lower-third-animations';
+import { LOWER_THIRD_DESIGNS } from '../../shared/lower-thirds/designs/lower-third-designs';
+import { NEW_LOWER_THIRD_TEMPLATES_29 } from '../../shared/lower-thirds/designs/lower-third-designs-29';
+import { OFFERED } from '../../shared/lower-thirds/templates/lower-third-studio';
+import { LOWER_THIRD_TEMPLATES } from '../../shared/lower-thirds/templates/lower-third-templates';
+import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdSchema } from '../../shared/lower-thirds/lower-thirds';
+import { isPerfScenario } from '../performance/perf-scenarios';
 import { keptOf, keptOfPhase, playedRows, rowVerdict, scheduledMs } from './perf-lower-thirds';
 
 /*

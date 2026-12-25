@@ -16,7 +16,10 @@ const HOME = 'system/powershell.ts';
 
 /** Start it with an environment of their own, which leaves PSModulePath out (checked below). */
 const OWN_ENV = new Map([
-  ['import/deck-converters.ts', 'PowerPoint’s scripts: copies this environment and deletes PSModulePath'],
+  [
+    'import/decks/deck-converters.ts',
+    'PowerPoint’s scripts: copies this environment and deletes PSModulePath',
+  ],
   [
     'update/installer.ts',
     'the signature check: its own powershellEnv(file), without PSModulePath in any case',
@@ -28,10 +31,10 @@ const OWN_ENV = new Map([
 ]);
 /** Name Windows PowerShell's program but never start it themselves. */
 const NAMES_ONLY = new Map([
-  ['network/wifi-private-trace.test-helper.ts', 'names its event in the trace of what the store starts'],
-  ['network/wifi-credential-store.test.ts', 'writes stand-ins for it, which the store itself starts'],
-  ['network/wifi-credential-secure.test.ts', 'writes a stand-in for it, which the store itself starts'],
-  ['network/wifi-windows-acl.test.ts', 'checks the program the helper names, with the start faked'],
+  ['network/wifi/wifi-private-trace.test-helper.ts', 'names its event in the trace of what the store starts'],
+  ['network/wifi/wifi-credential-store.test.ts', 'writes stand-ins for it, which the store itself starts'],
+  ['network/wifi/wifi-credential-secure.test.ts', 'writes a stand-in for it, which the store itself starts'],
+  ['network/wifi/wifi-windows-acl.test.ts', 'checks the program the helper names, with the start faked'],
   ['update/installer.test.ts', 'reads its signature'],
   [
     'system/helper-paths.test.ts',

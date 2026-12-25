@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { DropFolderResult, DropFolderView } from '../../../shared/drop-folder';
-import { SectionTitle } from '../ui/SectionTitle';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { FolderOpen } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { Toggle } from '../ui/Toggle';
-import { Truncate } from '../ui/Truncate';
+import type { DropFolderResult, DropFolderView } from '../../../shared/playlists/drop-folder';
+import { SectionTitle } from '../ui/panels/SectionTitle';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { FolderOpen } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { Toggle } from '../ui/buttons/Toggle';
+import { Truncate } from '../ui/lists/Truncate';
 import { closeDrop, connectDrop, useDrop } from './drop-store';
-import { MoreAbout } from '../ui/MoreAbout';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
  * File › Drop Folder… (Session 28, decision 21): the folder whose pictures, videos and (Session 51) sounds come

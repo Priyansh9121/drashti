@@ -5,16 +5,16 @@ import {
   sameKey,
   seenAs,
   surely,
-} from '../../shared/display-match';
-import { CLOSES_WINDOWS, type ScreenSwitch, type ScreenSwitches } from '../../shared/screen-switches';
+} from '../../shared/screens/display-match';
+import { CLOSES_WINDOWS, type ScreenSwitch, type ScreenSwitches } from '../../shared/screens/screen-switches';
 import type {
   DisplayInfo,
   DisplayKey,
   ScreenConfig,
   ScreenStatus,
   SlowVideoReport,
-} from '../../shared/screens';
-import { slowVideoIn } from '../../shared/screens';
+} from '../../shared/screens/screens';
+import { slowVideoIn } from '../../shared/screens/screens';
 
 /** The parts of an output window the manager needs. */
 export interface OutputWindow {

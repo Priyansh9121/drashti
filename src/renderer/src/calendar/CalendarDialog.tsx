@@ -1,17 +1,17 @@
-import { HumanDate30 } from '../ui/HumanDate30';
+import { HumanDate30 } from '../ui/numbers/HumanDate';
 import { useEffect, useState } from 'react';
-import type { CalendarDay, CalendarInfo } from '../../../shared/calendar';
-import { CALENDAR_LANGS, festivalsLine, samvatLine } from '../../../shared/calendar';
-import { importWithDialog } from '../library/import-store';
+import type { CalendarDay, CalendarInfo } from '../../../shared/calendar/calendar';
+import { CALENDAR_LANGS, festivalsLine, samvatLine } from '../../../shared/calendar/calendar';
+import { importWithDialog } from '../library/import/import-store';
 import { useEngine } from '../engine/engine-store';
-import { Button } from '../ui/Button';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { Import, Trash2 } from '../ui/icons';
-import { SectionTitle } from '../ui/Panel';
-import { LineFigure } from '../ui/LineFigure';
-import { EmptyState } from '../ui/States';
+import { Button } from '../ui/buttons/Button';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { Import, Trash2 } from '../ui/drawing/icons';
+import { SectionTitle } from '../ui/panels/Panel';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState } from '../ui/panels/States';
 import { connectCalendar, openCalendar, useCalendar } from './calendar-store';
-import { MoreAbout } from '../ui/MoreAbout';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
  * The Calendar dialog (Pro Mode; Timers › Calendar): today's Samvat date and

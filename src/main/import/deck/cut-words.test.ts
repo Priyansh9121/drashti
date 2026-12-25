@@ -4,19 +4,19 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
+import { ffmpegHere, testFfmpeg } from '../../testing/processes/ffmpeg-here';
 import { measureMotion } from './cut';
 
 /*
  * Finding a deck movie's steps (cut.ts measureMotion, through its runFfmpeg) on a busy computer (x58): every FFmpeg
- * started here tells of its exit before anything it wrote has been read (testing/words-after-exit.ts), as the unit
+ * started here tells of its exit before anything it wrote has been read (testing/processes/words-after-exit.ts), as the unit
  * suite under load on this Mac did (20 Nov). Every frame FFmpeg measured, and the movie's size, rate and length, are
  * read all the same. A movie made by FFmpeg here; nothing real.
  */
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof ChildProcesses>();
-  const { wordsAfterExit } = await import('../../testing/words-after-exit');
+  const { wordsAfterExit } = await import('../../testing/processes/words-after-exit');
   const spawn = ((...args: unknown[]) =>
     wordsAfterExit((actual.spawn as (...a: unknown[]) => ChildProcess)(...args))) as typeof actual.spawn;
   return { ...actual, spawn, default: { ...actual, spawn } };

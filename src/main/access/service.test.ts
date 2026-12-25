@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { placeholderComputer } from '../../../tests/access-core';
 import { accessStandIn, type AccessStandIn } from '../../../tests/access-standin';
-import { endsBarShown, offlineLine } from '../../shared/access';
+import { endsBarShown, offlineLine } from '../../shared/access/access';
 import {
   ACCESS_CHECK_EVERY_MS,
   ACCESS_STOP_AFTER_MS,
@@ -15,9 +15,9 @@ import {
   type AccessRequestStatus,
   NO_ACTIVITY,
   NO_CONTACT,
-} from '../../shared/access-protocol';
-import { ClockSetInAll, ClockSteps } from '../engine/clock-step';
-import { flushesLeftOut } from '../testing/unit-no-flush';
+} from '../../shared/access/access-protocol';
+import { ClockSetInAll, ClockSteps } from '../engine/timers/clock-step';
+import { flushesLeftOut } from '../testing/processes/unit-no-flush';
 import { AccessClient, type AccessResult, type KeptCheck, nodeTransport, type SignedAnswer } from './client';
 import { accessState, isLetIn, isOwner, setAccessState } from './gate';
 import type { ComputerIdResult } from './identity';
@@ -35,9 +35,9 @@ import {
 } from './service';
 import { ACCESS_FILE, AccessStore, storedAccess } from './store';
 
-// Access logic here, not durability: a save writes without waiting for the disk (testing/unit-no-flush.ts).
+// Access logic here, not durability: a save writes without waiting for the disk (testing/processes/unit-no-flush.ts).
 vi.mock('node:fs', async (importOriginal) =>
-  (await import('../testing/unit-no-flush')).withoutFlush(importOriginal),
+  (await import('../testing/processes/unit-no-flush')).withoutFlush(importOriginal),
 );
 
 /**
@@ -45,7 +45,7 @@ vi.mock('node:fs', async (importOriginal) =>
  * every other write, and every write once these are used, is the real one.
  */
 const refusing = vi.hoisted(() => ({ file: '', writes: 0 }));
-vi.mock('../state-file', async (importOriginal) => {
+vi.mock('../files/state-file', async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>();
   const write = real['writePrivateState'] as (file: string, ...rest: unknown[]) => void;
   return {
@@ -417,7 +417,7 @@ describe('this file’s saves: access logic, not durability (state-file-flush.te
     const file = join(dir, ACCESS_FILE);
     expect(
       flushesLeftOut().slice(before),
-      'asked to flush, written without it (testing/unit-no-flush.ts)',
+      'asked to flush, written without it (testing/processes/unit-no-flush.ts)',
     ).toEqual([`${file}.writing`]);
     expect(store().read(0).status).toBe('ok');
   });

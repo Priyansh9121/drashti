@@ -1,4 +1,4 @@
-import type { TimerShow } from '../../../../shared/timer-look';
+import type { TimerShow } from '../../../../shared/messages-and-timers/timer-look';
 import type { ShowFrame } from './frame';
 import { madeHere } from './paint';
 

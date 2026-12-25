@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { RemoteSimple } from '../../../../shared/network-phone';
+import type { RemoteSimple } from '../../../../shared/phones/network-phone';
 import { phoneControls } from './phone-mode';
 import { ShowColumn } from './RemoteApp';
 

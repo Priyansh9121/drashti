@@ -1,4 +1,4 @@
-import type { DraftArrangement } from '../../shared/appearance/combination-manifest';
+import type { DraftArrangement } from '../../shared/appearance/combinations/combination-manifest';
 import kept from './earlier-colours.v1.json';
 
 /*

@@ -3,23 +3,23 @@ import {
   CAPTION_WORD_LANGUAGE_NAMES,
   checkCaptionWord,
   type CaptionWord,
-} from '../../../shared/caption-words';
+} from '../../../shared/captions/caption-words';
 import { cleanPhraseKey } from '../../../shared/caption-clean/key';
 import {
   CAPTION_CLEAN_WORDS_PER_LANGUAGE,
   type CaptionCleanResult,
   type CaptionCleanView,
 } from '../../../shared/caption-clean/words';
-import { SPEECH_LANGUAGES, type SpeechLanguage } from '../../../shared/speech';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select, TextInput } from '../ui/Field';
-import { emptyOnceKept } from '../ui/kept-draft';
-import { Notice } from '../ui/Notice';
-import { Toggle } from '../ui/Toggle';
-import { TrashButton } from '../ui/TrashButton';
+import { SPEECH_LANGUAGES, type SpeechLanguage } from '../../../shared/captions/speech';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, TextInput } from '../ui/panels/Field';
+import { emptyOnceKept } from '../ui/dialogs/kept-draft';
+import { Notice } from '../ui/dialogs/Notice';
+import { Toggle } from '../ui/buttons/Toggle';
+import { TrashButton } from '../ui/buttons/TrashButton';
 import { captionCleanListText, captionCleanOwnText, hiddenWordName } from './caption-clean-text';
-import { MoreAbout } from '../ui/MoreAbout';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
  * Per-language words left out of video caption files. The operator's existing private lists and CSV import/export
@@ -28,7 +28,7 @@ import { MoreAbout } from '../ui/MoreAbout';
 
 /**
  * A word's Remove in the list (its name as shown: the word, or "Hidden word 2"): taken out at once, kept at once, so a
- * double click takes out that word only (ui/TrashButton.tsx: the review of QA24-ROWDEL-2, SHOULD-1).
+ * double click takes out that word only (ui/buttons/TrashButton.tsx: the review of QA24-ROWDEL-2, SHOULD-1).
  */
 export function CleanWordRemove({ shown, onRemove }: { shown: string; onRemove: () => void }) {
   return <TrashButton label={`Remove ${shown}`} onPress={onRemove} />;

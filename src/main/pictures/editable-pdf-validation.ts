@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { EDITABLE_SOURCE_LIMITS, type EditablePdfPageWire } from '../../shared/editable-source';
-import { slideElementSchema } from '../../shared/model-schema';
+import { EDITABLE_SOURCE_LIMITS, type EditablePdfPageWire } from '../../shared/decks/editable-source';
+import { slideElementSchema } from '../../shared/slides/model-schema';
 
 const bytes = z.instanceof(Uint8Array);
 const token = z.string().min(1).max(512);

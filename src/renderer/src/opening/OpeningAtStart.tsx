@@ -8,11 +8,11 @@ import {
   type OpeningEnd,
   type OpeningFigures,
   type OpeningPlan,
-} from '../../../shared/opening';
+} from '../../../shared/wallpapers/opening';
 import { subscribeReducedMotion } from '../motion/policy';
-import { BUILD31, buildWindow31, endBuild31 } from '../motion/window-build31';
-import { cx } from '../ui/cx';
-import { motionOff } from '../ui/motion';
+import { BUILD31, buildWindow31, endBuild31 } from '../motion/showpieces/window-build';
+import { cx } from '../ui/drawing/cx';
+import { motionOff } from '../ui/movement/motion';
 import { type OpeningFrame, openingFigures } from './opening-figures';
 import {
   afterCoverFrame,
@@ -31,7 +31,7 @@ import { OpeningPlayer } from './OpeningPlayer';
 import './opening-start.css';
 
 /*
- * The opening as Drashti starts (Session 55, shared/opening.ts): asked for once as the operator window opens (the main
+ * The opening as Drashti starts (Session 55, shared/wallpapers/opening.ts): asked for once as the operator window opens (the main
  * process decides whether it plays), over the whole window while the window finishes starting underneath it, in Pro
  * and Simple Mode alike. Any key ends it at once: the main process keeps that key from the show and says so here. A
  * click or a tap ends it at once too, and lands on nothing beneath: the opening stays, unseen, until the button or the
@@ -41,13 +41,13 @@ import './opening-start.css';
  *
  * The window starts underneath as soon as the opening's field covers it (Session 57, item 6; opening-order.ts), and
  * the opening holds, still, until the window has opened (its controls drawn with their first data, the page then
- * idle: ui/motion.ts), so its two seconds run with nothing starting under them: on CI's Mac the window's start had
+ * idle: ui/movement/motion.ts), so its two seconds run with nothing starting under them: on CI's Mac the window's start had
  * taken the main thread for a second at a time while it moved. And until the window's own GPU warm-up is over
- * (Session 58: its LIVE picture's, render/WarmUp.tsx), so its two seconds never share the GPU with it: on CI's Mac
+ * (Session 58: its LIVE picture's, render/warm-up/WarmUp.tsx), so its two seconds never share the GPU with it: on CI's Mac
  * the GPU was still making that warm-up's pipelines, every window waiting, as the opening moved. That hold is
  * OPENING_START_HOLD_MS at most, and then it moves as it would.
  *
- * As its photo clears, the window underneath builds itself (alpha.31, motion/window-build31.ts: with nothing live, in
+ * As its photo clears, the window underneath builds itself (alpha.31, motion/showpieces/window-build.ts: with nothing live, in
  * Lively, on a computer that draws fast enough). From the moment that begins, half the photo gone and the window's keys
  * in sight, a press is the window's own: it lands on what is under the pointer, and takes the rest of the photo away.
  *
@@ -80,11 +80,11 @@ function startMarkOff(): void {
 /** Asked once a page (StrictMode's second effect, or a window loaded again, is told no by the main process anyway). */
 let asked: Promise<OpeningPlan | null> | null = null;
 
-/** Whether the window underneath has opened: its controls drawn with their first data, the page then idle (ui/motion.ts). */
+/** Whether the window underneath has opened: its controls drawn with their first data, the page then idle (ui/movement/motion.ts). */
 const windowOpen = () => document.documentElement.hasAttribute('data-opened');
 
 /**
- * Whether the window's own GPU warm-up still draws: its LIVE picture's (render/WarmUp.tsx, there from when the window
+ * Whether the window's own GPU warm-up still draws: its LIVE picture's (render/warm-up/WarmUp.tsx, there from when the window
  * starts until it is over), but for one that waits for a hall screen's and for this opening's end (opening-order.ts).
  */
 const windowWarming = () =>

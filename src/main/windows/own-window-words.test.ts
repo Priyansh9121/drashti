@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { WatchdogEventKind } from '../watchdog';
+import type { WatchdogEventKind } from '../app/selftest/watchdog';
 import { OwnWindowWords } from './own-window-words';
 
 /** What the operator is told of one window's page, each event `s` seconds from the start. */

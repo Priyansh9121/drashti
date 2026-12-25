@@ -1,9 +1,9 @@
-import { useSheetDrag30 } from './sheet-drag30';
+import { useSheetDrag30 } from './sheet-drag';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
-import { Button } from '../../ui/Button';
-import { useFocusTrap } from '../../ui/Dialog';
-import { X } from '../../ui/icons';
-import { Notice } from '../../ui/Notice';
+import { Button } from '../../ui/buttons/Button';
+import { useFocusTrap } from '../../ui/dialogs/Dialog';
+import { X } from '../../ui/drawing/icons';
+import { Notice } from '../../ui/dialogs/Notice';
 import { useTapNotice } from '../taps';
 
 /*

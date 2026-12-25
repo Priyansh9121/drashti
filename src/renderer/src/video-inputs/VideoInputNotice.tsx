@@ -1,11 +1,11 @@
 import { useEngine } from '../engine/engine-store';
 import { dispatch } from '../operator/actions';
-import { Button } from '../ui/Button';
-import { Settings } from '../ui/icons';
-import { Notice } from '../ui/Notice';
+import { Button } from '../ui/buttons/Button';
+import { Settings } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
 import { useVideoInputs } from './video-inputs-store';
 import { settingsLabel, stoppedInput, stoppedWords } from './words';
-import { wirelessCameraId } from '../../../shared/wireless-camera';
+import { wirelessCameraId } from '../../../shared/phones/wireless-camera';
 
 /*
  * The video input on the screens stopped (Session 50: unplugged, or taken by another app): the screens keep its

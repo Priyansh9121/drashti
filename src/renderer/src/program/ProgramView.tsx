@@ -2,19 +2,19 @@ import {
   preparedOutputState,
   translationBottom,
   translationTop,
-} from '../../../shared/prepared-output-state';
+} from '../../../shared/slides/prepared-output-state';
 import { useEffect, useMemo, useRef } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
-import type { Lang } from '../../../shared/model';
-import { DEFAULT_LIVE_GROUP_LOOK, type Movement } from '../../../shared/looks';
-import { programPicture } from '../../../shared/program';
-import type { Size } from '../../../shared/scaling';
-import type { StreamLayout } from '../../../shared/stream';
-import { MovingLowerThird } from '../render/LowerThird';
-import { LowerThirdView } from '../render/LowerThirdView';
+import type { Lang } from '../../../shared/slides/model';
+import { DEFAULT_LIVE_GROUP_LOOK, type Movement } from '../../../shared/controls/looks';
+import { programPicture } from '../../../shared/screens/program';
+import type { Size } from '../../../shared/screens/scaling';
+import type { StreamLayout } from '../../../shared/stream/stream';
+import { MovingLowerThird } from '../render/lower-third/LowerThird';
+import { LowerThirdView } from '../render/lower-third/LowerThirdView';
 import { MessageBanner, Scene } from '../render/Scene';
 import { FULL_FRAME_LAYERS, fullFrameState } from './full-frame';
-import { CaptionsView } from '../render/CaptionsView';
+import { CaptionsView } from '../render/captions-line/CaptionsView';
 
 function CameraVideo({ stream }: { stream: MediaStream | null }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -37,7 +37,7 @@ function CameraVideo({ stream }: { stream: MediaStream | null }) {
 }
 
 /**
- * What the stream shows, on its 1920 x 1080 canvas (see shared/program.ts for the rules). A video input up as the
+ * What the stream shows, on its 1920 x 1080 canvas (see shared/screens/program.ts for the rules). A video input up as the
  * background (Session 50) is in the Slides layout's picture as the hall has it; the Camera layout keeps the
  * stream's own camera (which may be the same input). Whenever the stream shows the hall's picture, in either
  * layout, the picture-in-picture box shows with it (Session 51: the Camera layout's full-frame picture is the

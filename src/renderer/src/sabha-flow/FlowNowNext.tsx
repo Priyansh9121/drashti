@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
-import type { SabhaFlow, SabhaFlowLang } from '../../../shared/sabha-flow';
-import type { FlowLine } from '../../../shared/sabha-flow-lines';
+import type { SabhaFlow, SabhaFlowLang } from '../../../shared/sabha-flow/sabha-flow';
+import type { FlowLine } from '../../../shared/sabha-flow/sabha-flow-lines';
 import {
   LAST_ITEM,
   NEXT_LABEL,
@@ -9,11 +9,11 @@ import {
   NOW_LABEL,
   nowNext,
   textLang,
-} from '../../../shared/sabha-flow-lines';
-import { Button } from '../ui/Button';
-import { Loading } from '../ui/States';
+} from '../../../shared/sabha-flow/sabha-flow-lines';
+import { Button } from '../ui/buttons/Button';
+import { Loading } from '../ui/panels/States';
 import { watchReserve, windowReserveDeps, type ReserveBy } from './steady-reserve';
-import { ChevronLeft, ChevronRight, Film } from '../ui/icons';
+import { ChevronLeft, ChevronRight, Film } from '../ui/drawing/icons';
 
 /*
  * Now and Next up (alpha.23, QA23-FLOW-2; the owner: "if we are on 1, it should say next up this program, video which

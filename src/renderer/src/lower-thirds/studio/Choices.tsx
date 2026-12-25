@@ -1,7 +1,7 @@
-import '../../ui/hit-areas30';
-import { choiceCard } from '../../ui/choice';
-import { cx } from '../../ui/cx';
-import { radioKeys, radioTabIndex } from '../../ui/radio';
+import '../../ui/buttons/hit-areas';
+import { choiceCard } from '../../ui/buttons/choice';
+import { cx } from '../../ui/drawing/cx';
+import { radioKeys, radioTabIndex } from '../../ui/buttons/radio';
 
 /* A row of small choices as one radio group (one Tab stop; the arrows move the choice): the studio's (Part 16). */
 

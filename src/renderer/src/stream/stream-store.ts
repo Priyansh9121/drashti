@@ -1,6 +1,6 @@
-import { beginWork30, settleWork30, streamPhaseWork30 } from '../operator/operator-work30';
+import { beginWork30, settleWork30, streamPhaseWork30 } from '../operator/start/operator-work';
 import { create } from 'zustand';
-import type { StreamProfiles, StreamStatus, StreamResult } from '../../../shared/stream';
+import type { StreamProfiles, StreamStatus, StreamResult } from '../../../shared/stream/stream';
 
 /*
  * The stream as the operator window sees it: its status (on air, recording,

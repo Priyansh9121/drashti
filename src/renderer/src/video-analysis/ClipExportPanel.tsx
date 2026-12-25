@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { ClipExportJob, ClipExportRequest } from '../../../shared/video-copies';
-import { JOINED_PARTS_ORIGINAL, clipPartsSummary, type ClipPart } from '../../../shared/clip-parts';
-import { Button } from '../ui/Button';
-import { Field, Select } from '../ui/Field';
-import { Checkbox } from '../ui/Toggle';
-import { Waiting } from '../ui/Waiting';
+import type { ClipExportJob, ClipExportRequest } from '../../../shared/video-and-sound/video-copies';
+import { JOINED_PARTS_ORIGINAL, clipPartsSummary, type ClipPart } from '../../../shared/playlists/clip-parts';
+import { Button } from '../ui/buttons/Button';
+import { Field, Select } from '../ui/panels/Field';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { Waiting } from '../ui/numbers/Waiting';
 
 /**
  * One range supplied by the editor in source time, or (alpha.24) two or more parts joined into one clip, in time
@@ -26,7 +26,7 @@ export function ClipExportPanel({
   revision: number;
   dirty?: boolean;
   ready?: boolean;
-  /** Two or more parts, checked and in time order (shared/clip-parts.ts): one clip of them all. */
+  /** Two or more parts, checked and in time order (shared/playlists/clip-parts.ts): one clip of them all. */
   parts?: readonly ClipPart[];
   /** Why the editor's times cannot be exported now, in its words (a time not typed, an overlap). */
   problem?: string | null;

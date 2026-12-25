@@ -1,6 +1,6 @@
 import type { IpcMainInvokeEvent } from 'electron';
-import { IPC } from '../../shared/ipc';
-import { idSchema } from '../../shared/model-schema';
+import { IPC } from '../../shared/bridge/ipc';
+import { idSchema } from '../../shared/slides/model-schema';
 import { handle } from '../ipc/handle';
 
 /*

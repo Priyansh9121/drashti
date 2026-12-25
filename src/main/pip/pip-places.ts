@@ -1,7 +1,7 @@
 import { pipPlaceSchema } from '../../shared/engine/commands';
 import type { EngineState, PipPlace, PipSource } from '../../shared/engine/state';
-import { DEFAULT_PIP_PLACE, type PipSettingsResult } from '../../shared/pip';
-import { sameData } from '../engine/reducer';
+import { DEFAULT_PIP_PLACE, type PipSettingsResult } from '../../shared/pip/pip';
+import { sameData } from '../engine/show/reducer';
 
 /*
  * Picture in picture's remembered place (Session 50): where a new box goes and how it looks (its corner or
@@ -23,7 +23,7 @@ export type PipKind = PipSource['kind'];
 const PIP_KINDS: readonly PipKind[] = ['input', 'media', 'slides'];
 
 export interface PipPlacesDeps {
-  /** The library's settings (db/settings.ts). */
+  /** The library's settings (db/base/settings.ts). */
   settings: { get(name: string): unknown; set(name: string, value: unknown): void };
   /**
    * How what the show remembers by itself reaches the library: when it is free, never waiting for an import

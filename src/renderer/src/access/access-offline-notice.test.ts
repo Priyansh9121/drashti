@@ -1,6 +1,6 @@
 import { isValidElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AccessView } from '../../../shared/access';
+import type { AccessView } from '../../../shared/access/access';
 import { endWindow, freshWindow } from '../help/fresh-window';
 
 /*

@@ -8,9 +8,9 @@ import {
   LAYOUTS,
   type InterfaceMotion,
   type Layout,
-} from '../../shared/appearance/appearances';
-import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/derive';
-import { readStateTwice, setAside } from '../state-file';
+} from '../../shared/appearance/colours/appearances';
+import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/colours/derive';
+import { readStateTwice, setAside } from '../files/state-file';
 
 /*
  * The appearance this computer shows (Sessions 39–40): kept in the data folder beside the role, never in the

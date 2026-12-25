@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { YouTubeBroadcast, YouTubeStatus } from '../../../shared/youtube';
+import type { YouTubeBroadcast, YouTubeStatus } from '../../../shared/stream/youtube';
 
 /*
  * YouTube as the operator window sees it (x31): whether a sign-in client is kept and who is signed in (never a token

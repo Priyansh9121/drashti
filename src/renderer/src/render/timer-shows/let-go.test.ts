@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TIMER_SHOWS, type TimerShow } from '../../../../shared/timer-look';
+import { TIMER_SHOWS, type TimerShow } from '../../../../shared/messages-and-timers/timer-look';
 import type * as Ahead from './ahead';
 import type * as Kit from './kit';
 import type * as LetGo from './let-go';

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { switchesFor } from '../switches';
+import { switchesFor } from '../app/switches';
 import {
   accessComputer,
   computerId,

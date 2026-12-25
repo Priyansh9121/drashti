@@ -1,4 +1,4 @@
-import type { EngineSeen } from '../shared/controller-actions';
+import type { EngineSeen } from '../shared/controls/controller-actions';
 import type { EngineMessage } from '../shared/engine/protocol';
 
 /** The engine view delivered to this window, for Main's controller conflict guard. */

@@ -1,4 +1,4 @@
-import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,17 +7,20 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   createCombinationProvider,
   type CombinationProvider,
-} from '../../shared/appearance/combination-provider.fixture';
-import { deriveAppearance } from '../../shared/appearance/derive';
+} from '../../shared/appearance/combinations/combination-provider.fixture';
+import { deriveAppearance } from '../../shared/appearance/colours/derive';
 import {
   CLEAR_COLOUR_IDS,
   clearTokenName,
   COMBINATION_TOOL_IDS,
   TOOL_COLOUR_CONTEXTS,
   toolTokenName,
-} from '../../shared/appearance/combination-contract';
-import { DRAFT_ARRANGEMENTS, combinationManifest } from '../../shared/appearance/combination-manifest';
-import { contrastRatio } from '../../shared/contrast';
+} from '../../shared/appearance/combinations/combination-contract';
+import {
+  DRAFT_ARRANGEMENTS,
+  combinationManifest,
+} from '../../shared/appearance/combinations/combination-manifest';
+import { contrastRatio } from '../../shared/words/contrast';
 import { APPEARANCE_FILE } from './appearance-file';
 import { AppearanceService, type ComputerTheme } from './appearance-service';
 import {

@@ -1,10 +1,10 @@
-import { nodeMessage } from '../network/feed-message';
-import type { NodeVideoCueReport } from '../../shared/nodes';
-import { nodeVideoCueSchema } from '../../shared/nodes-schema';
-import { controllerRequestSchema, type ControllerRequest } from '../../shared/controller-actions';
-import { ACCESS_REPORT } from '../../shared/access-protocol';
-import type { NodeReportAnswer } from '../../shared/report';
-import { RateGate } from '../rate-gate';
+import { nodeMessage } from '../network/server/feed-message';
+import type { NodeVideoCueReport } from '../../shared/nodes/nodes';
+import { nodeVideoCueSchema } from '../../shared/nodes/nodes-schema';
+import { controllerRequestSchema, type ControllerRequest } from '../../shared/controls/controller-actions';
+import { ACCESS_REPORT } from '../../shared/access/access-protocol';
+import type { NodeReportAnswer } from '../../shared/help/report';
+import { RateGate } from '../app/rate-gate';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, statSync } from 'node:fs';
 import type { Socket } from 'node:net';
@@ -15,7 +15,7 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import { EngineMirror } from '../../shared/engine/mirror';
 import type { EngineMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
-import { MEDIA_ID_PATTERN } from '../../shared/media';
+import { MEDIA_ID_PATTERN } from '../../shared/video-and-sound/media';
 import {
   type FromNode,
   type MediaWant,
@@ -29,17 +29,17 @@ import {
   type PairStartAnswer,
   type ToNode,
   versionMismatch,
-} from '../../shared/nodes';
+} from '../../shared/nodes/nodes';
 import {
   nodeCannotPlaySchema,
   nodeHealthSchema,
   nodeNameFrom,
   pairFinishSchema,
   pairStartSchema,
-} from '../../shared/nodes-schema';
-import { isLocalAddress, isLoopback, plainAddress } from '../network/addresses';
-import { ClockAnswers } from '../network/clock-answers';
-import { RateLimiter, WrongCodeLimiter } from '../network/limits';
+} from '../../shared/nodes/nodes-schema';
+import { isLocalAddress, isLoopback, plainAddress } from '../network/server/addresses';
+import { ClockAnswers } from '../network/server/clock-answers';
+import { RateLimiter, WrongCodeLimiter } from '../network/server/limits';
 import {
   connectionSeats,
   HELLO_WITHIN_MS,
@@ -47,10 +47,10 @@ import {
   PAIRED_SEATS_BUSY,
   PAIRED_SEATS_NOTICE,
   socketSeat,
-} from '../network/paired-seats';
-import { hashToken, newToken } from '../network/tokens';
+} from '../network/phones/paired-seats';
+import { hashToken, newToken } from '../network/server/tokens';
 import { confirmation, pakeKey, sameConfirmation, startPake } from './pake';
-import type { ClockStyle } from '../../shared/format';
+import type { ClockStyle } from '../../shared/words/format';
 
 /*
  * The node link, Main's side (Session 13): HTTPS and a WebSocket feed on a
@@ -117,7 +117,7 @@ export interface LinkHost {
   health(nodeId: string, health: NodeHealth): void;
   controller?(nodeId: string, request: ControllerRequest): void;
   thumb(nodeId: string, screenId: string, jpeg: string): void;
-  /** A showing one of a node's screens could not play (Q60-44): Main tells the operator (media/cannot-play.ts). */
+  /** A showing one of a node's screens could not play (Q60-44): Main tells the operator (media/playing/cannot-play.ts). */
   cannotPlay?(nodeId: string, report: NodeCannotPlayReport): void;
   /** A paired node said hello on another version: refused. */
   refused(nodeId: string, version: string): void;

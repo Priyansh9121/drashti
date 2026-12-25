@@ -7,7 +7,7 @@ import {
   type AccessRequestView,
   type AccessView,
   OFFLINE_DAYS_TEXT,
-} from '../../shared/access';
+} from '../../shared/access/access';
 import {
   ACCESS_CHECK_EVERY_MS,
   ACCESS_ERROR_TEXT,
@@ -22,9 +22,9 @@ import {
   NO_ACTIVITY,
   NO_CONTACT,
   normaliseToken,
-} from '../../shared/access-protocol';
-import { cutText } from '../../shared/text';
-import { readState, type StateRead, writePrivateState } from '../state-file';
+} from '../../shared/access/access-protocol';
+import { cutText } from '../../shared/words/text';
+import { readState, type StateRead, writePrivateState } from '../files/state-file';
 import type { AccessResult, KeptCheck, SignedAnswer } from './client';
 import { accessState, type AccessState, isLetIn, setAccessState } from './gate';
 import type { ComputerIdResult } from './identity';
@@ -59,7 +59,7 @@ import { grantOf, type KeptAnswer, type StoredAccess, storedAccess } from './sto
  *   the lock screen says to ask for access again ('no-contact'), asking the list by itself. No such answer: it opens
  *   only once the list says let in, as before.
  * - The mode (Session 55, the owner's decision of 29 Oct 2026): each answer says whether this computer's Gmail may use
- *   Pro Mode and Simple Mode (Pro) or Simple Mode only (Simple), kept in the gate (gate.ts) for src/main/mode-keeper.ts,
+ *   Pro Mode and Simple Mode (Pro) or Simple Mode only (Simple), kept in the gate (gate.ts) for src/main/modes/mode-keeper.ts,
  *   and kept with the answer for a start without the internet.
  * - The network coming back (Session 55, network-watch.ts): while the list has not answered, it is asked at once rather
  *   than at the next 15 s check, and a check still waiting on the old network is given up once a check has gone

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CapturedPicture } from '../../shared/pdf-copy';
+import type { CapturedPicture } from '../../shared/pdf/pdf-copy';
 import {
   readNodeReportBody,
   REPORT_DIAGNOSTICS_BYTES,
@@ -12,9 +12,9 @@ import {
   type ReportCallReport,
   type ReportFileKind,
   type ReportFileMeta,
-} from '../../shared/report';
-import { cutText } from '../../shared/text';
-import type { Db } from '../db/database';
+} from '../../shared/help/report';
+import { cutText } from '../../shared/words/text';
+import type { Db } from '../db/base/database';
 import {
   type DiagnosticsInput,
   diagnosticsText,
@@ -22,9 +22,9 @@ import {
   type NodeDiagnosticsInput,
   nodeDiagnosticsText,
   redactNames,
-} from '../diagnostics';
-import { scrub } from '../log';
-import { pngOf } from '../network/png';
+} from '../logs/diagnostics';
+import { scrub } from '../logs/log';
+import { pngOf } from '../network/pictures/png';
 
 /*
  * A report's files (x49, Help › Report a Problem…; the owner's Q60-38 and Q60-42), made in the report worker (a utility

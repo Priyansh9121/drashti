@@ -1,5 +1,5 @@
-import { IPC } from '../../shared/ipc';
-import { pageOf } from '../../shared/bridge-page';
+import { IPC } from '../../shared/bridge/ipc';
+import { pageOf } from '../../shared/bridge/bridge-page';
 
 /*
  * Which requests run while this computer is not let in (Session 54, access by Gmail): the lock screen's and Quit,

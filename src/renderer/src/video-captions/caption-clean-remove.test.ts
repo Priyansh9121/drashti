@@ -4,7 +4,7 @@ import { CleanWordRemove } from './CaptionCleanDialog';
 
 /*
  * Words Left Out…'s Remove and a double click (the review of QA24-ROWDEL-2, SHOULD-1; as Caption Words' Remove,
- * ui/TrashButton.test.ts): a word goes at once and is kept at once, with no Undo, so a double click's first click took
+ * ui/buttons/TrashButton.test.ts): a word goes at once and is kept at once, with no Undo, so a double click's first click took
  * the word out, the next word moved up under the pointer, and the second click took it out too. Only the first click
  * of a run counts; Enter and Space (a click with no count) count. The button is not drawn here (unit tests run without
  * a page): the click handler of the button it draws is called as the button would call it. Invented words only.

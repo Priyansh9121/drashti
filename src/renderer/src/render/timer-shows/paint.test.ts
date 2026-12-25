@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { showSize } from '../../../../shared/audience-timer';
-import type { RenderErrorReport } from '../../../../shared/render-errors';
-import { DEFAULT_TIMER_LOOK, type TimerShow } from '../../../../shared/timer-look';
-import { reportRenderError } from '../../ui/render-errors';
+import { showSize } from '../../../../shared/messages-and-timers/audience-timer';
+import type { RenderErrorReport } from '../../../../shared/help/render-errors';
+import { DEFAULT_TIMER_LOOK, type TimerShow } from '../../../../shared/messages-and-timers/timer-look';
+import { reportRenderError } from '../../ui/panels/render-errors';
 import type { ShowFrame } from './frame';
 import { canvasSize, drawShow } from './paint';
 import { SHOWS } from './shows';

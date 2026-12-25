@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { endsBarShown, endsBarText, endsBarTitle } from '../../../shared/access';
-import { Notice } from '../ui/Notice';
+import { endsBarShown, endsBarText, endsBarTitle } from '../../../shared/access/access';
+import { Notice } from '../ui/dialogs/Notice';
 import { useAccess } from './access-store';
 
 /*

@@ -1,5 +1,5 @@
-import type { SpeechLanguage } from '../../../shared/speech';
-import { plural } from '../../../shared/text';
+import type { SpeechLanguage } from '../../../shared/captions/speech';
+import { plural } from '../../../shared/words/text';
 
 /* The words-left-out sentences (alpha.24, QA24-CAPCLEAN-1): counts only, never a word. */
 

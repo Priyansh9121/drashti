@@ -1,8 +1,8 @@
 import { type FileHandle, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { constants, inflateRawSync } from 'node:zlib';
-import { isAutomountPath, isNetworkPath } from '../media-resolver';
-import { decodeEntities } from '../xml';
+import { isAutomountPath, isNetworkPath } from '../media/media-resolver';
+import { decodeEntities } from '../files/xml';
 import {
   isTooBig,
   iterateZipEntries,
@@ -12,8 +12,8 @@ import {
   withZip,
   writeEntry,
   type ZipEntry,
-} from '../zip';
-import { copyZipReplacing } from './zip-copy';
+} from '../files/zip';
+import { copyZipReplacing } from './powerpoint/zip-copy';
 
 /*
  * A deck sent from a phone (Session 54, C review: D4's "may add files"): a .pptx may name files outside it

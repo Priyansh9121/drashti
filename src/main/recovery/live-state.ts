@@ -1,5 +1,5 @@
 import { type SavedVideoCue, savedVideoCueSchema, savedVideoCue } from './video-cue';
-import { pipLayoutSchema } from '../../shared/pip-layouts';
+import { pipLayoutSchema } from '../../shared/pip/pip-layouts';
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
@@ -23,19 +23,19 @@ import type {
   VideoSeeks,
 } from '../../shared/engine/state';
 import { ENGINE_STATE_VERSION, readsEngineVersion } from '../../shared/engine/state';
-import { lowerThirdSchema } from '../../shared/lower-thirds';
-import type { PlaybackSeek } from '../../shared/media';
-import { hexColorSchema, idSchema } from '../../shared/model-schema';
-import { RECOVERY_MAX_AGE_MS } from '../../shared/recovery';
+import { lowerThirdSchema } from '../../shared/lower-thirds/lower-thirds';
+import type { PlaybackSeek } from '../../shared/video-and-sound/media';
+import { hexColorSchema, idSchema } from '../../shared/slides/model-schema';
+import { RECOVERY_MAX_AGE_MS } from '../../shared/library/recovery';
 import {
   STAGE_MESSAGE_SIZES,
   STAGE_RECENT,
   type StageCall,
   stageColorSchema,
-} from '../../shared/stage-message';
+} from '../../shared/stage/stage-message';
 import { momentsMovedBy } from '../../shared/engine/moments';
-import { CLOCK_STEP_MS } from '../engine/clock-step';
-import type { SavedPlace } from '../engine/show-engine';
+import { CLOCK_STEP_MS } from '../engine/timers/clock-step';
+import type { SavedPlace } from '../engine/show/show-engine';
 
 /*
  * Restart recovery (PLAN.md Phase 1). What is live is saved to a small file
@@ -575,7 +575,7 @@ export function startupRecovery(files: RecoveryFiles, options: { now?: Date } = 
  * The run before this start, when its files show positively that it quit on purpose: the saved show and the
  * clean-quit mark name the same run. Null when either is missing or cannot be read, or they name different runs (a
  * crash, a power cut). Unlike startupRecovery, a first start or a saved show that cannot be read is no clean quit
- * here: the upgrade copy's removal counts only the clean quits it can see (library/upgrade-copies.ts, the second
+ * here: the upgrade copy's removal counts only the clean quits it can see (library/backup/upgrade-copies.ts, the second
  * review's MUST-2). A run that stopped before its first save leaves the files of the run before it, so the same run
  * can be found again: its counter counts each run once. Read before this run saves anything.
  */

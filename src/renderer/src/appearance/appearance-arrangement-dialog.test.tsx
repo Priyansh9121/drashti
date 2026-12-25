@@ -1,12 +1,12 @@
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { AppearanceView } from '../../../shared/appearance/appearances';
-import { BLACK, WHITE } from '../../../shared/appearance/appearances';
-import { deriveAppearance } from '../../../shared/appearance/derive';
+import type { AppearanceView } from '../../../shared/appearance/colours/appearances';
+import { BLACK, WHITE } from '../../../shared/appearance/colours/appearances';
+import { deriveAppearance } from '../../../shared/appearance/colours/derive';
 import { AppearanceDialog } from './AppearanceDialog';
 import type * as AppearanceStoreModule from './appearance-store';
-import type * as DialogModule from '../ui/Dialog';
+import type * as DialogModule from '../ui/dialogs/Dialog';
 
 const state = vi.hoisted(() => ({ view: null as AppearanceView | null, onChoose: vi.fn() }));
 vi.mock('./appearance-store', async (original) => ({
@@ -19,7 +19,7 @@ vi.mock('./appearance-store', async (original) => ({
     chooseArrangement: state.onChoose,
   }),
 }));
-vi.mock('../ui/Dialog', async (original) => ({
+vi.mock('../ui/dialogs/Dialog', async (original) => ({
   ...(await original<typeof DialogModule>()),
   Dialog: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));

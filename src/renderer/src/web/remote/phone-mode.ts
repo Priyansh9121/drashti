@@ -1,8 +1,8 @@
 import type { EngineState } from '../../../../shared/engine/state';
-import type { PresentationDoc } from '../../../../shared/library';
-import type { RemoteSimple } from '../../../../shared/network-phone';
-import { isPhoneDeck } from '../../../../shared/phone-decks';
-import type { PlaylistItemInfo } from '../../../../shared/playlists';
+import type { PresentationDoc } from '../../../../shared/library/library';
+import type { RemoteSimple } from '../../../../shared/phones/network-phone';
+import { isPhoneDeck } from '../../../../shared/phones/phone-decks';
+import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
 import type { RemoteSide, RemoteTab } from './remote-store';
 
 /*
@@ -17,7 +17,7 @@ import type { RemoteSide, RemoteTab } from './remote-store';
  *
  * Never, in either mode: the library, More, the quick bar, the other clears, the time bar and what plays, the
  * computer's screens, videos, pictures and sounds, files, timers, messages or the stage. Drashti's own process refuses
- * all of it from a phone in any case (shared/phone-rule.ts); this is what the phone's page offers. Pure, so it is
+ * all of it from a phone in any case (shared/phones/phone-rule.ts); this is what the phone's page offers. Pure, so it is
  * tested apart (phone-mode.test.ts).
  */
 

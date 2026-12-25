@@ -1,8 +1,8 @@
 import { BrowserWindow, type Input, type Rectangle, type WebContents } from 'electron';
-import { ACCESS_LIST_TITLE, type AccessListView } from '../../shared/access-list';
-import { IPC } from '../../shared/ipc';
-import { isShownMenuKey } from '../shown-keys';
-import type { RendererWatchdog } from '../watchdog';
+import { ACCESS_LIST_TITLE, type AccessListView } from '../../shared/access/access-list';
+import { IPC } from '../../shared/bridge/ipc';
+import { isShownMenuKey } from '../menu/shown-keys';
+import type { RendererWatchdog } from '../app/selftest/watchdog';
 import { windowIcon } from '../windows/app-icon';
 import { loadPage } from '../windows/renderer';
 import { pageAlive, sendToPage, stillOpen } from '../windows/send';

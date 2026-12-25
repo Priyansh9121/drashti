@@ -1,18 +1,18 @@
 import { useState } from 'react';
-import type { SimpleFeature } from '../../../shared/simple-features';
+import type { SimpleFeature } from '../../../shared/controls/simple-features';
 import {
   SIMPLE_FEATURES,
   SIMPLE_FEATURES_FULL,
   SIMPLE_FEATURES_LINE,
   SIMPLE_FEATURES_MAX,
-} from '../../../shared/simple-features';
-import { insetCard } from '../ui/cards';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Notice } from '../ui/Notice';
-import { Toggle } from '../ui/Toggle';
+} from '../../../shared/controls/simple-features';
+import { insetCard } from '../ui/lists/cards';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Notice } from '../ui/dialogs/Notice';
+import { Toggle } from '../ui/buttons/Toggle';
 import { closeSimpleFeatures, commitChosen, useSimpleFeatures } from './simple-features-store';
-import { MoreAbout } from '../ui/MoreAbout';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
  * Edit › Simple Mode Features… (alpha.22; the owner, 24 Nov 2026: "in edit, saying that the features can be brought to

@@ -10,8 +10,8 @@ import {
   NO_CONTACT_STOP_TITLE,
   STOP_REASON_TEXT,
   STOPPED_WHAT_TEXT,
-} from '../../../shared/access';
-import { Button } from '../ui/Button';
+} from '../../../shared/access/access';
+import { Button } from '../ui/buttons/Button';
 import { LockCard } from './LockCard';
 
 /*

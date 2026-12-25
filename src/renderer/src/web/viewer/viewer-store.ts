@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
 import type { EngineState } from '../../../../shared/engine/state';
-import type { OnSlide } from '../../../../shared/picture-on-slide';
+import type { OnSlide } from '../../../../shared/slides/picture-on-slide';
 import { useEngine } from '../../engine/engine-store';
 import type { Framing, ZoomFrame } from './live-zoom';
 import type { Size } from './zoom-math';

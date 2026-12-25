@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
-import { cx } from '../cx';
-import { consolePointerMotion30 } from '../use-console-motion30';
-import { useConsoleToggle30 } from '../use-console-toggle30';
+import { cx } from '../drawing/cx';
+import { consolePointerMotion30 } from '../buttons/use-console-motion';
+import { useConsoleToggle30 } from '../buttons/use-console-toggle';
 
 /**
  * The glass switch: styles alone (glass.css, which comes when it is chosen), at any height. It is what the colours of glass

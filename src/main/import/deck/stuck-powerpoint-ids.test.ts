@@ -11,7 +11,7 @@ import {
   POWERPOINT_WINDOWS_SHOWN_SCRIPT,
   type PowerShellRunner,
   type Ran,
-} from '../deck-converters';
+} from '../decks/deck-converters';
 
 /*
  * alpha.28 security review (W2, 11 Dec 2026): a PowerPoint Drashti started that did not finish is stopped by its

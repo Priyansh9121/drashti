@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { fKeyFirstStep, shortcutText, SIMPLE_KEYMAP } from '../../../shared/keymap';
-import { useKeymapNow } from '../operator/single-keys-store';
+import { fKeyFirstStep, shortcutText, SIMPLE_KEYMAP } from '../../../shared/controls/keymap';
+import { useKeymapNow } from '../operator/keys/single-keys-store';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
-import { Button } from '../ui/Button';
-import { Kbd } from '../ui/Kbd';
+import { Button } from '../ui/buttons/Button';
+import { Kbd } from '../ui/drawing/Kbd';
 
 /*
  * Simple Mode's first steps (Sessions 31–36): three short steps for a volunteer the first time Simple Mode

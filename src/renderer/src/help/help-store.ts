@@ -1,15 +1,15 @@
 import { create } from 'zustand';
 import { flushSync } from 'react-dom';
-import { fadeInterface, stopInterfaceFade } from '../../../shared/interface-fade';
+import { fadeInterface, stopInterfaceFade } from '../../../shared/words/interface-fade';
 import { sinceShowChanged } from '../engine/show-changed';
-import { readPersisted, writePersisted } from '../ui/persist';
+import { readPersisted, writePersisted } from '../ui/panels/persist';
 
 /*
  * Help on demand (alpha.24, the owner's "we also want a really innovative and non-congusted UI"): one Help switch, in
  * the status bar where its ? was (HelpSwitch.tsx), shows every "?" (WhatIsThis.tsx) and the keys beside the buttons'
  * words (help.css); while it is off, no ? is drawn at all and the keys are hidden to the eye, kept for screen readers.
  * Alt (Option ⌥ on a Mac) held down on its own shows the keys while it is held, Help on or off. The switch is off at a
- * first start, so the window starts calm, and is remembered on this computer (ui/persist.ts: the window's own storage).
+ * first start, so the window starts calm, and is remembered on this computer (ui/panels/persist.ts: the window's own storage).
  */
 
 /** Where the switch is remembered, on this computer. */

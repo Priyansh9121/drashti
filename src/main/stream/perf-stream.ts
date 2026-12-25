@@ -1,6 +1,6 @@
 import { app, type WebContents } from 'electron';
 import { execFileSync } from 'node:child_process';
-import { STREAM_PRESETS } from '../../shared/stream';
+import { STREAM_PRESETS } from '../../shared/stream/stream';
 import { SYSTEM_HELPERS } from '../system/helper-paths';
 import { powershellEnv, powershellPath } from '../system/powershell';
 import type { StreamService } from './stream-service';

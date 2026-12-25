@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { Wallpaper } from '../../../shared/wallpapers';
+import type { Wallpaper } from '../../../shared/wallpapers/wallpapers';
 import { WallpaperTile } from './WallpapersPanel';
 
 const wallpaper: Wallpaper = {

@@ -4,10 +4,14 @@ import type {
   WirelessCameraReceiverEvent,
   WirelessCameraReceiverResult,
   WirelessCamerasStatus,
-} from '../../shared/wireless-camera-api';
-import { CAMERA_SIGNAL_MAX_BYTES, cameraIdSchema, readCameraSignal } from '../../shared/wireless-camera';
+} from '../../shared/phones/wireless-camera-api';
+import {
+  CAMERA_SIGNAL_MAX_BYTES,
+  cameraIdSchema,
+  readCameraSignal,
+} from '../../shared/phones/wireless-camera';
 import type { WirelessCamerasService } from './camera-service';
-import { RateLimiter } from '../network/limits';
+import { RateLimiter } from '../network/server/limits';
 
 interface Owner {
   id: string;

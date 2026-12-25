@@ -1,6 +1,6 @@
 import { engineCommandSchema, type EngineCommand } from '../../shared/engine/commands';
 import { LAYER_NAMES } from '../../shared/engine/state';
-import { idSchema } from '../../shared/model-schema';
+import { idSchema } from '../../shared/slides/model-schema';
 import type { OscArgument, OscMessage } from './reader';
 
 export type OscAction =

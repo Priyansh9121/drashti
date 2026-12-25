@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { ReadCaptionFile } from '../import/video-captions';
-import type { WorkerProcess } from '../import/import-service';
+import type { ReadCaptionFile } from '../import/media/video-captions';
+import type { WorkerProcess } from '../import/work/import-service';
 
 /** Add a Caption File uses the existing low-priority import process, without opening a library connection. */
 export class CaptionFileReader {

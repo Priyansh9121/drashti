@@ -1,4 +1,4 @@
-import { SHOW_END_MS } from '../../../../shared/audience-timer';
+import { SHOW_END_MS } from '../../../../shared/messages-and-timers/audience-timer';
 
 /*
  * What an animated timer draws from (alpha.31): one moment of it. A show is a pure function of this and nothing else, so

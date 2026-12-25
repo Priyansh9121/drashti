@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
-import { slideEditorTitle, SLIDE_EDITOR_TITLE } from '../../../../shared/slide-edit';
-import { connectMode } from '../../operator/mode-store';
+import { slideEditorTitle, SLIDE_EDITOR_TITLE } from '../../../../shared/decks/slide-edit';
+import { connectMode } from '../../operator/top-bar/mode-store';
 import { connectEngine } from '../../engine/engine-store';
-import { loadMedia } from '../../library/library-store';
-import { connectPictureLooks } from '../../render/picture-looks';
+import { loadMedia } from '../../library/list/library-store';
+import { connectPictureLooks } from '../../render/slide/picture-looks';
 import { connectScreens } from '../../screens/screens-store';
 import { connectInputsList } from '../../video-inputs/video-inputs-store';
-import { answerUndo } from '../../ui/edit-undo';
+import { answerUndo } from '../../ui/panels/edit-undo';
 import { nowOpen } from '../../ui/now-open';
 import { openSlideEditor, setCloseWindow, useEditor } from '../editor-store';
-import { keepCopiesWith, setCopied } from '../clipboard';
+import { keepCopiesWith, setCopied } from '../words/clipboard';
 import { SlideEditor } from '../SlideEditor';
-import { redoAny, undoAny } from '../TextBoxEditor';
+import { redoAny, undoAny } from '../words/TextBoxEditor';
 import { closeAsked, editAsked, editorHasChanges } from './editor-events';
 
 /*
@@ -57,7 +57,7 @@ export function EditorWindow() {
     });
     const offEdit = window.drashti.slideEditor.onEdit(editAsked);
     const offAsk = window.drashti.slideEditor.onAskClose(closeAsked);
-    // Undo and Redo: a field's own typing where the keyboard is, else the editor's last change (ui/edit-undo.ts).
+    // Undo and Redo: a field's own typing where the keyboard is, else the editor's last change (ui/panels/edit-undo.ts).
     const offUndo = answerUndo({ undo: undoAny, redo: redoAny });
     return () => {
       offLibrary();

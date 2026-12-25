@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { ShastraHit, ShastraTextInfo, ShastraTree } from '../../../shared/shastra';
-import { leaveItem, selectPresentation, useLibrary } from '../library/library-store';
+import type { ShastraHit, ShastraTextInfo, ShastraTree } from '../../../shared/library/shastra';
+import { leaveItem, selectPresentation, useLibrary } from '../library/list/library-store';
 
 /*
  * The Books tab (Session 12): a reference box, search by words, and the

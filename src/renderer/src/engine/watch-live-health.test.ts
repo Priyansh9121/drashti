@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { LiveHealthReport } from '../../../shared/live-health-report';
+import type { LiveHealthReport } from '../../../shared/stream/live-health-report';
 import { watchLiveHealth } from './watch-live-health';
 
 class Media extends EventTarget {

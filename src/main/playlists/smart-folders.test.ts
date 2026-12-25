@@ -3,12 +3,12 @@ import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NO_COUNTS, type ImportItemReport, type ImportOptions } from '../../shared/import';
-import type { SmartPlaylistView } from '../../shared/playlists';
-import { openDatabase, type Db } from '../db/database';
-import { PlaylistRepo } from '../db/playlists';
-import { PresentationRepo } from '../db/presentations';
-import { MediaRemoval } from '../library/media-removal';
+import { NO_COUNTS, type ImportItemReport, type ImportOptions } from '../../shared/library/import';
+import type { SmartPlaylistView } from '../../shared/playlists/playlists';
+import { openDatabase, type Db } from '../db/base/database';
+import { PlaylistRepo } from '../db/playlists/playlists';
+import { PresentationRepo } from '../db/library/presentations';
+import { MediaRemoval } from '../library/media/media-removal';
 import { SmartFolders } from './smart-folders';
 
 /*

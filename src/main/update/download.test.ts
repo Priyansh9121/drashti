@@ -25,7 +25,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
-import { RateGate } from '../rate-gate';
+import { RateGate } from '../app/rate-gate';
 import { downloadFile, type DownloadOptions } from './download';
 
 /*

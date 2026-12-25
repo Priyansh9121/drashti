@@ -1,8 +1,8 @@
-import type { OpeningPlan } from '../../../shared/opening';
+import type { OpeningPlan } from '../../../shared/wallpapers/opening';
 
 /*
  * Which way the opening plays (alpha.28, the owner's pick of 10 Dec 2026: the default photo's 2.5D push-in, kept to
- * its two seconds). The push-in is a clip made from Drashti's default photo alone (shared/opening.ts, `motion`), its
+ * its two seconds). The push-in is a clip made from Drashti's default photo alone (shared/wallpapers/opening.ts, `motion`), its
  * first frame the photo exactly. It plays in the photo's place only with motion on and the clip ready to play. With
  * reduced motion, or Interface motion Off, as it prepares, the clip is never asked for: today's still photo. A clip
  * that cannot load or decode in time is today's still photo too. The mandir's own photo zooms as before; with no photo,

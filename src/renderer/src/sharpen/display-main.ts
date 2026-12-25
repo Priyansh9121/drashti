@@ -1,7 +1,7 @@
 import { makePictureBlob } from './make-copy';
 
 /*
- * The hidden window that makes pictures' display copies (alpha.22; src/main/media/display-copies.ts): one
+ * The hidden window that makes pictures' display copies (alpha.22; src/main/media/pictures/display-copies.ts): one
  * below-normal job at a time, its original streamed from the one source Main has granted it, the copy handed back
  * as a Blob for Main to save. It stays empty between jobs. Its own page (display-copy.html, QA22-L8-2).
  */

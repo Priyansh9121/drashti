@@ -1,7 +1,7 @@
 // eslint-disable-next-line no-restricted-imports -- only this test: PDF.js's own Node canvas stands in for the page's
 import { createRequire } from 'node:module';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { SWITCH_STYLES, type DrawnSwitch } from '../../../../shared/appearance/switches';
+import { SWITCH_STYLES, type DrawnSwitch } from '../../../../shared/appearance/switches/switches';
 import { canvasSize, drawFace, onward, type Size } from './face';
 import type { Drawing } from './kit';
 // Here before the stand-in window is: what it brings looks at the page as it comes.

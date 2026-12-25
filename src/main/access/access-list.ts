@@ -15,7 +15,7 @@ import {
   type AccessListResult,
   type AccessListSaved,
   type AccessListView,
-} from '../../shared/access-list';
+} from '../../shared/access/access-list';
 import {
   ACCESS_ERROR_TEXT,
   ACCESS_UNLIMITED,
@@ -27,8 +27,8 @@ import {
   type AccessLength,
   type AccessMode,
   type AccessPerson,
-} from '../../shared/access-protocol';
-import { cutText, plural } from '../../shared/text';
+} from '../../shared/access/access-protocol';
+import { cutText, plural } from '../../shared/words/text';
 import { fileProblem } from '../plain-errors';
 import type { AccessClient } from './client';
 

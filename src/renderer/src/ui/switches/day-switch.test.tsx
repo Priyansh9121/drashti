@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AppearanceView } from '../../../../shared/appearance/appearances';
+import type { AppearanceView } from '../../../../shared/appearance/colours/appearances';
 import { useAppearance } from '../../appearance/appearance-store';
 import { DayChoice, DaySwitch, HeaderDaySwitch } from './DaySwitch';
 

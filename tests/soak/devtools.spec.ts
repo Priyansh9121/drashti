@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { PageGlobals } from '../e2e/helpers';
+import type { PageGlobals } from '../e2e/helpers/helpers';
 import {
   killApp,
   launchApp,
@@ -14,11 +14,11 @@ import {
   QUIET,
   relaunchApp,
   setUpScreen,
-} from '../e2e/helpers';
-import { logLines } from '../e2e/log-lines';
-import { testFfmpeg } from '../e2e/stream-helpers';
+} from '../e2e/helpers/helpers';
+import { logLines } from '../e2e/helpers/log-lines';
+import { testFfmpeg } from '../e2e/helpers/shows/stream-helpers';
 import { makeMedia } from './media';
-import { accessEnvOf } from '../e2e/access';
+import { accessEnvOf } from '../e2e/helpers/access';
 
 /*
  * The output windows' memory with DevTools attached and without (Session

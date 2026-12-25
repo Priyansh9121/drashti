@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useMode } from '../operator/mode-store';
+import { useMode } from '../operator/top-bar/mode-store';
 import { useSimpleFeatures } from '../simple/simple-features-store';
 import { openChatFromPop, useChatOpen } from './ChatPop';
 
@@ -8,7 +8,7 @@ import { openChatFromPop, useChatOpen } from './ChatPop';
  * Chat where Chat is this mode's (Pro Mode, or Simple Mode with Chat one of Simple Mode Features' chosen tools);
  * otherwise it only closes the popup. Simple Mode never gains a section that was not chosen (the owner's "only 1-2 and
  * max 3"), and a click in one mode never carries over to the other: Simple Mode shows the chosen tools only, and a
- * section takes only an ask made after it mounted (ui/open-asks.ts). The window itself: tests/e2e/chat-pop.spec.ts.
+ * section takes only an ask made after it mounted (ui/dialogs/open-asks.ts). The window itself: tests/e2e/chat/chat-pop.spec.ts.
  * Placeholder parts only.
  */
 

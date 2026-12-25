@@ -1,12 +1,12 @@
-import { showpiece31 } from '../../motion/showpiece31';
-import { holedCut31 } from '../../motion/stage31';
-import { seenOf } from '../fold';
-import { copyCanvases } from '../motion';
+import { showpiece31 } from '../../motion/showpieces/showpiece';
+import { holedCut31 } from '../../motion/cards/stage';
+import { seenOf } from '../panels/fold';
+import { copyCanvases } from '../movement/motion';
 
 /*
  * The window as it was, over the window as it is, for the sun switch's crossing (day-crossing.ts): a copy of its parts in a
  * closed root of their own, drawn by the window's own styles and the colours it had, as a copy that leaves is
- * (ui/motion.ts). Nothing is captured; the copy takes no press, is read out by nothing and found by nothing.
+ * (ui/movement/motion.ts). Nothing is captured; the copy takes no press, is read out by nothing and found by nothing.
  *
  * As the window changes its colours, the browser styles the copy anew with it, though nothing in it changes: the longest
  * frame of a crossing was twice as long for it. So it has only what is in sight, and it is made while the hand rests on
@@ -16,7 +16,7 @@ import { copyCanvases } from '../motion';
 /** A window with more in it than this changes at once: to copy it would hold up the press. */
 export const MOST = 6000;
 
-/** The copy's first element, which is to its styles what the document's is to the page's (window-change31.css, 3). */
+/** The copy's first element, which is to its styles what the document's is to the page's (window-change.css, 3). */
 const FIRST = 'data-day-first';
 /** url(…) but for one that is whole already, or names a part of the page. */
 const NAMED_FROM_HERE = /\burl\((["']?)(?![a-z][\w+.-]*:|#)([^"')]+)\1\)/giu;
@@ -210,7 +210,7 @@ export function near(hand: Element, quiet = 60): void {
 /**
  * The show's own, which nothing ever holds, whatever its size or place: LIVE with Up next, Next, Back and Oops, and the bar
  * with Clear all, the other clears and Black-out. The top bar too: it says what is live, and as that changes it measures
- * what has room in it (operator/top-bar-fold.ts), where a held part has the size it had.
+ * what has room in it (operator/top-bar/top-bar-fold.ts), where a held part has the size it had.
  */
 const SHOW =
   "[data-testid='live-column'], [data-testid='arrangement-live'], [data-testid='layer-bar'], [data-header]";

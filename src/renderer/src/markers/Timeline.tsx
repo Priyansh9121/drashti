@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { markerTime } from '../../../shared/markers';
-import { cx } from '../ui/cx';
+import { cx } from '../ui/drawing/cx';
 
 /*
  * A video's start and end on a timeline (Session 26e): a strip of stills

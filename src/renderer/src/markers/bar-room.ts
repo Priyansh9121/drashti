@@ -63,7 +63,7 @@ export function showFocusedRow(
     if (!row) return;
     const to = wholeRowScroll(room, row);
     if (to !== null) room.scrollTop = to;
-    // A room shorter than its row (the arranged LIVE's split gives it less at a squeeze, operator/live-tool-split.ts):
+    // A room shorter than its row (the arranged LIVE's split gives it less at a squeeze, operator/live/live-tool-split.ts):
     // the row's top is in sight, and the focused control itself whole too (the lead's condition 2 for B, 16 Dec).
     keepWhole(room, focused);
   });
@@ -79,7 +79,7 @@ function keepWhole(room: BarRoom, focused: FocusedInRoom): void {
 
 /**
  * Focus came to `focused` in a room of LIVE's rows with no time-bar rows (the rows after Go and Cancel, which scroll in
- * their share of LIVE at a squeeze, operator/ArrangementLiveTools.tsx): a frame on, after the browser's own focus
+ * their share of LIVE at a squeeze, operator/layout/columns/ArrangementLiveTools.tsx): a frame on, after the browser's own focus
  * scroll, the control is brought in whole by the room's own scroll alone, if it is still focused and by the keyboard.
  */
 export function showFocusedControl(

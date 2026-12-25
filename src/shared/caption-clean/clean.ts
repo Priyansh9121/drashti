@@ -11,7 +11,7 @@ import { cleanKey, pieceOf } from './key';
  * here keeps or says a word.
  */
 
-/** At most this many words in one entry (as a caption word: shared/caption-words.ts). */
+/** At most this many words in one entry (as a caption word: shared/captions/caption-words.ts). */
 export const CAPTION_CLEAN_PARTS = 3;
 
 /** Whether a key (key.ts; an entry of several words: their keys, one space between) is on a list. */

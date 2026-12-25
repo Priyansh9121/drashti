@@ -10,8 +10,8 @@ import {
   CHAT_REFUSAL,
   CHAT_TEXT_MAX,
   type ChatEvent,
-} from '../../shared/chat';
-import type { DeviceKind } from '../../shared/network';
+} from '../../shared/phones/chat';
+import type { DeviceKind } from '../../shared/phones/network';
 import { ChatService, type ChatDeviceLike } from './chat-service';
 import { ChatStore } from './chat-store';
 

@@ -14,28 +14,28 @@ import type {
   TextShadow,
   TimerElement,
   VerticalAlign,
-} from '../../../shared/model';
+} from '../../../shared/slides/model';
 import {
   type EditDoc,
   type EditSlide,
   legacyFontOf,
   type SlideLook,
   slidesOf,
-} from '../../../shared/slide-edit';
-import { newGroupColor } from '../../../shared/group-colors';
-import { editingCanvas } from '../../../shared/document-page';
-import { readableOn } from '../../../shared/stage-message';
-import { mainLang } from '../../../shared/text-runs';
-import { boundsOf, centerOf, normalizeAngle, overlaps, type Point, rotatePoint } from './geometry';
-import { freshGroups } from '../../../shared/element-groups';
-import { NEW_TEXT_LINE_HEIGHT } from '../../../shared/model';
-import { DEFAULT_DRAWING } from '../../../shared/shape-path';
+} from '../../../shared/decks/slide-edit';
+import { newGroupColor } from '../../../shared/slides/group-colors';
+import { editingCanvas } from '../../../shared/pdf/document-page';
+import { readableOn } from '../../../shared/stage/stage-message';
+import { mainLang } from '../../../shared/words/text-runs';
+import { boundsOf, centerOf, normalizeAngle, overlaps, type Point, rotatePoint } from './canvas/geometry';
+import { freshGroups } from '../../../shared/decks/element-groups';
+import { NEW_TEXT_LINE_HEIGHT } from '../../../shared/slides/model';
+import { DEFAULT_DRAWING } from '../../../shared/slides/shape-path';
 import {
   BUILT_IN_TIMER_LOOK,
   timerElement,
   timerLayoutElements,
   type TimerLayout,
-} from '../../../shared/timer-slides';
+} from '../../../shared/messages-and-timers/timer-slides';
 
 /*
  * What the slide editor does to its document, as pure functions: each
@@ -722,7 +722,7 @@ export function joinSlides(doc: EditDoc, ids: readonly string[]): EditDoc {
   );
 }
 
-/** The colours offered for groups (shared/group-colors.ts): Chorus teal, Verse indigo, no red. */
+/** The colours offered for groups (shared/slides/group-colors.ts): Chorus teal, Verse indigo, no red. */
 
 /** A new group at the end, with one blank slide; returns the slide's id. */
 export function addGroup(

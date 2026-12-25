@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IPC } from '../shared/ipc';
-import type { AppearanceNow } from '../shared/appearance/appearances';
+import { IPC } from '../shared/bridge/ipc';
+import type { AppearanceNow } from '../shared/appearance/colours/appearances';
 
 const listeners = vi.hoisted(() => new Map<string, (...args: unknown[]) => void>());
 vi.mock('electron', () => ({

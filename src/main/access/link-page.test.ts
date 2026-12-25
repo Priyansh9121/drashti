@@ -14,7 +14,7 @@ import {
   TestList,
   type TestKeys,
 } from '../../../tests/access-core';
-import { ACCESS_LIST_URL } from '../../shared/access-config';
+import { ACCESS_LIST_URL } from '../../shared/access/access-config';
 
 /*
  * The link page (x38: the owner's words of 19 Nov 2026, "he should be able to approve" from a phone or any browser):

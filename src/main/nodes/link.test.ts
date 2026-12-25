@@ -1,4 +1,4 @@
-import type { RateLimiter } from '../network/limits';
+import type { RateLimiter } from '../network/server/limits';
 import { createHash } from 'node:crypto';
 import { createReadStream, mkdtempSync, type ReadStream, rmSync, writeFileSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
@@ -9,8 +9,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
-import type { NodeHealth, ToNode } from '../../shared/nodes';
-import { NODE_PATHS, NODE_PROTOCOL, versionMismatch } from '../../shared/nodes';
+import type { NodeHealth, ToNode } from '../../shared/nodes/nodes';
+import { NODE_PATHS, NODE_PROTOCOL, versionMismatch } from '../../shared/nodes/nodes';
 import {
   LinkClient,
   openMediaFromMain,
@@ -20,7 +20,7 @@ import {
   type PinnedMain,
 } from '../node-mode/link-client';
 import { makeIdentity } from './certificate';
-import { hashToken } from '../network/tokens';
+import { hashToken } from '../network/server/tokens';
 import { byteRange, type LinkHost, LinkServer } from './link-server';
 
 // The files Main opens for a node, seen by the test (a node gone before its file is sent); otherwise as

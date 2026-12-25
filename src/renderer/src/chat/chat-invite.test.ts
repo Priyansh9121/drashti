@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { CHAT_INVITE_TTL_MS } from '../../../shared/chat';
+import { CHAT_INVITE_TTL_MS } from '../../../shared/phones/chat';
 import { ChatInviteView } from './ChatInvite';
 
 /*

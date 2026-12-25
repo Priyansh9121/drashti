@@ -1,8 +1,8 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
-import { DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../src/shared/timer-look';
-import designs from '../e2e/a31-lower-thirds.json';
+import { DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../src/shared/messages-and-timers/timer-look';
+import designs from '../e2e/every-colour/a31-lower-thirds.json';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -16,10 +16,16 @@ import {
   outputReady,
   type PageGlobals,
   testDisplays,
-} from '../e2e/helpers';
-import { freePort, streamPage, streamSoundPage, TEST_KEY, testFfmpeg } from '../e2e/stream-helpers';
-import { audioPage } from '../e2e/time-bar-helpers';
-import { sizeOperatorWindow } from '../e2e/window-size';
+} from '../e2e/helpers/helpers';
+import {
+  freePort,
+  streamPage,
+  streamSoundPage,
+  TEST_KEY,
+  testFfmpeg,
+} from '../e2e/helpers/shows/stream-helpers';
+import { audioPage } from '../e2e/helpers/seeing/time-bar-helpers';
+import { sizeOperatorWindow } from '../e2e/helpers/seeing/window-size';
 import { SONGS, songWords } from './evening';
 import { takeSnapshot } from './heap';
 import { colour, cube, dust, hands, PLAIN, STANDING, youtube } from './long-evening';

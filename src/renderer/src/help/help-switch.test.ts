@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { OperatorMode } from '../../../shared/mode';
+import type { OperatorMode } from '../../../shared/controls/mode';
 import { endWindow, freshWindow } from './fresh-window';
 
 /*

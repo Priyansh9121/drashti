@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
 import type { BrowserWindow } from 'electron';
-import type { OutputGlobals } from '../e2e/helpers';
+import type { OutputGlobals } from '../e2e/helpers/helpers';
 import { topMb } from './growth';
 import { type AllocatorSummary, summarizeTrace } from './heap';
 

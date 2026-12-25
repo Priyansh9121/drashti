@@ -1,4 +1,4 @@
-import { useMode } from '../operator/mode-store';
+import { useMode } from '../operator/top-bar/mode-store';
 import { CaptionCleanDialog } from './CaptionCleanDialog';
 import { useCaptionClean } from './caption-clean-store';
 

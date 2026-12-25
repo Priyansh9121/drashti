@@ -1,4 +1,4 @@
-import { capabilityNow, performanceMode, readThisComputer } from '../../render/capability';
+import { capabilityNow, performanceMode, readThisComputer } from '../../render/warm-up/capability';
 import type { WorldMood } from '../AccessWorld';
 import clouds from './pictures/clouds.webp';
 import land from './pictures/land.webp';

@@ -1,19 +1,19 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
-import { PANEL_HELP } from '../../../shared/panel-help';
-import { Button } from '../ui/Button';
-import { readPersisted } from '../ui/persist';
-import { Tooltip } from '../ui/Tooltip';
+import { PANEL_HELP } from '../../../shared/help/panel-help';
+import { Button } from '../ui/buttons/Button';
+import { readPersisted } from '../ui/panels/persist';
+import { Tooltip } from '../ui/panels/Tooltip';
 
 /*
  * Picture in Picture's ? in its own window's header (the lead, 11 Dec 2026, after the owner's "remove picture in picture
  * from right side. only keep on top."): the window is Picture in Picture's panel now, so its ? is there, as Stream's and
- * Phones' are in their panels' headers. It opens the same Help topic's words (shared/panel-help.ts `pip`) in a card under
+ * Phones' are in their panels' headers. It opens the same Help topic's words (shared/help/panel-help.ts `pip`) in a card under
  * it, as every ? does (help/WhatIsThis.tsx): Got it takes the keyboard, and Got it, Esc or the ? again closes it, the
  * keyboard back on the ?. The window has no manual of its own (its page's bridge has none), so no Open the manual here.
  *
  * Drawn as every ? is, only while the operator's Help switch is on (help/help-store.ts): the switch is remembered in the
- * storage this window shares with the operator window (ui/persist.ts), read as the window opens and followed as it
+ * storage this window shares with the operator window (ui/panels/persist.ts), read as the window opens and followed as it
  * changes there (the storage event) or the window comes forward. Never in Simple Mode, which has no ? of its own.
  */
 

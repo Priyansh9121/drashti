@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { GUIDES, guidePictureName, guidePictureUrl } from '../../../shared/guides';
-import type { Block, Inline } from '../../../shared/markdown';
-import { cx } from '../ui/cx';
-import { useRowsDrawn } from '../ui/rows-drawn';
+import { GUIDES, guidePictureName, guidePictureUrl } from '../../../shared/help/guides';
+import type { Block, Inline } from '../../../shared/words/markdown';
+import { cx } from '../ui/drawing/cx';
+import { useRowsDrawn } from '../ui/lists/rows-drawn';
 
 /*
- * A guide drawn from Drashti's own Markdown reader (src/shared/markdown.ts), element by element, never as
+ * A guide drawn from Drashti's own Markdown reader (src/shared/words/markdown.ts), element by element, never as
  * HTML: its words are text, an address is text, a picture comes only from the guides' own folder
  * (drashti-media://guide/). Each passage carries its number (data-passage), so a search, an answer or a "?" can
  * bring it into view and mark it (data-current).

@@ -7,18 +7,18 @@ import {
   verifiedOriginal,
   type OriginalDescriptor,
   type OriginalReadGuard,
-} from '../import/originals-store';
+} from '../import/media/originals-store';
 import {
   freshOriginalSet,
   heldOriginals,
   namedOriginals,
   originalRoot,
   type LeftOutOriginal,
-} from '../library/original-backup';
+} from '../library/media/original-backup';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { SCHEDULED_FOLDER } from '../../shared/backups';
-import { fileStamp } from '../../shared/format';
+import { SCHEDULED_FOLDER } from '../../shared/library/backups';
+import { fileStamp } from '../../shared/words/format';
 import {
   filesIn,
   freshFolder,
@@ -28,12 +28,12 @@ import {
   NOTE,
   readManifest,
   readNote,
-} from '../library/backup';
-import { type Pages, readPages } from '../library/pages';
+} from '../library/backup/backup';
+import { type Pages, readPages } from '../library/pdf/pages';
 import { errorCode } from '../plain-errors';
 
 /*
- * A scheduled backup (shared/backups.ts), as the backup worker makes it, in
+ * A scheduled backup (shared/library/backups.ts), as the backup worker makes it, in
  * the folder an admin chose:
  *
  *   Drashti scheduled backups/

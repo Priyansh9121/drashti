@@ -3,8 +3,8 @@ import { createHash, type Hash } from 'node:crypto';
 import type * as Os from 'node:os';
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
-import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
+import { type ExitFirstChild, exitFirstChild } from '../../testing/processes/exit-first-child';
 import { MkvWriter } from './mkv';
 import { StreamPipeline } from './pipeline';
 import type * as StallWatchModule from './stall-watch';
@@ -14,7 +14,7 @@ import { type HostSample, StallWatch } from './stall-watch';
  * The stall watch inside the pipeline (./stall-watch.ts): the stream does exactly the same with it, without it, and
  * with one that throws at every word (the same FFmpegs started with the same arguments, the same bytes given to
  * each, the same statuses and the same log, but for the watch's own lines); and a stall's line names its stage
- * from what the pipeline told it. Every FFmpeg is a stand-in (testing/exit-first-child.ts) on a made-up clock:
+ * from what the pipeline told it. Every FFmpeg is a stand-in (testing/processes/exit-first-child.ts) on a made-up clock:
  * nothing is started and nothing goes anywhere. The key is put together from words when the test runs, with a "+"
  * between two of them, so its address form (encodeURIComponent) is another string that must not be said. And the
  * stream is built and goes the same where the watch cannot be had as it is: on a computer with no home folder and no

@@ -1,4 +1,4 @@
-import { flowDrop } from '../../../shared/sabha-flow-drop';
+import { flowDrop } from '../../../shared/sabha-flow/sabha-flow-drop';
 import { create } from 'zustand';
 import type {
   SabhaFlow,
@@ -6,13 +6,13 @@ import type {
   SabhaFlowItem,
   SabhaFlowSnapshot,
   SabhaFlowState,
-} from '../../../shared/sabha-flow';
-import { nextUpIndex, nowWithin, SABHA_FLOW_LIMITS } from '../../../shared/sabha-flow';
-import { FLOW_SEPARATOR } from '../../../shared/sabha-flow-lines';
-import { cutText } from '../../../shared/text';
-import { closeLibrary, useLibraryTab } from '../library/library-store';
-import { pushRemoval } from '../library/undo';
-import { readPersisted, writePersisted } from '../ui/persist';
+} from '../../../shared/sabha-flow/sabha-flow';
+import { nextUpIndex, nowWithin, SABHA_FLOW_LIMITS } from '../../../shared/sabha-flow/sabha-flow';
+import { FLOW_SEPARATOR } from '../../../shared/sabha-flow/sabha-flow-lines';
+import { cutText } from '../../../shared/words/text';
+import { closeLibrary, useLibraryTab } from '../library/list/library-store';
+import { pushRemoval } from '../library/undo/undo';
+import { readPersisted, writePersisted } from '../ui/panels/persist';
 
 /*
  * Sabha flow in the operator window (alpha.23, QA23-FLOW-1 and QA23-FLOW-2): the current flow and Now, as the main
@@ -38,7 +38,7 @@ interface FlowStore {
   dropped: DroppedFlow | null;
 }
 
-/** A PDF dropped on the panel and taken from the files dropped (shared/sabha-flow-drop.ts). */
+/** A PDF dropped on the panel and taken from the files dropped (shared/sabha-flow/sabha-flow-drop.ts). */
 export interface DroppedFlow {
   file: string;
   name: string;

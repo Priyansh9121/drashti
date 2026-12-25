@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
-import { IPC } from '../../shared/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 import { IpcTransport, type MessageTarget } from './ipc-transport';
 
 class FakeTarget implements MessageTarget {

@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
 import { audioArgs, videoArgs } from './encoders';
-import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
+import { ffmpegHere, testFfmpeg } from '../../testing/processes/ffmpeg-here';
 
 /*
  * The encoder's keyframes, with the real FFmpeg where it has been fetched (Session 27): one every 2 s and no

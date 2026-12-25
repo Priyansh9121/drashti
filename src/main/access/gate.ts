@@ -1,5 +1,5 @@
-import type { AccessPhase, AccessReason } from '../../shared/access';
-import type { AccessMode } from '../../shared/access-protocol';
+import type { AccessPhase, AccessReason } from '../../shared/access/access';
+import type { AccessMode } from '../../shared/access/access-protocol';
 
 /*
  * Whether this computer is let in (Session 54, access by Gmail): the one answer every part of the main process asks
@@ -9,7 +9,7 @@ import type { AccessMode } from '../../shared/access-protocol';
  * the countdown to the stop running), everything stops and only Quit works.
  */
 
-/** Checking at start, locked (the lock screen), in, warning (the countdown) or stopped: shared/access.ts says each. */
+/** Checking at start, locked (the lock screen), in, warning (the countdown) or stopped: shared/access/access.ts says each. */
 export type { AccessPhase };
 
 export interface AccessState {
@@ -18,13 +18,13 @@ export interface AccessState {
   gmail: string | null;
   /** This computer's Gmail is the owner's (the approver's): only then the Access List. */
   owner: boolean;
-  /** Why it is locked or stopped, as a code the window puts into words (shared/access.ts); null otherwise. */
+  /** Why it is locked or stopped, as a code the window puts into words (shared/access/access.ts); null otherwise. */
   reason: AccessReason | null;
   /** While 'warning': when the stop comes, in ms on the main process's monotonic clock (never the computer's). */
   stopsAt: number | null;
   /**
    * How this computer's Gmail may use Drashti, as the list last said (Session 55, the owner's decision of 29 Oct 2026):
-   * Simple holds it in Simple Mode, with no way to Pro Mode (src/main/mode-keeper.ts). Pro before any answer.
+   * Simple holds it in Simple Mode, with no way to Pro Mode (src/main/modes/mode-keeper.ts). Pro before any answer.
    */
   mode: AccessMode;
 }

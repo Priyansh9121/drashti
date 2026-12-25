@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { CAMERA_SESSION_PROTOCOL, type WirelessCameraView } from '../../shared/wireless-camera';
+import { CAMERA_SESSION_PROTOCOL, type WirelessCameraView } from '../../shared/phones/wireless-camera';
 import { makeAuthority } from '../stream/testing/made-up-ca';
 import { CameraSecureServer } from './secure-server';
 import { outlive, runCameraWorker } from './worker-run';

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { OpeningResult, OpeningView } from '../../../shared/opening';
+import type { OpeningResult, OpeningView } from '../../../shared/wallpapers/opening';
 import { makeOpeningCopies } from './copies';
 
 /*

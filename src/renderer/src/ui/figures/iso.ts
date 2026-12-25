@@ -1,5 +1,5 @@
 /*
- * What the line figures are drawn with (alpha.31; ui/LineFigure.tsx): solids of true points in space, seen from the
+ * What the line figures are drawn with (alpha.31; ui/drawing/LineFigure.tsx): solids of true points in space, seen from the
  * front right and above, every length on the three axes alike. A solid is opaque, and is drawn after what stands behind
  * it: so its hidden lines are hidden, as on a workshop drawing. x goes to the right, y to the left, both toward the
  * eye; z goes up.

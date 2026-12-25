@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ALL_ON, switchFor } from '../../shared/screen-switches';
-import type { DisplayInfo, DisplayKey, ScreenConfig, ScreenRole } from '../../shared/screens';
+import { ALL_ON, switchFor } from '../../shared/screens/screen-switches';
+import type { DisplayInfo, DisplayKey, ScreenConfig, ScreenRole } from '../../shared/screens/screens';
 import { DISPLAY_DROP_MS, OutputManager, type OutputWindow } from './output-manager';
 
 function display(id: number, label: string, x = 0): DisplayInfo {
@@ -500,7 +500,7 @@ describe('OutputManager', () => {
   });
 
   // Session 55: Stage off no longer gives the stage's displays back to the computer; its screens stay, and show
-  // exactly the audience picture (render/StageScreen.tsx), from the engine's state.
+  // exactly the audience picture (render/stage-screen/StageScreen.tsx), from the engine's state.
   it('Stage off keeps every window, the stage’s the same ones, showing; each switch is on and off on its own', () => {
     show();
     const before = opened.length;

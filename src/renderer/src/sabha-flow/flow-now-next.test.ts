@@ -1,7 +1,7 @@
 import { createElement, isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { SabhaFlow } from '../../../shared/sabha-flow';
+import type { SabhaFlow } from '../../../shared/sabha-flow/sabha-flow';
 import { FlowSectionView } from '../web/remote/FlowSheet';
 import { FlowNowNext, type FlowNowNextProps } from './FlowNowNext';
 import { FlowReadList } from './FlowViews';

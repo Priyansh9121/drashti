@@ -24,7 +24,7 @@ async function classesOf(compact: boolean): Promise<string[]> {
 /** The top bar as a new start of the window draws it in Pro Mode, Help on or off: each ? or ?'s room in it. */
 async function topBarAsks(helpOn: boolean): Promise<string[]> {
   freshWindow('pro', helpOn);
-  const { Header } = await import('../operator/Header');
+  const { Header } = await import('../operator/top-bar/Header');
   const markup = renderToStaticMarkup(
     createElement(Header, { platform: 'win32', onOpenScreens: () => undefined }),
   );

@@ -2,20 +2,20 @@ import type { CSSProperties } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PipMotion, PipPlace } from '../../../shared/engine/state';
 import { PIP_MOTIONS } from '../../../shared/engine/state';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
-import { pipLayoutBoxes, type PipLayout } from '../../../shared/pip-layouts';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip/pip';
+import { pipLayoutBoxes, type PipLayout } from '../../../shared/pip/pip-layouts';
 import { useEngine } from '../engine/engine-store';
 import { showQuiet } from '../engine/show-quiet';
-import { giveKeysBack31 } from '../operator/handed-keys31';
-import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip-panel';
-import { pipRect } from '../render/pip';
-import { pipShowTransform } from '../render/pip-layout';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Select } from '../ui/Field';
-import { usePersistentState } from '../ui/persist';
-import type { Icon } from '../ui/icons';
-import { ArrowLeftRight, Check, Image, Presentation, SlidersHorizontal, Video, X } from '../ui/icons';
+import { giveKeysBack31 } from '../operator/keys/handed-keys';
+import { PANEL_KINDS, type PanelKind, startKind } from '../operator/pip/pip-panel';
+import { pipRect } from '../render/pip-box/pip';
+import { pipShowTransform } from '../render/pip-box/pip-layout';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Select } from '../ui/panels/Field';
+import { usePersistentState } from '../ui/panels/persist';
+import type { Icon } from '../ui/drawing/icons';
+import { ArrowLeftRight, Check, Image, Presentation, SlidersHorizontal, Video, X } from '../ui/drawing/icons';
 import { Choices } from './Choices';
 import { usePipAsk } from './PipAsk';
 import { PipLayoutSlot } from './PipLayoutSlot';
@@ -40,7 +40,7 @@ import { chosenShape, showsPlace } from './pip-layouts-seam';
  * bar's Picture in Picture ↗ (and Tools › Picture in Picture…). Top to bottom:
  * - the state line: OFF, nothing small on the screens; or LIVE, in the live colour, what is in the box, where, how big;
  * - What to show small: Camera, Picture or video, The slides, then which one (the camera first, never the slides by
- *   itself: operator/pip-panel.ts startKind);
+ *   itself: operator/pip/pip-panel.ts startKind);
  * - the preview of the audience screen, and beside it the layout slot (PipLayoutSlot.tsx: P10's layouts and Edit
  *   layouts…, through pip-layouts-seam.ts; for the classic box, where and how big);
  * - the big Go live in Picture in Picture (Put this in instead while another box is up; Live in Picture in Picture,
@@ -49,7 +49,7 @@ import { chosenShape, showsPlace } from './pip-layouts-seam';
  * - Swap big and small, and Border and motion… (a thin border, rounded corners, how it comes on and goes off).
  * Simple Mode's too, while Picture in Picture is chosen for it (its section under LIVE did this until alpha.31): the
  * same window without Edit layouts…, which is Pro Mode's. What a mode may do is the main process's to say
- * (main/simple-mode.ts, the engine's refusal); without Picture in Picture in Simple Mode it closes this window.
+ * (main/modes/simple-mode.ts, the engine's refusal); without Picture in Picture in Simple Mode it closes this window.
  * What goes in the box waits for the big button; where, how big, the border and the motion move a box that is up at
  * once (placePip), and with none up are where the next one goes, sent with it.
  */
@@ -73,7 +73,7 @@ const MOTION_NAMES: Record<PipMotion, string> = {
   slide: 'Slide in',
 };
 
-/** The preview's screen: 16:9, the box placed as the screens place it (render/pip.ts pipRect). */
+/** The preview's screen: 16:9, the box placed as the screens place it (render/pip-box/pip.ts pipRect). */
 const CANVAS = { width: 1920, height: 1080 };
 const pct = (n: number, of: number) => `${String((n / of) * 100)}%`;
 
@@ -236,7 +236,7 @@ export function PipWindow() {
   // Opened, or brought forward, by the keyboard: it goes to the chosen kind, once what chooses it is read (until then
   // Camera had it, beside a chosen Picture or video) and unless it is on something already; no key here is the show's
   // before that. By the mouse: nothing has it, so one kind alone looks chosen and the show's keys stay the show's
-  // (operator/handed-keys31.ts).
+  // (operator/keys/handed-keys.ts).
   const [opened] = useState(() => (byKeyboardFrom(pageSearch()) ? 1 : 0));
   const asked = opened + usePipWindow((s) => s.askedAgain);
   const placed = useRef(0);
@@ -450,7 +450,7 @@ export function PipWindow() {
         )}
         {/* Go live, Go off and Swap change the screens at once: show controls, as Swap and Take off are in LIVE's strip
             (a28-live-steady, the LIVE column audit's L2), so no colour fade and no lift, edge or dim of the interface
-            motion (ui/motion.css leaves data-show-control out). */}
+            motion (ui/movement/motion.css leaves data-show-control out). */}
         <div className="grid grid-cols-[1.6fr_1fr] gap-2.5">
           <Button
             size="lg"

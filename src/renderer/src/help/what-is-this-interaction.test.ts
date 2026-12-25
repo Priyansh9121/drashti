@@ -1,7 +1,7 @@
 import { isValidElement } from 'react';
 import type { EffectCallback, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PanelHelpId } from '../../../shared/panel-help';
+import type { PanelHelpId } from '../../../shared/help/panel-help';
 import type { Box } from './card-place';
 import type { useWhatIsThis } from './WhatIsThis';
 
@@ -242,7 +242,7 @@ beforeEach(async () => {
     useLayoutEffect: effect,
   }));
   vi.doMock('react-dom', () => ({ createPortal: (children: ReactNode) => children }));
-  vi.doMock('../operator/mode-store', () => ({
+  vi.doMock('../operator/top-bar/mode-store', () => ({
     useMode: (select: (s: { mode: string }) => unknown) => select({ mode: 'pro' }),
   }));
   vi.doMock('./help-store', () => ({
@@ -256,7 +256,8 @@ beforeEach(async () => {
 afterEach(() => {
   for (const card of cards) card.stop();
   cards.length = 0;
-  for (const module of ['react', 'react-dom', '../operator/mode-store', './help-store']) vi.doUnmock(module);
+  for (const module of ['react', 'react-dom', '../operator/top-bar/mode-store', './help-store'])
+    vi.doUnmock(module);
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameKey } from '../ui/time-bar';
+import { frameKey } from '../ui/numbers/time-bar';
 import { frameMsOf } from './frame-length';
 
 /* The time bar's frame steps (alpha.20): a frame's length from a frame rate, and Alt with the arrows. */

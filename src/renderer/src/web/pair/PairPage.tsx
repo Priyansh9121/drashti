@@ -1,10 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BYE_TEXT, type ByeReason, DEVICE_KIND_LABEL, type DeviceKind } from '../../../../shared/network';
-import { Mark } from '../../ui/Mark';
-import { Button } from '../../ui/Button';
-import { asFigure, readTyped } from '../../ui/code-figures';
-import { CodeBoxes } from '../../ui/CodeBoxes';
-import { Notice } from '../../ui/Notice';
+import {
+  BYE_TEXT,
+  type ByeReason,
+  DEVICE_KIND_LABEL,
+  type DeviceKind,
+} from '../../../../shared/phones/network';
+import { Mark } from '../../ui/drawing/Mark';
+import { Button } from '../../ui/buttons/Button';
+import { asFigure, readTyped } from '../../ui/numbers/code-figures';
+import { CodeBoxes } from '../../ui/numbers/CodeBoxes';
+import { Notice } from '../../ui/dialogs/Notice';
 import { api, current, keepPairing, PAGE_OF } from '../device';
 import { PhoneProblem } from '../PhoneStates';
 import { byeReason } from './bye-reason';

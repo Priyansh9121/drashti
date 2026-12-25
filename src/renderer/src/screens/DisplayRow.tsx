@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { describeDisplay } from '../../../shared/display-match';
-import type { DisplayInfo, DisplayUse, ScreenGroupConfig } from '../../../shared/screens';
-import { DISPLAY_JOB_WORDS, DISPLAY_JOBS, jobOf } from '../../../shared/screens';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Select } from '../ui/Field';
-import { Monitor } from '../ui/icons';
-import { Truncate } from '../ui/Truncate';
+import { describeDisplay } from '../../../shared/screens/display-match';
+import type { DisplayInfo, DisplayUse, ScreenGroupConfig } from '../../../shared/screens/screens';
+import { DISPLAY_JOB_WORDS, DISPLAY_JOBS, jobOf } from '../../../shared/screens/screens';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Select } from '../ui/panels/Field';
+import { Monitor } from '../ui/drawing/icons';
+import { Truncate } from '../ui/lists/Truncate';
 import { screensAction } from './screens-store';
 
 /** Where a display is offered, the one the controls are on says so (Session 50; Set Up Screens… too). */

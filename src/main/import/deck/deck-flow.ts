@@ -1,11 +1,11 @@
 import { copyFile, mkdtemp } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
-import type { ImportIssue } from '../../../shared/import';
-import type { DrawPdf, PictureSource, PicturesResult } from '../../../shared/pictures';
-import type { Converter } from '../deck-converters';
-import type { ParsedPresentation } from '../model';
-import type { PptxDeck, PptxSlide } from '../pictures';
-import { type BakeOptions, bakeDeck, type BakeResult } from './bake';
+import type { ImportIssue } from '../../../shared/library/import';
+import type { DrawPdf, PictureSource, PicturesResult } from '../../../shared/slides/pictures';
+import type { Converter } from '../decks/deck-converters';
+import type { ParsedPresentation } from '../work/model';
+import type { PptxDeck, PptxSlide } from '../pictures/pictures';
+import { type BakeOptions, bakeDeck, type BakeResult } from './keynote/bake';
 import {
   addNativeDeckMedia,
   bakedPresentation,
@@ -22,7 +22,7 @@ import {
   type NativePptx,
   nativePresentation,
   prepareNativePptx,
-} from './native-deck-import';
+} from './powerpoint/native-deck-import';
 import { type Baker, movieChoice } from './plan';
 
 /*

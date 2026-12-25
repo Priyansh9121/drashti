@@ -5,16 +5,16 @@ import type {
   StageBoxKind,
   StageLayout,
   StageLayoutResult,
-} from '../../../shared/stage-layouts';
+} from '../../../shared/stage/stage-layouts';
 import {
   MAX_STAGE_BOXES,
   newStageBox,
   STAGE_BOX_NAMES,
   standardAsBoxes,
   withBoxAdded,
-} from '../../../shared/stage-layouts';
-import { freshName } from '../../../shared/stage-templates';
-import { inParts, type UndoAnswer } from '../library/undo';
+} from '../../../shared/stage/stage-layouts';
+import { freshName } from '../../../shared/stage/stage-templates';
+import { inParts, type UndoAnswer } from '../library/undo/undo';
 
 /*
  * Stage layouts in the operator window: the list (kept current from the main
@@ -401,7 +401,7 @@ export const lastStep = (s: StageLayoutsStore): StageStep | null => s.steps.at(-
 
 /**
  * Undo (Session 55): the last step taken back, the layout shown or the list as it was. False with none, and with one
- * main refused; refused only for now (alpha.31, library/undo.ts), the step is back where it was, to be pressed again.
+ * main refused; refused only for now (alpha.31, library/undo/undo.ts), the step is back where it was, to be pressed again.
  */
 export async function undoStage(): Promise<boolean> {
   const s = useStageLayouts.getState();

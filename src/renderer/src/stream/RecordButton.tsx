@@ -1,8 +1,8 @@
-import type { StreamResult } from '../../../shared/stream';
+import type { StreamResult } from '../../../shared/stream/stream';
 import { useNotice } from '../operator/actions';
-import { Button, type ButtonSize } from '../ui/Button';
-import { CircleDot, FolderOpen, Mic, Square, Video } from '../ui/icons';
-import { MenuButton, type MenuEntry } from '../ui/Menu';
+import { Button, type ButtonSize } from '../ui/buttons/Button';
+import { CircleDot, FolderOpen, Mic, Square, Video } from '../ui/drawing/icons';
+import { MenuButton, type MenuEntry } from '../ui/dialogs/Menu';
 import { streamAction, useStream } from './stream-store';
 import { STREAM_FAILED } from './stream-failed-words';
 

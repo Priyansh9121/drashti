@@ -1,5 +1,9 @@
 import { useSyncExternalStore, type ComponentType } from 'react';
-import { switchStyleOf, type DrawnSwitch, type SwitchStyle } from '../../../../shared/appearance/switches';
+import {
+  switchStyleOf,
+  type DrawnSwitch,
+  type SwitchStyle,
+} from '../../../../shared/appearance/switches/switches';
 import type { FaceProps } from './SwitchFace';
 import type { Drawing } from './kit';
 

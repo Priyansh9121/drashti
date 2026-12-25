@@ -4,8 +4,8 @@ import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SCHEDULED_FOLDER } from '../../shared/backups';
-import { applyPendingRestore, checkBackup, requestRestore } from '../library/backup';
+import { SCHEDULED_FOLDER } from '../../shared/library/backups';
+import { applyPendingRestore, checkBackup, requestRestore } from '../library/backup/backup';
 import type { PooledHooks } from './pooled';
 import { pooledBackup } from './pooled';
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { PipPlace } from '../../shared/engine/state';
-import { DEFAULT_PIP_PLACE } from '../../shared/pip';
-import { openDatabase } from '../db/database';
-import { SettingsRepo } from '../db/settings';
-import { ShowEngine } from '../engine/show-engine';
-import { makeSource, RecordingTransport } from '../engine/testing';
+import { DEFAULT_PIP_PLACE } from '../../shared/pip/pip';
+import { openDatabase } from '../db/base/database';
+import { SettingsRepo } from '../db/base/settings';
+import { ShowEngine } from '../engine/show/show-engine';
+import { makeSource, RecordingTransport } from '../engine/show/testing';
 import { PIP_PLACE_SETTING, PipPlaces } from './pip-places';
 
 /*

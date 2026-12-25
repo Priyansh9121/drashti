@@ -6,7 +6,7 @@ import {
   videoOutSettingsSchema,
   type VideoOutState,
   type VideoOutStatus,
-} from '../../shared/video-out';
+} from '../../shared/screens/video-out';
 import { RestartCap } from '../stream/restart-cap';
 import type { VideoOutSender, VideoOutWorkerStatus } from './protocol';
 import type { VideoOutWorker } from './spawn';

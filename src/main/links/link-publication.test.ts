@@ -14,7 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LINK_KEEP_FREE_BYTES } from '../../shared/links';
+import { LINK_KEEP_FREE_BYTES } from '../../shared/library/links';
 import { publishDownload, PublicationFailure } from './link-publication';
 
 const roots: string[] = [];

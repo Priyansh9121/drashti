@@ -11,7 +11,7 @@ import {
   pipLayoutSchema,
   type PipLayoutsResult,
   type PipLayoutsState,
-} from '../../shared/pip-layouts';
+} from '../../shared/pip/pip-layouts';
 
 /*
  * Picture in Picture's layouts in the library (alpha.28, P10): the operator's own (made in Edit layouts…, beside the
@@ -26,7 +26,7 @@ export const PIP_LAYOUTS_SETTING = 'pip.layouts';
 export const PIP_LAYOUT_SETTING = 'pip.layout';
 
 export interface PipLayoutsDeps {
-  /** The library's settings (db/settings.ts). */
+  /** The library's settings (db/base/settings.ts). */
   settings: { get(name: string): unknown; set(name: string, value: unknown): void };
   /** A new layout's id. */
   newId: () => string;

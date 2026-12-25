@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { exitFirstChild } from '../testing/exit-first-child';
-import { termDeafChild } from '../testing/term-deaf-child';
+import { exitFirstChild } from '../testing/processes/exit-first-child';
+import { termDeafChild } from '../testing/processes/term-deaf-child';
 import { KILL_AFTER_TERM_MS, killAllLetGo, letGo, letGoCount } from './let-go';
 
 /*
  * A native child let go (robust27 R27-1): asked to end (SIGTERM), killed (SIGKILL) KILL_AFTER_TERM_MS later if it has
  * not gone, kept until it has; quitting kills every one still kept, at once. The children are stand-ins
- * (testing/term-deaf-child.ts ignores SIGTERM; exit-first-child.ts obeys it): nothing is started.
+ * (testing/processes/term-deaf-child.ts ignores SIGTERM; exit-first-child.ts obeys it): nothing is started.
  */
 
 const turn = () =>

@@ -1,28 +1,33 @@
 import { useEffect, useState } from 'react';
-import { formatBytes } from '../../../shared/format';
+import { formatBytes } from '../../../shared/words/format';
 import {
   type NodeInfo,
   type NodeOutputStatus,
   nodeWarnings,
   shortFingerprint,
   STEP_ROUND_TRIP_MS,
-} from '../../../shared/nodes';
-import type { DisplayInfo, ScreenConfig, ScreenState } from '../../../shared/screens';
-import { pictureWhile, SWITCH_NAMES, switchFor, SWITCHED_OFF_PICTURE } from '../../../shared/screen-switches';
-import { RESTARTING_WORDS } from '../../../shared/screens-summary';
-import { useTimeOfDay } from '../render/useNow';
+} from '../../../shared/nodes/nodes';
+import type { DisplayInfo, ScreenConfig, ScreenState } from '../../../shared/screens/screens';
+import {
+  pictureWhile,
+  SWITCH_NAMES,
+  switchFor,
+  SWITCHED_OFF_PICTURE,
+} from '../../../shared/screens/screen-switches';
+import { RESTARTING_WORDS } from '../../../shared/screens/screens-summary';
+import { useTimeOfDay } from '../render/timer/useNow';
 import { useEngine } from '../engine/engine-store';
 import { DarkAsk, RemoveScreen } from '../screens/RemoveAsk';
 import { SCREEN_STATES } from '../screens/screen-states';
 import { connectScreens, screensAction, useScreens } from '../screens/screens-store';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { TextInput } from '../ui/Field';
-import { Monitor, RotateCw, ScanEye, Settings, Trash2 } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Checkbox } from '../ui/Toggle';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { TextInput } from '../ui/panels/Field';
+import { Monitor, RotateCw, ScanEye, Settings, Trash2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { closeDashboard, connectNodes, forgetThumbs, nodesAction, useNodes } from './nodes-store';
 import { boxThisComputerOnly, thisComputerOnly } from './this-computer-only';
 

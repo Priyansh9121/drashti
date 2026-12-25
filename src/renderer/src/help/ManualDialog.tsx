@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Words31 } from '../ui/Answers31';
+import { Words31 } from '../ui/movement/Answers31';
 import {
   MANUAL_CHAPTERS,
   MANUAL_PRINT_WAITS,
@@ -10,17 +10,17 @@ import {
   manualPictureUrl,
   savedWhere,
   searchManual,
-} from '../../../shared/manual';
-import { parseMarkdown } from '../../../shared/markdown';
-import { manualPrintWaits } from '../../../shared/print-waits';
+} from '../../../shared/help/manual';
+import { parseMarkdown } from '../../../shared/words/markdown';
+import { manualPrintWaits } from '../../../shared/words/print-waits';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Dialog } from '../ui/Dialog';
-import { TextInput } from '../ui/Field';
-import { Loading } from '../ui/States';
-import { whenFree } from '../ui/when-free';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { TextInput } from '../ui/panels/Field';
+import { Loading } from '../ui/panels/States';
+import { whenFree } from '../ui/panels/when-free';
 import { Found } from './Found';
 import { GuideText, type PictureOf } from './GuideText';
 import { chapterIndex, closeManual, readManual, useManual } from './manual-store';

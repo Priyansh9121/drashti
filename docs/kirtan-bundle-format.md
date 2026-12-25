@@ -41,7 +41,7 @@ A media description has `id` (its portable reference in the kirtans), `name` (a 
 
 ## Kirtan files
 
-Each kirtan JSON has exactly `name`, `notes` and `content`. `name` is the title, and `notes` are presentation notes. `content` is the portable row model defined and checked in `src/main/import/kirtan-bundle-schema.ts`:
+Each kirtan JSON has exactly `name`, `notes` and `content`. `name` is the title, and `notes` are presentation notes. `content` is the portable row model defined and checked in `src/main/import/kirtans/kirtan-bundle-schema.ts`:
 
 | Field                   | What it holds                                                                                                                                                           |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

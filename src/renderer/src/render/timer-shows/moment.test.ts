@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../../shared/timer-look';
-import type { TimerState } from '../../../../shared/timers';
+import {
+  type AudienceTimerLook,
+  DEFAULT_TIMER_LOOK,
+} from '../../../../shared/messages-and-timers/timer-look';
+import type { TimerState } from '../../../../shared/messages-and-timers/timers';
 import { framesAhead, showStands } from './ahead';
 import { END_MS } from './frame';
 import { drawnFor, showMoment, standing } from './moment';

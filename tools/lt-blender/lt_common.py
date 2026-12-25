@@ -28,7 +28,7 @@ def args():
     return {"out": os.path.abspath(out), "blend": blend and os.path.abspath(blend)}
 
 
-# Easings, the same as src/shared/lower-third-choreographies.ts.
+# Easings, the same as src/shared/lower-thirds/designs/lower-third-choreographies.ts.
 def clamp01(x):
     return 0.0 if x <= 0 else 1.0 if x >= 1 else x
 
@@ -55,7 +55,7 @@ PAST = 1.5
 
 
 def sweep_x(p, a, b, ease, back=False):
-    """Where a light's head is at p: across the strip during a..b of the time (src/shared/lower-third-max.ts)."""
+    """Where a light's head is at p: across the strip during a..b of the time (src/shared/lower-thirds/designs/lower-third-max.ts)."""
     w = EASES[ease](win(p, a, b))
     span = 2 * (HALF_W + PAST)
     return HALF_W + PAST - span * w if back else -HALF_W - PAST + span * w

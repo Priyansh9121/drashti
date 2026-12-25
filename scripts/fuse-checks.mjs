@@ -1,6 +1,6 @@
 // Electron's fuses in a packaged Drashti (Sessions 31–36, REL-7), and the proof that it no longer runs as
 // Node; and (B7a) that it refuses a changed archive. Used by scripts/check-installers.mjs on each installed
-// app, and by its unit test (src/main/release-checks/fuse-checks.test.ts) on the Electron the repository
+// app, and by its unit test (tests/rules/releasing/fuse-checks.test.ts) on the Electron the repository
 // builds with.
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, readSync, writeSync } from 'node:fs';

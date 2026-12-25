@@ -1,7 +1,7 @@
-import { openingPhotoFrom, openingStartFrom } from '../shared/opening-light';
+import { openingPhotoFrom, openingStartFrom } from '../shared/wallpapers/opening-light';
 
 /*
- * The opening's warm first frame (alpha.28, the owner: "i dont want black at all"; shared/opening.ts, the lamp-light
+ * The opening's warm first frame (alpha.28, the owner: "i dont want black at all"; shared/wallpapers/opening.ts, the lamp-light
  * reveal). When Main says the opening plays at this start (its additionalArguments, before the page exists), <html>
  * takes the reveal's warm field the moment the parser makes it, before anything is drawn, and is marked so the body's
  * own colour stays out of the way (opening/opening-start.css) until the opening has covered the window

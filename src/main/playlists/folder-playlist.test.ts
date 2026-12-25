@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NO_COUNTS, type ImportItemReport } from '../../shared/import';
-import { openDatabase } from '../db/database';
-import { PlaylistRepo } from '../db/playlists';
-import { PresentationRepo } from '../db/presentations';
+import { NO_COUNTS, type ImportItemReport } from '../../shared/library/import';
+import { openDatabase } from '../db/base/database';
+import { PlaylistRepo } from '../db/playlists/playlists';
+import { PresentationRepo } from '../db/library/presentations';
 import { addToFolderParts, freeName, makeFolderPlaylist } from './folder-playlist';
 
 /* A Dropbox folder as one playlist (Session 26c): made-up decks and videos, three folders deep. */

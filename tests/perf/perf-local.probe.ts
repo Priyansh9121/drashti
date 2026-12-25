@@ -4,7 +4,7 @@ import { appendFileSync, mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { letInBeforeStart } from '../e2e/access';
+import { letInBeforeStart } from '../e2e/helpers/access';
 
 /*
  * The Performance check run here, quietly, one scenario at a time (the alpha.29 scope audit's row 13). pnpm test:perf
@@ -13,7 +13,7 @@ import { letInBeforeStart } from '../e2e/access';
  * on 127.0.0.1) in quiet test mode (main/windows/quiet.ts: every window see-through and never in front, its pages
  * drawing as on a real screen): the scenario DRASHTI_PERF_SCENARIO names, with a CPU throttle where
  * DRASHTI_PERF_CPU_THROTTLE asks for one, every other DRASHTI_PERF_* passed on as given. It prints the check's summary
- * and checks, and appends its result line to PERF_LOCAL_OUT. Opt-in only (tests/perf-local.playwright.config.ts),
+ * and checks, and appends its result line to PERF_LOCAL_OUT. Opt-in only (tests/settings/perf-local.playwright.config.ts),
  * never part of a CI run; stopped at PERF_LOCAL_STOP_MS (9.5 minutes unless given). Its figures are this computer's,
  * under whatever else runs on it: compare scenarios run side by side here, never with CI's.
  */

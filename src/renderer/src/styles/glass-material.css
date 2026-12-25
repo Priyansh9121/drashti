@@ -411,7 +411,7 @@
     }
     /* Where panes stand, each thing in an open playlist or the slides of one from the Library, it runs on between them as
        one soft light, a little clearer than under them: at its full strength it stood in the gaps as short bright bars, up to
-       ten times as light as the pane beside it. Now 1.25 to 1 at the most, in all nineteen (tests/e2e/a31-silk-words.strict.ts). The
+       ten times as light as the pane beside it. Now 1.25 to 1 at the most, in all nineteen (tests/e2e/every-colour/silk-words.strict.ts). The
        ground takes the veil, and a pane is as much thinner, so what lies under its words is what it was. */
     --glass-veil: 88%;
     --glass-tile-solid: 67%;

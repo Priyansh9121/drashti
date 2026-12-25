@@ -1,16 +1,16 @@
 import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
-import type { Lang, SlideElement, TextElement } from '../../../shared/model';
+import type { Lang, SlideElement, TextElement } from '../../../shared/slides/model';
 
 /** The languages there were when this migration was written (a migration never changes with the app). */
 const LANGS: readonly Lang[] = ['en', 'gu', 'hi', 'translit'];
-import { slideElementSchema } from '../../../shared/model-schema';
-import { langsOf, setLangLines, slideLines } from '../../../shared/tracks';
+import { slideElementSchema } from '../../../shared/slides/model-schema';
+import { langsOf, setLangLines, slideLines } from '../../../shared/words/tracks';
 
 /**
  * Migration 11: the kirtan library (Session 8).
  *
- * A kirtan's words are its slides' runs, by language (src/shared/tracks.ts):
+ * A kirtan's words are its slides' runs, by language (src/shared/words/tracks.ts):
  * there is no second copy. Lines kept in kirtan_track_lines that were not
  * on their slides (until now only the seeded sample's English and Hindi)
  * are put into the slides' text first (`before`), then the two track

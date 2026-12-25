@@ -1,14 +1,14 @@
 import './help.css';
 import { useEffect } from 'react';
-import { useMode } from '../operator/mode-store';
-import { cx } from '../ui/cx';
-import { Tooltip } from '../ui/Tooltip';
+import { useMode } from '../operator/top-bar/mode-store';
+import { cx } from '../ui/drawing/cx';
+import { Tooltip } from '../ui/panels/Tooltip';
 import { toggleHelp, useHelp } from './help-store';
 import { connectHelpMenu } from './help-menu';
 
 /*
  * The Help switch (alpha.24, the owner's "non-congusted UI"; help-store.ts): in the status bar where its ? was until
- * alpha.28.1, in the bottom strip of show controls since (operator/LayerBar.tsx; the owner: "also remove this line from
+ * alpha.28.1, in the bottom strip of show controls since (operator/live/LayerBar.tsx; the owner: "also remove this line from
  * bottom"), in Pro and Simple Mode. On, every ? shows (Pro Mode's: Simple Mode has none) and the keys beside the buttons' words; off,
  * neither, so the window is calm. A toggle button (aria-pressed), named Help; its ? a picture of the word. It changes at
  * once, as everything that shows or hides help does: nothing moves.
@@ -17,7 +17,7 @@ import { connectHelpMenu } from './help-menu';
 /**
  * The key held for a look at the keys, named as the computer names it (the owner's "shortcuts should be adaptable to
  * mac, mac intel, and windows"): Option ⌥ on a Mac, Apple silicon or Intel alike (both are darwin, as the app's
- * platform says everywhere), Alt on Windows; ⌥ as the keys sheet and the quick bar write Option (shared/keymap.ts).
+ * platform says everywhere), Alt on Windows; ⌥ as the keys sheet and the quick bar write Option (shared/controls/keymap.ts).
  */
 export function holdKey(platform: string): string {
   return platform === 'darwin' ? 'Option ⌥' : 'Alt';
@@ -62,7 +62,7 @@ export function HelpSwitch({
           data-testid="help-toggle"
           data-key31=""
           // It answers the pointer and a press, as the bar's other controls (alpha.28 UI pass, P1: audit topbar S4, S5;
-          // operator/layout-topbar.css).
+          // operator/top-bar/layout-topbar.css).
           data-bar-answer="quiet"
           onClick={toggleHelp}
           // 24 px tall (WCAG 2.5.8); on, it stands out as a pressed secondary does, in the bar's own colours.

@@ -1,11 +1,11 @@
-import type { ScheduledBackupsView } from '../../shared/backups';
-import { nativeDeckMotion } from '../../shared/deck';
-import { deckSlideAt, stepOf } from '../../shared/deck-show';
+import type { ScheduledBackupsView } from '../../shared/library/backups';
+import { nativeDeckMotion } from '../../shared/decks/deck';
+import { deckSlideAt, stepOf } from '../../shared/decks/deck-show';
 import type { EngineState, SlideLayer } from '../../shared/engine/state';
-import { EVENT_WORDS_MAX, type EventKind } from '../../shared/events-out';
-import type { TextElement } from '../../shared/model';
-import type { StreamStatus } from '../../shared/stream';
-import { cutText } from '../../shared/text';
+import { EVENT_WORDS_MAX, type EventKind } from '../../shared/controls/events-out';
+import type { TextElement } from '../../shared/slides/model';
+import type { StreamStatus } from '../../shared/stream/stream';
+import { cutText } from '../../shared/words/text';
 
 /*
  * What happens in the show, as events out (Session 28): each source's state before and after a change,

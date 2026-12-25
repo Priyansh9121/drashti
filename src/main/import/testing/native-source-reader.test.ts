@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { afterEach, expect, it } from 'vitest';
-import { readEditablePptx } from '../deck/editable-pptx';
+import { readEditablePptx } from '../deck/powerpoint/editable-pptx';
 import { editablePptxFixture, slideXml, wordsShape } from './editable-pptx-fixture';
 import { nativeSourceReader } from './native-source-reader';
 

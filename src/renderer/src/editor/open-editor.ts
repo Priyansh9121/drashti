@@ -1,5 +1,5 @@
-import { inParts, pushRemoval } from '../library/undo';
-import { loadLibrary, selectPresentation, useLibrary } from '../library/library-store';
+import { inParts, pushRemoval } from '../library/undo/undo';
+import { loadLibrary, selectPresentation, useLibrary } from '../library/list/library-store';
 import { useNotice } from '../operator/actions';
 
 /*

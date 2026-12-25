@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { CapturedPicture } from '../../shared/pdf-copy';
-import { REPORT_PRIVATE_ATTR } from '../../shared/report-private';
+import type { CapturedPicture } from '../../shared/pdf/pdf-copy';
+import { REPORT_PRIVATE_ATTR } from '../../shared/help/report-private';
 import {
   blankPrivateParts,
   blankPrivatePartsInBlocks,

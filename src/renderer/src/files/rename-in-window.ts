@@ -1,5 +1,5 @@
-import type { RenameAnswer } from '../../../shared/rename-name';
-import { pushRemoval } from '../library/undo';
+import type { RenameAnswer } from '../../../shared/words/rename-name';
+import { pushRemoval } from '../library/undo/undo';
 import { askRename } from './FileMenu';
 import { renameWithUndo } from './rename-undo';
 

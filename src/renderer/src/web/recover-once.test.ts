@@ -11,7 +11,7 @@ import {
 
 /*
  * A phone page that could not load one of its own parts opens itself once more, then says so (GA28). The browser's
- * side (a script refused, the page opened again, the words and Try again) is tests/e2e/network-pairing.spec.ts's.
+ * side (a script refused, the page opened again, the words and Try again) is tests/e2e/network/network-pairing.spec.ts's.
  */
 
 /** A window's stand-in: its listeners, its tab's notes, how often it was opened again and said it didn't load. */

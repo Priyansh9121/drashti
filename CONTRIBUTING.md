@@ -110,17 +110,17 @@ After setup, run `pnpm typecheck` and `pnpm test`, then `pnpm dev`. The access s
 - **End-to-end tests** are Playwright tests that start the real app. CI runs a small set of them for every push
   (`playwright.small.config.ts`), and the whole suite when it is started by hand. On a computer
   someone is using, run one spec at a time, after a build: `pnpm build`, then
-  `pnpm exec playwright test tests/e2e/smoke.spec.ts`. Runs outside CI are quiet: Drashti never comes to the front,
+  `pnpm exec playwright test tests/e2e/start-and-quit/smoke.spec.ts`. Runs outside CI are quiet: Drashti never comes to the front,
   covers the screen or makes a sound, and the few tests that need real focus or a whole display skip themselves.
   `DRASHTI_E2E_LOUD=1` runs those too, only when whoever uses the computer agrees. The tests that open the phones'
   and other devices' pages in a browser need Playwright's browsers once:
   `pnpm exec playwright install chromium webkit`.
 - **No access, no internet, no real data.** Every Drashti a test starts is let in by a stand-in access list of its
-  own on 127.0.0.1 (`tests/e2e/access.ts`, `tests/access-standin.ts`), never the real one, and has a data folder of
+  own on 127.0.0.1 (`tests/e2e/helpers/access.ts`, `tests/access-standin.ts`), never the real one, and has a data folder of
   its own with placeholder content. Never point a test, a self-test or the performance check at a real library or a
   real Drashti data folder, and never stream to the internet from a test.
 - **The word tests.** The guides, the Manual and README are tested too: one name for each action, the words as they
-  are written, every guide linked (`src/main/guides.test.ts`, `guide.test.ts`, `words.test.ts`, `strings.test.ts`,
+  are written, every guide linked (`src/main/guides/guides.test.ts`, `guide.test.ts`, `words.test.ts`, `strings.test.ts`,
   `books-words.test.ts`, `editor-guide.test.ts` and the others under `src/main/`). They run with the unit tests.
 - **CI** (GitHub Actions, `.github/workflows/ci.yml`) runs on every push: typecheck, lint, the unit tests and the
   secret scan on Ubuntu. Pushes to `phase1` and `main`, and pull requests, also run the unit and end-to-end tests
@@ -202,7 +202,7 @@ are its section of `CHANGELOG.md`, which the owner writes.
 
 Drashti opens only on a computer the owner's access list has let in ("[Access by Gmail](docs/reference/access.md)",
 `docs/access-setup.md`, `access-list/PROTOCOL.md`), and needs the internet to check it. A build from source has the
-real list's address and public key built in (`src/shared/access-config.ts`; neither is a secret) and asks it as an
+real list's address and public key built in (`src/shared/access/access-config.ts`; neither is a secret) and asks it as an
 installed Drashti does. Until your computer is let in, the lock window ("Let this computer in") opens in Drashti's
 place. Today there are two ways to work:
 

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { GUIDE_ANSWERS, searchAnswers } from '../../../shared/guide-answers';
-import { type GuideId, searchGuides } from '../../../shared/guides';
-import { parseMarkdown } from '../../../shared/markdown';
-import { useMode } from '../operator/mode-store';
-import { cx } from '../ui/cx';
-import { Dialog } from '../ui/Dialog';
-import { TextInput } from '../ui/Field';
-import { Loading } from '../ui/States';
-import { TabPanel, Tabs } from '../ui/Tabs';
-import { whenFree } from '../ui/when-free';
+import { GUIDE_ANSWERS, searchAnswers } from '../../../shared/help/guide-answers';
+import { type GuideId, searchGuides } from '../../../shared/help/guides';
+import { parseMarkdown } from '../../../shared/words/markdown';
+import { useMode } from '../operator/top-bar/mode-store';
+import { cx } from '../ui/drawing/cx';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { TextInput } from '../ui/panels/Field';
+import { Loading } from '../ui/panels/States';
+import { TabPanel, Tabs } from '../ui/panels/Tabs';
+import { whenFree } from '../ui/panels/when-free';
 import { Found, snippet } from './Found';
 import { GuideText } from './GuideText';
 import { closeGuides, guideIndex, readGuides, useGuides } from './guides-store';
@@ -18,7 +18,7 @@ import { closeGuides, guideIndex, readGuides, useGuides } from './guides-store';
  * the operator's and the presenter's guides only). The guides are read from the files that came with this
  * Drashti, through the bridge, and drawn by Drashti's own Markdown reader: nothing is fetched, and nothing
  * in a guide can open anything. A search finds the passages holding every word typed, by section, after
- * up to three curated answers ("When …, what do I do?", in the guide's own words: shared/guide-answers.ts);
+ * up to three curated answers ("When …, what do I do?", in the guide's own words: shared/help/guide-answers.ts);
  * a result opens its guide there, marked. It is a dialog like the keys sheet: Esc closes it, and the show's
  * keys wait while it is open.
  */

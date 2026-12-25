@@ -18,7 +18,7 @@ vi.mock('node:os', async (original) => ({
   availableParallelism: () => computer.cores,
   totalmem: () => computer.gb * 2 ** 30,
 }));
-vi.mock('../switches', () => ({
+vi.mock('../app/switches', () => ({
   packaged: () => run.packaged,
   sw: (name: string) => run.switches[name],
 }));
@@ -74,7 +74,7 @@ describe('how Main tells each page to draw', () => {
   it('DRASHTI_PERF_MODE is honoured packaged only under the performance check (the DRASHTI_PERF_* rule); DRASHTI_TEST_PERFORMANCE never', async () => {
     const { honouredPackaged } = await vi.importActual<{
       honouredPackaged: (name: string, performance: boolean) => boolean;
-    }>('../switches');
+    }>('../app/switches');
     expect(honouredPackaged('DRASHTI_PERF_MODE', true)).toBe(true);
     expect(honouredPackaged('DRASHTI_PERF_MODE', false)).toBe(false);
     expect(honouredPackaged('DRASHTI_TEST_PERFORMANCE', true)).toBe(false);

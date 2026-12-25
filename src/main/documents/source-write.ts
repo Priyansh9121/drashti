@@ -1,5 +1,5 @@
-import { type Db, withoutWaiting } from '../db/database';
-import { isBusy } from '../db/later-writes';
+import { type Db, withoutWaiting } from '../db/base/database';
+import { isBusy } from '../db/base/later-writes';
 
 export interface SourceCommitGuard {
   signal: AbortSignal;

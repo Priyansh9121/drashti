@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AudioDevice, AudioOutputStatus } from '../../../shared/audio';
+import type { AudioDevice, AudioOutputStatus } from '../../../shared/video-and-sound/audio';
 
 /** Where sound plays, as the main process last said. */
 export const useSound = create<{ status: AudioOutputStatus | null }>(() => ({ status: null }));

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SoundLevels as Levels } from '../../../shared/sound';
+import type { SoundLevels as Levels } from '../../../shared/video-and-sound/sound';
 import { useEngine } from '../engine/engine-store';
 import type * as EngineStore from '../engine/engine-store';
 import { SoundStatus } from './SoundLevels';

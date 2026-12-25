@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EDITOR } from '../../../shared/appearance/appearances';
-import { neverWanted31 } from '../../../shared/appearance/derive';
-import { contrastRatio } from '../../../shared/contrast';
-import marks from '../editor/SafeAreas.tsx?raw';
+import { EDITOR } from '../../../shared/appearance/colours/appearances';
+import { neverWanted31 } from '../../../shared/appearance/colours/derive';
+import { contrastRatio } from '../../../shared/words/contrast';
+import marks from '../editor/canvas/SafeAreas.tsx?raw';
 import { GUIDE_COLOURS, GUIDE_EDGE, guideFrame, guideLine, guideTop, guideWords } from './guide-line';
 
 describe('a guide line over a slide', () => {

@@ -30,7 +30,7 @@ export interface SlideMotionPolicy {
 /**
  * Pure selection only: audience renderers remain the sole writers of their frame styles. Calm, like Reduced, draws a
  * Fade (alpha.29's final Calm policy). A slide change a volunteer chose is asked for as Bold on a Calm screen since
- * alpha.31 (render/catalogue-motion.ts playsAsChosen31).
+ * alpha.31 (render/transition/catalogue-motion.ts playsAsChosen31).
  */
 export function resolveSlideMotion<Kind extends string>(
   requested: Kind,

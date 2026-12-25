@@ -2,9 +2,9 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 import { win32 } from 'node:path';
-import type { AccessComputer } from '../../shared/access-protocol';
-import { cutText } from '../../shared/text';
-import type { Switches } from '../switches';
+import type { AccessComputer } from '../../shared/access/access-protocol';
+import { cutText } from '../../shared/words/text';
+import type { Switches } from '../app/switches';
 import { windowsRoot } from '../system/helper-paths';
 
 /*

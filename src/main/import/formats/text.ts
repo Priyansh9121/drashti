@@ -1,13 +1,13 @@
-import type { ImportIssue } from '../../../shared/import';
-import { SLIDES_MOST, type TextElement, type TextRun, type TextStyle } from '../../../shared/model';
-import { mainLang, mergeRuns, withDetectedLangs } from '../../../shared/text-runs';
-import { decodeText } from '../decode';
-import type { LegacyFontUse } from '../legacy-fonts';
-import { parseLyrics } from '../../../shared/lyrics';
-import type { ParsedArrangement, ParsedGroup, ParsedPresentation, ParsedSlide } from '../model';
+import type { ImportIssue } from '../../../shared/library/import';
+import { SLIDES_MOST, type TextElement, type TextRun, type TextStyle } from '../../../shared/slides/model';
+import { mainLang, mergeRuns, withDetectedLangs } from '../../../shared/words/text-runs';
+import { decodeText } from '../media/decode';
+import type { LegacyFontUse } from '../decks/legacy-fonts';
+import { parseLyrics } from '../../../shared/words/lyrics';
+import type { ParsedArrangement, ParsedGroup, ParsedPresentation, ParsedSlide } from '../work/model';
 
 /*
- * Plain-text lyrics (the format is in src/shared/lyrics.ts): [Verse 1]
+ * Plain-text lyrics (the format is in src/shared/words/lyrics.ts): [Verse 1]
  * lines start groups, blank lines split slides, and a header again with no
  * words repeats that group, so the presentation gets an arrangement. A Word
  * file's lyrics (Session 26f, ./docx.ts) go through the same code, their
@@ -29,10 +29,10 @@ export const LYRICS_STYLE: TextStyle = {
   shadow: true,
 };
 
-// The usual colours for the usual group names: shared/group-colors.ts (Session 26g: Chorus teal).
-import { groupColor } from '../../../shared/group-colors';
-import { NEW_TEXT_LINE_HEIGHT } from '../../../shared/model';
-import { cutText, slidesHave } from '../../../shared/text';
+// The usual colours for the usual group names: shared/slides/group-colors.ts (Session 26g: Chorus teal).
+import { groupColor } from '../../../shared/slides/group-colors';
+import { NEW_TEXT_LINE_HEIGHT } from '../../../shared/slides/model';
+import { cutText, slidesHave } from '../../../shared/words/text';
 export { groupColor };
 
 /**
@@ -79,7 +79,7 @@ export function parseLyricsText(bytes: Uint8Array, fileName: string): ParsedPres
 }
 
 /**
- * Lyrics as text made into a presentation, by the format's rules (src/shared/lyrics.ts); `issues` so far
+ * Lyrics as text made into a presentation, by the format's rules (src/shared/words/lyrics.ts); `issues` so far
  * (the file's own) are kept. `typed`: a Word file's lines as typed.
  */
 export function lyricsPresentation(

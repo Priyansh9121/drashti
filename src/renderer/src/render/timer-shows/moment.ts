@@ -3,11 +3,20 @@ import {
   audienceTimerText,
   timeColor,
   timeLeftShare,
-} from '../../../../shared/audience-timer';
-import type { ClockStyle } from '../../../../shared/format';
-import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../../shared/timer-look';
-import { changedAt, countsDown, type TimerState, timerValue, zeroAt } from '../../../../shared/timers';
-import { fontFamilyFor } from '../fonts';
+} from '../../../../shared/messages-and-timers/audience-timer';
+import type { ClockStyle } from '../../../../shared/words/format';
+import {
+  type AudienceTimerLook,
+  DEFAULT_TIMER_LOOK,
+} from '../../../../shared/messages-and-timers/timer-look';
+import {
+  changedAt,
+  countsDown,
+  type TimerState,
+  timerValue,
+  zeroAt,
+} from '../../../../shared/messages-and-timers/timers';
+import { fontFamilyFor } from '../letters/fonts';
 import { CORNER_NUMBERS, END_MS, type ShowFrame } from './frame';
 
 /*

@@ -1,5 +1,5 @@
-import type { Rect } from '../../../shared/model';
-import type { CropRect } from '../../../shared/picture-look';
+import type { Rect } from '../../../shared/slides/model';
+import type { CropRect } from '../../../shared/slides/picture-look';
 
 /*
  * The crop's box (the Picture editor's, Session 55, Part 5), shared since alpha.21 with the slide editor's Crop picture

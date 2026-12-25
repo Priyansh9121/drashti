@@ -1,6 +1,6 @@
 import type { DownloadItem, Event, Session, WebContents } from 'electron';
 import { isAbsolute } from 'node:path';
-import { MAX_DISPLAY_COPY_BYTES, type DisplayCopyBlob } from '../../shared/pictures';
+import { MAX_DISPLAY_COPY_BYTES, type DisplayCopyBlob } from '../../shared/slides/pictures';
 import { decidesItsOwnDownloads } from '../windows/electron-hardening';
 
 interface PendingFile {

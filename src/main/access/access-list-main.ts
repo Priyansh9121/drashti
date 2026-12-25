@@ -1,12 +1,12 @@
 import { app, type BrowserWindow, dialog, type Rectangle } from 'electron';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AccessGrant } from '../../shared/access-protocol';
+import type { AccessGrant } from '../../shared/access/access-protocol';
 import { AccessList, ownerCalls } from './access-list';
 import { handleAccessList } from './access-list-ipc';
 import { AccessListWindow } from './access-list-window';
 import type { AccessClient } from './client';
-import type { RendererWatchdog } from '../watchdog';
+import type { RendererWatchdog } from '../app/selftest/watchdog';
 import { accessState, isLetIn, isOwner, onAccessChange } from './gate';
 
 /*

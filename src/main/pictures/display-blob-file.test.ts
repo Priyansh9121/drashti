@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { App, Session, WebContents } from 'electron';
 import { afterEach, expect, it, vi } from 'vitest';
-import { MAX_DISPLAY_COPY_BYTES } from '../../shared/pictures';
+import { MAX_DISPLAY_COPY_BYTES } from '../../shared/slides/pictures';
 import { installElectronHardening } from '../windows/electron-hardening';
 import { DisplayBlobFiles } from './display-blob-file';
 

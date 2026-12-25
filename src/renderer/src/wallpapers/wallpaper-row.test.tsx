@@ -1,7 +1,7 @@
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers';
+import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers/wallpapers';
 import { WallpaperRowView } from './WallpaperRow';
 import { wallpaperRowModel } from './wallpaper-row';
 

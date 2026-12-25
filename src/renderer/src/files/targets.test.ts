@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { PlaylistItemInfo } from '../../../shared/playlists';
+import type { PlaylistItemInfo } from '../../../shared/playlists/playlists';
 
 /*
  * Rename… from a playlist's row of a picture, video or sound (C18, Session 58: FT-2): the question shows the library

@@ -1,5 +1,5 @@
 /**
- * Migration 46: a timer on a slide (Session 50, shared/model.ts TimerElement). An element's kind may be 'timer'
+ * Migration 46: a timer on a slide (Session 50, shared/slides/model.ts TimerElement). An element's kind may be 'timer'
  * too: the elements table is built again with its CHECK widened (SQLite cannot change a CHECK in place),
  * keeping every row, rowid and index as it was. No table refers to an element and no trigger names the table.
  * An older Drashti never meets a timer: it refuses a library written by a newer one.

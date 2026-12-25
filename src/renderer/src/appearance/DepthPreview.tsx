@@ -1,8 +1,8 @@
 import { memo } from 'react';
-import type { Appearance } from '../../../shared/appearance/appearances';
-import { nearing31 } from '../ui/in-sight31';
-import { Near31 } from '../ui/Near31';
-import { cx } from '../ui/cx';
+import type { Appearance } from '../../../shared/appearance/colours/appearances';
+import { nearing31 } from '../ui/lists/in-sight';
+import { Near31 } from '../ui/Near';
+import { cx } from '../ui/drawing/cx';
 import { AppearancePreview, ColourShares, glassWith } from './AppearancePreview';
 
 /** An appearance's picture in Depth (Follow's Black and White): the palette-preserving drawing the cards use. */

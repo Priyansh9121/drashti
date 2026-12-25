@@ -18,13 +18,13 @@ import {
   SOUND_LIMITS,
   stillUrl,
   VIDEO_EXTENSIONS,
-} from '../../shared/media';
+} from '../../shared/video-and-sound/media';
 import {
   OPENING_DEFAULT_MOTION_URL,
   OPENING_DEFAULT_PHOTO_URL,
   openingPhotoUrl,
   openingSoundUrl,
-} from '../../shared/opening';
+} from '../../shared/wallpapers/opening';
 import { isInside, isInsideOrSame } from './contained';
 import type { MediaFileRow, MediaProtocolDeps } from './media-protocol';
 import {
@@ -137,7 +137,7 @@ describe('drashti-media:// requests', () => {
   });
 
   it("answers a library item's still that is not made yet with 204 No Content, not as a refusal (a25 item 31)", async () => {
-    // Known, not missing, a real sha256, and no still file yet: the operator window makes one (render/stills.ts).
+    // Known, not missing, a real sha256, and no still file yet: the operator window makes one (render/video/stills.ts).
     // A 404 there put one "Failed to load resource" in its console for every new video (alpha.24).
     for (const method of ['GET', 'HEAD']) {
       const res = await get(stillUrl('noStill'), { method });

@@ -9,8 +9,8 @@ import type * as MusicStore from './music-store';
 import { MusicPanel } from './MusicPanel';
 import { AudioToolLevels } from '../sound/SoundLevels';
 import { AudioGroup } from './AudioGroup';
-import { useMode } from '../operator/mode-store';
-import type * as ModeStore from '../operator/mode-store';
+import { useMode } from '../operator/top-bar/mode-store';
+import type * as ModeStore from '../operator/top-bar/mode-store';
 
 vi.mock('../engine/engine-store', async (original) => {
   const actual = await original<typeof EngineStore>();
@@ -34,7 +34,7 @@ vi.mock('./music-store', async (original) => {
     ),
   };
 });
-vi.mock('../operator/mode-store', async (original) => {
+vi.mock('../operator/top-bar/mode-store', async (original) => {
   const actual = await original<typeof ModeStore>();
   return {
     ...actual,

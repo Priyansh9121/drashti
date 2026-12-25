@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TrackDelete } from './TrackDelete';
 
 /*
- * A track's trash in an audio playlist and a double click (QA23-ROWDEL-1, as a row's trash: ui/RowDelete.test.ts): the
+ * A track's trash in an audio playlist and a double click (QA23-ROWDEL-1, as a row's trash: ui/buttons/RowDelete.test.ts): the
  * trash is always shown, so a double click's first click takes the track out, the track under it moves up under the
  * pointer, and its trash takes the second click. Only the first click of a run counts; Enter and Space (a click with
  * no count) count, as the Delete key does. The button is not drawn here (unit tests run without a page): its click

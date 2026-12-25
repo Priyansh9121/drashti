@@ -10,11 +10,11 @@ interface Settings {
   said: string[];
 }
 const settings = vi.hoisted((): Settings => ({ packaged: true, diagnostics: '1', said: [] }));
-vi.mock('../switches', () => ({
+vi.mock('../app/switches', () => ({
   packaged: () => settings.packaged,
   sw: (name: string) => (name === 'DRASHTI_DIAGNOSTICS' ? settings.diagnostics : undefined),
 }));
-vi.mock('../log', () => ({
+vi.mock('../logs/log', () => ({
   log: { info: () => undefined, warn: (line: string) => settings.said.push(line), error: () => undefined },
 }));
 

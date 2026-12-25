@@ -1,9 +1,9 @@
 import { useId } from 'react';
-import type { ArrangementChoiceProps } from '../../../shared/appearance/arrangements';
-import { arrangementChoices } from '../operator/arrangement-grid';
-import { ChosenMark, choiceCard } from '../ui/choice';
-import { SectionTitle } from '../ui/SectionTitle';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import type { ArrangementChoiceProps } from '../../../shared/appearance/arrangements/arrangements';
+import { arrangementChoices } from '../operator/layout/arrangement-grid';
+import { ChosenMark, choiceCard } from '../ui/buttons/choice';
+import { SectionTitle } from '../ui/panels/SectionTitle';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 
 /** Controlled independently of the operator Motion choice. */
 export function ArrangementChoice({ arrangement, onChoose }: ArrangementChoiceProps) {

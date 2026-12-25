@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
+import { ffmpegHere, testFfmpeg } from '../testing/processes/ffmpeg-here';
 
 /*
  * About's three lamps (alpha.31), rendered in Blender (tools/ui-art/build_about_lamps.py): for a dark look and a light
  * one the lamps not lit yet, and the same three lit, side by side. What was asked of the drawn ones is asked of these
- * (ui-art.test.ts; their files and sizes: main/art-files.test.ts): transparency, nothing cut off, the bowls in the
+ * (ui-art.test.ts; their files and sizes: tests/rules/code/art-files.test.ts): transparency, nothing cut off, the bowls in the
  * owner's throne gold, no red, a saffron flame where a lamp is lit and none where it is not. And no green (their mango
  * leaves went, 25 Dec 2026).
  */

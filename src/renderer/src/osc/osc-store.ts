@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { OscSettings, OscStatus } from '../../../shared/osc';
+import type { OscSettings, OscStatus } from '../../../shared/controls/osc';
 
 export const useOsc = create<{ status: OscStatus | null; open: boolean; error: string | null }>(() => ({
   status: null,

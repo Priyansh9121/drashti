@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readShastraFile } from '../../shared/shastra';
-import type { FitTargets } from '../../shared/shastra-slides';
-import { FIT_EVERYWHERE } from '../../shared/shastra-slides';
-import { DEFAULT_THEME } from '../../shared/themes';
-import { openDatabase } from '../db/database';
-import { ShastraRepo } from '../db/shastra';
-import { ShowEngine } from '../engine/show-engine';
-import { RecordingTransport } from '../engine/testing';
+import { readShastraFile } from '../../shared/library/shastra';
+import type { FitTargets } from '../../shared/library/shastra-slides';
+import { FIT_EVERYWHERE } from '../../shared/library/shastra-slides';
+import { DEFAULT_THEME } from '../../shared/slides/themes';
+import { openDatabase } from '../db/base/database';
+import { ShastraRepo } from '../db/library/shastra';
+import { ShowEngine } from '../engine/show/show-engine';
+import { RecordingTransport } from '../engine/show/testing';
 import { savedFrom } from '../recovery/live-state';
 import { ShastraService, type ShastraServiceDeps } from './shastra-service';
 

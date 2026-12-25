@@ -1,17 +1,17 @@
 import { useEngine } from '../engine/engine-store';
-import { Words31 } from '../ui/Answers31';
-import { Button, IconButton } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ZoomIn, ZoomOut } from '../ui/icons';
-import type { SlideElement } from '../../../shared/model';
-import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
+import { Words31 } from '../ui/movement/Answers31';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { ZoomIn, ZoomOut } from '../ui/drawing/icons';
+import type { SlideElement } from '../../../shared/slides/model';
+import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf/pdf-word-font';
 import { writeAnew } from './AddTools';
 import { useEditor } from './editor-store';
-import { BESIDE_WHEN_NARROW } from './editor-fold';
+import { BESIDE_WHEN_NARROW } from './canvas/editor-fold';
 import { findSlide, slideWord } from './ops';
-import { PdfToolLine } from './PdfTools';
+import { PdfToolLine } from './pdf/PdfTools';
 import { named } from './slide-actions';
-import { type Zoom, zoomIn, zoomLabel, zoomOut } from './zoom';
+import { type Zoom, zoomIn, zoomLabel, zoomOut } from './canvas/zoom';
 
 /** What can be done next with what is chosen, for someone who has never been here; then how to let go of it. */
 function hintFor(

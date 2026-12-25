@@ -3,7 +3,7 @@
 The access list lives in the owner's Google account: a Google Sheet, with the Apps Script project in this
 folder bound to it and deployed as a web app ("Execute as: Me", "Who has access: Anyone"). Drashti asks it,
 before it opens and every 15 seconds while open, whether this computer is still let in. Setting it up:
-`docs/access-setup.md`. The numbers below are in `src/shared/access-protocol.ts` (Drashti's copy) and in
+`docs/access-setup.md`. The numbers below are in `src/shared/access/access-protocol.ts` (Drashti's copy) and in
 `core.js` (the list's); `src/main/access/list-protocol.test.ts` checks that they agree.
 
 | File              | What it is                                                                                                      |
@@ -60,7 +60,7 @@ Every call carries:
 
 Every answer is `{ "payload": "<JSON text>", "sig": "<base64>" }`. `sig` is RSASSA-PKCS1-v1_5 with
 SHA-256 over the payload's bytes, made with the list's private key (`SIGNING_KEY`); Drashti checks it with
-the public key built into it (`src/shared/access-config.ts`). The payload is ASCII only (everything past
+the public key built into it (`src/shared/access/access-config.ts`). The payload is ASCII only (everything past
 ASCII is written as `\uXXXX`), so its bytes are the same in any character set. It always holds:
 
 ```json
@@ -217,7 +217,7 @@ N more"> (<reference>)`, at most 160 characters; the text: the reference, the re
   the computer and how it was used (Pro Mode, Simple Mode, or the node through its Main), when it was written and
   received, each feature with its own words, the notice, the recent errors, the files attached and any crash file kept
   back, and (not to the owner's own) "Reply to this email to answer them." Drashti shows the same text before Send
-  (`src/shared/report.ts`; `src/shared/report.test.ts` keeps the two equal).
+  (`src/shared/help/report.ts`; `src/shared/help/report.test.ts` keeps the two equal).
 - **The note** to the reporter (none to the owner): `Your Drashti report <reference>`, saying it reached the admin.
 - **Answered**, signed: `{ received: true, reference: "R-XXXX-XXXX", again }`. The reference is "R-" and the id's first 40
   bits in Crockford's base32 letters, in two fours.
@@ -327,7 +327,7 @@ open in a browser signed in to another Google account, or to several: Google ans
 this time" before the script runs (Apps Script's Troubleshooting page: "Multi-login, or being logged into multiple
 Google Accounts at once, isn't supported for Apps Script, add-ons, or web apps"). The link's four come after the `#`,
 which no web server is sent. The page has the list's address built in (the same as Drashti's,
-`src/shared/access-config.ts`) and asks it through the web app's `doPost`, as JSON sent as plain text (so no browser
+`src/shared/access/access-config.ts`) and asks it through the web app's `doPost`, as JSON sent as plain text (so no browser
 asks the list first) with no cookie (`credentials: 'omit'`), so no Google sign-in goes with it, whatever accounts the
 browser is signed in to, as with Drashti's own calls; Google's answers may be read from any site. Its two calls:
 

@@ -13,12 +13,12 @@ import {
   CORE_COMBINATIONS,
   DRAFT_ARRANGEMENTS,
   combinationManifest,
-} from '../../shared/appearance/combination-manifest';
-import { combinationAppearance } from '../../shared/appearance/combination-appearance.fixture';
+} from '../../shared/appearance/combinations/combination-manifest';
+import { combinationAppearance } from '../../shared/appearance/combinations/combination-appearance.fixture';
 import {
   createCombinationProvider,
   type CombinationProvider,
-} from '../../shared/appearance/combination-provider.fixture';
+} from '../../shared/appearance/combinations/combination-provider.fixture';
 import { AppearanceService, type AppearanceDeps } from './appearance-service';
 import type { EarlierColours } from './earlier-colours';
 

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
-import type { PicturesResult } from '../../shared/pictures';
+import type { PicturesResult } from '../../shared/slides/pictures';
 import {
   nowWithin,
   SABHA_FLOW_LIMITS,
@@ -18,8 +18,8 @@ import {
   type SabhaFlowItem,
   type SabhaFlowNowResult,
   type SabhaFlowSnapshot,
-} from '../../shared/sabha-flow';
-import { cutText } from '../../shared/text';
+} from '../../shared/sabha-flow/sabha-flow';
+import { cutText } from '../../shared/words/text';
 
 /*
  * Sabha flow (alpha.23): Main's store. One current flow: the PDF the operator chose, as Drashti's own copy in the

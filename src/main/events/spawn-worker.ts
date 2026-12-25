@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { FromEventsWorker, ToEventsWorker } from './protocol';
-import { forkUtility } from '../utility-fork';
+import { forkUtility } from '../app/utility-fork';
 
 /** The events worker as the service sees it (a stand-in in unit tests). */
 export interface EventsWorker {

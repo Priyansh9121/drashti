@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MediaWant } from '../../shared/nodes';
+import type { MediaWant } from '../../shared/nodes/nodes';
 import { MediaCache } from './media-cache';
 
 /* A node's copies of Main's media (made-up files only). */

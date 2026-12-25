@@ -3,7 +3,7 @@ import { forgetRenderingGpu, readRenderingGpu, renderingGpuNow } from './renderi
 
 /*
  * The GPU Chromium draws with, as Main reads it from Chromium's GPU info (B011): a Mac's 'complete' info only, kept
- * and said once each time it changes. The GPU-info blobs for each Mac are in shared/capability-profile.test.ts.
+ * and said once each time it changes. The GPU-info blobs for each Mac are in shared/screens/capability-profile.test.ts.
  */
 
 /** A 16" MacBook Pro 2019's GPU info, Chromium drawing on the GPU marked active. */

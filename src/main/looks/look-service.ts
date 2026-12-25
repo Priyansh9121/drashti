@@ -1,16 +1,16 @@
 import type { EngineState } from '../../shared/engine/state';
-import type { GroupLook, LiveGroupLook, LiveLook, Movement } from '../../shared/looks';
-import { NO_LOOK, roleLook, storedGroupLook } from '../../shared/looks';
-import type { Lang } from '../../shared/model';
-import type { ScreenRole } from '../../shared/screens';
-import type { LookRepo } from '../db/looks';
-import type { LookSource } from '../engine/show-engine';
+import type { GroupLook, LiveGroupLook, LiveLook, Movement } from '../../shared/controls/looks';
+import { NO_LOOK, roleLook, storedGroupLook } from '../../shared/controls/looks';
+import type { Lang } from '../../shared/slides/model';
+import type { ScreenRole } from '../../shared/screens/screens';
+import type { LookRepo } from '../db/show/looks';
+import type { LookSource } from '../engine/show/show-engine';
 
 /*
  * Each screen group's settings, as the engine reads them (LookSource) and Screens changes them (Session 55, Part 12:
  * Looks are gone from the window, the menus, the phone and the API). A group's languages are set in Screens and kept
  * where Drashti kept them since Session 11: in the library's first Look, the one Drashti always started with; the
- * rest of what a group draws its role gives it (shared/looks.ts roleLook). Nothing of the library's Looks is deleted:
+ * rest of what a group draws its role gives it (shared/controls/looks.ts roleLook). Nothing of the library's Looks is deleted:
  * every Look, and every other setting in them (layers, slide style, a mask, the idle rotation, Movement, a stage
  * layout), stays as it was, unread, so an older library or a backup opens and a restore loses nothing. Every change
  * is saved, then the engine reads the groups again, so the screens follow at once.
@@ -22,7 +22,7 @@ export interface LookServiceDeps {
   log(message: string): void;
 }
 
-/** Every group's settings, ready to draw: its role's, in its languages (shared/looks.ts roleLook). */
+/** Every group's settings, ready to draw: its role's, in its languages (shared/controls/looks.ts roleLook). */
 export function liveLook(
   look: { id: string; name: string; groups: Record<string, Pick<GroupLook, 'languages'>> },
   roles: readonly { id: string; role: ScreenRole }[],
@@ -65,7 +65,7 @@ export class LookService implements LookSource {
     this.deps.engine.refreshLook();
   }
 
-  // ---- Screens' changes (outputs/screens-service.ts ScreenLooks) ---------------------------------------------
+  // ---- Screens' changes (outputs/setup/screens-service.ts ScreenLooks) ---------------------------------------------
 
   /** A group's languages (Screens' and the setup wizard's language choice), kept in the first Look. */
   setLiveLanguages(groupId: string, languages: Lang[] | null): boolean {

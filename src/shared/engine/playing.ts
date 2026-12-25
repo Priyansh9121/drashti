@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import type { PlaybackMarker } from '../markers';
-import type { PlaybackClock } from '../media';
-import type { SlideElement } from '../model';
-import { idSchema } from '../model-schema';
-import { deckMediaOf, playsAcross } from '../deck-show';
+import type { PlaybackClock } from '../video-and-sound/media';
+import type { SlideElement } from '../slides/model';
+import { idSchema } from '../slides/model-schema';
+import { deckMediaOf, playsAcross } from '../decks/deck-show';
 import { type EngineState, type VideoClips, videoClip, type VideoSeeks, videoSeek } from './state';
 
 /*
@@ -12,7 +12,7 @@ import { type EngineState, type VideoClips, videoClip, type VideoSeeks, videoSee
  * audio playlist's track too), or a video on the slide up or in the picture-in-picture box, by its file (Session 55,
  * Part 12: props and the logo, which had bars too, are gone). How each plays (from when, looping or not, between which
  * points, and where it was last moved to, paused or not) is the engine's state, so every screen, node and phone works
- * out where it is from the engine's time (shared/media.ts playbackAtMs), and a move or a pause lands in step
+ * out where it is from the engine's time (shared/video-and-sound/media.ts playbackAtMs), and a move or a pause lands in step
  * everywhere, as a jump to a marker does.
  */
 
@@ -169,7 +169,7 @@ export function elementVideos(state: Pick<EngineState, 'layers'>): string[] {
   for (const m of state.layers.slide?.slide.deck?.media ?? [])
     if (m.kind === 'audio' && !playsAcross(m)) ids.add(m.mediaId);
   // Its deck's transition sound (alpha.23, a22-review-trimsave SHOULD-3): no bar of its own, but a save waits while it
-  // plays (shared/save-waits.ts), by its length.
+  // plays (shared/library/save-waits.ts), by its length.
   const chime = state.layers.slide?.slide.deck?.transition?.soundId;
   if (chime) ids.add(chime);
   const box = state.layers.pip?.source;

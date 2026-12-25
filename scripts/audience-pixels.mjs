@@ -1,5 +1,5 @@
 // What the audience sees, against an earlier commit (Session 26g): builds <ref> in a worktree beside
-// this one, runs tests/e2e/audience-pixels.spec.ts on that build and then on this one, and fails if
+// this one, runs tests/e2e/pictures/audience-pixels.spec.ts on that build and then on this one, and fails if
 // any picture of an output, a stage screen, the stream or the stage display in a browser differs.
 //
 //   node scripts/audience-pixels.mjs 69a0887
@@ -40,7 +40,7 @@ try {
   linked = true;
   // Its own electron-vite, called directly: never pnpm inside a worktree whose node_modules is a link.
   run(node, [bin('electron-vite/bin/electron-vite.js'), 'build'], { cwd: base });
-  const spec = 'tests/e2e/audience-pixels.spec.ts';
+  const spec = 'tests/e2e/pictures/audience-pixels.spec.ts';
   const playwright = bin('@playwright/test/cli.js');
   run(node, [playwright, 'test', spec], {
     env: { ...process.env, DRASHTI_E2E_APP_DIR: base, DRASHTI_PIXELS_OUT: join(frames, 'before') },

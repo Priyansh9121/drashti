@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import type { PresentationDoc } from '../../../../shared/library';
-import type { PlaylistItemInfo } from '../../../../shared/playlists';
+import type { PresentationDoc } from '../../../../shared/library/library';
+import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
 import { api } from '../device';
-import { groupDocId } from '../../playlists/rows';
+import { groupDocId } from '../../playlists/rows/rows';
 
 /*
  * What Parts 4–8 gave the operator window that a phone shows too (Session 55, Part 9): the presentations its playlist's

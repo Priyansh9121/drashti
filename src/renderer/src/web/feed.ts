@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ChatEvent } from '../../../shared/chat';
+import type { ChatEvent } from '../../../shared/phones/chat';
 import type { EngineMessage } from '../../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION } from '../../../shared/engine/state';
 import {
@@ -15,9 +15,9 @@ import {
   PHONE_LOWER_THIRD_MOTIONS,
   SILENT_MS,
   type ToDevice,
-} from '../../../shared/network';
+} from '../../../shared/phones/network';
 import { connectEngineSource } from '../engine/engine-store';
-import { engineNow, setClockOffset } from '../render/clock';
+import { engineNow, setClockOffset } from '../render/timer/clock';
 import { current, forgetPairing, paired } from './device';
 import { shouldReload } from './new-version';
 import { heardLetIn, heardStopped } from './stopped-store';
@@ -73,7 +73,7 @@ const chatListeners = new Set<(event: ChatEvent) => void>();
 
 /**
  * The chat's events, each as it happens (alpha.23, QA23-CHAT-1: a message, the people, the chat emptied): only a
- * device in the chat is told them (shared/chat.ts). A page reads the whole chat again each time the feed is online.
+ * device in the chat is told them (shared/phones/chat.ts). A page reads the whole chat again each time the feed is online.
  */
 export function onChatEvent(listener: (event: ChatEvent) => void): () => void {
   chatListeners.add(listener);

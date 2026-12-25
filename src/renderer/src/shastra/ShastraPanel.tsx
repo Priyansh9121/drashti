@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { DragEvent, ReactNode } from 'react';
-import type { ShastraHit, ShastraItemRow, ShastraSectionNode } from '../../../shared/shastra';
-import { useLibrary } from '../library/library-store';
-import { AddToPlaylistButton, rowMenu } from '../playlists/AddToPlaylist';
-import { startDrag } from '../playlists/drag';
-import { importWithDialog } from '../library/import-store';
-import { Button } from '../ui/Button';
-import { TextInput } from '../ui/Field';
-import { BookOpen, Import, Search } from '../ui/icons';
-import { InnerBack, InnerPages } from '../ui/InnerPages';
-import { rowClass } from '../ui/ListRow';
-import { EmptyState } from '../ui/States';
-import { nothingHas, plural } from '../ui/text';
-import { TreeLines } from '../ui/TreeLines';
-import { TurningChevron } from '../ui/TurningChevron';
+import type { ShastraHit, ShastraItemRow, ShastraSectionNode } from '../../../shared/library/shastra';
+import { useLibrary } from '../library/list/library-store';
+import { AddToPlaylistButton, rowMenu } from '../playlists/add/AddToPlaylist';
+import { startDrag } from '../playlists/rows/drag';
+import { importWithDialog } from '../library/import/import-store';
+import { Button } from '../ui/buttons/Button';
+import { TextInput } from '../ui/panels/Field';
+import { BookOpen, Import, Search } from '../ui/drawing/icons';
+import { InnerBack, InnerPages } from '../ui/panels/InnerPages';
+import { rowClass } from '../ui/lists/ListRow';
+import { EmptyState } from '../ui/panels/States';
+import { nothingHas, plural } from '../ui/drawing/text';
+import { TreeLines } from '../ui/lists/TreeLines';
+import { TurningChevron } from '../ui/panels/TurningChevron';
 import { TextsDialog } from './TextsDialog';
 import {
   browse,
@@ -26,7 +26,7 @@ import {
   useShastra,
   watchShastra,
 } from './shastra-store';
-import { textLang } from '../render/lang';
+import { textLang } from '../render/letters/lang';
 
 /*
  * The Books tab of the library (Session 12; Shastra until alpha.15): type a reference ("SD 14",

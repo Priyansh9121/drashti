@@ -1,19 +1,19 @@
-import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
 import {
   APPROVED_COLOURS_30,
   approvedConsoleVars30,
   nearestApprovedColour30,
-} from '../../shared/appearance/approved-look30';
+} from '../../shared/appearance/colours/approved-look';
 import type { BrowserWindow } from 'electron';
 import type {
   Appearance,
   AppearanceNow,
   AppearanceView,
   InterfaceMotion,
-} from '../../shared/appearance/appearances';
+} from '../../shared/appearance/colours/appearances';
 import { randomBytes } from 'node:crypto';
 import { availableParallelism } from 'node:os';
-import { FOLLOW, INTERFACE_MOTIONS } from '../../shared/appearance/appearances';
+import { FOLLOW, INTERFACE_MOTIONS } from '../../shared/appearance/colours/appearances';
 import {
   checkAccent,
   deriveAppearance,
@@ -21,15 +21,15 @@ import {
   OWN_NAME_MAX,
   OWN_PREFIX,
   type OwnAppearance,
-} from '../../shared/appearance/derive';
-import { isSlow } from '../../shared/appearance/moving';
-import { AS_THE_COLOUR, isSwitchStyle, switchStyleFor } from '../../shared/appearance/switches';
-import { appearanceVars } from '../../shared/appearance/vars';
-import { IPC } from '../../shared/ipc';
-import { cleanRenameName } from '../../shared/rename-name';
-import { parseArrangementChoiceCommand } from '../../shared/appearance/combination-selection';
-import { ownCombinationVars } from '../../shared/appearance/own-combination-vars';
-import { ownPaints31, ownSigns31 } from '../../shared/appearance/own-paints31';
+} from '../../shared/appearance/colours/derive';
+import { isSlow } from '../../shared/appearance/drawing/moving';
+import { AS_THE_COLOUR, isSwitchStyle, switchStyleFor } from '../../shared/appearance/switches/switches';
+import { appearanceVars } from '../../shared/appearance/colours/vars';
+import { IPC } from '../../shared/bridge/ipc';
+import { cleanRenameName } from '../../shared/words/rename-name';
+import { parseArrangementChoiceCommand } from '../../shared/appearance/combinations/combination-selection';
+import { ownCombinationVars } from '../../shared/appearance/colours/own-combination-vars';
+import { ownPaints31, ownSigns31 } from '../../shared/appearance/colours/own-paints';
 import { EARLIER_COLOURS, type EarlierColours } from './earlier-colours';
 import { sendToPage } from '../windows/send';
 import {

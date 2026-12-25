@@ -1,9 +1,9 @@
-import type { ListMark, TextElement } from '../../../shared/model';
-import { isIndic, isNumberMark } from '../../../shared/model';
-import { legacyFontOf } from '../../../shared/slide-edit';
-import { withoutSourceFit } from '../../../shared/source-fit';
-import { lineListOf, shiftListLevel, withLinesListed } from '../../../shared/text-lists';
-import { boxLines } from '../../../shared/tracks';
+import type { ListMark, TextElement } from '../../../shared/slides/model';
+import { isIndic, isNumberMark } from '../../../shared/slides/model';
+import { legacyFontOf } from '../../../shared/decks/slide-edit';
+import { withoutSourceFit } from '../../../shared/decks/source-fit';
+import { lineListOf, shiftListLevel, withLinesListed } from '../../../shared/words/text-lists';
+import { boxLines } from '../../../shared/words/tracks';
 import { commit, useEditor, useEditorLook } from './editor-store';
 import type { BoxPatch, TextPatch } from './ops';
 import { findSlide, mapElements, styleBox } from './ops';
@@ -17,8 +17,8 @@ import {
   restyleAll,
   selectedList,
   selectedLook,
-} from './runs-doc';
-import { activeText } from './TextBoxEditor';
+} from './words/runs-doc';
+import { activeText } from './words/TextBoxEditor';
 
 /** The first choice of letters: no font of the box's own, each language's ("The language's own" said it to nobody). */
 export const USUAL_FONT = 'Usual';

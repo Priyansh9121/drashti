@@ -1,11 +1,11 @@
 import { open } from 'node:fs/promises';
-import type { ImportIssue } from '../../../shared/import';
-import type { TextRun } from '../../../shared/model';
-import { legacyFontOf, LegacyFontUse } from '../legacy-fonts';
-import type { ParsedPresentation } from '../model';
-import { XmlError, parseXml } from '../xml';
-import type { XmlNode } from '../xml';
-import { listZip, readZipEntries, ZipError } from '../zip';
+import type { ImportIssue } from '../../../shared/library/import';
+import type { TextRun } from '../../../shared/slides/model';
+import { legacyFontOf, LegacyFontUse } from '../decks/legacy-fonts';
+import type { ParsedPresentation } from '../work/model';
+import { XmlError, parseXml } from '../files/xml';
+import type { XmlNode } from '../files/xml';
+import { listZip, readZipEntries, ZipError } from '../files/zip';
 import { lyricsPresentation } from './text';
 
 /*

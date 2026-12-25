@@ -1,8 +1,8 @@
-import { Loading } from '../ui/States';
+import { Loading } from '../ui/panels/States';
 import { useEffect, useRef, useState } from 'react';
-import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar';
-import { shortcutText } from '../../../shared/keymap';
-import type { StageBackgroundMedia, StageBox, StageBoxKind } from '../../../shared/stage-layouts';
+import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar/calendar';
+import { shortcutText } from '../../../shared/controls/keymap';
+import type { StageBackgroundMedia, StageBox, StageBoxKind } from '../../../shared/stage/stage-layouts';
 import {
   AUDIENCE_BOX_MIN,
   isPictureBox,
@@ -13,36 +13,36 @@ import {
   STAGE_HEIGHT,
   STAGE_WIDTH,
   typedFrame,
-} from '../../../shared/stage-layouts';
-import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
-import { countsDown } from '../../../shared/timers';
+} from '../../../shared/stage/stage-layouts';
+import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/controls/looks';
+import { countsDown } from '../../../shared/messages-and-timers/timers';
 import { BoxCanvas } from '../boxes/BoxCanvas';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
-import { StageLayoutView } from '../render/StageLayoutView';
-import { StageView } from '../render/StageView';
-import { PlacedInParent } from '../render/Placed';
+import { StageLayoutView } from '../render/stage-screen/StageLayoutView';
+import { StageView } from '../render/stage-screen/StageView';
+import { PlacedInParent } from '../render/slide/Placed';
 import { useFirstGroupLook } from '../screens/screens-store';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { chunk31 } from '../ui/chunk31';
-import { cx } from '../ui/cx';
-import { Dialog } from '../ui/Dialog';
-import { ownUndo } from '../ui/edit-undo';
-import { KeepChangesDialog, settingsChanged } from '../ui/KeepChanges';
-import { plural } from '../ui/text';
-import { ColorInput, Field, Select, Textarea, TextInput } from '../ui/Field';
-import { CopyPlus, FilePlus, LayoutTemplate, Pencil, Plus, Trash2, Undo2 } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Checkbox } from '../ui/Toggle';
-import { Truncate } from '../ui/Truncate';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { chunk31 } from '../ui/chunk';
+import { cx } from '../ui/drawing/cx';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { ownUndo } from '../ui/panels/edit-undo';
+import { KeepChangesDialog, settingsChanged } from '../ui/dialogs/KeepChanges';
+import { plural } from '../ui/drawing/text';
+import { ColorInput, Field, Select, Textarea, TextInput } from '../ui/panels/Field';
+import { CopyPlus, FilePlus, LayoutTemplate, Pencil, Plus, Trash2, Undo2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { Truncate } from '../ui/lists/Truncate';
 import { useHallPicture } from './hall-picture';
 import { BoxLookFields, BoxOrderButtons, ClockBoxFields, TimerBoxFields } from './StageBoxFields';
 import { StageTemplateDialog } from './StageTemplateDialog';
 import { TypedNumberField } from './TypedNumberField';
-import { MediaPicker } from '../editor/MediaPicker';
-import { useMedia } from '../library/library-store';
-import { ImportFilesButton } from '../library/MediaList';
+import { MediaPicker } from '../editor/tools/MediaPicker';
+import { useMedia } from '../library/list/library-store';
+import { ImportFilesButton } from '../library/list/MediaList';
 import {
   addBox,
   bindStageTimerToBox,
@@ -73,7 +73,7 @@ import {
  * (Session 54) makes a ready-made layout and its timer, and chooses it for every stage screen at once.
  */
 
-const TimerForm = chunk31(() => import('../operator/TimerForm')).part(
+const TimerForm = chunk31(() => import('../operator/timers/TimerForm')).part(
   (m) => m.TimerForm,
   () => <Loading immediate label="Loading the timer…" className="min-h-48" />,
 );
@@ -540,7 +540,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
                   kbd={platform ? shortcutText('undo', platform) : undefined}
                   data-testid="stage-layout-undo"
                   onClick={(e) => {
-                    // Once for a double click, as the operator window's Undo line (library/undo.ts pressLineUndo).
+                    // Once for a double click, as the operator window's Undo line (library/undo/undo.ts pressLineUndo).
                     if (e.detail <= 1) void undoStage();
                   }}
                 >

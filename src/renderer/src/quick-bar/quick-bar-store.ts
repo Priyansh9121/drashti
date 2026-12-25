@@ -1,14 +1,14 @@
 import { create } from 'zustand';
-import type { QuickPin, QuickRowKind } from '../../../shared/quick-bar';
-import { movedPin, pinKey, QUICK_BAR_MAX, withoutPin, withPin } from '../../../shared/quick-bar';
-import { fillMessage } from '../../../shared/messages';
-import { playOrder } from '../../../shared/order';
+import type { QuickPin, QuickRowKind } from '../../../shared/controls/quick-bar';
+import { movedPin, pinKey, QUICK_BAR_MAX, withoutPin, withPin } from '../../../shared/controls/quick-bar';
+import { fillMessage } from '../../../shared/messages-and-timers/messages';
+import { playOrder } from '../../../shared/playlists/order';
 import { getCurrentEngineState } from '../engine/engine-store';
 import type { FileTarget } from '../files/file-menu';
 import { dispatch, goLive, playItem, runInTurn, useNotice } from '../operator/actions';
-import { itemOrder } from '../playlists/rows';
-import type { MenuEntry } from '../ui/Menu';
-import { Pin, PinOff } from '../ui/icons';
+import { itemOrder } from '../playlists/rows/rows';
+import type { MenuEntry } from '../ui/dialogs/Menu';
+import { Pin, PinOff } from '../ui/drawing/icons';
 
 /*
  * The quick bar (Session 55, Part 8, the owner's idea F) in Pro Mode's window: its pins, kept with the library (the main

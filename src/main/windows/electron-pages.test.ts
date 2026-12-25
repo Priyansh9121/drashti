@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { askInOwnPage } from '../convert/hevc-page';
+import { askInOwnPage } from '../convert/plan/hevc-page';
 
 const { calls } = vi.hoisted(() => ({
   calls: [] as string[],
@@ -23,7 +23,7 @@ vi.mock('electron', () => ({
     };
   }),
 }));
-vi.mock('../convert/plays-hevc', () => ({
+vi.mock('../convert/plan/plays-hevc', () => ({
   askHevcQuestions: () => {
     calls.push('codec questions');
     return { answer: Promise.resolve(true), kinds: Promise.resolve(null) };

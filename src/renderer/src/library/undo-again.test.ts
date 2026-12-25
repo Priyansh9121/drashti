@@ -13,8 +13,8 @@ beforeEach(() => {
 });
 
 async function undoList() {
-  const undo = await import('./undo');
-  const { useMode } = await import('../operator/mode-store');
+  const undo = await import('./undo/undo');
+  const { useMode } = await import('../operator/top-bar/mode-store');
   useMode.setState({ mode: 'pro' });
   const texts = () => undo.useUndo.getState().stack.map((s) => s.text);
   const said = () => undo.useUndo.getState().said;
@@ -105,7 +105,7 @@ describe('the steps that Undo a kept change (pairsafe27 PS7)', () => {
         eager: true,
       },
     );
-    expect(Object.keys(files)).toContain('./undo.ts');
+    expect(Object.keys(files)).toContain('./undo/undo.ts');
     const marked: string[] = [];
     for (const [file, text] of Object.entries(files)) {
       for (

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AudioDevice, AudioOutputStatus } from '../../../shared/audio';
+import type { AudioDevice, AudioOutputStatus } from '../../../shared/video-and-sound/audio';
 import { initialEngineState } from '../../../shared/engine/state';
 
 vi.mock('../engine/engine-store', () => ({
   connectEngine: vi.fn(),
   useEngine: { subscribe: vi.fn(), getState: () => ({ state: null }) },
 }));
-vi.mock('../render/playback', () => ({
+vi.mock('../render/video/playback', () => ({
   startPlayback: vi.fn(() => Object.assign(vi.fn(), { resync: vi.fn() })),
 }));
 

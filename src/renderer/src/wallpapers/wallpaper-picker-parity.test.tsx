@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers';
+import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers/wallpapers';
 import type * as HelpStore from '../help/help-store';
 import type * as WallpaperStore from './wallpaper-store';
 import { WallpaperPickerView } from './WallpaperPicker';

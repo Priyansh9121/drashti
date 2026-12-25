@@ -4,12 +4,12 @@ import type * as FsPromises from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { makeZip, type ZipWriterEntry } from '../testing/zip-writer';
-import { iterateZipEntries, readZipEntries, ZipError } from '../zip';
+import { iterateZipEntries, readZipEntries, ZipError } from '../files/zip';
 import { deadLinks, isRemoteTarget, NO_FILE, withoutOutsideLinks, withoutRemoteLinks } from './links';
 
 /** What a deck's reading holds all told, for the rows that set it lower (embedheld); 256 MB otherwise. */
 const reading = vi.hoisted(() => ({ total: 0 }));
-vi.mock('../zip', async (importOriginal) => {
+vi.mock('../files/zip', async (importOriginal) => {
   const real = await importOriginal<{ MAX_READ_TOTAL: number }>();
   return {
     ...real,

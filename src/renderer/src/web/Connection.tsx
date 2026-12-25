@@ -1,6 +1,6 @@
-import { cx } from '../ui/cx';
+import { cx } from '../ui/drawing/cx';
 import { useDeviceNow } from '../ui/device-now';
-import { Waiting } from '../ui/Waiting';
+import { Waiting } from '../ui/numbers/Waiting';
 import { useFeed } from './feed';
 
 /**

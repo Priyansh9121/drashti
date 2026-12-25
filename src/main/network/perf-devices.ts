@@ -2,7 +2,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import type { NetworkService } from './network-service';
 import type { FromPerfDevices, PerfDeviceStats, ToPerfDevices } from './perf-devices-worker';
-import { forkUtility } from '../utility-fork';
+import { forkUtility } from '../app/utility-fork';
 
 /*
  * For the hand-run performance check (DRASHTI_SELFTEST=performance with

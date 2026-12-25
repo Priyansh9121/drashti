@@ -1,8 +1,12 @@
-import '../../ui/hit-areas30';
+import '../../ui/buttons/hit-areas';
 import { useState } from 'react';
-import { hasQuickWord, type QuickWord, toggleQuickWord } from '../../../../shared/lower-third-search';
-import { choiceCard } from '../../ui/choice';
-import { cx } from '../../ui/cx';
+import {
+  hasQuickWord,
+  type QuickWord,
+  toggleQuickWord,
+} from '../../../../shared/lower-thirds/templates/lower-third-search';
+import { choiceCard } from '../../ui/buttons/choice';
+import { cx } from '../../ui/drawing/cx';
 
 /**
  * Quick words under a search box (Session 58): one press puts its word in the box (taking the place of another of

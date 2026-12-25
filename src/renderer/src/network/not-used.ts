@@ -1,4 +1,4 @@
-import type { DeviceInfo } from '../../../shared/network';
+import type { DeviceInfo } from '../../../shared/phones/network';
 
 /*
  * A paired phone or tablet not used for 8 weeks (NET-1 question 2, the owner's option A, alpha.27): the Phones panel

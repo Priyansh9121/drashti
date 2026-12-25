@@ -4,8 +4,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ARRANGEMENT_IDS } from '../../shared/appearance/arrangements';
-import { parseArrangementChoiceCommand } from '../../shared/appearance/combination-selection';
+import { ARRANGEMENT_IDS } from '../../shared/appearance/arrangements/arrangements';
+import { parseArrangementChoiceCommand } from '../../shared/appearance/combinations/combination-selection';
 import { APPEARANCE_FILE, readAppearance, writeAppearance, type AppearanceSettings } from './appearance-file';
 import { type ComputerTheme, createConsoleAppearanceService } from './appearance-service';
 import { readAppearance as readAppearance28 } from './alpha28-appearance-file.fixture';

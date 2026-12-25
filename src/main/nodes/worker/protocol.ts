@@ -1,8 +1,14 @@
-import type { NodeVideoCueReport } from '../../../shared/nodes';
-import type { ControllerRequest } from '../../../shared/controller-actions';
+import type { NodeVideoCueReport } from '../../../shared/nodes/nodes';
+import type { ControllerRequest } from '../../../shared/controls/controller-actions';
 import type { EngineMessage } from '../../../shared/engine/protocol';
-import type { MediaWant, NodeCannotPlayReport, NodeHealth, NodeScreen, ToNode } from '../../../shared/nodes';
-import type { NodeReportAnswer } from '../../../shared/report';
+import type {
+  MediaWant,
+  NodeCannotPlayReport,
+  NodeHealth,
+  NodeScreen,
+  ToNode,
+} from '../../../shared/nodes/nodes';
+import type { NodeReportAnswer } from '../../../shared/help/report';
 import type { LinkNode, LinkOptions, LinkStartResult, LinkStats } from '../link-server';
 
 /*

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { LiveState, StreamStatus } from '../../../shared/stream';
+import type { LiveState, StreamStatus } from '../../../shared/stream/stream';
 import { OnAirBadges } from './OnAirBadges';
 import type * as StreamStoreModule from './stream-store';
 import { OnAirControls } from './StreamControls';

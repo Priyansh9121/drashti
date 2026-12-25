@@ -90,7 +90,7 @@ it("the stream's mix keeps its device output awake with an inaudible constant on
 });
 
 it("the stream's mix renders at the stream's own latency, which sets how often its sound reaches the encoder", async () => {
-  // shared/stream.ts STREAM_SOUND_LATENCY (src/main/testing/pcm-gaps.test.ts: what each latency leaves of the bound).
+  // shared/stream/stream.ts STREAM_SOUND_LATENCY (src/main/testing/sound/pcm-gaps.test.ts: what each latency leaves of the bound).
   const options: unknown[] = [];
   vi.stubGlobal(
     'AudioContext',
@@ -102,7 +102,7 @@ it("the stream's mix renders at the stream's own latency, which sets how often i
     },
   );
   vi.stubGlobal('document', { body: { dataset: {} } });
-  const { STREAM_SOUND_LATENCY } = await import('../../../shared/stream');
+  const { STREAM_SOUND_LATENCY } = await import('../../../shared/stream/stream');
   const { StreamSound, STREAM_SAMPLE_RATE } = await import('./sound');
   new StreamSound();
   expect(options).toEqual([{ sampleRate: STREAM_SAMPLE_RATE, latencyHint: STREAM_SOUND_LATENCY }]);

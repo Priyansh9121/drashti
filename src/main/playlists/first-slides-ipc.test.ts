@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { IPC } from '../../shared/ipc';
-import type { RenderSlide } from '../../shared/model';
-import { type Db, openDatabase } from '../db/database';
-import { PlaylistRepo } from '../db/playlists';
+import { IPC } from '../../shared/bridge/ipc';
+import type { RenderSlide } from '../../shared/slides/model';
+import { type Db, openDatabase } from '../db/base/database';
+import { PlaylistRepo } from '../db/playlists/playlists';
 import { startupReads } from '../ipc/startup-reads';
 import { type PlaylistIpcDeps, registerPlaylistIpc } from './playlist-ipc';
 
 /*
- * F5's NIT 2 (alpha.27, ui3-help-rail's review). The cards' pictures (renderer playlists/card-slides.ts) never ask for
+ * F5's NIT 2 (alpha.27, ui3-help-rail's review). The cards' pictures (renderer playlists/rows/card-slides.ts) never ask for
  * a card twice at once: a change whose event comes while a card's answer is on its way asks nothing more for it. That
  * is safe only because main answers firstSlides in one go, as it is asked. An answer read before a write is then sent
  * before that write's event (IPC keeps their order), so the event finds nothing on its way and asks again. This pins

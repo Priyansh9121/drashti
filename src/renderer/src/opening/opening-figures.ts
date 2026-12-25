@@ -1,10 +1,10 @@
-import type { OpeningFigures } from '../../../shared/opening';
+import type { OpeningFigures } from '../../../shared/wallpapers/opening';
 
 /*
  * The opening's own figures as Drashti starts (Session 58, C4: Q57-32, the Mac's full two seconds, measured on the
  * owner's Mac as well as on CI): how long it held its black and what let it go, how soon after that the operator
  * window first drew it moving, how long it then ran and its longest frame. They are read as the Performance check's
- * motion probe reads the opening (render/motion-probe.ts): at every frame the window draws, from when it might move
+ * motion probe reads the opening (render/transition/big-moments/motion-probe.ts): at every frame the window draws, from when it might move
  * until its two seconds are over. Main writes them in the log as it ends, so any start can be read afterwards.
  */
 
@@ -23,7 +23,7 @@ const whole = (ms: number): number => Math.round(ms);
  * The figures from its frames: `askedAt` when the main process said it plays, `releasedAt` when it might move (both on
  * the page's clock), `releasedBy` what let it go, `end` its whole length (ms). A frame moves once its progress is past
  * nothing; the run is over at the first frame at its end, and it ran from its first moving frame to that one and that
- * frame's own time (the frames' middle gap), as the Performance check counts a length (shared/motion-measure.ts). What
+ * frame's own time (the frames' middle gap), as the Performance check counts a length (shared/slides/motion-measure.ts). What
  * it never got to (a key ended it first) is null.
  */
 export function openingFigures(

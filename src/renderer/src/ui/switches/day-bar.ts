@@ -1,6 +1,6 @@
-import { MORPH31 } from '../../motion/answers31';
-import { inset31 } from '../../motion/cut31';
-import { DAY_WIDE, foldAgain } from '../../operator/top-bar-fold';
+import { MORPH31 } from '../../motion/answers/answers';
+import { inset31 } from '../../motion/showpieces/cut';
+import { DAY_WIDE, foldAgain } from '../../operator/top-bar/top-bar-fold';
 import { goStraight, now, partOf } from './day-crossing';
 import { standAt } from './day-look';
 

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { drawsWithoutChip } from '../chipless';
-import { clockHeld, engineNow, onClockJump } from '../clock';
-import { usePageReducedMotion } from '../page-reduced-motion';
-import { hidden } from '../when-still';
-import { AUDIENCE_TIMER_FADE_MS } from '../../../../shared/audience-timer';
-import type { TimerShow } from '../../../../shared/timer-look';
+import { drawsWithoutChip } from '../lower-third/chipless';
+import { clockHeld, engineNow, onClockJump } from '../timer/clock';
+import { usePageReducedMotion } from '../slide/page-reduced-motion';
+import { hidden } from '../warm-up/when-still';
+import { AUDIENCE_TIMER_FADE_MS } from '../../../../shared/messages-and-timers/audience-timer';
+import type { TimerShow } from '../../../../shared/messages-and-timers/timer-look';
 import type { ShowFrame } from './frame';
 import { holdShow } from './let-go';
 import { makeMore, NONE_MADE } from './making';

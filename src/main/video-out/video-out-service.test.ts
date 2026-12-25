@@ -1,6 +1,6 @@
 import type { MessagePortMain } from 'electron';
 import { describe, expect, it, vi } from 'vitest';
-import type { VideoOutSettings, VideoOutStatus } from '../../shared/video-out';
+import type { VideoOutSettings, VideoOutStatus } from '../../shared/screens/video-out';
 import type { FromVideoOutWorker, ToVideoOutWorker, VideoOutSender } from './protocol';
 import type { VideoOutWorker } from './spawn';
 import {

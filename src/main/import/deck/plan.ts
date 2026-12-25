@@ -1,5 +1,5 @@
-import type { PptxSlide } from '../pictures';
-import type { PptxGroup } from './pptx-deck';
+import type { PptxSlide } from '../pictures/pictures';
+import type { PptxGroup } from './powerpoint/pptx-deck';
 
 /*
  * When each step of a deck's movie happens (Session 54, C2, from C1's trial: assister/session-54-deck-trial.md,

@@ -1,4 +1,4 @@
-import type { VideoAnalysis } from '../../../shared/video-analysis';
+import type { VideoAnalysis } from '../../../shared/video-and-sound/video-analysis';
 
 /** The same full source-time axis as the trim handles; no audio element or decoder. */
 export function Waveform({

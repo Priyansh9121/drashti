@@ -1,7 +1,7 @@
-import type { Lang, TextElement } from '../../../shared/model';
-import type { Db } from '../database';
-import type { NewPresentation } from '../presentations';
-import { PresentationRepo } from '../presentations';
+import type { Lang, TextElement } from '../../../shared/slides/model';
+import type { Db } from '../base/database';
+import type { NewPresentation } from '../library/presentations';
+import { PresentationRepo } from '../library/presentations';
 
 /*
  * For tests only: a library the size of a big mandir's, full of placeholder

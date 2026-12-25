@@ -1,8 +1,8 @@
 import type { EngineState, MediaFit } from '../../../../shared/engine/state';
-import type { Rect, SlideElement } from '../../../../shared/model';
-import { backgroundShowing, framed, PLAIN, slideShowing, ZOOM } from '../../../../shared/picture-look';
-import { placeContent, type Size } from '../../../../shared/scaling';
-import type { ScalingMode } from '../../../../shared/screens';
+import type { Rect, SlideElement } from '../../../../shared/slides/model';
+import { backgroundShowing, framed, PLAIN, slideShowing, ZOOM } from '../../../../shared/slides/picture-look';
+import { placeContent, type Size } from '../../../../shared/screens/scaling';
+import type { ScalingMode } from '../../../../shared/screens/screens';
 import type { View } from './zoom-math';
 
 /*
@@ -24,7 +24,7 @@ export interface Framing {
  * The frame of the picture the live zoom zooms, in what the phone draws, as fractions of it (past its edges too): its
  * box as its slide places it, before any turn. The screens zoom and move a picture in that box, unturned; a picture
  * turned or flipped in its slide (Turn page right turns a PDF page's picture so) has the box flipped and turned
- * about its middle after that (render/SlideView.tsx frameStyle): `turn` says how, so the phone's view is turned
+ * about its middle after that (render/slide/SlideView.tsx frameStyle): `turn` says how, so the phone's view is turned
  * back into the box (a22-zoomturn).
  */
 export interface ZoomFrame {
@@ -181,7 +181,7 @@ function shownMiddle(frame: Rect, slide: Size): 'slide' | { x: number; y: number
 }
 
 /**
- * A frame as the screens draw it, turned about its middle (render/SlideView.tsx frameStyle): a quarter turn stands it
+ * A frame as the screens draw it, turned about its middle (render/slide/SlideView.tsx frameStyle): a quarter turn stands it
  * on end, any other its bounding box; as it is when upright or upside down.
  */
 function asDrawn(frame: Rect, rotation: number | undefined): Rect {
@@ -251,7 +251,7 @@ function intoFrame(
 /**
  * A move across and down what is drawn, in its fractions, as the move of the picture in its frame's own widths and
  * heights that the screens draw so (turned back and flipped back as its box is turned and flipped): LIVE's drag
- * (operator/live-drag.ts).
+ * (operator/live/live-drag.ts).
  */
 export function moveInFrame(dx: number, dy: number, frame: ZoomFrame): { x: number; y: number } {
   const fw = frame.width > 0 ? frame.width : 1;
@@ -286,7 +286,7 @@ function outOfFrame(x: number, y: number, frame: ZoomFrame): { x: number; y: num
 /**
  * The box the screens zoom a slide's picture in, in its slide's pixels before its turn (moved by a cropped page's
  * crop, `origin`): its frame; with a crop of its own, the whole picture the crop is cut from, placed so that the crop
- * fills the frame (render/SlideView.tsx SlidePicture), and then its frame's middle (`own`): what the screens show of
+ * fills the frame (render/slide/SlideView.tsx SlidePicture), and then its frame's middle (`own`): what the screens show of
  * it, and what it is turned about.
  */
 function zoomBox(
@@ -307,7 +307,7 @@ function zoomBox(
 }
 
 /**
- * How a slide's picture is turned and flipped (render/SlideView.tsx frameStyle), for its frame in what the phone
+ * How a slide's picture is turned and flipped (render/slide/SlideView.tsx frameStyle), for its frame in what the phone
  * draws, `aspect` wide for each of its heights; nothing for neither, so its frame is as it was before.
  */
 function turnOf(
@@ -341,10 +341,10 @@ export const screensFollow = (view: View, kept: Framing): boolean => view.zoom <
  * The live zoom's picture's frame in the hall's picture as a phone draws it (the canvas, the slide fitted into it,
  * as the remote's live picture does): the slide's picture's own box, or the whole canvas for the background up
  * alone; null when the phone may zoom neither (phoneZoomTarget). A cropped PDF page (Crop page…) is drawn moved by
- * where its crop starts (render/SlideView.tsx), its picture's box kept on the whole page: so is its frame, and the
+ * where its crop starts (render/slide/SlideView.tsx), its picture's box kept on the whole page: so is its frame, and the
  * screens show the crop in their middle (`middle`). A page turned with Turn page right keeps its picture's box
  * unturned, the box turned about its middle: so is its frame. LIVE's picture places its slide by the first screen's
- * `scaling` (operator/live-drag.ts); a phone's, fitted.
+ * `scaling` (operator/live/live-drag.ts); a phone's, fitted.
  */
 export function frameInCanvas(
   state: EngineState | null,

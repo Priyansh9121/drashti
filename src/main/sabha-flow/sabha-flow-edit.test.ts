@@ -2,12 +2,12 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { PicturesResult } from '../../shared/pictures';
-import type { SabhaFlowEdit, SabhaFlowItem, SabhaFlowSnapshot } from '../../shared/sabha-flow';
-import { SABHA_FLOW_LIMITS } from '../../shared/sabha-flow';
-import { nextText, nowNext, nowText } from '../../shared/sabha-flow-lines';
-import type { FlowReading } from '../../shared/sabha-flow-reader';
-import { flowAnswer } from '../network/flow-answers';
+import type { PicturesResult } from '../../shared/slides/pictures';
+import type { SabhaFlowEdit, SabhaFlowItem, SabhaFlowSnapshot } from '../../shared/sabha-flow/sabha-flow';
+import { SABHA_FLOW_LIMITS } from '../../shared/sabha-flow/sabha-flow';
+import { nextText, nowNext, nowText } from '../../shared/sabha-flow/sabha-flow-lines';
+import type { FlowReading } from '../../shared/sabha-flow/sabha-flow-reader';
+import { flowAnswer } from '../network/phones/flow-answers';
 import { editItems, SabhaFlowStore } from './sabha-flow-store';
 
 /*
@@ -369,7 +369,7 @@ describe('Sabha flow edits: the store', () => {
     expect(await store.edit('flow-0001', { kind: 'remove', at: 1, was: at(1) })).toEqual({
       ok: false,
       message: 'Drashti couldn’t keep that change to the Sabha flow: check there is room on the drive.',
-      // Only for now: its Undo stays, to be pressed again (library/undo.ts).
+      // Only for now: its Undo stays, to be pressed again (library/undo/undo.ts).
       again: true,
     });
     expect(store.snapshot()).toEqual(before);

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { PdfPrintPage } from '../../shared/pdf-copy';
-import { forkUtility } from '../utility-fork';
+import type { PdfPrintPage } from '../../shared/pdf/pdf-copy';
+import { forkUtility } from '../app/utility-fork';
 
 const LIMIT = 64 * 1024 * 1024;
 interface GeometryRequest {

@@ -1,19 +1,24 @@
-import type { OldIdleRotation, Quote } from '../../shared/idle';
-import { QUOTE_LANGS } from '../../shared/idle';
-import type { ChosenWallpaper, Wallpaper, WallpaperResult, WallpapersView } from '../../shared/wallpapers';
+import type { OldIdleRotation, Quote } from '../../shared/wallpapers/idle';
+import { QUOTE_LANGS } from '../../shared/wallpapers/idle';
+import type {
+  ChosenWallpaper,
+  Wallpaper,
+  WallpaperResult,
+  WallpapersView,
+} from '../../shared/wallpapers/wallpapers';
 import {
   WALLPAPER_FADE_DEFAULT_MS,
   WALLPAPER_PICTURES_MAX,
   WALLPAPER_SECONDS_MAX,
   WALLPAPER_SECONDS_MIN,
   wallpaperNameOf,
-} from '../../shared/wallpapers';
-import { cutText } from '../../shared/text';
-import type { WallpaperRepo } from '../db/wallpapers';
-import type { KeptPicture } from '../library/library-pictures';
+} from '../../shared/wallpapers/wallpapers';
+import { cutText } from '../../shared/words/text';
+import type { WallpaperRepo } from '../db/show/wallpapers';
+import type { KeptPicture } from '../library/media/library-pictures';
 
 /*
- * The wallpapers (Session 55, Part 6, shared/wallpapers.ts): a wallpaper made of each picture added (pictures only),
+ * The wallpapers (Session 55, Part 6, shared/wallpapers/wallpapers.ts): a wallpaper made of each picture added (pictures only),
  * renamed, deleted with Undo, its pictures and timing changed; one chosen, kept by the library over a restart, and put
  * in the engine's state for every audience screen, node and phone (none: black). The operator window hears each
  * change. The idle rotation (taken out in Part 12) becomes one wallpaper, once: its pictures still in the library, in
@@ -250,7 +255,7 @@ export class WallpaperService {
    * screens can draw go round: one missing, or one that needs conversion (a HEIC photo not converted yet), is left out
    * until it is there or converted (bughunt S1-1: drawn, its turn was black on every screen and the stream). With
    * none left, none go round: the screens show black with nothing up, as with all its pictures missing, and the
-   * window says why (shared/wallpaper-missing.ts).
+   * window says why (shared/wallpapers/wallpaper-missing.ts).
    */
   private push(tell = true): void {
     const view = this.view();

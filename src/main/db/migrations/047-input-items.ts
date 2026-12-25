@@ -1,8 +1,8 @@
 /**
- * Migration 47: a video input as a playlist item (Session 51, shared/playlists.ts). An item's kind may be 'input':
+ * Migration 47: a video input as a playlist item (Session 51, shared/playlists/playlists.ts). An item's kind may be 'input':
  * it names one of a computer's video inputs by the input's own name (`input_name`, "Input 1"), never by an id,
  * for the inputs belong to one computer while the library travels; each computer finds its own input of that
- * name (shared/video-inputs.ts inputNamed). The playlist_items table is built again with its CHECKs widened
+ * name (shared/video-and-sound/video-inputs.ts inputNamed). The playlist_items table is built again with its CHECKs widened
  * (SQLite cannot change a CHECK in place), keeping every row and rowid (items in the same place keep their order
  * by it). No table refers to an item. Dropping the old table drops its indexes and the triggers that tell nodes
  * a playlist changed (migration 30), so they are made again as they were, after the rows are copied: the

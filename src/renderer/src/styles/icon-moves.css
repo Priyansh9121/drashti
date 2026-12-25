@@ -1,9 +1,9 @@
 /*
  * Icons that say what they do (alpha.31): once when pointed at or pressed, and then as Lucide draws them. This sheet says
- * which part of a drawing moves and how; motion/icon-moves.ts puts data-moves on the icon, plays what it reads here, and
+ * which part of a drawing moves and how; motion/answers/icon-moves.ts puts data-moves on the icon, plays what it reads here, and
  * brings the sheet with the first. As every answer to a press they change place, size and turn alone, in 300 ms at most
  * with their wait: nothing fades. What is not there at rest (a phone's call, a message's dots) grows out of nothing and
- * goes back. Which part is which is held by main/icon-moves.test.ts. Arrows of every kind are not here, and what is said
+ * goes back. Which part is which is held by tests/rules/look/colours-and-movement/icon-moves.test.ts. Arrows of every kind are not here, and what is said
  * for all weighs nothing beside their sheet.
  *
  * --moves, three ways: `from` somewhere else to its place; `out` and back; `round`, a hand that looks about or writes.
@@ -116,7 +116,7 @@
 .lucide-wifi[data-moves] > * {
   transform-origin: 12px 20px;
 }
-/* Of no size at rest (ui/icons.ts); a call leaves from the phone's two sides, each dot from where it stands. */
+/* Of no size at rest (ui/drawing/icons.ts); a call leaves from the phone's two sides, each dot from where it stands. */
 .lucide-smartphone[data-moves] > :nth-child(n + 3),
 :is(.lucide-message-circle, .lucide-message-square)[data-moves] > :nth-child(n + 2) {
   --s: 1;

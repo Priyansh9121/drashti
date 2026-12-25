@@ -1,16 +1,16 @@
 import type { CSSProperties } from 'react';
-import type { Appearance } from '../../../shared/appearance/appearances';
+import type { Appearance } from '../../../shared/appearance/colours/appearances';
 import {
   APPROVED_COLOURS_30,
   keyMetal30,
   type ApprovedColour30,
-} from '../../../shared/appearance/approved-look30';
-import { OWN_PREFIX } from '../../../shared/appearance/derive';
-import { ownPaints31 } from '../../../shared/appearance/own-paints31';
-import { hasStrips, headerImage, stripImage } from '../../../shared/appearance/vars';
-import type { ZoneColours } from '../../../shared/appearance/zones';
-import { contrastRatio } from '../../../shared/contrast';
-import { cx } from '../ui/cx';
+} from '../../../shared/appearance/colours/approved-look';
+import { OWN_PREFIX } from '../../../shared/appearance/colours/derive';
+import { ownPaints31 } from '../../../shared/appearance/colours/own-paints';
+import { hasStrips, headerImage, stripImage } from '../../../shared/appearance/colours/vars';
+import type { ZoneColours } from '../../../shared/appearance/colours/zones';
+import { contrastRatio } from '../../../shared/words/contrast';
+import { cx } from '../ui/drawing/cx';
 
 /*
  * An appearance drawn as a small picture of the operator window (Sessions 39–40), as Themes drew a slide theme:
@@ -71,7 +71,7 @@ export const glassWith = (id: string) => glassOf(APPROVED_COLOURS_30.find((entry
 
 /**
  * A bar of glass in small: its own shades, read at the places of the brushed metal that Next has in these small pictures,
- * so that it is no new way of drawing (tests/e2e/measured-ways.ts).
+ * so that it is no new way of drawing (tests/e2e/helpers/seeing/measured-ways.ts).
  */
 function smallBar(hdi: string) {
   const stops = [...hdi.matchAll(/(#\w{6}|rgba\([^)]*\)) (\d+)%/gu)].map(([, paint = '', place]) => ({
@@ -151,7 +151,7 @@ export function AppearancePreview({
   const metal = metalOf(appearance);
   const glass = glassOf(metal);
   const pane = (paint: string) => `color-mix(in srgb, ${paint} 88%, transparent)`;
-  // The ring and the side its keys are set in (styles/buttons31.css).
+  // The ring and the side its keys are set in (styles/buttons.css).
   const [setTop, setRing, setSide] = keyMetal30(metal ?? undefined);
   const setIn =
     setSide === 'initial' ? undefined : `0 -1px 0 ${setTop}, 0 0 0 1px ${setRing}, 0 2px 0 1px ${setSide}`;

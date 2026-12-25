@@ -2,7 +2,7 @@
 // each line names the code that holds it and the test that shows it, as `path` ("a phrase in it"). This
 // checks that every path named there is a file of the repository and holds its phrase, and that every line
 // names both its code ("held by") and its test ("tested by"), so the list cannot drift from the code
-// unnoticed. Its unit test (src/main/release-checks/invariants.test.ts) runs it on the README.
+// unnoticed. Its unit test (tests/rules/releasing/invariants.test.ts) runs it on the README.
 //
 //   node scripts/check-invariants.mjs        prints what does not hold; exits 1 if anything
 import { existsSync, readFileSync, statSync } from 'node:fs';

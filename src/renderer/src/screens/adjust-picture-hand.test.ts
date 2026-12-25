@@ -1,6 +1,6 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { NO_GEOMETRY } from '../../../shared/screen-geometry';
+import { NO_GEOMETRY } from '../../../shared/screens/screen-geometry';
 import { Preview } from './AdjustPicture';
 
 /*

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FOLLOW, type AppearanceView } from '../../../../shared/appearance/appearances';
+import { FOLLOW, type AppearanceView } from '../../../../shared/appearance/colours/appearances';
 
 /* What a press of the sun switch does with no showpiece: live, by key, or on a computer that keeps still. */
-vi.mock('../../motion/showpiece31', () => ({ showpiece31: () => false }));
+vi.mock('../../motion/showpieces/showpiece', () => ({ showpiece31: () => false }));
 /** A hand presses it, on a computer that moves; else by key or still. */
 let byHand = false;
-vi.mock('../../motion/answers31', () => ({ answering31: () => byHand }));
+vi.mock('../../motion/answers/answers', () => ({ answering31: () => byHand }));
 let glided: () => void = () => undefined;
 const glideDay = vi.fn((_on: Element, _stop: number) => new Promise<void>((ends) => (glided = ends)));
 vi.mock('./day-crossing', () => ({ glideDay, crossDay: vi.fn(), near: vi.fn() }));
@@ -47,7 +47,7 @@ beforeEach(async () => {
       }
     },
   );
-  const { useNotice } = await import('../../operator/notice-store');
+  const { useNotice } = await import('../../operator/notices/notice-store');
   useNotice.setState({ text: null, undo: null });
 });
 afterEach(() => {
@@ -57,7 +57,7 @@ afterEach(() => {
 async function press(from: string, stop: number) {
   choice = from;
   const { useAppearance } = await import('../../appearance/appearance-store');
-  const { useNotice } = await import('../../operator/notice-store');
+  const { useNotice } = await import('../../operator/notices/notice-store');
   const { turnTo } = await import('./day-turn');
   useAppearance.setState({ view: view(), going: null });
   const turned = turnTo(stop, on);
@@ -154,7 +154,7 @@ describe('a press of the sun switch', () => {
   });
 
   it('leaves a notice that stands there, which may be about the show, and takes the place of its own', async () => {
-    const { useNotice } = await import('../../operator/notice-store');
+    const { useNotice } = await import('../../operator/notices/notice-store');
     useNotice.setState({ text: 'Placeholder words about the show.' });
     await press('s10', 0);
     expect(useNotice.getState()).toMatchObject({ text: 'Placeholder words about the show.', undo: null });

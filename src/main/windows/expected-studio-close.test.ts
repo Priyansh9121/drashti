@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isExpectedStudioDiscardClose } from '../../../tests/e2e/expected-studio-close';
-import type { StudioDiscardState } from '../../../tests/e2e/expected-studio-close';
+import { isExpectedStudioDiscardClose } from '../../../tests/e2e/lower-thirds/expected-studio-close';
+import type { StudioDiscardState } from '../../../tests/e2e/lower-thirds/expected-studio-close';
 
 // The actual completed Windows Black failure, with no private data or timeout changes.
 const selector = "getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' })";

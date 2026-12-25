@@ -1,10 +1,15 @@
 import { basename } from 'node:path';
-import type { SlideElement } from '../../../shared/model';
-import { tidyNotes } from '../../../shared/pictures';
+import type { SlideElement } from '../../../shared/slides/model';
+import { tidyNotes } from '../../../shared/slides/pictures';
 import { nameFromFile } from '../formats/text';
-import { mediaRef, type ParsedPresentation, type ParsedSlide } from '../model';
-import type { PptxDeck } from '../pictures';
-import { approximation, editableMediaIndex, type NativePptx, nativeSlide } from './native-deck-import';
+import { mediaRef, type ParsedPresentation, type ParsedSlide } from '../work/model';
+import type { PptxDeck } from '../pictures/pictures';
+import {
+  approximation,
+  editableMediaIndex,
+  type NativePptx,
+  nativeSlide,
+} from './powerpoint/native-deck-import';
 
 /*
  * alpha.28 (#9, the owner: "Must be exact" and "Never open them"): a .pptx no app makes the movie of comes in slide by

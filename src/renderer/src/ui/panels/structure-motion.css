@@ -1,0 +1,52 @@
+/* Structural motion uses the existing solid paint, transform and opacity paths; no filters, masks or new contexts. */
+:root[data-opened][data-chip='yes']:not([data-interface-motion='off'])
+  body:not(.output)
+  [data-structure='sheet-calm'] {
+  animation: structure-sheet-fade var(--dur-panel) var(--ease-out) both;
+}
+:root[data-opened][data-chip='yes'][data-interface-motion='lively']
+  body:not(.output)
+  [data-structure='sheet-lively'] {
+  animation: structure-sheet-in var(--dur-panel) var(--ease-drawer) both;
+}
+@keyframes structure-sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes structure-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--rise) * -1));
+  }
+}
+/* A sheet useSheetMotion moves (structure-motion.ts) leaves in Calm as a fold's fade, but it is still a sheet: its
+   copy (motion.ts marks it with the pace its hook names, never by its test id) takes the operator's sheet exit, never
+   a section's longer fold exit (alpha.24's 120 ms budget, tests/e2e/buttons-and-movement/transient-motion.spec.ts;
+   tests/rules/look/top-bar-and-tools/structure-sheet-exit.test.ts). */
+[data-leaving='fold'][data-leaving-pace='sheet'] {
+  animation-duration: var(--dur-surface-sheet-exit, var(--dur-exit));
+}
+/* An ancestor never moves a show control. A sheet standing aside for a drag never replays its entrance. */
+[data-structure]:has([data-show-control], [data-a11y-picture]),
+[data-structure][data-aside='true'],
+[role='tabpanel'][data-lively]:has([data-show-control], [data-a11y-picture]) {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-structure] {
+    animation: none !important;
+  }
+}
+
+/* Hover anywhere in the sheet settles it before a header, tab, search or tool can move under the pointer,
+   including a pointer already there at mount. A row guard alone cannot stop a moving structural parent. */
+[role='tabpanel'][data-lively]:hover,
+[role='tabpanel'][data-lively]:focus-within,
+[data-structure]:hover,
+[data-structure]:has([role='tabpanel']:hover),
+[data-structure]:has([role='tabpanel']:focus-within),
+[data-structure]:has([data-testid='search-hit']:hover),
+[data-structure]:has([data-testid='search-hit']:focus) {
+  animation: none !important;
+}

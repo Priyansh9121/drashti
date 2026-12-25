@@ -1,4 +1,4 @@
-import type { AccessView } from '../../../shared/access';
+import type { AccessView } from '../../../shared/access/access';
 import type { WorldMood } from './AccessWorld';
 import { LOCK_REASON_TITLE, LOCK_TITLE } from './lock-titles';
 

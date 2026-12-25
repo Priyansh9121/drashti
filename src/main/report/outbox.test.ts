@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { reportReference, type ReportCallReport } from '../../shared/report';
+import { reportReference, type ReportCallReport } from '../../shared/help/report';
 import { ReportOutbox, type OutboxDeps, type SendOutcome, type StoredReport } from './outbox';
 
 /*

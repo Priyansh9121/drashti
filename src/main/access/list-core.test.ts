@@ -16,7 +16,7 @@ import {
   type AnswerPayload,
   type TestKeys,
 } from '../../../tests/access-core';
-import type { AccessActivity, AccessComputer, AccessGrant } from '../../shared/access-protocol';
+import type { AccessActivity, AccessComputer, AccessGrant } from '../../shared/access/access-protocol';
 
 /*
  * The access list's rules (Session 54, E1): access-list/core.js, the same file the owner pastes into their
