@@ -142,6 +142,8 @@ export function solidLetters(
         waiting.pop();
         const seen = pens?.(cell.wide, cell.high, 1.6 * scale, 5 * scale, (pen) => {
           pen.font = fontOf(row);
+          pen.direction = row.direction;
+          pen.textAlign = 'left';
           pen.setTransform(scale, 0, 0, scale, room + left * scale, room + up * scale);
           pen.fillText(text, 0, 0);
         });
