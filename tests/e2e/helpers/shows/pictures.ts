@@ -3,6 +3,7 @@ import { test } from '@playwright/test';
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { qrPath, qrPlan } from '../../../../src/shared/slides/qr-picture';
 import { DEFAULT_DARK } from '../seeing/approved-appearance-axis';
 import type { PageGlobals } from '../helpers';
 import { importAndGetIds, letTimePass, operatorReady } from '../helpers';
@@ -41,7 +42,6 @@ interface Box {
 async function take(
   page: Page,
   name: string,
-  hide: Locator[],
   boxOf: () => Promise<Box | null>,
   room: number,
   how: PageScreenshotOptions = {},
@@ -63,8 +63,6 @@ async function take(
   await page.screenshot({
     path: join(folder, `${name}.png`),
     scale: 'css',
-    mask: hide,
-    maskColor: MASK,
     // Settled (Session 26g): anything still arriving is shown in its place.
     animations: 'disabled',
     ...how,
@@ -73,17 +71,15 @@ async function take(
 
 /**
  * A picture of the page, or of the dialog open on it with a little of the window round it: its words are larger beside
- * the guide's own, and the file is half the size. `hide` covers parts that must not be kept (a pairing code and its QR
- * code); `whole` takes all of a page that scrolls; `held` takes what moves where it is now, held there by the screens'
- * clock (a ticker's words: with its animation stopped for the picture, they go back to before they came in, and the
- * band is empty, Session 55).
+ * the guide's own, and the file is half the size. `whole` takes all of a page that scrolls;
+ * `held` takes what moves where it is now, held there by the screens' clock (a ticker's words: with its animation
+ * stopped for the picture, they go back to before they came in, and the band is empty, Session 55).
  */
-export async function shot(page: Page, name: string, hide: Locator[] = [], whole = false, held = false) {
+export async function shot(page: Page, name: string, whole = false, held = false) {
   const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog')).last();
   await take(
     page,
     name,
-    hide,
     async () => (!whole && (await dialog.isVisible()) ? dialog.boundingBox() : null),
     24,
     { fullPage: whole, animations: held ? 'allow' : 'disabled' },
@@ -91,11 +87,10 @@ export async function shot(page: Page, name: string, hide: Locator[] = [], whole
 }
 
 /** A picture of part of the page: the box around these parts (Session 25's close-ups for the guides). */
-export async function part(page: Page, name: string, parts: Locator[], hide: Locator[] = [], room = 0) {
+export async function part(page: Page, name: string, parts: Locator[], room = 0) {
   await take(
     page,
     name,
-    hide,
     async () => {
       const boxes = (await Promise.all(parts.map((p) => p.boundingBox()))).filter((b) => b !== null);
       const [x, y] = [Math.min(...boxes.map((b) => b.x)), Math.min(...boxes.map((b) => b.y))];
@@ -110,10 +105,29 @@ export async function part(page: Page, name: string, parts: Locator[], hide: Loc
   );
 }
 
-/** What covers a code: close to a field's own ground in the pictures' colour. */
-const MASK = '#2c2226';
+/**
+ * A pairing code made up in its own boxes, 123456, and its QR code one of the word Placeholder, which opens nothing: no
+ * code that ever worked is in a picture.
+ */
+export async function madeUp(code: Locator, qr?: Locator) {
+  await code.evaluate((el) => {
+    for (const [i, cell] of (el.closest('[data-code-row]') ?? el)
+      .querySelectorAll('[data-code-cell]')
+      .entries())
+      cell.setAttribute('data-letter', String(i + 1));
+  });
+  const plan = qrPlan('Placeholder', false);
+  if (!plan) throw new Error('No QR code of the word Placeholder');
+  await qr?.evaluate(
+    (svg, { across, dark }) => {
+      svg.setAttribute('viewBox', `0 0 ${across} ${across}`);
+      svg.querySelector('path')?.setAttribute('d', dark);
+    },
+    { across: String(plan.size + 2 * plan.border), dark: qrPath(plan) },
+  );
+}
 
-/** A folder of the computer taking the pictures, said as a mandir's own would be, and kept so if the page draws anew. */
+/** A folder or a key that must not be kept, said as a mandir's own would be, and kept so if the page draws anew. */
 export const says = (place: Locator, words: string) =>
   place.evaluate((el, said) => {
     if (!(el instanceof HTMLInputElement)) {
@@ -124,8 +138,8 @@ export const says = (place: Locator, words: string) =>
     Object.defineProperty(el, 'value', { get: () => said, set: () => undefined });
   }, words);
 
-// The guides' pictures are in Black (Sessions 39–40), whatever the computer taking them is set to: every Drashti
-// these files start begins in it (a test switch, ignored when packaged). Its outputs are windows of their own
+// The guides' pictures are in the first dark colour, Pearl Night, whatever the computer taking them is set to: every
+// Drashti these files start begins in it (a test switch, ignored when packaged). Its outputs are windows of their own
 // (Session 45): no picture is taken while an output covers a display, as a full-screen one would on the computer
 // taking them (the operator window's display, or a real second one). Set only while a file's tests run:
 // loading the file to list its tests, as every run does, must change nothing, and the worker goes on to the

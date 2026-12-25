@@ -41,6 +41,8 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 
 **The sun switch** is the round key at the top right, beside **Pro**. It goes between four of them: **Sunrise** (**Palace Sunrise**), **Day** (**Pearl Day**), **Dusk** (**White Onyx and Black Amber**) and **Night** (**Pearl Night**). Press the key: the four open, and the keys beside it move aside to make room. Press the one you want, or drag the glass knob along. It closes when the mouse leaves it, or when you press the knob or **Esc**. If you had another colour, **Undo** in the notice brings it back.
 
+![The sun switch open in the top bar: Sunrise, Day, Dusk and Night](../screenshots/sun-switch.png)
+
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion: look under **Made for a purpose** first.
 
 **How:**
@@ -83,7 +85,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 4. **Motion** set to **Reduced** holds it still too.
 5. Drashti holds it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion. It moves again by itself afterwards.
 
-![The Appearance window: Moving and Motion](../screenshots/appearance-motion.png)
+![The Appearance window: the sun switch at its top, then Motion and Moving](../screenshots/appearance-motion.png)
 
 ## Switches
 
@@ -134,7 +136,7 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 2. Under **Motion**, choose **Bold**, **Calm** or **Reduced**.
 3. The computer's own setting to reduce motion means **Reduced**, whatever is chosen. The window says so under **Motion**.
 
-![The Appearance window: Moving and Motion](../screenshots/appearance-motion.png)
+![The Appearance window: the sun switch at its top, then Motion and Moving](../screenshots/appearance-motion.png)
 
 ## The opening
 

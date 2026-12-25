@@ -28,7 +28,7 @@ Press **Find in audio playlist** above its tracks to find a name or original fil
 
 Audio’s **+ › Import** accepts an M3U file as well as sounds. An M3U makes a new audio playlist, named after the file, with its sounds in file order. Web addresses are listed as not taken and never fetched. Right-click an audio playlist for **Import a Playlist File (M3U)…** or **Export as M3U…**; the export is a UTF-8 `.m3u8` naming the files in Drashti’s library. The same 2,000-entry and 1 MB limits apply.
 
-![The Audio panel: its audio playlists, and Music steps aside for a video](../screenshots/music-panel.png)
+![The Audio panel: the player with its cassette, the audio playlists, and Music steps aside for a video](../screenshots/music-panel.png)
 
 ## Trimming audio
 
@@ -87,7 +87,7 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 5. The stream hears the same levels as the hall.
 6. Drashti keeps the levels for its next start.
 
-![How loud: the Audio and Video lines, Video muted](../screenshots/manual-levels.png)
+![How loud: Audio and Video, each with its slider between − and +; Video muted](../screenshots/manual-levels.png)
 
 ## Muting
 
@@ -102,7 +102,7 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 3. With the keyboard on it, press **Enter** (**Space** stays **Next** on this switch, even after **Tab**).
 4. Drashti always starts with the sound on.
 
-![How loud: the Audio and Video lines, Video muted](../screenshots/manual-levels.png)
+![How loud: Audio and Video, each with its slider between − and +; Video muted](../screenshots/manual-levels.png)
 
 ## Music steps aside for a video
 
@@ -129,7 +129,7 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 2. Untick **Even loudness** to play it as it is.
 3. Tick it again to have it even.
 
-![A track playing in Audio, with its time bar](../screenshots/music-bar.png)
+![A track playing in Audio: the player, with its time bar under the cassette](../screenshots/music-bar.png)
 
 ## Where the sound goes
 

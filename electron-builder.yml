@@ -92,6 +92,7 @@ extraResources:
       - screenshots/lock-token.png
       - screenshots/lower-thirds-studio.png
       - screenshots/lower-thirds.png
+      - screenshots/make-a-background.png
       - screenshots/manual-adjust-picture.png
       - screenshots/manual-captions.png
       - screenshots/manual-drop-folder.png
@@ -177,6 +178,7 @@ extraResources:
       - screenshots/simple-mode-put-it-back.png
       - screenshots/simple-mode-time-bar.png
       - screenshots/simple-mode-tools.png
+      - screenshots/slide-changes-key.png
       - screenshots/slide-changes.png
       - screenshots/slide-editor.png
       - screenshots/smart-playlist.png
@@ -187,6 +189,7 @@ extraResources:
       - screenshots/start-here.png
       - screenshots/stream-panel.png
       - screenshots/stream-settings.png
+      - screenshots/sun-switch.png
       - screenshots/tablet-stage-display.png
       - screenshots/templates.png
       - screenshots/time-bar.png
