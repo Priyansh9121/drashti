@@ -14,7 +14,7 @@ import {
   WORD_MOVES31,
 } from '../../../src/shared/slides/transition-registry';
 import { allowTestTime, vmCapTimed, waitsFor } from '../helpers/ci-virtual-mac';
-import { chosen } from './flash';
+import { chosen, lightIn } from './flash';
 import { dispatch } from '../helpers/seeing/hall-looks';
 import type { PageGlobals } from '../helpers/helpers';
 import {
@@ -171,41 +171,23 @@ interface Flashes {
   high: number;
 }
 
-/** A part of each frame, as a series of its light or its red. */
-const part = (
-  frames: readonly LightGrid[],
-  what: 'light' | 'red',
-  [left, right]: readonly [number, number],
-  [top, bottom]: readonly [number, number],
-): number[] =>
-  frames.map((f) => {
-    let sum = 0;
-    let n = 0;
-    for (let y = f.rows * top; y < f.rows * bottom; y++)
-      for (let x = f.columns * left; x < f.columns * right; x++) {
-        sum += f[what][y * f.columns + x] ?? 0;
-        n++;
-      }
-    return sum / Math.max(1, n);
-  });
-
 function measured(frames: readonly LightGrid[]): Flashes {
   const all = [0, 1] as const;
   const halves = [
     [0, 0.5],
     [0.5, 1],
   ] as const;
-  const whole = part(frames, 'light', all, all);
+  const whole = lightIn(frames, 'light', all, all);
   const ninth = ninths(frames, FPS);
   return {
     frames: frames.length,
     whole: swings(whole, FPS).worst,
     quarters: halves.flatMap((rows) =>
-      halves.map((columns) => swings(part(frames, 'light', columns, rows), FPS).worst),
+      halves.map((columns) => swings(lightIn(frames, 'light', columns, rows), FPS).worst),
     ),
     ninth: ninth.light.worst,
     // Every swing of red counts, however bright its ends.
-    red: Math.max(ninth.red.worst, swings(part(frames, 'red', all, all), FPS, 0.1, 2).worst),
+    red: Math.max(ninth.red.worst, swings(lightIn(frames, 'red', all, all), FPS, 0.1, 2).worst),
     low: Math.min(...whole),
     high: Math.max(...whole),
   };

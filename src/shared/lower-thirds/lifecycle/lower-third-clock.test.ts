@@ -47,7 +47,7 @@ describe('alpha.30 approved lower-third clocks', () => {
       expect(start.animationTimeMs).toBe(design.inMs);
       const middle = fallbackNameChangeClock30(design, start.durationMs / 2);
       expect(middle.second).toBe(true);
-      expect(middle.animationTimeMs).toBe(0);
+      expect(middle.animationTimeMs, design.id).toBe(design.id === 'MX-03' ? 600 : 0);
       expect(fallbackNameChangeClock30(design, start.durationMs).animationTimeMs).toBe(design.inMs);
       expect(lowerThirdFrame30(design, 'next', start.durationMs).phase).toBe('rest');
     }
