@@ -3,6 +3,7 @@ import { type EditDoc, type EditSlidesResult, onlyChanged } from '../../../share
 import { openSlideEditor } from '../editor/open-editor';
 import { SlideChanges } from '../editor/SlideChanges';
 import { useNotice } from '../operator/notice-store';
+import { selectPresentation, useLibrary } from './library-store';
 import { pushRemoval } from './undo';
 
 /** The slides as the library has them now; null when it has not, or the slide editor has them: it is brought forward. */
@@ -57,7 +58,12 @@ export function SlideChangesInLibrary({
       pushRemoval({
         text: `${said} of “${name}”`,
         again: true,
-        restore: () => window.drashti.library.restoreRevision(saved.revisionId),
+        restore: async () => {
+          const back = await window.drashti.library.restoreRevision(saved.revisionId);
+          if (back.ok && useLibrary.getState().selectedId === presentationId)
+            await selectPresentation(presentationId);
+          return back;
+        },
       });
     else useNotice.setState({ text: saved.message });
   };
