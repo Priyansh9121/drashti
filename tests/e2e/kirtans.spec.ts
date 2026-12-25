@@ -114,7 +114,7 @@ test('a copied slide keeps its lines; one copy of the words', async () => {
   await slideEditorClosed(app);
   const copied = await tracks(win, kirtanId);
   expect(copied).toHaveLength(4);
-  expect(copied?.[1]).toEqual(copied?.[0]);
+  expect(copied[1]).toEqual(copied[0]);
 
   // A word fixed on its slide, as the slide editor saves it: the languages, the slides and the library's search always
   // have the same words.
