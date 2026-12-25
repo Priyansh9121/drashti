@@ -7,6 +7,7 @@ import type { PipPlace } from '../../src/shared/engine/state';
 import { pipRect } from '../../src/renderer/src/render/pip';
 import { pipSwapMs } from '../../src/shared/pip';
 import { expectNoSeriousA11yIssues, settled } from './a11y';
+import { answersLate } from './a31-cards';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -859,6 +860,36 @@ test('opened by the mouse, then brought forward by the keyboard: on the chosen k
   await pip.keyboard.press('ArrowRight');
   await expect(w.kind('Picture or video')).toHaveAttribute('aria-checked', 'true');
   expect(await slideNow(win), 'the slide stayed after Swap too').toBe(0);
+});
+
+test('Go live and Swap keep the keyboard while their answer is on the way, and a second press then does nothing', async () => {
+  const { app } = await launchApp(CAMERA);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await wordsUp(win, 6);
+  await addCamera(win);
+  await win.getByTestId('open-pip').click();
+  const pip = await pipShowing(app);
+  const w = windowParts(pip);
+  await expect(w.goLive).toBeEnabled();
+  // A disabled button loses the keyboard at the next frame: the answer is held back for many.
+  await answersLate(app, 'tools:command', 600);
+  for (const key of [w.goLive, w.swap]) {
+    await expect(key).toBeEnabled();
+    await key.focus();
+    await pip.keyboard.press('Enter');
+    await expect(key).toHaveAttribute('aria-disabled', 'true');
+    await expect(key, 'while the answer is on the way').toBeFocused();
+    await pip.keyboard.press('Enter');
+    if (key === w.goLive) await expect(w.state).toContainText('LIVE');
+    else await expect.poll(async () => (await pipNow(win))?.swapped ?? null).toBe(true);
+    await expect(key, 'and once it came').toBeFocused();
+  }
+  // The second press of Swap was not kept for later: the picture is still the big one well after its answer's time.
+  const swappedAt = (await pipNow(win))?.changed?.at ?? 0;
+  await expect.poll(() => Date.now() - swappedAt).toBeGreaterThanOrEqual(1500);
+  expect((await pipNow(win))?.swapped).toBe(true);
+  await expect(w.swap).toBeFocused();
 });
 
 test('by the keyboard alone: the window’s controls in order, each with its ring; the show’s keys keep working in LIVE’s window while it is open, and a choice the mouse made there never takes the arrow keys from Next', async () => {

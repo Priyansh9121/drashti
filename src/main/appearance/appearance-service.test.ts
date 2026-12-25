@@ -135,6 +135,35 @@ describe('AppearanceService', () => {
     expect(service.nowFor(win as never, 'none').id).toBe('s75');
   });
 
+  it('tells the access page what comes after it was drawn, the graphics chip’s word too, in the colour it keeps to', () => {
+    let chip: 'unknown' | 'yes' = 'unknown';
+    const service = createConsoleAppearanceService({
+      userData: fresh(),
+      say: () => undefined,
+      chip: () => chip,
+    });
+    service.start(new Computer(false));
+    expect(service.choose('s82')).toBe(true);
+    const access = aWindow();
+    const other = aWindow();
+    service.track(access.win as never, 's83');
+    service.track(other.win as never);
+    chip = 'yes';
+    service.chipMayHaveChanged();
+    expect(access.sent.at(-1)).toMatchObject({ id: 's83', base: 'dark', chip: 'yes' });
+    expect(access.colours.at(-1)).toBe('#060505');
+    expect(other.sent.at(-1)).toMatchObject({ id: 's82', chip: 'yes' });
+    expect(other.colours.at(-1)).not.toBe('#060505');
+    // Another colour chosen, and its window shown: it stays in its own.
+    expect(service.choose('s75')).toBe(true);
+    expect(access.sent.at(-1)).toMatchObject({ id: 's83' });
+    // The same page looked again (it was loaded anew): its window is still told once of each thing.
+    service.track(access.win as never, 's83');
+    const told = access.sent.length;
+    access.change('show');
+    expect(access.sent.slice(told)).toMatchObject([{ id: 's83' }]);
+  });
+
   it('follows the computer by default, turning with it, and tells each window at once', () => {
     const dir = fresh();
     const said: string[] = [];

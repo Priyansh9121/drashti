@@ -262,9 +262,11 @@ test('native rapid show controls: trusted press to command acknowledgement and o
         if (action.name === 'Clear all then Put it back') {
           const box = await button.boundingBox();
           if (!box) throw new Error('Clear all must be on screen');
-          const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
-          await win.mouse.click(...at, { delay: 10 });
-          await win.mouse.click(...at, { delay: 10 });
+          await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          for (const _ of [1, 2]) {
+            await win.mouse.down();
+            await win.mouse.up();
+          }
         } else await button.dblclick({ delay: 10 });
         await expect
           .poll(() =>

@@ -76,7 +76,7 @@ test('approved Console list selection is a key in the colour’s own paint, with
       await expect(pill).toHaveAttribute('aria-hidden', 'true');
       const selected = win.getByTestId('library-button');
       // Keys of another tone than the window (dark ones in a light window of glass, `kt`) have words of their own.
-      const words = ('kt' in palette.t && palette.t.kt) || palette.t.tx;
+      const words = 'kt' in palette.t ? (palette.t.kt ?? palette.t.tx) : palette.t.tx;
       await expect(selected).toHaveCSS('color', cssPaint30(words));
       // Its face from its top to its foot, so wherever the words lie on it.
       for (const part of ['var(--k3-face-a)', 'var(--k3-face-b)', 'var(--k3-foot)'])

@@ -59,6 +59,8 @@ export interface HallMoveScene {
     width: number,
     height: number,
   ) => HTMLCanvasElement | null;
+  /** Whether the chip has given it up: it never draws again. */
+  lost: () => boolean;
   dispose: () => void;
 }
 /** `width` and `height`: what it is drawn at first. */
@@ -143,10 +145,36 @@ export function createHallMoveScene(doc: Document, width: number, height: number
       // Lost while it drew: said now, for the Fade, rather than one frame of nothing.
       return gl.isContextLost() ? null : scene;
     },
+    lost: () => gl.isContextLost(),
     dispose() {
       shown.fill(undefined);
       small.width = small.height = 0;
       leaveThenRelease(null, () => gl.getExtension('WEBGL_lose_context')?.loseContext());
+    },
+  };
+}
+
+/**
+ * A page's one scene, for every change it has in at once: a hall's warm-up has all eight, twice. With a canvas each,
+ * the page asked for more of them than Chromium lets it keep (16), and Chromium takes the longest unused away. They
+ * take turns on it at one size, the screen's: a new size at every turn would have the page wait for the chip.
+ */
+const pageScenes = new WeakMap<Document, { scene: HallMoveScene; users: number }>();
+function takePageScene(doc: Document, width: number, height: number): HallMoveScene {
+  let page = pageScenes.get(doc);
+  // A lost one is left to those that have it: they fade.
+  if (!page || page.scene.lost()) {
+    page = { scene: createHallMoveScene(doc, width, height), users: 0 };
+    pageScenes.set(doc, page);
+  }
+  const mine = page;
+  mine.users++;
+  return {
+    ...mine.scene,
+    dispose() {
+      if (--mine.users > 0) return;
+      if (pageScenes.get(doc) === mine) pageScenes.delete(doc);
+      mine.scene.dispose();
     },
   };
 }
@@ -156,7 +184,7 @@ export function createHallMoveBackend(canvas: HTMLCanvasElement): OutputEffectBa
   const context = canvas.getContext('2d', { alpha: true });
   if (!context) throw new Error('No surface for this slide change');
   const first = whirlwindSize31(canvas.width, canvas.height);
-  const scene = createHallMoveScene(canvas.ownerDocument, first.w, first.h);
+  const scene = takePageScene(canvas.ownerDocument, first.w, first.h);
   let disposed = false;
   return {
     draw(

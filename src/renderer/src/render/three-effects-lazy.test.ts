@@ -260,8 +260,8 @@ describe('Through the universes, with its worlds not made yet', () => {
     };
     return { piece, shader, come: (here: boolean) => come(here) };
   };
-  const bound = () => {
-    const x = shaderFixture({ kind: 'universes', shader: 'universes' });
+  const bound = (extra: Partial<ShaderBindingOptions> = {}) => {
+    const x = shaderFixture({ kind: 'universes', shader: 'universes', ...extra });
     return { ...x, binding: bindTransitionShader(x.options, x.capture) };
   };
 
@@ -282,12 +282,15 @@ describe('Through the universes, with its worlds not made yet', () => {
     expect(piece.letGoUniverses).toHaveBeenCalledOnce();
   });
 
-  it('there once the slide is fading in: it fades to its end; but a clock that stands (the warm-up’s) is not late', async () => {
-    for (const [after, result] of [
-      [0.31, 'pending'],
-      [0.3, 'painted'],
+  it('there once the slide is fading in: it fades to its end; a clock that stands is not late, nor is the warm-up', async () => {
+    for (const [after, unseen, result] of [
+      [0.31, false, 'pending'],
+      [0.3, false, 'painted'],
+      // It moves its clock on a moment once its frames are drawn: on a busy page the worlds came after that, and were
+      // never drawn there.
+      [0.31, true, 'painted'],
     ] as const) {
-      const { binding } = bound();
+      const { binding } = bound({ unseen });
       const { piece, come } = held();
       binding?.paint(0.3, 0.3, size);
       moments.arrive(piece);

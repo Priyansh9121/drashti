@@ -96,7 +96,7 @@ describe('the arrival', () => {
   });
   it('never shows two suns: the one at the edge goes on from where it stands, or a new one comes alone', () => {
     for (const seconds of from)
-      for (const s of [0.1, 0.4, 0.8, ARRIVAL_S, 2.5, 4]) {
+      for (const s of [0.1, 0.25, 0.45, ARRIVAL_S, 2.5, 4]) {
         const now = arriving(seconds, s);
         const at = onPicture(now.sun, cameraOf(now.orbit));
         if (now.ownSun) {
@@ -104,15 +104,15 @@ describe('the arrival', () => {
           expect(now.arrival[1]).toBeCloseTo(at?.[1] ?? 9, 6);
         }
       }
-    expect(arriving(3, 0.4).ownSun).toBe(true);
-    expect(arriving(27, 0.4).ownSun).toBe(false);
+    expect(arriving(3, 0.25).ownSun).toBe(true);
+    expect(arriving(27, 0.25).ownSun).toBe(false);
   });
-  it('is a hint while the tick is drawn, then fills the window without turning back, from any hour', () => {
-    // Drashti's own window waits for it, 1.2 s after the yes at most, which the page hears 0.1 s late.
-    expect(ARRIVAL_S).toBeLessThanOrEqual(1);
+  it('is a hint as the tick begins, then fills the window without turning back, from any hour', () => {
+    // Drashti's own window waits for it, 0.75 s after the yes at most, which the page hears 0.1 s late.
+    expect(ARRIVAL_S).toBeLessThanOrEqual(0.65);
     for (const seconds of from) {
-      expect(arriving(seconds, 0.3).arrival[2]).toBeGreaterThan(0);
-      expect(arriving(seconds, 0.3).arrival[2]).toBeLessThan(0.12);
+      expect(arriving(seconds, 0.2).arrival[2]).toBeGreaterThan(0);
+      expect(arriving(seconds, 0.2).arrival[2]).toBeLessThan(0.12);
       let last = 0;
       for (let s = 0; s <= ARRIVAL_S; s += 0.02) {
         const now = arriving(seconds, s).arrival[2];
