@@ -130,7 +130,6 @@ export function MovingLowerThird({
   shownAt,
   leaving,
   canvas,
-  lift = 0,
   movement = 'calm',
   covered = false,
 }: {
@@ -139,7 +138,6 @@ export function MovingLowerThird({
   shownAt: number;
   leaving: { at: number } | null;
   canvas: Size;
-  lift?: number;
   movement?: Movement;
   /** Under a cover: words it hid never go out in the change that takes the cover off (was-covered.ts). */
   covered?: boolean;
@@ -234,7 +232,7 @@ export function MovingLowerThird({
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: canvas.height * 0.06 + lift,
+        bottom: canvas.height * 0.06,
         display: 'flex',
         justifyContent: 'center',
       }}
@@ -289,7 +287,6 @@ export function SlideLowerThird({
   slideOff,
   languages,
   canvas,
-  lift = 0,
   movement,
   covered = false,
 }: {
@@ -297,8 +294,6 @@ export function SlideLowerThird({
   slideOff: { at: number } | null;
   languages: readonly Lang[] | null;
   canvas: Size;
-  /** Canvas pixels to keep clear at the bottom. */
-  lift?: number;
   movement: Movement;
   covered?: boolean;
 }) {
@@ -310,7 +305,6 @@ export function SlideLowerThird({
       shownAt={layer?.shownAt ?? 0}
       leaving={slideOff}
       canvas={canvas}
-      lift={lift}
       movement={movement}
       covered={covered}
     />

@@ -17,16 +17,10 @@ import './arrangement-left.css';
 export interface ArrangementListColumnProps {
   platform: string;
   foot: ReactNode;
-  /** Optional existing wallpaper content for callers that still provide it in the list column. */
-  legacyWallpapers?: ReactNode;
 }
 
 /** One body for every arrangement. Geometry alone mirrors the list column in D. */
-export function ArrangementListColumn({
-  platform,
-  foot,
-  legacyWallpapers = null,
-}: ArrangementListColumnProps) {
+export function ArrangementListColumn({ platform, foot }: ArrangementListColumnProps) {
   const byFolder = usePlaylistFolders();
   const libraryOpen = useLibraryTab((state) => state.open);
   // The library's sheet over the playlists, unless it stands aside for a drag from it (Session 44): then a playlist
@@ -52,7 +46,6 @@ export function ArrangementListColumn({
             </div>
           }
           bottom={byFolder ? <PlaylistFolders /> : null}
-          wallpapers={legacyWallpapers}
           over={
             <>
               <LibrarySheet platform={platform} />

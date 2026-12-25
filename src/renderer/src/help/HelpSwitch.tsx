@@ -1,6 +1,5 @@
 import './help.css';
 import { useEffect } from 'react';
-import type { ReactNode } from 'react';
 import { useMode } from '../operator/mode-store';
 import { cx } from '../ui/cx';
 import { Tooltip } from '../ui/Tooltip';
@@ -44,25 +43,16 @@ const NARROW = 'max-[1280px]:w-6 max-[1280px]:justify-center max-[1280px]:px-0';
 
 export function HelpSwitch({
   platform,
-  ask = null,
   className,
 }: {
   platform: string;
   /** Its height where it stands: the strip of show controls' 32 px since alpha.28.1 (its buttons' one row). */
   className?: string;
-  /**
-   * The status bar's own ? (useWhatIsThis's, null while Help is off), after the switch: gone below 1280 px, as the
-   * header's are, so a narrow bar holds no more than it did with its ? alone.
-   */
-  ask?: ReactNode;
 }) {
   const on = useHelp((s) => s.on);
   const simple = useMode((s) => s.mode === 'simple');
   // Help › Show Help in the menu bar, ticked as this switch is, both ways (alpha.24, helpmenu).
   useEffect(() => connectHelpMenu(window.drashti.app), []);
-  // The bar's ? room held inside Help's own wrapper, 4 px after it (alpha.28 UI pass, P1: audit topbar S2): until then it
-  // was a part of the bar of its own, with the bar's 12 px either side, so Help and what follows had a hole between
-  // them with Help off (about 90 px, with the calendar's held room).
   return (
     <span className="flex shrink-0 items-center gap-1">
       <Tooltip content={helpTip(platform, simple)}>
@@ -91,7 +81,6 @@ export function HelpSwitch({
           <span className="max-[1280px]:sr-only">Help</span>
         </button>
       </Tooltip>
-      {ask !== null && <span className="flex max-[1280px]:hidden">{ask}</span>}
     </span>
   );
 }

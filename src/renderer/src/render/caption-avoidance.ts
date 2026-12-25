@@ -12,7 +12,6 @@ export function useCaptionAvoidance(
   band: RefObject<HTMLDivElement | null>,
   canvas: Size,
   place: CaptionPlace | undefined,
-  lift: number,
   content: string,
   layers: Layers,
   /** Canvas pixels along the top taken by what is drawn over it (CaptionsView's `below`): a top band starts below. */
@@ -40,7 +39,7 @@ export function useCaptionAvoidance(
           return [{ top, bottom: top + box.offsetHeight }];
         })
         .sort((a, b) => (place === 'bottom' ? b.top - a.top : a.bottom - b.bottom));
-      let top = place === 'bottom' ? canvas.height - edge - lift - height : edge + below;
+      let top = place === 'bottom' ? canvas.height - edge - height : edge + below;
       for (const box of regions) {
         if (top + height + gap <= box.top || top - gap >= box.bottom) continue;
         top = place === 'bottom' ? box.top - gap - height : box.bottom + gap;
@@ -63,5 +62,5 @@ export function useCaptionAvoidance(
       mutation.disconnect();
       resize.disconnect();
     };
-  }, [root, band, canvas.height, canvas.width, place, lift, content, layers, below]);
+  }, [root, band, canvas.height, canvas.width, place, content, layers, below]);
 }
