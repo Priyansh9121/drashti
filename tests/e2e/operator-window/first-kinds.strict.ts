@@ -44,9 +44,30 @@ test.afterEach(async () => {
 const madeAll = (page: Page) => page.evaluate((mark) => performance.getEntriesByName(mark).length, MADE);
 type Command = Parameters<PageGlobals['drashti']['engine']['dispatch']>[0];
 
+type ScreenWatched = typeof globalThis & { drashtiTestScreenChanges?: string[] };
+/** Notes each change of the computer's own screens, from now on. */
+const watchScreens = () =>
+  app.evaluate(({ screen }) => {
+    const seen: string[] = [];
+    (globalThis as ScreenWatched).drashtiTestScreenChanges = seen;
+    const note = (what: string) => {
+      seen.push(`${new Date().toISOString()} ${what}`);
+    };
+    screen.on('display-added', () => {
+      note('one added');
+    });
+    screen.on('display-removed', () => {
+      note('one gone');
+    });
+    screen.on('display-metrics-changed', (_event, _display, what) => {
+      note(`changed (${what.join(', ')})`);
+    });
+  });
+
 /** Drashti with a hall, and all it asks of the chip traced from its start. */
 async function traced() {
   ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' }));
+  await watchScreens();
   await app.evaluate(({ contentTracing }) =>
     contentTracing.startRecording({
       recording_mode: 'record-until-full',
@@ -126,6 +147,12 @@ async function nothingNew(): Promise<void> {
     writeFileSync(join(process.env['A31_OUT'], 'programs.json'), JSON.stringify([...seen], null, 1));
   test.skip(seen.size === 0, 'Chromium names no programs with this graphics chip');
   console.log(`${String(seen.size)} programs in all; new in the show: ${JSON.stringify(firsts, null, 1)}`);
+  // A screen whose colours change has every window drawn in others, by other programs (25 Dec 2026: the garland's one, a
+  // second after such a change). Red with that reason, never passed over: what is new then says nothing of the list.
+  const changes = await app.evaluate(
+    () => (globalThis as ScreenWatched).drashtiTestScreenChanges ?? ['its screens were never watched'],
+  );
+  expect.soft(changes, "the computer's own screen changed under the test: run it again").toEqual([]);
   expect(firsts).toEqual({});
 }
 
