@@ -198,6 +198,29 @@ describe('updates', () => {
     expect(readFileSync(t.installed[0] ?? '').equals(body)).toBe(true);
   });
 
+  it('look once a day by itself, also after the clock was set back a year (alpha.31)', async () => {
+    const r = await releases({}, (base) => manifestFor(base, '1.0.0', 'placeholder.exe', Buffer.alloc(1)));
+    const day = 24 * 3600 * 1000;
+    const clock = vi.spyOn(Date, 'now');
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      const at = 1_800_000_000_000;
+      clock.mockReturnValue(at);
+      const u = service(r.base).make();
+      expect(await u.check()).toMatchObject({ ok: true, view: { phase: 'up-to-date' } });
+      for (const now of [at, at - 365 * day]) {
+        clock.mockReturnValue(now);
+        timers.mockClear();
+        u.setAutoCheck(true);
+        expect(timers.mock.calls.map((call) => call[1])).toEqual([day]);
+      }
+      u.quit();
+    } finally {
+      timers.mockRestore();
+      clock.mockRestore();
+    }
+  });
+
   it('say when the say-so could not be saved (a full disk), and never install at quit while the switch is off', async () => {
     const body = Buffer.alloc(300_000, 7);
     const r = await releases({ 'Drashti-1.0.1-setup-x64.exe': body }, (base) =>
