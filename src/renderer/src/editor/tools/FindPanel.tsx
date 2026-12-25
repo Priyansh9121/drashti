@@ -4,16 +4,16 @@ import { CountWords31 } from '../../ui/numbers/CountWords';
 import { Button, IconButton } from '../../ui/buttons/Button';
 import { TextInput } from '../../ui/panels/Field';
 import { CaseSensitive, ChevronDown, ChevronUp, WholeWord, X } from '../../ui/drawing/icons';
-import { commit, select, showSlide, useEditor } from '../editor-store';
-import { findMatches, matchContext, pdfFindStatus, replaceMatches } from './find-replace';
+import { select, showSlide, useEditor } from '../editor-store';
+import { findMatches, matchContext, pdfFindStatus, replaceFound } from './find-replace';
 import { finishTextEditing } from '../words/TextBoxEditor';
 
 /*
  * Find and replace across the presentation (Session 55, Part 17a, the Words group): over the slide, at the top of its
  * area, while the slides are edited. The words looked for are counted across every slide ("2 of 5"); Next and
  * Previous go to each, showing its slide and choosing its text box, with its words round it said; Replace changes the
- * one shown, Replace all every one, one step for Undo either way. Match case and Whole words as a presentation program
- * has them. ⌘F (Ctrl+F) opens it with the words to find chosen; Esc closes it.
+ * one shown and goes on to the next, Replace all every one, one step for Undo either way. Match case and Whole words
+ * as a presentation program has them. ⌘F (Ctrl+F) opens it with the words to find chosen; Esc closes it.
  */
 
 export function FindPanel({ onClose }: { onClose: () => void }) {
@@ -56,15 +56,13 @@ export function FindPanel({ onClose }: { onClose: () => void }) {
   };
   const step = (by: 1 | -1) => {
     if (matches.length === 0) return;
-    go((at + by + matches.length) % matches.length);
+    // Past the last one (-1): Next goes to the first, Previous to the last.
+    go((Math.max(at, by < 0 ? 0 : -1) + by + matches.length) % matches.length);
   };
   const replace = (all: boolean) => {
-    const now = useEditor.getState().doc;
-    if (!now || !match) return;
-    finishTextEditing();
-    const which = all ? matches : [match];
-    commit(replaceMatches(now, which, replacement));
-    setSaid(`Replaced ${String(which.length)}.`);
+    const done = replaceFound(query, { matchCase, wholeWords }, all ? null : at, replacement);
+    if (done && !all) setCurrent(done.at);
+    setSaid(done && `Replaced ${String(done.replaced)}.`);
   };
   const count =
     query.trim() === ''
@@ -162,7 +160,12 @@ export function FindPanel({ onClose }: { onClose: () => void }) {
         <Button size="sm" disabled={!match} data-testid="replace-one" onClick={() => replace(false)}>
           Replace
         </Button>
-        <Button size="sm" disabled={!match} data-testid="replace-all" onClick={() => replace(true)}>
+        <Button
+          size="sm"
+          disabled={matches.length === 0}
+          data-testid="replace-all"
+          onClick={() => replace(true)}
+        >
           Replace all
         </Button>
       </div>
