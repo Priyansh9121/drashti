@@ -53,9 +53,19 @@ const LOOK = `(() => {
 const windowOf = (app: ElectronApplication, kind: keyof typeof PAGE) =>
   app.evaluate(
     async ({ BrowserWindow }, [page, look]) => {
-      const found = BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes(page));
+      // One whose page is gone, on its way out itself, has no address to ask for: it counts until it has gone.
+      const pageGone = (w: Electron.BrowserWindow) => w.webContents.isDestroyed();
+      const found = BrowserWindow.getAllWindows().filter(
+        (w) => pageGone(w) || w.webContents.getURL().includes(page),
+      );
       const [win] = found;
-      if (!win || found.length > 1 || win.webContents.isCrashed() || win.webContents.isLoading())
+      if (
+        !win ||
+        found.length > 1 ||
+        pageGone(win) ||
+        win.webContents.isCrashed() ||
+        win.webContents.isLoading()
+      )
         return { windows: found.length, pid: 0, shows: '' };
       const pid = win.webContents.getOSProcessId();
       // A page that dies as it is asked never answers: its death does.
@@ -155,7 +165,8 @@ for (const kind of KINDS)
     process.kill((await windowOf(app, kind)).pid, 'SIGKILL');
     await expect.poll(async () => (await windowOf(app, kind)).pid).toBe(0);
     await app.evaluate(({ BrowserWindow }, page) => {
-      for (const w of BrowserWindow.getAllWindows()) if (w.webContents.getURL().includes(page)) w.close();
+      for (const w of BrowserWindow.getAllWindows())
+        if (!w.webContents.isDestroyed() && w.webContents.getURL().includes(page)) w.close();
     }, PAGE[kind]);
     await expect.poll(() => windowOf(app, kind)).toEqual(NONE);
     await holdStill(async () => (await windowOf(app, kind)).windows === 0, 2500, `${kind} stays closed`);
