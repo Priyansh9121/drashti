@@ -118,7 +118,11 @@ async function appearance(app: ElectronApplication, win: Page, look: Look): Prom
   await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
 }
 
-/** How far each clear's line stands from the bar just outside it, as the picture shows them, half way down its two sides. */
+/**
+ * How far each clear's line stands from the bar just outside it, as the picture shows them, in the middle of its two long
+ * sides. (On a screen of one pixel to a px the short ones can lie half way between two, as the words' widths have it, and
+ * are then two pixels of half the strength.)
+ */
 async function linesAgainstTheBar(win: Page) {
   const { width, rgba } = decodePng(await win.screenshot({ scale: 'css', animations: 'disabled' }));
   const at = (x: number, y: number) =>
@@ -132,12 +136,14 @@ async function linesAgainstTheBar(win: Page) {
   for (const room of await win.locator('[data-clear-room]').all()) {
     const box = await room.locator('button').boundingBox();
     if (!box) throw new Error('No room for a clear');
-    const y = box.y + box.height / 2;
+    const x = box.x + box.width / 2;
+    const [top, foot] = [Math.round(box.y), Math.round(box.y + box.height)];
     for (const [side, on, beside] of [
-      ['left', Math.ceil(box.x), Math.ceil(box.x) - 3],
-      ['right', Math.floor(box.x + box.width) - 1, Math.floor(box.x + box.width) + 2],
+      // Inside the key's own border, which is clear here.
+      ['top', top + 1, top - 3],
+      ['foot', foot - 2, foot + 2],
     ] as const) {
-      const [mark, bar] = [hex(at(on, y)), hex(at(beside, y))];
+      const [mark, bar] = [hex(at(x, on)), hex(at(x, beside))];
       lines.push({
         layer: await room.getAttribute('data-clear-room'),
         side,
