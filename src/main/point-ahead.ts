@@ -1,5 +1,5 @@
 import type { DeckSlide } from '../shared/deck';
-import type { ChangeAhead } from '../shared/phase2-transition-registry';
+import { type ChangeAhead, isChangeAhead } from '../shared/phase2-transition-registry';
 import {
   NOTHING_POINTED,
   type PointAt,
@@ -31,6 +31,8 @@ function or<T>(none: T, ask: () => T): T {
 
 /** How often memory is looked at again while a clip is loaded ahead (ms). */
 export const MEMORY_CHECK_MS = 5000;
+/** What is open is read for so long at once (ms). */
+const PORTION_MS = 3;
 
 /** What the operator's window has open: a presentation, a playlist, or both. */
 export interface OpenNow {
@@ -45,10 +47,8 @@ export interface PointAheadDeps {
   room: (again: boolean) => boolean;
   /** The style of the saved lower third with this id. */
   styleOf: (id: string) => string | null;
-  /** The presentations in a playlist. */
-  presentationsIn: (playlistId: string) => readonly string[];
-  /** The slide changes of a presentation (null: of any) that take a while to be made ready. */
-  changesOf: (presentationId: string | null) => readonly ChangeAhead[];
+  /** The kinds of slide change in what is open, a little read at each step. */
+  changesIn: (open: OpenNow) => Iterable<string | null>;
   /** Whether the stream or a recording runs now. */
   onAir: () => boolean;
   /** Tell every screen that loads ahead what to load for the pointer. */
@@ -105,19 +105,24 @@ export class PointAhead {
   }
 
   /**
-   * The slide changes of what is open, read again: one may have been chosen just now. A long playlist's presentations
-   * one in a turn, so that no press waits for them all.
+   * The slide changes of what is open that take a while to be made ready, read again: one may have been chosen just now.
+   * In small portions, so that no press waits for a heavy presentation or a long playlist.
    */
   async read(): Promise<void> {
     // Its own from here: one that is read again, or closed, takes this one's place.
     const open = (this.open = { ...this.open });
-    const { presentationId, playlistId } = open;
-    const inIt = playlistId === null ? [] : or([], () => this.deps.presentationsIn(playlistId));
     const all = new Set<ChangeAhead>();
-    for (const [i, id] of [presentationId, ...inIt].entries()) {
-      if (i > 0) await new Promise(setImmediate);
-      if (open !== this.open) return;
-      for (const kind of or([], () => this.deps.changesOf(id))) all.add(kind);
+    let since = performance.now();
+    try {
+      for (const kind of this.deps.changesIn(open)) {
+        if (kind !== null && isChangeAhead(kind)) all.add(kind);
+        if (performance.now() - since < PORTION_MS) continue;
+        await new Promise(setImmediate);
+        if (open !== this.open) return;
+        since = performance.now();
+      }
+    } catch {
+      // What cannot be read has none, or those found before it.
     }
     this.changes = [...all];
     this.update();

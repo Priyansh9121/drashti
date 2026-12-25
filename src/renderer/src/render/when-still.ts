@@ -72,6 +72,12 @@ const filmMoves = (): boolean =>
 let filmAt = -Infinity;
 const waitsForFilm = (ahead: Ahead): boolean =>
   ahead.chip === true && !ahead.now?.() && Math.abs(engineNow() - filmAt) < QUIET_MS;
+const sinceChanged = (now: number): number => Math.min(Math.abs(sinceChange(now)), sinceShowChanged());
+/** Whether nothing of the show moves now, nor has for three seconds: a film, on any screen. */
+export const allStands = (): boolean => {
+  const now = engineNow();
+  return !filmMoves() && Math.abs(now - filmAt) >= QUIET_MS && showStands(document, sinceChanged(now));
+};
 
 /** How long after a turn of `ahead` its next one is (ms); null: it has none now. */
 function pace(ahead: Ahead): number | null {
@@ -80,7 +86,7 @@ function pace(ahead: Ahead): number | null {
   if (hidden() || lastSeconds(getCurrentEngineState()?.timers ?? [], now)) return null;
   if (ahead.now?.()) return comesOrGoes(document) ? null : pauseMs;
   if (waitsForFilm(ahead)) return null;
-  const since = Math.min(Math.abs(sinceChange(now)), sinceShowChanged());
+  const since = sinceChanged(now);
   if (showStands(document, since)) {
     stoodAt = now;
     return pauseMs;

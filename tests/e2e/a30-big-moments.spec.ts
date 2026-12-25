@@ -29,7 +29,7 @@ import { recordMomentHall, timeMomentHall } from './big-moment-recording';
 import { makeTestVideo } from './test-media';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { pressDuringMoment } from './big-moment-controls';
-import { streamWatched } from './hall-looks';
+import { dispatch, streamWatched } from './hall-looks';
 import { gridOf } from './pixels';
 import { momentOccupancy } from './big-moment-occupancy';
 import { decodePng } from './png-decode';
@@ -391,23 +391,7 @@ for (const moment of moments)
         fps: 30,
         h264: true,
       });
-      const [videoId] = await importAndGetIds(win, [video]);
-      if (!videoId) throw new Error('No background video');
-      expect(
-        await win.evaluate(
-          (mediaId) =>
-            (globalThis as PageGlobals).drashti.engine.dispatch({
-              type: 'setBackground',
-              background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
-            }),
-          videoId,
-        ),
-      ).toMatchObject({ ok: true });
-      const videoSelector = `[data-layer="background"] video[data-media-id="${videoId}"]`;
-      await hall.waitForFunction((selector) => {
-        const v = document.querySelector<HTMLVideoElement>(selector);
-        return v && !v.paused && v.readyState >= 2 && v.currentTime > 0;
-      }, videoSelector);
+      await playBehind(win, hall, video);
       const timing = [];
       for (const kind of ['dissolve', moment.kind] as const) {
         await setTransition(win, id, { kind, durationMs: kind === 'dissolve' ? 500 : moment.durationMs });
@@ -428,6 +412,18 @@ for (const moment of moments)
       await app.close();
     }
   });
+
+/** A film goes round behind the slides, in the hall. */
+async function playBehind(win: Page, hall: Page, file: string): Promise<void> {
+  const [mediaId] = await importAndGetIds(win, [file]);
+  if (!mediaId) throw new Error('No background video');
+  const background = { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true };
+  expect(await dispatch(win, { type: 'setBackground', background })).toMatchObject({ ok: true });
+  await hall.waitForFunction((selector) => {
+    const v = document.querySelector<HTMLVideoElement>(selector);
+    return v && !v.paused && v.readyState >= 2 && v.currentTime > 0;
+  }, `[data-layer="background"] video[data-media-id="${mediaId}"]`);
+}
 
 /** The worlds' pictures are held back in the hall, as on a slow disk or the mandir's Wi-Fi, and counted as asked for. */
 const holdWorldPictures = (hall: Page) =>
@@ -455,21 +451,34 @@ const letWorldPicturesCome = async (hall: Page): Promise<number> => {
   return worldPicturesAsked(hall);
 };
 
+/** A film of its own for what waits while one moves. */
+const FILM = { seconds: 8, width: 640, height: 360, fps: 30, h264: true };
+
+/** Drashti with one hall screen whose motion is not reduced. */
+async function inTheHall(run: (its: { app: ElectronApplication; win: Page; hall: Page }) => Promise<void>) {
+  const { app } = await launchApp({
+    DRASHTI_TEST_CLOCK_HOLD: '1',
+    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+  });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win, 'Moment hall', 0);
+    const hall = await outputPage(app);
+    await outputReady(hall);
+    await hall.emulateMedia({ reducedMotion: 'no-preference' });
+    await run({ app, win, hall });
+  } finally {
+    await holdClock(app, null);
+    await app.close();
+  }
+}
+
 if (!asked || asked === 'universes') {
   test('universes, open in the window and never live yet: its worlds are made before its first press', async () => {
     test.setTimeout(120_000);
-    const { app } = await launchApp({
-      DRASHTI_TEST_CLOCK_HOLD: '1',
-      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
-      DRASHTI_WINDOWED_OUTPUTS: '1',
-    });
-    try {
-      const win = await operatorPage(app);
-      await operatorReady(win);
-      await setUpScreen(win, 'Moment hall', 0);
-      const hall = await outputPage(app);
-      await outputReady(hall);
-      await hall.emulateMedia({ reducedMotion: 'no-preference' });
+    await inTheHall(async ({ app, win, hall }) => {
       const words = ['Placeholder one', 'Placeholder two', 'Placeholder three'].map((words) => ({ words }));
       const cut = { kind: 'cut', durationMs: 0 } as const;
       const live = await makeSlides(win, 'Big moment before', words, cut);
@@ -483,35 +492,74 @@ if (!asked || asked === 'universes') {
       expect(await worldPicturesAsked(hall)).toBe(0);
       // Chosen for its last slide, with another presentation on the screens: the hall begins, and nobody has pressed.
       await setTransition(win, id, { kind: 'universes', durationMs: 2800 }, 2);
-      await expect.poll(() => worldPicturesAsked(hall)).toBeGreaterThan(0);
+      // Once the show has stood still for three seconds.
+      await expect.poll(() => worldPicturesAsked(hall), { timeout: 15_000 }).toBeGreaterThan(0);
       await letWorldPicturesCome(hall);
-      await letTimePass(hall, 2000, 'the worlds are made');
+      await expect(hall.locator('html')).toHaveAttribute('data-worlds', 'ready');
       // That slide is pressed itself: neither the first nor the one that Next would have shown.
       await holdClock(app, await app.evaluate(() => Date.now()));
       expect(await goLive(win, id, 2)).toMatchObject({ ok: true });
       await holdClock(app, (await engineState(win)).layers.slide?.shownAt ?? 0);
       await expect(hall.locator('[data-transition-shader="universes"]')).toBeVisible();
       await expect(hall.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'universes');
-    } finally {
-      await holdClock(app, null);
-      await app.close();
-    }
+    });
+  });
+
+  test('universes, open beside a film that moves: its worlds are made once the film stands, not before', async () => {
+    test.setTimeout(120_000);
+    await inTheHall(async ({ app, win, hall }) => {
+      const words = ['Placeholder one', 'Placeholder two', 'Placeholder three'].map((words) => ({ words }));
+      const cut = { kind: 'cut', durationMs: 0 } as const;
+      const live = await makeSlides(win, 'Big moment before', words, cut);
+      const id = await makeSlides(win, 'Big moment open', words, cut);
+      await setTransition(win, id, { kind: 'universes', durationMs: 2800 }, 2);
+      expect(await goLive(win, live, 0)).toMatchObject({ ok: true });
+      await playBehind(win, hall, await makeTestVideo(hall, test.info().outputPath('behind.mp4'), FILM));
+      await holdWorldPictures(hall);
+      await openLibrary(win);
+      await win.getByTestId('presentation-row').filter({ hasText: 'Big moment open' }).click();
+      await letTimePass(hall, 6000, 'they would have been made twice over, had the film stood');
+      expect(await worldPicturesAsked(hall)).toBe(0);
+      const playing = { layer: 'background' };
+      expect(await dispatch(win, { type: 'pausePlaying', playing })).toMatchObject({ ok: true });
+      await expect.poll(() => worldPicturesAsked(hall), { timeout: 15_000 }).toBeGreaterThan(0);
+      await letWorldPicturesCome(hall);
+      await expect(hall.locator('html')).toHaveAttribute('data-worlds', 'ready');
+      // The film goes on, and the change is itself beside it.
+      expect(await dispatch(win, { type: 'resumePlaying', playing })).toMatchObject({ ok: true });
+      await holdClock(app, await app.evaluate(() => Date.now()));
+      expect(await goLive(win, id, 2)).toMatchObject({ ok: true });
+      await holdClock(app, (await engineState(win)).layers.slide?.shownAt ?? 0);
+      await expect(hall.locator('[data-transition-shader="universes"]')).toBeVisible();
+    });
+  });
+
+  test('universes, live over a film that moves: its worlds are made as Next comes to it, and it is itself', async () => {
+    test.setTimeout(120_000);
+    await inTheHall(async ({ app, win, hall }) => {
+      const words = ['Placeholder one', 'Placeholder two', 'Placeholder three'].map((words) => ({ words }));
+      const id = await makeSlides(win, 'Big moment live', words, { kind: 'cut', durationMs: 0 });
+      await setTransition(win, id, { kind: 'universes', durationMs: 2800 }, 2);
+      await playBehind(win, hall, await makeTestVideo(hall, test.info().outputPath('behind.mp4'), FILM));
+      await holdWorldPictures(hall);
+      expect(await goLive(win, id, 0)).toMatchObject({ ok: true });
+      await letTimePass(hall, 6000, 'Next is a cut: they are not wanted yet');
+      expect(await worldPicturesAsked(hall)).toBe(0);
+      expect(await dispatch(win, { type: 'next' })).toMatchObject({ ok: true });
+      await expect.poll(() => worldPicturesAsked(hall)).toBeGreaterThan(0);
+      await letWorldPicturesCome(hall);
+      await expect(hall.locator('html')).toHaveAttribute('data-worlds', 'ready');
+      await holdClock(app, await app.evaluate(() => Date.now()));
+      expect(await dispatch(win, { type: 'next' })).toMatchObject({ ok: true });
+      await holdClock(app, (await engineState(win)).layers.slide?.shownAt ?? 0);
+      await expect(hall.locator('[data-transition-shader="universes"]')).toBeVisible();
+      await expect(hall.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'universes');
+    });
   });
 
   test('universes, with its worlds not ready: a Fade to its end, never black, and nothing of them late', async () => {
     test.setTimeout(180_000);
-    const { app } = await launchApp({
-      DRASHTI_TEST_CLOCK_HOLD: '1',
-      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
-      DRASHTI_WINDOWED_OUTPUTS: '1',
-    });
-    try {
-      const win = await operatorPage(app);
-      await operatorReady(win);
-      await setUpScreen(win, 'Moment hall', 0);
-      const hall = await outputPage(app);
-      await outputReady(hall);
-      await hall.emulateMedia({ reducedMotion: 'no-preference' });
+    await inTheHall(async ({ app, win, hall }) => {
       await holdWorldPictures(hall);
       const id = await makeSlides(
         win,
@@ -568,9 +616,6 @@ if (!asked || asked === 'universes') {
       await expect(canvas).toBeVisible();
       await holdClock(app, next + 1400);
       await expect(canvas).toBeVisible();
-    } finally {
-      await holdClock(app, null);
-      await app.close();
-    }
+    });
   });
 }

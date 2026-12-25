@@ -48,7 +48,9 @@ it('says which presentations are in a playlist, and which slide changes one come
     { kind: 'presentation', presentationId: hymn },
   ]);
   expect(playlists.presentationsIn(sunday)).toEqual([hymn]);
-  expect(presentations.changeKinds(hymn)).toEqual([]);
+  const kinds = (id: string) =>
+    [...new Set(presentations.changeKinds(id))].filter((kind) => kind !== null).sort();
+  expect(kinds(hymn)).toEqual([]);
   const by = (kind: string) => ({ transition: { kind, durationMs: 800 } });
   const set = (table: string, column: string, id: string, value: unknown) =>
     db.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`).run(JSON.stringify(value), id);
@@ -62,9 +64,15 @@ it('says which presentations are in a playlist, and which slide changes one come
     drashti: by('lens'),
     stepTransitions: { 1: by('cut'), 2: by('dawn') },
   });
-  expect(presentations.changeKinds('gone')).toEqual([]);
-  expect(presentations.changeKinds(dhun)).toEqual(['whirlwind']);
-  expect(presentations.changeKinds(hymn).sort()).toEqual(['cut', 'dawn', 'lens', 'universes']);
+  expect(kinds('gone')).toEqual([]);
+  expect(kinds(dhun)).toEqual(['whirlwind']);
+  expect(kinds(hymn)).toEqual(['cut', 'dawn', 'lens', 'universes']);
+  // A slide deleted between two steps of the reading stops nothing.
+  const reading = presentations.changeKinds(hymn);
+  reading.next();
+  reading.next();
+  db.prepare('DELETE FROM slides WHERE id = ?').run(slides[1] ?? '');
+  expect([...reading]).toEqual([null]);
   // A row taken out of the playlist no longer counts.
   playlists.removeItems(playlists.itemsOf(sunday).map((item) => item.id));
   expect(playlists.presentationsIn(sunday)).toEqual([]);

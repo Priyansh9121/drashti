@@ -122,6 +122,8 @@ const SIZES = 6;
 const LAND_NET = [208, 204] as const;
 const LAND_LONG = 9;
 const SLIDE_NET = [36, 20] as const;
+/** So many points of a picture go to the chip at once. */
+const STRIP = 1024 * 512;
 
 /** Where the light comes from. */
 const SUN_ON_EARTH = [-0.72, 0.36, 0.59] as const;
@@ -202,12 +204,12 @@ class Engine {
     await this.programsMade();
     for (const [name, coming] of files) {
       const bitmap = await coming;
-      this.pictures.set(name, this.picture(bitmap, GREY.includes(name), ROUND.includes(name)));
+      await this.picture(name, bitmap);
       bitmap.close();
-      await turn();
     }
     this.plain = gl.createVertexArray();
     this.landNet = this.net(...LAND_NET, 1);
+    await turn();
     this.slideNet = this.net(...SLIDE_NET, 1 / SLIDE_NET[1]);
     for (const world of WORLDS) {
       const place = { world, seed: 0, go: 0, at: 0, roll: 0 };
@@ -271,18 +273,29 @@ class Engine {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
   }
 
-  private picture(bitmap: ImageBitmap, grey: boolean, round: boolean): WebGLTexture {
+  /** Sent to the chip strip after strip: a large one whole holds the page for more than half a frame. */
+  private async picture(name: Picture, bitmap: ImageBitmap): Promise<void> {
     const { gl } = this;
+    const { width, height } = bitmap;
     const texture = gl.createTexture();
+    const [inside, format] = GREY.includes(name) ? [gl.R8, gl.RED] : [gl.RGBA8, gl.RGBA];
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    const [inside, format] = grey ? [gl.R8, gl.RED] : [gl.RGBA8, gl.RGBA];
-    gl.texImage2D(gl.TEXTURE_2D, 0, inside, format, gl.UNSIGNED_BYTE, bitmap);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    this.smooth(round);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, inside, width, height);
+    this.smooth(ROUND.includes(name));
     // The land is seen along itself: without this it is a blur.
     const aslant = gl.getExtension('EXT_texture_filter_anisotropic');
     if (aslant) gl.texParameterf(gl.TEXTURE_2D, aslant.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    return texture;
+    const rows = Math.ceil(STRIP / width);
+    for (let y = 0; y < height; y += rows) {
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      const high = Math.min(rows, height - y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, width, high, format, gl.UNSIGNED_BYTE, bitmap);
+      await turn();
+    }
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.pictures.set(name, texture);
+    await turn();
   }
 
   /** A net of squares: each knot its place across, 0 to 1, and its row times `step`. */

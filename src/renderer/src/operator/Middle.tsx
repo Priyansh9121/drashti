@@ -49,6 +49,13 @@ export function Middle({ platform }: { platform: string }) {
   useEffect(() => {
     sayPointed({ presentationId: selectedId });
   }, [selectedId]);
+  // In Simple Mode there is none.
+  useEffect(
+    () => () => {
+      sayPointed({ presentationId: null });
+    },
+    [],
+  );
   const openId = usePlaylists((s) => s.openId);
   // Today over the middle's own content (alpha.28 UI pass, P8: today-store.ts says when), which stays as it is under
   // it, hidden, so what it shows (an open playlist's place, its keys) is never let go.

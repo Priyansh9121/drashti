@@ -648,7 +648,6 @@ import { narrowPrivateFiles } from './private-files';
 import { NodeRepo } from './db/nodes';
 import { NodeService } from './nodes/node-service';
 import { PointAhead } from './point-ahead';
-import { isChangeAhead } from '../shared/phase2-transition-registry';
 import { NOTHING_POINTED, roomToLoadAhead } from '../shared/point-ahead';
 import { spawnLinkWorker } from './nodes/link-worker';
 import { type IdentityLoad, loadIdentity, makeNewIdentity } from './nodes/identity';
@@ -6998,12 +6997,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   const pointAhead = new PointAhead({
     deckAt: (t) => playable.order(t.presentationId, t.arrangementId)?.slides[t.slideIndex]?.slide.deck,
     styleOf: (id) => lowerThirds.get(id)?.look.style ?? null,
-    // Drashti's default too: a slide without a change of its own comes with that.
-    changesOf: (id) =>
-      [...(id === null ? [] : presentations.changeKinds(id)), defaultTransition(settings).kind].filter(
-        isChangeAhead,
-      ),
-    presentationsIn: (id) => playlists.presentationsIn(id),
+    changesIn: function* ({ presentationId, playlistId }) {
+      // A slide without a change of its own comes with Drashti's default.
+      yield defaultTransition(settings).kind;
+      if (presentationId !== null) yield* presentations.changeKinds(presentationId);
+      if (playlistId !== null)
+        for (const id of playlists.presentationsIn(playlistId)) yield* presentations.changeKinds(id);
+    },
     onAir: () => displayOnAir(),
     room: (again) => roomToLoadAhead(process.getSystemMemoryInfo(), process.platform, again),
     tell: (pointed) => {

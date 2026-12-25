@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DeckSlide } from '../shared/deck';
-import type { ChangeAhead } from '../shared/phase2-transition-registry';
 import type { PointAt, Pointed, PointedClip } from '../shared/point-ahead';
 import { MEMORY_CHECK_MS, PointAhead } from './point-ahead';
 
@@ -25,8 +24,8 @@ function setUp() {
   let all: Pointed | null = null;
   let room: boolean | null = true;
   const asked: boolean[] = [];
-  const changes: Record<string, ChangeAhead[]> = { a: ['universes'], b: ['dawn'] };
-  const read: (string | null)[] = [];
+  const changes: Record<string, string[]> = { a: ['universes', 'dissolve'], b: ['cut', 'dawn'] };
+  const read: string[] = [];
   let onAir = false;
   let tick: (() => void) | null = null;
   const stopped = vi.fn();
@@ -44,11 +43,13 @@ function setUp() {
       if (id === 'unreadable') throw new Error('cannot read');
       return id === 'placeholder-name' ? 'lt30-CL-05' : null;
     },
-    presentationsIn: (id) => id.split('+'),
-    changesOf: (id) => {
-      read.push(id);
-      if (id === 'unreadable') throw new Error('cannot read');
-      return changes[id ?? ''] ?? [];
+    changesIn: function* ({ presentationId, playlistId }) {
+      for (const id of [presentationId, ...(playlistId?.split('+') ?? [])]) {
+        if (id === null) continue;
+        read.push(id);
+        if (id === 'unreadable') throw new Error('cannot read');
+        yield* changes[id] ?? [null];
+      }
     },
     onAir: () => onAir,
     tell: (pointed) => {
@@ -209,29 +210,35 @@ describe('PointAhead', () => {
     expect(s.watching()).toBe(false);
   });
 
-  it('reads an open playlist’s presentations one in a turn, and no more of it once another is open', async () => {
+  it('reads what is open in portions of a few milliseconds, and no more of it once another is open', async () => {
+    // Each look at the clock is a millisecond later: a portion ends after three steps.
+    let at = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => at++);
     const s = setUp();
-    s.ahead.opened({ playlistId: 'a+unreadable+b' });
-    expect(s.read).toEqual([null]);
+    s.ahead.opened({ playlistId: 'c+c+a+b+c' });
+    expect(s.read, 'the first portion, in the turn that opened it').toEqual(['c', 'c', 'a']);
     expect(s.told).toEqual([]);
     await vi.waitFor(() => {
       expect(s.all()?.changes).toEqual(['universes', 'dawn']);
     });
-    expect(s.read).toEqual([null, 'a', 'unreadable', 'b']);
-    // The presentation chosen in the window goes first, and counts beside the playlist.
+    // The presentation chosen in the window goes first, and counts beside the playlist; a later reading takes over.
     s.read.length = 0;
     s.ahead.point({ presentationId: 'b' });
     s.ahead.opened({ playlistId: 'c' });
-    await new Promise(setImmediate);
-    await new Promise(setImmediate);
-    expect(s.read).toEqual(['b', 'b', 'c']);
+    for (let turn = 0; turn < 4; turn++) await new Promise(setImmediate);
+    expect(s.read).toEqual(['b', 'c', 'b', 'c']);
     expect(s.all()?.changes).toEqual(['dawn']);
+    // What cannot be read ends it there, with those found before.
+    s.ahead.opened({ playlistId: 'a+unreadable+c' });
+    for (let turn = 0; turn < 4; turn++) await new Promise(setImmediate);
+    expect(s.all()?.changes).toEqual(['dawn', 'universes']);
     // At quit, what was still to be read is not.
-    s.ahead.opened({ playlistId: 'a+b' });
+    s.ahead.opened({ playlistId: 'c+c+c+c+c+c' });
     s.ahead.stop();
     s.read.length = 0;
     await new Promise(setImmediate);
     expect(s.read).toEqual([]);
+    clock.mockRestore();
   });
 
   it('says whether the stream or a recording runs, as that changes', () => {

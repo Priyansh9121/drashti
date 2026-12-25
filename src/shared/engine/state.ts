@@ -91,7 +91,7 @@ import type { PipLayout } from '../pip-layouts';
 // 33 (alpha.31): a slide may go up with Curved reveal, Whirlwind, Through the universes or one of "Water, glass and
 // light", which alpha.30 cannot draw. Its page on a phone or tablet, left open through the update, went blank at the
 // first of them; with a new number it loads itself again (web/new-version.ts). A state 32 saved is read whole (33 adds
-// only the next slide's `chipChanges`).
+// only the next slide's `universes` and `chipChanges`).
 export const ENGINE_STATE_VERSION = 33;
 
 /**
@@ -692,6 +692,11 @@ export type UpNext =
        * The stage's next and a phone show that step's last frame. Left out for any other slide.
        */
       step?: number;
+      /**
+       * It comes on with Through the universes itself (alpha.31): the hall's screens make its worlds ready at once, as
+       * its pictures (render/big-moment-ahead.ts). Left out with any other change.
+       */
+      universes?: true;
       /**
        * The changes of its presentation that a graphics chip draws (alpha.31), its own first: the hall's screens have
        * those made before they are wanted (render/big-moment-ahead.ts). Left out with none.

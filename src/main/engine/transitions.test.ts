@@ -58,15 +58,16 @@ describe('transitions', () => {
       transition: dissolve(600),
     });
     engine.dispatch({ type: 'goLive', presentationId: 'u', slideIndex: 0 });
-    expect(engine.current.next).toMatchObject({ slideIndex: 1, chipChanges: ['universes'] });
+    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true, chipChanges: ['universes'] });
     engine.dispatch({ type: 'next' });
     expect(engine.current.layers.slide?.transition).toEqual(universes);
     // Not Next's own, but one slide back, or pressed itself: they stay ready for as long as the presentation has it.
     expect(engine.current.next).toMatchObject({ slideIndex: 2, chipChanges: ['universes'] });
+    expect(engine.current.next).not.toHaveProperty('universes');
     // As Drashti's default, too.
     setDefault(universes);
     engine.dispatch({ type: 'goLive', presentationId: 'plain', slideIndex: 0 });
-    expect(engine.current.next).toMatchObject({ slideIndex: 1, chipChanges: ['universes'] });
+    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true, chipChanges: ['universes'] });
   });
 
   it('say ahead which of the presentation’s changes a graphics chip draws, the next slide’s first, each once', () => {

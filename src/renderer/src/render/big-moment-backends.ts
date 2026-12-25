@@ -32,4 +32,4 @@ export const BIG_MOMENT_BACKENDS: Readonly<
 export { holdUniverses, letGoUniverses } from './timer-shows/universes-gl';
 /** Each change that the chip draws, drawn once before it is wanted (the same). */
 export { changesAhead } from './changes-ahead';
-export { whenStill } from './when-still';
+export { allStands, whenStill } from './when-still';

@@ -3873,6 +3873,7 @@ export class ShowEngine {
       ...(unheard !== null ? { soundMissing: unheard } : {}),
       // A deck's slide comes in at its first step (Session 54, C2).
       ...(played.slide.deck ? { step: 0 } : {}),
+      ...(this.transitionFor(order, played)?.kind === 'universes' ? { universes: true as const } : {}),
       ...this.saysChanges(order, played),
       itemId,
       notes: played.notes,
