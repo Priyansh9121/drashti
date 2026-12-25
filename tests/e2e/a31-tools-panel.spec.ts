@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { catchAt, letGo } from './a31-cards';
 import { dispatch } from './hall-looks';
+import { helpOn } from './help';
 import {
   launchApp,
   letTimePass,
@@ -323,6 +324,56 @@ test('no round key of a column, nor the panel, ever lies over or under a show co
     await win.keyboard.press('Escape');
     await expect(win.locator(PANEL)).toHaveCount(0);
     await clear(`${String(width)} x ${String(height)}, shut again`);
+  }
+});
+
+test('the round key leaves the end of the LIVE word’s line free: the ?, the zoom’s keys and Black-out in words, with Audio open and with no tool', async () => {
+  await helpOn(win);
+  // Across the middle of each thing after the word, every pixel: what is there is itself.
+  const taken = () =>
+    win.evaluate(() => {
+      const line = document.getElementById('live-preview-title')?.parentElement;
+      const parts = [...(line?.children ?? [])].filter((el) => el.localName !== 'h2');
+      return {
+        parts: parts.length,
+        wrong: parts.flatMap((el) => {
+          const { left, width, top, height } = el.getBoundingClientRect();
+          const lost = Array.from({ length: Math.floor(width) }, (_, n) =>
+            document.elementFromPoint(left + n + 0.5, top + height / 2),
+          ).filter((on) => !el.contains(on)).length;
+          return lost === 0
+            ? []
+            : [`${String(lost)} px of ${el.getAttribute('data-testid') ?? el.textContent}`];
+        }),
+      };
+    });
+  const audio = win.getByTestId('tool-rail-audio');
+  for (const [width, height] of [
+    [1024, 645],
+    [1280, 720],
+    [1366, 768],
+    [1440, 830],
+  ] as const) {
+    await sizeOperatorWindow(app, win, { width, height });
+    for (const lit of [false, true]) {
+      const at = `${String(width)} x ${String(height)}, ${lit ? 'Audio open' : 'no tool open'}`;
+      if (lit) await audio.click();
+      await expect(audio).toHaveAttribute('aria-expanded', String(lit));
+      expect(await taken(), `${at}: the ? alone`).toEqual({ parts: 1, wrong: [] });
+      await dispatch(win, {
+        type: 'setBackground',
+        background: { kind: 'media', mediaId: show.pictureMediaId, media: 'image', fit: 'fit', loop: false },
+      });
+      await win.getByTestId('live-zoom-in').click();
+      await expect(win.getByTestId('live-zoom-keep')).toHaveCount(1);
+      await dispatch(win, { type: 'setBlackout', on: true });
+      await expect.poll(async () => (await taken()).parts, at).toBe(3);
+      expect(await taken(), `${at}: all the line can hold`).toEqual({ parts: 3, wrong: [] });
+      await dispatch(win, { type: 'setBlackout', on: false });
+      await dispatch(win, { type: 'clearAll' });
+      await expect(win.getByTestId('live-zoom')).toHaveCount(0);
+      if (lit) await audio.click();
+    }
   }
 });
 
