@@ -567,6 +567,35 @@ describe('a prune error after a scheduled backup finished never removes that bac
     }
   });
 
+  it('a cut Trim made, its name no hash, never takes the shared copy’s place once it is cut short here; whole, it does (alpha.31)', async () => {
+    const w = world();
+    try {
+      w.db.exec(
+        "INSERT INTO media (name, path, bytes) VALUES ('Placeholder cut', 'Placeholder (0-10).mp4', 64)",
+      );
+      const name = 'Placeholder (0-10).mp4';
+      const shared = join(w.scheduled, 'Media', name);
+      w.media(name, 64);
+      await w.run(1, 1);
+      w.media(name, 32);
+      for (const day of [2, 3]) {
+        const kept = await w.run(day, 1);
+        expect(kept).toMatchObject({ copied: 0, files: 1, poolRemoved: 0, mediaKept: ['Placeholder cut'] });
+        expect(kept.mediaDamaged, 'the backup’s own is whole').toBeUndefined();
+        expect(readFileSync(shared)).toHaveLength(64);
+      }
+      // The other way about, the shared one is what was cut short: the library's takes its place, as ever.
+      w.media(name, 64);
+      writeFileSync(shared, Buffer.alloc(32));
+      const mended = await w.run(4, 1);
+      expect(mended).toMatchObject({ copied: 1, files: 1 });
+      expect(mended.mediaKept).toBeUndefined();
+      expect(readFileSync(shared)).toHaveLength(64);
+    } finally {
+      w.close();
+    }
+  });
+
   it('songs’ drawn shapes, made again as they play, are left out; an older backup that lists one keeps it, and restores (alpha.31)', async () => {
     const w = world();
     try {

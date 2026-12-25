@@ -223,6 +223,15 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     }
     const held = originals && missing.length ? heldOriginals(originals, missing) : originals;
     const leftOut = namedOriginals(join(folder, LIBRARY_FILE), missing);
+    const copy = new Database(join(folder, LIBRARY_FILE), { readonly: true, fileMustExist: true });
+    let rows: ReturnType<typeof mediaRows>;
+    try {
+      // Without its answer the last copy of a file gone from here would be pruned: this backup stops instead.
+      rows = mediaRows(copy);
+    } finally {
+      copy.close();
+    }
+    const short = cutShort(rows, media);
     const toCopy: { path: string; bytes: number }[] = [];
     for (const file of media)
       if (recopy.has(file.path) || (await sizeOf(join(pool, file.path))) !== file.bytes) toCopy.push(file);
@@ -251,6 +260,11 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
         (error: unknown) => errorCode(error) !== 'ENOENT',
       );
       const stored = there ? STORED.exec(listed(f.path))?.[1] : undefined;
+      // One whose name is no hash (a cut Trim made), cut short here: its size says so.
+      if (there && !stored && short.includes(f.path)) {
+        kept.push(f.path);
+        continue;
+      }
       const hash = createHash('sha256');
       try {
         await pipeline(
@@ -297,14 +311,6 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     for (const f of media)
       if (kept.includes(f.path) || existsSync(join(pool, f.path))) files.push(listed(f.path));
     for (const path of carried) files.push(listed(path));
-    const copy = new Database(join(folder, LIBRARY_FILE), { readonly: true, fileMustExist: true });
-    let rows: ReturnType<typeof mediaRows>;
-    try {
-      // Without its answer the last copy of a file gone from here would be pruned: this backup stops instead.
-      rows = mediaRows(copy);
-    } finally {
-      copy.close();
-    }
     // Gone from this computer though the library still has it (alpha.31): the shared copy may be the last one.
     const here = new Set(files);
     const gone: string[] = [];
@@ -317,7 +323,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
           existsSync(join(pool, path))
         )
           gone.push(path);
-    const cut = cutShort(rows, media).filter((path) => here.has(listed(path)) && !kept.includes(path));
+    const cut = short.filter((path) => here.has(listed(path)) && !kept.includes(path));
     files.push(...gone);
     const mediaUnread = mediaNames(rows, unread);
     const mediaKept = mediaNames(rows, kept);
