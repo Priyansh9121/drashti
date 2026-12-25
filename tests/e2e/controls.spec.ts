@@ -284,7 +284,8 @@ const bothLooks = (key: Locator) =>
         getComputedStyle(key);
       return { opacity, color, cursor, filter, boxShadow, borderColor, backgroundColor, backgroundImage };
     };
-    key.style.transition = 'none';
+    // Its colours take 160 ms, by a rule with !important in the operator window.
+    key.style.setProperty('transition', 'none', 'important');
     const busy = look();
     const said = ['data-busy', 'aria-busy', 'aria-disabled'].map(
       (name) => [name, key.getAttribute(name) ?? ''] as const,
@@ -309,14 +310,22 @@ test('a key whose own answer is on the way keeps the keyboard, looks switched of
       await answersLate(app, channel, 900);
       await key.focus();
       await win.keyboard.press('Enter');
-      await expect(key).toHaveAttribute('aria-disabled', 'true');
+      await expect(key).toBeDisabled();
+      // A `disabled` key loses it at the next frame: this is asked after two.
+      await win.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      expect(
+        await key.evaluate((key) => key === document.activeElement),
+        'the keyboard is on it while its answer is on the way',
+      ).toBe(true);
       const { busy, disabled, rests } = await bothLooks(key);
       expect(busy, 'as a disabled key').toEqual(disabled);
       expect(busy, 'and not as one that rests').not.toEqual(rests);
       await win.keyboard.press('Enter');
       await win.keyboard.press('Space');
-      await expect(key, 'while the answer is on the way').toBeFocused();
-      await expect(key).toHaveAttribute('aria-disabled', 'true');
+      await expect(key, 'after two more presses').toBeFocused();
+      await expect(key).toHaveAttribute('aria-busy', 'true');
     };
 
     await openSection(win, 'osc');

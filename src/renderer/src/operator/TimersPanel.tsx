@@ -125,7 +125,7 @@ function StartCountdown({ onDone }: { onDone: () => void }) {
         A countdown to the sabha’s time over the wallpaper, on the audience and the stage. It goes by itself
         at zero.
       </p>
-      <Field label="The sabha’s time" layout="inline">
+      <Field label="The sabha’s time" layout="inline" className="flex-wrap">
         <TimeInput data-testid="sabha-time" value={at} onChange={setAt} />
       </Field>
       {problem && (
