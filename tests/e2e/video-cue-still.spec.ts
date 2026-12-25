@@ -1500,8 +1500,8 @@ for (const mode of ['pro', 'simple'] as const)
           : '[data-testid="live-still"] [data-show-control], [data-testid="sound-levels"] input, [data-testid="sound-levels"] button';
       const before = await settledStill(win, selector, `${mode} short-window LIVE controls`);
       // The Sound mark on the Audio row one more since alpha.28.1 (the status bar's until then): a button in both modes,
-      // pressable in Pro Mode only.
-      expect(before).toHaveLength(mode === 'pro' ? 9 : 8);
+      // pressable in Pro Mode only. Four more in Pro Mode since alpha.31: − and + at each level's ends.
+      expect(before).toHaveLength(mode === 'pro' ? 13 : 8);
       rows.push(await geometry(win, `${mode} sections at 1008 × 681`));
       let standing: string[] | null = null;
       if (mode === 'pro') {

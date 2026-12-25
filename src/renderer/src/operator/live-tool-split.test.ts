@@ -164,6 +164,24 @@ describe('Go never moves while a cue is up: the bar’s room over it is the colu
     });
   });
 
+  it('a taller Sound desk takes its room from the tool alone: LIVE and its rows are as they were (alpha.31)', () => {
+    for (const taller of [18, 28])
+      for (const between of [0, CUE_ROW_PX])
+        for (const naturals of [[68], [68, 36], [68, 70], [0, 70]])
+          for (let shared = 360; shared <= 640; shared += 7) {
+            const was = squeezeLive({ shared, above: 285, between, naturals });
+            const now = squeezeLive({
+              shared: shared - taller,
+              above: 285,
+              between,
+              naturals,
+              toolLeast: TOOL_LEAST_PX - taller,
+            });
+            expect({ ...now, tool: 0 }, `${String(shared)} px`).toEqual({ ...was, tool: 0 });
+            expect(now.tool).toBe(Math.max(0, was.tool - taller));
+          }
+  });
+
   it('the skips gone: the bar keeps its room, so Go stays; LIVE gives the tool what the skips had', () => {
     expect(squeezeLive({ ...at1024, between: CUE_ROW_PX, naturals: [68, 0] })).toEqual({
       live: 345,

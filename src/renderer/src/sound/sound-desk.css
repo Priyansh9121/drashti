@@ -1,10 +1,8 @@
 .sound-desk {
   box-sizing: border-box;
   display: grid;
-  flex: 0 0 116px;
   grid-template-rows: 68px minmax(0, 1fr);
-  min-height: 116px;
-  max-height: 116px;
+  height: 100%;
   min-width: 250px;
   border-top: 1px solid var(--window-line);
   background: var(--window-panel);
@@ -34,63 +32,105 @@
   gap: 4px;
 }
 
-/* The original compact alpha.28 controls, arranged alike at both required window heights. Audio's half has where the sound
-   goes too, 24 px and its 4 px gap: half of those more than half the row, less the 8 px between, so that the two sliders
-   are as long as each other (31 : 24 until alpha.31: 87 and 73 px). At the desk's least, 250 px, both still fit. */
+/* Each level a row of its own, the column wide: its Mute key, its name, − and + at the ends of its rail, and how loud it
+   is (alpha.31: "needs to be easier to voice up and down"). A row is 32 px and the rows touch, so a press between two
+   keys is one of them. */
 .sound-desk [data-testid='sound-levels'] {
   display: grid;
-  grid-template-columns: minmax(0, calc(50% + 10px)) minmax(0, 1fr);
-  align-items: start;
-  gap: 8px;
-  padding: 4px 8px;
-}
-
-/* Where there is room, Audio's own things stand together, clear of Video's name. */
-@container sound-desk (width >= 340px) {
-  .sound-desk [data-testid='sound-levels'] {
-    grid-template-columns: minmax(0, calc(50% + 4px)) minmax(0, 1fr);
-    column-gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  align-content: end;
+  padding: 0 8px 1px;
+  @media (height >= 780px) {
+    gap: 5px;
+    padding-bottom: 4px;
   }
 }
 
 .sound-desk [data-testid='sound-levels'] > * {
-  min-width: 0;
-  margin: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
   gap: 4px;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
 }
 
-.sound-desk [data-sound-output-spacer] {
-  display: none;
-}
-
-.sound-desk [data-testid='sound-levels'] [id$='-name'] {
+.sound-desk [data-testid='sound-levels'] :is([id$='-name'], output) {
   color: var(--window-words);
 }
 
-.sound-desk .live-level {
-  min-width: 24px;
-  --live-level-fill: var(--color-primary);
+.sound-desk [data-testid='sound-levels'] output {
+  flex-shrink: 0;
+  width: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
-.sound-desk [data-testid^='sound-level-']:has([data-muted='true']) .live-level {
-  --live-level-fill: var(--window-words-muted);
+/* Where the sound goes stands by Audio's name; Video keeps the same room, so both rails are as long. */
+.sound-desk [data-sound-output-spacer] {
+  display: block;
 }
 
-.sound-desk [data-testid='sound-levels'] output,
+/* Mute, − and +: as tall as the window has room for, and 32 px to the hand (ui/hit-areas30.css). */
+.sound-desk :is([data-testid^='sound-mute-'], [data-testid^='sound-less-'], [data-testid^='sound-more-']) {
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  @media (height >= 780px) {
+    height: 32px;
+  }
+}
+
 .sound-desk [data-testid^='sound-mute-'] > [data-sound-mute-words] {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   clip-path: inset(50%);
 }
 
-.sound-desk [data-testid^='sound-mute-'] {
-  width: 24px;
-  height: 24px;
-  padding: 0;
+/* The whole height of the row is the rail's to press. */
+.sound-desk .live-level {
+  height: 32px;
+  min-width: 24px;
+  touch-action: none;
+  --live-level-fill: var(--color-primary);
+}
+
+/* Muted, the rail is empty (below); its thumb stays where the level comes back to. */
+.sound-desk [data-testid^='sound-level-']:has([data-muted='true']) .live-level {
+  --live-level-fill: var(--window-line-strong);
+}
+
+/* A column with less room for the rail: the name stands over it, and in the narrowest the number too. */
+@container sound-desk (width < 330px) {
+  .sound-desk [data-testid='sound-levels'] [id$='-name'] {
+    position: absolute;
+    top: 0;
+    left: 102px;
+    width: auto;
+    font-size: 12px;
+    line-height: 12px;
+    pointer-events: none;
+  }
+  .sound-desk .live-level {
+    padding-top: 10px;
+  }
+}
+@container sound-desk (width < 290px) {
+  .sound-desk [data-testid='sound-levels'] output {
+    position: absolute;
+    top: 0;
+    right: 38px;
+    font-size: 12px;
+    line-height: 12px;
+    pointer-events: none;
+  }
 }
 
 .sound-desk [data-testid='time-bar-row'] {
@@ -102,14 +142,26 @@
 }
 
 @media not (forced-colors: active) {
+  /* An open groove with a line round it, so that what is filled is plain beside what is not. */
   .sound-desk .live-level::-webkit-slider-runnable-track {
+    height: 8px;
+    border: 1px solid var(--window-line-strong);
     background:
       linear-gradient(var(--live-level-fill), var(--live-level-fill)) 0 0 /
-        calc(7px + (100% - 14px) * var(--live-level, 0)) 100% no-repeat,
-      var(--window-line-strong);
+        calc(10px + (100% - 20px) * var(--live-level, 0)) 100% no-repeat,
+      var(--window-panel);
+  }
+
+  .sound-desk
+    [data-testid^='sound-level-']:has([data-muted='true'])
+    .live-level::-webkit-slider-runnable-track {
+    background: var(--window-panel);
   }
 
   .sound-desk .live-level::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    margin-top: -7px;
     border-color: var(--window-line-strong);
     background: var(--window-words);
   }
@@ -124,164 +176,4 @@
 .sound-desk [role='slider']:focus-visible {
   outline: 2px solid var(--window-words);
   outline-offset: 1px;
-}
-
-/*
- * The two levels as round knobs in their rings of lamps (alpha.31, LevelKnob.tsx). Each stands in the room its line had,
- * reaching into the empty foot of the desk, so the row, its Mute key and all above keep their places to the pixel. In a
- * contrast theme, and where more contrast is asked for, the lines stay.
- */
-.level-knob {
-  display: none;
-}
-.level-turn {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-}
-@media (forced-colors: none) and (prefers-contrast: no-preference) {
-  /* Named from the page: a knob is its own target, larger than a line's (ui/hit-areas30.css). */
-  body.operator .sound-desk [data-round-level] {
-    position: relative;
-    display: grid;
-    grid-template: 24px / [name] 40px [turn] minmax(42px, 1fr) [mute] 24px;
-    & > * {
-      grid-row: 1;
-    }
-    & > [id$='-name'],
-    & > output {
-      grid-column: name;
-    }
-    & > [data-testid^='sound-mute-'] {
-      grid-column: mute;
-    }
-    & > .level-knob,
-    & > .level-turn {
-      grid-column: turn;
-      place-self: start center;
-      width: 42px;
-      min-width: 42px;
-      height: 42px;
-      margin-block: -2px -16px;
-    }
-    /* With room it stands by its own Mute key, 8 px before it. */
-    @container sound-desk (width >= 340px) {
-      & > .level-knob,
-      & > .level-turn {
-        justify-self: end;
-        margin-inline-end: 4px;
-      }
-    }
-    /* Where the sound goes stands before Audio's name. */
-    &[data-testid='sound-level-audio'] {
-      grid-template-columns: auto [name] 40px [turn] minmax(42px, 1fr) [mute] 24px;
-    }
-    /* The slider itself, clear over the picture: its keys, its focus and its press are the knob's. */
-    & .live-level {
-      height: 42px;
-      margin: 0;
-      border-radius: 50%;
-      cursor: grab;
-      touch-action: none;
-      &::-webkit-slider-runnable-track {
-        opacity: 0;
-      }
-      &:active {
-        cursor: grabbing;
-      }
-    }
-    & output {
-      top: 22px;
-      left: 0;
-      width: 40px;
-      height: 16px;
-      margin: 0;
-      clip: auto;
-      clip-path: none;
-      text-align: start;
-      color: var(--window-words-muted);
-      &[data-typed] {
-        color: var(--window-words);
-        font-weight: 700;
-        text-decoration: underline;
-        text-underline-offset: 3px;
-      }
-    }
-    /* The lamps burn in the colour's own loud paint; in a colour that has none (black, white, grey), in amber. */
-    & .level-knob {
-      --own: clamp(0, (c - 0.05) * 1000, 1);
-      --level-lamp: light-dark(
-        oklch(
-          from var(--console-ac, var(--color-accent)) calc(l * var(--own) + 0.62 * (1 - var(--own)))
-            calc(c * var(--own) + 0.16 * (1 - var(--own))) calc(h * var(--own) + 58 * (1 - var(--own)))
-        ),
-        oklch(
-          from var(--console-ac, var(--color-accent)) calc(l * var(--own) + 0.79 * (1 - var(--own)))
-            calc(c * var(--own) + 0.16 * (1 - var(--own))) calc(h * var(--own) + 68 * (1 - var(--own)))
-        )
-      );
-      position: relative;
-      display: grid;
-      place-items: center;
-      pointer-events: none;
-      & > * {
-        grid-area: 1 / 1;
-      }
-      & > svg {
-        width: 42px;
-        height: 42px;
-        fill: color-mix(in srgb, var(--window-words), transparent 74%);
-        & > [data-lit] {
-          fill: var(--level-lamp);
-        }
-      }
-      & > i {
-        position: relative;
-        width: 28px;
-        height: 28px;
-        border-radius: calc(infinity * 1px);
-        background: linear-gradient(
-          light-dark(
-            color-mix(in oklab, var(--console-tx, #17171a), #ffffff 26%),
-            color-mix(in oklab, var(--console-s3, #2c2c31), #ffffff 14%)
-          ),
-          light-dark(var(--console-tx, #17171a), color-mix(in oklab, var(--console-s1, #17171a), #000000 24%))
-            55%
-        );
-        box-shadow:
-          inset 0 1px 0 rgb(255 255 255 / 38%),
-          inset 0 0 0 1px rgb(0 0 0 / 55%),
-          0 2px 4px rgb(0 0 0 / 50%);
-        & > b {
-          position: absolute;
-          inset: 0;
-          rotate: var(--level-mark);
-          &::before {
-            content: '';
-            position: absolute;
-            top: 3px;
-            left: calc(50% - 1.5px);
-            width: 3px;
-            height: 8px;
-            border-radius: 2px;
-            /* On the dark knob the lamp's own colour, light enough to be read there. */
-            background: oklch(from var(--level-lamp) max(l, 0.74) c h);
-          }
-        }
-      }
-      &[data-dark] > i > b::before {
-        background: rgb(255 255 255 / 52%);
-      }
-    }
-  }
-  /* Turned by a key, the wheel or a number, the mark goes there; under the hand it is where the hand is. */
-  html[data-console-motion30='on'][data-interface-motion='lively']:not(
-      [data-perf='light'],
-      [data-perf='minimal']
-    )
-    .level-knob:not([data-held])
-    > i
-    > b {
-    transition: rotate 160ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
 }

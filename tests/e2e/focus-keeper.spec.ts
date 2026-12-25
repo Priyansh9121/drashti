@@ -263,11 +263,16 @@ const LIVE_STILL_TAB_CONTROLS: readonly LiveTabFixtureControl[] = [
   { key: 'show-oops', selector: '[data-testid="show-oops"]' },
   // Where the sound goes, on the Audio row before its name (alpha.28.1: the status bar's until then); it opens Screens.
   // alpha.29: the Sound desk's output, its levels beside it (SoundDesk.tsx), in the right column (above).
-  { key: 'sound-status', selector: '[data-testid="sound-status"]' },
-  { key: 'sound-level-audio-slider', selector: '[data-testid="sound-level-audio-slider"]' },
+  // alpha.31: each level a row of its own, read from its Mute key to its +.
   { key: 'sound-mute-audio', selector: '[data-testid="sound-mute-audio"]' },
-  { key: 'sound-level-video-slider', selector: '[data-testid="sound-level-video-slider"]' },
+  { key: 'sound-status', selector: '[data-testid="sound-status"]' },
+  { key: 'sound-less-audio', selector: '[data-testid="sound-less-audio"]' },
+  { key: 'sound-level-audio-slider', selector: '[data-testid="sound-level-audio-slider"]' },
+  { key: 'sound-more-audio', selector: '[data-testid="sound-more-audio"]' },
   { key: 'sound-mute-video', selector: '[data-testid="sound-mute-video"]' },
+  { key: 'sound-less-video', selector: '[data-testid="sound-less-video"]' },
+  { key: 'sound-level-video-slider', selector: '[data-testid="sound-level-video-slider"]' },
+  { key: 'sound-more-video', selector: '[data-testid="sound-more-video"]' },
 ];
 
 /** A button by exactly its words, which stand in a part of their own inside it (ui/ConsoleButtonPaint30.tsx). */

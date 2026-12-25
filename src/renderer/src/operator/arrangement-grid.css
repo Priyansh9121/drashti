@@ -5,6 +5,12 @@
   flex: 1;
   min-width: 960px;
   min-height: 645px;
+  /* The Sound desk: 68 px for what plays, and two rows of 32 px for the levels, a little apart where the window has the
+     height. By the window alone, so nothing that comes or goes moves it. */
+  --sound-desk-tall: 134px;
+  @media (height >= 780px) {
+    --sound-desk-tall: 144px;
+  }
   /* A shorter window is filled, not scrolled (alpha.31): a 1920 × 1080 laptop at 150 % has 633 px inside, Drashti's least
      is 601 on Windows, and a 1366 × 768 laptop at 125 % has about 527. The page was 645 there: it scrolled, Next and Back
      with it, and the bar of covers and clears was cut. The lists, the open tool and the Sound desk give the room (below).
@@ -168,12 +174,12 @@
 
 .arrangement-slot[data-arrangement-slot='desk'] {
   padding-inline: var(--room-desk-pad, 0px);
-  flex-basis: 116px;
-  height: 116px;
+  flex-basis: var(--sound-desk-tall);
+  height: var(--sound-desk-tall);
 }
 
 /* FIT-SOUND-STRIP: the Sound desk whole at the column's foot, however wide LIVE is made. Where the desk is under the
-   tools in LIVE's column, that column keeps the desk's 116 px (the tools may give all theirs), and LIVE gives way:
+   tools in LIVE's column, that column keeps the desk's room (the tools may give all theirs), and LIVE gives way:
    when the column cannot hold LIVE and the desk (1280 × 720 with LIVE at its 620 px, 569 px of LIVE in a 624 px column,
    the desk pushed 61 px past the column's foot, its sliders cut and its mutes under the bar), LIVE's slot is that much
    shorter and LIVE's own rows under Back and Next (the time bars, the cued video's card) scroll in what is left. Its
@@ -210,14 +216,14 @@
   overscroll-behavior: contain;
 }
 .arrangement-side:has(> .arrangement-slot[data-arrangement-slot='desk']) {
-  min-height: 116px;
+  min-height: var(--sound-desk-tall);
   /* A window too short for LIVE to Next's foot, the open tool's least (live-tool-split.ts TOOL_LEAST_PX) and the desk:
      LIVE stays whole, and these two scroll in what it leaves them. Where they fit, nothing scrolls. */
   @media (480px <= height < 645px) {
     min-height: 0;
     overflow: hidden auto;
     & > .arrangement-slot[data-arrangement-slot='tool'] {
-      min-height: 76px;
+      min-height: 58px;
     }
   }
 }

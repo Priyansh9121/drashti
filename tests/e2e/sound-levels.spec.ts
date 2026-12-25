@@ -228,9 +228,15 @@ test('Audio’s and Video’s levels and mutes, live: each sound plays at its le
   await slide(a.slider, 50);
   await expect.poll(() => playsAt(music)).toBeCloseTo(evenMusic * aside * 0.5, 2);
   expect(await playsAt(talk)).toBeCloseTo(evenTalk, 2);
-  // Video by the keyboard: five steps down, to 95 %.
+  // Video by the keyboard (alpha.31: an arrow key is 2 in a hundred, − is 5): down, up again, and by − to 95 %.
   await v.slider.focus();
   for (let i = 0; i < 5; i++) await win.keyboard.press('ArrowLeft');
+  await expect(v.slider).toHaveValue('90');
+  await expect.poll(() => playsAt(talk)).toBeCloseTo(evenTalk * 0.9, 2);
+  for (let i = 0; i < 5; i++) await win.keyboard.press('ArrowRight');
+  await expect(v.slider).toHaveValue('100');
+  await win.getByTestId('sound-less-video').focus();
+  await win.keyboard.press('Enter');
   await expect(v.slider).toHaveValue('95');
   await expect.poll(() => playsAt(talk)).toBeCloseTo(evenTalk * 0.95, 2);
   expect(await playsAt(music)).toBeCloseTo(evenMusic * aside * 0.5, 2);

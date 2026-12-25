@@ -70,6 +70,8 @@ body:is(.operator, .editor, [data-console-private30])
     [data-testid='sound-warning'],
     [data-testid='sound-mute-audio'],
     [data-testid='sound-mute-video'],
+    [data-testid^='sound-less-'],
+    [data-testid^='sound-more-'],
     body.operator [data-strip]:not(header) button,
     body.operator [data-testid='sabha-flow'] > [data-strip] button,
     body.operator
@@ -219,6 +221,9 @@ body.operator .sound-desk [data-testid='sound-mute-audio'],
 body.operator .sound-desk [data-testid='sound-mute-video'] {
   --compact-y-cap30: 4px;
 }
+body.operator .sound-desk :is([data-testid='sound-status'], [data-testid='sound-warning']) {
+  --compact-right-cap30: 2px;
+}
 /* Range inputs cannot host a pseudo-element. Equal negative margins retain the painted rail's centre and row size. */
 body.operator [data-testid='sound-level-audio-slider'],
 body.operator [data-testid='sound-level-video-slider'] {
@@ -228,7 +233,7 @@ body.operator [data-testid='sound-level-video-slider'] {
 body.operator .sound-desk [data-testid='sound-level-audio-slider'],
 body.operator .sound-desk [data-testid='sound-level-video-slider'] {
   height: 32px;
-  margin-block: -4px;
+  margin-block: 0;
 }
 @media (max-height: 699px) {
   body.operator [data-testid='sound-status'],
