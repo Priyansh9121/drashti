@@ -1,6 +1,7 @@
 import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT } from '../helpers/seeing/approved-appearance-axis';
-import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import type { ElectronApplication, JSHandle, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import type { PageGlobals } from '../helpers/helpers';
 import {
   launchApp,
@@ -315,7 +316,7 @@ test('the calendar’s words on the top bar read while pointed at and pressed, i
     await operatorReady(win);
     await win.emulateMedia({ contrast: 'no-preference' });
     const calendar = win.getByTestId('today-calendar');
-    const operator = await app.browserWindow(win);
+    const operator = (await app.browserWindow(win)) as JSHandle<BrowserWindow>;
     await withoutWords(win, '[data-testid="today-calendar"]');
     for (const a of SETS) {
       await win.mouse.move(0, 400);

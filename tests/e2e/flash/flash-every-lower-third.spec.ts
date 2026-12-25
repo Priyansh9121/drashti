@@ -94,7 +94,7 @@ test.beforeAll(async () => {
   await setMovement(app, 'bold');
   await expect(hall.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
   // A hall of 960 x 540, drawn with every second pixel, as flash.ts reads it.
-  hallWindow = await app.browserWindow(hall);
+  hallWindow = (await app.browserWindow(hall)) as JSHandle<BrowserWindow>;
   await hallWindow.evaluate(async ({ webContents: { debugger: camera } }) => {
     camera.attach('1.3');
     await camera.sendCommand('Emulation.setDeviceMetricsOverride', {

@@ -11,7 +11,7 @@ const stand = vi.hoisted(() => ({
   /** What the system makes of the window's place, once each: as it is put somewhere, or as it is seen. */
   asPut: null as object | null,
   asSeen: null as object | null,
-  bounds: {} as object,
+  bounds: {},
   put: [] as object[],
 }));
 vi.mock('electron', async () => {

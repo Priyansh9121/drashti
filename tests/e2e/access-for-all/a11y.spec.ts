@@ -1,5 +1,6 @@
 import { ACTIVE_APPEARANCES, DEFAULT_LIGHT, DEFAULT_DARK } from '../helpers/seeing/approved-appearance-axis';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type JSHandle, type Page } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import { familyOf } from '../../../src/shared/appearance/colours/appearances';
 import { expectNoSeriousA11yIssues } from '../helpers/a11y';
 import {
@@ -256,7 +257,7 @@ for (const family of CATALOGUE_FAMILIES) {
         (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'showPip', source: { kind: 'slides' } }),
       );
       expect(result.ok).toBe(true);
-      const operator = await app.browserWindow(win);
+      const operator = (await app.browserWindow(win)) as JSHandle<BrowserWindow>;
       for (const appearance of CATALOGUE.filter((a) => familyOf(a) === family)) {
         await chooseMenuItem(app, `appearance-${appearance.id}`);
         await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance.id);
