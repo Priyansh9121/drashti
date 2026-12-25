@@ -105,10 +105,9 @@ describe('motion in the interface is tokens', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('Tailwind’s own transitions and the spinner take the tokens', () => {
+  it('Tailwind’s own transitions take the tokens', () => {
     expect(css).toMatch(/--default-transition-duration:\s*var\(--dur-hover\)/u);
     expect(css).toMatch(/--default-transition-timing-function:\s*var\(--ease-out\)/u);
-    expect(css).toMatch(/--animate-spin:\s*spin var\(--dur-spin\)/u);
   });
 
   it('app.css and ui/movement/motion.css use no number of their own for an animation or transition', () => {

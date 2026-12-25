@@ -46,7 +46,6 @@ const NOT_LOGGED = new Set([
   'stream:watch-preview',
   'shastra:resolve',
   'shastra:passage',
-  'shastra:item-passage',
   'videoinput:cameras',
   'youtube:upcoming',
   'stage:layouts',

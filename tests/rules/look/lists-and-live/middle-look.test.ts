@@ -139,7 +139,7 @@ describe('a title that shows a typed name', () => {
       'operator/layout/Middle.tsx',
       'className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold xl:flex-[1_1_auto]"',
     ],
-    ['editor/EditorTop.tsx', 'className="font-display text-sm font-bold rekha:font-sans"'],
+    ['editor/EditorTop.tsx', 'className="font-display text-sm font-bold"'],
   ])('%s keeps the title face and its tracking', (path, classes) => {
     expect(read(path)).toContain(classes);
   });

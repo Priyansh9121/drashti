@@ -140,6 +140,15 @@ describe('every appearance’s contrast (docs/design.md §2)', () => {
     },
   );
 
+  // A warning's words also stand straight on a surface, with no wash: the Backups window, a playlist's row, a top card.
+  it.each(MEASURED.map((a) => [a.name, a] as const))(
+    '%s reads a warning’s words at 7:1 on every surface',
+    (_name, a) => {
+      for (const ground of ['ink', 'panel', 'panel-2', 'panel-3'] as const)
+        expect(contrastRatio(a.colours['warning-fg'], a.colours[ground]), ground).toBeGreaterThanOrEqual(7);
+    },
+  );
+
   it.each(MEASURED.map((a) => [a.name, a] as const))(
     '%s keeps its primary apart from LIVE, ON AIR and a warning, for everyone',
     (_name, a) => {

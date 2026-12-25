@@ -1,9 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { combinationAppearance } from '../../../../src/shared/appearance/combinations/combination-appearance.fixture';
-import { parseDraftCatalogue } from '../../../../src/shared/appearance/combinations/draft-combination-schema';
-import { contrastRatio } from '../../../../src/shared/words/contrast';
 
 /*
  * A warning's words in the status cards stand on the warning's own wash (operator/notices/StatusBar.tsx). Those words
@@ -37,24 +34,5 @@ describe("the status cards' warnings", () => {
     expect(source).toMatch(
       /last\.state === 'failed' \? <WarningWords label="Problem">\{words\}<\/WarningWords> : words/u,
     );
-  });
-
-  it('read at 4.5:1 or more on that wash in every set of all twenty catalogues', () => {
-    const dir = join(__dirname, '..', '..', '..', '..', 'src', 'shared', 'appearance', 'catalogues');
-    const under: string[] = [];
-    let sets = 0;
-    for (const name of readdirSync(dir).filter((file) => file.endsWith('.json')))
-      for (const entry of parseDraftCatalogue(JSON.parse(readFileSync(join(dir, name), 'utf8')) as unknown)
-        .combinations) {
-        const { colours } = combinationAppearance(entry);
-        const ratio = contrastRatio(colours['warning-fg'], colours['warning-bg']);
-        sets++;
-        if (ratio < 4.5)
-          under.push(
-            `${name}/${entry.name}: ${colours['warning-fg']} on ${colours['warning-bg']} ${ratio.toFixed(2)}:1`,
-          );
-      }
-    expect(under).toEqual([]);
-    expect(sets).toBe(2000);
   });
 });

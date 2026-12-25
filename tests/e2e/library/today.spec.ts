@@ -19,14 +19,16 @@ const YOUTH = 'Placeholder today youth';
 /**
  * Continue at the window's size, with a Windows scrollbar's 17 px taken from it (codex-lead's Windows review of P8,
  * 12 Dec): its words keep 12rem, as each first step's do (Session 51), and every part of it stays inside its card,
- * the card inside the middle. What is wrong, in words; none, an empty list.
+ * the card inside the middle. Where a bar of its own already takes room, only what a Windows one has more is taken: the
+ * same words are asked beside the same bar. What is wrong, in words; none, an empty list.
  */
 const continueProblems = (win: Page) =>
   win.getByTestId('today-continue').evaluate((card) => {
-    // Less what this computer's own takes of it already: overlaid here, 10 px or so on GitHub's.
-    const place = card.closest<HTMLElement>('[data-today-place]');
-    if (!place) return ['not in Today'];
-    const SCROLLBAR = 17 - (place.offsetWidth - place.clientWidth);
+    let own = 0;
+    for (let el = card.parentElement; el; el = el.parentElement)
+      if (/auto|scroll/u.test(getComputedStyle(el).overflowY))
+        own += el.offsetWidth - el.clientWidth - 2 * el.clientLeft;
+    const SCROLLBAR = Math.max(0, 17 - own);
     const out: string[] = [];
     const c = card.getBoundingClientRect();
     const middle = document.querySelector('[data-testid="column-middle"]')?.getBoundingClientRect();

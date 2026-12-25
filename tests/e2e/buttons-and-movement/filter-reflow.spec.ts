@@ -23,10 +23,6 @@ test('filter-only visible rows glide200ms, new rows fade; typing and Reduced do 
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       await d.library.setExtras(true);
-      for (const name of ['Filter A', 'Filter B']) {
-        const r = await d.kirtans.addCategory(name);
-        if (!r.ok) throw new Error(r.message);
-      }
       for (let i = 0; i < 20; i++) {
         const r = await d.library.newFromWords(
           `Filter proof ${String(i).padStart(2, '0')}`,

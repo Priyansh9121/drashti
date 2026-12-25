@@ -648,7 +648,8 @@ export class UpdateService {
     if (this.dailyTimer) clearTimeout(this.dailyTimer);
     this.dailyTimer = null;
     if (!this.deps.autoCheck?.get()) return;
-    const since = this.checkedAt === null ? DAY_MS : this.deps.now() - this.checkedAt;
+    // A clock set back since then (alpha.31) is no time gone by: past 24 days, a timer that long runs at once, on and on.
+    const since = this.checkedAt === null ? DAY_MS : Math.max(0, this.deps.now() - this.checkedAt);
     this.dailyTimer = setTimeout(
       () => {
         this.dailyTimer = null;

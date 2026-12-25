@@ -161,6 +161,11 @@ class NotSaved extends Error {
 export const KEEP_FREE_BYTES = 2 * 1024 ** 3;
 /** After an unexpected stop, Drashti goes live again by itself only if it starts again this soon. */
 export const RESUME_WITHIN_MS = 5 * 60 * 1000;
+/**
+ * A stop yet to come by this computer's clock (alpha.31): the clock was put back since, after a power cut on a computer
+ * whose battery is flat, say. This much is a clock put right; more, and nobody knows how long ago it stopped.
+ */
+const CLOCK_BACK_MS = 2 * 60 * 1000;
 export const FFMPEG_VERSION = '9.0.2';
 const FFMPEG_MISSING =
   'Drashti’s copy of FFmpeg is missing, so it cannot stream or record. Install Drashti again (or, from the repository, run node scripts/fetch-ffmpeg.mjs).';
@@ -1765,7 +1770,7 @@ export class StreamService {
     if (this.activeProfile().id !== profile.id) this.deps.settings.set(PROFILE_SETTING, profile.id);
     const ago = this.deps.now() - saved.at;
     const what = saved.live && saved.recording ? 'on air and recording' : saved.live ? 'on air' : 'recording';
-    if (ago > RESUME_WITHIN_MS) {
+    if (ago > RESUME_WITHIN_MS || ago < -CLOCK_BACK_MS) {
       this.resume = {
         live: saved.live,
         recording: saved.recording,
@@ -1780,7 +1785,8 @@ export class StreamService {
         // Offered this time anyway.
       }
       this.changed();
-      return `Drashti stopped unexpectedly while ${what}, more than 5 minutes ago. Open the Stream panel to go live again.`;
+      const when = ago > 0 ? ', more than 5 minutes ago' : '';
+      return `Drashti stopped unexpectedly while ${what}${when}. Open the Stream panel to go live again.`;
     }
     const live = saved.live ? this.goLive() : null;
     const rec = saved.recording ? this.startRecording() : null;

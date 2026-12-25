@@ -11,6 +11,7 @@ import {
   type PageGlobals,
 } from '../helpers/helpers';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { settled } from '../helpers/a11y';
 import { settledRead } from '../helpers/help';
 
 /*
@@ -399,6 +400,8 @@ test('alpha.30 Pro: the Library sheet and the Sabha flow’s space keep approved
         const railed = RAIL_AFTER_LIST.includes(id);
         await win.getByTestId('library-button').click();
         await expect(win.getByTestId('presentation-row').first()).toBeVisible();
+        // The page is in its place: one whose arrival has not begun yet stands as still as one that is there.
+        await settled(win);
         // Owner motion item4 adds an18px incoming page and staggered rows. Measure the real settled page,
         // using the existing at-rest oracle; every edge, scrollbar and pointer assertion below is unchanged.
         const library = await settledRead(
@@ -419,6 +422,7 @@ test('alpha.30 Pro: the Library sheet and the Sabha flow’s space keep approved
         await expect(win.getByTestId('library-sheet')).toBeHidden();
         await win.getByTestId('sabha-flow-button').click();
         await expect(win.getByTestId('sabha-flow-close')).toBeVisible();
+        await settled(win);
         const flow = await settledRead(
           win,
           size,

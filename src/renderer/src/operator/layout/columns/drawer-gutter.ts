@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { SHORT_WINDOW } from '../../live/live-stand';
 import { useLiveStanding } from '../../live/live-standing';
 import { gutterWhileScrolling, thinBarWidth } from '../../pip/pip-panel';
@@ -13,8 +13,7 @@ import { gutterWhileScrolling, thinBarWidth } from '../../pip/pip-panel';
 export function useDrawerGutter(): number {
   const standing = useLiveStanding();
   const short = useSyncExternalStore(hearShortWindow, isShortWindow, () => false);
-  const [bar] = useState(() => (typeof document === 'undefined' ? 0 : thinBarWidth(document)));
-  return gutterWhileScrolling(standing, short, bar);
+  return gutterWhileScrolling(standing, short, () => thinBarWidth(document));
 }
 
 function hearShortWindow(changed: () => void): () => void {

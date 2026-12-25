@@ -47,6 +47,14 @@ To come back in you need the internet, and a token: ask for access there with th
   }`,
 });
 
+/** Drashti has stopped (the menu bar stays): the window shows no notice then, so it is said as the question is. */
+export const NOTHING_TO_SIGN_OUT: MessageBoxOptions = {
+  type: 'info',
+  buttons: ['OK'],
+  message: 'No Gmail is let in on this computer now',
+  detail: 'To use another Gmail, quit Drashti, then start it again: the access page asks for it.',
+};
+
 /** Hear About Drashti's key; what this returns is the menu's. */
 export function anotherGmail(o: AnotherGmailParts): () => Promise<void> {
   let asking = false;
@@ -57,13 +65,21 @@ export function anotherGmail(o: AnotherGmailParts): () => Promise<void> {
     return true;
   };
   const run = async () => {
-    const { gmail, owner } = accessState();
-    if (asking || !isLetIn() || gmail === null || mustWait()) return;
+    if (asking) return;
     asking = true;
     try {
-      const yes = (await o.ask(anotherGmailQuestion(gmail, owner))) === 1;
-      // A show may have begun meanwhile, or the access ended.
-      if (!yes || !isLetIn() || mustWait()) return;
+      const { gmail, owner } = accessState();
+      if (!isLetIn() || gmail === null) {
+        await o.ask(NOTHING_TO_SIGN_OUT);
+        return;
+      }
+      if (mustWait() || (await o.ask(anotherGmailQuestion(gmail, owner))) !== 1) return;
+      // The access may have ended meanwhile, or a show begun.
+      if (!isLetIn()) {
+        await o.ask(NOTHING_TO_SIGN_OUT);
+        return;
+      }
+      if (mustWait()) return;
       o.restart(() => {
         try {
           o.service.forget();

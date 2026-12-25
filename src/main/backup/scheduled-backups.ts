@@ -10,6 +10,7 @@ import {
   backupScheduleSchema,
   keptBackupSchedule,
   SCHEDULED_FOLDER,
+  olderUnreadText,
   withoutText,
 } from '../../shared/library/backups';
 import { nextScheduleTime, scheduleTimes } from '../../shared/calendar/schedule';
@@ -263,13 +264,14 @@ export class ScheduledBackups {
             copied: message.copied,
             files: message.files,
             ...(leftOut ? { leftOut } : {}),
+            ...(message.unreadBackup ? { older: olderUnreadText(message.unreadBackup) } : {}),
           },
           originalsLeftOut.length,
         );
         if (mediaUnread.length + ours + mediaDamaged.length)
           this.deps.log(
             'warn',
-            `Scheduled backup for ${hhmm(at)}: ${String(mediaUnread.length)} media file(s) not read, left out; ${String(ours)} damaged, missing or not read here, the backup’s own kept; ${String(mediaDamaged.length)} damaged here and in the backup`,
+            `Scheduled backup for ${hhmm(at)}: ${String(mediaUnread.length)} media file(s) not read, left out; ${String(ours)} damaged, missing or not read here, the backup’s own kept; ${String(mediaDamaged.length)} damaged in the backup`,
           );
         // Done, and older ones not all removed (gatekeeper27 L10): the log only, by its code; the next one removes them.
         if (message.pruneError)

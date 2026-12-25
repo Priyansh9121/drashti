@@ -103,8 +103,7 @@ export function EditorTop({
       {/* Whole controls go onto a second line, in their order, where one cannot hold them (200% zoom). */}
       <div className={cx('flex flex-wrap items-center gap-1.5', CLOSE_WHEN_SHORT)}>
         <div className="mr-1 min-w-20 flex-[0_1_20rem]">
-          {/* In Rekha a name the operator typed is set in its words' face (the art director, ART-DIRECTION.md §7). */}
-          <h1 id={titleId} className="font-display text-sm font-bold rekha:font-sans">
+          <h1 id={titleId} className="font-display text-sm font-bold">
             <Truncate text={`${whose} of “${name}”`} />
           </h1>
           {ready && (

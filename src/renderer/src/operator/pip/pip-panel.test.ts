@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PIP_PLACE } from '../../../../shared/pip/pip';
 import { boxLine, gutterWhileScrolling, PANEL_KINDS, startKind, thinBarWidth } from './pip-panel';
 
@@ -53,17 +53,22 @@ describe('the line saying what is up', () => {
 
 describe('the panel’s width, the same whether LIVE stands or the whole column scrolls (Windows’ thin scrollbars)', () => {
   it('keeps the drawer’s scrollbar’s room free only while LIVE does not stand in a short window', () => {
-    expect(gutterWhileScrolling(true, true, 11)).toBe(0);
-    expect(gutterWhileScrolling(false, true, 11)).toBe(11);
+    expect(gutterWhileScrolling(false, true, () => 11)).toBe(11);
     // A Mac's floating scrollbars take nothing: nothing kept.
-    expect(gutterWhileScrolling(false, true, 0)).toBe(0);
+    expect(gutterWhileScrolling(false, true, () => 0)).toBe(0);
+    // And while it keeps none, nothing is measured: that lays the whole window out as Chat opens.
+    const bar = vi.fn(() => 11);
+    expect(gutterWhileScrolling(true, true, bar)).toBe(0);
+    expect(bar).not.toHaveBeenCalled();
   });
 
   it('keeps nothing in a tall window, where LIVE gives way only for another reason (review12 E1)', () => {
     // Not short, LIVE's verdict is never judged by the panel (live-stand.ts wholeFitsUnderLive): the notices taking the
     // room under it, the room kept was only empty.
-    expect(gutterWhileScrolling(false, false, 11)).toBe(0);
-    expect(gutterWhileScrolling(true, false, 11)).toBe(0);
+    const bar = vi.fn(() => 11);
+    expect(gutterWhileScrolling(false, false, bar)).toBe(0);
+    expect(gutterWhileScrolling(true, false, bar)).toBe(0);
+    expect(bar).not.toHaveBeenCalled();
   });
 
   it('measures a thin scrollbar once, on a hidden probe that always scrolls, and takes the probe away', () => {

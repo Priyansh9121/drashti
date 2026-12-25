@@ -99,7 +99,8 @@ function WelcomeDialog() {
         data-motion="dialog"
         className="relative flex bg-panel max-h-full w-[min(44rem,100%)] flex-col items-center gap-3 overflow-y-auto rounded-xl border border-line-strong px-8 pt-8 pb-7 text-center text-fg shadow-overlay focus:outline-none"
       >
-        <div ref={lighting} data-lighting="">
+        {/* Flex: on a line of text the drawn lamp stood 5 px taller than its picture, and the card moved as it changed. */}
+        <div ref={lighting} data-lighting="" className="flex">
           <Art
             slot="emblem-welcome"
             width={72}

@@ -42,13 +42,11 @@ export function useBackCloses(onClose: () => void): void {
 
 export function PhoneSheet({
   title,
-  subtitle,
   onClose,
   testId,
   children,
 }: {
   title: string;
-  subtitle?: string;
   onClose: () => void;
   testId: string;
   children: ReactNode;
@@ -80,7 +78,6 @@ export function PhoneSheet({
           <h2 id={titleId} className="text-base font-bold break-words text-fg">
             {title}
           </h2>
-          {subtitle && <p className="text-base text-muted">{subtitle}</p>}
         </div>
         <Button size="lg" className="min-h-12" icon={X} data-testid={`${testId}-close`} onClick={onClose}>
           Close

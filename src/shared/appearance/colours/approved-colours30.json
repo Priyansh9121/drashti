@@ -1863,7 +1863,7 @@
         "nxt": "#1a1a1c",
         "hdc": "#3e3e3e",
         "ned": "transparent",
-        "sl": "#1f4db4",
+        "sl": "#a5521c",
         "hd": "#161616",
         "hdt": "#f7f6f3",
         "hdd": "#f7f6f3",
@@ -1916,7 +1916,7 @@
         ["Pointed at", "#ffe184"],
         ["Toggles", "#fb9a34"],
         ["Chosen", "#6f7880"],
-        ["Levels", "#1f4db4"],
+        ["Levels", "#a5521c"],
         ["LIVE", "#d91e2a"]
       ],
       "swc": [
@@ -1928,7 +1928,7 @@
         "#ffe184",
         "#fb9a34",
         "#6f7880",
-        "#1f4db4",
+        "#a5521c",
         "#d91e2a"
       ]
     },
@@ -1957,8 +1957,8 @@
         "fr": "#c41420",
         "live": "#d91e2a",
         "lvs": "rgba(217,30,42,0.18)",
-        "nx": "#c41420",
-        "nxt": "#c41420",
+        "nx": "#8a5a00",
+        "nxt": "#8a5a00",
         "hdc": "#f8c77b",
         "ned": "transparent",
         "sl": "#5f6c7a",
@@ -2712,7 +2712,7 @@
     },
     {
       "id": "s58",
-      "name": "Black, gold and red eclipse",
+      "name": "Black, gold and red glow",
       "group": "Jewels and metals",
       "dark": true,
       "t": {

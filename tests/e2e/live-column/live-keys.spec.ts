@@ -176,7 +176,7 @@ test('Pro Mode’s arranged LIVE: Back’s, Next’s and Oops’s keys in their 
 
     // The live column from its least to its most by its splitter, Help on: each key inside its button, over no word.
     const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-    const columns = arrangementColumns(arrangementGrid('console', 1280), 1280);
+    const columns = arrangementColumns(arrangementGrid(1280), 1280);
     const bounds = columns.dividers.find((divider) => divider.column === 'live');
     if (!bounds) throw new Error('Missing Console live bounds');
     await expect(splitter).toHaveAttribute('aria-valuemin', String(bounds.min));

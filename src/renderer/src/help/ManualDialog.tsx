@@ -40,9 +40,9 @@ const go = (id: ManualChapterId, at: number | null) => {
   useManual.setState({ chapter: id, passage: at, query: '' });
 };
 
-export function ManualDialog({ allowExport = true }: { allowExport?: boolean } = {}) {
+export function ManualDialog() {
   const open = useManual((s) => s.open);
-  return open ? <ManualWindow allowExport={allowExport} /> : null;
+  return open ? <ManualWindow /> : null;
 }
 
 /** The manual's pictures, as its chapters write them ("../screenshots/<name>.png"). */
@@ -61,7 +61,7 @@ function outcome(kind: 'print' | 'pdf', result: ManualPrinted): { text: string; 
   return result.cancelled ? null : { text: result.message, problem: true };
 }
 
-function ManualWindow({ allowExport }: { allowExport: boolean }) {
+function ManualWindow() {
   const chapter = useManual((s) => s.chapter);
   const passage = useManual((s) => s.passage);
   const query = useManual((s) => s.query);
@@ -164,46 +164,42 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
         >
           {said && <Words31>{said.text}</Words31>}
         </p>
-        {allowExport && (
-          // Beside the show in a small window the two buttons stay by the search, and the line goes under them.
-          <>
-            {waits && (
-              <p
-                data-testid="manual-waits"
-                id="manual-waits"
-                className="min-w-0 text-sm text-muted @max-[57.75rem]/manual-bar:order-last @max-[57.75rem]/manual-bar:basis-full"
-              >
-                {MANUAL_PRINT_WAITS}
-              </p>
-            )}
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                busy={busy !== null}
-                disabled={waits || doc === null}
-                aria-describedby={waits ? 'manual-waits' : undefined}
-                onClick={() => {
-                  run('print');
-                }}
-              >
-                Print…
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                busy={busy !== null}
-                disabled={waits || doc === null}
-                aria-describedby={waits ? 'manual-waits' : undefined}
-                onClick={() => {
-                  run('pdf');
-                }}
-              >
-                Save as PDF…
-              </Button>
-            </div>
-          </>
+        {/* Beside the show in a small window the two buttons stay by the search, and the line goes under them. */}
+        {waits && (
+          <p
+            data-testid="manual-waits"
+            id="manual-waits"
+            className="min-w-0 text-sm text-muted @max-[57.75rem]/manual-bar:order-last @max-[57.75rem]/manual-bar:basis-full"
+          >
+            {MANUAL_PRINT_WAITS}
+          </p>
         )}
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            busy={busy !== null}
+            disabled={waits || doc === null}
+            aria-describedby={waits ? 'manual-waits' : undefined}
+            onClick={() => {
+              run('print');
+            }}
+          >
+            Print…
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            busy={busy !== null}
+            disabled={waits || doc === null}
+            aria-describedby={waits ? 'manual-waits' : undefined}
+            onClick={() => {
+              run('pdf');
+            }}
+          >
+            Save as PDF…
+          </Button>
+        </div>
       </div>
       <div className="flex min-h-0 flex-1">
         {/* 4 px above the first chapter: its focus ring whole, where the scroller cut its top (alpha.27, ui-dialogs11). */}

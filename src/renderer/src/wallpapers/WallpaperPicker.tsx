@@ -15,7 +15,6 @@ export interface WallpaperPickerProps {
   onClose: () => void;
   returnFocus?: () => void;
   box: WallpaperPickerBox;
-  zone?: 'left' | 'right';
   panelRef?: Ref<HTMLDivElement>;
   opener?: () => HTMLElement | null;
   /** Under the wallpapers. */
@@ -23,13 +22,12 @@ export interface WallpaperPickerProps {
 }
 
 /** The approved non-modal view, using the existing panel’s commands, dialogs and undo paths. */
-export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef, foot }: WallpaperPickerProps) {
+export function WallpaperPickerView({ onClose, box, panelRef, foot }: WallpaperPickerProps) {
   return (
     <div
       ref={panelRef}
       id="wallpaper-picker"
       data-testid="wallpaper-picker"
-      data-wallpaper-zone={zone}
       className="wallpaper-picker"
       role="dialog"
       aria-label="Choose the wallpaper"

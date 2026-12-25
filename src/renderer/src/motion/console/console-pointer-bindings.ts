@@ -53,7 +53,7 @@ export const MAGNETIC30 =
  * (motion/operator/operator-motion.css), so that one pointed at is drawn once. Which of them now, styles/buttons.css (12) says.
  */
 const keys =
-  "body.editor :is([data-variant='secondary'], [data-variant='strong'], .placed-tool-trigger[data-variant], .placed-tool-more[data-variant]):not([data-show-control], [data-header] *)";
+  "body.editor :is([data-variant='secondary'], [data-variant='strong']):not([data-show-control], [data-header] *)";
 const cards = '[data-console-pointer-light], [data-today-tile], [data-today-card]';
 
 /*

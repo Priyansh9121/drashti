@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -130,7 +130,11 @@ function service() {
     log: vi.fn(),
   } as unknown as StreamServiceDeps);
   const saved = () => JSON.parse(readFileSync(stateFile, 'utf8')) as { live: boolean; recording: boolean };
-  return { stream, workers, program, saved };
+  /** Drashti stopped `ago` ms before this start by this computer's clock (below 0: its clock was set back since). */
+  const stopped = (was: { live: boolean; recording: boolean }, ago: number) => {
+    writeFileSync(stateFile, JSON.stringify({ ...was, profileId: profile.id, at: Date.now() - ago }));
+  };
+  return { stream, workers, program, saved, stopped };
 }
 
 /** Where a wait stands now: its end, or 'waiting'. */
@@ -376,4 +380,38 @@ describe('index.ts holds will-quit for the stream first (S14)', () => {
     const install = /stops\.addLast\('updates \(an install at quit\)', \(\) => \{\s+updates\.quit\(\);/u;
     expect(source).toMatch(install);
   });
+});
+
+describe('a start after a stop on air or recording (alpha.31: a clock set back tells nobody how long ago)', () => {
+  const MINUTE = 60_000;
+  const ON_AIR = { live: true, recording: false };
+  const RECORDING = { live: false, recording: true };
+
+  it.each([
+    ['on air', ON_AIR, -365 * 24 * 60 * MINUTE],
+    ['on air', ON_AIR, -3 * MINUTE],
+    ['recording', RECORDING, -3 * MINUTE],
+    ['on air', ON_AIR, 6 * MINUTE],
+  ])('%s, %o, its time %i ms off: only offered, never by itself', (what, was, ago) => {
+    const { stream, workers, saved, stopped } = service();
+    stopped(was, ago);
+    const told = stream.resumeAfterStop({ cleanQuit: false });
+    expect(workers).toHaveLength(0);
+    expect(told).toContain(`Drashti stopped unexpectedly while ${what}`);
+    expect(told?.includes('more than 5 minutes ago')).toBe(ago > 0);
+    expect(stream.status().resume).toMatchObject(was);
+    expect(saved(), 'offered once').toMatchObject({ live: false, recording: false });
+  });
+
+  it.each([MINUTE, 0, -MINUTE])(
+    '%i ms ago (a clock may be put right by a little): on air again by itself',
+    (ago) => {
+      const { stream, workers, stopped } = service();
+      stopped(ON_AIR, ago);
+      expect(stream.resumeAfterStop({ cleanQuit: false })).toContain('It went live again by itself');
+      expect(workers).toHaveLength(1);
+      void stream.endForQuit();
+      workers[0]?.exit();
+    },
+  );
 });

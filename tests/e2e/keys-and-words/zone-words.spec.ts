@@ -12,8 +12,8 @@ import { chooseMenuItem, launchApp, operatorPage, operatorReady } from '../helpe
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from '../helpers/shows/placeholder-show';
 
 /*
- * Runtime Console coverage across nine approved dark, light and dark-header-edge palettes. The original 2,000
- * legacy colour-set proofs remain in zone-words-contrast.test.ts. Axe still rejects ordinary/secondary words,
+ * Runtime Console coverage across nine approved dark, light and dark-header-edge palettes. The rules
+ * are read in tests/rules/look/colours-and-movement/zone-words.test.ts. Axe still rejects ordinary/secondary words,
  * headings, danger words and NEXT tags below 4.5:1. Every actual Console slot retains its mapped foreground;
  * retired arrangement-only side placements are not runtime axes.
  */

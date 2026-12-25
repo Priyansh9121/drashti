@@ -31,7 +31,7 @@ function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return name === 'gallery' ? [] : files(path);
-    return name.endsWith('.tsx') ? [path] : [];
+    return name.endsWith('.tsx') && !name.endsWith('.test.tsx') ? [path] : [];
   });
 }
 

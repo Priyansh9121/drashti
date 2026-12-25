@@ -111,7 +111,8 @@ export function thinBarWidth(doc: ProbeDocument): number {
  * The drawer's is the only bar: LIVE's room (live-rest, LiveColumn.tsx) keeps none of its own, as it never scrolls
  * (GA28b: with a bar's room kept there too, Chat was a bar narrower while LIVE stood, pip-panel.spec.ts's one-width
  * test, and the tools a bar inside LIVE's picture, look-depth.spec.ts).
+ * `bar` is asked for only where that room is kept: the first time, it lays the whole window out.
  */
-export function gutterWhileScrolling(standing: boolean, short: boolean, bar: number): number {
-  return standing || !short ? 0 : bar;
+export function gutterWhileScrolling(standing: boolean, short: boolean, bar: () => number): number {
+  return standing || !short ? 0 : bar();
 }
