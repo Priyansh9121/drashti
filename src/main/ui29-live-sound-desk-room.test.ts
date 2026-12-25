@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
  */
 
 const css = readFileSync(new URL('../renderer/src/operator/arrangement-grid.css', import.meta.url), 'utf8');
+const sound = readFileSync(new URL('../renderer/src/sound/sound-desk.css', import.meta.url), 'utf8');
 const look = readFileSync(new URL('../renderer/src/styles/look31.css', import.meta.url), 'utf8');
 
 /** Every rule's declarations by its selector, written on one line (comments out). */
@@ -52,6 +53,13 @@ describe('the Sound desk whole at the foot of LIVE’s column (FIT-SOUND-STRIP)'
     expect(rule(".arrangement-side:has(> .arrangement-slot[data-arrangement-slot='desk'])")).toContain(
       'min-height: var(--sound-desk-tall);',
     );
+  });
+
+  it('fills its slot, what plays over the levels, 250 px wide at the least', () => {
+    const desk = /\.sound-desk \{([^}]*)\}/u.exec(sound)?.[1] ?? '';
+    expect(desk).toContain('height: 100%;');
+    expect(desk).toContain('grid-template-rows: var(--sound-desk-playing) minmax(0, 1fr);');
+    expect(desk).toContain('min-width: 250px;');
   });
 
   it('lets LIVE give way in its own column: its slot shrinks, and only LIVE’s rows under Back and Next scroll', () => {

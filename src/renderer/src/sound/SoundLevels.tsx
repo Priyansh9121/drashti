@@ -142,7 +142,7 @@ function LevelLine({
       setMoving(null);
     }, SETTLE_MS);
   };
-  const hands = useLevelHands(shown, turn);
+  const { row, by, rail } = useLevelHands(shown, turn);
   const name = (
     <span id={`${id}-name`} className="w-10 shrink-0 text-sm font-medium text-fg">
       {NAMES[kind]}
@@ -156,7 +156,7 @@ function LevelLine({
   // its rail empty while muted (sound-desk.css).
   const slider = (
     <input
-      {...(long ? hands.rail : {})}
+      {...(long ? rail : {})}
       id={`${id}-level`}
       type="range"
       min={0}
@@ -182,13 +182,13 @@ function LevelLine({
   );
   if (long)
     return (
-      <div ref={hands.row} data-testid={`sound-level-${kind}`}>
+      <div ref={row} data-testid={`sound-level-${kind}`}>
         {mute}
         {name}
         {lead}
-        <StepKey kind={kind} name={`${NAMES[kind]} quieter`} way={-1} by={hands.by} />
+        <StepKey kind={kind} name={`${NAMES[kind]} quieter`} way={-1} by={by} />
         {slider}
-        <StepKey kind={kind} name={`${NAMES[kind]} louder`} way={1} by={hands.by} />
+        <StepKey kind={kind} name={`${NAMES[kind]} louder`} way={1} by={by} />
         {/* While it is moved its number is said, muted or not: that is the level it comes back to. */}
         <output htmlFor={`${id}-level`}>
           {level.muted && moving === null ? 'Muted' : `${String(shown)}%`}

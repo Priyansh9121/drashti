@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SoundDesk, type SoundDeskProps } from './SoundDesk';
-
-const css = readFileSync(new URL('./sound-desk.css', import.meta.url), 'utf8');
 
 const props: SoundDeskProps = {
   playback: createElement(
@@ -32,12 +29,8 @@ describe('Sound desk is a layout for the original alpha.28 controls', () => {
     expect(html).not.toContain('sound-desk__actions');
   });
 
-  it('fills its slot, 250 px wide at the least, and preserves the supplied canonical row as its own child', () => {
+  it('preserves the supplied canonical row as its own child', () => {
     const html = renderToStaticMarkup(createElement(SoundDesk, props));
-    const desk = /\.sound-desk \{([^}]*)\}/u.exec(css)?.[1] ?? '';
-    expect(desk).toContain('height: 100%;');
-    expect(desk).toContain('grid-template-rows: var(--sound-desk-playing) minmax(0, 1fr);');
-    expect(desk).toContain('min-width: 250px;');
     expect(html).toContain('data-zone="desk"');
     expect(html.match(/data-testid="placeholder-original-audio-row"/gu)).toHaveLength(1);
     expect(html).toContain('Placeholder original row');
