@@ -50,7 +50,6 @@
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     --glass-pane: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
     --glass-words: color-mix(in srgb, var(--console-bg) var(--console-hp, 0%), transparent);
-    --glass-tile: light-dark(color-mix(in srgb, var(--console-bg), #ffffff 26%), var(--console-bg));
     /* A hairline round a key and a pane, and the light along its top. Solid, so two laid over each other are one. */
     --glass-line: light-dark(
       color-mix(in srgb, var(--console-set-side) 52%, var(--console-s1)),
@@ -82,12 +81,17 @@
     /* The quiet words of a row come forward as it is pointed at, like a key's: a light strong enough to be seen took them
        under 7 to 1 (Denim and Copper 4.7, pressed). What is chosen has quiet words of its own. */
     &
-      :is(.d-row, [data-follow-row31], [data-testid='slide-thumb'], [role^='menuitem'], [role='option'], label):not(
-        :disabled,
-        [aria-disabled='true'],
-        [aria-current='true'],
-        [aria-selected='true']
-      ):is(:hover, :active) {
+      :is(
+        .d-row,
+        [data-follow-row31],
+        [data-testid='slide-thumb'],
+        [role^='menuitem'],
+        [role='option'],
+        label
+      ):not(:disabled, [aria-disabled='true'], [aria-current='true'], [aria-selected='true']):is(
+        :hover,
+        :active
+      ) {
       --color-muted: var(--console-tx);
       --color-faint: var(--console-tx);
     }
@@ -214,6 +218,13 @@
     }
     /* Keys of another tone than the window's: their words and icons are their own, on them alone. */
     &:is([data-key-tone='own'] *) {
+      /* What every key of theirs is lit and ringed with, said once for the whole window: a lit one, a muted one and the piece
+         that glides behind a choice had the window's own, a white line along the top of a dark key. */
+      --glass-key-ring: color-mix(in srgb, var(--console-k3), #000000 30%);
+      --glass-key-lit: color-mix(in srgb, var(--console-set-ring) 70%, var(--console-k1));
+      --k3-top: color-mix(in srgb, var(--console-kt) 26%, transparent);
+      --k3-ring: var(--glass-key-ring);
+      --k3-ring-top: var(--glass-key-lit);
       /* What is chosen, and the tool the keyboard is on: the ring lies inside the key, in the colour of the key's words. */
       --k3-on: color-mix(in oklab, var(--console-ch) 46%, var(--console-k2));
       & :is([data-variant], [data-key31], [data-console-choice-pill]) {
@@ -240,10 +251,13 @@
         --color-muted: var(--console-kt);
         --color-faint: var(--console-kt);
         --k3-words: var(--console-kt);
-        --k3-top: color-mix(in srgb, var(--console-kt) 26%, transparent);
-        --k3-ring: color-mix(in srgb, var(--console-k3), #000000 30%);
-        --k3-ring-top: color-mix(in srgb, var(--console-set-ring) 70%, var(--console-k1));
+        /* The quiet ones have a ring of their own elsewhere; pointed at, a key's ring is as bright as its top. */
+        --k3-ring: var(--glass-key-ring);
+        --k3-ring-top: var(--glass-key-lit);
         color: var(--console-kt);
+        &:hover:not(:active) {
+          --k3-ring: var(--glass-key-lit);
+        }
         &:not(:hover) {
           --k3-face-a: var(--console-k1);
           --k3-face-b: var(--console-k2);
@@ -378,14 +392,48 @@
     & [data-light-ground31] [data-zone='left']:not([data-zone] *) {
       background-color: color-mix(in srgb, var(--console-bg) var(--console-pa), transparent);
     }
-    /* Words stand on panes: each thing in an open playlist with its slides, and the slides of one from the Library. The silk
-       between them is a third quieter than in an empty place, so that no light in the window is stronger than Next. */
+    /* While something is open the silk in the middle is a third quieter than in an empty place, so that no light in the window
+       is stronger than Next. */
     & [data-light-ground31] [data-zone='middle']:has(> main > [data-today-under]:not(.hidden)) {
       background-color: color-mix(
         in srgb,
         var(--console-bg) max(0%, 34% - var(--console-hp, 0%)),
         transparent
       );
+    }
+    /* Where panes stand, each thing in an open playlist or the slides of one from the Library, it runs on between them as
+       one soft light, a little clearer than under them: at its full strength it stood in the gaps as short bright bars, up to
+       ten times as light as the pane beside it. Now 1.25 to 1 at the most, in all nineteen (tests/e2e/a31-silk-words.strict.ts). The
+       ground takes the veil, and a pane is as much thinner, so what lies under its words is what it was. */
+    --glass-veil: 88%;
+    --glass-tile-solid: 67%;
+    --glass-tile-white: 36%;
+    /* In the two of the recording the light goes on through the panes, as far as words still read on them. */
+    &:is([data-appearance='s82'] *) {
+      --glass-veil: 82%;
+      --glass-tile-solid: 41%;
+      --glass-tile-white: 53%;
+    }
+    &:is([data-appearance='s83'] *) {
+      --glass-veil: 82%;
+      --glass-tile-solid: 34%;
+    }
+    &
+      [data-light-ground31]
+      [data-zone='middle']:has(
+        > main
+          > :is([data-today-under]:not(.hidden), [data-testid='centre-playlist'])
+          [data-testid='playlist-items'],
+        > main > [data-today-under]:not(.hidden) > [data-testid='slide-grid']
+      ) {
+      background-color: color-mix(in srgb, var(--console-bg) var(--glass-veil), transparent);
+    }
+    /* So does the one pixel of a divider in Simple Mode, which has its own room between the columns. */
+    & [data-light-ground31][data-testid='simple-mode'] [data-zone='middle'] {
+      --between: color-mix(in srgb, var(--console-bg) var(--glass-veil), transparent);
+      box-shadow:
+        1px 0 0 0 var(--between),
+        -1px 0 0 0 var(--between);
     }
     /* A ground too light for words as it is (`hp`) has a pane under those that stand on it: the name of what is open, and all
        of Today. */
@@ -438,19 +486,18 @@
     }
     & [data-testid='playlist-items'] > [data-item-index],
     & [data-light-ground31] [data-testid='slide-grid'] {
-      background-color: color-mix(in srgb, var(--glass-tile) var(--glass-tile-solid, 94%), transparent);
-    }
-    /* In the two of the recording the light goes on through the largest pane, as far as words still read on it. */
-    &:is([data-appearance='s82'] *) {
-      --glass-tile-solid: 84%;
-    }
-    &:is([data-appearance='s83'] *) {
-      --glass-tile-solid: 82%;
+      background-color: color-mix(
+        in srgb,
+        light-dark(color-mix(in srgb, var(--console-bg), #ffffff var(--glass-tile-white)), var(--console-bg))
+          var(--glass-tile-solid),
+        transparent
+      );
     }
     /* A whole pane, 8 px from LIVE as from the list and the bars: it lies over the divider's empty room too, and gives
        that room back inside, so the slides, their scroll bar and the divider's target are where they were. */
     & [data-light-ground31] [data-testid='slide-grid'] {
       border-radius: 14px;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glass-line) 46%, transparent);
     }
     & [data-arrangement-resizable='true'] [data-arrangement-gutter='end'] [data-testid='slide-grid'] {
       margin-inline-end: -24px;

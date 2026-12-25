@@ -108,7 +108,7 @@ function ChosenBar({ person }: { person: AccessPerson | null }) {
               <Button
                 key={kind}
                 variant={kind === 'revoke' ? 'danger' : 'secondary'}
-                disabled={busy}
+                busy={busy}
                 data-testid={`access-${kind}`}
                 onClick={() => {
                   act(kind, person.gmail);
@@ -347,7 +347,8 @@ export function AccessListApp() {
             </Button>
             <Button
               icon={Upload}
-              disabled={busy || shown.length === 0}
+              busy={busy}
+              disabled={shown.length === 0}
               title="Saves the rows shown, in their order, as a CSV file"
               data-testid="access-export"
               onClick={() => void exportShown(shown.map((p) => p.gmail))}

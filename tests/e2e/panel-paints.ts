@@ -12,8 +12,11 @@ import { cssPaint30 } from './css-paint30';
  *
  * A colour of glass (the owner's recordings, 25 Dec 2026; styles/glass-material.css) has still silk on that ground: its
  * bar, its columns and the show bar are panes over it, the list's of the ground's own colour, and the middle is the silk
- * itself, with a thin veil over it while something is open.
+ * itself, with a thin veil over it while something is open, and a close one where panes stand on it: between them the silk
+ * is one soft light, never a bright bar.
  */
+/** That close veil: the two of the recording let a little more of the silk through. */
+const between31 = (id: string) => (id === 's82' || id === 's83' ? '82%' : '88%');
 
 /** The parts read: each column, and the show bar. */
 const PANELS = {
@@ -143,7 +146,20 @@ export async function panelsOf(win: Page, id: string) {
     const open = await win
       .locator('[data-testid="column-middle"] > main > [data-today-under]:not(.hidden)')
       .count();
-    const middle = open > 0 ? await pane(paint.bg, `max(0%, ${String(VEIL31)}% - ${paint.hp})`) : [ground];
+    const shown = '> main > :is([data-today-under]:not(.hidden), [data-testid="centre-playlist"])';
+    const panes = await win
+      .locator(
+        ['[data-testid="playlist-items"]', '> [data-testid="slide-grid"]']
+          .map((what) => `[data-testid="column-middle"] ${shown} ${what}`)
+          .join(', '),
+      )
+      .count();
+    const middle =
+      panes > 0
+        ? await pane(paint.bg, between31(id))
+        : open > 0
+          ? await pane(paint.bg, `max(0%, ${String(VEIL31)}% - ${paint.hp})`)
+          : [ground];
     const left = await pane(paint.bg, paint.pa);
     return { light, glass, panel, zones: { left, middle, right: panel, bar: panel } };
   }

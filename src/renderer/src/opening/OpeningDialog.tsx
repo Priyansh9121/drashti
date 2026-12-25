@@ -194,7 +194,6 @@ export function OpeningForm({ view }: { view: OpeningView }) {
             icon={FolderOpen}
             data-testid="opening-load-pack"
             waits={loading}
-            disabled={loading}
             onClick={() => {
               void loadPack();
             }}
