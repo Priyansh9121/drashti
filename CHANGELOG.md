@@ -15,6 +15,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Edit slides… shows only what you need for the thing you chose; the rest is under All tools. In a PDF, click a printed line and type: only that line changes. Save keeps the window open; Save and close closes it.
 - Make a background… paints 22 kinds of picture for a slide or a wallpaper. Joining videos is far quicker.
 - The page for the access code has the Earth turning behind it (pictures: NASA), still on a slow computer.
+- Help, then Use Another Gmail… signs this computer out and lets it in for another Gmail.
 - Pro Mode: Audio and Video are sliders with a − and a + key, and with no tool open, LIVE lists what is on the screens. Simple Mode: Picture in Picture is in the top bar.
 - Oops also takes back music or a short video started by mistake. Quitting asks first about slides and lower thirds you have not saved.
 - Safer in a sabha: on a Mac, Command+H no longer hides the hall’s picture. A weak Wi-Fi no longer unpairs a phone or a screen computer. Countdowns, videos and recordings stay right when the computer’s clock is changed.
