@@ -30,7 +30,13 @@ import { simpleModeRefusesWhole } from '../modes/simple-mode';
 import type { OscAction } from '../osc/mapping';
 import type { SimplePhoneScope } from '../modes/simple-mode-phones';
 import type { NetworkWorker } from './network-worker';
-import { NetworkService, OFFER_SETTLE_MS, OP_CHANNEL, type NetworkDeps } from './network-service';
+import {
+  ADDRESS_LOOK_MS,
+  NetworkService,
+  OFFER_SETTLE_MS,
+  OP_CHANNEL,
+  type NetworkDeps,
+} from './network-service';
 import { hashToken } from './server/tokens';
 import type { FromNetworkWorker, ToNetworkWorker } from './worker/protocol';
 
@@ -115,6 +121,8 @@ function setup(
     onAir?: NetworkDeps['onAir'];
     /** This computer's addresses and name on the network as a test gives them (the guides' pictures, Session 55). */
     shown?: { addresses: string[]; localName: string };
+    /** Which of them it goes out by, as the system says it. */
+    goesOutBy?: NetworkDeps['goesOutBy'];
     /** The log's lines, for a test that reads them. */
     logs?: string[];
     notices?: string[];
@@ -165,7 +173,14 @@ function setup(
       localName: null,
     }),
     localName: () => options.shown?.localName ?? null,
-    ...(options.shown ? { interfaceAddresses: () => options.shown?.addresses ?? [] } : {}),
+    ...(options.shown
+      ? {
+          // As localInterfaceAddresses: the way out first.
+          interfaceAddresses: (outBy) =>
+            [...(options.shown?.addresses ?? [])].sort((a, b) => Number(b === outBy) - Number(a === outBy)),
+        }
+      : {}),
+    ...(options.goesOutBy ? { goesOutBy: options.goesOutBy } : {}),
     engine: {
       dispatch: (c): CommandResult => {
         // As the engine does in Simple Mode (show-engine.ts, refuse).
@@ -2083,6 +2098,44 @@ describe('this computer moves to another network while Phones listens (the owner
       here.addresses = ['192.168.1.20'];
       vi.advanceTimersByTime(4_000);
       expect(statuses.length).toBe(after);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('the address the codes point at is the one this computer goes out by (alpha.31)', () => {
+  it('from the first code on; another way out draws them again and is no move; not said in time, it stays', async () => {
+    vi.useFakeTimers();
+    try {
+      const here = { addresses: ['10.0.5.2', '192.168.1.20'], localName: 'placeholder-pc' };
+      let out: string | null | undefined = '192.168.1.20';
+      const logs: string[] = [];
+      const { service, statuses, fromWorker } = setup({
+        shown: here,
+        logs,
+        goesOutBy: () => Promise.resolve(out),
+      });
+      service.setOn(true);
+      await vi.advanceTimersByTimeAsync(0);
+      fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+      const first = () => statuses.at(-1)?.addresses[0];
+      expect(first()).toBe('http://192.168.1.20:8740');
+      const said = statuses.length;
+      out = undefined;
+      await vi.advanceTimersByTimeAsync(ADDRESS_LOOK_MS);
+      expect(statuses.length, 'nothing is drawn again').toBe(said);
+      out = '10.0.5.2';
+      await vi.advanceTimersByTimeAsync(ADDRESS_LOOK_MS);
+      expect(first()).toBe('http://10.0.5.2:8740');
+      expect(statuses.at(-1)?.here).toMatchObject({ address: '10.0.5.2', moved: false });
+      expect(logs.at(-1)).toContain('goes out by another of its addresses');
+      // Onto another network: a move, as before, and by its way out at once.
+      here.addresses = ['10.0.5.2', '172.20.10.2'];
+      out = '172.20.10.2';
+      await vi.advanceTimersByTimeAsync(ADDRESS_LOOK_MS);
+      expect(first()).toBe('http://172.20.10.2:8740');
+      expect(statuses.at(-1)?.here).toMatchObject({ address: '172.20.10.2', moved: true });
     } finally {
       vi.useRealTimers();
     }

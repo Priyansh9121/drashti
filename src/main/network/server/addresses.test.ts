@@ -1,6 +1,8 @@
+import { networkInterfaces } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import {
   allowedHostNames,
+  goesOutBy,
   hostAllowed,
   isLocalAddress,
   isLoopback,
@@ -71,4 +73,9 @@ describe('who may reach the network server', () => {
     expect(hostAllowed('192.168.1.20', 443, new Set(['192.168.1.20']), 'https')).toBe(true);
     expect(hostAllowed('192.168.1.20', 443, new Set(['192.168.1.20']))).toBe(false);
   });
+});
+
+it('the system says which of this computer’s own addresses it goes out by, or that no way leads out', async () => {
+  const own = Object.values(networkInterfaces()).flatMap((nics) => (nics ?? []).map((nic) => nic.address));
+  expect([null, ...own]).toContain(await goesOutBy(10_000));
 });
