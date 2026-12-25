@@ -7,7 +7,9 @@ import type { World } from './world/world-play';
  * The living ground behind the access card (alpha.31; the owner, 25 Dec: "a universe/world like animation … on
  * login/access page where the background is … awesome and lively", "should be moving"): the Earth from a low orbit, one
  * day of the sun in a minute. The still picture is there first and stays where the computer is slow, has no graphics
- * chip or is asked for no movement; the moving world (a chunk of its own, world/world-play.ts) fades in over it.
+ * chip or is asked for no movement; the moving world (a chunk of its own, world/world-play.ts) fades in over it once a
+ * person is waited for. A start whose list only takes long to let this computer in never begins it: its pictures and
+ * shader would be made in the graphics chip just as Drashti's own window needs it.
  */
 
 /** What the page is doing: waiting for a person, asking the list, let in, refused (once), or access has ended. */
@@ -25,10 +27,13 @@ export function AccessWorld({ mood }: { mood: WorldMood }) {
   const world = useRef<World | null>(null);
   const now = useRef(mood);
   const [lives, setLives] = useState(false);
+  // Once waited for, it lives on through all that comes after, the list asked again and the yes too.
+  const [waited, setWaited] = useState(false);
+  if (!waited && mood !== 'asking' && mood !== 'right') setWaited(true);
 
   useEffect(() => {
     const at = box.current;
-    if (!at || standsStill()) return;
+    if (!at || !waited || standsStill()) return;
     let gone = false;
     const page = at.parentElement?.style;
     void import('./world/world-play')
@@ -58,7 +63,7 @@ export function AccessWorld({ mood }: { mood: WorldMood }) {
       world.current?.end();
       world.current = null;
     };
-  }, []);
+  }, [waited]);
   useEffect(() => {
     now.current = mood;
     world.current?.mood(mood);
