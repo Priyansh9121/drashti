@@ -250,7 +250,7 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
     const left = found.left ? `Delete “${found.left}” there: it is not whole.` : 'Nothing was left there.';
     ui.notice(
       error instanceof BackupStopped
-        ? `${error.message}${found.left ? ` ${left}` : ''}`
+        ? [error.message, ...(found.left ? [left] : [])].join(' ')
         : isFull(error)
           ? `${driveFull('or choose another drive', 'The backup did not finish: the drive')} ${left}`
           : `The backup did not finish (see the log). ${left}`,
