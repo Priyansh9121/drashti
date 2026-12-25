@@ -7,6 +7,7 @@ import {
   NAME_MESSAGE,
   RESTART_MS,
   RESTARTS,
+  SPOUT_NAME_MESSAGE,
   STOP_KILL_MS,
   STOPPED_MESSAGE,
   UNAVAILABLE_MESSAGE,
@@ -157,6 +158,22 @@ describe('video out is off until someone turns it on (x30)', () => {
     expect(r.stored()).toBeUndefined();
     // Letters of any script with their vowel signs, digits, spaces and a few marks are fine.
     expect(r.service.set({ on: false, name: 'દ્રષ્ટિ Hall (2)' }).ok).toBe(true);
+  });
+
+  it('on Windows takes a new name of the letters A to Z only, and one kept from before goes on as it was', () => {
+    const r = rig({
+      kept: { on: true, name: 'દ્રષ્ટિ' },
+      sender: { way: 'spout', program: 'drashti-video-out.exe' },
+    });
+    r.service.start();
+    expect(r.workers[0]?.sent[0]).toMatchObject({ type: 'start', name: 'દ્રષ્ટિ' });
+    expect(r.service.set({ on: false, name: 'દ્રષ્ટિ' }).ok).toBe(true);
+    expect(r.service.set({ on: true, name: 'દ્રષ્ટિ' }).ok).toBe(true);
+    for (const name of ['हॉल', 'Drashti é', 'a/b', ''])
+      expect(r.service.set({ on: true, name }), name).toEqual({ ok: false, message: SPOUT_NAME_MESSAGE });
+    expect(r.stored()).toEqual({ on: true, name: 'દ્રષ્ટિ' });
+    expect(r.service.set({ on: true, name: 'Sabha hall (main) 2' }).ok).toBe(true);
+    expect(r.stored()).toEqual({ on: true, name: 'Sabha hall (main) 2' });
   });
 });
 

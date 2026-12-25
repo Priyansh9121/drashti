@@ -1,5 +1,6 @@
 import type { MessagePortMain } from 'electron';
 import {
+  spoutCarries,
   type VideoOutResult,
   type VideoOutSettings,
   videoOutSettingsFrom,
@@ -47,6 +48,9 @@ export const STOPPED_MESSAGE =
   'Sending stopped after failing again and again. Turn it off and on again to try once more.';
 export const UNAVAILABLE_MESSAGE = 'This computer’s Drashti cannot send its picture to other software.';
 export const NAME_MESSAGE = 'Give it a name of letters, digits and spaces, up to 40.';
+/** On Windows (spoutCarries). */
+export const SPOUT_NAME_MESSAGE =
+  'On Windows, give it a name of the letters A to Z, digits and spaces, up to 40.';
 
 export class VideoOutService {
   private settings: VideoOutSettings;
@@ -100,8 +104,11 @@ export class VideoOutService {
   /** Keep new settings and do what they say (the operator window, Pro Mode). */
   set(raw: unknown): VideoOutResult {
     const parsed = videoOutSettingsSchema.safeParse(raw);
-    if (!parsed.success) return { ok: false, message: NAME_MESSAGE };
     const before = this.settings;
+    const spout = this.sender?.way === 'spout';
+    // A name kept from before goes on as it was.
+    if (!parsed.success || (spout && parsed.data.name !== before.name && !spoutCarries(parsed.data.name)))
+      return { ok: false, message: spout ? SPOUT_NAME_MESSAGE : NAME_MESSAGE };
     this.settings = parsed.data;
     this.deps.writeSetting(parsed.data);
     if (!parsed.data.on) this.turnOff();

@@ -476,7 +476,7 @@ the network.
 
 1. In the **Stream** panel, press **Stream settings**. Under **Send to other software**, turn on **Send the stream's
    picture**. The line below says **Sending** and the picture's size once it goes. The name other apps list it by is
-   **Drashti** unless you change it there (letters, digits and spaces).
+   **Drashti** unless you change it there (letters, digits and spaces; on Windows only A to Z).
 2. In the other app, add Drashti's picture: in OBS on a Mac, a **Syphon Client** source, then **Drashti**; on Windows,
    OBS needs the free **Spout2** plug-in first, then a **Spout2 Capture** source, then **Drashti**.
 3. It stays on, after a restart too, until it is turned off in the same place (Pro Mode). Drashti sends no sound this
