@@ -38,7 +38,7 @@ Phones no longer send or receive files. Copy a volunteer's files to this compute
 
 ![The pairing page on a phone, with six boxes for the code Drashti shows](../screenshots/phone-pair.png)
 
-The Phones panel shows this computer’s current network address, including on a Mac. If its network changes, the panel’s address and codes follow while Drashti stays open; keep the phones on the same network and use the new address if they need to reconnect.
+The Phones panel shows this computer’s current network address, including on a Mac. If its network changes, the panel’s address and codes follow while Drashti stays open; keep the phones on the same network and use the new address if they need to reconnect. If the codes show another network than the one the phones are on, turn **Let paired phones and tablets connect** off and on again.
 
 ## The secure address
 
