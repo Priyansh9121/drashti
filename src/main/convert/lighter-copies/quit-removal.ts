@@ -63,6 +63,15 @@ export function removeAtQuit(paths: string | readonly string[], deps: QuitRemova
   return gone;
 }
 
+/** A work file no longer needed. One still held (Windows) goes with its folder at the next start (emptyAtStart). */
+export function removeWorkFile(file: string): void {
+  try {
+    rmSync(file, { force: true });
+  } catch {
+    /* What was made of it is whole all the same. */
+  }
+}
+
 /**
  * A work folder emptied as Drashti starts. A file in it still held (Windows: an FFmpeg that outlived its stop, a
  * scanner) never stops Drashti starting: the folder is emptied at a later start (a22-review-combine2 S6).

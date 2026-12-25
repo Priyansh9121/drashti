@@ -28,6 +28,8 @@ for (const ext of SOUND_EXTENSIONS) MEDIA[ext] = 'audio';
 const PP6 = new Set(['pro6', 'pro6x', 'pro6pl', 'pro6plx', 'pro6template']);
 const PP7 = new Set(['pro', 'probundle', 'proplaylist']);
 const IGNORED_DIRS = new Set(['__macosx', '$recycle.bin', 'system volume information']);
+/** Windows' own hidden links in each Documents folder, to the folders beside it: nobody made them, so none is told of. */
+const WINDOWS_LINKS = new Set(['my music', 'my pictures', 'my videos']);
 
 /**
  * Every extension Drashti imports (Session 26a: the Import… menu's Files… offers just these): text and
@@ -168,6 +170,7 @@ export async function scanPaths(paths: readonly string[], options: ScanOptions =
       const name = entry.name;
       const lower = name.toLowerCase();
       if (name.startsWith('.') || isSystemFileName(name)) continue;
+      if (process.platform === 'win32' && entry.isSymbolicLink() && WINDOWS_LINKS.has(lower)) continue;
       const full = join(dir, name);
       if (entry.isDirectory()) {
         // A Keynote file saved as a package is a folder: one item, never its pictures inside.

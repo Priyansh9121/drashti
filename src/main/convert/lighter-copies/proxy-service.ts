@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { VideoProxy, VideoProxyResult } from '../../../shared/video-and-sound/video-copies';
@@ -19,7 +19,7 @@ import {
   slowComputer,
   type ProxyComputer,
 } from './proxy-plan';
-import { emptyAtStart } from './quit-removal';
+import { emptyAtStart, removeWorkFile } from './quit-removal';
 
 const keptSchema = z
   .array(
@@ -509,7 +509,7 @@ export class ProxyService {
       const result = await queued.done;
       entry.job = null;
       if (!this.current(entry)) {
-        if (result.ok && result.copy) rmSync(result.copy, { force: true });
+        if (result.ok && result.copy) removeWorkFile(result.copy);
         return;
       }
       if (!result.ok) {
@@ -546,7 +546,7 @@ export class ProxyService {
             'The lighter copy’s identity could not be saved. Check free space, then Retry lighter copy.';
         }
       } finally {
-        rmSync(result.copy, { force: true });
+        removeWorkFile(result.copy);
       }
     } catch (error) {
       log.warn(`A lighter copy could not be kept: ${errorLine(error)}`);

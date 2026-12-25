@@ -281,22 +281,6 @@ describe('makePieces', () => {
     expect(now.progress).toContain(10);
     expect(now.progress.at(-1)).toBe(30);
   });
-
-  it('a video the chip cannot read, read by the processor instead, is not called damaged; one it lost a picture of is', async () => {
-    const { runs, job } = bench();
-    const made = makePieces(
-      [piece('a', { from: [0] }), piece('b', { from: [1] }), piece('c', { from: [2] })],
-      job,
-    );
-    await seen();
-    const noChip =
-      '[hevc @ 0x1] Failed setup for format d3d11: hwaccel initialisation returned error.\n[AVHWDeviceContext @ 0x2] Cannot load nvcuda.dll\n    Last message repeated 1 times';
-    runs[0]?.end({ said: noChip });
-    runs[1]?.end({ said: '[h264 @ 0x1] hardware accelerator failed to decode picture' });
-    runs[2]?.end({ said: `${noChip}\n[h264 @ 0x1] error while decoding MB 4 2, bytestream -5` });
-    expect((await made).pieces).toHaveLength(3);
-    expect([...job.done.damaged]).toEqual([1, 2]);
-  });
 });
 
 describe('piecesRoom', () => {

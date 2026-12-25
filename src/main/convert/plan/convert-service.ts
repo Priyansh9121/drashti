@@ -32,6 +32,7 @@ import { fileEncoder, SOFTWARE } from '../making/file-encoder';
 import {
   makePieces,
   manyThreads,
+  NO_CHIP,
   type Piece,
   type PieceJob,
   type PiecesDone,
@@ -1494,7 +1495,7 @@ export class ConvertService {
       },
       // What FFmpeg says when it fails (a stream an MP4 cannot hold, say), for the log's reason.
       (line) => {
-        if (end.said.length < 2000) end.said += `${line}\n`;
+        if (end.said.length < 2000 && !NO_CHIP.test(line)) end.said += `${line}\n`;
       },
     );
     child.stderr.on('data', (d: Buffer) => {
