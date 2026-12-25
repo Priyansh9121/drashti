@@ -145,6 +145,7 @@ export function PipBox({
   band = PIP_NO_BAND,
   bandSince,
   bandOff,
+  unseen = false,
 }: {
   run: PipRun;
   /** This screen's hold of a swap for its new pictures (usePipRun's, pip10). */
@@ -172,6 +173,8 @@ export function PipBox({
    */
   bandSince?: number | undefined;
   bandOff?: number | undefined;
+  /** A box of the slides whose first one is not drawn yet: it comes with it. */
+  unseen?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { width, height } = canvas;
@@ -308,7 +311,14 @@ export function PipBox({
       data-pip-size={place.size}
       data-pip-rect={`${String(r.x)},${String(r.y)},${String(r.width)},${String(r.height)}`}
       data-pip-layout={layer.layout?.id ?? ''}
-      style={{ position: 'absolute', left: r.x, top: r.y, width: r.width, height: r.height }}
+      style={{
+        position: 'absolute',
+        left: r.x,
+        top: r.y,
+        width: r.width,
+        height: r.height,
+        visibility: unseen ? 'hidden' : undefined,
+      }}
     >
       <div
         data-pip-frame=""
