@@ -351,6 +351,42 @@ it('LIVE’s camera on for longer than the video had left, and off again: it goe
   expect(x.shown(), 'a, a again after the camera, b').toEqual(['first', 'first', 'second']);
 });
 
+describe('a clear beside a crossfade (alpha.31)', () => {
+  for (const [name, at] of [
+    ['before it', 11_000],
+    ['sent, not begun', 15_000],
+    ['half way', 16_500],
+  ] as const)
+    it(`${name}: Clear messages, audio and slide leave it whole; Clear background and Clear all take it away`, () => {
+      for (const layer of ['messages', 'audio', 'slide', 'background', 'all'] as const) {
+        const x = setup();
+        x.engine.dispatch({ type: 'showMessage', message: { id: 'm', text: 'Placeholder words' } });
+        x.advance(at);
+        const video = () => {
+          const { videoCue = null, videoCrossfade = null, videoStart = null } = x.engine.current;
+          return { videoCue, videoCrossfade, videoStart };
+        };
+        const was = video();
+        expect(was.videoCue ?? was.videoCrossfade, 'cued, or crossfading').toBeTruthy();
+        x.engine.dispatch(layer === 'all' ? { type: 'clearAll' } : { type: 'clearLayer', layer });
+        if (layer === 'background' || layer === 'all') {
+          expect(x.background(), layer).toBeNull();
+          x.advance(25_000);
+          expect(video(), layer).toEqual({ videoCue: null, videoCrossfade: null, videoStart: null });
+          expect(x.background(), layer).toBeNull();
+          continue;
+        }
+        expect(video(), layer).toEqual(was);
+        x.advance(16_600);
+        expect(x.engine.current.videoCrossfade, layer).toMatchObject({ at: AT, durationMs: 2000 });
+        x.advance(17_500);
+        expect(x.live(), layer).toBe('b');
+        expect(x.fades(), layer).toHaveLength(1);
+        expect(x.shown(), layer).toEqual(['first', 'second']);
+      }
+    });
+});
+
 describe('Oops of a Pause and of a Play in the middle of a crossfade (alpha.31)', () => {
   const VIDEO = { layer: 'background' } as const;
   const middle = () => {

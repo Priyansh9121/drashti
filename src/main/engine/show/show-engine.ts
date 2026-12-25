@@ -4530,7 +4530,11 @@ export class ShowEngine {
     // (QA24-OOPS-COVERS, the oopsfix review's SHOULD-1). A video starting or crossfading goes by the checks below.
     const coverWentOn =
       ((next.blackout && !prev.blackout) || (next.wallpaper && !prev.wallpaper)) && !restores;
-    if (cause === 'clearAll' || cause === 'clearLayer' || coverWentOn || next.stopped) {
+    // Clear messages, the sound or the slide takes nothing from a video starting, crossfading or cued (alpha.31).
+    const cleared =
+      cause === 'clearAll' ||
+      (cause === 'clearLayer' && actions.some((a) => a.type === 'layer/clear' && a.layer === 'background'));
+    if (cleared || coverWentOn || next.stopped) {
       if (next.videoCue) next = reduce(next, { type: 'videoCue/set', cue: null });
       if (next.videoCrossfade) next = reduce(next, { type: 'videoCrossfade/set', fade: null });
       if (next.videoStart) next = reduce(next, { type: 'videoStart/set', start: null });
