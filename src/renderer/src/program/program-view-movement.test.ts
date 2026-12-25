@@ -125,7 +125,7 @@ const fullFrame = (camera: MediaStream | null): string => {
 describe('a picture full frame over the stream’s camera (alpha.31)', () => {
   it('leaves the camera drawn under it, so that it is there the moment the picture goes, never a black frame', () => {
     const opacity = Number(/opacity:([\d.]+)/u.exec(fullFrame({} as MediaStream))?.[1] ?? 1);
-    // Not solid, or Chromium draws no camera under it; and no colour moved by half a step of 255.
+    // Not solid, or a black frame comes now and then as it goes; and no colour moved by half a step of 255.
     expect(opacity).toBeLessThan(1);
     expect((1 - opacity) * 255).toBeLessThan(0.5);
   });

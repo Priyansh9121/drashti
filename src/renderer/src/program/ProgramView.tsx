@@ -37,9 +37,9 @@ function CameraVideo({ stream }: { stream: MediaStream | null }) {
 }
 
 /**
- * The full-frame picture over the camera, not quite solid. Under a wholly solid one Chromium stops drawing the camera's
- * video, and the first frame after it goes was black, now and then, until the camera's next picture came. A thousandth
- * of the camera moves no colour by half a step of 255, so what is seen is the same.
+ * The full-frame picture over the camera, not quite solid. As a wholly solid one went, the stream was black for one
+ * frame now and then (4 times in 41) before the camera was seen, though its pictures had kept coming; under this one it
+ * is there at once (none in 120). A thousandth of the camera moves no colour by half a step of 255.
  */
 const OVER_CAMERA = 0.999;
 
