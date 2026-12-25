@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,10 @@ import { STOP_EXIT_MS } from './worker/pipeline';
  * the update's install at quit among them. A made-up key, this computer only; nothing goes live.
  */
 
+vi.mock(import('node:fs'), async (original) => {
+  const actual = await original();
+  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+});
 vi.mock('electron', () => ({
   dialog: {},
   MessageChannelMain: class {
@@ -35,7 +39,10 @@ let dir = '';
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-stream-quit-'));
 });
+const platform = Object.getOwnPropertyDescriptor(process, 'platform') ?? {};
 afterEach(() => {
+  vi.useRealTimers();
+  Object.defineProperty(process, 'platform', platform);
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
@@ -201,6 +208,41 @@ describe('the stream service at a quit: it ends the stream and says when its wor
     expect(stream.end()).toMatchObject({ ok: true });
     workers[0]?.exit();
     expect(stream.endForQuit()).toBeNull();
+  });
+
+  it('End and Stop are kept through a moment’s Windows lock; the look each 5 s on air never makes Main wait for one', () => {
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    vi.useFakeTimers();
+    const { stream, saved } = service();
+    const held = (times: number) => {
+      vi.mocked(renameSync).mockClear();
+      for (let n = 0; n < times; n++)
+        vi.mocked(renameSync).mockImplementationOnce(() => {
+          throw Object.assign(new Error('Placeholder: held.'), { code: 'EPERM' });
+        });
+    };
+    stream.setRecordingFolder(dir);
+    expect(stream.startRecording()).toMatchObject({ ok: true });
+    held(2);
+    expect(stream.goLive()).toMatchObject({ ok: true });
+    expect(saved()).toMatchObject({ live: true, recording: true });
+    held(1);
+    vi.advanceTimersByTime(5000);
+    expect(renameSync, 'refused, the next look is soon').toHaveBeenCalledOnce();
+    held(2);
+    expect(stream.end()).toMatchObject({ ok: true });
+    expect(saved(), 'after a crash now it does not go on air again').toMatchObject({
+      live: false,
+      recording: true,
+    });
+    held(2);
+    expect(stream.stopRecording()).toMatchObject({ ok: true });
+    expect(saved()).toMatchObject({ live: false, recording: false });
+    // One that stays refused never stops the stream from ending.
+    expect(stream.goLive()).toMatchObject({ ok: true });
+    held(4);
+    expect(stream.end()).toMatchObject({ ok: true });
+    expect(renameSync).toHaveBeenCalledTimes(4);
   });
 
   it("waits no longer than a worker's own cap needs: its bound is more than that cap", () => {
