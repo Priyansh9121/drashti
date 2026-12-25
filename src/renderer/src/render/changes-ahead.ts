@@ -1,13 +1,17 @@
+import { lookOf } from '../../../shared/audience-timer';
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../shared/capability-profile';
 import { isHallMove } from '../../../shared/hall-moves';
 import { CHIP_CHANGES, type ChipChange } from '../../../shared/phase2-transition-registry';
 import type { Size } from '../../../shared/scaling';
+import { digitsOf } from '../../../shared/timer-look';
+import { zeroAt } from '../../../shared/timers';
 import { getCurrentEngineState } from '../engine/engine-store';
+import { engineNow } from './clock';
 import { sizeCanvas } from './gpu-release';
 import { HALL_MOVE_SHADERS, HALL_MOVE_VERTEX } from './hall-move-shaders';
 import { createHallMoveBackend } from './hall-moves';
 import type { OutputEffectBackend } from './output-effect-session';
-import type { Ahead } from './when-still';
+import type { Ahead, Left } from './when-still';
 import {
   askProgram,
   createWhirlwindBackend31,
@@ -30,11 +34,25 @@ const PAUSE_MS = 100;
 /** So many turns at most it is waited for; a chip that never says so is let make the rest as it draws. */
 const TURNS = 60;
 
-/** A countdown is up: its digits move every second. */
-const counts = (): boolean => {
-  const layers = getCurrentEngineState()?.layers;
-  return Boolean(layers?.timer ?? layers?.slide?.timer);
-};
+/** Beside a countdown: this long after its figure turned, and this long before it turns again; never in its last minute. */
+const AFTER_MS = 300;
+const BEFORE_MS = 400;
+const LAST_MS = 60_000;
+/**
+ * The second in which the figure of the countdown that is up stands still now, for one step at the most; null: none is
+ * up. A plain one turns once a second, and a sabha most often begins with one; a drawn one, or any other timer, is
+ * waited for.
+ */
+function standingSecond(now: number): number | Left | null {
+  const state = getCurrentEngineState();
+  const up = state?.layers.timer ?? state?.layers.slide?.timer;
+  if (!up) return null;
+  const timer = state?.timers.find((one) => one.id === up.timerId);
+  const left = timer ? (zeroAt(timer, now) ?? now) - now : 0;
+  if (!timer || left < LAST_MS || digitsOf(lookOf(timer)) !== 'letters') return 'later';
+  const turns = left % 1000;
+  return turns >= BEFORE_MS && turns <= 1000 - AFTER_MS ? Math.floor(left / 1000) : 'more';
+}
 
 type Make = (canvas: HTMLCanvasElement) => OutputEffectBackend;
 
@@ -123,10 +141,14 @@ export function changesAhead(
     }
   }
   let work = inTurn();
+  let steppedIn: number | null = null;
   return {
     pauseMs: PAUSE_MS,
     turn() {
-      if (counts()) return 'later';
+      const second = standingSecond(engineNow());
+      if (typeof second === 'string') return second;
+      if (second !== null && second === steppedIn) return 'more';
+      steppedIn = second;
       try {
         if (work.next().done !== true) return 'more';
       } catch {

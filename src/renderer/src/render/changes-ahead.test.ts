@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CHIP_CHANGES,
   type ChipChange,
@@ -20,6 +20,8 @@ const seen = vi.hoisted(() => ({
   /** How often a drawing is asked for before it is there. */
   slow: 3,
   layers: {} as object,
+  timers: [] as object[],
+  now: 0,
 }));
 const backend = vi.hoisted(() => (): OutputEffectBackend => {
   seen.held++;
@@ -38,7 +40,10 @@ vi.mock('./whirlwind31', async (original) => ({
   ...(await original<typeof Whirlwind>()),
   createWhirlwindBackend31: () => backend(),
 }));
-vi.mock('../engine/engine-store', () => ({ getCurrentEngineState: () => ({ layers: seen.layers }) }));
+vi.mock('../engine/engine-store', () => ({
+  getCurrentEngineState: () => ({ layers: seen.layers, timers: seen.timers }),
+}));
+vi.mock('./clock', () => ({ engineNow: () => seen.now }));
 const { changesAhead } = await import('./changes-ahead');
 
 /** A page whose chip makes each drawing beside it: what is asked of it, and whether one was asked for too soon. */
@@ -81,7 +86,7 @@ function page() {
 const WATER = CHIP_CHANGES.filter((kind) => !kind.startsWith('gl-') && kind !== 'whirlwind');
 
 beforeEach(() => {
-  Object.assign(seen, { drawn: [], held: 0, most: 0, fails: '', slow: 3, layers: {} });
+  Object.assign(seen, { drawn: [], held: 0, most: 0, fails: '', slow: 3, layers: {}, timers: [], now: 0 });
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -123,15 +128,62 @@ it('gives all back as the show moves, and goes on with those that are left', () 
   expect(seen.drawn).toHaveLength(16);
 });
 
-it('waits while a countdown is up, and is asked again later', () => {
-  const { doc } = page();
-  const ahead = changesAhead(16 / 9, () => [], backend, doc);
-  for (const layers of [{ timer: {} }, { slide: { timer: {} } }]) {
-    seen.layers = layers;
-    expect([ahead.turn(), ahead.turn()]).toEqual(['later', 'later']);
-  }
-  seen.layers = { slide: {}, timer: null };
-  expect(ahead.turn()).toBe('more');
+describe('with a countdown up', () => {
+  const MINUTES = 5 * 60_000;
+  const countdown = (more: object = {}) => ({
+    id: 't',
+    kind: 'countdown',
+    durationMs: MINUTES,
+    startedAt: 0,
+    elapsedMs: 0,
+    look: null,
+    ...more,
+  });
+  /** Turns a tenth of a second apart from `from` on: when each step was taken, and what was said. */
+  const turns = (from: number, count: number) => {
+    const { calls, doc } = page();
+    seen.slow = 1;
+    const ahead = changesAhead(16 / 9, () => ['dawn'], backend, doc);
+    const steps: number[] = [];
+    const said = new Set<string>();
+    for (let i = 0; i < count; i++) {
+      seen.now = from + i * 100;
+      const before = JSON.stringify([calls, seen.drawn.length, seen.held]);
+      said.add(ahead.turn());
+      if (JSON.stringify([calls, seen.drawn.length, seen.held]) !== before) steps.push(seen.now);
+    }
+    return { steps, said: [...said] };
+  };
+
+  it('goes on beside a plain one, one step a second, never near the turn of its figure', () => {
+    seen.timers = [countdown()];
+    for (const layers of [{ timer: { timerId: 't' } }, { slide: { timer: { timerId: 't' } } }]) {
+      seen.layers = layers;
+      const { steps, said } = turns(0, 400);
+      expect(said).toEqual(['more']);
+      expect(steps.length).toBeGreaterThan(20);
+      for (const [i, at] of steps.entries()) {
+        expect(at % 1000).toBeGreaterThanOrEqual(300);
+        expect(at % 1000).toBeLessThanOrEqual(600);
+        if (i > 0) expect(at - (steps[i - 1] ?? 0)).toBeGreaterThanOrEqual(1000);
+      }
+    }
+  });
+
+  it('waits in its last minute, and for a drawn one, a stopped one or another timer', () => {
+    seen.layers = { timer: { timerId: 't' } };
+    const waits = (timer: object, from = 0) => {
+      seen.timers = [timer];
+      expect(turns(from, 30)).toEqual({ steps: [], said: ['later'] });
+    };
+    waits(countdown(), MINUTES - 59_000);
+    waits(countdown({ look: { digits: 'dots' } }));
+    waits(countdown({ look: { digits: 'orbit' } }));
+    waits(countdown({ startedAt: null }));
+    waits(countdown({ kind: 'elapsed' }));
+    seen.timers = [];
+    expect(turns(0, 3).said).toEqual(['later']);
+  });
 });
 
 it('leaves one that cannot be drawn here, and waits for none for ever', () => {
