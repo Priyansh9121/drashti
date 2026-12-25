@@ -193,6 +193,7 @@ export function StudioPreview({
       ref={box}
       aria-hidden="true"
       data-a11y-picture
+      data-own-colours=""
       data-testid={thumbnail ? undefined : 'lower-third-preview'}
       data-playing={!thumbnail && (layer || off) ? 'true' : undefined}
       data-template-preview={thumbnail ? '' : undefined}

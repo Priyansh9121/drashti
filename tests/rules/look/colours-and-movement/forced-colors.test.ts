@@ -172,9 +172,32 @@ describe('drawings and colours that lose their ground in forced colours (alpha.3
     );
   });
 
-  it('a background’s colours to choose from, and the words tried on it, keep their own', () => {
-    expect(forced('wallpapers/make/make-background.css')).toContain(
-      '.made-colour span, .made-words { forced-color-adjust: none; }',
+  it('whatever is there to show a colour, or how the hall will see something, keeps its own', () => {
+    expect(forced('styles/app.css')).toMatch(
+      /\[data-own-colours\] \{ border-color: CanvasText; outline-color: CanvasText; forced-color-adjust: none; \}/u,
+    );
+    const marked = {
+      'appearance/AppearanceDialog.tsx': 1,
+      'appearance/OwnAppearanceForm.tsx': 1,
+      'editor/SlideList.tsx': 1,
+      'editor/canvas/SlidePanel.tsx': 1,
+      'lower-thirds/studio/StudioPreview.tsx': 1,
+      'operator/tools/StageControls.tsx': 1,
+      'pip-layouts/PipLayoutEditor.tsx': 2,
+      'pip-layouts/PipLayoutMini.tsx': 1,
+      'playlists/panel/OpenPlaylist.tsx': 1,
+      'wallpapers/make/MakeBackground.tsx': 2,
+    };
+    for (const [path, times] of Object.entries(marked))
+      expect(read(path).match(/data-own-colours=/gu), path).toHaveLength(times);
+  });
+
+  it('the top bar’s key whose panel is open, and today in the calendar, are marked', () => {
+    expect(forced('operator/top-bar/top-cards.css')).toContain(
+      '[data-top-keys] [data-chosen]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -3px; }',
+    );
+    expect(forced('ui/numbers/date-input.css')).toContain(
+      "[data-day][aria-current='date'] { text-decoration: underline 2px;",
     );
   });
 });

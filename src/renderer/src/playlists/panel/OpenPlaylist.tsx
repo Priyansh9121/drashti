@@ -330,6 +330,7 @@ export function ItemBody({
         {item.color && (
           <span
             aria-hidden="true"
+            data-own-colours=""
             className="h-3.5 w-1.5 shrink-0 rounded-sm"
             style={{ background: item.color }}
           />

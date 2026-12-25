@@ -17,7 +17,7 @@ import {
   setUpPlaceholderShow,
   type PlaceholderShow,
 } from '../helpers/shows/placeholder-show';
-import { sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { cutOff, sizeOperatorWindow } from '../helpers/seeing/window-size';
 
 /*
  * The right side and the bar's keys as the owner's film of 25 Dec has them (alpha.31): what goes on in a tool stands under
@@ -144,6 +144,36 @@ test('a tool’s name stands, pointed at or not; what goes on there comes under 
     await tool.focus();
     await expect(now).toHaveText(/left$/u);
     await expect(tool).toHaveAccessibleName('Timers');
+  }
+});
+
+test('in a small laptop’s window every tool is in sight and opens, its name whole', async () => {
+  const rail = win.getByRole('toolbar', { name: 'Tools' });
+  // 1366 × 768 at Windows' 125 %; Drashti's least there; and the least height that is filled, not scrolled.
+  for (const [width, height] of [
+    [1093, 527],
+    [1008, 601],
+    [1024, 480],
+  ] as const) {
+    const where = `${String(width)} × ${String(height)}`;
+    await sizeOperatorWindow(app, win, { width, height });
+    const tools = await rail.locator('.placed-tool-trigger').all();
+    expect(tools, where).toHaveLength(10);
+    // Nothing scrolls, so no scroll bar takes room from the names (Windows' own, or DRASHTI_E2E_CLASSIC_SCROLLBARS=1).
+    expect(await rail.evaluate((bar) => bar.scrollHeight - bar.clientHeight), where).toBeLessThanOrEqual(0);
+    for (const tool of tools) {
+      const name = `${where}, ${(await tool.getAttribute('aria-label')) ?? ''}`;
+      if ((await tool.getAttribute('aria-expanded')) !== 'true') await tool.click();
+      await expect(tool, name).toHaveAttribute('aria-expanded', 'true');
+      // Open, its name is at its widest.
+      for (const part of [tool, tool.locator('.placed-tool-word').first()])
+        await expect
+          .poll(async () => {
+            const cut = await cutOff(part);
+            return Math.max(cut.width, cut.height);
+          }, name)
+          .toBeLessThan(0.5);
+    }
   }
 });
 

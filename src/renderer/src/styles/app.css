@@ -1443,6 +1443,12 @@ body.output {
     box-shadow: none;
     forced-color-adjust: none;
   }
+  /* What is there to show a colour, or how the hall will see something, keeps its own: a section's colour, one to choose. */
+  [data-own-colours] {
+    border-color: CanvasText;
+    outline-color: CanvasText;
+    forced-color-adjust: none;
+  }
 }
 
 /* Pages for phones and tablets on the network: they scroll as a page does, clear of notches. */
