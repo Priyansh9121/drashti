@@ -191,6 +191,22 @@ describe('Export… of a finished video (alpha.22)', () => {
     });
   });
 
+  it('offers a name every computer takes: what Windows refuses in a file’s name, or reads as a folder, is an underscore', async () => {
+    const source = join(dir, 'abc.mp4');
+    await writeFile(source, 'placeholder trimmed bytes');
+    const pickDest = vi.fn(() => Promise.resolve(null));
+    for (const [name, offered] of [
+      ['Placeholder 7:30', 'Placeholder 7_30.mp4'],
+      ['Who? | "Placeholder" <1>*.mp4', 'Who_ _ _Placeholder_ _1__.mp4'],
+      ['Placeholder 25/12 \\ evening.mp4', 'Placeholder 25_12 _ evening.mp4'],
+      ['aux.mp4', '_aux.mp4'],
+      ['નમૂનો.mp4', 'નમૂનો.mp4'],
+    ] as const) {
+      await exportMediaFile({ video: () => ({ path: source, name }), pickDest }, 'cut');
+      expect(pickDest).toHaveBeenLastCalledWith(offered);
+    }
+  });
+
   it('keeps the file’s own type: its extension is added when the name chosen does not end with it (the save-trim review nit)', async () => {
     // The save dialog has no filters, so a name typed without ".mp4" saved a file without an extension.
     const source = join(dir, 'abc.mp4');

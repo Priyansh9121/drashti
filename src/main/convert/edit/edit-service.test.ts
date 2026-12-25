@@ -126,6 +126,18 @@ describe('persisted edited copies share the idle worker', () => {
     await vi.waitFor(() => expect(t.repo.complete).toHaveBeenCalledWith('source', 1, 'immutable'));
     expect(readFileSync(t.source, 'utf8')).toBe('generated-placeholder');
   });
+  it('is ready though its work file cannot be removed yet (Windows: a scanner holds it)', async () => {
+    const t = setup();
+    service?.wake();
+    const video = { codec: 'h264', pixFmt: 'yuv420p', width: 64, height: 48, still: false };
+    t.queued().inspect({ durationMs: 4000, video, audio: null }, toldOf(''));
+    t.queued().validate({ durationMs: 2000, video, audio: null });
+    await t.queued().preparePublish('part', new AbortController().signal);
+    // A folder in its place: a removal every system refuses.
+    t.resolve({ ok: true, copy: directory });
+    await vi.waitFor(() => expect(t.repo.complete).toHaveBeenCalledWith('source', 1, 'immutable'));
+    expect(t.repo.failed).not.toHaveBeenCalled();
+  });
   it('ends one that breaks on its way in plain words and in the log, and lets the next one go (alpha.31)', async () => {
     const t = setup();
     const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);

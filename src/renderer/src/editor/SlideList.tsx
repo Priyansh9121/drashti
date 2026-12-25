@@ -289,6 +289,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
               <h3 className="mb-1 flex items-center gap-2 text-xs font-bold text-fg">
                 <span
                   aria-hidden="true"
+                  data-own-colours=""
                   className="h-3 w-3 shrink-0 rounded-sm border border-line-strong"
                   style={{ background: drawnGroupColor(g.color) ?? 'transparent' }}
                 />

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   combineRequestSchema,
@@ -19,7 +19,8 @@ import {
   combineReadArgs,
 } from './combine-plan';
 import type { ExportFileResult } from '../../../shared/library/export-file';
-import { exportMediaFile } from '../edit/export-file';
+import { exportMediaFile, offeredName } from '../edit/export-file';
+import { emptyAtStart, removeWorkFile } from '../lighter-copies/quit-removal';
 import type { ConvertService, CopyOptions } from '../plan/convert-service';
 import { PiecedVideo } from '../making/pieced-video';
 import type { MediaInfo } from '../plan/plan';
@@ -118,18 +119,7 @@ export class CombineVideos {
   constructor(private readonly deps: CombineDeps) {
     // What a quit or a crash left of a combine (copied into Media, never listed): chosen now, removed shortly.
     void this.discard({ folder: deps.workDir });
-    // A work file still held (Windows: an FFmpeg that outlived its stop, a scanner) never stops Drashti starting: the
-    // folder is emptied at a later start (a22-review-combine2 S6).
-    try {
-      rmSync(deps.workDir, { recursive: true, force: true });
-    } catch {
-      /* Left for the next start. */
-    }
-    try {
-      mkdirSync(deps.workDir, { recursive: true });
-    } catch {
-      /* A combine then says it could not write in its own folder. */
-    }
+    emptyAtStart(deps.workDir);
   }
   /**
    * Whether what a combine left in Media may be removed now (a22-review-combine2 R-S1, R-S2): nothing playing, on air or
@@ -233,7 +223,7 @@ export class CombineVideos {
     // Also save a copy to a file: chosen now, before anything is made (cancelled: nothing is).
     let copyTo: string | null = null;
     if (request.saveCopy) {
-      copyTo = await this.deps.pickCopy(name);
+      copyTo = await this.deps.pickCopy(offeredName(name, '.mp4'));
       if (copyTo === null) return { ok: true, job: null };
       if (this.closing() || !this.current(sources))
         return { ok: false, message: 'The videos changed while the save dialog was open. Combine again.' };
@@ -425,12 +415,7 @@ export class CombineVideos {
     entry.conversionId = null;
     if (result.ok) this.time.end(entry.work ?? 0);
     // The work file is only a step, as its pieces were: Media keeps its own copy.
-    if (result.ok && result.copy)
-      try {
-        rmSync(result.copy, { force: true });
-      } catch {
-        /* Still held (Windows): the folder is emptied at the next start. */
-      }
+    if (result.ok && result.copy) removeWorkFile(result.copy);
     const listed =
       !this.closed &&
       job.state !== 'stopped' &&

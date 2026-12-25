@@ -195,6 +195,17 @@
     --room-tool: 2px;
   }
 }
+/* And in a shorter one, as on a 1366 × 768 laptop at Windows' 125 %, 527 px inside: lower rows, as it was the scroll bar
+   that cut their names. 140 is the bars over and under the column, its own edges and what stands between the ten. */
+@media (height < 600px) {
+  :root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {
+    --room-tool-min: clamp(34px, round(down, (100vh - 140px) / 10, 1px), 46px);
+    --room-tool-padding: 1px;
+    & .placed-tool-trigger:focus-visible {
+      outline-offset: -2px;
+    }
+  }
+}
 :root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {
   box-sizing: border-box;
   /* The pill stands free of its column's edges (tool-pill.css). */

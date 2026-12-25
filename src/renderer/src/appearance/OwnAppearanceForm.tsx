@@ -146,6 +146,7 @@ export function OwnAppearanceForm({ start, onDone }: { start: OwnStart; onDone: 
               >
                 <span
                   aria-hidden="true"
+                  data-own-colours=""
                   className="h-4 w-4 shrink-0 rounded-sm border border-field"
                   style={{ background: preview.decoration.second }}
                 />

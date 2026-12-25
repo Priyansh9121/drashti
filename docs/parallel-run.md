@@ -193,7 +193,7 @@ Write down anything the volunteer found hard, with what they were trying to do.
 
 ### Updates (for whoever looks after Drashti)
 
-Drashti never updates itself. To see if there is a newer version: **Help**, then **Check for Updates…** (Pro Mode; on Windows press **Alt** first). If there is one, press **Download** (it comes slowly in the background, and waits while the stream is on air or recording), then, on Windows, turn on **Install it when Drashti quits**. It installs the next time Drashti is quit, after the sabha, and Drashti does not start again by itself: start it as usual. On a Mac, until Drashti is signed, the update is downloaded but has to be installed by hand: **Show the file**, quit Drashti, open the file and drag Drashti into Applications. **Update the second computer too:** a node must run the same version as Main. Its window then says so and offers **Update to Drashti …**; press it, then **Download Drashti …**, then **Quit and install**, and start it again.
+Drashti never updates itself. To see if there is a newer version: **Help**, then **Check for Updates…** (Pro Mode; on Windows press **Alt** first). If there is one, press **Download** (it comes slowly in the background, and waits while the stream is on air or recording), then, on Windows, turn on **Install it when Drashti quits**. It installs the next time Drashti is quit, after the sabha, and Drashti does not start again by itself: leave the computer on, and after five minutes start it as usual. On a Mac, until Drashti is signed, the update is downloaded but has to be installed by hand: **Show the file**, quit Drashti, open the file and drag Drashti into Applications. **Update the second computer too:** a node must run the same version as Main. Its window then says so and offers **Update to Drashti …**; press it, then **Download Drashti …**, then **Quit and install**, and start it again.
 
 ### Access by Gmail
 
@@ -273,7 +273,7 @@ Drashti can take a phone as a remote and a tablet as a stage screen. It is off u
 
 - Is the phone on the **same Wi-Fi** as this computer, not a guest network? Turn its mobile data off and try again.
 - Did this computer move to another network (a phone's hotspot, say)? **Phones** shows its new address on the Mac too; its address and codes follow while Drashti stays open. Phones must join that same network (a hotspot too), then scan the new code.
-- Does the top of Drashti say **Network on**? If the Phones panel says the port is in use by another program, quit that program, or choose another port (every phone then needs the new address).
+- Does the top of Drashti say **Network on**? If the Phones panel says the port is in use by another program, quit that program (Drashti tries the port again by itself for about two minutes; after that, turn Phones off and on), or choose another port (every phone then needs the new address).
 - **Windows:** if Private networks was not ticked, open Windows Security, **Firewall & network protection**, **Allow an app through firewall**, find Drashti and tick **Private**.
 - **Mac:** if Allow was not pressed, open System Settings, **Network**, **Firewall**, **Options**, and set Drashti to allow incoming connections.
 - Try the number address instead of the name ending `.local`, or the other way round.

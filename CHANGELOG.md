@@ -6,6 +6,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 - Not tried yet with a projector, on a Windows PC in a hall or on an older Intel Mac. Try it once on your own computers before a sabha.
 - Update all the computers of one hall together, before a sabha, never during one. Open phones load the new pages by themselves; a private tab has to be opened again. A phone paired on the secure address may have to scan a new code once.
+- On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it. If the computer is shut down sooner, Drashti may have to be installed again (the library stays).
 - A new look: 74 colours in seven families, and keys that go down when you press them. The colour you had opens as the nearest new one. Colours you made yourself are kept.
 - Four of the colours, from sunrise to night, are on one round key at the top right.
 - Slide changes is a key of its own, beside Edit slides. Point at a picture to see the change, press it to use it for all the slides. Nine are new. Two of them, Whirlwind and Through the universes, are not for a murti or a saint’s photo.

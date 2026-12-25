@@ -15,6 +15,7 @@ export function PipLayoutMini({ layout, className }: { layout: PipLayout; classN
   return (
     <span
       aria-hidden="true"
+      data-own-colours=""
       data-pip-layout-mini={layout.id}
       className={cx(
         'relative inline-block aspect-video w-12 shrink-0 overflow-hidden rounded-[2px]',

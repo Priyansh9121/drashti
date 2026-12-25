@@ -26,6 +26,7 @@ import { diskFreeBytes } from '../../logs/disk-free';
 import { markTaken } from '../../library/media/media-taken';
 import { copyAndHash, FILE_CHANGED, sha256File } from './copy-and-hash';
 import { wholeFile } from '../files/whole-file';
+import { throughLockLater } from '../../files/state-file';
 
 export { diskFreeBytes, sha256File };
 
@@ -497,7 +498,8 @@ export class MediaStore {
             },
           };
         await mkdir(join(this.dir, hashed.sha256.slice(0, 2)), { recursive: true });
-        await rename(partial, target);
+        // Windows: something may be reading the new file for a moment (a virus scanner).
+        await throughLockLater(() => rename(partial, target));
       }
       return {
         ok: true,
@@ -640,7 +642,8 @@ export class MediaStore {
         // before it takes the earlier digest's name. Already stored duplicates do not copy or read again here.
         if (copied.sha256 !== hashed.sha256 || copied.bytes !== hashed.bytes)
           throw new SaidError(FILE_CHANGED);
-        await rename(partial, target);
+        // Windows: something may be reading the new file for a moment (a virus scanner).
+        await throughLockLater(() => rename(partial, target));
         publication = this.notePublication(rel, hashed);
       } catch (error) {
         if (error instanceof OutsideImportFolder) throw error;

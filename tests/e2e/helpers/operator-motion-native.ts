@@ -110,8 +110,15 @@ export async function launchMotionApp(
     { DRASHTI_TEST_GPU_COMPOSITING: 'enabled', ...env },
     mkdtempSync(join(folder, 'profile-')),
   );
+  // Every window is told that movement is allowed, whatever this computer's own setting, until a spec asks for Reduced.
+  app.on(
+    'window',
+    (page) => void page.emulateMedia({ reducedMotion: 'no-preference' }).catch(() => undefined),
+  );
   const win = await operatorPage(app);
   await operatorReady(win);
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
+  expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
   await sizeOperatorWindow(app, win, CI_WINDOW);
   expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMoving(false))).toEqual({
     ok: true,

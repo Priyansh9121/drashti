@@ -40,6 +40,8 @@ for (const id of ['s58', 's76', 's75', 's37']) {
     const { app } = await launchApp(
       {
         DRASHTI_TEST_MOTION_AT_START: 'off',
+        // GitHub's Windows has no graphics chip, and without one the console does not move.
+        DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
         DRASHTI_TEST_SEED_PLACEHOLDERS: '',
       },
       undefined,
@@ -48,7 +50,6 @@ for (const id of ['s58', 's76', 's75', 's37']) {
     );
     try {
       const win = await operatorPage(app);
-      // These cases ask for motion; Windows CI otherwise inherits the runner's reduced-motion setting.
       await win.emulateMedia({ reducedMotion: 'no-preference' });
       expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
       await operatorReady(win);

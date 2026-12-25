@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { copyFixture } from '../edit/video-copy-fixtures';
-import { manyThreads } from './pieces';
+import { manyThreads, type Piece, type PiecesDone } from './pieces';
 import type { CopyOptions } from '../plan/convert-service';
 
 /*
@@ -12,13 +12,18 @@ import type { CopyOptions } from '../plan/convert-service';
  * up, on one beside a show, as before.
  */
 const asked = vi.hoisted((): string[][] => []);
+/** What FFmpeg says too, by the end of the name of the file it writes. */
+const says = vi.hoisted((): Record<string, string> => ({}));
 vi.mock('node:child_process', async (importOriginal) => {
   const real = await importOriginal<typeof ChildProcesses>();
   return {
     ...real,
     spawn: (file: string, args: string[], options: object) => {
       if (args.includes('-progress')) asked.push(args);
-      return real.spawn(file, args, options);
+      const child = real.spawn(file, args, options);
+      const [, words] = Object.entries(says).find(([name]) => args.at(-1)?.endsWith(name)) ?? [];
+      if (words) queueMicrotask(() => child.stderr?.emit('data', Buffer.from(words)));
+      return child;
     },
   };
 });
@@ -76,6 +81,40 @@ it('is made once when nothing goes up; stopped, it is not begun again', async ()
   fixture.conversions.cancelFile(second.id);
   expect(await second.done).toMatchObject({ ok: false, stopped: true });
   expect(asked).toHaveLength(2);
+});
+
+it('a video the chip cannot read is not called damaged; a complaint after 30 lines of that is still heard', async () => {
+  fixture = await copyFixture({ saveBusy: () => null });
+  const noChip = [
+    '[hevc @ 0x1] Failed setup for format d3d11: hwaccel initialisation returned error.',
+    '[AVHWDeviceContext @ 0x2] Cannot load nvcuda.dll',
+    '    Last message repeated 1 times',
+  ];
+  const chipOnly = `${Array.from({ length: 10 }, () => noChip.join('\n')).join('\n')}\n`;
+  Object.assign(says, {
+    'sound.part': chipOnly,
+    'lost.part': `${chipOnly}[h264 @ 0x1] hardware accelerator failed to decode picture\n`,
+  });
+  const done: PiecesDone = { moments: new Map(), damaged: new Set(), slow: false };
+  const pieces = ['sound', 'lost'].map((name, at): Piece => ({
+    ...{ name, from: [at], lengthS: 0.2, work: 1, oneThread: true },
+    args: (dest) => [
+      ...['-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:2', '-nostdin', '-y'],
+      ...['-f', 'lavfi', '-i', 'color=black:s=64x48:r=25:d=0.2', '-c:v', 'libx264', '-f', 'mp4', dest],
+    ],
+    whole: () => true,
+    instead: () => [],
+  }));
+  await save({
+    pieces: {
+      ...{ folder: join(fixture.dir, 'work'), done, list: () => pieces },
+      // Nothing is joined here.
+      made: () => Promise.reject(new Error('Placeholder: far enough.')),
+      ...{ proof: () => ({ off: [] }), again: () => false, failed: () => null },
+    },
+  }).done;
+  expect([...done.moments.keys()].sort()).toEqual(['lost', 'sound']);
+  expect([...done.damaged]).toEqual([1]);
 });
 
 it('gives the readers of a clip of several parts one thread each still', () => {

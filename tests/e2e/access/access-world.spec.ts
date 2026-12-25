@@ -3,14 +3,14 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { approvedToken, PLACEHOLDER_PERSON } from '../helpers/access';
+import { approvedToken, newStandIn, PLACEHOLDER_PERSON } from '../helpers/access';
 import { launchApp, lockPage } from '../helpers/helpers';
 
 /*
  * The Earth behind the access page's card (alpha.31, access/AccessWorld.tsx), in the real lock window: it lives out of
  * the app's own files under the page's own policy, rests while nobody can see it, never takes the keys from a field,
- * stands still with less movement and with Motion off, and at the yes its light fills the window and stays (a slow
- * computer's only stands still).
+ * stands still with less movement and with Motion off, is not begun while the list is only asked at a start, and at the
+ * yes its light fills the window and stays (a slow computer's only stands still).
  * A computer without a graphics chip, or with one too slow, keeps the still: GitHub's may; ours must show it living.
  */
 const CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled', DRASHTI_TEST_MOTION_AT_START: 'lively' };
@@ -115,6 +115,42 @@ test('the Earth lives behind the card out of the app’s own files, rests while 
     expect(await drawn(lock)).toBe(0);
     await expect(world(lock).locator('canvas')).toHaveCount(0);
   } finally {
+    await app.close();
+  }
+});
+
+test('while a start only waits for its list the still stands, and nothing of the Earth is made ready; it lives once a person is waited for', async () => {
+  // A computer let in before, its list's answer held back: the lock window comes after a second.
+  const list = await newStandIn();
+  let answer: () => void = () => undefined;
+  list.wait = new Promise((done) => {
+    answer = done;
+  });
+  const { app } = await launchApp({ ...CHIP, DRASHTI_TEST_ACCESS_TIMEOUT_MS: '60000' }, undefined, {
+    standIn: list,
+  });
+  try {
+    const lock = await lockPage(app);
+    let asked = 0;
+    lock.on('request', (r) => {
+      if (/world-play[^/]*\.js/u.test(r.url())) asked += 1;
+    });
+    await countFromStart(lock);
+    await stillStands(lock);
+    expect(await drawnInTwenty(lock)).toBe(0);
+    expect(await drawn(lock)).toBe(0);
+    expect(asked).toBe(0);
+    await expect(world(lock).locator('canvas')).toHaveCount(0);
+    await expect(lock.getByRole('heading', { level: 1 })).toHaveText('One moment');
+    // No answer after all: Try Again waits for a person.
+    list.mode = 'error';
+    answer();
+    await expect(lock.getByTestId('access-retry')).toBeVisible();
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    const lives = await livesHere(lock);
+    await expect(world(lock).locator('canvas')).toHaveCount(lives ? 1 : 0);
+  } finally {
+    answer();
     await app.close();
   }
 });

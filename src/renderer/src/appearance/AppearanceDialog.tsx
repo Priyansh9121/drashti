@@ -453,6 +453,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
                 <li key={o.id} className="flex items-center gap-2 px-2 py-1">
                   <span
                     aria-hidden="true"
+                    data-own-colours=""
                     className="h-4 w-4 shrink-0 rounded-sm border border-field"
                     style={{ background: o.accent }}
                   />

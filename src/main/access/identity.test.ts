@@ -8,6 +8,7 @@ import {
   computerName,
   earlyOrNow,
   macHardwareId,
+  runFile,
   windowsHardwareId,
   type ComputerIdResult,
   type RunFile,
@@ -80,6 +81,35 @@ describe('the computer id', () => {
         '/reg:64',
       ],
     ]);
+  });
+
+  it('where a PC’s policy refuses reg.exe, asks Windows PowerShell: the same MachineGuid, so the same id', async () => {
+    const asked: string[] = [];
+    const run: RunFile = (file) => {
+      asked.push(file);
+      return file.endsWith('reg.exe')
+        ? Promise.reject(new Error('Placeholder: disabled by the administrator'))
+        : Promise.resolve(`MachineGuid REG_SZ ${WIN_GUID}\r\n`);
+    };
+    expect(
+      await computerId({ platform: 'win32', packaged: true, switches: none, run, systemRoot: 'D:\\Win' }),
+    ).toEqual({ ok: true, id: computerIdOf(WIN_GUID.toUpperCase()) });
+    expect(asked).toEqual([
+      'D:\\Win\\System32\\reg.exe',
+      'D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    ]);
+  });
+
+  it.runIf(process.platform === 'win32')('reads the same id here from each of the two', async () => {
+    const only =
+      (program: string): RunFile =>
+      (file, args) =>
+        file.endsWith(program) ? runFile(file, args) : Promise.reject(new Error('Placeholder: refused'));
+    const by = (program: string) =>
+      computerId({ platform: 'win32', packaged: true, switches: none, run: only(program) });
+    const reg = await by('reg.exe');
+    expect(reg.ok).toBe(true);
+    expect(await by('powershell.exe')).toEqual(reg);
   });
 
   it('is none when the hardware id cannot be read', async () => {
