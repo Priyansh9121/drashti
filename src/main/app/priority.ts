@@ -1,6 +1,7 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { constants, getPriority, setPriority } from 'node:os';
 import { join } from 'node:path';
+import { renameThroughLock } from '../files/state-file';
 
 /*
  * How high Drashti's main process runs on Windows. Session 15 raised it above
@@ -35,7 +36,7 @@ export function writePriority(userData: string, priority: MainPriority): void {
   const file = join(userData, FILE);
   // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
   writeFileSync(`${file}.writing`, JSON.stringify({ priority }, null, 2), { flush: true });
-  renameSync(`${file}.writing`, file);
+  renameThroughLock(`${file}.writing`, file);
 }
 
 /** Set this process's priority (Windows only; macOS lets only the administrator raise it). */

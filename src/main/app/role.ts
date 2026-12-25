@@ -1,7 +1,7 @@
-import { existsSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { DrashtiRole } from '../../shared/nodes/nodes';
-import { readState, readStateTwice, setAside } from '../files/state-file';
+import { readState, readStateTwice, renameThroughLock, setAside } from '../files/state-file';
 
 /*
  * Whether this computer runs the show (Main) or follows one (a Node,
@@ -28,7 +28,7 @@ export function writeRole(userData: string, role: DrashtiRole): void {
   const file = join(userData, FILE);
   // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
   writeFileSync(`${file}.writing`, JSON.stringify({ role }, null, 2), { flush: true });
-  renameSync(`${file}.writing`, file);
+  renameThroughLock(`${file}.writing`, file);
 }
 
 /**

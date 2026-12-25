@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { closeSync, fsyncSync, openSync, renameSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, fsyncSync, openSync, rmSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import type { GroupLook } from '../../../shared/controls/looks';
@@ -8,7 +8,7 @@ import { idSchema } from '../../../shared/slides/model-schema';
 import type { ScreenRole } from '../../../shared/screens/screens';
 import { SCALING_MODES } from '../../../shared/screens/screens';
 import type { SavedGroup, SavedScreen, SavedScreens } from '../../db/show/screens';
-import { readState, readStateTwice } from '../../files/state-file';
+import { readState, readStateTwice, renameThroughLock } from '../../files/state-file';
 import { COULD_NOT_GO_BACK } from './keep-screens';
 
 /*
@@ -246,7 +246,7 @@ function writeWhole(file: string, text: string): void {
     } finally {
       closeSync(fd);
     }
-    renameSync(partial, file);
+    renameThroughLock(partial, file);
   } catch (error) {
     rmSync(partial, { force: true });
     throw error;
