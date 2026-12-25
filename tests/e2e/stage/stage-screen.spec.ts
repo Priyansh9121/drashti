@@ -852,7 +852,7 @@ test('the Stage screen panel changes the time a stage timer counts to, and a cou
   expect(await holdClock(app, noon.getTime())).toBeGreaterThanOrEqual(1);
   await expect(box('to-time')).toHaveText('11:59:00');
 
-  // The time of day: kept as it is set, and the stage screen counts to it at once.
+  // The time of day: kept on Enter, never half typed, and the stage screen counts to it at once.
   const timeOf = async () =>
     (
       await win.evaluate(
@@ -860,6 +860,9 @@ test('the Stage screen panel changes the time a stage timer counts to, and a cou
       )
     ).find((t) => t.id === timers.at)?.targetTime;
   await toTime.getByTestId('stage-timer-target').fill('13:00');
+  await expect(box('to-time')).toHaveText('11:59:00');
+  expect(await timeOf()).toBe('23:59');
+  await toTime.getByTestId('stage-timer-target').press('Enter');
   await expect.poll(timeOf).toBe('13:00');
   await expect(box('to-time')).toHaveText('1:00:00');
 
