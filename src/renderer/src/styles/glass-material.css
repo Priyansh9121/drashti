@@ -79,6 +79,19 @@
       --state-press: var(--d-hover-strong);
     }
 
+    /* The quiet words of a row come forward as it is pointed at, like a key's: a light strong enough to be seen took them
+       under 7 to 1 (Denim and Copper 4.7, pressed). What is chosen has quiet words of its own. */
+    &
+      :is(.d-row, [data-follow-row31], [data-testid='slide-thumb'], [role^='menuitem'], [role='option'], label):not(
+        :disabled,
+        [aria-disabled='true'],
+        [aria-current='true'],
+        [aria-selected='true']
+      ):is(:hover, :active) {
+      --color-muted: var(--console-tx);
+      --color-faint: var(--console-tx);
+    }
+
     /* 1. The keys. */
     --k3-gloss: transparent;
     --k3-glow: var(--console-kl, transparent);

@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, luminance, over } from '../contrast';
 import { APPROVED_COLOURS_30, approvedConsoleVars30, type ApprovedColour30 } from './approved-look30';
+import { oklabMix } from './oklab';
 
 /*
  * Made for a purpose (the owner, 25 Dec 2026: "60/30/10, use multiple premium colours to create some useful colour
@@ -217,11 +220,48 @@ describe('the eight made for a purpose', () => {
             const seen = over(light, share, under);
             const at = `${name}: ${light} on ${under}`;
             expect(contrastRatio(t.tx, seen), `${at}: words`).toBeGreaterThanOrEqual(7);
-            expect(contrastRatio(t.mu, seen), `${at}: quiet words`).toBeGreaterThanOrEqual(4.5);
             expect(contrastRatio(dark ? t.ch : t.fr, seen), `${at}: signs`).toBeGreaterThanOrEqual(3);
             expect(contrastRatio(seen, under), `${at}: seen`).toBeGreaterThanOrEqual(1.2);
           }
         }
+      }
+    }
+  });
+
+  it('let every word of a row read, 7 to 1, pointed at and pressed, on every ground', () => {
+    // Its quiet words are its full ones then: with any light that is seen (1.2 to 1) they came to 4.7 in one of these.
+    const css = readFileSync(resolve('src/renderer/src/styles/glass-material.css'), 'utf8');
+    const rule = /:is\((\.d-row[^)]*)\):not\([^)]*\):is\(:hover, :active\) \{([^}]*)\}/u.exec(css);
+    for (const row of ['.d-row', 'data-follow-row31', 'slide-thumb', 'menuitem', "role='option'", 'label'])
+      expect(rule?.[1]).toContain(row);
+    for (const words of ['--color-muted', '--color-faint'])
+      expect(rule?.[2]).toContain(`${words}: var(--console-tx);`);
+    for (const { name, dark, t } of [...dayAndNight, ...eight]) {
+      const vars = approvedConsoleVars30(t);
+      const [chosen = '', pane = '', ground = ''] = [
+        vars['--console-selected'],
+        vars['--console-hv'],
+        vars['--console-hg'],
+      ];
+      // The light that goes with the mouse, where it is strongest (ui/follow-light.css).
+      const own = t.kt !== t.tx;
+      const follow =
+        pane !== 'initial'
+          ? pane
+          : !own
+            ? oklabMix(t.h2, 0.5, t.tx)
+            : dark
+              ? oklabMix(t.s3, 0.5, t.tx)
+              : oklabMix(t.acb, 0.7, t.ac);
+      for (const under of [t.bg, t.s1, t.s2]) {
+        // And flat on a row, resting and pressed (glass-material.css).
+        const flat = ([0.24, 0.36] as const).map((share, pressed) =>
+          ground !== 'initial'
+            ? over(ground, share, under)
+            : oklabMix(chosen, pressed ? 0.72 : 0.5, dark ? t.s1 : '#ffffff'),
+        );
+        for (const seen of [over(follow, 0.28, under), ...flat])
+          expect(contrastRatio(t.tx, seen), `${name}: words on ${seen}`).toBeGreaterThanOrEqual(7);
       }
     }
   });
