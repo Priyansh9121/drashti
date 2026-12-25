@@ -477,7 +477,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
             <Button
               variant="primary"
               waits={saving}
-              disabled={saving || (!dirty && kept.state !== 'failed')}
+              disabled={!dirty && kept.state !== 'failed'}
               onClick={() => {
                 void save();
               }}

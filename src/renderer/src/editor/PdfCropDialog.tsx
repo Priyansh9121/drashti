@@ -83,7 +83,8 @@ export function PdfCropDialog({
           </Button>
           <Button
             variant="primary"
-            disabled={blocked || !slide || cut.length === 0}
+            busy={busy}
+            disabled={!offAir || !slide || cut.length === 0}
             onClick={() => {
               setBusy(true);
               void onKeep(cropPdfPages(doc, slideId, crop, pages, ticked), cut.length)

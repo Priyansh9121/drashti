@@ -19,3 +19,11 @@ export function groupHasAsSubject(css: string): { css: string; rewritten: number
   });
   return { css: out, rewritten };
 }
+
+/**
+ * A key that waits for its own answer (`busy`, src/renderer/src/ui/Button.tsx) is not `disabled`, which takes the
+ * keyboard from it, but looks it: every rule of the built stylesheets for the one, Tailwind's too, is for the other as
+ * well. `:is()` weighs what `:disabled` does, so nothing else is drawn otherwise. Class names keep theirs (`\:disabled`).
+ */
+export const busyAsDisabled = (css: string): string =>
+  css.replace(/(?<!\\):disabled(?![\w-])/gu, ':is(:disabled,[data-busy])');

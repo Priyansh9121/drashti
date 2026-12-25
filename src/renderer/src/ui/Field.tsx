@@ -285,7 +285,7 @@ export function Slider({
   const level = levelStyle(value, min, max);
   return (
     <span className={cx('inline-flex items-center gap-2', className)}>
-      <span data-slider="" className="flex flex-1 items-center">
+      <span data-slider="" className="flex min-w-24 flex-1 items-center">
         <input
           type="range"
           value={value}

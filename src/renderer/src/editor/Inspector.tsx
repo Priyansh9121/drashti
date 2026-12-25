@@ -850,7 +850,7 @@ function TimerTime({ timer }: { timer: TimerState }) {
         </Field>
       )}
       {timer.kind === 'countdown_to_time' && (
-        <Field label="Counts down to" layout="inline">
+        <Field label="Counts down to" layout="inline" className="flex-wrap">
           <TimeInput data-testid="field-timer-time" value={at} onChange={setAt} onDone={() => saveAt(at)} />
         </Field>
       )}

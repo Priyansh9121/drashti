@@ -109,26 +109,15 @@
 [data-time-field]:not([data-turning], :hover, :focus-within) [data-time-drum] > i {
   opacity: 0 !important;
 }
-/* Each of the two arrows is 24 px, half of it over the field's edge where it has to be; only the arrow is drawn. */
+/* The two arrows side by side, each as tall as the field: one over the other, 24 px each, they ran out of it. */
 [data-time-quarters] {
-  position: relative;
-  width: 26px;
+  display: flex;
 }
 [data-time-quarters] > button {
-  position: absolute;
-  inset-inline: 0;
-  height: 24px;
+  width: 24px;
   display: grid;
   place-items: center;
   color: var(--color-muted);
-}
-[data-time-quarters] > button:first-child {
-  top: -5px;
-  padding-top: 7px;
-}
-[data-time-quarters] > button:last-child {
-  bottom: -5px;
-  padding-bottom: 7px;
 }
 [data-time-quarters] > button:hover {
   color: var(--color-fg);
