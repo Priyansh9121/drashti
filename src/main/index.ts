@@ -670,7 +670,7 @@ import { ChatStore } from './chat/chat-store';
 import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-worker';
 import { startPerfDevices } from './network/perf-devices';
 import { askLocalName, localName } from './network/server/local-name';
-import { addressesFromFile, localInterfaceAddresses } from './network/server/addresses';
+import { addressesFromFile, goesOutBy, localInterfaceAddresses } from './network/server/addresses';
 import { phoneNames, PhoneTlsStore } from './network/phones/phone-tls';
 import { previewSource } from './network/pictures/preview-source';
 import { sharedSoundFile } from './network/sound/shared-sound';
@@ -8405,7 +8405,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       ? { interfaceAddresses: () => networkShown.addresses }
       : networkAddressesFile
         ? { interfaceAddresses: () => addressesFromFile(networkAddressesFile) }
-        : {}),
+        : { goesOutBy }),
     // The secure address for Remote and Stage phones (alpha.28): its certificate for this computer's own addresses
     // and name (never the shown placeholders), its authority's key with the system's secure storage.
     phoneTls: ((store) => ({
