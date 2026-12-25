@@ -190,3 +190,7 @@
   outline: 2px solid var(--window-words);
   outline-offset: 1px;
 }
+/* A rail is as tall as its row, and the last row ends at the window's foot: the ring keeps to the row. */
+.sound-desk .live-level:focus-visible {
+  outline-offset: -1px;
+}
