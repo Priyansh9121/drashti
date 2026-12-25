@@ -12,6 +12,7 @@ import {
   letTimePass,
   operatorPage,
   operatorReady,
+  type OutputGlobals,
   outputPages,
   type PageGlobals,
   setUpScreen,
@@ -210,6 +211,8 @@ interface HallWatch {
   frames: number;
   was: string;
   spans: HallSpan[];
+  /** The last change of the show this page was told of, and when. */
+  heard: { rev: number; at: number } | null;
 }
 type Watched = typeof globalThis & { a31Hard?: Watch; a31Hall?: HallWatch };
 
@@ -428,17 +431,23 @@ const watchHall = (page: Page) =>
   page.evaluate(() => {
     const g = globalThis as Watched;
     if (g.a31Hall) return;
-    const w: HallWatch = { since: null, frames: 0, was: '', spans: [] };
+    const w: HallWatch = { since: null, frames: 0, was: '', spans: [], heard: null };
     g.a31Hall = w;
+    (g as unknown as PageGlobals).drashti.engine.onMessage(({ rev }) => {
+      w.heard = { rev, at: performance.now() };
+    });
     // Not the page's own to ask for: counted, it was the hall's frames at rest, and kept its late-frame counter awake.
     const frame = g.a31Hard?.frame ?? requestAnimationFrame;
     const drawn = (): boolean => {
-      const scene = document.querySelector('[data-testid="output-root"] [data-testid="scene"]');
+      const root = document.querySelector<HTMLElement>('[data-testid="output-root"]');
+      // A stage screen or a key and fill pair is black where it is asked to be (audienceHall).
+      if ((root?.dataset['role'] ?? 'audience') !== 'audience') return true;
+      const scene = root?.querySelector('[data-testid="scene"]');
       if (!scene) return false;
       if (scene.querySelector('[data-layer="blackout"]')) return true;
       const shows = (el: Element) => {
         const s = getComputedStyle(el);
-        return s.visibility !== 'hidden' && Number(s.opacity) > 0.01;
+        return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0.01;
       };
       for (const el of scene.querySelectorAll<HTMLElement>('[data-bg-slot]'))
         if (el.dataset['state'] !== 'loading' && el.dataset['state'] !== 'failed' && shows(el)) return true;
@@ -450,10 +459,11 @@ const watchHall = (page: Page) =>
         )
       )
         return true;
-      // A slide that still waits for its pictures is on the page and not yet to be seen.
+      // A slide that still waits for its pictures is on the page and not yet to be seen. A change drawn by the graphics
+      // chip (Through the universes) hides both slides under its canvas, which is shown once it has drawn them.
       return [
         ...scene.querySelectorAll(
-          '[data-layer="slide"] [data-slide-in], [data-layer="slide"] [data-slide-out]',
+          '[data-layer="slide"] :is([data-slide-in], [data-slide-out], canvas[data-transition-shader])',
         ),
       ].some(shows);
     };
@@ -604,7 +614,13 @@ export class Child {
   last: Look | null = null;
   private library: Library | null = null;
   private lookedAt = 0;
-  private removed: { was: Library; now: Library; where: Where | undefined; at: number } | null = null;
+  private removed: {
+    was: Library;
+    now: Library;
+    where: Where | undefined;
+    at: number;
+    mode: 'pro' | 'simple';
+  } | null = null;
   /** The files dropped, and when: what they make comes in when it does, between two looks at the library too. */
   private readonly drops: { name: string; at: number }[] = [];
   private logRead = 0;
@@ -751,6 +767,9 @@ export class Child {
   underMenu = 0;
   /** How often the keyboard was nowhere beside an open dialog, and one Tab took it into that. */
   tabbedBack = 0;
+  /** Looks at which the hall's screen had been given another job, and how many of them had it given back. */
+  otherJob = 0;
+  givenBack = 0;
 
   private fault(kind: string, said: string): void {
     this.faults.push({ kind, said });
@@ -1319,7 +1338,7 @@ export class Child {
     const flow = (all: typeof was) => Object.keys(all?.['Sabha flow'] ?? {}).length;
     if (flow(was) > 0 && flow(now) === 0) return;
     if (was && Object.keys(was).some((k) => Object.keys(was[k] ?? {}).some((id) => !(id in (now[k] ?? {})))))
-      this.removed = { was, now, where, at: this.lookedAt };
+      this.removed = { was, now, where, at: this.lookedAt, mode: this.mode };
   }
   /** `now` without what files dropped just before `was` was read brought in since: no Undo is asked to hold that up. */
   private withoutDropped({ was, at }: { was: Library; at: number }, now: Library): Library {
@@ -1353,8 +1372,12 @@ export class Child {
     const gone = this.removed;
     const typing = this.before?.typing === true;
     this.removed = null;
-    // Something else has changed since: Undo is for that now.
-    const same = gone !== null && JSON.stringify(await this.lib()) === JSON.stringify(gone.now);
+    // Something else has changed since: Undo is for that now. And what Pro Mode took out is Pro Mode's to bring back
+    // (library/undo/undo.ts): after a rest's change to Simple Mode, its line offers Simple's own last change.
+    const same =
+      gone !== null &&
+      (gone.mode === 'simple' || this.mode === 'pro') &&
+      JSON.stringify(await this.lib()) === JSON.stringify(gone.now);
     // The Lower Thirds window takes back what was deleted there by an Undo of its own, in either mode.
     const studio = gone?.where === 'lower-thirds.html' ? this.page('lower-thirds.html') : null;
     const line = this.win.getByTestId('undo-removal').getByRole('button', { name: 'Undo' });
@@ -1501,10 +1524,61 @@ export class Child {
     return 'keyboard';
   }
 
+  /**
+   * The hall's page, the screen of the audience's picture, which is what LIVE shows. A child that finds Screens can give
+   * its group another job: a stage screen's, or a key and fill pair's, which draws no background and no wallpaper by
+   * design. It has the audience's picture back then, and is held against LIVE as ever. Simple Mode has no such choice:
+   * there it waits for Pro Mode, at the latest for the next rest.
+   */
+  private async audienceHall(): Promise<Page | null> {
+    const find = async (): Promise<Page | null> => {
+      for (const p of outputPages(this.app).filter((o) => !o.isClosed())) {
+        const root = p.getByTestId('output-root');
+        const job = await root.getAttribute('data-role', { timeout: 1_000 }).catch(() => null);
+        if ((job ?? 'audience') === 'audience') return p;
+      }
+      return null;
+    };
+    let hall = await find();
+    if (hall || !this.hall()) return hall;
+    this.otherJob += 1;
+    if (this.mode === 'simple') return null;
+    await this.win.evaluate(async () => {
+      const { screens } = (globalThis as PageGlobals).drashti;
+      for (const g of (await screens.get()).groups)
+        if (g.screens.length > 0) await screens.setGroupRole(g.id, 'audience');
+    });
+    if (await this.until(async () => (hall = await find()) !== null, 6_000)) this.givenBack += 1;
+    else
+      this.fault(
+        'no audience picture',
+        'the hall’s screen was given the audience’s picture back and never took it',
+      );
+    return hall;
+  }
+
+  /** What the hall's page says of itself, for a find: the last change it was told of, the last it drew, and Main's own. */
+  private async hallSays(hall: Page): Promise<string> {
+    const { rev } = await this.win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+    const says = await hall
+      .evaluate(() => {
+        const g = globalThis as Watched & OutputGlobals;
+        const heard = g.a31Hall?.heard;
+        const drew = g.drashtiPaintLog?.at(-1);
+        const told = heard
+          ? `${String(heard.rev)}, ${(performance.now() - heard.at).toFixed(0)} ms ago`
+          : 'nothing yet';
+        return `told of ${told}; drew ${drew ? `${String(drew.rev)}, ${String(Date.now() - drew.wallAt)} ms ago` : 'nothing yet'}`;
+      })
+      .catch(() => 'gone');
+    return `the hall’s page (one of ${String(outputPages(this.app).length)}): ${says}; Main is at ${String(rev)}`;
+  }
+
   /** The engine, LIVE and the hall say the same, within the time a slow movement takes; and the hall was never blank. */
   async agree(): Promise<void> {
-    const hall = this.hall();
-    if (!hall || this.before?.practising === true) return;
+    if (this.before?.practising === true) return;
+    const hall = await this.audienceHall();
+    if (!hall) return;
     await watchHall(hall).catch(() => undefined);
     let last = '';
     const same = await this.until(async () => {
@@ -1512,7 +1586,10 @@ export class Child {
       return last === '';
     }, 6_000);
     if (!same)
-      this.fault(`LIVE, hall and engine: ${last.split(':')[0] ?? ''}`, `not the same after 6 s: ${last}`);
+      this.fault(
+        `LIVE, hall and engine: ${last.split(':')[0] ?? ''}`,
+        `not the same after 6 s: ${last} (${await this.hallSays(hall)})`,
+      );
     else {
       const px = await this.pixels(hall);
       if (px) this.fault(`pixels: ${px.split(':')[0] ?? ''}`, px);
@@ -1697,6 +1774,7 @@ export class Child {
     await this.dispatch({ type: 'setBlackout', on: false });
     await this.dispatch({ type: 'setWallpaper', on: false });
     if (!this.hall()) await setUpScreen(this.win, 'Main Hall', 0).catch(() => undefined);
+    await this.audienceHall();
     await this.win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       const papers = await d.wallpapers.view();

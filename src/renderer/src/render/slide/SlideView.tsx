@@ -26,7 +26,7 @@ import { OBJECT_FIT } from '../wallpaper/media-style';
 import { shapedFrame } from '../../../../shared/video-and-sound/video-shape';
 import { shapedClip, shapeFor, useVideoShapes } from '../video/video-shape';
 import { type Playback, startPlayback } from '../video/playback';
-import { hasNoPicture, tellCannotPlay, tellNoPicture, watchFirstFrame } from '../video/no-picture';
+import { hasNoPicture, sayAgain, tellCannotPlay, tellNoPicture, watchFirstFrame } from '../video/no-picture';
 import { requestStill, useStill } from '../video/stills';
 import { clockHeld, engineFrameNow, engineNow, onClockJump } from '../timer/clock';
 import { hasElementMotion, motionFrame } from '../../../../shared/decks/element-motion';
@@ -975,6 +975,7 @@ function SlideVideo({
       unwatch();
       playback.current = null;
       p();
+      sayAgain(el.mediaId, start);
     };
   }, [el.mediaId, attempt, tries, start]);
   // New points while it plays (the library's changed), or the time bar's move, Pause or Play (Session 54): it goes

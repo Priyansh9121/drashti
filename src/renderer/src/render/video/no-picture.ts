@@ -144,6 +144,18 @@ export function watchFirstFrame(
   };
 }
 
+/**
+ * A video's element goes: what this page said of its showing is said again, should that be put up once more. Back and
+ * Oops bring back the same showing; one passed over before Main had taken it off stayed up unseen for good, the hall on
+ * the picture before it and LIVE on "Starting…" (alpha.31).
+ */
+export function sayAgain(mediaId: string, startedAt: number): void {
+  const key = `${mediaId}@${String(startedAt)}`;
+  told.delete(key);
+  startingTold.delete(key);
+  for (const said of failedTold) if (said.startsWith(`${key}#`)) failedTold.delete(said);
+}
+
 /** How often a page looks at a video's start (ms). */
 const START_LOOK_MS = 500;
 

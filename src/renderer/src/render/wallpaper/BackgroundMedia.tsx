@@ -50,7 +50,14 @@ import { useGpuRestarts, useMediaAttempt } from '../video/media-attempts';
 import { useMediaUrl } from './media-urls';
 import { KeptVideo } from '../video/KeptVideo';
 import { useInputReport, useVideoInput } from '../video/video-input';
-import { hasNoPicture, tellCannotPlay, tellNoPicture, tellPlaysHere, watchStart } from '../video/no-picture';
+import {
+  hasNoPicture,
+  sayAgain,
+  tellCannotPlay,
+  tellNoPicture,
+  tellPlaysHere,
+  watchStart,
+} from '../video/no-picture';
 import { NO_FIRST_FRAME, NO_START_IN_TIME } from '../../../../shared/screens/no-picture';
 import { SHAPED_PLACE, shapedVideoStyle, shapeFor, useVideoShapes } from '../video/video-shape';
 import { type CrossfadeClock, crossfadeClock, crossfadeOf, pictureEase } from '../slide/picture-fade';
@@ -278,6 +285,7 @@ function VideoSlot({
       firstFrame.current = null;
       playback.current = null;
       p();
+      sayAgain(mediaId, startedAt);
       unclock?.();
       setHeld(false);
     };

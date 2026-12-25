@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { IPC } from '../../../src/shared/bridge/ipc';
 import { TIMER_SHOWS } from '../../../src/shared/messages-and-timers/timer-look';
 import { letTimePass, type PageGlobals } from '../helpers/helpers';
 import {
@@ -19,6 +20,7 @@ import {
   type Target,
 } from './hard-monkey';
 import { openToolPanel } from '../helpers/seeing/tool-window';
+import { setTransition } from '../helpers/shows/placeholder-slides';
 
 /*
  * alpha.31, the hard testing: a child at the keyboard. A walk by chance over the real window, in Pro and in Simple, at
@@ -299,6 +301,8 @@ for (const mode of AGAIN ? [] : MODES)
     let missed = 0;
     let underMenu = 0;
     let tabbedBack = 0;
+    let otherJob = 0;
+    let givenBack = 0;
     let slowest = 0;
     const until = Date.now() + MINUTES * 60_000;
     // Its Drashti lives as long as the walk does; one that cannot go on is taken away and another started.
@@ -378,6 +382,8 @@ for (const mode of AGAIN ? [] : MODES)
       missed += child.missed;
       underMenu += child.underMenu;
       tabbedBack += child.tabbedBack;
+      otherJob += child.otherJob;
+      givenBack += child.givenBack;
       slowest = Math.max(slowest, child.slowest);
       await child.close().catch((error: unknown) => {
         finds.set('does not quit', {
@@ -394,6 +400,9 @@ for (const mode of AGAIN ? [] : MODES)
     );
     tell(`a menu lay over a show control at ${String(underMenu)} looks`);
     tell(`the keyboard nowhere beside an open dialog, one Tab from it: ${String(tabbedBack)}`);
+    tell(
+      `the hall’s screen had another job at ${String(otherJob)} looks, given back at ${String(givenBack)} of them`,
+    );
     for (const r of rests.flat()) tell(`at rest: ${JSON.stringify(r)}`);
     for (const f of rests.flatMap(leftBehind))
       finds.set(f.kind, {
@@ -579,6 +588,70 @@ test('the rules see a fault made on purpose', async () => {
       () => hall?.locator(words).evaluate((el) => el.append('Placeholder more')) ?? Promise.resolve(),
       () => hall?.reload() ?? Promise.resolve(),
     );
+    // Another job for the hall's screen, as the walk can choose one: no fault of the hall's, and only until the next look.
+    for (const job of ['keyfill', 'stage'] as const) {
+      await win.evaluate(async (job) => {
+        const { screens } = (globalThis as PageGlobals).drashti;
+        for (const g of (await screens.get()).groups)
+          if (g.screens.length > 0) await screens.setGroupRole(g.id, job);
+      }, job);
+      await expect
+        .poll(() => hall?.getByTestId('output-root').getAttribute('data-role'), 'the hall has the other job')
+        .toBe(job);
+      await child.step({ do: 'put', what: 'picture', then: 1500 });
+      expect(
+        await child.step({ do: 'agree' }),
+        `the hall was ${job}, and is held against LIVE again`,
+      ).toEqual([]);
+      expect(child.compared, 'all of LIVE').toBe(24 * 14);
+    }
+    // A big change from the wallpaper hides the slide under its canvas for nearly 3 s: the hall is not blank then.
+    const [language] = await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.library.listPresentations(),
+    );
+    await setTransition(win, language?.id ?? '', { kind: 'universes', durationMs: 2800 }, 3);
+    await child.step({ do: 'answers', which: 'clear all', then: 1500 });
+    await win.evaluate(
+      (presentationId) =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({
+          type: 'goLive',
+          presentationId,
+          slideIndex: 1,
+        }),
+      language?.id ?? '',
+    );
+    await expect(
+      hall?.locator('canvas[data-transition-shader]') ?? win.locator('nothing'),
+      'the change is drawn on its canvas',
+    ).toBeVisible();
+    await letTimePass(win, 3500, 'the whole change');
+    expect(await child.step({ do: 'agree' }), 'a big change').toEqual([]);
+    // A hall that really stays behind: told of each change without what changed, it says it has drawn it, so that Drashti's
+    // own watchdog leaves it (one that says nothing it starts again after 5 s, and readLog tells). The find says what it
+    // was told last.
+    await child.step({ do: 'put', what: 'long slide', then: 1500 });
+    expect(await child.step({ do: 'agree' }), 'the hall hears the show').toEqual([]);
+    await app.evaluate(
+      ({ webContents }, { url, shows }) => {
+        const page = webContents.getAllWebContents().find((c) => c.getURL() === url);
+        if (!page) throw new Error('no page of the hall’s');
+        const send = page.send.bind(page);
+        page.send = (channel: string, ...args: unknown[]) => {
+          send(channel, ...(channel === shows ? args.map((m) => ({ ...(m as object), ops: [] })) : args));
+        };
+      },
+      { url: hall?.url(), shows: IPC.engine.message },
+    );
+    await child.step({ do: 'put', what: 'slide' });
+    const behind = await child.step({ do: 'agree' });
+    expect(behind.map((f) => f.said).join(' | '), 'a hall that stays behind').toMatch(
+      /LIVE and the hall differ in slide.*told of \d+, \d+ ms ago; drew \d+.*Main is at \d+/u,
+    );
+    await app.evaluate(({ webContents }, url) => {
+      const page = webContents.getAllWebContents().find((c) => c.getURL() === url);
+      if (page) Reflect.deleteProperty(page, 'send');
+    }, hall?.url());
+    await hall?.reload();
     // A message deleted, and Main no longer putting one back.
     await openToolPanel(win, 'messages');
     await child.step({
