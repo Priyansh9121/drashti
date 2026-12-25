@@ -1593,9 +1593,9 @@ export class Child {
 
   /**
    * The two pictures themselves, 24 × 14 parts of each: no part far lighter or darker in one than in the other, and
-   * the hall not one black where LIVE is not. Three looks, as a video or an animated timer moves on between them. What
-   * the window has over LIVE (a question asked before the show began, a tip) is no part of LIVE's picture: the parts
-   * under it, and those beside them for its shadow, are left out, and all the others looked at.
+   * the hall not one black where LIVE is not. Three looks, as a video or an animated timer moves on between them.
+   * What a question asked before the show began has over LIVE is no part of LIVE's picture: the parts under it, and those
+   * beside them for its shadow, are left out, and all the others looked at. Anything else over LIVE is a find of its own.
    */
   private async pixels(hall: Page): Promise<string> {
     let worst = '';
@@ -1620,11 +1620,21 @@ export class Child {
         all.textContent = '* { pointer-events: auto !important; }';
         document.head.append(all);
         const over = new Set<number>();
+        let covering: string | undefined;
+        const question = document.querySelector('[aria-modal="true"]') !== null;
         for (let y = r.top + 1; y < r.bottom; y += 4)
           for (let x = r.left + 1; x < r.right; x += 4) {
             const stack = document.elementsFromPoint(x, y);
             const first = stack.findIndex((el) => live?.contains(el) === true);
             if (first >= 0 && !stack.slice(0, first).some(drawn)) continue;
+            // A question may lie over LIVE, and LIVE's own frame does; nothing else ever may.
+            const lies = stack
+              .slice(0, Math.max(0, first))
+              .find((el) => drawn(el) && !question && live?.parentElement?.contains(el) !== true);
+            if (lies) {
+              const part = lies.closest('[role], [data-testid]') ?? lies;
+              covering ??= `${part.getAttribute('data-testid') ?? part.getAttribute('role') ?? part.tagName} “${lies.textContent.trim().slice(0, 40)}”`;
+            }
             const col = Math.floor(((x - r.left) / r.width) * 24);
             const row = Math.floor(((y - r.top) / r.height) * 14);
             for (const down of [-1, 0, 1])
@@ -1632,7 +1642,7 @@ export class Child {
                 if (col + along >= 0 && col + along < 24) over.add((row + down) * 24 + col + along);
           }
         all.remove();
-        return { x: r.x, y: r.y, width: r.width, height: r.height, over: [...over] };
+        return { x: r.x, y: r.y, width: r.width, height: r.height, over: [...over], covering };
       });
       if (!at || hall.isClosed()) return '';
       // Identify's card stands over the hall for a few seconds, as asked, and never in LIVE.
@@ -1649,6 +1659,12 @@ export class Child {
           .catch(() => null),
       ]);
       if (!b) return '';
+      if (at.covering) {
+        this.pictures = { live: a, hall: b };
+        worst = `something lies over LIVE: ${at.covering}`;
+        await letTimePass(this.win, 700, 'what was on its way out has gone');
+        continue;
+      }
       const live = parts(a);
       const there = parts(b);
       const far = live.flatMap((v, i) => (at.over.includes(i) ? [] : [Math.abs(v - (there[i] ?? 0))]));

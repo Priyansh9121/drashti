@@ -1,6 +1,7 @@
 import { cloneElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { tipPlace } from './tip-place';
 import { tooltipWarm30 } from './tooltip-warm';
 import { Kbd } from '../drawing/Kbd';
 import { cx } from '../drawing/cx';
@@ -45,6 +46,13 @@ export const boxOf = (node: Element | null): Box | null => {
 };
 export const within = (box: Box, x: number, y: number) =>
   x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+/** LIVE's picture, which no tip lies over; null in a window with none, for what is in it, and over a dialog's own ground. */
+const livePicture = (key: Element | null): Box | null => {
+  const live = document.querySelector('[data-testid="live-preview"]');
+  return live && !live.contains(key) && !key?.closest('[role="dialog"], [role="alertdialog"]')
+    ? boxOf(live)
+    : null;
+};
 /** Over its element, its words, or the gap between them (where the two overlap across). */
 function onIt(own: Box | null, words: Box | null, x: number, y: number): boolean {
   if (!own || !words) return false;
@@ -296,14 +304,7 @@ export function Tooltip({
     const box = anchor.current?.getBoundingClientRect();
     const own = tip.current?.getBoundingClientRect();
     if (!box || !own) return;
-    const fitsAbove = box.top - own.height - 8 > 4;
-    const below = side === 'bottom' || !fitsAbove;
-    const x = Math.max(
-      4,
-      Math.min(box.left + box.width / 2 - own.width / 2, window.innerWidth - own.width - 4),
-    );
-    const y = below ? box.bottom + 6 : box.top - own.height - 6;
-    setPlace({ x, y, below });
+    setPlace(tipPlace(box, own, window.innerWidth, side, livePicture(anchor.current)));
   }, [visible, side, content]);
 
   useLayoutEffect(() => {

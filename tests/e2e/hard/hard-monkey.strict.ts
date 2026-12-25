@@ -597,18 +597,24 @@ test('the rules see a fault made on purpose', async () => {
     await child.step({ do: 'put', what: 'long slide', then: 1500 });
     await child.step({ do: 'agree' });
     expect(child.compared, 'all of LIVE held against the hall').toBe(24 * 14);
-    // Over LIVE's corner, as a tip: it lets the pointer through, and is no difference; one beside it still is.
-    await win.evaluate(() => {
-      const live = document.querySelector('[data-testid="live-preview"]')?.getBoundingClientRect();
-      const el = document.createElement('div');
-      el.id = 'made-on-purpose';
-      el.textContent = 'Placeholder tip';
-      el.style.cssText = `position:fixed;left:${String(live?.x)}px;top:${String(live?.y)}px;width:100px;height:60px;z-index:60;background:#fff;pointer-events:none`;
-      document.body.append(el);
-    });
-    expect(await child.step({ do: 'agree' }), 'a tip over LIVE is no part of its picture').toEqual([]);
-    expect(child.compared, 'all but what is under the tip').toBeGreaterThan(200);
-    expect(child.compared, 'what is under the tip is left out').toBeLessThan(24 * 14);
+    // Over LIVE's corner: a question there is no part of its picture, and the rest is still looked at; a tip never is there.
+    const cover = (role: string) =>
+      win.evaluate((role) => {
+        const live = document.querySelector('[data-testid="live-preview"]')?.getBoundingClientRect();
+        const el = document.createElement('div');
+        el.id = 'made-on-purpose';
+        el.role = role;
+        if (role === 'dialog') el.ariaModal = 'true';
+        el.textContent = `Placeholder ${role}`;
+        el.style.cssText = `position:fixed;left:${String(live?.x)}px;top:${String(live?.y)}px;width:100px;height:60px;z-index:60;background:#fff;pointer-events:none`;
+        document.body.append(el);
+      }, role);
+    await cover('dialog');
+    expect(await child.step({ do: 'agree' }), 'a question over LIVE is no part of its picture').toEqual([]);
+    expect(child.compared, 'all but what is under the question').toBeGreaterThan(200);
+    expect(child.compared, 'what is under the question is left out').toBeLessThan(24 * 14);
+    await unstyle();
+    await seen(/something lies over LIVE/u, { do: 'agree' }, () => cover('tooltip'), unstyle);
     await seen(
       /pixels|blank/u,
       { do: 'agree' },

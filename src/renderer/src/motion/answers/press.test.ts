@@ -1,4 +1,6 @@
+// eslint-disable-next-line no-restricted-imports -- only this test: what is let go of is seen once the rubbish is collected
 import { setFlagsFromString } from 'node:v8';
+// eslint-disable-next-line no-restricted-imports -- only this test: what is let go of is seen once the rubbish is collected
 import { runInNewContext } from 'node:vm';
 import { afterEach, expect, it, vi } from 'vitest';
 import { installAnswers31 } from './answers-bindings';
