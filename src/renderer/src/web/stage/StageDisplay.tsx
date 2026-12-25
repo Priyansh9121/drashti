@@ -8,8 +8,7 @@ import { PreviewsContext } from '../../render/slide/previews';
 import { LiveVideoLinks } from '../../render/video/live-video';
 import { liveVideoLink } from '../live-video';
 import { StageScreen } from '../../render/stage-screen/StageScreen';
-import { api } from '../device';
-import { onListsChanged, onOnline, startFeed, useFeed } from '../feed';
+import { startFeed, useFeed } from '../feed';
 import { networkPreviews } from '../previews';
 import { ClockStyleContext } from '../../render/timer/clock-style';
 import { type ClockStyle, validClockStyle } from '../../../../shared/words/format';
@@ -17,6 +16,7 @@ import { useStopFade } from '../../render/video/StopFade';
 import { PhoneStopped } from '../Stopped';
 import { cx } from '../../ui/drawing/cx';
 import { enterFullScreen } from './full-screen';
+import { followStage } from './stage-answer';
 import { MoveToSecure } from '../MoveToSecure';
 
 /*
@@ -89,19 +89,12 @@ export function StageDisplay() {
     void preloadFonts().then(() => {
       setFonts(true);
     });
-    const load = () => {
-      void api<{ groupId: string | null; clock: unknown; hall?: unknown }>('/api/v1/stage').then((r) => {
-        if (!r.ok) return;
-        setGroupId(r.groupId);
-        setClockStyle(validClockStyle(r.clock));
-        // The hall, or null with none; an answer that says neither changes nothing.
-        const read = hallPictureSchema.nullable().safeParse(r.hall);
-        if (read.success) setHall(read.data);
-      });
-    };
-    onOnline(load);
-    onListsChanged((what) => {
-      if (what === 'screens') load();
+    const leave = followStage((r) => {
+      setGroupId(r.groupId);
+      setClockStyle(validClockStyle(r.clock));
+      // The hall, or null with none; an answer that says neither changes nothing.
+      const read = hallPictureSchema.nullable().safeParse(r.hall);
+      if (read.success) setHall(read.data);
     });
     startFeed();
     const onChange = () => {
@@ -109,6 +102,7 @@ export function StageDisplay() {
     };
     document.addEventListener('fullscreenchange', onChange);
     return () => {
+      leave();
       document.removeEventListener('fullscreenchange', onChange);
     };
   }, []);
