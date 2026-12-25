@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, luminance, over } from '../contrast';
-import { APPROVED_COLOURS_30, approvedConsoleVars30, type ApprovedColour30 } from './approved-look30';
-import { oklabMix } from './oklab';
+import { contrastRatio, luminance, over } from '../../shared/contrast';
+import { APPROVED_COLOURS_30, approvedConsoleVars30, type ApprovedColour30 } from '../../shared/appearance/approved-look30';
+import { oklabMix } from '../../shared/appearance/oklab';
 
 /*
  * Made for a purpose (the owner, 25 Dec 2026: "60/30/10, use multiple premium colours to create some useful colour
