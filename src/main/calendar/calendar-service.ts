@@ -23,9 +23,6 @@ export interface CalendarDeps {
   log(level: 'info' | 'warn', message: string): void;
 }
 
-/** Look again at least this often, so a change to the computer's clock is noticed. */
-const RECHECK_MS = 60 * 60_000;
-
 export class CalendarService {
   private cancelTimer: (() => void) | null = null;
   private disposed = false;
@@ -43,13 +40,13 @@ export class CalendarService {
   refresh(): void {
     if (this.disposed) return;
     const now = this.deps.now();
+    const date = localDateOf(now);
+    const another = date !== this.lastDate;
+    // Kept before the library is read: a read it refuses is not asked again at every look.
+    this.lastDate = date;
     const view = this.view();
     this.deps.engine.setCalendar(view.today);
-    const date = localDateOf(now);
-    if (date !== this.lastDate) {
-      this.lastDate = date;
-      this.deps.log('info', `Calendar: ${view.today ? 'an entry' : 'no entry'} for today`);
-    }
+    if (another) this.deps.log('info', `Calendar: ${view.today ? 'an entry' : 'no entry'} for today`);
     this.deps.changed(view);
     this.cancelTimer?.();
     const schedule =
@@ -60,10 +57,14 @@ export class CalendarService {
           clearTimeout(t);
         };
       });
-    const wait = Math.min(nextMidnight(now) + 500 - now, RECHECK_MS);
-    this.cancelTimer = schedule(Math.max(1000, wait), () => {
+    this.cancelTimer = schedule(Math.max(1000, nextMidnight(now) + 500 - now), () => {
       this.refresh();
     });
+  }
+
+  /** Asked as often as the clock is looked at (index.ts): another date than the last (a clock that was set) is taken at once. */
+  look(): void {
+    if (localDateOf(this.deps.now()) !== this.lastDate) this.refresh();
   }
 
   remove(id: string): CalendarResult {

@@ -44,7 +44,11 @@ function setup(start = new Date(2026, 5, 17, 23, 0).getTime()) {
     }
     clock = to;
   };
-  return { quotes, told, make, runTo };
+  /** The computer's clock set to another time: nothing waited for comes any sooner. */
+  const setClock = (to: number) => {
+    clock = to;
+  };
+  return { quotes, told, make, runTo, setClock };
 }
 
 describe('the quote of the day (a stage layout’s Quote box)', () => {
@@ -66,6 +70,21 @@ describe('the quote of the day (a stage layout’s Quote box)', () => {
     const count = t.told.length;
     t.runTo(new Date(2026, 5, 21, 0, 0, 2).getTime());
     expect(t.told.length).toBe(count);
+  });
+
+  it('is the new date’s at the next look once the computer’s clock was set (alpha.31)', () => {
+    const t = setup();
+    t.quotes.create({ words: { en: 'Placeholder quote one' }, attribution: '' });
+    t.quotes.create({ words: { en: 'Placeholder quote two' }, attribution: '' });
+    const service = t.make();
+    const [before] = t.told;
+    service.look();
+    expect(t.told).toHaveLength(1);
+    t.setClock(new Date(2026, 5, 18, 9, 0).getTime());
+    service.look();
+    expect(t.told).toHaveLength(2);
+    expect(t.told[1]).not.toEqual(before);
+    service.dispose();
   });
 });
 

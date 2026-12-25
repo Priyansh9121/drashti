@@ -66,7 +66,11 @@ function setup(start = new Date(2026, 5, 17, 23, 0).getTime()) {
     }
     clock = to;
   };
-  return { repo, load, make, runTo, set, views };
+  /** The computer's clock set to another time: nothing waited for comes any sooner. */
+  const setClock = (to: number) => {
+    clock = to;
+  };
+  return { repo, load, make, runTo, setClock, set, views };
 }
 
 describe('CalendarService', () => {
@@ -81,6 +85,23 @@ describe('CalendarService', () => {
     t.runTo(new Date(2026, 5, 19, 0, 0, 2).getTime());
     expect(t.set.at(-1)).toBeNull();
     expect(t.views.at(-1)?.today).toBeNull();
+    service.dispose();
+  });
+
+  it('goes by a clock that was set, on or back, at the next look, and says nothing while the date stays (alpha.31)', () => {
+    const t = setup();
+    t.load(calendar('Placeholder calendar', ['2026-06-17', '2026-06-18']));
+    const service = t.make();
+    t.setClock(new Date(2026, 5, 18, 9, 0).getTime());
+    service.look();
+    expect(t.set.at(-1)).toMatchObject({ date: '2026-06-18' });
+    expect(t.views.at(-1)?.today).toMatchObject({ date: '2026-06-18' });
+    t.setClock(new Date(2026, 5, 17, 9, 0).getTime());
+    service.look();
+    expect(t.set.at(-1)).toMatchObject({ date: '2026-06-17' });
+    const said = t.views.length;
+    for (let i = 0; i < 60; i++) service.look();
+    expect([t.views.length, t.set.length]).toEqual([said, said]);
     service.dispose();
   });
 

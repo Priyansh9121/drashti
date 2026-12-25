@@ -58,13 +58,11 @@ export interface QuoteOfTheDayDeps {
   schedule?: (ms: number, run: () => void) => () => void;
 }
 
-/** Look again at least this often, so a change to the computer's clock is noticed. */
-const RECHECK_MS = 60 * 60_000;
-
 /** The quote of the day in the engine's state, for a stage layout's Quote box: one quote a date, from the quotes. */
 export class QuoteOfTheDay {
   private cancelTimer: (() => void) | null = null;
   private disposed = false;
+  private lastDate = '';
 
   constructor(private readonly deps: QuoteOfTheDayDeps) {
     this.refresh();
@@ -74,7 +72,8 @@ export class QuoteOfTheDay {
   refresh(): void {
     if (this.disposed) return;
     const now = this.deps.now();
-    this.deps.engine.setQuote(quoteOfTheDay(this.deps.quotes.list(), localDateOf(now)));
+    this.lastDate = localDateOf(now);
+    this.deps.engine.setQuote(quoteOfTheDay(this.deps.quotes.list(), this.lastDate));
     this.cancelTimer?.();
     const schedule =
       this.deps.schedule ??
@@ -84,9 +83,14 @@ export class QuoteOfTheDay {
           clearTimeout(t);
         };
       });
-    this.cancelTimer = schedule(Math.max(1000, Math.min(nextMidnight(now) + 500 - now, RECHECK_MS)), () => {
+    this.cancelTimer = schedule(Math.max(1000, nextMidnight(now) + 500 - now), () => {
       this.refresh();
     });
+  }
+
+  /** As the calendar's (calendar-service.ts): another date than the last is taken at once. */
+  look(): void {
+    if (localDateOf(this.deps.now()) !== this.lastDate) this.refresh();
   }
 
   dispose(): void {
