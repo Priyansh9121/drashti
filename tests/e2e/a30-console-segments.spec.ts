@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { activePaint } from './approved-appearance-axis';
 import { closeLibrary, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { sizeOperatorWindow } from './window-size';
 
 test('Console uses one Library and Sabha flow switch, its chosen half a key in a tray, while both native spaces still open and close', async () => {
   const { app } = await launchApp();
@@ -73,6 +74,37 @@ test('Console uses one Library and Sabha flow switch, its chosen half a key in a
     await win.getByRole('button', { name: 'Close the Sabha flow', exact: true }).click();
     await expect(library).toBeVisible();
     await expect(flow).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('the knob of Pro and Simple and its groove are round at both ends, in both modes, whatever corner another group’s key has', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    // How far each is from a half circle at its ends, in px: 0 or less is round.
+    const flat = () =>
+      win.locator('.console-mode-group').evaluate((group) =>
+        [group, group.querySelector('[data-console-choice-pill]')].map((el) => {
+          if (!el) throw new Error('Pro and Simple have no knob');
+          const { height } = el.getBoundingClientRect();
+          if (height === 0) throw new Error('Pro or Simple’s knob is not drawn');
+          return Math.max(0, height / 2 - parseFloat(getComputedStyle(el).borderTopLeftRadius));
+        }),
+      );
+    for (const [width, height] of [
+      [1024, 645],
+      [1440, 830],
+    ] as const) {
+      await sizeOperatorWindow(app, win, { width, height });
+      for (const mode of ['simple', 'pro'] as const) {
+        await win.evaluate((to) => (globalThis as PageGlobals).drashti.app.setMode(to), mode);
+        await expect(win.locator(`.console-mode-group[data-console-mode="${mode}"]`)).toBeVisible();
+        expect(await flat(), `${mode} at ${String(width)} x ${String(height)}`).toEqual([0, 0]);
+      }
+    }
   } finally {
     await app.close();
   }

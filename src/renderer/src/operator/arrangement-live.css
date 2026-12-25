@@ -7,9 +7,16 @@
 .arrangement-monitors {
   display: grid;
   min-width: 0;
+  container: live-room / inline-size;
 }
 .arrangement-program {
   min-width: 0;
+  /* What stands at the end of the LIVE word's line (the ?, the zoom's keys, Black-out in words) ends before the round
+     key on the tools' edge. Beside a lit first tool that key is hit from 32 px in (tool-pill.css): 12 of them are the
+     column's own side, and so is half of what a picture narrower than its column leaves free. */
+  & [data-live-give='gap'] {
+    padding-inline-end: max(0px, 20px - (100cqw - 24px - 100%) / 2);
+  }
 }
 /* No border colour on the frame itself: its line is drawn above the picture by the corners' box (GA28b, the owner's
    approved look; live-corners.css), and its own 2 px border under the picture paints nothing, here as in every

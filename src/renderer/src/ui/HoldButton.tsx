@@ -19,7 +19,7 @@ export function HoldButton({
   onHeld,
   size = 'md',
   ...props
-}: Omit<ButtonProps, 'children' | 'variant' | 'icon' | 'onClick'> & {
+}: Omit<ButtonProps, 'children' | 'variant' | 'icon' | 'onClick' | 'busy' | 'waits'> & {
   /** "delete", "remove this address": what it says after "Hold to". */
   to: string;
   onHeld: () => void;

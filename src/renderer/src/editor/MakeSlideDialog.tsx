@@ -132,7 +132,7 @@ export function MakeSlideDialog({
           <Button
             variant="primary"
             waits={busy}
-            disabled={busy || !slide || place === null}
+            disabled={!slide || place === null}
             onClick={() => void make()}
           >
             {busy

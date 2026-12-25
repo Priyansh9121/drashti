@@ -277,7 +277,7 @@ export function PipWindow() {
     } else setDraft((d) => ({ ...d, ...next }));
   };
   const goLiveNow = async () => {
-    if (pending.current > 0 || !action.enabled || choice === null) return;
+    if (!action.enabled || choice === null) return;
     if (await send(showCommand(choice, place, layouts.chosenId))) {
       setDraft({});
       setHintDone(true);
@@ -457,9 +457,9 @@ export function PipWindow() {
             instant
             data-testid="pip-window-go-live"
             aria-describedby={lineId}
-            // While its answer is on the way it is only said to be off, as Swap is: disabled, it lost the keyboard.
+            busy={busy}
             disabled={!action.enabled && !action.live}
-            aria-disabled={action.live || busy ? true : undefined}
+            aria-disabled={action.live || undefined}
             icon={action.live ? Check : undefined}
             variant={action.live ? 'secondary' : 'live'}
             className={cx(
@@ -503,12 +503,10 @@ export function PipWindow() {
             instant
             className="-ml-2"
             data-testid="pip-window-swap"
+            busy={busy}
             disabled={!up}
-            aria-disabled={busy || undefined}
             title={up ? 'The box’s picture and the main picture change places' : 'Go live first'}
-            onClick={() => {
-              if (pending.current === 0) void send({ type: 'swapPip' });
-            }}
+            onClick={() => void send({ type: 'swapPip' })}
           >
             {WINDOW_WORDS.swap}
           </Button>
