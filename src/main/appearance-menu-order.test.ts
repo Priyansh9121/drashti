@@ -2,14 +2,14 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MenuItemConstructorOptions } from 'electron';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APPROVED_ARRANGEMENT_IDS } from '../shared/appearance/arrangement-registration';
 import { familyOf, FOLLOW, OWN_FAMILY } from '../shared/appearance/appearances';
 import { SWITCH_STOPS } from '../shared/appearance/switch-stops';
 import { inWindowOrder } from '../shared/appearance/window-order';
 import { APPEARANCE_FILE } from './appearance/appearance-file';
 import { type AppearanceService, createConsoleAppearanceService } from './appearance/appearance-service';
-import { appearanceChoices, installMenu, type MenuActions } from './menu';
+import { appearanceChoices, installLockedMenu, installMenu, type MenuActions, menuFollows } from './menu';
 import { COLOUR_GROUPS } from '../shared/appearance/colour-count.fixture';
 
 /*
@@ -27,6 +27,10 @@ vi.mock('electron', () => ({
       return {};
     },
     setApplicationMenu: () => undefined,
+    // The menu that stands is the one last built.
+    getApplicationMenu: () => ({
+      getMenuItemById: (id: string) => ({ submenu: { items: itemsOf(id) } }),
+    }),
   },
 }));
 
@@ -64,20 +68,20 @@ const actions = (choices: MenuActions['appearance']['choices']): MenuActions => 
   diagnostics: null,
 });
 
-/** View › Appearance's items, of the menu last built. */
-function appearanceMenu(): MenuItemConstructorOptions[] {
+/** The items under this one, in the menu last built. */
+function itemsOf(id: string): MenuItemConstructorOptions[] {
   const find = (list: readonly MenuItemConstructorOptions[]): MenuItemConstructorOptions | undefined => {
     for (const one of list) {
-      if (one.id === 'appearance') return one;
+      if (one.id === id) return one;
       const inner = Array.isArray(one.submenu) ? find(one.submenu) : undefined;
       if (inner) return inner;
     }
     return undefined;
   };
   const menu = find(built.at(-1) ?? [])?.submenu;
-  if (!Array.isArray(menu)) throw new Error('View › Appearance is not in the menu.');
-  return menu;
+  return Array.isArray(menu) ? menu : [];
 }
+const appearanceMenu = () => itemsOf('appearance');
 
 /** A computer's appearance file in this arrangement, with one appearance of its own. */
 function userData(arrangement: string): string {
@@ -98,14 +102,14 @@ function userData(arrangement: string): string {
   return dir;
 }
 
-/** The menu built from this service's list, read back: its radio items' ids and its headings, each under its own. */
+/** The menu built from this service's list, read back: its choices' ids and its headings, each under its own. */
 function checkMenu(service: AppearanceService) {
   const list = service.list();
   installMenu(actions(appearanceChoices(list)));
   const menu = appearanceMenu();
   const window = inWindowOrder(list);
   // Every set once, in the window's order, after Follow the Computer.
-  expect(menu.filter((i) => i.type === 'radio').map((i) => i.id)).toEqual(
+  expect(menu.filter((i) => i.type === 'checkbox').map((i) => i.id)).toEqual(
     [FOLLOW, ...window.map((a) => a.id)].map((id) => `appearance-${id}`),
   );
   expect(new Set(window.map((a) => a.id))).toEqual(new Set(list.map((a) => a.id)));
@@ -120,7 +124,7 @@ function checkMenu(service: AppearanceService) {
   let under: string | undefined;
   for (const one of menu) {
     if (one.id?.startsWith('appearance-family-')) under = one.label;
-    else if (one.type === 'radio' && one.id !== `appearance-${FOLLOW}`) {
+    else if (one.type === 'checkbox' && one.id !== `appearance-${FOLLOW}`) {
       const a = list.find((x) => `appearance-${x.id}` === one.id);
       expect(a && familyOf(a), String(one.id)).toBe(under);
     }
@@ -170,5 +174,47 @@ describe('View › Appearance › Time of Day, the sun switch for the keyboard (
     const chosen: string[] = [];
     for (const item of timeOfDay('s76', (id) => chosen.push(id))) item.click?.({} as never, undefined, {});
     expect(chosen).toEqual([...SWITCH_STOPS]);
+  });
+});
+
+describe('the menu that stands follows the appearance (alpha.31)', () => {
+  const service = createConsoleAppearanceService({ userData: userData('console'), say: nothing });
+  const choices = appearanceChoices(service.list());
+  const ticked = (id: string) => itemsOf(id).flatMap((item) => (item.checked ? [item.id] : []));
+  const rebuild = vi.fn();
+  beforeEach(() => {
+    rebuild.mockClear();
+    installMenu(actions(choices));
+  });
+
+  it('by its ticks alone for another colour, or the same one pressed again: no menu is built', () => {
+    const menus = built.length;
+    for (const { id } of [...choices, ...choices]) {
+      // Electron itself turns the one pressed; twice, so the second time it was the ticked one.
+      for (const _press of [1, 2]) {
+        const pressed = itemsOf('appearance').find((item) => item.id === `appearance-${id}`);
+        if (pressed) pressed.checked = !pressed.checked;
+        menuFollows(choices, id, rebuild);
+        expect(ticked('appearance')).toEqual([`appearance-${id}`]);
+        expect(ticked('time-of-day')).toEqual(
+          SWITCH_STOPS.some((stop) => stop === id) ? [`time-of-day-${id}`] : [],
+        );
+      }
+    }
+    expect(built).toHaveLength(menus);
+    expect(rebuild).not.toHaveBeenCalled();
+  });
+
+  it('built again as a name in it comes, goes or changes, and where another menu stands', () => {
+    menuFollows(choices.slice(0, -1), FOLLOW, rebuild);
+    menuFollows(
+      choices.map((one, i) => (i === choices.length - 1 ? { ...one, label: 'Morning test' } : one)),
+      FOLLOW,
+      rebuild,
+    );
+    expect(rebuild).toHaveBeenCalledTimes(2);
+    installLockedMenu();
+    menuFollows(choices, FOLLOW, rebuild);
+    expect(rebuild).toHaveBeenCalledTimes(3);
   });
 });
