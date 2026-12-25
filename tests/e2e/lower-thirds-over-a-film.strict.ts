@@ -365,7 +365,14 @@ test('over a film that never stops, each lower third and countdown comes whole, 
     await letTimePass(win, 2000, 'the film alone');
     await both();
     await letTimePass(win, stepsMs, 'the film alone, and one thing after another made ready beside it');
-    for (const [name, { steps, lost, frames }] of Object.entries(await both())) {
+    const beside = await both();
+    const between = Math.min(
+      ...beside.hall.steps.flatMap(({ at }) => beside.stream.steps.map((other) => Math.abs(other.at - at))),
+    );
+    console.log(`between a step of the hall's and one of the stream's: ${String(Math.round(between))} ms`);
+    // The chip is one: a page's step beside another's has it wait for both.
+    expect.soft(between, 'the pages take turns').toBeGreaterThan(150);
+    for (const [name, { steps, lost, frames }] of Object.entries(beside)) {
       const apart = steps.slice(1).map(({ at }, i) => Math.round(at - (steps[i]?.at ?? at)));
       /** How long the page stood, at the most, as this one was made. */
       const stood = ({ at }: Step) =>
@@ -375,17 +382,22 @@ test('over a film that never stops, each lower third and countdown comes whole, 
       console.log(
         `${name}, what was made (+: another drawing begins) and how long the page stood (ms): ${steps.map((s) => `${s.programs > 0 ? '+' : ''}${String(stood(s))}`).join(' ')}`,
       );
-      const beside = lost.filter((l) => steps.some(({ at }) => l.at >= at - 50 && l.at < at + 250));
+      // Of either page: they share the chip.
+      const either = [...beside.hall.steps, ...beside.stream.steps];
+      const near = lost.filter((l) => either.some(({ at }) => l.at >= at - 50 && l.at < at + 250));
       // Those far from any step are the Mac's own: it may have other things to do.
-      const said = (of: typeof lost) => of.map((l) => l.frames).join('+') || 'none';
+      const said = (of: typeof lost) =>
+        of
+          .map((l) => `${String(l.frames)} at ${((l.at - (either[0]?.at ?? l.at)) / 1000).toFixed(1)} s`)
+          .join(', ') || 'none';
       console.log(
-        `${name}, slowed ${String(slower)} times: ${String(steps.length)} steps, ${String(Math.min(...apart))} ms apart at the least; in ${String(stepsMs / 1000)} s the film lost ${said(beside)} beside a step, ${said(lost.filter((l) => !beside.includes(l)))} elsewhere`,
+        `${name}, slowed ${String(slower)} times: ${String(steps.length)} steps, ${String(Math.min(...apart))} ms apart at the least; in ${String(stepsMs / 1000)} s the film lost ${said(near)} beside a step, ${said(lost.filter((l) => !near.includes(l)))} elsewhere`,
       );
       expect.soft(steps.length, `${name}: what is left is made ready`).toBeGreaterThan(5);
       expect.soft(Math.min(...apart), `${name}: never two together`).toBeGreaterThan(1500);
       if (slower === 1)
         expect
-          .soft(Math.max(0, ...beside.map((l) => l.frames)), `${name}: no step holds the film for two frames`)
+          .soft(Math.max(0, ...near.map((l) => l.frames)), `${name}: no step holds the film for two frames`)
           .toBeLessThan(2);
     }
   } finally {
