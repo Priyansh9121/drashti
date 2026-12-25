@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import type { PictureLook, PixelSize } from '../../../shared/slides/picture-look';
 import { copyBox, copyBoxOf, sharpenStep } from '../../../shared/slides/picture-look';
 import { isJpegExtension } from '../../../shared/video-and-sound/media';
+import { renameWhenLetGo } from '../../files/state-file';
 import { extOf } from '../../import/files/scan';
 import { sha256File } from '../../import/media/media-store';
 import { realPlaceAsync } from '../contained';
@@ -481,7 +482,7 @@ export class SharpenedCopies {
         await rm(partial, { force: true });
         return;
       }
-      await rename(partial, target);
+      await renameWhenLetGo(partial, target);
       const was = this.ready.get(job.want.sha256);
       if (was && (was.step !== job.step || was.box !== box))
         await rm(join(this.dir, copyName(job.want.sha256, was.step, was.ext, was.box)), {

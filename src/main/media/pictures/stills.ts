@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { SaveStillResult } from '../../../shared/video-and-sound/media';
 import { STILL_MAX_BYTES } from '../../../shared/video-and-sound/media';
+import { renameWhenLetGo } from '../../files/state-file';
 import { stillPath } from '../media-protocol';
 import { fileProblem } from '../../plain-errors';
 
@@ -43,7 +44,7 @@ export async function saveStill(mediaDir: string, sha256: string, bytes: unknown
   try {
     await mkdir(dirname(target), { recursive: true });
     await writeFile(partial, bytes);
-    await rename(partial, target);
+    await renameWhenLetGo(partial, target);
     return { ok: true };
   } catch (error) {
     await rm(partial, { force: true }).catch(() => undefined);

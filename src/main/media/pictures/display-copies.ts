@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, rename, stat, rm } from 'node:fs/promises';
+import { mkdir, readdir, stat, rm } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import type { PictureLook, PixelSize } from '../../../shared/slides/picture-look';
 import {
@@ -14,6 +14,7 @@ import {
 } from '../../../shared/slides/pictures';
 import { mediaUrl } from '../../../shared/video-and-sound/media';
 import type { MediaFileRow } from '../media-protocol';
+import { renameWhenLetGo } from '../../files/state-file';
 import { diskFreeBytes, sha256File } from '../../import/media/media-store';
 import { realPlaceAsync } from '../contained';
 import { readPictureHeader, type PictureHeader } from './picture-header';
@@ -521,7 +522,7 @@ export class DisplayCopies {
       // One reused small buffer avoids both the full-result IPC clone and WebCrypto's full-input copy.
       const hash = await hashDisplayFile(partial, blob.bytes, job.transfer.signal);
       if (this.cancelled() || this.pending.get(job.key) !== job) throw new Error('cancelled');
-      await rename(partial, join(this.deps.mediaDir, relative));
+      await renameWhenLetGo(partial, join(this.deps.mediaDir, relative));
       const file: DisplayFile = {
         key: job.key,
         ...job.size,

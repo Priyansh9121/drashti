@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, mkdtemp, open, readFile, rename, rm, stat, type FileHandle } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readFile, rm, stat, type FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { crc32 } from 'node:zlib';
@@ -9,6 +9,7 @@ import type { Db } from '../../db/base/database';
 import type { ContentRows } from '../../db/library/content';
 import { MediaRepo } from '../../db/media/media';
 import { PresentationRepo } from '../../db/library/presentations';
+import { renameWhenLetGo } from '../../files/state-file';
 import { realPlaceAsync } from '../../media/contained';
 import { noRoomTo, SaidError } from '../../plain-errors';
 import { makeWorkFolder } from '../deck/leftovers';
@@ -331,9 +332,10 @@ export async function exportKirtanBundle(o: ExportKirtanBundle): Promise<BundleM
     };
     await writeBundleZip(pending, files, o.signal, gate);
     o.signal?.throwIfAborted();
-    await rename(pending, o.output);
+    await renameWhenLetGo(pending, o.output);
   } finally {
-    await rm(work, { recursive: true, force: true });
+    // Held (a scanner on Windows), it stays: the clean-up never decides whether the export worked.
+    await rm(work, { recursive: true, force: true }).catch(() => undefined);
   }
   return manifest;
 }

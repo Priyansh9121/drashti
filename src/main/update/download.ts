@@ -13,11 +13,12 @@ import {
   statSync,
   type BigIntStats,
 } from 'node:fs';
-import { rename, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { once } from 'node:events';
 import { driveFull, isFull } from '../plain-errors';
 import type { RateGate } from '../app/rate-gate';
+import { renameWhenLetGo } from '../files/state-file';
 
 /*
  * Downloading an update (Session 14): by range, so a download cut off (or
@@ -243,5 +244,5 @@ export async function downloadFile(o: DownloadOptions): Promise<void> {
       'The update did not match its release’s checksum, so it was thrown away.',
     );
   }
-  await rename(part, o.dest);
+  await renameWhenLetGo(part, o.dest);
 }
