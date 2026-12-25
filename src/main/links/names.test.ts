@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { claimFile, claimFolder, nameFromDisposition, safeName } from './names';
+import { claimFolder, nameFromDisposition, safeName } from './names';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'drashti-names-'));
 
@@ -83,19 +83,7 @@ describe('the name Dropbox gives a download', () => {
 });
 
 describe('never writing over a file', () => {
-  it('claims the name, or the next free one with (2), (3)…', async () => {
-    const dir = tmp();
-    writeFileSync(join(dir, 'clip.mp4'), 'already here');
-    writeFileSync(join(dir, 'clip (2).mp4'), 'and this');
-    const claimed = await claimFile(dir, 'clip.mp4');
-    expect(claimed).toBe(join(dir, 'clip (3).mp4'));
-    // The ones already there are untouched.
-    expect(readFileSync(join(dir, 'clip.mp4'), 'utf8')).toBe('already here');
-    expect(readFileSync(join(dir, 'clip (2).mp4'), 'utf8')).toBe('and this');
-    expect(await claimFile(dir, 'other.pptx')).toBe(join(dir, 'other.pptx'));
-  });
-
-  it('claims a folder the same way', async () => {
+  it('claims a folder’s name, or the next free one with (2), (3)…', async () => {
     const dir = tmp();
     mkdirSync(join(dir, 'Placeholder folder'));
     expect(await claimFolder(dir, 'Placeholder folder')).toBe(join(dir, 'Placeholder folder (2)'));

@@ -93,13 +93,6 @@ export function readKeyframes(text: string): { startMs: number; keys: number[] }
   return { startMs, keys };
 }
 
-/** The keyframe at or before `atMs` among `keys`, or null. */
-export function keyframeAtOrBefore(keys: readonly number[], atMs: number): number | null {
-  let found: number | null = null;
-  for (const k of keys) if (k <= atMs + 1 && (found === null || k > found)) found = k;
-  return found;
-}
-
 /**
  * FFmpeg's arguments to save `input` from the keyframe `fromMs` to `toMs` as `output`, every picture and
  * sound stream copied as it is (progress on stderr). `readRate` (tests only): read no faster than it

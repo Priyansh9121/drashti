@@ -277,7 +277,6 @@
   --dur-spin: 1000ms; /* the sign of a short wait turning (ui/Waiting.tsx) */
   --delay-dialog: 40ms; /* the dialog after its dim */
   --delay-empty: 80ms;
-  --stagger: 45ms; /* between things arriving together, one-off arrivals only */
   --stagger-notice: 90ms;
   --stagger-empty: 70ms;
   --lively-time: 1.25; /* the first start only: Lively's longer moves */

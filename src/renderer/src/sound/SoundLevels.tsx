@@ -109,9 +109,6 @@ export function SoundLevels({
   );
 }
 
-/** Compatibility export: both unchanged alpha.28 controls; arranged desks mount SoundLevels directly. */
-export const AudioToolLevels = SoundLevels;
-
 /** One level: its name, its slider and its percent, and its switch. */
 function LevelLine({
   kind,

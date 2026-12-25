@@ -5,7 +5,6 @@ import {
   SHARED_GROUP_PALETTE,
   SHARED_COLOUR_PALETTE_SOURCE,
   selectSharedShade,
-  toolPaletteShade,
 } from './shared-colour-palette';
 
 describe('one approved section-4 light/deep palette for every combination', () => {
@@ -37,13 +36,6 @@ describe('one approved section-4 light/deep palette for every combination', () =
       background: { light: '#87b88d', deep: '#1a682a' },
       blank: { light: '#b9bdc4', deep: '#4f555e' },
     });
-  });
-
-  it('identifies the actual consumed shade rather than using the whole combination base', () => {
-    expect(toolPaletteShade('stage', '#05433c')).toBe('deep');
-    expect(toolPaletteShade('stage', '#34F7D0')).toBe('light');
-    expect(toolPaletteShade('stage', '#34f7d1')).toBeNull();
-    expect(toolPaletteShade('audio', '#05433c')).toBeNull();
   });
 
   it('chooses by higher unrounded contrast on the supplied surface, including mixed zones', () => {

@@ -3,14 +3,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOWER_THIRD_DESIGNS_30 } from '../../src/shared/lower-third-clock-30';
-import { asRead, unseenOf, unseenOn, wordsOn } from './authored-word-ink30';
+import { asRead, unseenOf, unseenOn, wordsOn } from './a31-words';
 import { dispatch, streamWatched, wallpaperAndPicture } from './hall-looks';
 import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
 import { engineState, holdClock } from './placeholder-slides';
 
-// authored-word-ink30.ts is an exact byte-for-byte copy of s65-a31-tests a31-words.ts.
-// SHA256: 9e190e3251f916713f06d125b665d4f33bc95c54b76041368aabbcba17754b18.
-// Its STANDS_OUT=60 and ENOUGH=.6 ink thresholds and reading-plane exclusion are unchanged.
 const NAMES = [
   {
     kind: 'long',

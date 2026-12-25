@@ -246,13 +246,13 @@ const SURFACE_FACES = `
  * R03 (alpha.27): every other drawing that measured or worked its words out again at each font's arrival, and so at
  * each of the studio's faces in every window. A deck's own box (first-line-shift.ts useDeckWordsShift) only at a face
  * of one of its own fonts; words drawn only in Drashti's own fonts (a stage screen's "no audience" line, AudienceBox;
- * a stage message's fit; the status bar's room for its words) at every face but the studio's alone, so a face of any
+ * a stage message's fit) at every face but the studio's alone, so a face of any
  * other family still counts for them. Each drawing's work is counted: a deck box's renders, the others' layout reads.
  * (The captions' fit takes the same arrivals as the "no audience" line, by the same filter; a stage layout's box takes
  * them too, and a box showing a slide's words the studio's faces of that slide's fonts as well: font-arrivals.test.ts.
  * Their screens are the measuring walk's, refits-measure.spec.ts.)
  */
-test('the deck boxes, the stage’s and the status bar’s fitted words measure again only at fonts they are drawn in', async () => {
+test('the deck boxes and the stage’s fitted words measure again only at fonts they are drawn in', async () => {
   const at = (file: string) => JSON.stringify(join(process.cwd(), 'src/renderer/src', file));
   const entry = `import React,{useRef} from 'react';
 import {flushSync} from 'react-dom';
@@ -260,7 +260,6 @@ import {createRoot} from 'react-dom/client';
 import {useDeckWordsShift} from ${at('render/first-line-shift.ts')};
 import {PictureBoxLine} from ${at('render/AudienceBox.tsx')};
 import {useStageMessageFit,wordsPast,atMessageFit} from ${at('render/stage-message-fit.ts')};
-import {useStatusPriority} from ${at('operator/status-priority.ts')};
 import {fontFamilyFor} from ${at('render/fonts.ts')};
 const work=new Map();
 const count=id=>{if(id)work.set(id,(work.get(id)??0)+1)};
@@ -280,15 +279,12 @@ function DeckBox({el}){count(el.id);useDeckWordsShift(el);return <div/>}
 const over=place=>wordsPast(place,place.firstElementChild);
 function Message(){const place=useRef(null);useStageMessageFit(place,over,'Placeholder stage message');
  return <div data-probe="stage-message" ref={place} style={{width:300,height:60,overflow:'hidden',fontFamily:fontFamilyFor(null,null)}}><div style={{fontSize:atMessageFit('32px')}}>Placeholder stage message</div></div>}
-function Status(){const {slotRef,wordsRef}=useStatusPriority('Placeholder status words');
- return <div data-probe="status" ref={slotRef} style={{width:300,display:'flex',columnGap:4,fontFamily:"'Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', system-ui, sans-serif"}}><span ref={wordsRef}>Placeholder status words</span></div>}
 let root,host;
 globalThis.mountSurfaces=async()=>{
  host=document.createElement('div');document.body.append(host);root=createRoot(host);
  flushSync(()=>root.render(<>
   {DECKS.map(el=><DeckBox key={el.id} el={el}/>)}
   <Message/>
-  <Status/>
   <div data-probe="no-audience-line" style={{position:'relative',width:400,height:200}}><PictureBoxLine box={{width:400,height:200}} words="Placeholder no audience words" testId="placeholder-no-audience"/></div>
  </>));
  await settle();
@@ -328,7 +324,7 @@ globalThis.probeReady=true;`;
         (f) => (globalThis as unknown as { sendArrival(f: [] | null): Promise<string[]> }).sendArrival(f),
         faces,
       );
-    const ownFontsOnly = ['no-audience-line', 'stage-message', 'status'];
+    const ownFontsOnly = ['no-audience-line', 'stage-message'];
     const all = ['deck-bundled', 'deck-own-font', ...ownFontsOnly].sort();
     // The studio's own faces, one and then two together: nothing measured or drawn again.
     expect(await arrive([STUDIO_A])).toEqual([]);

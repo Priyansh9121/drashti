@@ -222,13 +222,6 @@ export function standInOf(userData: string): AccessStandIn {
   return k.standIn;
 }
 
-/** The pretend hardware id a data folder's Drashti runs on. */
-export function hardwareIdOf(userData: string): string {
-  const k = known.get(userData);
-  if (!k) throw new Error('That data folder was never started by launchApp.');
-  return k.hardwareId;
-}
-
 /**
  * Move the list's clock on (a token or link running out, a length ending, the list a year ahead of this computer).
  * Drashti's own clock and its 2 minutes are untouched. Every computer let in is seen as the clock moves, as the Drashtis

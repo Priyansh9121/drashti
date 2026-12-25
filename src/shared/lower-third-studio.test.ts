@@ -29,7 +29,6 @@ import {
   OFFERED_MOTIONS,
   OFFERED_STYLES,
   outName,
-  searchOffered,
   styleChoices,
   TEMPLATE_OWN_GROUP,
   withTemplateOwn,
@@ -242,8 +241,6 @@ describe('the offered set: one table', () => {
     for (const m of OFFERED_MOTIONS.filter((x) => x !== 'none'))
       expect(OFFERED).toContainEqual({ kind: 'background', key: m });
     expect(OFFERED_MOTIONS[0]).toBe('none');
-    expect(searchOffered('').length).toBe(OFFERED_ANIMATIONS.length);
-    for (const o of searchOffered('fade')) expect(o.animation.name.toLowerCase()).toContain('fade');
   });
 
   it('a family left out of the table is not offered, but a lower third that has it still draws it', () => {

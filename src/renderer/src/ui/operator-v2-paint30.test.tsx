@@ -1,13 +1,11 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
-import { workBarInsets30, workPercent30 } from './work-morph30';
+import { workPercent30 } from './work-morph30';
 import { LiquidHeart30 } from './LiquidHeart30';
 import { RollNumber30, numberRollFrames30 } from './RollNumber30';
 
-it('uses the authored eight-pixel bar proportion without resizing the target, and never invents unknown percent', () => {
-  expect(workBarInsets30(40)).toEqual({ top: 30, bottom: 2, bar: 8 });
-  expect(workBarInsets30(32)).toEqual({ top: 24, bottom: 1.6, bar: 6.4 });
+it('never invents an unknown percent', () => {
   expect(workPercent30('busy', undefined)).toBeNull();
   expect(workPercent30('busy', 0)).toBe('0%');
   expect(workPercent30('busy', 0.427)).toBe('43%');

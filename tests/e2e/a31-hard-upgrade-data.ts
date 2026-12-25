@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import Database from 'better-sqlite3';
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import {
@@ -580,5 +580,3 @@ export function folderFiles(root: string): Map<string, number> {
   walk(root);
   return out;
 }
-
-export const jsonFile = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));

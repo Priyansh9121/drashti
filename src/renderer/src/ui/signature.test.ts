@@ -3,7 +3,6 @@ import {
   GOLD_BAR,
   GOLD_EDGE,
   GOLD_LINE_BG,
-  GOLD_LINE_BORDER,
   GOLD_SIGN,
   GOLD_TICK,
   LIVE_CORNERS,
@@ -123,7 +122,6 @@ describe('the brand’s gold (alpha.28, Signature 3)', () => {
     expect(GOLD_EDGE).toBe('border-(--brand-gold)');
     expect(classes(GOLD_SIGN)).toEqual(['bg-(--brand-gold)', 'text-(--brand-gold-on)']);
     expect(GOLD_LINE_BG).toBe('bg-(--brand-gold-line)');
-    expect(GOLD_LINE_BORDER).toBe('border-(--brand-gold-line)');
   });
 
   it('are drawn on the chosen playlist, the open tool, the chosen wallpaper and the groups (the status bar’s top edge too, until the bar went in alpha.28.1)', () => {

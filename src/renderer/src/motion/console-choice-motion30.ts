@@ -264,16 +264,6 @@ export function growMenu31(
   };
 }
 
-export const searchFrames30 = (open: boolean, share = 0.176): Keyframe[] =>
-  open
-    ? [
-        { transform: `scaleX(${share})`, opacity: 0 },
-        { transform: 'scaleX(1)', opacity: 1 },
-      ]
-    : [
-        { transform: 'scaleX(1)', opacity: 1 },
-        { transform: `scaleX(${share})`, opacity: 0 },
-      ];
 /**
  * Back to the part of a menu nearest what it came out of, as wide as that is and as high as one row; from as far as it
  * had `grown`, for one closed as it opens. `by` cuts what is inside its line.

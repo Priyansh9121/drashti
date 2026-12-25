@@ -7,7 +7,6 @@ import { parseFfmpegInfo } from './plan';
 import {
   freeFileName,
   keyframeArgs,
-  keyframeAtOrBefore,
   lengthName,
   mp4Problem,
   readKeyframes,
@@ -43,9 +42,6 @@ describe('a video saved as an MP4 by copying it', () => {
       '[Parsed_showinfo_0 @ 0x1] n:   1 pts:  64000 pts_time:46.4    duration:    512 duration_time:0.04 fmt:yuv420p s:320x180 i:P iskey:1 type:I checksum:2',
     ].join('\n');
     expect(readKeyframes(text)).toEqual({ startMs: 1400, keys: [40_000, 45_000] });
-    expect(keyframeAtOrBefore([0, 40_000, 45_000], 41_200)).toBe(40_000);
-    expect(keyframeAtOrBefore([40_000], 40_000)).toBe(40_000);
-    expect(keyframeAtOrBefore([45_000], 41_200)).toBeNull();
     expect(keyframeArgs('/in.mp4', 41_200)).toEqual(
       expect.arrayContaining(['-noaccurate_seek', '-ss', '41.200', '-skip_frame', 'nokey', 'showinfo']),
     );

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, open, rm } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { cutText } from '../../shared/text';
 import { publishDownload, type PublicationOptions, type PublishedDownload } from './link-publication';
@@ -102,31 +102,7 @@ export async function publishNamedFile(
   throw new Error('No free name');
 }
 
-/**
- * Take a name for a new file in `dir`: the name itself, or the first free
- * "name (n)". The file is created empty there, so no one else can take it;
- * the caller renames its finished download over it.
- */
-export async function claimFile(dir: string, name: string, besideSuffixes: string[] = []): Promise<string> {
-  for (let n = 1; n < 10_000; n++) {
-    const path = join(dir, nth(name, n, false));
-    try {
-      const handle = await open(path, 'wx');
-      await handle.close();
-      const stem = cutText(path, path.length - extname(path).length);
-      if (besideSuffixes.some((suffix) => existsSync(`${stem}${suffix}`))) {
-        await rm(path);
-        continue;
-      }
-      return path;
-    } catch (error) {
-      if (!exists(error)) throw error;
-    }
-  }
-  throw new Error('No free name');
-}
-
-/** Take a name for a new folder in `dir`, as claimFile does for a file. */
+/** Take a name for a new folder in `dir`: the name itself, or the first free "name (n)". It is made there, so no one else can take it. */
 export async function claimFolder(dir: string, name: string): Promise<string> {
   for (let n = 1; n < 10_000; n++) {
     const path = join(dir, nth(name, n, true));

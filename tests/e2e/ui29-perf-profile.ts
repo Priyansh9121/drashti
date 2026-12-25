@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { MAX_EFFECT_POWER_PREFERENCE, SOFTWARE_RENDERER } from '../../src/shared/capability-profile';
 import { animationById } from '../../src/shared/lower-third-animations';
@@ -172,36 +172,3 @@ export const frameTimes = (page: Page, ms: number): Promise<FrameTimes> =>
       long: gaps.filter((g) => g > 1000 / 30).length,
     };
   }, ms);
-
-/**
- * CPU time (s) each kind of process has used since it started (Electron's cumulativeCPUUsage: never reset by another
- * caller of getAppMetrics, as its percentages are): the hall screens' renderers, the GPU process, and all of them.
- */
-export async function cpuSeconds(app: ElectronApplication) {
-  return app.evaluate(({ app: electronApp, BrowserWindow }) => {
-    const screens = new Set(
-      BrowserWindow.getAllWindows()
-        .filter((w) => !w.isDestroyed() && w.webContents.getURL().includes('output.html'))
-        .map((w) => w.webContents.getOSProcessId()),
-    );
-    let output = 0,
-      gpu = 0,
-      total = 0;
-    for (const m of electronApp.getAppMetrics()) {
-      const used = m.cpu.cumulativeCPUUsage ?? 0;
-      total += used;
-      if (m.type === 'GPU') gpu += used;
-      if (screens.has(m.pid)) output += used;
-    }
-    return { output, gpu, total };
-  });
-}
-
-/** The CPU time (s) used between two readings. */
-export const cpuBetween = (
-  a: { output: number; gpu: number; total: number },
-  b: { output: number; gpu: number; total: number },
-) => {
-  const round = (n: number) => Math.round(n * 1000) / 1000;
-  return { output: round(b.output - a.output), gpu: round(b.gpu - a.gpu), total: round(b.total - a.total) };
-};
