@@ -356,9 +356,16 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
                 >
                   Edit slides
                 </Button>
-                {/* How they come in, for all of them: where it would take the name's room, in its menu alone. */}
+                {/* How they come in, for all of them: where it would take the name's room, or beside an Arrangement a
+                third row, in its menu alone. */}
                 {rows.length > 0 && (
-                  <span className="hidden @min-[27rem]/slides:contents">
+                  <span
+                    className={
+                      doc.arrangements.length > 0
+                        ? 'hidden @min-[37rem]/slides:contents'
+                        : 'hidden @min-[27rem]/slides:contents'
+                    }
+                  >
                     <Button
                       size="sm"
                       icon={Sparkles}
