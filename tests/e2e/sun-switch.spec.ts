@@ -426,14 +426,20 @@ test('under its copy the window is held for a moment: never the show’s own, an
           parts: 0,
           own: [] as string[],
           sizes: [] as string[],
+          places: [] as string[],
+          frames: 0,
         };
         Object.assign(globalThis, { sunKept: kept });
+        // As a held part is free again the browser counts what is in it as moved, from its place twice as far out (it
+        // adds the part's own place a second time). So what it names there is asked of the places themselves, below.
+        const heldOnce = new Set<Element>();
         new PerformanceObserver((list) => {
           for (const entry of list.getEntries() as unknown as Shift[])
             for (const { node, previousRect: was, currentRect: is } of entry.sources)
-              kept.moved.push(
-                `${node instanceof Element ? `${node.localName} ${node.getAttribute('data-testid') ?? node.className}` : 'text'}: ${[was.x, was.y, was.width, was.height].join(' ')} is ${[is.x, is.y, is.width, is.height].join(' ')}`,
-              );
+              if (!node || ![...heldOnce].some((part) => part.contains(node)))
+                kept.moved.push(
+                  `${node instanceof Element ? `${node.localName} ${node.getAttribute('data-testid') ?? node.className}` : 'text'}: ${[was.x, was.y, was.width, was.height].join(' ')} is ${[is.x, is.y, is.width, is.height].join(' ')}`,
+                );
         }).observe({ type: 'layout-shift' });
         const size = (part: Element) => {
           const { left, top, width, height } = part.getBoundingClientRect();
@@ -443,11 +449,25 @@ test('under its copy the window is held for a moment: never the show’s own, an
           (part) => part.closest('[data-day-switch], [data-day-was], [data-showpiece31], svg') === null,
         );
         const sizes = new Map(rows.map((part) => [part, size(part)]));
+        // Every part there is to see, in every frame: where it was before the press.
+        const look = () => {
+          for (const [part, had] of sizes) {
+            const hold = part.closest(held);
+            if ((hold === null || hold === part) && had !== size(part))
+              kept.places.push(
+                `${part.localName} ${part.className.toString().slice(0, 40)}: ${had} is ${size(part)}`,
+              );
+          }
+          kept.frames += 1;
+          if (kept.places.length < 20) requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
         new MutationObserver(() => {
           const now = [...document.querySelectorAll(held)];
           if (now.length === 0) return;
           kept.parts = Math.max(kept.parts, now.length);
           for (const part of now) {
+            heldOnce.add(part);
             for (const [name, what] of Object.entries(own))
               for (const one of document.querySelectorAll(what))
                 if (part.contains(one) || one.contains(part)) kept.own.push(name);
@@ -470,6 +490,8 @@ test('under its copy the window is held for a moment: never the show’s own, an
           parts: number;
           own: string[];
           sizes: string[];
+          places: string[];
+          frames: number;
         };
       };
       return { ...sunKept, now: sunKept.state(), state: undefined };
@@ -478,7 +500,9 @@ test('under its copy the window is held for a moment: never the show’s own, an
     expect.soft(kept.names, 'the show’s own is all there').toEqual(Object.keys(SHOW_OWN));
     expect.soft(kept.own, 'the show’s own among them').toEqual([]);
     expect.soft(kept.sizes, 'parts of another size while held').toEqual([]);
-    expect.soft(kept.moved, 'what moved in the window').toEqual([]);
+    expect.soft(kept.moved, 'what the browser saw move').toEqual([]);
+    expect.soft(kept.frames, 'frames looked at').toBeGreaterThan(10);
+    expect.soft(kept.places, 'what was elsewhere in any frame').toEqual([]);
     expect.soft(kept.before.scrolled).toContain(17);
     expect.soft(kept.now).toEqual(kept.before);
     await closeLibrary(win);
@@ -566,6 +590,8 @@ test('under its copy the window is held for a moment: never the show’s own, an
         .soft(Math.min(...took.held), `${what}, in the frame of the hold`)
         .toBeLessThanOrEqual(least + 17);
       expect.soft(Math.min(...took.next), `${what}, in the one after`).toBeLessThanOrEqual(least + 17);
+      // And by itself, whatever the rest takes: nobody waits for a picture in the hall.
+      expect.soft(Math.max(...took.held, ...took.next), `${what}, every press`).toBeLessThanOrEqual(50);
     }
 
     // A window that is hidden has no next frame: all of it is free again all the same, in its new colour.
