@@ -11,7 +11,7 @@ import {
   updateManifestSchema,
 } from '../../shared/help/updates';
 import { RateGate } from '../app/rate-gate';
-import { writePrivateState } from '../files/state-file';
+import { removeSync, throughLock, writePrivateState } from '../files/state-file';
 import { downloadFile, DownloadStopped, sha512Of } from './download';
 import { FILE_CHANGED, type Installer } from './installer';
 
@@ -162,7 +162,7 @@ export class UpdateService {
   private takePending(p: Pending): void {
     const drop = (why: string | null) => {
       if (why) this.deps.log('warn', `Updates: the update waiting to install was not taken (${why})`);
-      rmSync(join(this.deps.dir, PENDING), { force: true });
+      this.forget();
       this.phase = 'idle';
     };
     const file = resolve(p.file);
@@ -504,7 +504,7 @@ export class UpdateService {
     }
     if (!on) {
       this.installOnQuit = false;
-      rmSync(join(this.deps.dir, PENDING), { force: true });
+      this.unkeep();
       this.deps.log('info', 'Updates: not installing at quit after all');
       return this.answer();
     }
@@ -553,10 +553,17 @@ export class UpdateService {
     return this.answer();
   }
 
+  /** The say-so goes: also one that may only be read, or that Windows holds for a moment. */
+  private unkeep(): void {
+    throughLock(() => {
+      removeSync(join(this.deps.dir, PENDING));
+    });
+  }
+
   /** The say-so goes, if it can be taken away (a disk that fails may refuse that too). */
   private forget(): void {
     try {
-      rmSync(join(this.deps.dir, PENDING), { force: true });
+      this.unkeep();
     } catch {
       this.deps.log('warn', 'Updates: the note of an update to install could not be removed');
     }
@@ -589,7 +596,7 @@ export class UpdateService {
     // The file as it was when it was checked (a look at its size, time and identity: quitting stays quick).
     if (!sameAs(checkedNow(this.downloaded), this.checked)) {
       this.deps.log('warn', 'Updates: not installed: its file changed after it was checked');
-      rmSync(join(this.deps.dir, PENDING), { force: true });
+      this.forget();
       return;
     }
     this.deps.log('info', 'Updates: installing as Drashti quits');

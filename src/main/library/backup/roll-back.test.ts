@@ -39,7 +39,19 @@ const disk = vi.hoisted((): { answer: ((op: string, paths: string[]) => string |
 }));
 vi.mock('node:fs', async (original) => {
   const actual = await original<Record<string, unknown>>();
-  const changes = ['rename', 'rm', 'writeFile', 'write', 'open', 'copyFile', 'cp', 'mkdir', 'chmod'];
+  const changes = [
+    'rename',
+    'rm',
+    'unlink',
+    'rmdir',
+    'writeFile',
+    'write',
+    'open',
+    'copyFile',
+    'cp',
+    'mkdir',
+    'chmod',
+  ];
   const guarded = changes.map((op) => {
     const name = `${op}Sync`;
     const real = actual[name] as (...args: unknown[]) => unknown;
@@ -195,7 +207,7 @@ describe('the way back from a restore (alpha.31)', () => {
       let when = '';
       // A full drive still renames and removes; it takes no new bytes.
       disk.answer = (op, paths) => {
-        if (['rename', 'rm', 'chmod'].includes(op)) return null;
+        if (['rename', 'rm', 'unlink', 'rmdir', 'chmod'].includes(op)) return null;
         n++;
         if (n === change) when = `no room from ${String(n)} (${op} ${basename(paths.at(-1) ?? '')})`;
         return n >= change ? 'ENOSPC' : null;

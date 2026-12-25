@@ -209,7 +209,7 @@ describe('updates', () => {
     u.quit();
     expect(t.installed, 'installed at quit, though it was never kept').toEqual([]);
     // Room again: kept, and the words go.
-    rmSync(join(t.dir, 'pending.json'), { recursive: true });
+    rmSync(join(t.dir, 'pending.json'), { recursive: true, force: true });
     expect(await u.setInstallOnQuit(true)).toMatchObject({
       ok: true,
       view: { installOnQuit: true, message: null },
@@ -253,7 +253,7 @@ describe('updates', () => {
       mkdirSync(note);
       await u.setInstallOnQuit(true);
       expect(did, 'handed over, though it was never kept').toEqual([]);
-      rmSync(note, { recursive: true });
+      rmSync(note, { recursive: true, force: true });
       // Refused: nothing is left that would install it after a restart.
       takes = false;
       await u.setInstallOnQuit(true);
@@ -301,6 +301,21 @@ describe('updates', () => {
     expect(existsSync(join(t.dir, 'pending.json')), 'the note of before stays').toBe(false);
     u.quit();
     expect(t.installed).toEqual([]);
+  });
+
+  it('an update that is installed, its note not to be taken away yet, never keeps Drashti from starting (alpha.31)', () => {
+    const t = service('http://127.0.0.1:9');
+    const note = join(t.dir, 'pending.json');
+    const file = join(t.dir, 'placeholder.exe');
+    writeFileSync(file, '');
+    writeFileSync(note, JSON.stringify({ version: '1.0.0', file, sha512: '' }));
+    // Nothing in it can go (a Mac's way to refuse it; on Windows it goes).
+    chmodSync(t.dir, 0o555);
+    try {
+      expect(t.make().view()).toMatchObject({ phase: 'idle', installOnQuit: false });
+    } finally {
+      chmodSync(t.dir, 0o755);
+    }
   });
 
   it('carry a stopped download on only into the same version, as the release names never change', async () => {

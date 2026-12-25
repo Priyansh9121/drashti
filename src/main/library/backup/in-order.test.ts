@@ -20,13 +20,17 @@ import type { FromBackupWorker, ToBackupWorker } from '../../backup/protocol';
 import { indexesAnew, indexesAnewAtStart } from '../../db/library/background-rebuild';
 import { openDatabase } from '../../db/base/database';
 import { LATEST_VERSION } from '../../db/base/migrate';
+import { killAndWait } from '../../testing/processes/killed-children';
 import { holdRestore, type RestoreOutcome, requestRestore, restoreInTurn } from './backup';
 import { openInOrder } from './in-order';
 
 /* The library put in order before Drashti opens (alpha.31): Main waits for it with its hands free, and a window says so. */
 
 const dirs: string[] = [];
-afterEach(() => {
+const others: ChildProcess[] = [];
+afterEach(async () => {
+  // Ended first: Windows removes no folder that a process has a file open in.
+  await killAndWait(others.splice(0));
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 class Window extends EventEmitter {
@@ -221,7 +225,7 @@ async function another(dir: string, ms = 60_000): Promise<ChildProcess> {
     ],
     { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'pipe', 'ignore'] },
   );
-  onTestFinished(() => void held.kill('SIGKILL'));
+  others.push(held);
   await once(held.stdout, 'data');
   return held;
 }
@@ -248,7 +252,9 @@ it('one restore at a time: the system lets go of a killed one’s turn, and one 
   ended.mockRestore();
   expect(existsSync(join(x.dir, 'restore-request.json')), 'left for the next start').toBe(true);
   expect(restoreInTurn(x.dir, options)).toMatchObject({ restored: false, code: 'no-library' });
-  expect(holdRestore(x.dir, 0), 'let go of').not.toBeNull();
+  const turn = holdRestore(x.dir, 0);
+  turn?.();
+  expect(turn, 'let go of').not.toBeNull();
 });
 it('an earlier one that never ends (a dead stick) is waited for a while only: Drashti opens with the library as it is, and says so', async () => {
   const x = restoring();

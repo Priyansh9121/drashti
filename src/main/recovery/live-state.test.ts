@@ -1020,8 +1020,8 @@ describe('restart recovery', () => {
       expect(startupRecovery(kept).putBack?.slide?.slideIndex).toBe(1);
       expect(startupRecovery(kept).cleanQuit).toBe(false);
     }
-    // A whole one is the newer: never the one kept.
-    await saved(new LiveStateWriter(kept, { throttleMs: 1 }), live({ slideIndex: 3 }));
+    // A whole one is the newer: never the one kept, which this writer leaves as it is.
+    await saved(new LiveStateWriter(files, { throttleMs: 1 }), live({ slideIndex: 3 }));
     expect(toRestore(kept)?.slide?.slideIndex).toBe(3);
     // And after a clean quit nothing comes back, torn or not.
     writer.start(live({ slideIndex: 1 }));

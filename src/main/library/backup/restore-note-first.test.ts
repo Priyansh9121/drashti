@@ -37,9 +37,11 @@ interface Failing {
   at: ((op: string, paths: string[]) => boolean) | null;
   mode: 'crash' | 'once';
   dead: boolean;
+  /** What is refused in 'once' mode is asked for again on Windows (throughLock): refused all along, that is one. */
   hit: number;
+  refused: string;
 }
-const fail = vi.hoisted((): Failing => ({ at: null, mode: 'crash', dead: false, hit: 0 }));
+const fail = vi.hoisted((): Failing => ({ at: null, mode: 'crash', dead: false, hit: 0, refused: '' }));
 vi.mock('node:fs', async (original) => {
   const actual = await original<typeof NodeFs>();
   const guard =
@@ -49,9 +51,15 @@ vi.mock('node:fs', async (original) => {
         .filter((a): a is string => typeof a === 'string')
         .map((a) => a.replaceAll('\\', '/'));
       if (!fail.dead && fail.at?.(op, paths)) {
-        fail.hit++;
-        if (fail.mode === 'crash') fail.dead = true;
-        else throw Object.assign(new Error('placeholder refusal'), { code: 'EPERM' });
+        const call = [op, ...paths].join();
+        if (fail.mode === 'crash') {
+          fail.hit++;
+          fail.dead = true;
+        } else {
+          if (process.platform !== 'win32' || call !== fail.refused) fail.hit++;
+          fail.refused = call;
+          throw Object.assign(new Error('placeholder refusal'), { code: 'EPERM' });
+        }
       }
       if (fail.dead) throw Object.assign(new Error('placeholder: Drashti stopped here'), { code: 'EIO' });
       return f(...args);
@@ -76,6 +84,8 @@ vi.mock('node:fs', async (original) => {
   const OPS: Record<string, string> = {
     renameSync: 'rename',
     rmSync: 'rm',
+    unlinkSync: 'rm',
+    rmdirSync: 'rm',
     writeFileSync: 'write',
     writeSync: 'write',
     openSync: 'open',
@@ -97,6 +107,7 @@ const restart = () => {
   fail.at = null;
   fail.mode = 'crash';
   fail.dead = false;
+  fail.refused = '';
 };
 
 afterEach(() => {
