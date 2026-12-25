@@ -38,10 +38,11 @@ const WATCH_MS = 900;
 /** The Simple Mode switch each mode draws (mode-switch.spec.ts). */
 const SWITCH = { pro: '[data-testid="simple-mode-switch"]', simple: '[data-testid="simple-leave"]' } as const;
 
-const only = process.env['A31_ONLY'];
+/** One case, or some with commas between: the ones that were red before. */
+const only = process.env['A31_ONLY']?.split(',');
 const [part = 1, of = 1] = (process.env['A31_PART'] ?? '1/1').split('/').map(Number);
 const all = combinations(APPROVED_COLOURS_30.map((c) => c.id));
-const mine = only ? all.filter((c) => c.id === only) : partOf(all, part, of);
+const mine = only ? all.filter((c) => only.includes(c.id)) : partOf(all, part, of);
 
 interface Stage {
   app: ElectronApplication;
