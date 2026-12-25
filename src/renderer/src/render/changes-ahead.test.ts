@@ -142,13 +142,15 @@ it('draws each once, a program at a time and none before it is there, first thos
   expect([seen.held, calls.let]).toEqual([0, 1]);
 });
 
-it('gives all back as the show moves, and goes on with those that are left', () => {
-  const { doc } = page();
+it('gives nothing back as the show moves, which would hold its frames, but all once it is done', () => {
+  const { calls, doc } = page();
   const ahead = changesAhead(16 / 9, () => [], backend, doc);
   while (seen.drawn.length < 4) ahead.turn();
   ahead.rest?.();
-  expect(seen.held).toBe(0);
+  expect([seen.held, calls.let]).toEqual([1, 0]);
   while (ahead.turn() === 'more');
+  ahead.rest?.();
+  expect([seen.held, calls.let]).toEqual([0, 1]);
   expect(new Set(seen.drawn).size).toBe(16);
   expect(seen.drawn).toHaveLength(16);
 });
