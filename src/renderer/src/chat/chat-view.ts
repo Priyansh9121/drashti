@@ -94,8 +94,8 @@ export function composerCheck(text: string): { canSend: boolean; line: string | 
 
 /**
  * What a key in the text box does (a22-review-chat O-S2): Enter sends, Shift+Enter is a new line, Escape leaves the box
- * (the chat is used during the show: once the operator stops typing, the show's keys, a clicker's Next among them, must
- * reach the show). A keyboard composing a word (an IME) keeps its own Enter and Escape; every other key is the box's.
+ * (every key is the show's again; a clicker's is from the box too, operator/keys/handed-keys.ts). A keyboard composing a
+ * word (an IME) keeps its own Enter and Escape; every other key is the box's.
  */
 export function composerKey(e: {
   key: string;

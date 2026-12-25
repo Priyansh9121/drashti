@@ -1,6 +1,6 @@
 import type { MediaDetailsResult, PictureTrack } from '../../../../shared/video-and-sound/media-details';
 import { setSlowVideoTeller, type SlowVideo } from '../../render/video/slow-video';
-import { useNotice } from '../actions';
+import { tell } from './notice-store';
 
 /*
  * One plain notice when a 4K background loses frames on this computer because it is decoded in software (s60-video4k3,
@@ -85,9 +85,7 @@ export interface SlowVideoNoticeDeps {
 const windowDeps = (): SlowVideoNoticeDeps => ({
   details: (mediaId) => window.drashti.media.details(mediaId),
   decodingInfo: (config) => navigator.mediaCapabilities.decodingInfo(config),
-  notice: (text) => {
-    useNotice.setState({ text, media: null });
-  },
+  notice: tell,
 });
 
 /**
