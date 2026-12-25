@@ -354,7 +354,6 @@ test('a press far to the right on Audio’s rail is a glide in the sound itself,
     makeTestTone(join(dir, 'Placeholder quiet.wav'), { seconds: 120, hz: 440 }),
   ]);
   await measured(win, [musicId]);
-  const even = await evenGain(win, musicId);
   await slide(controls(win, 'audio').slider, 10);
   await dispatch(win, {
     type: 'playAudio',
@@ -362,6 +361,8 @@ test('a press far to the right on Audio’s rail is a glide in the sound itself,
   });
   const audio = await audioPage(app);
   const music = audio.locator(`audio[data-media-id="${musicId}"]`);
+  await expect(music).toHaveAttribute('data-kind', 'audio');
+  const even = await evenGain(win, musicId);
   await expect.poll(() => playsAt(music), { timeout: 15_000 }).toBeCloseTo(even * 0.1, 2);
   await letTimePass(audio, 2000, 'it plays on at its quiet level');
 
