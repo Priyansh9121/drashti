@@ -1,5 +1,5 @@
 import type * as Fs from 'node:fs';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +15,7 @@ import { LiveStateWriter, quitOnPurpose } from '../recovery/live-state';
 import { ReportOutbox } from '../report/outbox';
 import { writeVideoInputs } from '../video-inputs/video-inputs-file';
 import { writePrivateBeside, writePrivateState } from './state-file';
+import { writeWhole } from './write-whole';
 
 /*
  * A private state file is written beside it, then moved into place (writePrivateState), or written beside it for its
@@ -35,6 +36,8 @@ const trouble = vi.hoisted(() => ({
   /** An answer a step gives every time (a lock that does not clear). */
   always: { rmSync: null as string | null, renameSync: null as string | null, rm: null as string | null },
   calls: { rmSync: 0, renameSync: 0, rm: 0 },
+  /** The answers a move off Main's thread gives next (renameWhenLetGo), before it works. */
+  moves: [] as string[],
   /** The waits asked for (ms), in order, whether on Main's thread or not. */
   waits: [] as number[],
   answer(step: 'rmSync' | 'renameSync' | 'rm'): Error | null {
@@ -68,6 +71,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       if (error) throw error;
       await real.rm(...args);
     },
+    rename: async (...args: Parameters<typeof FsPromises.rename>) => {
+      const code = trouble.moves.shift();
+      if (code) throw Object.assign(new Error(`${code}: placeholder answer`), { code });
+      await real.rename(...args);
+    },
   };
 });
 vi.mock('node:timers/promises', async (importOriginal) => ({
@@ -92,6 +100,7 @@ beforeEach(() => {
   trouble.next = { rmSync: [], renameSync: [], rm: [] };
   trouble.always = { rmSync: null, renameSync: null, rm: null };
   trouble.calls = { rmSync: 0, renameSync: 0, rm: 0 };
+  trouble.moves = [];
   trouble.waits = [];
   // Main's thread waits with Atomics.wait (state-file.ts pause): counted here, never waited.
   vi.spyOn(Atomics, 'wait').mockImplementation((...args: Parameters<typeof Atomics.wait>) => {
@@ -301,6 +310,17 @@ describe('on Windows, a moment’s lock does not lose what is kept as Drashti qu
     expect(quitOnPurpose(files)).toBe(session);
   });
 
+  it('the show cannot be saved and its half-written file is held: the mark is written all the same', () => {
+    const files = { state: join(dir, 'live-state.json'), cleanMark: join(dir, 'live-state.clean') };
+    const writer = new LiveStateWriter(files);
+    writer.update(initialEngineState());
+    trouble.next.renameSync = ['ENOSPC'];
+    trouble.always.rmSync = 'EBUSY';
+    writer.markClean();
+    expect(existsSync(files.state)).toBe(false);
+    expect(JSON.parse(readFileSync(files.cleanMark, 'utf8'))).toEqual({ session: writer.session });
+  });
+
   it('a report: held three times, it is kept', () => {
     const said: string[] = [];
     const outbox = new ReportOutbox({
@@ -327,6 +347,17 @@ describe('on Windows, a moment’s lock does not lose what is kept as Drashti qu
     expect(existsSync(join(dir, id, 'report.json'))).toBe(true);
     expect(trouble.waits).toEqual([25, 50, 100]);
     expect(said).toEqual([]);
+  });
+});
+
+describe('on Windows, a file moved into its place off Main’s thread waits until a scanner lets it go', () => {
+  it('held for some seconds, it is in its place, and nothing is left beside it', async () => {
+    writeFileSync(file, words('old'));
+    trouble.moves = [...HELD, ...HELD];
+    await writeWhole(file, words('new'));
+    expect(readFileSync(file, 'utf8')).toBe(words('new'));
+    expect(trouble.waits).toEqual([25, 50, 100, 500, 1000, 2000]);
+    expect(readdirSync(dir)).toEqual(['identity.json']);
   });
 });
 

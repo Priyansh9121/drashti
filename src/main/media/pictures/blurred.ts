@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { isAbsolute, join } from 'node:path';
+import { renameWhenLetGo } from '../../files/state-file';
 import { ffmpegEnv } from '../../stream/worker/ffmpeg-env';
 import { realPlaceAsync } from '../contained';
 import { libraryInput } from '../playing/ffmpeg-input';
@@ -236,7 +237,7 @@ export class BlurredCopies {
       const made = ok ? await hashOf(partial) : null;
       if (!made) throw new Error('FFmpeg made no copy');
       if (this.closed) throw new Error('Drashti is quitting');
-      await rename(partial, target);
+      await renameWhenLetGo(partial, target);
       this.ready.set(file.sha256, made);
       this.deps.log(`Blurred copies: one made (${String(made.bytes)} bytes)`);
       this.deps.changed();

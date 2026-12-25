@@ -849,7 +849,11 @@ export class LiveStateWriter {
         // Surely on the disk itself: one kept by an earlier run is never read for it.
         if (this.files.kept !== undefined) rmSync(this.files.kept, { force: true });
       } catch (error) {
-        rmSync(state, { force: true });
+        try {
+          rmSync(state, { force: true });
+        } catch {
+          // Held: the next start removes it. The mark below is written whatever happens.
+        }
         this.options.log?.(`Could not save the live state at quit: ${(error as Error).message}`);
       }
     }
