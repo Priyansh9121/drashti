@@ -60,11 +60,22 @@ export interface WhirlwindPieces31 {
   vertices: Float32Array;
 }
 
+/** Work done a part at a time, for a page that has a while for it. */
+export type Parts<T> = Generator<undefined, T, undefined>;
+function atOnce<T>(work: Parts<T>): T {
+  for (;;) {
+    const part = work.next();
+    if (part.done === true) return part.value;
+  }
+}
+
+/** The pieces of a slide of this shape. */
+export const whirlwindPieces31 = (aspect: number): WhirlwindPieces31 => atOnce(cutPieces(aspect));
 /**
  * The cracks: a sunflower's own order, close at the middle and wide at the corners, each seed's nearest ground one
  * piece (Voronoi). The pieces fill the slide exactly, neighbours sharing the very same corners.
  */
-export function whirlwindPieces31(aspect: number): WhirlwindPieces31 {
+function* cutPieces(aspect: number): Parts<WhirlwindPieces31> {
   const random = chances(734713);
   const halfW = aspect / 2,
     halfH = 0.5,
@@ -73,6 +84,7 @@ export function whirlwindPieces31(aspect: number): WhirlwindPieces31 {
   const wide = Array.from({ length: WHIRLWIND_PIECES31 * 8 }, () => (random() - 0.5) * 0.5);
   let seeds: number[] = [];
   for (let total = WHIRLWIND_PIECES31; seeds.length < WHIRLWIND_PIECES31 * 2; total++) {
+    if (total % 40 === 0) yield;
     seeds = [];
     for (let i = 0; i < total && seeds.length < WHIRLWIND_PIECES31 * 2; i++) {
       const r = reach * Math.pow((i + 0.5 + (wide[i * 2] ?? 0)) / total, 0.6);
@@ -102,6 +114,7 @@ export function whirlwindPieces31(aspect: number): WhirlwindPieces31 {
     side: number,
   ) => out.push(x, y, z, n[0] ?? 0, n[1] ?? 0, n[2] ?? 0, edge, i, side);
   for (let i = 0; i < WHIRLWIND_PIECES31; i++) {
+    if (i % 40 === 0) yield;
     const sx = seeds[i * 2] ?? 0,
       sy = seeds[i * 2 + 1] ?? 0;
     let ring = [-halfW, -halfH, halfW, -halfH, halfW, halfH, -halfW, halfH];
@@ -348,18 +361,19 @@ export function whirlwindSharp31(progress: number): number {
 
 const kept = new Map<number, WhirlwindPieces31>();
 /** The cracks depend on the slide's shape alone, so each shape's are worked out once a page. */
-function piecesFor(aspect: number): WhirlwindPieces31 {
+export function* whirlwindPiecesFor31(aspect: number): Parts<WhirlwindPieces31> {
   const key = Math.round(aspect * 1000) / 1000;
   let pieces = kept.get(key);
   if (!pieces) {
+    pieces = yield* cutPieces(key);
     if (kept.size >= 4) kept.clear();
-    kept.set(key, (pieces = whirlwindPieces31(key)));
+    kept.set(key, pieces);
   }
   return pieces;
 }
 
-/** One program of a slide change's own drawing. */
-export function glProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
+/** One program of a slide change's own drawing, on its way: the chip makes it beside the page (changes-ahead.ts). */
+export function askProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
   const made = gl.createProgram();
   for (const [kind, source] of [
     [gl.VERTEX_SHADER, vertex],
@@ -373,6 +387,11 @@ export function glProgram(gl: WebGL2RenderingContext, vertex: string, fragment: 
     gl.deleteShader(shader);
   }
   gl.linkProgram(made);
+  return made;
+}
+/** The same, there. */
+export function glProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
+  const made = askProgram(gl, vertex, fragment);
   if (!gl.getProgramParameter(made, gl.LINK_STATUS) && !gl.isContextLost())
     throw new Error(`Slide change drawing unavailable: ${gl.getProgramInfoLog(made) ?? ''}`);
   return made;
@@ -383,6 +402,12 @@ export function whirlwindSize31(width: number, height: number): { w: number; h: 
   const scale = Math.min(1, Math.sqrt(WHIRLWIND_PIXELS31 / (width * height)));
   return { w: Math.max(1, Math.round(width * scale)), h: Math.max(1, Math.round(height * scale)), scale };
 }
+
+export const WHIRLWIND_PROGRAMS31 = {
+  ground: [WHIRLWIND_SHADERS31.full, WHIRLWIND_SHADERS31.ground],
+  piece: [WHIRLWIND_SHADERS31.pieceVertex, WHIRLWIND_SHADERS31.piece],
+  spark: [WHIRLWIND_SHADERS31.sparkVertex, WHIRLWIND_SHADERS31.spark],
+} as const;
 
 /** Made only through the existing Max admission session, as the other Big moments are. */
 export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffectBackend {
@@ -411,9 +436,9 @@ export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffec
   const chance = Float32Array.from({ length: WHIRLWIND_SPARKS31 * 4 }, random);
   const made = () => {
     const programs = {
-      ground: glProgram(gl, WHIRLWIND_SHADERS31.full, WHIRLWIND_SHADERS31.ground),
-      piece: glProgram(gl, WHIRLWIND_SHADERS31.pieceVertex, WHIRLWIND_SHADERS31.piece),
-      spark: glProgram(gl, WHIRLWIND_SHADERS31.sparkVertex, WHIRLWIND_SHADERS31.spark),
+      ground: glProgram(gl, ...WHIRLWIND_PROGRAMS31.ground),
+      piece: glProgram(gl, ...WHIRLWIND_PROGRAMS31.piece),
+      spark: glProgram(gl, ...WHIRLWIND_PROGRAMS31.spark),
     };
     const places = new Map<WebGLProgram, Record<string, WebGLUniformLocation | null>>();
     for (const one of Object.values(programs)) {
@@ -521,7 +546,7 @@ export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffec
         if (scene.width !== w || scene.height !== h || !pieces) {
           sizeCanvas(scene, w, h);
           shown.fill(undefined);
-          pieces = piecesFor(w / h);
+          pieces = atOnce(whirlwindPiecesFor31(w / h));
           vertices = pieces.vertices.length / VERTEX;
           gl.bindBuffer(gl.ARRAY_BUFFER, parts.tileFloats);
           gl.bufferData(gl.ARRAY_BUFFER, pieces.vertices, gl.STATIC_DRAW);

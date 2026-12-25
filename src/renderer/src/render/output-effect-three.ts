@@ -83,7 +83,36 @@ export function createOutputEffectBackend(canvas: HTMLCanvasElement): OutputEffe
     textures.set(source, created);
     return created;
   };
+  /** The scene, drawn by this one's program. */
+  const show = (shader: string, fragmentShader: string) => {
+    let material = materials.get(shader);
+    if (!material) {
+      material = new ShaderMaterial({
+        vertexShader: OUTPUT_EFFECT_VERTEX,
+        fragmentShader,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        uniforms,
+      });
+      materials.set(shader, material);
+    }
+    if (mesh) mesh.material = material;
+    else {
+      mesh = new Mesh(geometry, material);
+      scene.add(mesh);
+    }
+  };
   return {
+    ready(shader) {
+      const fragmentShader = outputEffectFragment(shader);
+      if (disposed || !fragmentShader) return true;
+      if (!materials.has(shader)) {
+        show(shader, fragmentShader);
+        renderer.compile?.(scene, camera);
+      }
+      return renderer.info.programs?.every((program) => program.isReady()) ?? true;
+    },
     draw(shader, frame) {
       if (disposed || !shaderReady()) return false;
       const fragmentShader = outputEffectFragment(shader);
@@ -103,23 +132,7 @@ export function createOutputEffectBackend(canvas: HTMLCanvasElement): OutputEffe
       uniforms.p.value = Math.min(1, Math.max(0, frame.progress));
       uniforms.turn.value = frame.turn ?? -1;
       uniforms.res.value.set(width, height);
-      let material = materials.get(shader);
-      if (!material) {
-        material = new ShaderMaterial({
-          vertexShader: OUTPUT_EFFECT_VERTEX,
-          fragmentShader,
-          transparent: true,
-          depthTest: false,
-          depthWrite: false,
-          uniforms,
-        });
-        materials.set(shader, material);
-      }
-      if (mesh) mesh.material = material;
-      else {
-        mesh = new Mesh(geometry, material);
-        scene.add(mesh);
-      }
+      show(shader, fragmentShader);
       renderer.render(scene, camera);
       return shaderReady() && !renderer.getContext().isContextLost();
     },

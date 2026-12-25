@@ -1,17 +1,58 @@
+import type * as React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { UpNext } from '../../../shared/engine/state';
+import { allStands, whenStill, type Ahead } from './when-still';
 
 /*
- * The worlds of Through the universes are made while Next shows a slide that comes with them (alpha.31): never while
- * another change runs, and they stay for a while after, for the change that has just begun draws with them.
+ * The worlds of Through the universes are made while a presentation that is live or open has a slide that comes with
+ * them (alpha.31): at once where Next itself does, otherwise by the rule for all that a graphics chip makes for the first
+ * time (when-still.ts, the real one here). Never while another change runs, and they stay for a while after, for the
+ * change that has just begun draws with them.
  */
 
+const cancelled = vi.hoisted(() => vi.fn());
 const code = vi.hoisted(() => ({
   holdUniverses: vi.fn(() => Promise.resolve(true)),
   letGoUniverses: vi.fn(),
+  changesAhead: vi.fn((aspect: number, used: () => unknown, makeGl: unknown) => ({
+    aspect,
+    used: used(),
+    makeGl,
+  })),
+  whenStill: vi.fn<(ahead: Ahead) => () => void>(),
+  allStands: vi.fn<() => boolean>(),
 }));
 const load = vi.hoisted(() => vi.fn());
+/** What the page asks of React and of the computer. */
+const page = vi.hoisted(() => ({
+  kept: [] as { deps?: readonly unknown[]; stop?: unknown; ref?: { current: unknown } }[],
+  at: 0,
+  queued: [] as (() => void)[],
+  open: [] as readonly string[],
+  reduced: false,
+  /** What it says on itself. */
+  says: {} as { worlds?: string },
+}));
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof React>()),
+  useRef: (current: unknown) => ((page.kept[page.at++] ??= {}).ref ??= { current }),
+  useEffect: (run: () => unknown, deps: readonly unknown[]) => {
+    const kept = (page.kept[page.at++] ??= {});
+    if (kept.deps && deps.every((dep, i) => Object.is(dep, kept.deps?.[i]))) return;
+    kept.deps = deps;
+    page.queued.push(() => {
+      if (typeof kept.stop === 'function') (kept.stop as () => void)();
+      kept.stop = run();
+    });
+  },
+}));
+vi.mock('./capability', () => ({ useEffectsChip: () => true }));
+vi.mock('./page-reduced-motion', () => ({ usePageReducedMotion: () => page.reduced }));
+vi.mock('./clips-ahead', () => ({ usePointedChanges: () => page.open }));
 vi.mock('./big-moments-load', () => ({ bigMoments: { load } }));
+vi.mock('./three-effects', () => ({
+  loadThreeBackends: () => Promise.resolve({ createOutputEffectBackend: 'three.js' }),
+}));
 vi.mock('./once-drawn-idle', () => ({
   onceDrawnAndIdle: (run: () => void) => {
     const soon = setTimeout(run, 16);
@@ -20,20 +61,31 @@ vi.mock('./once-drawn-idle', () => ({
     };
   },
 }));
-const { comesThroughUniverses, worldsAhead } = await import('./big-moment-ahead');
+const { chipChangesAhead, comesThroughUniverses, useBigMomentsAhead, worldsAhead } =
+  await import('./big-moment-ahead');
 
 let changes = false;
-let page: { worlds?: string } = {};
+let films: { paused: boolean; ended: boolean }[] = [];
+/** A film that goes round behind the words. */
+const FILM = { paused: false, ended: false };
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   load.mockResolvedValue(code);
+  // The chip's other changes, as made up above, are only handed over.
+  code.whenStill.mockImplementation((ahead) => ('turn' in ahead ? whenStill(ahead) : cancelled));
+  code.allStands.mockImplementation(allStands);
   changes = false;
-  page = {};
+  films = [];
+  page.kept = [];
+  page.says = {};
   vi.stubGlobal('document', {
+    visibilityState: 'visible',
     querySelector: () => (changes ? {} : null),
-    documentElement: { dataset: page },
+    querySelectorAll: () => films,
+    documentElement: { dataset: page.says },
   });
+  vi.stubGlobal('requestIdleCallback', (run: () => void) => setTimeout(run, 0));
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -41,7 +93,7 @@ afterEach(() => {
 });
 
 it('makes them once the page is idle, and lets them go only well after Next shows another change', async () => {
-  const stop = worldsAhead();
+  const { stop } = worldsAhead(() => true);
   expect(load).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(20);
   expect(code.holdUniverses).toHaveBeenCalledOnce();
@@ -55,26 +107,26 @@ it('makes them once the page is idle, and lets them go only well after Next show
 it('says on its page when they are made, for as long as Next comes with them; never where they cannot be', async () => {
   let made: (here: boolean) => void = () => undefined;
   code.holdUniverses.mockReturnValueOnce(new Promise<boolean>((resolve) => (made = resolve)));
-  const stop = worldsAhead();
+  const { stop } = worldsAhead(() => true);
   await vi.advanceTimersByTimeAsync(20);
-  expect(page.worlds, 'being made').toBeUndefined();
+  expect(page.says.worlds, 'being made').toBeUndefined();
   made(true);
   await vi.advanceTimersByTimeAsync(0);
-  expect(page.worlds).toBe('ready');
+  expect(page.says.worlds).toBe('ready');
   stop();
-  expect(page.worlds).toBeUndefined();
+  expect(page.says.worlds).toBeUndefined();
   code.holdUniverses.mockResolvedValueOnce(false);
-  const second = worldsAhead();
+  const second = worldsAhead(() => true);
   await vi.advanceTimersByTimeAsync(20);
-  expect(page.worlds).toBeUndefined();
-  second();
+  expect(page.says.worlds).toBeUndefined();
+  second.stop();
 });
 
 it('waits for the slide that is just coming on', async () => {
   changes = true;
-  const stop = worldsAhead();
+  const { stop } = worldsAhead(() => true);
   await vi.advanceTimersByTimeAsync(2000);
-  expect(load).not.toHaveBeenCalled();
+  expect(code.holdUniverses).not.toHaveBeenCalled();
   changes = false;
   await vi.advanceTimersByTimeAsync(400);
   expect(code.holdUniverses).toHaveBeenCalledOnce();
@@ -83,21 +135,123 @@ it('waits for the slide that is just coming on', async () => {
 
 it('makes none when Next has moved on before they were begun, and gives back none that it never held', async () => {
   changes = true;
-  const stop = worldsAhead();
+  const { stop } = worldsAhead(() => true);
   await vi.advanceTimersByTimeAsync(1000);
   stop();
   changes = false;
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(load).not.toHaveBeenCalled();
+  expect(code.holdUniverses).not.toHaveBeenCalled();
   // Its code on its way as Next moves on.
-  const second = worldsAhead();
+  const second = worldsAhead(() => true);
   let come: (piece: typeof code) => void = () => undefined;
   load.mockReturnValue(new Promise<typeof code>((resolve) => (come = resolve)));
   await vi.advanceTimersByTimeAsync(20);
-  second();
+  second.stop();
   come(code);
   await vi.advanceTimersByTimeAsync(60_000);
   expect(code.holdUniverses).not.toHaveBeenCalled();
+  expect(code.letGoUniverses).not.toHaveBeenCalled();
+});
+
+it('makes none beside a film for a slide that is not next; at once as Next comes to it, or as the film has ended', async () => {
+  films = [FILM];
+  let next = false;
+  const first = worldsAhead(() => next);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(code.holdUniverses).not.toHaveBeenCalled();
+  next = true;
+  first.hurry();
+  await vi.advanceTimersByTimeAsync(20);
+  expect(code.holdUniverses).toHaveBeenCalledOnce();
+  // There, they stay while the film goes on and Next has moved on.
+  next = false;
+  first.hurry();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(code.holdUniverses).toHaveBeenCalledOnce();
+  expect(code.letGoUniverses).not.toHaveBeenCalled();
+  first.stop();
+  const second = worldsAhead(() => false);
+  await vi.advanceTimersByTimeAsync(10_000);
+  films = [{ paused: false, ended: true }];
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(code.holdUniverses, 'the show has just changed').toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(code.holdUniverses).toHaveBeenCalledTimes(2);
+  second.stop();
+});
+
+it('has the changes of the chip drawn as the show stands still, and no more once the page is not to', async () => {
+  const used = () => ['dawn'] as const;
+  const stop = chipChangesAhead(1.6, used);
+  expect(load).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(20);
+  expect(code.whenStill).toHaveBeenCalledExactlyOnceWith({ aspect: 1.6, used: ['dawn'], makeGl: 'three.js' });
+  expect(cancelled).not.toHaveBeenCalled();
+  stop();
+  expect(cancelled).toHaveBeenCalledOnce();
+  // Its code on its way as the page is told not to.
+  let come: (piece: typeof code) => void = () => undefined;
+  load.mockReturnValue(new Promise<typeof code>((resolve) => (come = resolve)));
+  const second = chipChangesAhead(1.6, used);
+  await vi.advanceTimersByTimeAsync(20);
+  second();
+  come(code);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(code.whenStill).toHaveBeenCalledOnce();
+});
+
+/** A page drawn with these, its effects run as React runs them. */
+function drawnWith(next: UpNext | null, open: readonly string[] = [], reduced = false): void {
+  Object.assign(page, { at: 0, open, reduced });
+  useBigMomentsAhead(next, { width: 1920, height: 1080 });
+  for (const run of page.queued.splice(0)) run();
+}
+const slide = (...chipChanges: string[]) =>
+  ({ kind: 'slide', slideIndex: 1, slide: {}, chipChanges }) as unknown as UpNext;
+/** Only what the chip's other changes are made ready with is asked about: their turns are another file's. */
+const others = () => code.changesAhead.mock.lastCall?.[1]();
+
+it('has the worlds for as long as what is live or open has them, whichever slide is next', async () => {
+  // Open in the operator's window, and nothing live yet.
+  drawnWith(null, ['dawn', 'universes']);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(code.holdUniverses).toHaveBeenCalledOnce();
+  expect(others(), 'without the worlds').toEqual(['dawn']);
+  // Live, another open, and at its last slide: the same worlds all the while.
+  drawnWith(slide('lens', 'universes'), ['dawn', 'universes']);
+  drawnWith(slide('lens', 'universes'), []);
+  expect(others()).toEqual(['lens']);
+  drawnWith(null, ['universes']);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(code.holdUniverses).toHaveBeenCalledOnce();
+  expect(code.letGoUniverses).not.toHaveBeenCalled();
+  // Chosen no more.
+  drawnWith(slide('dawn'));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(code.letGoUniverses).toHaveBeenCalledOnce();
+});
+
+it('makes none where motion is reduced', async () => {
+  drawnWith(slide('universes'), ['universes'], true);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(load).not.toHaveBeenCalled();
+  drawnWith(slide('universes'), ['universes']);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(code.holdUniverses).toHaveBeenCalledOnce();
+});
+
+it('has them beside a film from the moment that Next itself comes with them, and not before', async () => {
+  films = [FILM];
+  drawnWith(slide('universes'), ['universes']);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(code.holdUniverses).not.toHaveBeenCalled();
+  drawnWith({ ...slide('universes'), universes: true } as UpNext, ['universes']);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(code.holdUniverses).toHaveBeenCalledOnce();
+  // Pressed, and Next is another: they stay, for the presentation has them.
+  drawnWith(slide('universes'), ['universes']);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(code.holdUniverses).toHaveBeenCalledOnce();
   expect(code.letGoUniverses).not.toHaveBeenCalled();
 });
 

@@ -40,6 +40,44 @@ beforeEach(() => {
 
 const labels = (id: string) => playlists.itemsOf(id).map((i) => i.label);
 
+it('says which presentations are in a playlist, and which slide changes one comes with: its decks’ steps’ too (alpha.31)', () => {
+  const sunday = playlists.create('Placeholder Sunday', null, false) ?? '';
+  playlists.addItems(sunday, null, [
+    { kind: 'presentation', presentationId: hymn },
+    { kind: 'media', mediaId: 'loop' },
+    { kind: 'presentation', presentationId: hymn },
+  ]);
+  expect(playlists.presentationsIn(sunday)).toEqual([hymn]);
+  const kinds = (id: string) =>
+    [...new Set(presentations.changeKinds(id))].filter((kind) => kind !== null).sort();
+  expect(kinds(hymn)).toEqual([]);
+  const by = (kind: string) => ({ transition: { kind, durationMs: 800 } });
+  const set = (table: string, column: string, id: string, value: unknown) =>
+    db.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`).run(JSON.stringify(value), id);
+  const slides = db
+    .prepare('SELECT s.id FROM slides s JOIN slide_groups g ON g.id = s.group_id WHERE g.presentation_id = ?')
+    .pluck()
+    .all(hymn) as string[];
+  set('presentations', 'transition', dhun, by('whirlwind').transition);
+  set('slides', 'transition', slides[0] ?? '', by('universes').transition);
+  set('slides', 'deck', slides[1] ?? '', {
+    drashti: by('lens'),
+    stepTransitions: { 1: by('cut'), 2: by('dawn') },
+  });
+  expect(kinds('gone')).toEqual([]);
+  expect(kinds(dhun)).toEqual(['whirlwind']);
+  expect(kinds(hymn)).toEqual(['cut', 'dawn', 'lens', 'universes']);
+  // A slide deleted between two steps of the reading stops nothing.
+  const reading = presentations.changeKinds(hymn);
+  reading.next();
+  reading.next();
+  db.prepare('DELETE FROM slides WHERE id = ?').run(slides[1] ?? '');
+  expect([...reading]).toEqual([null]);
+  // A row taken out of the playlist no longer counts.
+  playlists.removeItems(playlists.itemsOf(sunday).map((item) => item.id));
+  expect(playlists.presentationsIn(sunday)).toEqual([]);
+});
+
 describe('playlists the operator edits', () => {
   it('give a media row its file’s own name beside its label, read from the library, never kept twice (C18, FT-2)', () => {
     const id = playlists.create('Placeholder Sunday', null, false) ?? '';

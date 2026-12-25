@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DeckNativeTransition } from '../../shared/deck-transition';
 import type { SlideCue } from '../../shared/library';
 import type { Transition } from '../../shared/model';
@@ -34,12 +34,14 @@ function setup(appDefault: Transition = { kind: 'cut', durationMs: 0 }) {
   source.set('plain', [textSlide('x', 'Plain'), textSlide('y', 'Plain two')]);
   let clock = 10_000;
   let fallback = appDefault;
+  const defaultTransition = vi.fn(() => fallback);
   const engine = new ShowEngine(source, new RecordingTransport(), () => (clock += 10), undefined, {
-    defaultTransition: () => fallback,
+    defaultTransition,
   });
   return {
     engine,
     source,
+    defaultTransition,
     setDefault: (t: Transition) => {
       fallback = t;
     },
@@ -47,7 +49,7 @@ function setup(appDefault: Transition = { kind: 'cut', durationMs: 0 }) {
 }
 
 describe('transitions', () => {
-  it('say ahead when the next slide comes with Through the universes, so that the screens make its worlds ready', () => {
+  it('say ahead that a slide of the presentation comes with Through the universes, so that the screens make its worlds ready', () => {
     const { engine, source, setDefault } = setup();
     const universes: Transition = { kind: 'universes', durationMs: 2800 };
     source.set('u', [textSlide('u1', 'One'), textSlide('u2', 'Two'), textSlide('u3', 'Three')], [], {
@@ -56,15 +58,59 @@ describe('transitions', () => {
       transition: dissolve(600),
     });
     engine.dispatch({ type: 'goLive', presentationId: 'u', slideIndex: 0 });
-    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true });
+    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true, chipChanges: ['universes'] });
     engine.dispatch({ type: 'next' });
     expect(engine.current.layers.slide?.transition).toEqual(universes);
-    expect(engine.current.next).toMatchObject({ slideIndex: 2 });
+    // Not Next's own, but one slide back, or pressed itself: they stay ready for as long as the presentation has it.
+    expect(engine.current.next).toMatchObject({ slideIndex: 2, chipChanges: ['universes'] });
     expect(engine.current.next).not.toHaveProperty('universes');
     // As Drashti's default, too.
     setDefault(universes);
     engine.dispatch({ type: 'goLive', presentationId: 'plain', slideIndex: 0 });
-    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true });
+    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true, chipChanges: ['universes'] });
+  });
+
+  it('say ahead which of the presentation’s changes a graphics chip draws, the next slide’s first, each once', () => {
+    const { engine, source, setDefault } = setup();
+    const by = (kind: Transition['kind']): Transition => ({ kind, durationMs: 1000 });
+    source.set(
+      'c',
+      ['c1', 'c2', 'c3', 'c4', 'c5'].map((id) => textSlide(id, id)),
+      [],
+      {
+        transitions: [by('gl-page'), by('whirlwind'), null, by('universes'), by('dawn')],
+        transition: by('silk-curtain'),
+      },
+    );
+    engine.dispatch({ type: 'goLive', presentationId: 'c', slideIndex: 0 });
+    expect(engine.current.next).toMatchObject({
+      chipChanges: ['whirlwind', 'gl-page', 'silk-curtain', 'universes', 'dawn'],
+    });
+    engine.dispatch({ type: 'next' });
+    expect(engine.current.next).toMatchObject({
+      chipChanges: ['silk-curtain', 'gl-page', 'whirlwind', 'universes', 'dawn'],
+    });
+    // Drashti's default is a slide's without one of its own; nothing is said where the chip draws none.
+    setDefault(by('lens'));
+    engine.dispatch({ type: 'goLive', presentationId: 'plain', slideIndex: 0 });
+    expect(engine.current.next).toMatchObject({ chipChanges: ['lens'] });
+    engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 0 });
+    expect(engine.current.next).not.toHaveProperty('chipChanges');
+  });
+
+  it('ask Drashti’s default as often for a long presentation as for a short one', () => {
+    const { engine, source, defaultTransition } = setup({ kind: 'dawn', durationMs: 1000 });
+    const asked = [2, 400].map((slides) => {
+      source.set(
+        'long',
+        Array.from({ length: slides }, (_, i) => textSlide(`s${String(i)}`, 'Words')),
+      );
+      defaultTransition.mockClear();
+      engine.dispatch({ type: 'goLive', presentationId: 'long', slideIndex: 0 });
+      expect(engine.current.next).toMatchObject({ chipChanges: ['dawn'] });
+      return defaultTransition.mock.calls.length;
+    });
+    expect(asked[1]).toBe(asked[0]);
   });
 
   it('come from the slide, else the presentation, else Drashti’s default; a cut is left out', () => {

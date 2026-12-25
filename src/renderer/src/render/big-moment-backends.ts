@@ -30,3 +30,6 @@ export const BIG_MOMENT_BACKENDS: Readonly<
 };
 /** The worlds of Through the universes, made ready beside its code (big-moment-ahead.ts). */
 export { holdUniverses, letGoUniverses } from './timer-shows/universes-gl';
+/** Each change that the chip draws, drawn once before it is wanted (the same). */
+export { changesAhead } from './changes-ahead';
+export { allStands, whenStill } from './when-still';

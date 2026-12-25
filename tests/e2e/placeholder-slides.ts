@@ -156,18 +156,24 @@ export async function makeSlides(
   );
 }
 
-/** Give every slide of a presentation another transition. */
-export async function setTransition(win: Page, id: string, transition: Transition): Promise<void> {
+/** Give every slide of a presentation another transition; or, with `slide`, that one alone. */
+export async function setTransition(
+  win: Page,
+  id: string,
+  transition: Transition,
+  slide?: number,
+): Promise<void> {
   await win.evaluate(
-    async ({ id, transition }) => {
+    async ({ id, transition, slide }) => {
       const d = (globalThis as PageGlobals).drashti;
       const opened = await d.library.slidesForEdit(id);
       if (!opened.ok) throw new Error(opened.message);
-      opened.doc.transition = transition;
+      const only = slide === undefined ? undefined : opened.doc.groups.flatMap((g) => g.slides)[slide];
+      (only ?? opened.doc).transition = transition;
       const saved = await d.library.saveSlides(id, opened.doc, opened.stamp);
       if (!saved.ok) throw new Error(saved.message);
     },
-    { id, transition },
+    { id, transition, slide },
   );
 }
 

@@ -16,7 +16,7 @@ import { useStream } from '../stream/stream-store';
  * the stream runs or a recording, a row is rested on for longer before it is said: a walk down the list says none.
  */
 
-const say = (row: PointAtRow): void => {
+export const sayPointed = (row: PointAtRow): void => {
   // A page without the bridge (a unit test's) says nothing.
   void (globalThis as { drashti?: DrashtiBridge }).drashti?.engine.pointAt(row).catch(() => undefined);
 };
@@ -29,7 +29,7 @@ const restMs = (): number =>
 let resting: ReturnType<typeof setTimeout> | undefined;
 const comes = (row: PointAtRow): void => {
   clearTimeout(resting);
-  resting = setTimeout(say, restMs(), row);
+  resting = setTimeout(sayPointed, restMs(), row);
 };
 const goes = (): void => {
   clearTimeout(resting);
@@ -43,7 +43,7 @@ export const aboutToShow = (row: PointAtRow) => ({
   onPointerLeave: goes,
   onPointerDown: () => {
     goes();
-    say(row);
+    sayPointed(row);
   },
   onFocus: () => {
     comes(row);

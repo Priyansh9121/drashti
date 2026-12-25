@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { deckStep } from '../../../shared/deck-show';
 import type { UpNext } from '../../../shared/engine/state';
-import type { PointedClip } from '../../../shared/point-ahead';
+import type { Pointed, PointedClip } from '../../../shared/point-ahead';
 import { hearPointing, onPointed, pointedNow } from './pointed';
 
 /*
@@ -38,6 +38,10 @@ function subscribePointed(listener: () => void): () => void {
 export function usePointedClip(): PointedClip | null {
   return useSyncExternalStore(subscribePointed, () => pointedNow().clip);
 }
+
+/** The slide changes of what is open in the operator window, for this page to make ready (pointed.ts). */
+export const usePointedChanges = (): Pointed['changes'] =>
+  useSyncExternalStore(subscribePointed, () => pointedNow().changes);
 
 /** The pointed clip unless it is Next's own, from the same frame (loaded once). */
 export function pointedBeside(

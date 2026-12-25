@@ -260,6 +260,7 @@ declare module 'three' {
       powerPreference: 'low-power';
     });
     debug: { checkShaderErrors: boolean; onShaderError?: (() => void) | null };
+    info: { programs: { isReady(): boolean }[] | null };
     setPixelRatio(ratio: number): void;
     setSize(width: number, height: number, updateStyle: boolean): void;
     setClearColor(colour: number, alpha: number): void;
