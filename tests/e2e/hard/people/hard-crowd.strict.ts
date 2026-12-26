@@ -970,15 +970,23 @@ test('the next row’s presentation imported anew at the start of a long import:
       { playlistId, id },
     );
     await wordsUp(show, 11);
+    // Its slides keep their ids since alpha.31 (presentations.ts sameSlides), so it is asked by its words.
+    const OLD = 'Placeholder old words 1';
+    const NEW = 'Placeholder new words 1';
     const first = () =>
-      win.evaluate(
-        async (id) =>
-          (await (globalThis as PageGlobals).drashti.library.getPresentation(id))?.groups[0]?.slides[0]?.slide
-            .id ?? null,
-        id,
+      win.evaluate(async (id) => {
+        const slide = (await (globalThis as PageGlobals).drashti.library.getPresentation(id))?.groups[0]
+          ?.slides[0]?.slide;
+        return { id: slide?.id ?? null, words: JSON.stringify(slide) };
+      }, id);
+    const upNext = () =>
+      win.evaluate(async () =>
+        JSON.stringify((await (globalThis as PageGlobals).drashti.engine.snapshot()).state.next),
       );
     const old = await first();
-    await expect.poll(async () => (await look(win)).next).toBe(old);
+    expect(old.words).toContain(OLD);
+    await expect.poll(async () => (await look(win)).next).toBe(old.id);
+    expect(await upNext()).toContain(OLD);
     file('Placeholder again', 'Placeholder new words', 3);
     const many = Array.from({ length: 900 }, (_, i) =>
       file(`Placeholder many ${String(i)}`, `Placeholder ${String(i)}`, 40),
@@ -994,16 +1002,13 @@ test('the next row’s presentation imported anew at the start of a long import:
         over = Date.now() - from;
         return result.ok ? result.run.totals.imported + result.run.totals.replaced : result.message;
       });
-    await expect.poll(first, { timeout: 60_000, intervals: [20] }).not.toBe(old);
+    await expect.poll(async () => (await first()).words, { timeout: 60_000, intervals: [20] }).toContain(NEW);
     const now = await first();
     const wrote = Date.now() - from;
     await expect
-      .poll(async () => (await look(win)).next, {
-        timeout: 1000,
-        intervals: [20],
-        message: 'Up next has the new slide',
-      })
-      .toBe(now);
+      .poll(upNext, { timeout: 1000, intervals: [20], message: 'Up next has the new slide' })
+      .toContain(NEW);
+    expect((await look(win)).next).toBe(now.id);
     const named = Date.now() - from;
     if (over > 0) expect(await done, 'files the import took').toBe(many.length + 1);
     expect(
@@ -1011,7 +1016,8 @@ test('the next row’s presentation imported anew at the start of a long import:
       `the import still goes on (written at ${String(wrote)} ms, named at ${String(named)} ms)`,
     ).toBe(0);
     await next();
-    await slideIs(win, hall, now, 'and Next puts it up');
+    await slideIs(win, hall, now.id, 'and Next puts it up');
+    await expect(hall.locator('[data-layer="slide"]').last(), 'with its new words').toContainText(NEW);
     expect(await done, 'files the import took').toBe(many.length + 1);
     console.log(
       `CROWD import: written at ${String(wrote)} ms, named at ${String(named)} ms, over at ${String(over)} ms`,
@@ -1743,16 +1749,19 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
       await comes(words.ids[4], said);
       await stays(words.ids[4], said);
     }
-    // A slide's menu left open keeps the clicker's key to itself (docs/design.md, Menus); closed, it is Next's again.
+    // A slide's menu left open keeps its own keys, and a clicker's is the show's from there too (24 Dec, handed-keys.ts):
+    // the speaker who presses never waits for a menu.
     await words1(2);
     await comes(words.ids[2], 'the third words');
     await thumb(words.item, 4).click({ button: 'right' });
     await expect(win.getByRole('menu')).toBeVisible();
+    await win.keyboard.press('ArrowDown');
+    await stays(words.ids[2], 'an arrow with a slide’s menu left open');
     await win.keyboard.press('PageDown');
-    await stays(words.ids[2], 'the clicker with a slide’s menu left open');
+    await comes(words.ids[3], 'the clicker with a slide’s menu left open');
     await win.keyboard.press('Escape');
     await win.keyboard.press('PageDown');
-    await comes(words.ids[3], 'the clicker once the menu is closed');
+    await comes(words.ids[4], 'the clicker once the menu is closed');
     // A clicked button has the keyboard: Space held long is one Next, and not that button again; Enter held is one press.
     await words1(2);
     await comes(words.ids[2], 'the third words');
