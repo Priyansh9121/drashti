@@ -1683,15 +1683,55 @@ export class Child {
   pictures: { live: Buffer; hall: Buffer } | null = null;
   /** How many of LIVE's 24 × 14 parts the last look held against the hall's. */
   compared = 0;
+  /** Whether it found only a little too much between them, and no part far off: what a small LIVE's thicker lines give. */
+  private nearly = false;
+
+  /**
+   * The two pictures held against each other (looks); where they are a little apart all over, once more with the hall's
+   * page drawn as small as LIVE is, its window as it was. No line of a timer is thinner than a pixel, so a small LIVE is
+   * lighter than a large hall (the crystal's, by 12 to 16 of 255 on average); at one size they are one drawing. More than
+   * that counts as it is seen: a hall that drew nothing may well draw again once its size changes.
+   */
+  private async pixels(hall: Page): Promise<string> {
+    const said = await this.looks(hall);
+    const kept = this.pictures;
+    const live = await this.win.evaluate(() => {
+      const r = document
+        .querySelector('[data-testid="live-preview"] [data-testid="scene"]')
+        ?.getBoundingClientRect();
+      return r ? { width: Math.round(r.width), height: Math.round(r.height), ratio: devicePixelRatio } : null;
+    });
+    if (!said.includes('do not look alike') || !this.nearly || !live || hall.isClosed()) return said;
+    const cdp = await this.app.context().newCDPSession(hall);
+    try {
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: live.width,
+        height: live.height,
+        deviceScaleFactor: live.ratio,
+        mobile: false,
+      });
+      await letTimePass(this.win, 1500, 'a timer looks at its own size once a second');
+      if ((await this.looks(hall)) === '') return '';
+      this.pictures = kept;
+      return `${said}, and as far with the hall as small as LIVE`;
+    } finally {
+      await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => undefined);
+      await cdp.detach().catch(() => undefined);
+    }
+  }
 
   /**
    * The two pictures themselves, 24 × 14 parts of each: no part far lighter or darker in one than in the other, and
-   * the hall not one black where LIVE is not. Three looks, as a video or an animated timer moves on between them.
+   * the hall not one black where LIVE is not. Three looks, as a video or an animated timer moves on between them. The two
+   * are taken a moment apart: where that moment alone tells them apart (one has a clock's 7 and the other its 6, and a
+   * second pair shows the same parts changed) the look is taken again, up to six times; the parts that stand still, and
+   * all of them after that, count as ever.
    * What a question asked before the show began has over LIVE is no part of LIVE's picture: the parts under it, and those
    * beside them for its shadow, are left out, and all the others looked at. Anything else over LIVE is a find of its own.
    */
-  private async pixels(hall: Page): Promise<string> {
+  private async looks(hall: Page): Promise<string> {
     let worst = '';
+    let changing = 0;
     for (let tries = 0; tries < 3; tries++) {
       const at = await this.win.evaluate(() => {
         const live = document.querySelector('[data-testid="live-preview"]');
@@ -1746,17 +1786,19 @@ export class Child {
       if (!at || hall.isClosed()) return '';
       // Identify's card stands over the hall for a few seconds, as asked, and never in LIVE.
       if ((await hall.getByTestId('identify-name').count()) > 0) return '';
-      const [a, b] = await Promise.all([
-        this.win.screenshot({
-          clip: { x: at.x, y: at.y, width: at.width, height: at.height },
-          scale: 'css',
-          animations: 'allow',
-        }),
-        hall
-          .locator('[data-testid="output-root"] [data-testid="scene"]')
-          .screenshot({ scale: 'css', animations: 'allow', timeout: 4_000 })
-          .catch(() => null),
-      ]);
+      const pair = () =>
+        Promise.all([
+          this.win.screenshot({
+            clip: { x: at.x, y: at.y, width: at.width, height: at.height },
+            scale: 'css',
+            animations: 'allow',
+          }),
+          hall
+            .locator('[data-testid="output-root"] [data-testid="scene"]')
+            .screenshot({ scale: 'css', animations: 'allow', timeout: 4_000 })
+            .catch(() => null),
+        ]);
+      const [a, b] = await pair();
       if (!b) return '';
       if (at.covering) {
         this.pictures = { live: a, hall: b };
@@ -1766,12 +1808,35 @@ export class Child {
       }
       const live = parts(a);
       const there = parts(b);
-      const far = live.flatMap((v, i) => (at.over.includes(i) ? [] : [Math.abs(v - (there[i] ?? 0))]));
-      this.compared = far.length;
-      if (far.length === 0) return '';
-      const most = Math.max(...far);
-      const mean = far.reduce((sum, v) => sum + v, 0) / far.length;
-      if (mean < 14 && most < 110) return '';
+      const apart = (but: readonly number[]) => {
+        const far = live.flatMap((v, i) => (but.includes(i) ? [] : [Math.abs(v - (there[i] ?? 0))]));
+        const most = Math.max(0, ...far);
+        const mean = far.reduce((sum, v) => sum + v, 0) / Math.max(1, far.length);
+        return { compared: far.length, most, mean, alike: mean < 14 && most < 110 };
+      };
+      const { compared, most, mean, alike } = apart(at.over);
+      this.compared = compared;
+      if (alike) return '';
+      this.nearly = false;
+      if (changing < 6) {
+        const [a2, b2] = await pair();
+        if (!b2) return '';
+        const [liveNext, thereNext] = [parts(a2), parts(b2)];
+        const changed = live.flatMap((v, i) =>
+          Math.max(Math.abs(v - (liveNext[i] ?? 0)), Math.abs((there[i] ?? 0) - (thereNext[i] ?? 0))) >= 24
+            ? [i]
+            : [],
+        );
+        const still = apart([...at.over, ...changed]);
+        this.nearly = still.mean < 18 && still.most < 110;
+        if (still.alike) {
+          changing += 1;
+          tries -= 1;
+          await letTimePass(this.win, 300, 'what was changing has come to rest');
+          if ((await this.differ(hall)) !== '') return '';
+          continue;
+        }
+      }
       this.pictures = { live: a, hall: b };
       worst = `LIVE and the hall do not look alike: ${mean.toFixed(0)} of 255 apart on average, ${most.toFixed(0)} in one part`;
       await letTimePass(this.win, 700, 'both have drawn the same moment');

@@ -715,3 +715,34 @@ test('the rules see a fault made on purpose', async () => {
     await child.close();
   }
 });
+
+test('a clock that changes between the two pictures is no fault, and a clock that is not the hall’s is one', async () => {
+  test.setTimeout(240_000);
+  const child = await Child.start({ mode: 'pro', width: 1280, height: 720, colour: 's76' });
+  try {
+    await child.step({
+      do: 'timer',
+      show: 'crystal',
+      seconds: 70,
+      place: 'full',
+      atZero: 'stay',
+      then: 1500,
+    });
+    // At every moment of its second.
+    for (let n = 0; n < 12; n++) {
+      expect(await child.step({ do: 'agree' }), `look ${String(n)} at a clock that runs`).toEqual([]);
+      expect(child.compared, 'all of LIVE').toBe(24 * 14);
+      await letTimePass(child.win, 170, 'another moment of its second');
+    }
+    // Its figures gone from the hall alone, all else as it was: the frame round them and the curtains stand still.
+    const hall = child.hall();
+    await hall?.addStyleTag({
+      content:
+        '[data-testid="output-root"] [data-testid="scene"]::after { content: ""; position: absolute; inset: 30% 22%; background: #15161a; z-index: 99; }',
+    });
+    const said = await child.step({ do: 'agree' });
+    expect(said.map((f) => f.kind).join(' | '), 'a clock without its figures').toMatch(/pixels/u);
+  } finally {
+    await child.close();
+  }
+});
