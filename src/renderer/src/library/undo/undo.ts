@@ -34,7 +34,7 @@ export interface Removal {
 interface UndoStep extends Removal {
   /** Pro changes stay in history but are never offered or consumed by Simple Mode. */
   mode: OperatorMode;
-  /** Which change it is, by the order the operator asked for them; the list is in this order. */
+  /** Which change it is, by the order the operator asked for them: several files asked for together share one. */
   asked: number;
 }
 
@@ -134,13 +134,14 @@ export const changesMade = (): number => made;
 /**
  * A change made, now the last, with its line. `since`: changesMade() as its work was asked for, when that ends by
  * itself. While the line offers a change made after that, it goes under it, and the line stays: a row taken out as
- * dropped files came in had an Undo that took the files out again (alpha.31). The line gone, it is the last as any is.
+ * dropped files came in had an Undo that took the files out again (alpha.31). The line gone, it is the last as any is,
+ * and so is each of several files asked for together (Convert all).
  */
-export function pushRemoval(removal: Removal, since = made): void {
+export function pushRemoval(removal: Removal, since?: number): void {
   const mode = useMode.getState().mode ?? 'pro';
-  if ((lineRemoval(useUndo.getState(), mode)?.asked ?? 0) > since) {
+  if (since !== undefined && (lineRemoval(useUndo.getState(), mode)?.asked ?? 0) > since) {
     useUndo.setState(({ stack }) => {
-      const at = stack.findIndex((step) => step.asked > since);
+      const at = stack.findLastIndex((step) => step.asked <= since) + 1;
       return {
         stack: [...stack.slice(0, at), { ...removal, mode, asked: since }, ...stack.slice(at)].slice(-KEEP),
       };
@@ -148,7 +149,7 @@ export function pushRemoval(removal: Removal, since = made): void {
     say(removal.text, mode);
     return;
   }
-  const asked = ++made;
+  const asked = since ?? ++made;
   useUndo.setState((s) => ({ stack: [...s.stack.slice(1 - KEEP), { ...removal, mode, asked }], line: true }));
   lineDue = lineNow() + LINE_MS;
   // Made while the pointer or keyboard holds the line: its whole time, from when they leave.

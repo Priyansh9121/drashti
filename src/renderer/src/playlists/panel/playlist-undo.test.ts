@@ -144,6 +144,17 @@ describe('files that come in after a row was taken out (alpha.31, a walk by chan
     expect(order).toEqual(['A', 'C', 'D', 'E', 'B']);
   });
 
+  it('are undone from the last to come in: files asked for together do not go under each other', async () => {
+    const drops = [openImportDestination(), openImportDestination(), openImportDestination()];
+    for (const [n, drop] of drops.entries()) {
+      await drop?.([{ kind: 'header', label: `N${String(n + 1)}` }]);
+      expect(says()).toBe(`Added “Placeholder N${String(n + 1)}” to “Placeholder Sabha”`);
+    }
+    await undoRemoval();
+    expect(order).toEqual(['A', 'B', 'C', 'D', 'E', 'N1', 'N2']);
+    expect(says()).toBe('Added “Placeholder N2” to “Placeholder Sabha”');
+  });
+
   it('are the last change when they were dropped after it, or once its line has gone', async () => {
     await takeOut('B');
     await openImportDestination()?.([{ kind: 'header', label: 'N1' }]);
