@@ -130,7 +130,8 @@ function openOut(panel: HTMLElement, column: Box31 | null): void {
   }
   const from = column
     ? { transform: from31(column, panel.getBoundingClientRect()), opacity: 1 }
-    : { transform: 'translateX(24px)', opacity: 0 };
+    : // From the middle's side: Back stands on the other.
+      { transform: 'translateX(-24px)', opacity: 0 };
   // Every place is read before the first movement begins: one read after it would lay the window out again.
   const rows = [...panel.querySelectorAll('.tool-panel-find, .tool-panel-row, h3')].map((row) => {
     const sign = row.querySelector('[data-tool-icon]');

@@ -537,6 +537,21 @@ describe('the drop folder', () => {
     expect(h.dropped()).toEqual(['B.png']);
   });
 
+  it('a Cancel holds for what alpha.10 listed as not taken for its type, too: it is not tried again at the next look (alpha.32)', async () => {
+    await put('Talk.mp3', 'a sound');
+    const db = openDatabase(':memory:');
+    const { size, mtimeMs } = await stat(join(folder, 'Talk.mp3'));
+    db.prepare(
+      `INSERT INTO drop_files (folder, name, size, mtime_ms, state, media_id, reason, seen_at)
+       VALUES (?, 'Talk.mp3', ?, ?, 'not-taken', NULL, 'Only pictures and videos are taken from the drop folder.', '2026-10-20T10:00:00.000Z')`,
+    ).run(folder, size, Math.round(mtimeMs));
+    const h = setup({ db });
+    h.cancels.next = true;
+    await h.service.setFolder(folder);
+    for (let i = 0; i < 3; i++) await h.settle();
+    expect(h.imports).toEqual([]);
+  });
+
   it('a Cancel after a file stopped the import for the third time: that one is listed once, as what it is (alpha.31)', async () => {
     const h = setup();
     h.stopsAt.add('B.png');

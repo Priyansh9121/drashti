@@ -496,6 +496,35 @@ test('it opens with every sign it covers in sight all the way, and nothing besid
   await expect(win.getByTestId('all-tools-osc')).toBeVisible();
 });
 
+test('at the end of the middle, where its column has no room for it, it comes over nothing of the show on its way', async () => {
+  await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+  expect(
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively')),
+  ).toEqual({ ok: true });
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
+  const key = win.getByTestId('all-tools-key');
+  await key.click();
+  await expect(win.locator(PANEL)).toBeVisible();
+  await expect(win.locator(`${PANEL}[data-joined]`)).toHaveCount(0);
+  await key.click();
+  await expect(win.locator(PANEL)).toHaveCount(0);
+  await letTimePass(win, 1000, 'the show is quiet');
+  const caught = catchAt(win, 0, PANEL);
+  await key.click();
+  expect(await caught).toBeGreaterThan(5);
+  const pane = `${PANEL} .tool-panel-pane`;
+  for (let frame = 0; frame < 19; frame += 1) {
+    await win.locator(PANEL).evaluate(
+      (panel, at) => {
+        for (const move of panel.getAnimations({ subtree: true })) move.currentTime = at;
+      },
+      (frame * 1000) / 60,
+    );
+    expect(await covered(pane), `frame ${String(frame)}`).toEqual([]);
+  }
+  await letGo(win);
+});
+
 test('with the panel open in a sabha the show keeps its keys, and nothing that is typed there reaches it', async () => {
   const panel = win.locator(PANEL);
   const field = panel.getByRole('searchbox');

@@ -531,9 +531,10 @@ export class DropFolder {
       () => !this.stopped && !this.deps.onAir(),
     );
     if (wentOn) return;
-    // Cancelled: what it never came to does not begin again by itself, and says why.
+    // Cancelled: what it never came to does not begin again by itself, and says why; so does what an older Drashti listed
+    // as not taken, which would else be taken at the next look.
     const known = this.deps.db.prepare(
-      'SELECT 1 FROM drop_files WHERE folder = ? AND name = ? AND size = ? AND mtime_ms = ?',
+      "SELECT 1 FROM drop_files WHERE folder = ? AND name = ? AND size = ? AND mtime_ms = ? AND state <> 'not-taken'",
     );
     this.deps.db.transaction(() => {
       for (const name of ready) {
