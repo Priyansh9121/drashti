@@ -67,9 +67,26 @@ function where(picture: Decoded, like: (rgb: readonly [number, number, number]) 
 }
 const red = (rgb: readonly [number, number, number]) => RED.every((c, i) => Math.abs(c - (rgb[i] ?? 0)) < 40);
 const light = (rgb: readonly [number, number, number]) => rgb.every((c) => c > 200);
-/** The ring on its page, as shares of the page, in a picture. */
-function ringOn(picture: Decoded, page: Box) {
-  const ring = where(picture, red, page);
+/**
+ * A picture with only what is red on it and was not before: the ring alone. Letters have thin red edges of their own on
+ * Windows (its smoothing), and counted as the ring they put its sides 24 points off.
+ */
+function ringAlone(picture: Decoded, before: Decoded): Decoded {
+  expect([picture.width, picture.height], 'the page before the ring is as large').toEqual([
+    before.width,
+    before.height,
+  ]);
+  const rgba = new Uint8Array(picture.width * picture.height * 4);
+  for (let y = 0; y < picture.height; y++)
+    for (let x = 0; x < picture.width; x++) {
+      const is = at(picture, x, y);
+      if (red(is) && !red(at(before, x, y))) rgba.set(is, (y * picture.width + x) * 4);
+    }
+  return { width: picture.width, height: picture.height, rgba };
+}
+/** The ring on its page, as shares of the page, in a picture; the same picture before the ring tells what is the ring. */
+function ringOn(picture: Decoded, before: Decoded, page: Box) {
+  const ring = where(ringAlone(picture, before), red, page);
   return {
     left: (ring.x - page.x) / page.width,
     top: (ring.y - page.y) / page.height,
@@ -236,14 +253,12 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
   const before = await hall('page-1-before');
   const paper = where(before, light);
   const { ed, editor } = await edit();
+  const bare = await editorPage(ed);
   // A ring goes round what it is drawn over: wide of it on every side, and here still on the page.
   await ring(ed, [0.25, 0.3], [0.65, 0.36]);
   await expect(editor.getByTestId('editor-note')).toHaveCount(0);
   keep('page-2-editor', await ed.screenshot());
-  const drawn = ringOn(...both(await editorPage(ed)));
-  function both(picture: Decoded): [Decoded, Box] {
-    return [picture, whole(picture)];
-  }
+  const drawn = ringOn(await editorPage(ed), bare, whole(bare));
 
   // While it is saved the hall's page is looked at again and again: it never goes, and never is another one. The whole
   // hall each time, and its words read in the picture: for a picture of a part the page is scaled a moment, and a few of
@@ -286,9 +301,9 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
 
   const after = await hall('page-3-after');
   expect(where(after, light), 'the page stands where it stood').toEqual(paper);
-  const ringed = where(after, red, paper);
+  const ringed = where(ringAlone(after, before), red, paper);
   expect(differ(before, after, round(ringed, 3)), 'points of the page that changed beside the ring').toBe(0);
-  sitsAlike(ringOn(after, paper), drawn, paper);
+  sitsAlike(ringOn(after, before, paper), drawn, paper);
 
   await test.step('saved as a PDF, it is the page of the PDF with the ring on it', async () => {
     const copy = join(folder, 'Placeholder copy.pdf');
@@ -310,9 +325,9 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
       rgba: new Uint8Array(one.pixels),
     });
     const [marked, plain] = [picture(first), picture(own)];
-    const place = where(marked, red);
+    const place = where(ringAlone(marked, plain), red);
     expect(differ(plain, marked, round(place, 3)), 'points of the saved page that changed').toBe(0);
-    sitsAlike(ringOn(marked, whole(marked)), drawn, whole(marked));
+    sitsAlike(ringOn(marked, plain, whole(marked)), drawn, whole(marked));
     expect(readFileSync(file).equals(was)).toBe(true);
   });
   await app.close();
@@ -328,20 +343,24 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
     await expect(editor.getByTestId('editor-saved')).toHaveText('Saved');
     await expect(editor.locator('[data-page-words]')).toContainText('Placeholder');
   };
-  const same = async (name: string) => {
-    const shownInEditor = await editorPage(ed);
+  /** The page as the editor and the hall show it now, saved. */
+  const looks = async (name: string) => {
+    const inEditor = await editorPage(ed);
     keep(`${name}-editor`, await ed.screenshot());
+    return { inEditor, inHall: await hall(`${name}-hall`) };
+  };
+  type Looks = Awaited<ReturnType<typeof looks>>;
+  const same = (name: string, ringed: Looks, bare: Looks) => {
     // What is cut off is darker there: the page is what is light.
-    const left = where(shownInEditor, light);
-    const drawn = ringOn(shownInEditor, left);
-    const picture = await hall(`${name}-hall`);
-    const paper = where(picture, light);
-    sitsAlike(ringOn(picture, paper), drawn, paper, `${name}, `);
+    const left = where(ringed.inEditor, light);
+    const drawn = ringOn(ringed.inEditor, bare.inEditor, left);
+    const paper = where(ringed.inHall, light);
+    sitsAlike(ringOn(ringed.inHall, bare.inHall, paper), drawn, paper, `${name}, `);
     // Its own words too: the first dark line of the page stands at the same height.
     const dark = (rgb: readonly [number, number, number]) => rgb.every((c) => c < 90);
     const [mine, theirs] = [
-      where(shownInEditor, dark, round(left, -4)),
-      where(picture, dark, round(paper, -4)),
+      where(ringed.inEditor, dark, round(left, -4)),
+      where(ringed.inHall, dark, round(paper, -4)),
     ];
     expect(
       Math.abs((mine.y - left.y) / left.height - (theirs.y - paper.y) / paper.height) * paper.height,
@@ -349,9 +368,11 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
     ).toBeLessThanOrEqual(6);
   };
   await press('Turn page');
+  await saved();
+  const turned = await looks('turned-bare');
   await ring(ed, [0.2, 0.2], [0.6, 0.5]);
   await saved();
-  await same('turned');
+  same('turned', await looks('turned'), turned);
 
   await press('Cut edges…');
   await press('Cut the empty edge off');
@@ -359,7 +380,15 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
   await expect(ed.getByTestId('pdf-crop-dialog')).toHaveCount(0);
   await expect(editor.getByTestId('page-cut')).toHaveCount(1);
   await saved();
-  await same('cut');
+  const cut = await looks('cut');
+  // The same page once the ring is off it again: chosen on its own line, at its left end, and deleted.
+  const page = await ed.getByTestId('editor-slide').boundingBox();
+  if (!page) throw new Error('no page');
+  await ed.mouse.click(page.x + page.width * (0.4 - 0.2 * Math.SQRT2), page.y + page.height * 0.35);
+  await ed.keyboard.press('Delete');
+  await expect(editor.locator('[data-shape="path"]')).toHaveCount(0);
+  await saved();
+  same('cut', cut, await looks('cut-bare'));
   await app.close();
 });
 
