@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { APPEARANCE_FILE, isNewInstall } from './appearance-file';
 import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
 import { hexToOklch } from '../../shared/appearance/colours/oklch';
@@ -114,6 +114,48 @@ describe('AppearanceService', () => {
     const closedCount = operator.sent.length;
     service.setMoving(true);
     expect(operator.sent).toHaveLength(closedCount);
+  });
+
+  it('draws the window first and the native parts a while later, once however many are tried; Follow asks the computer first', () => {
+    vi.useFakeTimers();
+    try {
+      const service = createConsoleAppearanceService({
+        userData: fresh(),
+        say: () => undefined,
+        nativeAfter: 1000,
+      });
+      const computer = new Computer(true);
+      service.start(computer);
+      const told = vi.fn();
+      computer.on('updated', told);
+      const operator = aWindow();
+      service.track(operator.win as never);
+      service.choose(LIGHT);
+      expect(operator.sent.at(-1)).toMatchObject({ id: LIGHT, base: 'light' });
+      vi.advanceTimersByTime(900);
+      service.choose(DARK);
+      vi.advanceTimersByTime(900);
+      service.choose(LIGHT);
+      vi.advanceTimersByTime(999);
+      expect(computer.themeSource).toBe('system');
+      expect(told).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(computer.themeSource).toBe('light');
+      expect(told).toHaveBeenCalledOnce();
+      service.choose(DARK);
+      service.choose('follow');
+      expect(computer.themeSource).toBe('system');
+      expect(operator.sent.at(-1)).toMatchObject({ id: DARK, base: 'dark' });
+      // What was still to come for a colour left again is not done over it, nor after the end.
+      vi.advanceTimersByTime(5000);
+      expect(computer.themeSource).toBe('system');
+      service.choose(LIGHT);
+      service.stop();
+      vi.advanceTimersByTime(5000);
+      expect(computer.themeSource).toBe('system');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('includes native visibility in the first per-window snapshot, without changing global settings', () => {

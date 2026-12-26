@@ -330,6 +330,37 @@ describe('while the window changes under it', () => {
     gone();
   });
 
+  it('lets the parts go in their new colours at once: no fade from the old ones, and what else moves goes on', async () => {
+    class Fade {
+      cancel = vi.fn();
+    }
+    vi.stubGlobal('CSSTransition', Fade);
+    const [fade, other] = [new Fade(), { cancel: vi.fn() }];
+    const getAnimations = vi.fn(() => {
+      // Asked before they are let go, there would be none yet.
+      expect(held()).toEqual([]);
+      return [fade, other];
+    });
+    vi.stubGlobal('document', Object.assign(document, { getAnimations }));
+    body.append(named('list'));
+    const { turned, gone } = lay();
+    const over = async (change: () => Promise<boolean>) => {
+      const whole = turned(change);
+      for (let i = 0; i < 3; i++) await nextFrame();
+      await whole;
+    };
+    // Refused: nothing has another colour.
+    await over(() => Promise.resolve(false));
+    expect(getAnimations).not.toHaveBeenCalled();
+    await over(() => {
+      html.dataset['appearance'] = 's83';
+      return Promise.resolve(true);
+    });
+    expect(fade.cancel).toHaveBeenCalledOnce();
+    expect(other.cancel).not.toHaveBeenCalled();
+    gone();
+  });
+
   it('never holds the show’s own: LIVE with Next, Back and Oops, the bar with Clear all and Black-out, and the top bar, which measures itself', () => {
     const own = ['live-column', 'arrangement-live', 'layer-bar'].map((testid) => {
       const part = named(testid, {}, named(`in ${testid}`));
