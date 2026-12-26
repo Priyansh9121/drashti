@@ -522,6 +522,24 @@ describe('the drop folder', () => {
     expect(h.service.view().notTaken).toEqual([]);
   });
 
+  it('nothing but files the import stops at: each has its turn, then ever more seldom; a good one that joins them comes in soon (alpha.32)', async () => {
+    const h = setup();
+    const bad = ['A.png', 'B.png', 'C.png', 'D.png', 'E.png', 'F.png'];
+    for (const name of bad) h.stopsAt.add(name);
+    await h.service.setFolder(folder);
+    for (const name of bad) await put(name, `placeholder ${name}`);
+    for (let i = 0; i < 3; i++) await h.settle();
+    const before = h.imports.length;
+    for (let i = 0; i < 20; i++) await h.settle();
+    const tries = h.imports.slice(before).flatMap((i) => i.names);
+    expect([...new Set(tries)].sort(), 'each has its turn').toEqual(bad);
+    for (let i = 0; i < 100; i++) await h.settle();
+    expect(h.imports.length - before, 'of 120 looks').toBeLessThan(20);
+    await put('Z.png', 'placeholder Z');
+    for (let i = 0; i < 3; i++) await h.settle();
+    expect(h.dropped()).toEqual(['Z.png']);
+  });
+
   it('a Cancel holds: what it never came to does not begin again by itself, and says why; a changed file does (alpha.31)', async () => {
     const h = setup();
     await h.service.setFolder(folder);

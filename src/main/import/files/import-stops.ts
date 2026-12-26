@@ -40,10 +40,11 @@ export class ImportStops {
   /** Those that came in or were told of in this look: it is not whatever the file, and none is taken twice. */
   private came = new Set<string>();
   /**
-   * It stops whatever the file: no halving, until something is taken. Whose turn it is next, how many looks go by before,
-   * and what lies there.
+   * It stops whatever the file: no halving, until something is taken. Those that had their turn, the longest ago first (a
+   * look has not all of the folder's files: the one just tried settles anew), what lies in the folder, how many looks go by
+   * before the next try, and how many went by last time.
    */
-  private turn: { next: number; rest: number; there: string } | null = null;
+  private turn: { had: Set<string>; there: string; rest: number; last: number } | null = null;
 
   constructor(private readonly notice: (notice: AutomaticImportNotice) => void) {}
 
@@ -64,6 +65,7 @@ export class ImportStops {
   /** Files gone from the folder are forgotten. */
   keep(files: ReadonlyMap<string, Found>): void {
     for (const name of this.stops.keys()) if (!files.has(name)) this.stops.delete(name);
+    for (const name of this.turn?.had ?? []) if (!files.has(name)) this.turn?.had.delete(name);
   }
 
   clear(): void {
@@ -87,16 +89,20 @@ export class ImportStops {
     this.look = names;
     let over: Taken = 'taken';
     if (this.turn) {
-      const there = JSON.stringify(names.map((name) => [name, files.get(name)]));
-      if (this.turn.there !== there) this.turn = { next: 0, rest: 0, there };
       const { turn } = this;
+      const there = JSON.stringify([...files]);
+      if (turn.there !== there) Object.assign(turn, { there, rest: 0, last: 0.5 });
       if (turn.rest > 0) {
         turn.rest -= 1;
         return true;
       }
-      const one = turn.next++ % names.length;
-      if (turn.next >= names.length) turn.rest = Math.min(LOOKS_MOST, 2 ** (turn.next - names.length));
-      over = await this.some(names.slice(one, one + 1), take);
+      const fresh = names.find((name) => !turn.had.has(name));
+      const one = fresh ?? [...turn.had].find((name) => names.includes(name));
+      if (one === undefined) return true;
+      if (fresh === undefined) turn.rest = turn.last = Math.min(LOOKS_MOST, 2 * turn.last);
+      turn.had.delete(one);
+      turn.had.add(one);
+      over = await this.some([one], take);
     }
     if (this.turn === null && (this.came.size === 0 || goesOn()))
       over = await this.part(names, files, take, goesOn);
@@ -147,7 +153,7 @@ export class ImportStops {
       // Five bad ones beside each other, or the computer? The look's last file tells.
       const over = goesOn() ? await this.some(this.look.slice(-1), take) : came;
       if (over !== 'stopped') return over === 'cancelled' ? over : came;
-      this.turn = { next: 0, rest: 0, there: '' };
+      this.turn = { had: new Set(), there: '', rest: 0, last: 0.5 };
       for (const name of this.row.blamed) this.stops.delete(name);
       this.row.blamed = [];
       return came;
