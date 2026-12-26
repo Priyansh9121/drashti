@@ -293,7 +293,9 @@ export function Menu({
               : entry.checked && <Check size={15} aria-hidden="true" />}
           </span>
           {noteId === undefined ? (
-            <span className="motionui-visual pointer-events-none flex-1">{entry.label}</span>
+            <span className="motionui-visual pointer-events-none min-w-0 flex-1 break-words">
+              {entry.label}
+            </span>
           ) : (
             <span className="motionui-visual pointer-events-none flex min-w-0 flex-1 flex-col">
               <span>{entry.label}</span>
@@ -318,7 +320,8 @@ export function Menu({
       aria-label={label}
       tabIndex={-1}
       onKeyDown={move}
-      style={{ position: 'fixed', left: place.x, top: place.y }}
+      // A choice that names a thing with a long name goes on in a second line, never past the window's side.
+      style={{ position: 'fixed', left: place.x, top: place.y, maxWidth: 'calc(100vw - 8px)' }}
       // A menu taller than the window (`tall`, above) is never taller than it: it scrolls inside itself, kept 4 px in
       // from the window's edges as it is placed, and the arrows bring each choice into sight (bh-opui, 16 Dec). One that
       // fits has no scroller, as in alpha.28 (O38).

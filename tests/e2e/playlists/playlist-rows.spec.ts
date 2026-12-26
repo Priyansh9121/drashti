@@ -16,6 +16,7 @@ import {
 } from '../helpers/helpers';
 import { mouseDrag } from '../helpers/mouse-drag';
 import { makeTestImage, makeTestVideo } from '../helpers/shows/test-media';
+import { problemsNow } from '../helpers/seeing/fit-sweep';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
 
 /*
@@ -629,3 +630,52 @@ for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
     await app.close();
   });
 }
+
+test('a name in one long word stays in its place: a row’s menu, the question before it is deleted, Today’s tile and LIVE’s camera button', async () => {
+  test.setTimeout(180_000);
+  const { app, win, ids, items, playlistId } = await start();
+  const long = `Placeholder${'word'.repeat(40)}`;
+  const camera = 'W'.repeat(60);
+  await win.evaluate(
+    async ({ words, picture, list, long, camera }) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const answers = [
+        await d.library.renamePresentation(words, long),
+        await d.media.rename(picture, long),
+        await d.playlists.rename(list, long),
+        await d.playlists.create('Placeholder other', null, false),
+        await d.videoInputs.add({ name: camera, device: 'Placeholder device', fit: 'fit' }),
+      ];
+      for (const answer of answers) if (!answer.ok) throw new Error(answer.message);
+    },
+    { words: ids.words, picture: ids.picture, list: playlistId, long, camera },
+  );
+  // Today's tile of a playlist opened before cuts its name, and says it whole on hover.
+  const list = (name: string) => win.getByTestId('playlist-node').filter({ hasText: name });
+  await list('Placeholder other').click();
+  await win.getByRole('button', { name: 'Drashti', exact: true }).click();
+  await expect(win.getByTestId('today-recent').getByTitle(long)).toBeVisible();
+  await list(long).click();
+  // LIVE's camera button, where the window is tall enough for its words: cut on their one line, whole on hover.
+  await sizeOperatorWindow(app, win, { width: 1280, height: 800 });
+  const button = win.getByTestId('input-on-audience');
+  await expect(button).toContainText(camera);
+  expect(await problemsNow(button)).toEqual([]);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  // The menu that names it goes on in more lines, whole in the window.
+  await slideRows(win, items.words).first().click({ button: 'right' });
+  const menu = win.getByRole('menu');
+  await expect(menu).toContainText(long);
+  expect(await problemsNow(menu)).toEqual([]);
+  await win.keyboard.press('Escape');
+  // The question says which playlist uses it, and never scrolls sideways.
+  await win.getByTestId('library-button').click();
+  await win.getByTestId('library-tab-media').click();
+  await win.getByTestId('media-item').filter({ hasText: long }).click({ button: 'right' });
+  await win.getByRole('menuitem', { name: 'Delete…' }).click();
+  const question = win.getByTestId('media-remove-confirm');
+  await expect(question).toContainText(`“${long}”`);
+  expect(await problemsNow(question)).toEqual([]);
+  await win.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+});

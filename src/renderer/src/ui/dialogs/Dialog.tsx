@@ -404,7 +404,7 @@ export function Dialog({
                 {title}
               </h2>
               {subtitle && (
-                <div className="mt-0.5 max-w-[70ch] text-sm text-pretty text-muted">
+                <div className="mt-0.5 max-w-[70ch] text-sm text-pretty break-words text-muted">
                   {typeof subtitle === 'string' ? <Words31>{subtitle}</Words31> : subtitle}
                 </div>
               )}
@@ -421,7 +421,10 @@ export function Dialog({
           </header>
           <div
             ref={body}
-            className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', bodyClassName)}
+            className={cx(
+              'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 break-words',
+              bodyClassName,
+            )}
             data-dialog-body=""
             {...(bodyFocusable
               ? {

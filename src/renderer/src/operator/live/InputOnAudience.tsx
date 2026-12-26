@@ -2,6 +2,7 @@ import { useEngine } from '../../engine/engine-store';
 import { Button } from '../../ui/buttons/Button';
 import { cx } from '../../ui/drawing/cx';
 import { Video } from '../../ui/drawing/icons';
+import { Truncate } from '../../ui/lists/Truncate';
 import { toggleInputOnAudience, useChosenInput } from '../../video-inputs/video-inputs-store';
 
 /*
@@ -56,7 +57,12 @@ export function InputOnAudience({
           void toggleInputOnAudience(input.id);
         }}
       >
-        {compact ? <span className="[@media(max-height:699px)]:sr-only">{words}</span> : words}
+        {/* One line, however long the input's name is, so that LIVE's keys never move for it; whole on hover. */}
+        <Truncate
+          text={words}
+          systemTip={!compact}
+          className={compact ? '[@media(max-height:699px)]:sr-only' : undefined}
+        />
       </Button>
     </div>
   );

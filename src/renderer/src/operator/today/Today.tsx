@@ -113,7 +113,9 @@ export function Today() {
                     <CardFan31 playlistId={node.id} itemId={null} />
                     <Thumb picture={pictures.get(node.id)} size="tile" />
                     <span className="min-w-0">
-                      <span className="today-tile-name">{node.name}</span>
+                      <span className="today-tile-name" title={node.name}>
+                        {node.name}
+                      </span>
                       <span className="today-tile-when">
                         <HumanDate30 value={at} now={now} />
                       </span>
