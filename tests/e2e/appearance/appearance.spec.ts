@@ -23,6 +23,7 @@ import {
 import { launchNode } from '../helpers/shows/nodes';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from '../helpers/shows/placeholder-show';
 import { holdClock } from '../helpers/shows/placeholder-slides';
+import { nativePartsFollow } from '../helpers/native-parts';
 
 /*
  * Appearance (Sessions 39–40): the look of Drashti's own windows, chosen in the app and kept per computer.
@@ -234,6 +235,7 @@ for (const family of FAMILIES) {
         }
         await chooseMenuItem(app, `appearance-${id}`);
         await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
+        await nativePartsFollow(app, win);
         await expectNoSeriousA11yIssues(win, `${id}: Pro Mode in a show`);
         await chooseMenuItem(app, 'keyboard-shortcuts');
         await expect(win.getByTestId('keys-sheet')).toBeVisible();

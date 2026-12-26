@@ -18,6 +18,7 @@ import {
 } from '../helpers/helpers';
 import { logText } from '../helpers/log-lines';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
+import { nativePartsFollow } from '../helpers/native-parts';
 
 /*
  * Moving colours (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45; and the owner's
@@ -321,6 +322,7 @@ test('the black and white of Signature stand completely still while a slide is l
       await expect(html(win)).toHaveAttribute('data-moving', 'on');
       await expect(html(win)).toHaveAttribute('data-look-motion', 'sweep');
       await expect(win.locator('.light31')).toHaveCount(0);
+      await nativePartsFollow(app, win);
       await expect
         .poll(() => running(win), { message: `${name}: LIVE's beats have ended, and the light rests` })
         .toBe(0);
