@@ -79,9 +79,10 @@ function ringOn(picture: Decoded, page: Box) {
 }
 /** Two rings sit alike on their pages: each side within two points of the page's picture, counted along that side. */
 function sitsAlike(ring: ReturnType<typeof ringOn>, as: typeof ring, page: Box, name = '') {
+  const both = `${JSON.stringify(ring)} for ${JSON.stringify(as)}, on ${String(page.width)} × ${String(page.height)}`;
   for (const side of ['left', 'top', 'right', 'bottom'] as const) {
     const along = side === 'left' || side === 'right' ? page.width : page.height;
-    expect(Math.abs(ring[side] - as[side]) * along, `${name}${side}`).toBeLessThanOrEqual(2);
+    expect(Math.abs(ring[side] - as[side]) * along, `${name}${side}: ${both}`).toBeLessThanOrEqual(2);
   }
 }
 /**
