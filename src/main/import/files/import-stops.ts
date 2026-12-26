@@ -8,12 +8,16 @@ import type { Found } from '../../playlists/smart-folders';
  * each half by itself, down to the one the process stops at, and the others come in. That one is left alone after three
  * times in a row, the last by itself, and said once: the file as it lies, until it changes or Drashti starts again.
  * Where it stops whatever the file (no memory, a virus scanner), no file is to blame: none is left alone, and one file, the
- * next in turn, is tried at each look until one comes in, and then the others. A Cancel ends it all.
+ * next in turn, is tried at each look until one comes in, and then the others. Once each had its turn the tries come ever
+ * more seldom (alpha.32: five bad files alone in a folder began the process anew every four seconds, for ever), until
+ * another file lies there. A Cancel ends it all.
  */
 
 const STOPS_MAX = 3;
 /** So many files stop it, each by itself, with none taken in the look, and the look's last too: it is not the files. */
 const NOT_THE_FILES = 5;
+/** The most looks that go by between two tries: some four minutes of the drop folder's. */
+const LOOKS_MOST = 64;
 export const STOPS_IT =
   'Drashti could not read it: the import stopped at it each time. It is left where it is; a new copy of it may work.';
 
@@ -35,8 +39,11 @@ export class ImportStops {
   private look: readonly string[] = [];
   /** Those that came in or were told of in this look: it is not whatever the file, and none is taken twice. */
   private came = new Set<string>();
-  /** It stops whatever the file: no halving, and whose turn it is next, until something is taken. */
-  private turn: number | null = null;
+  /**
+   * It stops whatever the file: no halving, until something is taken. Whose turn it is next, how many looks go by before,
+   * and what lies there.
+   */
+  private turn: { next: number; rest: number; there: string } | null = null;
 
   constructor(private readonly notice: (notice: AutomaticImportNotice) => void) {}
 
@@ -79,8 +86,16 @@ export class ImportStops {
     this.came.clear();
     this.look = names;
     let over: Taken = 'taken';
-    if (this.turn !== null) {
-      const one = this.turn++ % names.length;
+    if (this.turn) {
+      const there = JSON.stringify(names.map((name) => [name, files.get(name)]));
+      if (this.turn.there !== there) this.turn = { next: 0, rest: 0, there };
+      const { turn } = this;
+      if (turn.rest > 0) {
+        turn.rest -= 1;
+        return true;
+      }
+      const one = turn.next++ % names.length;
+      if (turn.next >= names.length) turn.rest = Math.min(LOOKS_MOST, 2 ** (turn.next - names.length));
       over = await this.some(names.slice(one, one + 1), take);
     }
     if (this.turn === null && (this.came.size === 0 || goesOn()))
@@ -132,7 +147,7 @@ export class ImportStops {
       // Five bad ones beside each other, or the computer? The look's last file tells.
       const over = goesOn() ? await this.some(this.look.slice(-1), take) : came;
       if (over !== 'stopped') return over === 'cancelled' ? over : came;
-      this.turn = 0;
+      this.turn = { next: 0, rest: 0, there: '' };
       for (const name of this.row.blamed) this.stops.delete(name);
       this.row.blamed = [];
       return came;

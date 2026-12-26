@@ -59,6 +59,24 @@ describe('a file that stops the import’s process', () => {
     expect(new Set(t.asked.slice(before + 1).flat()).size, 'all of them, once one came in').toBe(1000);
   });
 
+  it('is no file at all, and so tried ever more seldom once each had its turn, until another file lies there (alpha.32)', async () => {
+    const names = named(5);
+    const t = folder(names, (part) =>
+      part.includes('Placeholder good.mp4') && part.length === 1 ? 'taken' : 'stopped',
+    );
+    await t.look();
+    const before = t.asked.length;
+    for (let looks = 0; looks < 5; looks++) await t.look();
+    expect(t.asked.slice(before).flat(), 'each in its turn, a look each').toEqual(names);
+    // An hour of looks, one every 4 s.
+    for (let looks = 0; looks < 900; looks++) await t.look();
+    expect(t.asked.length - before).toBeLessThan(5 + 25);
+    names.push('Placeholder good.mp4');
+    const seldom = t.asked.length;
+    for (let looks = 0; looks < 6; looks++) await t.look();
+    expect(t.asked.slice(seldom).flat()).toContain('Placeholder good.mp4');
+  });
+
   it('is each of many beside each other: the good ones after them come in, in the same look', async () => {
     const names = named(10);
     const bad = names.slice(0, 5);
