@@ -65,7 +65,7 @@ export function ChatList({
               <span
                 aria-hidden="true"
                 data-testid="chat-sender"
-                className={cx('text-xs font-semibold text-heading', WRAP)}
+                className={cx('own-name text-xs font-semibold text-heading', WRAP)}
               >
                 {r.name}
               </span>

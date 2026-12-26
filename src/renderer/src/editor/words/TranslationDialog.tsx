@@ -164,7 +164,13 @@ export function TranslationDialog({ onClose, readOnly }: { onClose: () => void; 
             </Field>
             {groups.map((group) => (
               <div key={group.id} className="space-y-2 rounded-sm border border-line p-2">
-                <Field label={`${group.name} translation`}>
+                <Field
+                  label={
+                    <>
+                      <bdi>{group.name}</bdi> translation
+                    </>
+                  }
+                >
                   <Select
                     value={route?.groups[group.id] ?? ''}
                     disabled={readOnly}
@@ -180,7 +186,14 @@ export function TranslationDialog({ onClose, readOnly }: { onClose: () => void; 
                   </Select>
                 </Field>
                 {group.screens.map((screen) => (
-                  <Field key={screen.id} label={`${screen.name} translation`}>
+                  <Field
+                    key={screen.id}
+                    label={
+                      <>
+                        <bdi>{screen.name}</bdi> translation
+                      </>
+                    }
+                  >
                     <Select
                       value={route?.outputs[screen.id] ?? ''}
                       disabled={readOnly}

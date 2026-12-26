@@ -19,6 +19,7 @@ import { useArrival, useLeaving } from '../movement/motion';
 import { usePlace31 } from './notice-arrival';
 import { focusQuietly } from './quiet-focus';
 import { refusalInSight31 } from '../refusal';
+import { ownNames } from '../own-names';
 import './layout-dialogs.css';
 
 /*
@@ -401,7 +402,7 @@ export function Dialog({
                 id={titleId}
                 className="font-display text-lg leading-snug font-bold break-words text-balance"
               >
-                {title}
+                {ownNames(title)}
               </h2>
               {subtitle && (
                 <div className="mt-0.5 max-w-[70ch] text-sm text-pretty break-words text-muted">

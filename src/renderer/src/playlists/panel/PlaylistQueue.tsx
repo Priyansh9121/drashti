@@ -69,7 +69,15 @@ export function PlaylistQueue({ platform }: { platform: string }) {
       }}
     >
       <div data-list-band="playlist" className="arrangement-list-band sr-only">
-        <h2 title={node?.name}>Playlist{node ? ` · ${node.name}` : ''}</h2>
+        <h2 title={node?.name}>
+          Playlist
+          {node && (
+            <>
+              {' '}
+              · <bdi>{node.name}</bdi>
+            </>
+          )}
+        </h2>
         <span>{plural(items.length, 'item')}</span>
       </div>
       <ul aria-label={`Items in ${node?.name ?? 'the playlist'}`}>

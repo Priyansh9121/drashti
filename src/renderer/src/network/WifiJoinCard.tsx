@@ -28,7 +28,11 @@ export function WifiJoinSummary({ details }: { details: WifiJoinDetails }) {
         <QrCode text={encodeWifiQr(details)} label="QR code to join the Wi-Fi, before pairing with Drashti" />
       </div>
       <div className="min-w-0 flex-1 basis-40 space-y-2">
-        <p className="text-sm font-medium break-words text-fg" data-testid="wifi-network-name" {...PRIVATE}>
+        <p
+          className="own-name text-sm font-medium break-words text-fg"
+          data-testid="wifi-network-name"
+          {...PRIVATE}
+        >
           {details.ssid}
         </p>
         <p className="text-xs text-muted" {...PRIVATE}>

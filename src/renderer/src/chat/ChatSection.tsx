@@ -170,7 +170,7 @@ export function ChatPeople({
                 <span data-lift-face="" className="min-w-0 flex-1">
                   <span
                     className={cx(
-                      'block text-sm break-words [overflow-wrap:anywhere]',
+                      'own-name block text-sm break-words [overflow-wrap:anywhere]',
                       // Without a name, muted, never italic: names may be Gujarati or Hindi (ui29 audit TL9).
                       m.named ? 'text-fg' : 'text-muted',
                     )}

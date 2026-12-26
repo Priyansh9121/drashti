@@ -197,12 +197,12 @@ export function FlowReadList({
       {(flow.title !== undefined || flow.subtitle !== undefined) && (
         <div>
           {flow.title !== undefined && (
-            <p className="text-sm font-bold break-words" lang={langOf(flow.title)}>
+            <p className="own-name text-sm font-bold break-words" lang={langOf(flow.title)}>
               {flow.title}
             </p>
           )}
           {flow.subtitle !== undefined && (
-            <p className="text-xs break-words text-muted" lang={langOf(flow.subtitle)}>
+            <p className="own-name text-xs break-words text-muted" lang={langOf(flow.subtitle)}>
               {flow.subtitle}
             </p>
           )}

@@ -54,6 +54,7 @@ import {
   recentCards,
   type TodayPicture,
 } from './today-view';
+import { ownNames } from '../../ui/own-names';
 import './layout-today.css';
 
 /*
@@ -113,7 +114,7 @@ export function Today() {
                     <CardFan31 playlistId={node.id} itemId={null} />
                     <Thumb picture={pictures.get(node.id)} size="tile" />
                     <span className="min-w-0">
-                      <span className="today-tile-name" title={node.name}>
+                      <span className="own-name today-tile-name" title={node.name}>
                         {node.name}
                       </span>
                       <span className="today-tile-when">
@@ -152,7 +153,7 @@ function Greeting({ now }: { now: Date }) {
     <header data-headline-light="" className="today-head">
       <p data-today-date="" className="today-date" title={dateLine(now)}>
         <HumanDate30 value={now} now={now} />
-        {calendar && <span className="today-samvat">{samvatLine(calendar, 'en')}</span>}
+        {calendar && <span className="today-samvat">{ownNames(samvatLine(calendar, 'en'))}</span>}
       </p>
       <h2 lang="gu" data-today-greeting="" className="today-greeting font-display">
         <WordReveal31 text="જય સ્વામિનારાયણ" />
@@ -235,10 +236,16 @@ function Continue({ card, now, picture }: { card: ContinueCard; now: Date; pictu
               ''
             )}
           </p>
-          <p className="today-card-name">{card.node.name}</p>
+          <p className="own-name today-card-name">{card.node.name}</p>
           <p className="today-card-meta">
             <RollNumber30 value={card.node.itemCount} /> {card.node.itemCount === 1 ? 'item' : 'items'}
-            {row !== null && ` · last up: ${row}${slide === null ? '' : `, slide ${String(slide)}`}`}
+            {row !== null && (
+              <>
+                {' '}
+                · last up: <bdi>{row}</bdi>
+                {slide !== null && `, slide ${String(slide)}`}
+              </>
+            )}
           </p>
           <div data-tilt-still="" className="today-actions">
             <Button

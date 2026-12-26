@@ -253,7 +253,7 @@ export function WallpaperTileView({
           )}
         </span>
         {picker ? (
-          <span data-wallpaper-name="" title={wallpaper.name}>
+          <span data-wallpaper-name="" title={wallpaper.name} className="own-name">
             {wallpaper.name}
           </span>
         ) : (
@@ -313,8 +313,8 @@ function DeleteQuestion() {
       testId="wallpaper-delete-confirm"
     >
       <p>
-        The screens show “{asking.name}” whenever nothing is up. Without it they show black, until another is
-        chosen. Undo brings it back.
+        The screens show “<bdi>{asking.name}</bdi>” whenever nothing is up. Without it they show black, until
+        another is chosen. Undo brings it back.
       </p>
     </ConfirmDialog>
   );

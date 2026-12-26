@@ -6,6 +6,7 @@ import { drawTick31, ownAnswer31, sameButForNumbers31, swapWords31 } from '../..
 import { lightWords31, workingWords31 } from '../../motion/answers/work-light';
 import { CircleCheck } from '../drawing/icons';
 import { useConsoleMotion30 } from '../buttons/use-console-motion';
+import { ownNames } from '../own-names';
 
 /** What changes the look of a window, and so the ground its words stand on. */
 const LOOK = ['class', 'style', 'data-theme', 'data-appearance', 'data-window-look'];
@@ -67,7 +68,7 @@ export function Words31({ children, working: saysSo }: { children: string; worki
   }, [children]);
   return (
     <span ref={box} data-words31="" data-working={working ? '' : undefined}>
-      <span>{children}</span>
+      <span>{ownNames(children)}</span>
       {working && <WorkLight31 words={children} />}
     </span>
   );

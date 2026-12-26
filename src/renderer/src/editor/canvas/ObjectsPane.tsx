@@ -8,6 +8,7 @@ import { elementName } from './objects';
 import { arrange, canMoveInOrder, mapElements } from '../ops';
 import { addTextBox } from '../AddTools';
 import { finishTextEditing } from '../words/TextBoxEditor';
+import { ownNames } from '../../ui/own-names';
 
 export function ObjectsPane({ slide }: { slide: EditSlide }) {
   const selection = useEditor((s) => s.selection);
@@ -83,7 +84,7 @@ export function ObjectsPane({ slide }: { slide: EditSlide }) {
                       }}
                       onDoubleClick={() => startEditing(el.id)}
                     >
-                      <span className="truncate">{name}</span>
+                      <span className="truncate">{ownNames(name)}</span>
                     </Button>
                     <Button
                       size="sm"

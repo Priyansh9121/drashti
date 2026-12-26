@@ -270,7 +270,8 @@ export function StreamPanel() {
             {status.inputs.message && <Notice tone="warning">{status.inputs.message}</Notice>}
             {profile && preset && (
               <p className="text-xs text-muted" data-testid="stream-profile">
-                Profile: {profile.name} · {preset.label} ({preset.height}p, {preset.videoKbps / 1000} Mbps)
+                Profile: <bdi>{profile.name}</bdi> · {preset.label} ({preset.height}p,{' '}
+                {preset.videoKbps / 1000} Mbps)
               </p>
             )}
           </section>

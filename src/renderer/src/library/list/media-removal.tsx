@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../ui/dialogs/Dialog';
 import { loadMedia, useMedia } from './library-store';
 import { describeSome, pushRemoval } from '../undo/undo';
 import { dustAway31, gatherBack31 } from '../../motion/showpieces/dust';
+import { ownNames } from '../../ui/own-names';
 
 /*
  * Deleting media (Session 26a): the media list's Delete key, its rows' trash
@@ -98,7 +99,7 @@ export function MediaRemoveConfirm({ undoKey }: { undoKey: string }) {
           <p>{count === 1 ? 'It is used in:' : 'They are used in:'}</p>
           <ul className="list-disc space-y-0.5 pl-5" data-testid="media-usage">
             {lines.map((line) => (
-              <li key={line}>{line}</li>
+              <li key={line}>{ownNames(line)}</li>
             ))}
           </ul>
         </>

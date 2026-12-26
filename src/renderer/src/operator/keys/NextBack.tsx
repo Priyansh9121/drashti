@@ -283,10 +283,10 @@ export function NextBack({
         <span className="font-semibold tracking-wide text-faint uppercase">Up next</span>{' '}
         <span className={next === null ? undefined : 'font-medium text-fg'}>
           {ordinal === '' ? (
-            words
+            <bdi>{words}</bdi>
           ) : (
             <>
-              {captionParts.label}
+              <bdi>{captionParts.label}</bdi>
               {/* In the Console its slide's number is up beside "Up next", where a long name cannot cut it off. */}
               <bdi data-up-next-number="">{ordinal}</bdi>
               {captionParts.extra}

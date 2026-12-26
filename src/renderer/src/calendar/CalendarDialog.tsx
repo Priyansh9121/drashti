@@ -12,6 +12,7 @@ import { LineFigure } from '../ui/drawing/LineFigure';
 import { EmptyState } from '../ui/panels/States';
 import { connectCalendar, openCalendar, useCalendar } from './calendar-store';
 import { MoreAbout } from '../ui/panels/MoreAbout';
+import { ownNames } from '../ui/own-names';
 
 /*
  * The Calendar dialog (Pro Mode; Timers › Calendar): today's Samvat date and
@@ -28,8 +29,13 @@ export function TodayLines({ day }: { day: CalendarDay }) {
         const festivals = festivalsLine(day, lang);
         return (
           <p key={lang} lang={lang} className="text-sm">
-            {samvatLine(day, lang)}
-            {festivals && <strong className="text-warning-fg">{` · ${festivals}`}</strong>}
+            {ownNames(samvatLine(day, lang))}
+            {festivals && (
+              <strong className="text-warning-fg">
+                {' '}
+                · <bdi>{festivals}</bdi>
+              </strong>
+            )}
           </p>
         );
       })}
@@ -40,7 +46,7 @@ export function TodayLines({ day }: { day: CalendarDay }) {
 function CalendarRow({ c, onRemove }: { c: CalendarInfo; onRemove: () => void }) {
   return (
     <tr data-testid="calendar-row" className="border-t border-line">
-      <td className="py-1.5 pr-3 font-medium">{c.name}</td>
+      <td className="own-name py-1.5 pr-3 font-medium">{c.name}</td>
       <td className="py-1.5 pr-3 whitespace-nowrap text-muted tabular-nums">
         <HumanDate30 value={c.firstDate} /> to <HumanDate30 value={c.lastDate} />
       </td>

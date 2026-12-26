@@ -1,5 +1,6 @@
 import type { DataAttributes } from '../drawing/cx';
 import { cx } from '../drawing/cx';
+import { ownNames } from '../own-names';
 
 /**
  * Text cut off with an ellipsis when it does not fit, shown in full on hover
@@ -28,7 +29,7 @@ export function Truncate({
           <span className="max-w-full shrink-0 truncate whitespace-pre">{whole}</span>
         </>
       ) : (
-        text
+        ownNames(text)
       )}
     </span>
   );

@@ -551,9 +551,10 @@ body.web {
     font-family: inherit;
   }
 
-  /* A name or a slide's words on one line go the way they are written, Hebrew and Arabic from the right (alpha.31), and
+  /* A name (own-name where it may take more lines) or a slide's words on one line go the way they are written, Hebrew and Arabic from the right (alpha.31), and
      stand where the row's other names stand. */
   .truncate,
+  .own-name,
   .arrangement-queue-name,
   [data-testid='live-text'] {
     unicode-bidi: plaintext;

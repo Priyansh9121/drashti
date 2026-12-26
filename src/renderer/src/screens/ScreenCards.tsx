@@ -130,7 +130,7 @@ function GroupsLine({ groups, showing }: { groups: ScreenGroupConfig[]; showing:
         const n = g.screens.length;
         return (
           <li key={g.id}>
-            {g.name}:{' '}
+            <bdi>{g.name}</bdi>:{' '}
             {n === 0
               ? 'no display yet'
               : `${String(n)} screen${n === 1 ? '' : 's'}, ${String(showing.get(g.id) ?? 0)} showing`}

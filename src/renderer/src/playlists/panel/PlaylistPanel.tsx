@@ -897,7 +897,10 @@ function TemplateList() {
                   <BookTemplate size={16} aria-hidden="true" className="shrink-0 text-muted" />
                   {/* Its whole name, on a second line where it must: two templates' names begin alike. */}
                   <span className="min-w-0 flex-1">
-                    <span title={t.name} className="line-clamp-2 leading-normal [overflow-wrap:anywhere]">
+                    <span
+                      title={t.name}
+                      className="own-name line-clamp-2 leading-normal [overflow-wrap:anywhere]"
+                    >
                       {t.name}
                     </span>
                     <span className="block text-xs text-muted tabular-nums">

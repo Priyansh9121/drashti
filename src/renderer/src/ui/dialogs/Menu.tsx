@@ -22,6 +22,7 @@ import { Kbd } from '../drawing/Kbd';
 import { budMenu31 } from '../buttons/goo-menu';
 import { leave, useArrival } from '../movement/motion';
 import { onPagePress } from '../buttons/page-press';
+import { ownNames } from '../own-names';
 import { leaveTransient } from '../movement/transient-motion';
 import { Tooltip } from '../panels/Tooltip';
 
@@ -294,11 +295,11 @@ export function Menu({
           </span>
           {noteId === undefined ? (
             <span className="motionui-visual pointer-events-none min-w-0 flex-1 break-words">
-              {entry.label}
+              {ownNames(entry.label)}
             </span>
           ) : (
             <span className="motionui-visual pointer-events-none flex min-w-0 flex-1 flex-col">
-              <span>{entry.label}</span>
+              <span>{ownNames(entry.label)}</span>
               <span id={noteId} className="max-w-72 text-xs text-muted" data-testid="menu-note">
                 {entry.note}
               </span>

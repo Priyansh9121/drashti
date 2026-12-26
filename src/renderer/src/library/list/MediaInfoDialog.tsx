@@ -163,7 +163,7 @@ function Part({ section }: { section: DetailSection }) {
         {section.rows.map((row) => (
           <div key={row.label} data-label={row.label} className="flex gap-3">
             <dt className="w-28 shrink-0 text-muted">{row.label}</dt>
-            <dd className="min-w-0 flex-1 break-words">{row.value}</dd>
+            <dd className="own-name min-w-0 flex-1 break-words">{row.value}</dd>
           </div>
         ))}
       </dl>
