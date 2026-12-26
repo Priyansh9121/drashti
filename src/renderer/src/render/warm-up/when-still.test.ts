@@ -195,6 +195,25 @@ describe('what a graphics chip makes for the first time', () => {
     expect(over.seen.turns).toBe(1);
   });
 
+  it('goes behind the others from when nothing that it has left is in what is open', async () => {
+    const order: string[] = [];
+    const turns = (name: string, count: number, last?: () => boolean) =>
+      still.whenStill({
+        chip: true,
+        turn: () => (order.push(name), order.filter((one) => one === name).length < count ? 'more' : 'none'),
+        ...(last && { last }),
+      });
+    // Two of its four are open: those first, then all of the others.
+    turns('change', 4, () => order.filter((one) => one === 'change').length >= 2);
+    turns('lower third', 3);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(order).toEqual([
+      ...['change', 'change'],
+      ...['lower third', 'lower third', 'lower third'],
+      ...['change', 'change'],
+    ]);
+  });
+
   it('stops where it is as a film begins, and gives back what it held', async () => {
     const { seen } = wants(100, 100, true);
     await vi.advanceTimersByTimeAsync(4000);
