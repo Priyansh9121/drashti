@@ -77,38 +77,54 @@ const pressable = (page: Page) =>
   );
 
 const STILL = ['show-back', 'show-next', 'show-oops', 'blackout-button', 'clear-all-button'];
-const standing = (page: Page) =>
-  page.evaluate((ids) => {
-    const out: Record<string, string> = {};
-    for (const id of ids) {
-      const el =
-        document.querySelector(`[data-testid="${id}"]`) ??
-        (id === 'clear-all-button' ? document.querySelector('[data-bar-room="clear-all"]') : null);
-      const r = el?.getBoundingClientRect();
-      // Where Simple Mode's live column has too little room it scrolls as one (LiveColumn.tsx, since alpha.25): by the
-      // wheel only, and that is not a control that moved.
-      const scrolled = el?.closest('[data-testid="live-scroll"]')?.scrollTop ?? 0;
-      if (r && r.width > 0) out[id] = `${r.x.toFixed(0)},${(r.y + scrolled).toFixed(0)}`;
-    }
-    const root = document.scrollingElement;
-    // The live column's own parts and their heights, to say what grew when a control has moved.
-    const column = document
-      .querySelector('[data-testid="show-next"]')
-      ?.closest('[data-testid="column-right"]');
-    const parts = [...(column?.querySelectorAll('*') ?? [])].flatMap((el) => {
-      const r = el.getBoundingClientRect();
-      const name = el instanceof HTMLElement ? (el.dataset['testid'] ?? el.className.slice(0, 50)) : '';
-      return r.height > 0 && name !== '' ? [`${name} ${r.y.toFixed(0)}+${r.height.toFixed(0)}`] : [];
-    });
-    return {
-      out,
-      parts,
-      mode: document.querySelector('[data-testid="simple-mode"]') ? ('simple' as const) : ('pro' as const),
-      sideways: root ? root.scrollWidth - root.clientWidth : 0,
-      long: ((globalThis as Watched).a31Watch?.long ?? []).splice(0),
-      gone: document.querySelector('.console-mode-group, [data-testid="column-right"]') === null,
-    };
-  }, STILL);
+/** Where they stand; `rests`: once the window's new size or mode has them the same for three frames, within a second. */
+const standing = (page: Page, rests = false) =>
+  page.evaluate(
+    async ({ ids, rests }) => {
+      const read = () => {
+        const out: Record<string, string> = {};
+        for (const id of ids) {
+          const el =
+            document.querySelector(`[data-testid="${id}"]`) ??
+            (id === 'clear-all-button' ? document.querySelector('[data-bar-room="clear-all"]') : null);
+          const r = el?.getBoundingClientRect();
+          // Where Simple Mode's live column has too little room it scrolls as one (LiveColumn.tsx, since alpha.25): by the
+          // wheel only, and that is not a control that moved.
+          const scrolled = el?.closest('[data-testid="live-scroll"]')?.scrollTop ?? 0;
+          if (r && r.width > 0) out[id] = `${r.x.toFixed(0)},${(r.y + scrolled).toFixed(0)}`;
+        }
+        return out;
+      };
+      let out = read();
+      let alike = rests ? 0 : 3;
+      for (const began = performance.now(); alike < 3 && performance.now() - began < 1000;) {
+        await new Promise(requestAnimationFrame);
+        const now = read();
+        alike = JSON.stringify(now) === JSON.stringify(out) ? alike + 1 : 0;
+        out = now;
+      }
+      const root = document.scrollingElement;
+      // The live column's own parts and their heights, to say what grew when a control has moved.
+      const column = document
+        .querySelector('[data-testid="show-next"]')
+        ?.closest('[data-testid="column-right"]');
+      const parts = [...(column?.querySelectorAll('*') ?? [])].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        const name = el instanceof HTMLElement ? (el.dataset['testid'] ?? el.className.slice(0, 50)) : '';
+        return r.height > 0 && name !== '' ? [`${name} ${r.y.toFixed(0)}+${r.height.toFixed(0)}`] : [];
+      });
+      return {
+        out,
+        rested: alike >= 3,
+        parts,
+        mode: document.querySelector('[data-testid="simple-mode"]') ? ('simple' as const) : ('pro' as const),
+        sideways: root ? root.scrollWidth - root.clientWidth : 0,
+        long: ((globalThis as Watched).a31Watch?.long ?? []).splice(0),
+        gone: document.querySelector('.console-mode-group, [data-testid="column-right"]') === null,
+      };
+    },
+    { ids: STILL, rests },
+  );
 
 test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after each one, and no show control moves`, async () => {
   test.setTimeout(45 * 60_000);
@@ -166,12 +182,27 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
     let mode: 'pro' | 'simple' = 'pro';
     let places = new Map<string, string>();
     let parts: string[] = [];
-    const settle = async () => {
-      await sizeOperatorWindow(app, win, { width: size[0], height: size[1] });
-      places = new Map();
-    };
-    await settle();
     let longest = 0;
+    const heard = (long: Watch['long']) => {
+      for (const t of long) {
+        longest = Math.max(longest, t.ms);
+        if (t.ms >= LONG_MS) problem(`stood still for ${String(t.ms)} ms`);
+      }
+    };
+    // LIVE's picture and what its block gives take a new width a frame or two after the columns have it: from there on
+    // nothing moves, the first act after it included. A key pressed 9 ms after a new size was blamed for those frames.
+    const settle = async () => {
+      const now = await standing(win, true);
+      heard(now.long);
+      if (!now.rested) problem('its show controls still moved a second after a new size or mode');
+      places = new Map(Object.entries(now.out));
+      parts = now.parts;
+    };
+    const resize = async () => {
+      await sizeOperatorWindow(app, win, { width: size[0], height: size[1] });
+      await settle();
+    };
+    await resize();
     for (let step = 0; step < STEPS; step++) {
       if (step % 250 === 249) {
         mode = mode === 'pro' ? 'simple' : 'pro';
@@ -189,12 +220,12 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
           (m) => (m === 'simple') === (document.querySelector('[data-console-mode="simple"]') !== null),
           mode,
         );
-        places = new Map();
+        await settle();
       }
       if (step % 80 === 79) {
         size = pick(SIZES);
         acts.push(`${String(size[0])} × ${String(size[1])}`);
-        await settle();
+        await resize();
       }
       const act = next();
       if (act < 0.72) {
@@ -227,29 +258,27 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
       const now = await standing(win);
       const waited = Date.now() - began;
       if (waited > 1500) problem(`the window answered after ${String(waited)} ms`);
-      for (const t of now.long) {
-        longest = Math.max(longest, t.ms);
-        if (t.ms >= LONG_MS) problem(`stood still for ${String(t.ms)} ms`);
-      }
+      heard(now.long);
       if (now.gone) problem('the window’s own parts are gone');
       if (now.sideways > 0) problem(`scrolls sideways by ${String(now.sideways)} px`);
-      // A double-click on Pro or Simple changed the mode, whose controls have their own places.
+      // A press on Pro or Simple changed the mode, whose controls have their own places.
       if (now.mode !== mode) {
         mode = now.mode;
-        places = new Map();
-      }
-      for (const [id, at] of Object.entries(now.out)) {
-        const was = places.get(id);
-        if (was !== undefined && was !== at) {
-          const added = now.parts.filter((part) => !parts.includes(part)).slice(0, 12);
-          const gone = parts.filter((part) => !now.parts.includes(part)).slice(0, 12);
-          problem(
-            `${id} moved ${was} -> ${at} (${mode} ${String(size[0])} × ${String(size[1])}); before: ${gone.join('; ')}; now: ${added.join('; ')}`,
-          );
+        await settle();
+      } else {
+        for (const [id, at] of Object.entries(now.out)) {
+          const was = places.get(id);
+          if (was !== undefined && was !== at) {
+            const added = now.parts.filter((part) => !parts.includes(part)).slice(0, 12);
+            const gone = parts.filter((part) => !now.parts.includes(part)).slice(0, 12);
+            problem(
+              `${id} moved ${was} -> ${at} (${mode} ${String(size[0])} × ${String(size[1])}); before: ${gone.join('; ')}; now: ${added.join('; ')}`,
+            );
+          }
+          places.set(id, at);
         }
-        places.set(id, at);
+        parts = now.parts;
       }
-      parts = now.parts;
       // What opened a window of its own is closed again, so the run stays with the operator's.
       if (step % 40 === 39)
         for (const page of app.windows())
