@@ -295,6 +295,10 @@
     & > span[title] {
       display: none;
     }
+    /* The slider takes what the keys leave, less than its own 160 px where a scroll bar takes room beside it (Windows). */
+    & > :last-child {
+      min-width: 0;
+    }
   }
 }
 
