@@ -430,6 +430,8 @@ export function PanelKindKeeper() {
           style={move}
         >
           <Radio size={8} aria-hidden="true" />
+          {/* And the soft shade of a box that is itself out of sight, cut by this one's round corners (26 Dec 2026). */}
+          <span className="absolute -top-6 left-1 h-[3px] w-3" style={{ boxShadow: '0 28px 4px #3c4a5a' }} />
         </span>
         {/* A pixel in from the layer's edge: a layer all of one colour is shown as that colour and never drawn. */}
         <span className="absolute inset-px bg-panel" />

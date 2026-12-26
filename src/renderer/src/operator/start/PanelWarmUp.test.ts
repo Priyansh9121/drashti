@@ -202,6 +202,8 @@ describe('the primary button’s kind, kept in use', () => {
     // then, and the cache holds 512 (stream-panel-warm.spec.ts, 25 Dec 2026).
     const [first = '', flat = ''] = keeper().split(/(?=<span[^>]*data-testid="panel-kind-keeper")/u);
     expect(first).toContain('<svg');
+    // The panel's soft shade under round corners, beside an icon: drawn multisampled (seen made anew, 26 Dec 2026).
+    expect(first).toMatch(/overflow-hidden rounded-lg.*<svg.*box-shadow:0 28px 4px/u);
     expect(flat).toMatch(/^<span[^>]*aria-hidden="true"[^>]*inert=""[^>]*data-chip-warm-up=""/u);
     expect(flat).toMatch(/class="[^"]*overflow-hidden will-change-transform"/u);
     expect(flat).not.toContain('<svg');
