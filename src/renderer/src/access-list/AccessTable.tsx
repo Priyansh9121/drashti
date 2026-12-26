@@ -353,6 +353,8 @@ export function AccessTable({
     <div
       ref={box}
       className="min-h-0 flex-1 overflow-auto bg-panel"
+      // A row the keyboard comes to stands under the headings, never behind them.
+      style={{ scrollPaddingTop: HEADER }}
       data-testid="access-table"
       data-count={people.length}
       onScroll={(e) => {

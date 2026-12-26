@@ -47,7 +47,7 @@ function InputRow({
   const pick = pickInput(input.name);
   return (
     <li
-      className={`${rowClass({ selected: live })} group relative flex flex-col`}
+      className={`${rowClass({ selected: live })} group relative @container/input flex flex-col`}
       data-testid="video-input-row"
       data-name={input.name}
       data-live={live ? 'true' : undefined}
@@ -71,7 +71,8 @@ function InputRow({
         }}
         className="flex h-14 min-w-0 items-center gap-2 pr-[4.5rem] pl-1.5 text-left"
       >
-        <InputPicture capture={capture} className="w-16 shrink-0" />
+        {/* Smaller in the narrowest column: its name kept 40 px there, "Plac…". */}
+        <InputPicture capture={capture} className="w-16 shrink-0 @max-[15rem]/input:w-10" />
         <span className="min-w-0 flex-1">
           <Truncate text={input.name} className="text-sm" />
           <span className="block truncate text-xs text-muted" data-testid="video-input-note">

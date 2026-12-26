@@ -275,13 +275,17 @@ export function StudioApp() {
         <StudioList upId={upId} />
         <main className="flex min-w-0 flex-1 flex-col">
           {/* In the smallest window the 16 px the settings took come from the space around, never from the preview. */}
-          <div className="flex min-h-0 flex-1 gap-4 p-4 max-[1100px]:gap-3 max-[1100px]:px-2.5">
+          {/* Narrower than the window's own least width (enlarged to 200 %): its settings under the picture, all scrolling. */}
+          <div className="flex min-h-0 flex-1 gap-4 p-4 max-[1100px]:gap-3 max-[1100px]:px-2.5 max-[760px]:flex-col max-[760px]:overflow-y-auto">
             {/* The preview the screens' shape at any size of the window (alpha.27, ui-editor12: in a wide, short window
                 its height ran out first and it was squeezed, 2.15:1 at 1920 × 800, the lower third drawn too high).
                 The section is the size it is given; the preview with its row and words under it is as wide as the
                 section, or as wide as 16:9 allows in its height less theirs, in the middle (4.75rem: two 0.5rem
                 gaps, the 1.75rem row, two 1rem lines of words; it is one line where there is the width for it). */}
-            <section aria-label="Preview" className="min-w-0 flex-1 [container-type:size]">
+            <section
+              aria-label="Preview"
+              className="min-w-0 flex-1 [container-type:size] max-[760px]:h-64 max-[760px]:flex-none"
+            >
               <div className="mx-auto flex w-[min(100%,calc((100cqh-4.75rem)*16/9))] flex-col gap-2">
                 <StudioPreview
                   input={draft}
@@ -340,7 +344,7 @@ export function StudioApp() {
             </section>
             {/* Wide enough for its five words whole in one row: one groove, the chosen one its key, as the Library and Sabha
                 flow in the main window. */}
-            <section aria-label="Its settings" className="flex w-88 shrink-0 flex-col">
+            <section aria-label="Its settings" className="flex w-88 shrink-0 flex-col max-[760px]:w-full">
               <div
                 role="tablist"
                 data-console-choice-group=""
