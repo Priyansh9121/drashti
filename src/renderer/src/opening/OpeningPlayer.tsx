@@ -1,5 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type OpeningPlan, OPENING_TIMES, OPENING_ZOOM } from '../../../shared/wallpapers/opening';
+import {
+  OPENING_FILM_FIELD,
+  OPENING_ZOOM,
+  type OpeningPlan,
+  openingTimesOf,
+} from '../../../shared/wallpapers/opening';
 import { cx } from '../ui/drawing/cx';
 import { Art } from '../ui/drawing/Art';
 import { LitLamp } from '../ui/drawing/Mark';
@@ -8,7 +13,14 @@ import { type OpeningClip, type OpeningPath, openingPath, wantsMotion } from './
 import { photoWait } from './opening-order';
 import { openingSound, type OpeningSoundPlayer } from './opening-sound';
 import { OPENING_REVEAL } from '../../../shared/wallpapers/opening-light';
-import { glowAtRest, glowFrames, glowGradient, revealLight } from './opening-reveal';
+import {
+  FILM_GLOW,
+  filmGlowFrames,
+  glowAtRest,
+  glowFrames,
+  glowGradient,
+  revealLight,
+} from './opening-reveal';
 
 /*
  * The opening as it plays (Session 55; alpha.16, the owner's words of 11 Nov 2026: shared/wallpapers/opening.ts): one photo for
@@ -58,7 +70,7 @@ const token = (name: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease';
 
 /** Every part's Web Animation (the caller gives them all one start time, in the same task); the last ends it. */
-function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
+function animate(root: HTMLElement, path: OpeningPath, still: boolean, film: OpeningPlan['film']) {
   const out: Animation[] = [];
   let zoom: Animation | undefined;
   // Each held at its first frame until it starts and at its last after.
@@ -67,7 +79,7 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
     out.push(animation);
     return animation;
   };
-  const t = OPENING_TIMES;
+  const t = openingTimesOf({ film });
   const photo = root.querySelector<HTMLElement>('[data-opening-photo]');
   const clip = path === 'motion' ? root.querySelector<HTMLVideoElement>('[data-opening-clip]') : null;
   const lamp = root.querySelector<HTMLElement>('[data-opening-lamp]');
@@ -75,12 +87,12 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
   // The lamp-light: blooms from its ember and recedes as what it shows comes up through it, then washes out over the
   // whole as it settles; still, a crossfade to the photo (opening-reveal.ts).
   let lit: Animation | undefined;
-  if (glow) {
-    const g = glowFrames(still, {
-      out: token('--ease-out'),
-      inOut: token('--ease-in-out'),
-      in: token('--ease-in'),
-    });
+  const ease = { out: token('--ease-out'), inOut: token('--ease-in-out'), in: token('--ease-in') };
+  if (glow && film) {
+    // A film's glow is the light its doors let out: over the whole as it goes into the window.
+    if (!still) lit = run(glow, filmGlowFrames(ease), t.fadeOut.start - FILM_GLOW.before, FILM_GLOW.length);
+  } else if (glow) {
+    const g = glowFrames(still, ease);
     lit = run(glow, g.frames, 0, g.duration);
   }
   // The lamp alone comes up through the glow as it recedes; still, a plain crossfade from the field.
@@ -89,8 +101,9 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean) {
     // The push-in, up at once: its own frames moving it, its first the photo exactly (the photo stays beneath it).
     clip.style.opacity = '1';
   } else if (photo) {
-    // The photo, up at once under the glow (the owner, 11 Dec ~23:54).
-    photo.style.opacity = '1';
+    // The photo, up at once under the glow (the owner, 11 Dec ~23:54); a film's stands in for it, out of its dark.
+    if (film) run(photo, [{ opacity: 0 }, { opacity: 1 }], 0, t.fadeIn, token('--ease-out'));
+    else photo.style.opacity = '1';
     // Zooming gently the whole two seconds: from the whole photo as the window painted it first, a little closer as
     // the glow blooms over it, and back to the whole photo as it ends (the owner, 5 Nov 2026).
     if (path === 'zoom') {
@@ -171,14 +184,18 @@ export function OpeningPlayer({
   const bloom = useRef<Animation | undefined>(undefined);
   const playingClip = useRef<HTMLVideoElement | null>(null);
   const way = useRef<OpeningPath>('lamp');
-  const { photo, sound: soundUrl, motion: motionUrl } = plan;
+  const { film, sound: soundUrl, motion: motionUrl } = plan;
+  const [clipDone, setClipDone] = useState<{ url: string; ok: boolean } | null>(null);
+  // A film with motion off as it comes, or one that cannot be read: one picture of it, standing still.
+  const [stands] = useState(still);
+  const photo = (stands || clipDone?.ok === false ? plan.still : undefined) ?? plan.photo;
+  const times = openingTimesOf(plan);
   // The push-in clip is asked for, or not, once, as its photo starts to prepare: never with motion off then.
   const [asked, setAsked] = useState<{ photo: string | null; clip: boolean } | null>(null);
   if (prepare && asked?.photo !== photo) setAsked({ photo, clip: wantsMotion(plan, still) });
   const clipUrl = prepare && asked?.photo === photo && asked.clip ? motionUrl : undefined;
   /** Its push-in is asked for and not failed: the photo may show unzoomed before it moves (read as its photo decodes). */
   const clipComing = useRef(false);
-  const [clipDone, setClipDone] = useState<{ url: string; ok: boolean } | null>(null);
   const clip: OpeningClip =
     clipUrl === undefined
       ? 'off'
@@ -215,11 +232,12 @@ export function OpeningPlayer({
         ref.current?.querySelector<HTMLElement>('[data-opening-glow]')?.style.setProperty('opacity', '0');
       }
       ref.current?.querySelector('[data-opening-lamp]')?.removeAttribute('data-lighting');
-      // The push-in stops on its first frame, the whole photo, as the zoom is cancelled.
+      // The push-in stops on its first frame, the whole photo, as the zoom is cancelled; a film, dark at its first,
+      // where it is.
       const playing = playingClip.current;
       if (playing) {
         playing.pause();
-        playing.currentTime = 0;
+        if (!film) playing.currentTime = 0;
       }
     }
   });
@@ -285,14 +303,14 @@ export function OpeningPlayer({
   useLayoutEffect(() => {
     const root = ref.current;
     if (!root || !ready) return;
-    const playing = animate(root, way.current, motion.current);
+    const playing = animate(root, way.current, motion.current, film);
     zoom.current = playing.zoom;
     bloom.current = playing.glow;
     playingClip.current = playing.clip;
     let cancelled = false;
     // Its hand-off waits for what still holds it: every part stops where the whole would start going into the window,
     // and goes on once nothing holds it (a test that pauses it pauses each part itself, and is never resumed here).
-    const handOff = OPENING_TIMES.fadeOut.start;
+    const handOff = times.fadeOut.start;
     let waiting = false;
     let endedHeld = false;
     // Once nothing holds it, it never waits again, should something hold for a moment after.
@@ -368,8 +386,7 @@ export function OpeningPlayer({
         framed.current?.({ at, progress });
         // Counted from when nothing holds it: a long first start would else end them before it goes into the window.
         if (!holding.current) left -= 1;
-        if (left > 0 && (progress === null || progress < OPENING_TIMES.end))
-          frame = requestAnimationFrame(tick);
+        if (left > 0 && (progress === null || progress < times.end)) frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
     }
@@ -390,7 +407,7 @@ export function OpeningPlayer({
           }
           // The frame it ended at, for its figures: its end is said before that frame's own callbacks run.
           const at = document.timeline.currentTime;
-          if (typeof at === 'number') framed.current?.({ at, progress: OPENING_TIMES.end });
+          if (typeof at === 'number') framed.current?.({ at, progress: times.end });
           done.current?.();
         })
         .catch(() => undefined);
@@ -406,7 +423,8 @@ export function OpeningPlayer({
       bloom.current = undefined;
       playingClip.current = null;
     };
-  }, [photo, ready, showPhoto]);
+  }, [film, photo, ready, showPhoto, times]);
+  const fits = film ? 'object-cover' : 'object-contain';
   return (
     <div
       ref={ref}
@@ -421,12 +439,12 @@ export function OpeningPlayer({
         // The reveal's warm field, never black (shared/wallpapers/opening-light.ts): the window opened on it too, at start. With
         // its photo behind it, whole and centred as the window painted it from its first frame (preload/opening-start.ts)
         // and as its own image shows it, so the photo never goes while that image decodes.
-        backgroundColor: light.field,
+        backgroundColor: film ? OPENING_FILM_FIELD : light.field,
         ...(showPhoto
           ? {
               backgroundImage: `url("${photo}")`,
               backgroundPosition: 'center',
-              backgroundSize: 'contain',
+              backgroundSize: film ? 'cover' : 'contain',
               backgroundRepeat: 'no-repeat',
             }
           : {}),
@@ -442,7 +460,8 @@ export function OpeningPlayer({
           decoding="async"
           // The whole photo, never cut to the window's shape (the warm field around it).
           className={cx(
-            'absolute inset-0 size-full object-contain',
+            'absolute inset-0 size-full',
+            fits,
             coverWhilePreparing && 'will-change-[opacity,transform]',
           )}
           style={{ opacity: 0 }}
@@ -458,10 +477,7 @@ export function OpeningPlayer({
           playsInline
           preload="auto"
           disablePictureInPicture
-          className={cx(
-            'absolute inset-0 size-full object-contain',
-            coverWhilePreparing && 'will-change-[opacity]',
-          )}
+          className={cx('absolute inset-0 size-full', fits, coverWhilePreparing && 'will-change-[opacity]')}
           style={{ opacity: 0 }}
         />
       )}
@@ -476,8 +492,8 @@ export function OpeningPlayer({
           top: '50%',
           // Its centre on the window's: half its height, which is a share of the width (margins count from it).
           marginTop: `${String(-glowSide / 2)}%`,
-          backgroundImage: glowGradient(base),
-          ...glowAtRest(still),
+          backgroundImage: glowGradient(film ? 'dark' : base),
+          ...(film ? { opacity: '0' } : glowAtRest(still)),
         }}
       />
       {prepare && !showPhoto && (

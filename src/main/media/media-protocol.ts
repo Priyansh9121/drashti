@@ -1,3 +1,9 @@
+import {
+  OPENING_FILM_PARTS,
+  OPENING_FILMS,
+  type OpeningFilm,
+  type OpeningFilmPart,
+} from '../../shared/wallpapers/opening';
 import { createReadStream } from 'node:fs';
 import { lstat, readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
@@ -70,6 +76,8 @@ export interface MediaProtocolDeps {
   openingPhoto?: () => { dir: string; file: string } | null;
   /** The default photo's push-in clip (alpha.28, opening/opening-photo.ts): its file, inside `dir`, or null. */
   openingMotion?: () => { dir: string; file: string } | null;
+  /** One of the openings' films, or a picture of it (alpha.32). */
+  openingFilm?: (film: OpeningFilm, part: OpeningFilmPart) => { dir: string; file: string };
   /**
    * The opening's sound with this sha256 (alpha.16): its copy, relative to the media folder, while the opening keeps
    * it; null for any other.
@@ -199,6 +207,8 @@ export type MediaRequest =
   | { what: 'opening-default' }
   /** The default photo's push-in clip (alpha.28), beside the photo. */
   | { what: 'opening-motion' }
+  /** One of the openings' films, or a picture of it (alpha.32), beside the photo. */
+  | { what: 'opening-film'; film: OpeningFilm; part: OpeningFilmPart }
   /** The opening pack's sound, as Drashti keeps it (alpha.16): by its sha256. */
   | { what: 'opening-sound'; sha256: string };
 
@@ -240,6 +250,12 @@ export function mediaRequestOf(url: string): MediaRequest | null {
       : parsed.pathname === '/motion'
         ? { what: 'opening-motion' }
         : null;
+  if (what === 'opening-film') {
+    const [, name, asked, ...more] = parsed.pathname.split('/');
+    const film = OPENING_FILMS.find((f) => f === name);
+    const part = OPENING_FILM_PARTS.find((p) => p === asked);
+    return film && part && more.length === 0 ? { what, film, part } : null;
+  }
   if (what === 'opening-sound') {
     const sha256 = parsed.pathname.slice(1);
     return SHA256.test(sha256) ? { what, sha256 } : null;
@@ -327,6 +343,10 @@ async function fileFor(
   }
   if (asked.what === 'opening-default' || asked.what === 'opening-motion') {
     const found = (asked.what === 'opening-default' ? deps.openingPhoto : deps.openingMotion)?.() ?? null;
+    return found ? fileInside(found.dir, found.file) : null;
+  }
+  if (asked.what === 'opening-film') {
+    const found = deps.openingFilm?.(asked.film, asked.part) ?? null;
     return found ? fileInside(found.dir, found.file) : null;
   }
   if (asked.what === 'opening-sound') {

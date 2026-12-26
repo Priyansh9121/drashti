@@ -12,3 +12,7 @@ It is built into Drashti by the owner's decision of 5 November 2026: an exceptio
 The photograph is BAPS's, credited to BAPS here and in the README. It is not Drashti's own, and is under no open licence and not under Drashti's own terms.
 
 The push-in clip (`resources/opening/default-motion.webm`, alpha.28) is the same photograph, set on a hand-made depth map in Blender and filmed with a slow camera move for two seconds. Its first frame is the photo exactly. Nothing is drawn or added to the photo, so it is under the photograph's own terms. The opening plays it in the photo's place, with motion on, and only with this photo (`src/renderer/src/opening/OpeningPlayer.tsx`).
+
+## The film of the doors
+
+The opening **The mandir’s doors** (alpha.32) is `resources/opening/doors.webm`, with its first picture (`doors-dark.webp`) and the one that stands for it where nothing moves (`doors-lit.webp`). Drashti's own work: every shape, carving, stone and light in it was made for Drashti in Blender, from its own drawing code. There is no photograph, no scan and no one else's model or texture in it, and no murti and no person. The carved doors of a mandir were looked at, and none was copied. It is under Drashti's own terms.

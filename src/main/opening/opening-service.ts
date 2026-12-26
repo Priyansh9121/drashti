@@ -15,7 +15,13 @@ import {
   openingSoundUrl,
   type OpeningView,
   readOpening,
+  openingFilmPlan,
+  openingTimesOf,
+  OPENING_FILM_FIELD,
+  OPENING_FILMS,
+  type OpeningFilm,
 } from '../../shared/wallpapers/opening';
+import { openingLightFor } from '../../shared/wallpapers/opening-light';
 import { dropSoundCopy, keepSoundCopy, openingSoundPath, readPack, saveOpeningCopy } from './opening-files';
 import { openingAtStart } from './opening-start';
 
@@ -61,6 +67,8 @@ export interface OpeningServiceDeps {
   welcome(): boolean;
   /** Bring files into Media (an import's run): each one's media id, in order, or why not. */
   importPhotos(paths: string[]): Promise<{ ok: true; ids: string[] } | { ok: false; message: string }>;
+  /** Whether a film's files are all there. */
+  film(film: OpeningFilm): boolean;
   log(line: string): void;
 }
 
@@ -120,8 +128,14 @@ export class OpeningService {
     return this.planOf(kept).plan.photo;
   }
 
+  /** The colour that window opens on: a film's own dark, else the reveal's warm field. */
+  comingField(base: string): string {
+    return this.planOf(this.kept()).plan.film ? OPENING_FILM_FIELD : openingLightFor(base).field;
+  }
+
   /** What it plays with the photo and sound kept now, and whether that photo has left Media (atStart says it). */
   private planOf(kept: OpeningSetting): { plan: OpeningPlan; gone: boolean } {
+    if (kept.film && this.deps.film(kept.film)) return { plan: openingFilmPlan(kept.film), gone: false };
     const picture = kept.photo === null ? null : this.deps.picture(kept.photo);
     // Its copy at the window's size (backups carry the copies); a photo whose copy is not made yet (File › Opening…
     // closed while it was being made, say) shows its whole file this time, and File › Opening… makes the copy.
@@ -159,13 +173,15 @@ export class OpeningService {
     const plan = made.plan;
     const gone = made.gone ? '; its photo is no longer in Media' : '';
     this.deps.log(
-      plan.defaultPhoto
-        ? `Opening: plays (the lamp-light reveal over the default photo${plan.motion ? ' and its push-in' : ''}${gone})`
-        : plan.photo === null
-          ? `Opening: plays (the lamp${gone}; the default photo’s file is missing)`
-          : `Opening: plays (its photo${
-              plan.sound ? ' and sound' : kept.sound ? '; its sound’s copy is missing' : ''
-            })`,
+      plan.film
+        ? `Opening: plays (its film, ${plan.film})`
+        : plan.defaultPhoto
+          ? `Opening: plays (the lamp-light reveal over the default photo${plan.motion ? ' and its push-in' : ''}${gone})`
+          : plan.photo === null
+            ? `Opening: plays (the lamp${gone}; the default photo’s file is missing)`
+            : `Opening: plays (its photo${
+                plan.sound ? ' and sound' : kept.sound ? '; its sound’s copy is missing' : ''
+              })`,
     );
     return plan;
   }
@@ -178,7 +194,7 @@ export class OpeningService {
     const read = openingFiguresSchema.safeParse(figures);
     this.deps.log(
       `Opening: ended ${how === 'itself' ? 'by itself' : `by a ${how}`} after ${String(Math.round(afterMs))} ms${
-        read.success ? `; ${openingFiguresWords(read.data)}` : ''
+        read.success ? `; ${openingFiguresWords(read.data, openingTimesOf(this.kept()).end)}` : ''
       }`,
     );
   }
@@ -202,6 +218,8 @@ export class OpeningService {
         : null,
       defaultPhoto: this.deps.defaultPhoto(),
       ...(this.deps.defaultMotion() ? { defaultMotion: true } : {}),
+      ...(kept.film ? { film: kept.film } : {}),
+      films: OPENING_FILMS.filter((film) => this.deps.film(film)),
     };
   }
 
@@ -211,14 +229,21 @@ export class OpeningService {
     return { ok: true, view: this.view() };
   }
 
-  /** The photo chosen in File › Opening… (null: Drashti's default photo), checked whole; the sound stays. */
+  /**
+   * The photo chosen in File › Opening… (null: Drashti's default photo), checked whole; the sound stays. Or a film, and
+   * the photo is kept for when another is chosen.
+   */
   setChoice(raw: unknown): OpeningResult {
     const choice = openingChoiceSchema.safeParse(raw);
     if (!choice.success) return { ok: false, message: 'That photo cannot be the opening’s.' };
-    const { photo } = choice.data;
-    if (photo !== null && this.deps.picture(photo) === null)
-      return { ok: false, message: 'Only a picture in Media can be the opening’s photo.' };
-    this.keep({ ...this.kept(), photo });
+    const { on, photo: before, sound } = this.kept();
+    if ('film' in choice.data) this.keep({ on, photo: before, sound, film: choice.data.film });
+    else {
+      const { photo } = choice.data;
+      if (photo !== null && this.deps.picture(photo) === null)
+        return { ok: false, message: 'Only a picture in Media can be the opening’s photo.' };
+      this.keep({ on, photo, sound });
+    }
     return { ok: true, view: this.view() };
   }
 

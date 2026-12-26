@@ -10,6 +10,7 @@ import type { ProbeRead } from '../../../src/renderer/src/render/transition/big-
 import { redSwings, redWatch, swings } from '../../../src/shared/stream/flash';
 import {
   OPENING_DEFAULT_MOTION_URL,
+  openingFilmUrl,
   OPENING_DEFAULT_PHOTO_URL,
   OPENING_MS,
   OPENING_SOUND_VOLUME,
@@ -716,6 +717,106 @@ test('a push-in clip that cannot be read: today’s still photo takes over, up a
   expect(Math.max(...(await endTimes(win)))).toBe(TWO_SECONDS);
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
+  await app.close();
+});
+
+/** The mandir's doors chosen in File › Opening… (alpha.32). */
+async function chooseDoors(win: Page): Promise<void> {
+  const chosen = await win.evaluate(() =>
+    (globalThis as PageGlobals).drashti.opening.setChoice({ film: 'doors' }),
+  );
+  expect(chosen).toMatchObject({ ok: true, view: { film: 'doors' } });
+}
+
+test('the mandir’s doors (alpha.32): the film fills the window out of its own dark, and the light its doors let out goes over the whole into the window; a key ends it', async () => {
+  test.setTimeout(120_000);
+  const userData = await startedOnce(chooseDoors);
+  const { app } = await relaunchHeld(userData, ASK);
+  const win = await operatorPage(app);
+  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+  const player = win.getByTestId('opening');
+  await holdOpening(win);
+  await expect.poll(() => pathOf(win)).toBe('motion');
+  const film = player.locator('video[data-opening-clip]');
+  await expect(film).toHaveAttribute('src', openingFilmUrl('doors', 'film'));
+  expect(await film.evaluate((v: HTMLVideoElement) => [v.muted, getComputedStyle(v).objectFit])).toEqual([
+    true,
+    'cover',
+  ]);
+  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  // Its own dark; the light its doors let out comes only as it goes into the window, and only that and the whole move.
+  expect(await player.evaluate((root) => getComputedStyle(root).backgroundColor)).toBe('rgb(2, 2, 4)');
+  expect(await countIn(player, `[data-opening-lamp], ${WORDS_AND_SPARKLES}`)).toBe(0);
+  expect(await glowMoves(player)).toEqual(['opacity', 'transform']);
+  const times = await player.evaluate((root) =>
+    root.getAnimations({ subtree: true }).map((a) => {
+      const effect = a.effect as KeyframeEffect;
+      const { delay, endTime } = effect.getComputedTiming();
+      return { whole: effect.target === root, delay, endTime };
+    }),
+  );
+  expect(times).toHaveLength(2);
+  expect(times).toContainEqual({ whole: true, delay: 3900, endTime: 4500 });
+  expect(times).toContainEqual({ whole: false, delay: 3400, endTime: 4500 });
+  await win.keyboard.press('Escape');
+  await expect(opening(win)).toHaveCount(0);
+  await expect.poll(() => openingLog(userData)).toContain('Opening: plays (its film, doors)');
+  await app.close();
+});
+
+test('the mandir’s doors with Interface motion Off: one picture of them, lit, and the film is never asked for', async () => {
+  test.setTimeout(120_000);
+  const userData = await startedOnce(async (win) => {
+    await chooseDoors(win);
+    const off = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
+    expect(off.ok).toBe(true);
+  });
+  const { app } = await relaunchHeld(userData, ASK);
+  const win = await operatorPage(app);
+  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+  const player = win.getByTestId('opening');
+  await holdOpening(win);
+  expect(await pathOf(win)).toBe('still');
+  await expect(player.locator('video')).toHaveCount(0);
+  await expect(player.locator('img[data-opening-photo]')).toHaveAttribute(
+    'src',
+    openingFilmUrl('doors', 'lit'),
+  );
+  const moves = await player.evaluate((root) =>
+    root
+      .getAnimations({ subtree: true })
+      .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
+      .flatMap((k) => ['transform'].filter((name) => name in k)),
+  );
+  expect(moves).toEqual([]);
+  await win.keyboard.press('Escape');
+  await expect(opening(win)).toHaveCount(0);
+  await app.close();
+});
+
+test('File › Opening… plays the mandir’s doors instead of the photo, and goes back to it', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await chooseMenuItem(app, 'opening');
+  const dialog = win.getByTestId('opening-dialog');
+  const doors = dialog.getByTestId('opening-film-doors');
+  const photo = dialog.getByTestId('opening-plays-photo');
+  await expect(photo).toHaveAttribute('aria-pressed', 'true');
+  await doors.click();
+  await expect(doors).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator(`img[src="${openingFilmUrl('doors', 'lit')}"]`)).toBeVisible();
+  // Its photo and sound are kept, and are not spoken of while they do not play.
+  for (const id of ['opening-photo', 'opening-sound']) await expect(dialog.getByTestId(id)).toHaveCount(0);
+  await expectNoSeriousA11yIssues(win, 'File › Opening… with the doors chosen');
+  const kept = () => win.evaluate(() => (globalThis as PageGlobals).drashti.opening.view());
+  expect(await kept()).toMatchObject({ film: 'doors', photo: null });
+  await photo.click();
+  await expect(photo).toHaveAttribute('aria-pressed', 'true');
+  expect(await kept()).not.toHaveProperty('film');
+  await expect(dialog.getByTestId('opening-photo')).toBeVisible();
   await app.close();
 });
 

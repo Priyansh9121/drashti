@@ -1,4 +1,4 @@
-import { OPENING_MS, OPENING_START_HOLD_MS, OPENING_UNSEEN_HOLD_MS } from '../../shared/wallpapers/opening';
+import { OPENING_START_HOLD_MS, OPENING_UNSEEN_HOLD_MS } from '../../shared/wallpapers/opening';
 
 /*
  * Whether the opening plays as Drashti starts (Session 55, the owner's brief of 3 Nov 2026, shared/wallpapers/opening.ts): once,
@@ -136,11 +136,11 @@ export function openingWaitsToBeSeen(f: { mac: boolean; seen: boolean; covering:
 
 /**
  * How long Main keeps the opening's keys if its page never says it ended (ms): its longest hold (the window's,
- * OPENING_START_HOLD_MS), its photo's wait and its two seconds, with room to spare (Session 58); waiting for the
- * window to be on screen, that wait's limit first.
+ * OPENING_START_HOLD_MS), its photo's wait and its own length (two seconds, or its film's), with room to spare
+ * (Session 58); waiting for the window to be on screen, that wait's limit first.
  */
-export function openingKeysLimitMs(unseen: boolean): number {
-  return (unseen ? OPENING_UNSEEN_HOLD_MS : 0) + OPENING_MS + OPENING_START_HOLD_MS + 3000;
+export function openingKeysLimitMs(unseen: boolean, length: number): number {
+  return (unseen ? OPENING_UNSEEN_HOLD_MS : 0) + length + OPENING_START_HOLD_MS + 3000;
 }
 
 /**

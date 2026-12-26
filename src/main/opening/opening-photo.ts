@@ -1,5 +1,6 @@
 import { statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { OpeningFilm, OpeningFilmPart } from '../../shared/wallpapers/opening';
 
 /*
  * Drashti's default opening photo (the owner's decision of 5 Nov 2026, for this one photo only): a photograph of
@@ -50,6 +51,20 @@ export function openingPhotoPlace(p: {
 /** Where the push-in clip is: beside the photo, or nowhere when there is no photo. */
 export function openingMotionPlace(place: OpeningPhotoPlace | null): OpeningPhotoPlace | null {
   return place ? { dir: place.dir, file: join(place.dir, OPENING_MOTION_FILE) } : null;
+}
+
+/** The most bytes of a film, as shipped. */
+export const OPENING_FILM_MAX_BYTES = 3 * 1024 * 1024;
+const FILM_FILES: Record<OpeningFilmPart, string> = { film: '.webm', dark: '-dark.webp', lit: '-lit.webp' };
+
+/** Where a film's part is: beside Drashti's own photo, in a test too, for there is nobody in it. */
+export function openingFilmPlace(
+  p: { packaged: boolean; resourcesPath: string; appPath: string },
+  film: OpeningFilm,
+  part: OpeningFilmPart,
+): OpeningPhotoPlace {
+  const dir = p.packaged ? join(p.resourcesPath, 'opening') : join(p.appPath, 'resources', 'opening');
+  return { dir, file: join(dir, `${film}${FILM_FILES[part]}`) };
 }
 
 /** Whether the photo (or its clip) is there (a file, not a folder). */

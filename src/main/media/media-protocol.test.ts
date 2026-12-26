@@ -21,6 +21,7 @@ import {
 } from '../../shared/video-and-sound/media';
 import {
   OPENING_DEFAULT_MOTION_URL,
+  openingFilmUrl,
   OPENING_DEFAULT_PHOTO_URL,
   openingPhotoUrl,
   openingSoundUrl,
@@ -303,6 +304,37 @@ describe('drashti-media:// requests', () => {
       });
       expect(refused.status, JSON.stringify(at)).toBe(404);
     }
+  });
+
+  it('serves the openings’ films (alpha.32) and their pictures by name, nothing beside them', async () => {
+    const place = join(root, 'opening-film');
+    mkdirSync(place, { recursive: true });
+    const FILM = Uint8Array.from([0x1a, 0x45, 0xdf, 0xa3, 9, 8, 7]);
+    writeFileSync(join(place, 'doors.webm'), FILM);
+    const asked: string[] = [];
+    const served = {
+      ...deps,
+      openingFilm: (film: string, part: string) => {
+        asked.push(`${film} ${part}`);
+        return { dir: place, file: join(place, part === 'film' ? 'doors.webm' : 'none.webp') };
+      },
+    };
+    const whole = await handleMediaRequest(new Request(openingFilmUrl('doors', 'film')), served);
+    expect(whole.headers.get('Content-Type')).toBe('video/webm');
+    expect(await bytesOf(whole)).toEqual(FILM);
+    expect((await handleMediaRequest(new Request(openingFilmUrl('doors', 'lit')), served)).status).toBe(404);
+    expect((await get(openingFilmUrl('doors', 'film'))).status).toBe(404);
+    for (const bad of [
+      'doors',
+      'doors/',
+      'doors/film/x',
+      'doors/sound',
+      'default/film',
+      '%2e%2e/film',
+      '/film',
+    ])
+      expect(mediaRequestOf(`drashti-media://opening-film/${bad}`), bad).toBeNull();
+    expect(asked).toEqual(['doors film', 'doors lit']);
   });
 
   it('serves the default photo’s push-in clip (alpha.28) from beside the photo, as video, in byte ranges', async () => {

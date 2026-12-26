@@ -149,7 +149,8 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 1. Choose **File**, then **Opening…**
 2. Tick **Play the opening as Drashti starts**.
 3. Press **Choose a photo from Media…** and choose a picture you imported.
-4. Press **Play the preview** to see it.
+4. Or, under **What plays**, press **The mandir’s doors**: a diya is lit, the carved doors open, and Drashti is there.
+5. Press **Play the preview** to see it.
 
 ![File › Opening…: the photo, its preview and whether it plays](../screenshots/manual-opening.png)
 

@@ -72,6 +72,14 @@ describe('what is kept', () => {
     expect(readOpening({ photo: null, photos: [id(4)] })).toEqual({ on: true, photo: null, sound: null });
   });
 
+  it('keeps a film with the photo it stands for, and never one it does not know', () => {
+    const kept = { on: true, photo: id(1), sound: null };
+    expect(readOpening({ ...kept, film: 'doors' })).toEqual({ ...kept, film: 'doors' });
+    for (const film of ['windows', 7, null]) expect(readOpening({ ...kept, film })).toEqual(kept);
+    expect(openingChoiceSchema.safeParse({ film: 'doors' }).success).toBe(true);
+    for (const film of ['windows', null]) expect(openingChoiceSchema.safeParse({ film }).success).toBe(false);
+  });
+
   it('a change from File › Opening… is one photo from Media, or none', () => {
     expect(openingChoiceSchema.safeParse({ photo: id(1) }).success).toBe(true);
     expect(openingChoiceSchema.safeParse({ photo: null }).success).toBe(true);

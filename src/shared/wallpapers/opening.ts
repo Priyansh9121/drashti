@@ -62,6 +62,24 @@ export const OPENING_TIMES = {
 } as const;
 
 /**
+ * The films an opening may be instead of a photo (alpha.32, the owner's words of 26 Dec 2026): the doors of a mandir in
+ * the dark; a diya is lit, its light climbs their carvings, they open, and Drashti stands in the opening. Made whole in
+ * Blender, no photo in it (LICENSES/opening/README.md), with no sound. Chosen in File › Opening…, never by itself.
+ */
+export const OPENING_FILMS = ['doors'] as const;
+export type OpeningFilm = (typeof OPENING_FILMS)[number];
+/** A film's parts: itself, its first picture (dark) and the one that stands for it where nothing moves (lit, the doors closed). */
+export const OPENING_FILM_PARTS = ['film', 'dark', 'lit'] as const;
+export type OpeningFilmPart = (typeof OPENING_FILM_PARTS)[number];
+/** The colour a film starts from. */
+export const OPENING_FILM_FIELD = '#020204';
+/** When a film hands over to the window, once its doors are open, and its end. */
+const FILM_TIMES = { fadeIn: 450, fadeOut: { start: 3900, length: 600 }, end: 4500 } as const;
+
+/** The times of what a plan plays: a film's own, else the two seconds'. */
+export const openingTimesOf = (plan: Pick<OpeningPlan, 'film'>) => (plan.film ? FILM_TIMES : OPENING_TIMES);
+
+/**
  * The gentle zoom: this much closer at its nearest, as the glow blooms over the photo, from and back to the whole photo
  * (a slow Ken Burns of a few percent: 1.08 before the lamp-light reveal, gentler beside its bloom; since the owner's
  * "coulnt see the photo", 11 Dec ~23:54, it starts from the whole photo the window painted first, never jumping).
@@ -94,6 +112,8 @@ export interface OpeningSetting {
   /** The opening's photo; null: Drashti's default photo. */
   photo: string | null;
   sound: OpeningSound | null;
+  /** One of Drashti's films plays in the photo's place; the photo is kept for when it does not. */
+  film?: OpeningFilm;
 }
 
 /** Nothing kept: on, with nothing chosen (the default photo, no sound). */
@@ -118,6 +138,7 @@ const settingSchema = z.object({
   /** alpha.15's photos, in order (up to eight): its first is the photo now. */
   photos: z.array(z.unknown()).optional().catch(undefined),
   sound: z.unknown().optional(),
+  film: z.enum(OPENING_FILMS).optional().catch(undefined),
 });
 
 /**
@@ -137,7 +158,8 @@ export function readOpening(raw: unknown): OpeningSetting {
       ? photoOf(kept.data.photo)
       : ((kept.data.photos ?? []).map(photoOf).find((p) => p !== null) ?? null);
   const sound = soundSchema.safeParse(kept.data.sound);
-  return { on: kept.data.on ?? true, photo, sound: sound.success ? sound.data : null };
+  const { on = true, film } = kept.data;
+  return { on, photo, sound: sound.success ? sound.data : null, ...(film ? { film } : {}) };
 }
 
 /** The photo's copy for the opening (made at the operator window's size, main/opening/opening-files.ts). */
@@ -145,8 +167,11 @@ export const openingPhotoUrl = (mediaId: string): string => `${MEDIA_SCHEME}://o
 /** The pack's sound's copy, by its sha256 (so a new sound is never an old one remembered). */
 export const openingSoundUrl = (sha256: string): string => `${MEDIA_SCHEME}://opening-sound/${sha256}`;
 
-/** A change from the window, checked whole: the photo, a media id, or null for Drashti's default photo. */
-export const openingChoiceSchema = z.object({ photo: mediaIdSchema.nullable() });
+/** A change from the window, checked whole: the photo, a media id, or null for Drashti's default photo; or a film. */
+export const openingChoiceSchema = z.union([
+  z.object({ photo: mediaIdSchema.nullable() }),
+  z.object({ film: z.enum(OPENING_FILMS) }),
+]);
 
 export type OpeningChoice = z.infer<typeof openingChoiceSchema>;
 
@@ -171,6 +196,9 @@ export interface OpeningPlan {
    * with the default photo, and only when its file is there.
    */
   motion?: string;
+  /** One of Drashti's films: `photo` is its first picture, `motion` itself, and `still` what stands for it with motion off. */
+  film?: OpeningFilm;
+  still?: string;
 }
 
 /** Drashti's default photo, as the operator window asks for it (main/opening/opening-photo.ts says where it is). */
@@ -196,6 +224,18 @@ export function openingPlanOf(
     ? { photo: OPENING_DEFAULT_PHOTO_URL, defaultPhoto: true, motion: OPENING_DEFAULT_MOTION_URL }
     : { photo: OPENING_DEFAULT_PHOTO_URL, defaultPhoto: true };
 }
+
+/** A film's part, as the operator window asks for it (main/opening/opening-photo.ts says where it is). */
+export const openingFilmUrl = (film: OpeningFilm, part: OpeningFilmPart): string =>
+  `${MEDIA_SCHEME}://opening-film/${film}/${part}`;
+
+/** What plays with a film chosen, its files there. */
+export const openingFilmPlan = (film: OpeningFilm): OpeningPlan => ({
+  photo: openingFilmUrl(film, 'dark'),
+  motion: openingFilmUrl(film, 'film'),
+  still: openingFilmUrl(film, 'lit'),
+  film,
+});
 
 /** How it ended, for the log: by itself, or a key, a click or a tap. */
 export type OpeningEnd = 'itself' | 'key' | 'click';
@@ -228,12 +268,12 @@ export const openingFiguresSchema = z.object({
 export type OpeningFigures = z.infer<typeof openingFiguresSchema>;
 
 /** The figures as the log says them, after "Opening: ended … after N ms" (what it never got to, left out). */
-export function openingFiguresWords(f: OpeningFigures): string {
+export function openingFiguresWords(f: OpeningFigures, length: number = OPENING_MS): string {
   const words = [`held ${String(f.heldMs)} ms (${f.releasedBy === 'ready' ? 'all ready' : 'its limit'})`];
   words.push(
     f.movedAfterMs === null
       ? 'never moved'
-      : `first moved ${String(f.movedAfterMs)} ms after, at ${String(f.firstAtMs ?? 0)} ms of its ${String(OPENING_MS)}`,
+      : `first moved ${String(f.movedAfterMs)} ms after, at ${String(f.firstAtMs ?? 0)} ms of its ${String(length)}`,
   );
   if (f.ranMs !== null) words.push(`ran ${String(f.ranMs)} ms`);
   if (f.longestFrameMs !== null) words.push(`longest frame ${String(f.longestFrameMs)} ms`);
@@ -252,6 +292,9 @@ export interface OpeningView {
   defaultPhoto: boolean;
   /** The default photo's push-in clip is there (alpha.28): File › Opening…'s preview plays it too. */
   defaultMotion?: boolean;
+  /** The film chosen, if one is, and the ones whose files are there. */
+  film?: OpeningFilm;
+  films: readonly OpeningFilm[];
 }
 
 export type OpeningResult = { ok: true; view: OpeningView } | { ok: false; message: string };

@@ -346,7 +346,13 @@ import {
   openingCopyPath,
   openingSoundBytes,
 } from './media/media-protocol';
-import { openingMotionPlace, openingPhotoPlace, openingPhotoThere } from './opening/opening-photo';
+import {
+  openingFilmPlace,
+  openingMotionPlace,
+  openingPhotoPlace,
+  openingPhotoThere,
+} from './opening/opening-photo';
+import { OPENING_FILM_PARTS, openingTimesOf } from '../shared/wallpapers/opening';
 import { OpeningService } from './opening/opening-service';
 import { OpeningSoundSeen, type SoundAsksRead } from './opening/opening-sound-seen';
 import { OpeningKeys, openingKeysLimitMs, openingWaitsToBeSeen } from './opening/opening-start';
@@ -553,7 +559,6 @@ import type { FolderImport } from './import/files/import-stops';
 import { DROP_SETTLE_MS } from '../shared/playlists/drop-folder';
 import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow/sabha-flow';
 import { OPENING_SOUND_MAX_BYTES } from '../shared/wallpapers/opening';
-import { openingLightFor } from '../shared/wallpapers/opening-light';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { createStreamSoundWindow } from './stream/sound/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
@@ -3499,10 +3504,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   );
   // Drashti's default opening photo (the owner's decision of 5 Nov 2026): beside an installed Drashti, in
   // resources/opening in the repository, and a test's own picture in a test (opening/opening-photo.ts).
-  const openingPhoto = openingPhotoPlace({
+  const openingFrom = {
     packaged: packaged(),
     resourcesPath: process.resourcesPath,
     appPath: app.getAppPath(),
+  };
+  const openingPhoto = openingPhotoPlace({
+    ...openingFrom,
     test: sw('DRASHTI_TEST_OPENING_PHOTO'),
     testing: anyTestSwitch(),
   });
@@ -3532,6 +3540,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       // Drashti's default opening photo (only it, from its own folder).
       openingPhoto: () => openingPhoto,
       openingMotion: () => openingMotion,
+      openingFilm: (film, part) => openingFilmPlace(openingFrom, film, part),
       // The opening pack's sound, as Drashti keeps its copy in the media folder (only the one the opening keeps).
       openingSound: (sha256) => openingSoundFile(sha256),
       warn: (message) => {
@@ -10826,6 +10835,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     defaultPhoto: () => openingPhotoThere(openingPhoto),
     // Its push-in clip beside it (alpha.28): played in its place with motion on, if the window can play it.
     defaultMotion: () => openingPhotoThere(openingMotion),
+    film: (film) =>
+      OPENING_FILM_PARTS.every((part) => openingPhotoThere(openingFilmPlace(openingFrom, film, part))),
     mediaDir,
     welcome: () => welcomeNow() || simpleStepsNow(),
     importPhotos: async (paths) => {
@@ -10872,6 +10883,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   let operatorSeen = false;
   /** It waits for the operator window to be on screen: covered from its start (alpha.28, a-openshown). */
   let openingUnseen = false;
+  let openingLength = 0;
   // Any key ends it, and the main process keeps that key from the page and the menu (Space never moves the show on).
   const openingKeys = new OpeningKeys(() => {
     sendToOperator(IPC.opening.key, { at: Date.now() });
@@ -10921,7 +10933,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     // A page that never says it ended (it stopped, say) leaves the keys to the show soon after its two seconds.
     // Its longest hold (the window's, longer than the screens': OPENING_START_HOLD_MS), its photo's wait and its two
     // seconds, with room to spare (Session 58); covered from its start, its wait for the window first.
-    openingLimit = setTimeout(openingOver, openingKeysLimitMs(openingUnseen));
+    openingLength = openingTimesOf(plan).end;
+    openingLimit = setTimeout(openingOver, openingKeysLimitMs(openingUnseen, openingLength));
     // It never moves while the hall's screens are getting ready: told here once they all have drawn.
     openingWaits = screensWarming();
     return openingUnseen ? { ...plan, hold: openingWaits, unseen: true } : { ...plan, hold: openingWaits };
@@ -10935,7 +10948,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     sendToOperator(IPC.opening.shown, { at: Date.now() });
     // From here its limit is that of a start never covered.
     if (openingLimit) clearTimeout(openingLimit);
-    openingLimit = setTimeout(openingOver, openingKeysLimitMs(false));
+    openingLimit = setTimeout(openingOver, openingKeysLimitMs(false, openingLength));
   };
   handle(IPC.opening.ended, (e, how, figures) => {
     if (!fromOperator(e) || openingSince === null) return null;
@@ -11336,7 +11349,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   operatorOnField = opening.coming();
   operatorWindow = createOperatorWindow(
     appearance.background(),
-    operatorOnField ? openingLightFor(appearance.shown().base).field : undefined,
+    operatorOnField ? opening.comingField(appearance.shown().base) : undefined,
     // The photo it plays, painted from the window's first frame (the owner, 11 Dec ~23:54: "coulnt see the photo").
     operatorOnField ? opening.comingPhoto() : null,
     // The opening plays from this window's first frame, so it is never kept waiting out of sight.
@@ -11348,7 +11361,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // The appearance gives every window its own colour as it changes (the graphics chip said, at start): the field again.
   appearance.onChanged(() => {
     if (operatorOnField && operatorWindow && !operatorWindow.isDestroyed())
-      operatorWindow.setBackgroundColor(openingLightFor(appearance.shown().base).field);
+      operatorWindow.setBackgroundColor(opening.comingField(appearance.shown().base));
   });
   // The opening (Session 55): timed from the window's making; a page loaded again (the watchdog's reload, Reload
   // Operator Window) or gone never plays it; and while it plays, the keys are its own (before the page and the menu).

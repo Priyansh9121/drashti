@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import {
   OPENING_HOLD_MS,
   OPENING_START_HOLD_MS,
-  OPENING_TIMES,
+  openingTimesOf,
   type OpeningEnd,
   type OpeningFigures,
   type OpeningPlan,
@@ -185,7 +185,7 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
               askedAt: f.askedAt,
               releasedAt: f.releasedAt,
               releasedBy: f.releasedBy,
-              end: OPENING_TIMES.end,
+              end: openingTimesOf(plan ?? {}).end,
             }),
       );
       if (how === 'key') endBuild31();
@@ -409,7 +409,7 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
           coverWhilePreparing
           onFrame={(frame) => {
             figures.current.frames.push(frame);
-            const clearing = (frame.progress ?? 0) - OPENING_TIMES.fadeOut.start;
+            const clearing = (frame.progress ?? 0) - openingTimesOf(plan).fadeOut.start;
             if (held || still || clearing <= 0) return;
             builds.current ??= buildWindow31(Math.max(0, BUILD31.into - clearing));
             if (builds.current && clearing >= BUILD31.into) setHanded(true);

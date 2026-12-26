@@ -33,7 +33,8 @@ export function markOpeningStart(root: OpeningStartRoot, argv: readonly string[]
   if (photo !== null) {
     root.style.backgroundImage = `url("${photo}")`;
     root.style.backgroundPosition = 'center';
-    root.style.backgroundSize = 'contain';
+    // A film fills the window, with nobody in it to be cut.
+    root.style.backgroundSize = photo.includes('://opening-film/') ? 'cover' : 'contain';
     root.style.backgroundRepeat = 'no-repeat';
     // Placed in the window itself, as the opening's own photo is: <html>'s own box is as tall as its content, nothing
     // yet.

@@ -57,6 +57,16 @@ describe('the opening’s warm first frame (alpha.28)', () => {
     expect(html).toEqual(root());
   });
 
+  it('a film fills the window from its first picture; a photo is shown whole', () => {
+    const sizeOf = (url: string) => {
+      const html = root();
+      markOpeningStart(html, [openingStartArg('#020204'), openingPhotoArg(url)]);
+      return html.style.backgroundSize;
+    };
+    expect(sizeOf('drashti-media://opening-film/doors/dark')).toBe('cover');
+    expect(sizeOf('drashti-media://opening-default/photo')).toBe('contain');
+  });
+
   it('leaves <html> alone otherwise, or for anything not a colour', () => {
     for (const argv of [['electron', '--type=renderer'], ['--drashti-opening-start=black;x']]) {
       const html = root();

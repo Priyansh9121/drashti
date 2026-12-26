@@ -79,6 +79,8 @@ function service(
     defaultPhoto?: boolean;
     /** Whether the default photo's push-in clip is there (alpha.28; it is not, unless a test says so). */
     defaultMotion?: boolean;
+    /** Whether the films' files are there (they are not, unless a test says so). */
+    films?: boolean;
   } = {},
 ) {
   const store = new Map<string, unknown>();
@@ -112,6 +114,7 @@ function service(
     hasCopy: (sha) => copies.has(sha),
     defaultPhoto: () => o.defaultPhoto ?? true,
     defaultMotion: () => o.defaultMotion ?? false,
+    film: () => o.films ?? false,
     mediaDir: dir,
     welcome: () => welcome,
     importPhotos: (paths) => {
@@ -221,6 +224,37 @@ describe('as Drashti starts', () => {
     expect(lamp.opening.atStart(START)).toEqual({ photo: null });
   });
 
+  it('the film chosen (alpha.32), on its own dark and with no sound; its files gone, the photo it stood for', () => {
+    const kept = { photo: 'photo-2', sound: keptSound(), film: 'doors' };
+    const s = service({ kept, films: true });
+    expect(s.opening.comingPhoto()).toBe('drashti-media://opening-film/doors/dark');
+    expect(s.opening.comingField('light')).toBe('#020204');
+    expect(s.opening.atStart(START)).toEqual({
+      film: 'doors',
+      photo: 'drashti-media://opening-film/doors/dark',
+      motion: 'drashti-media://opening-film/doors/film',
+      still: 'drashti-media://opening-film/doors/lit',
+    });
+    expect(s.lines).toEqual(['Opening: plays (its film, doors)']);
+    const gone = service({ kept });
+    expect(gone.opening.comingField('light')).not.toBe('#020204');
+    expect(gone.opening.atStart(START)).toMatchObject({ photo: openingPhotoUrl('photo-2') });
+  });
+
+  it('a film is chosen and left again in File › Opening…: the photo and the sound are kept meanwhile', () => {
+    const s = service({ kept: { photo: 'photo-2', sound: keptSound() }, films: true });
+    expect(s.opening.view().films).toEqual(['doors']);
+    expect(s.opening.setChoice({ film: 'doors' })).toMatchObject({
+      ok: true,
+      view: { film: 'doors', photo: { mediaId: 'photo-2' }, sound: { name: 'sound.wav' } },
+    });
+    expect(s.opening.setChoice({ film: '../default' }).ok).toBe(false);
+    expect(s.opening.view().film).toBe('doors');
+    const back = s.opening.setChoice({ photo: 'photo-2' });
+    expect(back.ok && back.view.film).toBe(undefined);
+    expect(service().opening.view().films).toEqual([]);
+  });
+
   it('reads alpha.15’s several photos and lines as its first photo, with no words', () => {
     const s = service({
       kept: { on: true, photos: ['photo-3', 'photo-4'], lines: ['Placeholder line one', 'Placeholder two'] },
@@ -315,6 +349,7 @@ describe('File › Opening…', () => {
       photo: { mediaId: 'photo-3', name: 'Placeholder 3.jpg', ready: false, gone: false },
       sound: { name: 'sound.wav', url: openingSoundUrl(sound.sha256) },
       defaultPhoto: true,
+      films: [],
     });
     expect(service({ kept: { photo: 'photo-2' } }).opening.view()).toMatchObject({
       photo: { mediaId: 'photo-2', ready: true, gone: false },
@@ -324,7 +359,13 @@ describe('File › Opening…', () => {
       photo: { mediaId: 'gone-1', name: '', ready: false, gone: true },
     });
     // Nothing chosen: its preview plays the default photo, while its file is there.
-    expect(service().opening.view()).toEqual({ on: true, photo: null, sound: null, defaultPhoto: true });
+    expect(service().opening.view()).toEqual({
+      on: true,
+      photo: null,
+      sound: null,
+      defaultPhoto: true,
+      films: [],
+    });
     expect(service({ defaultPhoto: false }).opening.view()).toMatchObject({ defaultPhoto: false });
     // A sound whose copy is gone is not loaded.
     expect(

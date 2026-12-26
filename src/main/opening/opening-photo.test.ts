@@ -1,15 +1,18 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   OPENING_MOTION_FILE,
   OPENING_MOTION_MAX_BYTES,
+  OPENING_FILM_MAX_BYTES,
   OPENING_PHOTO_FILE,
+  openingFilmPlace,
   openingMotionPlace,
   openingPhotoPlace,
   openingPhotoThere,
 } from './opening-photo';
+import { OPENING_FILM_PARTS, OPENING_FILMS } from '../../shared/wallpapers/opening';
 
 /*
  * Drashti's default opening photo (the owner's decision of 5 Nov 2026): where it is, beside an installed Drashti and in
@@ -100,6 +103,27 @@ describe('the default photo’s push-in clip (alpha.28)', () => {
   it('is credited in LICENSES/opening as made from the photo', () => {
     const credit = readFileSync(join(app, 'LICENSES', 'opening', 'README.md'), 'utf8');
     expect(credit).toContain('default-motion.webm');
+  });
+});
+
+describe('the film of the doors as shipped', () => {
+  it('is there with its two pictures, small enough, packed beside the photo, and where an installed Drashti looks', () => {
+    const yml = readFileSync(join(app, 'electron-builder.yml'), 'utf8');
+    const here = { packaged: false, resourcesPath: '/nowhere', appPath: app };
+    for (const film of OPENING_FILMS)
+      for (const part of OPENING_FILM_PARTS) {
+        const place = openingFilmPlace(here, film, part);
+        expect(openingPhotoThere(place), place.file).toBe(true);
+        const name = basename(place.file);
+        expect(statSync(place.file).size, name).toBeLessThanOrEqual(
+          part === 'film' ? OPENING_FILM_MAX_BYTES : 300_000,
+        );
+        expect(yml).toContain(`      - ${name}\n`);
+        expect(openingFilmPlace({ ...here, packaged: true, resourcesPath: '/r' }, film, part)).toEqual({
+          dir: join('/r', 'opening'),
+          file: join('/r', 'opening', name),
+        });
+      }
   });
 });
 

@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Words31 } from '../ui/movement/Answers31';
 import { mediaUrl } from '../../../shared/video-and-sound/media';
 import {
-  type OpeningPlan,
+  type OpeningFilm,
+  openingFilmPlan,
   openingPhotoUrl,
+  type OpeningPlan,
   openingPlanOf,
   type OpeningView,
 } from '../../../shared/wallpapers/opening';
@@ -46,7 +48,8 @@ export function OpeningDialog() {
  * no photo chosen (or it gone from Media), the default photo, with no sound.
  */
 function planOf(view: OpeningView): OpeningPlan {
-  const { photo } = view;
+  const { photo, film } = view;
+  if (film && view.films.includes(film)) return openingFilmPlan(film);
   return openingPlanOf(
     photo && !photo.gone ? (photo.ready ? openingPhotoUrl(photo.mediaId) : mediaUrl(photo.mediaId)) : null,
     view.sound?.url ?? null,
@@ -54,6 +57,8 @@ function planOf(view: OpeningView): OpeningPlan {
     view.defaultMotion === true,
   );
 }
+
+const FILM_NAMES: Record<OpeningFilm, string> = { doors: 'The mandir’s doors' };
 
 export function OpeningForm({ view }: { view: OpeningView }) {
   const problem = useOpening((s) => s.problem);
@@ -66,10 +71,11 @@ export function OpeningForm({ view }: { view: OpeningView }) {
     void window.drashti.opening.setChoice({ photo }).then(take);
   };
   const chosen = view.photo;
+  const filmed = plan.film !== undefined;
   return (
     <Dialog
       title="Opening"
-      subtitle="The mandir’s own photo for two seconds as Drashti starts, on this screen only."
+      subtitle="The mandir’s own photo, or a short film, as Drashti starts. On this screen only."
       size="lg"
       onClose={closeOpening}
       closeLabel="Close the opening"
@@ -101,7 +107,12 @@ export function OpeningForm({ view }: { view: OpeningView }) {
             ) : (
               <div className="absolute inset-0 flex items-center justify-center text-sm text-white/70">
                 {plan.photo ? (
-                  <img src={plan.photo} alt="" draggable={false} className="size-full object-contain" />
+                  <img
+                    src={plan.still ?? plan.photo}
+                    alt=""
+                    draggable={false}
+                    className="size-full object-contain"
+                  />
                 ) : (
                   'The lamp lights'
                 )}
@@ -118,78 +129,120 @@ export function OpeningForm({ view }: { view: OpeningView }) {
             Play the preview
           </Button>
         </section>
-        <section aria-labelledby="opening-photo-title" className="space-y-2">
-          <SectionTitle id="opening-photo-title">Photo</SectionTitle>
-          <div data-testid="opening-photo" className="flex items-center gap-3">
-            {chosen ? (
-              <>
-                <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-black">
-                  {!chosen.gone && <MediaStill mediaId={chosen.mediaId} media="image" fit="fit" />}
-                </div>
-                <p className="min-w-0 truncate text-sm" title={chosen.name}>
-                  {!chosen.gone && !chosen.ready && !copyFailed(chosen.mediaId) && (
-                    <Waiting kind="files" className="mr-1.5" />
-                  )}
-                  <Words31>
-                    {chosen.gone
-                      ? 'No longer in Media: Drashti’s default photo plays instead'
-                      : chosen.ready || copyFailed(chosen.mediaId)
-                        ? chosen.name
-                        : 'Getting it ready…'}
-                  </Words31>
-                </p>
-              </>
-            ) : (
-              <p className="text-sm text-muted">None chosen: Drashti’s default photo plays, with no sound.</p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              icon={ImagePlus}
-              data-testid="opening-choose-photo"
-              onClick={() => {
-                setPicking(true);
-              }}
-            >
-              {chosen ? 'Choose another photo from Media…' : 'Choose a photo from Media…'}
-            </Button>
-            {chosen && (
+        {view.films.length > 0 && (
+          <fieldset className="space-y-2">
+            <legend className="mb-2 font-medium">What plays</legend>
+            <div className="flex flex-wrap gap-2">
               <Button
-                icon={X}
-                data-testid="opening-remove-photo"
+                variant={filmed ? 'secondary' : 'primary'}
+                aria-pressed={!filmed}
+                data-testid="opening-plays-photo"
                 onClick={() => {
-                  keep(null);
+                  if (filmed) keep(chosen?.gone ? null : (chosen?.mediaId ?? null));
                 }}
               >
-                Take the photo out
+                A photo
               </Button>
+              {view.films.map((film) => (
+                <Button
+                  key={film}
+                  variant={plan.film === film ? 'primary' : 'secondary'}
+                  aria-pressed={plan.film === film}
+                  data-testid={`opening-film-${film}`}
+                  onClick={() => {
+                    void window.drashti.opening.setChoice({ film }).then(take);
+                  }}
+                >
+                  {FILM_NAMES[film]}
+                </Button>
+              ))}
+            </div>
+            {filmed && (
+              <p className="text-sm text-muted">
+                A diya is lit, the carved doors open, and Drashti is there. Four and a half seconds, with no
+                sound.
+              </p>
             )}
-          </div>
-        </section>
-        <section aria-labelledby="opening-sound-title" className="space-y-2">
-          <SectionTitle id="opening-sound-title">Sound</SectionTitle>
-          <p data-testid="opening-sound" className={view.sound ? 'text-sm' : 'text-sm text-muted'}>
-            {view.sound ? (
-              <>
-                <span className="font-medium">{view.sound.name}</span>, from the opening pack: it plays gently
-                with the photo for its two seconds, never with Drashti’s default photo.
-              </>
-            ) : (
-              'No sound. One comes with an opening pack.'
-            )}
-          </p>
-          {view.sound && (
-            <Button
-              icon={X}
-              data-testid="opening-remove-sound"
-              onClick={() => {
-                void window.drashti.opening.removeSound().then(take);
-              }}
-            >
-              Take the sound out
-            </Button>
-          )}
-        </section>
+          </fieldset>
+        )}
+        {!filmed && (
+          <>
+            <section aria-labelledby="opening-photo-title" className="space-y-2">
+              <SectionTitle id="opening-photo-title">Photo</SectionTitle>
+              <div data-testid="opening-photo" className="flex items-center gap-3">
+                {chosen ? (
+                  <>
+                    <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-black">
+                      {!chosen.gone && <MediaStill mediaId={chosen.mediaId} media="image" fit="fit" />}
+                    </div>
+                    <p className="min-w-0 truncate text-sm" title={chosen.name}>
+                      {!chosen.gone && !chosen.ready && !copyFailed(chosen.mediaId) && (
+                        <Waiting kind="files" className="mr-1.5" />
+                      )}
+                      <Words31>
+                        {chosen.gone
+                          ? 'No longer in Media: Drashti’s default photo plays instead'
+                          : chosen.ready || copyFailed(chosen.mediaId)
+                            ? chosen.name
+                            : 'Getting it ready…'}
+                      </Words31>
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted">
+                    None chosen: Drashti’s default photo plays, with no sound.
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  icon={ImagePlus}
+                  data-testid="opening-choose-photo"
+                  onClick={() => {
+                    setPicking(true);
+                  }}
+                >
+                  {chosen ? 'Choose another photo from Media…' : 'Choose a photo from Media…'}
+                </Button>
+                {chosen && (
+                  <Button
+                    icon={X}
+                    data-testid="opening-remove-photo"
+                    onClick={() => {
+                      keep(null);
+                    }}
+                  >
+                    Take the photo out
+                  </Button>
+                )}
+              </div>
+            </section>
+            <section aria-labelledby="opening-sound-title" className="space-y-2">
+              <SectionTitle id="opening-sound-title">Sound</SectionTitle>
+              <p data-testid="opening-sound" className={view.sound ? 'text-sm' : 'text-sm text-muted'}>
+                {view.sound ? (
+                  <>
+                    <span className="font-medium">{view.sound.name}</span>, from the opening pack: it plays
+                    gently with the photo for its two seconds, never with Drashti’s default photo.
+                  </>
+                ) : (
+                  'No sound. One comes with an opening pack.'
+                )}
+              </p>
+              {view.sound && (
+                <Button
+                  icon={X}
+                  data-testid="opening-remove-sound"
+                  onClick={() => {
+                    void window.drashti.opening.removeSound().then(take);
+                  }}
+                >
+                  Take the sound out
+                </Button>
+              )}
+            </section>
+          </>
+        )}
         <section aria-labelledby="opening-pack-title" className="space-y-2">
           <SectionTitle id="opening-pack-title">The opening pack</SectionTitle>
           <p className="text-sm text-muted">
