@@ -365,6 +365,7 @@ test('wallpapers in the Wallpaper row’s picker: pictures dropped or imported, 
     await win.evaluate(
       () =>
         new Promise<void>((resolve) => {
+          // eslint-disable-next-line no-restricted-syntax -- no wait: the page's next turn, after what is due in it
           setTimeout(resolve, 0);
         }),
     );

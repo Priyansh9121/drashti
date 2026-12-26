@@ -848,7 +848,8 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
       'practising',
       '#root',
       async () => {
-        const name = await practicePlaylist(win);
+        // A name of its own each time: the room is gone into again where its look was broken off.
+        const name = await practicePlaylist(win, `Placeholder practice ${String(Date.now())}`);
         await win.getByTestId('playlist-node').filter({ hasText: name }).click();
         await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
         await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
