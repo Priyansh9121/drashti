@@ -160,7 +160,10 @@ test('in a small laptop’s window every tool is in sight and opens, its name wh
     const tools = await rail.locator('.placed-tool-trigger').all();
     expect(tools, where).toHaveLength(10);
     // Nothing scrolls, so no scroll bar takes room from the names (Windows' own, or DRASHTI_E2E_CLASSIC_SCROLLBARS=1).
-    expect(await rail.evaluate((bar) => bar.scrollHeight - bar.clientHeight), where).toBeLessThanOrEqual(0);
+    // Asked until the tools stand where the new size has them: on their way there one is a pixel lower for 0.1 s.
+    await expect
+      .poll(() => rail.evaluate((bar) => bar.scrollHeight - bar.clientHeight), where)
+      .toBeLessThanOrEqual(0);
     for (const tool of tools) {
       const name = `${where}, ${(await tool.getAttribute('aria-label')) ?? ''}`;
       if ((await tool.getAttribute('aria-expanded')) !== 'true') await tool.click();
