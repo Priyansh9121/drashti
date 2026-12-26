@@ -81,6 +81,7 @@ describe('asking for access', () => {
     const token = s.list.tokenFor(PERSON) ?? '';
     const r = value(await c.redeem(PERSON, token));
     expect(r.owner).toBe(false);
+    expect(r.letIn).toEqual({ endsAt: null, mode: 'simple' });
     expect(r.grant).toMatchObject({
       gmail: PERSON,
       grantId: expect.stringMatching(/^[0-9a-f]{32}$/u) as unknown,

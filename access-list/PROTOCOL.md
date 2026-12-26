@@ -78,7 +78,7 @@ old answer or another computer's answer is never believed. Before the list is se
 | --------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `request` | `name` (optional)                  | `{ status: "requested", mailed }`; refused `owner-row`, `already-approved`, `too-many`                                    |
 | `status`  |                                    | `{ status, tokenWaiting }`: `requested`, `approved`, `rejected`, `revoked`, or `unknown`                                  |
-| `redeem`  | `token`                            | `{ grantId, secret, owner }`; refused `bad-token`, `too-many`                                                             |
+| `redeem`  | `token`                            | `{ grantId, secret, owner, status, endsAt, mode }`; refused `bad-token`, `too-many`                                       |
 | `check`   | `grantId`, `at`, `activity`, `mac` | `{ status, owner, recorded, endsAt, mode, at, grantId, why?, again? }`: `in`, `revoked`, `rejected`, `expired`, `unknown` |
 
 - **request** makes the Gmail's row (or makes it again) **requested**, with a new request id, so the links
@@ -98,7 +98,9 @@ old answer or another computer's answer is never believed. Before the list is se
   A token already used by **this** computer, within its 3 days, its grant not ended and no check of its recorded
   since, is answered the same
   again (the same grant id and secret) and nothing is written: no second use, no new totals, no email. Every
-  redeem, again or not, counts toward the hour's limits.
+  redeem, again or not, counts toward the hour's limits. The answer also says what a check would answer at that
+  moment (`status`, `endsAt`, `mode`; alpha.32): with `in`, Drashti opens on it and sends its first check beside
+  it; with anything else, or from a list from before, it checks first, as it always did.
   Whatever is wrong, the answer is the same `bad-token`. The secret is
   HMAC-SHA-256(`SECRET_KEY`, `drashti-computer-secret\n` + grantId + `\n` + computerId), in hex: the list
   never keeps it, works it out again at each call, and gives it only to that computer, at a redeem. Drashti keeps

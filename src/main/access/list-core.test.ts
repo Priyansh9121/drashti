@@ -723,7 +723,8 @@ describe('a token', () => {
     core.answerLink(c.list.env, linkParams(c.list.linksFor(PERSON)?.approve ?? ''));
     const token = c.list.tokenFor(PERSON) ?? '';
     const a = c.redeem(PERSON, token);
-    expect(a).toMatchObject({ ok: true, owner: false });
+    // With what a check would say now (alpha.32), so that Drashti opens without asking twice.
+    expect(a).toMatchObject({ ok: true, owner: false, status: 'in', endsAt: null, mode: 'simple' });
     expect(a['grantId']).toMatch(/^[0-9a-f]{32}$/u);
     expect(a['secret']).toMatch(/^[0-9a-f]{64}$/u);
     // Again from that computer (Drashti stopped before keeping it, statesafe27 PS3): the same grant, never a new one.
@@ -2281,9 +2282,9 @@ describe('asked to sign in again (alpha.32)', () => {
     const c = new Computer(list, placeholderComputer('mac-again-quota'));
     const grant = approved(list, c);
     owner.owner('again', me, { targets: [PERSON] });
-    let last = c.request(PERSON);
-    if (last['ok'] === true) last = c.request(PERSON);
-    expect(last).toMatchObject({ ok: false, error: 'mail-limit' });
+    // The day's fourth email, and no fifth.
+    expect(c.request(PERSON)).toMatchObject({ ok: true });
+    expect(c.request(PERSON)).toMatchObject({ ok: false, error: 'mail-limit' });
     expect(c.check(grant)).toMatchObject({ status: 'in', again: true });
   });
 });

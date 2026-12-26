@@ -18,7 +18,14 @@ import {
 } from '../../shared/access/access-protocol';
 import { ClockSetInAll, ClockSteps } from '../engine/timers/clock-step';
 import { flushesLeftOut } from '../testing/processes/unit-no-flush';
-import { AccessClient, type AccessResult, type KeptCheck, nodeTransport, type SignedAnswer } from './client';
+import {
+  AccessClient,
+  type AccessResult,
+  type KeptCheck,
+  nodeTransport,
+  type Redeemed,
+  type SignedAnswer,
+} from './client';
 import { accessState, isLetIn, isOwner, setAccessState } from './gate';
 import type { ComputerIdResult } from './identity';
 import {
@@ -168,6 +175,8 @@ class ScriptedList implements AccessCalls {
   requestAnswer: 'ok' | 'already-approved' | 'silent' = 'ok';
   statusAnswer: AccessRequestStatus = 'requested';
   redeemAnswer: 'ok' | 'bad-token' | 'silent' = 'ok';
+  /** What a token's answer says of being let in; null: a list from before alpha.32. */
+  letIn: Redeemed['letIn'] = null;
   calls: string[] = [];
   activities: AccessActivity[] = [];
   /** A check held until the test lets it answer (or Drashti gives it up). */
@@ -235,14 +244,14 @@ class ScriptedList implements AccessCalls {
     });
   }
 
-  redeem(gmail: string): Promise<AccessResult<{ grant: AccessGrant; owner: boolean }>> {
+  redeem(gmail: string): Promise<AccessResult<Redeemed>> {
     this.calls.push('redeem');
     if (this.redeemAnswer === 'silent') return Promise.resolve(this.noAnswer());
     if (this.redeemAnswer === 'bad-token')
       return Promise.resolve({ ok: false, kind: 'refused', error: 'bad-token', message: '' });
     return Promise.resolve({
       ok: true,
-      value: { grant: { ...GRANT, gmail }, owner: this.owner },
+      value: { grant: { ...GRANT, gmail }, owner: this.owner, letIn: this.letIn },
       serverTime: 0,
     });
   }
@@ -1258,6 +1267,21 @@ describe('the lock screen', () => {
     expect(kept.status === 'ok' && kept.value.grantId).toBe(GRANT.grantId);
   });
 
+  it('opens on the answer to the token, with no second wait for the list, which is asked beside it', async () => {
+    const s = make();
+    s.start();
+    list.letIn = { endsAt: null, mode: 'simple' };
+    list.check_ = 'silent';
+    expect(await s.redeemToken(PERSON, TOKEN)).toMatchObject({ phase: 'in', mode: 'simple', gmail: PERSON });
+    expect(list.calls).toEqual(['redeem', 'check']);
+    await clock.move(0);
+    // No answer to that check: open all the same, and it is asked again.
+    expect(accessState().phase).toBe('in');
+    list.check_ = 'revoked';
+    await clock.move(ACCESS_CHECK_EVERY_MS);
+    expect(accessState().phase).toBe('stopped');
+  });
+
   it('never writes a Gmail, a token or a secret into the log', async () => {
     const s = make();
     s.start();
@@ -1339,8 +1363,8 @@ describe('against the stand-in list (the list’s own rules)', () => {
     expect(token).not.toBe('');
     await s.redeemToken(PERSON, token);
     expect(accessState()).toMatchObject({ phase: 'in', gmail: PERSON, owner: false });
-    // The token works once.
-    expect(s0.calls).toEqual(['request', 'redeem', 'check']);
+    // The token works once; the first check goes beside the opening (alpha.32).
+    await expect.poll(() => s0.calls).toEqual(['request', 'redeem', 'check']);
     // The owner revokes the Gmail (in the Sheet itself, as the owner may): the next check stops everything.
     s0.list.sheet.type('Access List', 'Gmail', PERSON, 'Status', 'revoked');
     s0.list.move(ACCESS_CHECK_EVERY_MS);
@@ -1405,7 +1429,7 @@ describe('against the stand-in list (the list’s own rules)', () => {
     expect(kept.status === 'ok' && kept.value.computerId).toBe(computer.id);
     // One grant, bound to this computer: the token was not used twice.
     expect(s0.list.sheet.records('Computers').filter((r) => r['Gmail'] === PERSON)).toHaveLength(1);
-    expect(s0.calls).toEqual(['request', 'redeem', 'status', 'redeem', 'check']);
+    await expect.poll(() => s0.calls).toEqual(['request', 'redeem', 'status', 'redeem', 'check']);
   });
 
   it('a length of 1 day chosen on the Approve page: the bar at once, from the list’s own clock, and the stop once the list’s clock passes the end, this computer’s clock a year back', async () => {

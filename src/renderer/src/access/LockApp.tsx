@@ -230,17 +230,19 @@ export function LockApp() {
           onSubmit={(e) => void request(e)}
         >
           {gmailField(true)}
-          <Field label="Your name (optional)" hint="So the person who approves access knows who asks.">
-            <TextInput
-              autoComplete="name"
-              value={name}
-              readOnly={sent}
-              data-testid="access-name"
-              onChange={(e) => {
-                setName(e.target.value);
-              }}
-            />
-          </Field>
+          {!again && (
+            <Field label="Your name (optional)" hint="So the person who approves access knows who asks.">
+              <TextInput
+                autoComplete="name"
+                value={name}
+                readOnly={sent}
+                data-testid="access-name"
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
+              />
+            </Field>
+          )}
           <div className="flex flex-wrap gap-2.5 pt-1.5">
             <Button
               type="submit"

@@ -149,6 +149,14 @@ export interface KeptCheck {
   again: boolean;
 }
 
+/** A token used: this computer's grant, to keep (store.ts), whether it is the owner's, and that it is let in now. */
+export interface Redeemed {
+  grant: AccessGrant;
+  owner: boolean;
+  /** Until when and how, as a check would say it (alpha.32); null: the list is asked before Drashti opens. */
+  letIn: { endsAt: number | null; mode: AccessMode } | null;
+}
+
 export type AccessResult<T> =
   /** `signed`: the answer as the list signed it (a check's is kept for a start without the internet). */
   | { ok: true; value: T; serverTime: number; signed?: SignedAnswer }
@@ -231,6 +239,10 @@ const redeemSchema = z.object({
   grantId: z.string().regex(HEX32),
   secret: z.string().regex(HEX64),
   owner: z.boolean(),
+  /** What a check would answer (alpha.32); a list from before says none of it, and is asked. */
+  status: z.enum(ACCESS_CHECK_STATUSES).optional(),
+  endsAt: date.optional(),
+  mode: z.enum(ACCESS_MODES).optional(),
 });
 const checkSchema = z.object({
   status: z.enum(ACCESS_CHECK_STATUSES),
@@ -323,14 +335,12 @@ export class AccessClient {
   }
 
   /** The token from the email, used once: this computer's grant, to keep (store.ts), and whether it is the owner's. */
-  async redeem(gmail: string, token: string): Promise<AccessResult<{ grant: AccessGrant; owner: boolean }>> {
+  async redeem(gmail: string, token: string): Promise<AccessResult<Redeemed>> {
     const r = await this.call('redeem', { gmail, token }, redeemSchema);
-    return r.ok
-      ? {
-          ...r,
-          value: { grant: { gmail, grantId: r.value.grantId, secret: r.value.secret }, owner: r.value.owner },
-        }
-      : r;
+    if (!r.ok) return r;
+    const { grantId, secret, owner, status, endsAt, mode } = r.value;
+    const letIn = status === 'in' && endsAt !== undefined && mode !== undefined ? { endsAt, mode } : null;
+    return { ...r, value: { grant: { gmail, grantId, secret }, owner, letIn } };
   }
 
   /**

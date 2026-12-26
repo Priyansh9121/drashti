@@ -1607,13 +1607,19 @@ var DrashtiAccess = (function () {
     });
   }
 
-  /** A redeem's answer: the grant, this computer's secret (worked out, never kept), whether it is the owner's. */
+  /**
+   * A redeem's answer: the grant, this computer's secret (worked out, never kept), whether it is the owner's; and what a
+   * check would answer now, so that Drashti opens on this answer and need not ask twice (alpha.32).
+   */
   function redeemed(env, props, p, g, call) {
     return {
       ok: true,
       grantId: g.grantId,
       secret: computerSecret(env, props, g.grantId, call.computer.id),
       owner: p.key === ownerKey(props),
+      status: checkStatus(env, props, p, g),
+      endsAt: endsOf(props, p),
+      mode: modeOf(props, p),
     };
   }
 

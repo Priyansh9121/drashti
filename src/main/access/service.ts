@@ -25,7 +25,7 @@ import {
 } from '../../shared/access/access-protocol';
 import { cutText } from '../../shared/words/text';
 import { readState, type StateRead, throughLock, writePrivateState } from '../files/state-file';
-import type { AccessResult, KeptCheck, SignedAnswer } from './client';
+import type { AccessResult, KeptCheck, Redeemed, SignedAnswer } from './client';
 import { accessState, type AccessState, isLetIn, setAccessState } from './gate';
 import type { ComputerIdResult } from './identity';
 import { grantOf, type KeptAnswer, type StoredAccess, storedAccess } from './store';
@@ -97,7 +97,7 @@ export interface CheckAnswer {
 export interface AccessCalls {
   request(gmail: string, name?: string): Promise<AccessResult<{ status: 'requested'; mailed: boolean }>>;
   status(gmail: string): Promise<AccessResult<{ status: AccessRequestStatus; tokenWaiting: boolean }>>;
-  redeem(gmail: string, token: string): Promise<AccessResult<{ grant: AccessGrant; owner: boolean }>>;
+  redeem(gmail: string, token: string): Promise<AccessResult<Redeemed>>;
   /** `stop` gives it up before its time limit (the network came back while it waited on the old one). */
   check(grant: AccessGrant, activity: AccessActivity, stop?: AbortSignal): Promise<AccessResult<CheckAnswer>>;
   /**
@@ -621,7 +621,13 @@ export class AccessService {
     this.remember(null);
     this.message = null;
     this.set({ gmail: g, reason: null });
-    await this.checkToOpen();
+    const { owner, letIn } = r.value;
+    if (letIn) {
+      // The answer to the token says it all: Drashti opens on it, and the first check goes beside it (alpha.32).
+      this.heardEnds(letIn.endsAt, r.serverTime);
+      this.letIn(owner, letIn.mode, r.serverTime);
+      void this.checkWhileOpen();
+    } else await this.checkToOpen();
     return this.view();
   }
 

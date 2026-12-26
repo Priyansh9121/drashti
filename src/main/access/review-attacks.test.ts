@@ -234,6 +234,8 @@ async function letIn(
   });
   expect(page.kind).toBe('done');
   await s.redeemToken(gmail, list.tokenFor(gmail) ?? '');
+  // The first check, which goes beside the opening (alpha.32), has answered: its answer is what is kept.
+  await passBoth(0);
   expect(accessState().phase).toBe('in');
   return s;
 }
