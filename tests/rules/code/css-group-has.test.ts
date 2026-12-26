@@ -46,7 +46,7 @@ describe('group-has utilities with the class as the subject (sc-panim)', () => {
   it('is applied to the renderer build only, after its CSS is made', () => {
     const config = readFileSync(join(__dirname, '..', '..', '..', 'electron.vite.config.ts'), 'utf8');
     expect(config).toContain(
-      "import { busyAsDisabled, groupHasAsSubject } from './src/main/styles-build/css-group-has';",
+      "import { busyAsDisabled, groupHasAsSubject, listsApart } from './src/main/styles-build/css-group-has';",
     );
     expect(config).toMatch(/plugins: \[react\(\), tailwindcss\(\), [^\]]*groupHasSubject\(\)\]/u);
   });

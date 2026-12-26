@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { listsApart } from '../../../src/main/styles-build/css-lists-apart';
+import { listsApart } from '../../../src/main/styles-build/css-group-has';
 
 const apart = (selector: string) => listsApart(`${selector}{color:red}`).css.replace('{color:red}', '');
 
