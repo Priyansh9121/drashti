@@ -2490,6 +2490,20 @@ test(`${String(HOLDS)} times a row in the hand while the show goes on and others
       }
       // One on a name chooses its row, which Next then starts: a slide clicked, and the show is there again.
       if (after < 2) {
+        // Aimed at once the list stands: it still goes to the live row for a moment after a key, and a slide aimed at
+        // then is another row's name by the time of the click (seed 1, hold 7, on a busy Mac).
+        let was = Number.NaN;
+        await expect
+          .poll(
+            async () => {
+              const { at } = await sight('slide-thumb');
+              const stands = at === was;
+              was = at;
+              return stands;
+            },
+            { message: said('the list stands'), intervals: [60], timeout: 5000 },
+          )
+          .toBe(true);
         const { rows } = await sight('slide-thumb');
         const thumb = nth(rows, upTo(rows.length));
         did.push(`a click on the slide of ${name(thumb.id)}`);
