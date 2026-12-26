@@ -492,6 +492,9 @@ export const outOfReach = (page: Page, root: string): Promise<string[]> =>
     if (!top) return [`nothing: ${root} is not there`];
     let looked = 0;
     const [sx, sy] = [scrollX, scrollY];
+    const stood = new Map(
+      [...document.querySelectorAll('*')].map((el) => [el, [el.scrollLeft, el.scrollTop]]),
+    );
     for (const el of top.querySelectorAll<HTMLElement>(
       'button, a[href], select, input:not([type="hidden"]), textarea, summary, [role="separator"][tabindex="0"], [role="menuitem"]',
     )) {
@@ -522,8 +525,15 @@ export const outOfReach = (page: Page, root: string): Promise<string[]> =>
           `${el.dataset['testid'] ?? el.tagName.toLowerCase()} “${(el.getAttribute('aria-label') ?? el.textContent).trim().replace(/\s+/gu, ' ').slice(0, 40)}” at ${String(Math.round(r.left))},${String(Math.round(r.top))} ${String(Math.round(r.width))}×${String(Math.round(r.height))}, under ${hit?.closest('[data-testid]')?.getAttribute('data-testid') ?? hit?.tagName ?? 'nothing'}`,
         );
     }
-    for (const el of document.querySelectorAll('*'))
-      if (el.scrollTop > 0 && el.contains(top)) el.scrollTop = 0;
+    for (const el of document.querySelectorAll('*')) {
+      if (el.contains(top)) {
+        if (el.scrollTop > 0) el.scrollTop = 0;
+        continue;
+      }
+      // As it was: what is looked at next is not a table left halfway, its headings and first column over the others.
+      const [left = 0, down = 0] = stood.get(el) ?? [];
+      if (el.scrollLeft !== left || el.scrollTop !== down) el.scrollTo(left, down);
+    }
     scrollTo(sx, sy);
     if (looked === 0) out.push('nothing: no control was found to look for');
     return out;
