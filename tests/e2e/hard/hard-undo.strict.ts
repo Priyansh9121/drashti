@@ -353,10 +353,21 @@ test('slides deleted by a double click in the slide editor come back by its Undo
       child.ids.long,
     );
     const { ed, editor } = await slideEditorWindow(app);
+    // Every slide's words, its picture brought near first: one far down the list has none until then (SmallSlide.tsx), and
+    // the one an Undo went back to brings those round it near, which had only their number before.
     const outline = () =>
-      ed
-        .getByTestId('editor-slide-thumb')
-        .evaluateAll((all) => all.map((t) => `${t.getAttribute('aria-label') ?? ''} ${t.textContent}`));
+      ed.getByTestId('editor-slide-thumb').evaluateAll(async (all) => {
+        const says: string[] = [];
+        for (const t of all) {
+          t.scrollIntoView({ block: 'nearest' });
+          while (t.isConnected && !t.querySelector('[data-a11y-picture]')?.hasChildNodes())
+            await new Promise(requestAnimationFrame);
+          says.push(
+            `${t.getAttribute('data-slide-id') ?? ''} ${t.getAttribute('aria-label') ?? ''} ${t.textContent}`,
+          );
+        }
+        return says;
+      });
     const before = await outline();
     await editorGroup(ed, 'Slides');
     await ed.getByTestId('editor-slide-thumb').nth(5).click();
