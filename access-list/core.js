@@ -1675,10 +1675,19 @@ var DrashtiAccess = (function () {
       g = data.byGrant[g.grantId] || g;
     }
     // It signed in again, and is in: the way in it had before that ends (alpha.32), never sooner, for the answer to its
-    // token may have been lost.
-    var before = data.byGrant[g.replaces];
-    if (live(g) && before && live(before)) {
-      endThese(env, [before.grantId], REPLACED, live);
+    // token may have been lost. One that such a lost answer gave ends with it.
+    var before = data.grants.filter(function (x) {
+      return g.replaces && x !== g && live(x) && (x.grantId === g.replaces || x.replaces === g.replaces);
+    });
+    if (live(g) && before.length > 0) {
+      endThese(
+        env,
+        before.map(function (x) {
+          return x.grantId;
+        }),
+        REPLACED,
+        live,
+      );
       data = load(env);
       g = data.byGrant[g.grantId] || g;
     }

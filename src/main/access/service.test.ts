@@ -177,6 +177,8 @@ class ScriptedList implements AccessCalls {
   redeemAnswer: 'ok' | 'bad-token' | 'silent' = 'ok';
   /** What a token's answer says of being let in; null: a list from before alpha.32. */
   letIn: Redeemed['letIn'] = null;
+  /** The way in a token gives. */
+  gives: AccessGrant = GRANT;
   calls: string[] = [];
   activities: AccessActivity[] = [];
   /** A check held until the test lets it answer (or Drashti gives it up). */
@@ -259,7 +261,7 @@ class ScriptedList implements AccessCalls {
       return Promise.resolve({ ok: false, kind: 'refused', error: 'bad-token', message: '' });
     return Promise.resolve({
       ok: true,
-      value: { grant: { ...GRANT, gmail }, owner: this.owner, letIn: this.letIn },
+      value: { grant: { ...this.gives, gmail }, owner: this.owner, letIn: this.letIn },
       serverTime: 0,
     });
   }
@@ -2077,6 +2079,30 @@ describe('asked to sign in again (alpha.32)', () => {
     expect(accessState()).toMatchObject({ phase: 'in', reason: null });
     startAgain();
     expect(accessState().phase).toBe('in');
+  });
+
+  it('a data folder that takes no writes keeps the access it had, says so, and the same token works once there is room', async () => {
+    await askedWhileOpen();
+    const s = startAgain();
+    list.gives = { ...GRANT, grantId: '3'.repeat(32) };
+    refusing.file = join(dir, ACCESS_FILE);
+    refusing.writes = 99;
+    const checks = list.calls.filter((c) => c === 'check').length;
+    try {
+      const view = await s.redeemToken(PERSON, TOKEN);
+      expect(view).toMatchObject({ phase: 'locked', reason: 'again', message: { tone: 'warning' } });
+      expect(view.message?.text).toContain('the same token again');
+      expect(list.calls.filter((c) => c === 'check')).toHaveLength(checks);
+    } finally {
+      refusing.writes = 0;
+    }
+    const kept = store().read(0);
+    expect(kept.status === 'ok' && kept.value.grantId).toBe(GRANT.grantId);
+    list.again = false;
+    await s.redeemToken(PERSON, TOKEN);
+    expect(accessState()).toMatchObject({ phase: 'in', reason: null });
+    const now = store().read(0);
+    expect(now.status === 'ok' && now.value.grantId).toBe('3'.repeat(32));
   });
 
   it('a token sent before Drashti was closed is found by the next start', async () => {

@@ -2255,6 +2255,21 @@ describe('asked to sign in again (alpha.32)', () => {
     expect(row(list, PERSON)?.['Computers']).toBe('Placeholder Hall PC');
   });
 
+  it('a token whose answer was lost, and a second one used instead: both ways in from before end', () => {
+    const { list, c, grant, computers } = asked();
+    c.requestAgain(grant);
+    list.move(MINUTE);
+    const lost = c.letIn(PERSON, list.tokenFor(PERSON) ?? '');
+    c.requestAgain(grant);
+    list.move(MINUTE);
+    const fresh = c.letIn(PERSON, list.tokenFor(PERSON) ?? '');
+    expect(c.check(fresh)).toMatchObject({ status: 'in' });
+    expect(c.check(grant)).toMatchObject({ status: 'unknown' });
+    expect(c.check(lost)).toMatchObject({ status: 'unknown' });
+    expect(c.check(fresh)).toMatchObject({ status: 'in' });
+    expect(computers()).toHaveLength(1);
+  });
+
   it('two computers of one Gmail each sign in with their own token, and one the owner sends for a third works too', () => {
     const { list, owner, me, c, grant } = asked();
     owner.owner('regrant', me, { target: PERSON });

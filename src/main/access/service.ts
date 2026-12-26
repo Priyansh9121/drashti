@@ -615,9 +615,11 @@ export class AccessService {
       owner: r.value.owner,
       since: this.o.now(),
     });
+    const before = accessState().reason === 'again' ? this.kept : null;
     try {
       this.o.kept.save(kept);
     } catch (error) {
+      if (before) return this.notSignedInAgain(before, error as Error);
       // Let in for this run all the same: the token is used, and its secret is here only. The store remembers it, and
       // the next check's answer writes it to the data folder (pairsafe27 PS3).
       this.o.log(
@@ -640,6 +642,23 @@ export class AccessService {
       void this.checkWhileOpen();
     } else await this.checkToOpen();
     return this.view();
+  }
+
+  /**
+   * Signed in again, with a data folder that takes no writes: the access from before stays, as the file has it, for the
+   * list would end it at the new one's first check and the next start would find neither. The same token works again.
+   */
+  private notSignedInAgain(before: StoredAccess, error: Error): AccessView {
+    this.o.log('warn', `Access: not signed in again, the data folder takes no writes (${error.message})`);
+    try {
+      this.o.kept.save(before);
+    } catch {
+      // The file holds it already; what is kept in memory is it again.
+    }
+    return this.say({
+      tone: 'warning',
+      text: 'Drashti could not save this to its data folder: the drive may be full. Make room, then use the same token again. Not Now opens Drashti as before.',
+    });
   }
 
   /** Try Again: the access kept here, checked again (at start, with no answer). */

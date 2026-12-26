@@ -337,7 +337,7 @@ after a revoke or a newer grant, and runs out 3 days after it is sent. Randomnes
   most 3 an hour for one computer, counted by its rows in the Sheet; they are none of the day's requests. None once 30
   or fewer of the day's emails are left (`mail-limit`): approvals keep room.
 - **Done** once the new way in has checked in: the grant it takes the place of (the hidden **Takes the place of**
-  column) ends then, `replaced`, and never sooner, for the answer to the token may have been lost.
+  column) ends then, `replaced`, and never sooner, for the answer to the token may have been lost; a way in that such a lost answer gave ends with it.
 
 ## Approve and Reject links
 
