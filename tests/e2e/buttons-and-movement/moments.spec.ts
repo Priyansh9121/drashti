@@ -12,6 +12,7 @@ import {
   openLibrary,
   openSection,
   type PageGlobals,
+  setUpScreen,
 } from '../helpers/helpers';
 import { engineState, goLive as goLiveAt, makeSlides } from '../helpers/shows/placeholder-slides';
 import { allReady } from '../helpers/shows/ready-facts';
@@ -421,6 +422,37 @@ test('a clicker’s Next and Back go on while a dropdown is open, and one press 
     await expect(font).toHaveValue(face);
     await win.keyboard.press('Escape');
     await expect(list).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a row of choices that opens at the window’s edge never makes the page wider', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    await setUpScreen(win, 'Main Hall');
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    const shows = win.getByTestId('group-role');
+    await comeTo(win, shows);
+    // Held as it starts, moved the most: the first choice over the key, the row's other end past the window's.
+    const caught = catchAt(win, 0, '[data-choices-here]');
+    await shows.click();
+    expect(await caught).toBeGreaterThan(0);
+    const row = await win.getByTestId('choices-row').boundingBox();
+    expect((row?.x ?? 0) + (row?.width ?? 0), 'it starts from past the edge').toBeGreaterThan(1280);
+    const wider = () =>
+      win.evaluate(() => {
+        const page = document.scrollingElement;
+        return page ? page.scrollWidth - page.clientWidth : -1;
+      });
+    expect(await wider()).toBe(0);
+    await letGo(win);
+    await win.getByTestId('choices-row').getByRole('radio', { name: 'Stage', exact: false }).click();
+    await expect(shows).toHaveValue('stage');
+    await expect(win.getByTestId('choices-row')).toHaveCount(0);
+    expect(await wider()).toBe(0);
   } finally {
     await app.close();
   }

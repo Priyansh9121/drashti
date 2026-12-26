@@ -8,8 +8,23 @@
   background: var(--color-panel-2);
   color: var(--color-fg);
 }
+/* As large as the window, and nothing to see or press but the row in it. */
+[data-choices-holder] {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
 /* The key sunk into the ground, as long as its choices: its upper edge in shade. */
 [data-choices-here='row'] {
+  position: absolute;
+  pointer-events: auto;
   width: max-content;
   padding: 0 2px;
   border: 0;
@@ -20,10 +35,8 @@
     inset 0 2px 0 rgb(0 0 0 / 20%),
     0 0 0 2px var(--color-panel);
 
-  &:popover-open {
-    display: flex;
-    align-items: stretch;
-  }
+  display: flex;
+  align-items: stretch;
   /* The chosen one lies on a small key of the colour's own, raised out of it, which glides to the next. */
   & > [data-console-choice-pill] {
     --k3-down: 2px;
