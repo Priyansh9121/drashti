@@ -392,8 +392,8 @@ export function Dialog({
         )}
       >
         {/* A line of help is 75 letters at most. At 400 % the window is some 200 px high: the title and the buttons, which
-            left what is between them no room, then roll with it (alpha.32). */}
-        <div className="flex min-h-0 flex-1 flex-col low:block low:overflow-y-auto [&_p]:max-w-[70ch]">
+            left what is between them no room, then roll with it, and what stands beside something goes under it (alpha.32). */}
+        <div className="flex min-h-0 flex-1 flex-col low:block low:overflow-y-auto [&_p]:max-w-[70ch] low:[&_.flex:not(.flex-col)]:flex-wrap low:[&_:is(aside,img,input,button,summary)]:max-w-full">
           <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more

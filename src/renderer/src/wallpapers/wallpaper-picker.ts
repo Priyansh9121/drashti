@@ -8,16 +8,25 @@ export interface WallpaperPickerBox {
   maxHeight: number;
 }
 
+/** The least height it can be used in: its heading, and a row of wallpapers. */
+const LEAST_PX = 160;
+
+/**
+ * Over its button, up to the column's top. At 400 % the column rolls, its top above the window's, and the button stands
+ * half way down 200 px: the picker then begins at the window's top and lies over its button (alpha.32).
+ */
 export function wallpaperPickerBox(
   anchor: { left: number; top: number; width: number },
   columnTop: number,
   viewportHeight: number,
 ): WallpaperPickerBox {
+  const top = Math.max(0, columnTop) + 8;
+  const foot = Math.min(viewportHeight, Math.max(anchor.top, top + LEAST_PX));
   return {
     left: anchor.left + 6,
-    bottom: Math.max(0, viewportHeight - anchor.top),
+    bottom: viewportHeight - foot,
     width: Math.max(0, anchor.width - 12),
-    maxHeight: Math.max(0, Math.floor(anchor.top - columnTop - 8)),
+    maxHeight: Math.max(0, Math.floor(foot - top)),
   };
 }
 

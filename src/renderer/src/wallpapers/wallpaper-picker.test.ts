@@ -27,6 +27,14 @@ describe('the approved wallpaper picker’s same-column placement', () => {
       maxHeight: 576,
     });
   });
+  it('stays in a window 200 px high whose column has rolled, over its own button', () => {
+    expect(wallpaperPickerBox({ left: 0, top: 102, width: 232 }, -140, 200)).toEqual({
+      left: 6,
+      bottom: 32,
+      width: 220,
+      maxHeight: 160,
+    });
+  });
 });
 
 describe('choosing in the picker', () => {
