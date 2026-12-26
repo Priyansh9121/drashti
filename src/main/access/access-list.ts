@@ -18,6 +18,7 @@ import {
   type AccessListView,
 } from '../../shared/access/access-list';
 import {
+  ACCESS_AGAIN_MOST,
   ACCESS_ERROR_TEXT,
   ACCESS_UNLIMITED,
   accessLengthOk,
@@ -383,7 +384,6 @@ export class AccessList {
     );
   }
 
-  /** Every computer of that Gmail stops at its next check (the window asks first). */
   /** Ask to sign in again (alpha.32): their computers do as Drashti next starts, and nobody is cut off before that. */
   again(targets: readonly string[]): Promise<AccessListResult> {
     const gmails = targets.map((t) => t.trim());
@@ -391,11 +391,19 @@ export class AccessList {
       const refusal = this.refusal(gmail, true);
       if (refusal) return Promise.resolve(refusal);
     }
-    return this.edit('asked Gmails to sign in again', async (calls) =>
-      outcome(await calls.again(gmails), ({ asked }) => askedAgainText(asked)),
-    );
+    // As many as one call holds at a time.
+    return this.edit('asked Gmails to sign in again', async (calls) => {
+      let before = 0;
+      for (let at = 0; ; at += ACCESS_AGAIN_MOST) {
+        const result = await calls.again(gmails.slice(at, at + ACCESS_AGAIN_MOST));
+        if (!result.ok || at + ACCESS_AGAIN_MOST >= gmails.length)
+          return outcome(result, ({ asked }) => askedAgainText(before + asked));
+        before += result.value.asked;
+      }
+    });
   }
 
+  /** Every computer of that Gmail stops at its next check (the window asks first). */
   revoke(target: string): Promise<AccessListResult> {
     return this.one('revoked a Gmail', target, true, (calls, gmail, shown) =>
       calls

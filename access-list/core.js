@@ -59,8 +59,8 @@ var DrashtiAccess = (function () {
     },
     publicOps: ['request', 'status', 'redeem', 'check', 'report'],
     ownerOps: ['list', 'add', 'approve', 'reject', 'revoke', 'regrant', 'note', 'length', 'mode', 'again'],
-    /** Asked to sign in again in one call at the most: they fit in a call's text. */
-    againMost: 100,
+    /** Asked to sign in again in one call at the most: a few seconds' writing in the Sheet. */
+    againMost: 25,
     statuses: ['requested', 'approved', 'rejected', 'revoked'],
     checkStatuses: ['in', 'revoked', 'rejected', 'expired', 'unknown'],
     requestStatuses: ['requested', 'approved', 'rejected', 'revoked', 'unknown'],
@@ -207,6 +207,8 @@ var DrashtiAccess = (function () {
     { field: 'tokenHash', header: 'Token hash', hidden: true },
     { field: 'computerId', header: 'Computer id', hidden: true },
     { field: 'lastAt', header: 'Last at', number: true, hidden: true },
+    // The grant of the same computer that this one takes the place of (alpha.32): it signed in again.
+    { field: 'replaces', header: 'Takes the place of', hidden: true, added: true },
   ];
 
   var ACTIVITY = ['minutes', 'shows', 'streams', 'recordings', 'imports'];
@@ -617,6 +619,8 @@ var DrashtiAccess = (function () {
   var MODE_WORDS = { pro: 'Pro', simple: 'Simple' };
   /** Why a computer's grant ended after 15 days with no check (the Computers tab's Why ended). */
   var NO_CONTACT = 'no-contact';
+  /** Why a token not used ended (a newer one was sent), or the way in of a computer that signed in again. */
+  var REPLACED = 'replaced';
 
   /**
    * The script property set once the Mode column is made (Session 55 review): taken away or renamed after that, the
@@ -934,30 +938,29 @@ var DrashtiAccess = (function () {
     return Boolean(g.usedAt) && !g.endedAt;
   }
 
-  /** Whether the same computer has a newer way in, which is the one it uses. */
-  function replaced(data, person, g) {
-    return grantsOf(data, person.key).some(function (x) {
-      return live(x) && x.usedAt > g.usedAt && sameText(x.computerId, g.computerId);
-    });
-  }
-
   /**
    * Whether this computer was let in before the owner asked its Gmail to sign in again (alpha.32). It stays in: its
    * check says so, and Drashti opens at the access page the next time it starts, where a request brings its token. Done
-   * once the same computer has a newer way in.
+   * once its new way in has checked in, which ends this one (check). Never the owner's own, nor for a time typed ahead.
    */
-  function askedAgain(data, person, g) {
-    return (
-      live(g) &&
-      Number(person.againAt) > 0 &&
-      Number(g.usedAt) <= Number(person.againAt) &&
-      !replaced(data, person, g)
-    );
+  function askedAgain(env, props, person, g) {
+    var at = Number(person.againAt);
+    return live(g) && g.key !== ownerKey(props) && at > 0 && at <= env.now() && Number(g.usedAt) <= at;
   }
 
   /** A token sent and not used, ended or run out. */
   function waiting(env, g) {
     return !g.usedAt && !g.endedAt && Boolean(g.sentAt) && env.now() <= g.sentAt + PROTOCOL.tokenMs;
+  }
+
+  /** A token not used yet that lets in the computer that asked for it alone (alpha.32), and no other. */
+  function boundTo(g, computerId) {
+    return !g.usedAt && sameText(g.computerId, computerId);
+  }
+
+  /** A token waiting that this computer may use. */
+  function waitingFor(env, g, computerId) {
+    return waiting(env, g) && (!g.computerId || boundTo(g, computerId));
   }
 
   /**
@@ -992,6 +995,13 @@ var DrashtiAccess = (function () {
 
   /** These grants, if still with no check for 15 days, ended now ('no-contact'), under the lock: how many. */
   function endQuiet(env, ids) {
+    return endThese(env, ids, NO_CONTACT, function (g) {
+      return due(env, g);
+    });
+  }
+
+  /** These grants, those that are `still` to end, ended now for `why`, under the lock: how many. */
+  function endThese(env, ids, why, still) {
     var end = function () {
       var data = load(env);
       var now = env.now();
@@ -999,8 +1009,8 @@ var DrashtiAccess = (function () {
       var keys = {};
       ids.forEach(function (id) {
         var g = data.byGrant[id];
-        if (!g || !due(env, g)) return;
-        if (writeGrant(env, data, g, { endedAt: now, endedWhy: NO_CONTACT })) {
+        if (!g || !still(g)) return;
+        if (writeGrant(env, data, g, { endedAt: now, endedWhy: why })) {
           n++;
           keys[g.key] = true;
         }
@@ -1217,7 +1227,8 @@ var DrashtiAccess = (function () {
     };
   }
 
-  function tokenMail(env, person, token, runsOut, endsAt, mode) {
+  /** `again`: the computer that signs in again, the only one it lets in; none: any one computer. */
+  function tokenMail(env, person, token, runsOut, endsAt, mode, again) {
     return {
       to: person.gmail,
       subject: 'Your Drashti token',
@@ -1232,10 +1243,16 @@ var DrashtiAccess = (function () {
         '',
         '    ' + formatToken(token),
         '',
-        'In Drashti, choose I Have a Token, then type your Gmail and this token. It lets one computer in, works once, and runs out on ' +
+        'In Drashti, choose I Have a Token, then type your Gmail and this token. It lets ' +
+          (again
+            ? 'only the computer that asked for it in (' + computerLine(again) + ')'
+            : 'one computer in') +
+          ', works once, and runs out on ' +
           env.formatTime(runsOut) +
           ' if it is not used.',
-        'Each computer needs its own token: for another computer, ask the person who approved you to give access again.',
+        again
+          ? 'Another computer asked to sign in again asks for its own.'
+          : 'Each computer needs its own token: for another computer, ask the person who approved you to give access again.',
         'Keep it to yourself: with your Gmail, it lets a computer in.',
       ].join('\n'),
     };
@@ -1252,8 +1269,8 @@ var DrashtiAccess = (function () {
   /**
    * A new grant for a Gmail: a new token emailed to it, and its row approved for `length` from now (the clock
    * starts at the approval), with `mode` (Pro or Simple) when one is given, else the row's own. The newest token is the
-   * only one that works: one sent before and not used yet ends. Computers already in stay in, for the new length.
-   * Under the lock.
+   * only one that works: one sent before and not used yet ends (but one for a computer that signs in again, which lets in
+   * no other). Computers already in stay in, for the new length. Under the lock.
    */
   function grant(env, props, data, person, length, mode) {
     var now = env.now();
@@ -1269,24 +1286,39 @@ var DrashtiAccess = (function () {
   }
 
   /**
-   * A new token emailed to a Gmail, the only one of its that works, on any computer or on `computerId` alone; its row is
-   * the caller's to change. Under the lock.
+   * A new token emailed to a Gmail; its row is the caller's to change. It lets in any one computer, or with `again` (the
+   * computer that signs in again, and the grant it has) that one alone. The ones sent before it for the same end; one
+   * sent for another computer still works. Under the lock.
    */
-  function sendToken(env, props, data, person, endsAt, given, computerId) {
+  function sendToken(env, props, data, person, endsAt, given, again) {
     if (remaining(env) < 1) throw refusal('mail-limit');
     var now = env.now();
     var token = makeToken(env);
+    var computerId = again ? again.computer.id : '';
     // The email first: if it cannot go, nothing changes (the token sent before still works).
-    send(env, tokenMail(env, person, token, now + PROTOCOL.tokenMs, endsAt, given || modeOf(props, person)));
+    send(
+      env,
+      tokenMail(
+        env,
+        person,
+        token,
+        now + PROTOCOL.tokenMs,
+        endsAt,
+        given || modeOf(props, person),
+        again && again.computer,
+      ),
+    );
     grantsOf(data, person.key).forEach(function (g) {
-      if (!g.usedAt && !g.endedAt) writeGrant(env, data, g, { endedAt: now, endedWhy: 'replaced' });
+      if (!g.usedAt && !g.endedAt && String(g.computerId || '') === computerId)
+        writeGrant(env, data, g, { endedAt: now, endedWhy: REPLACED });
     });
     addGrant(env, data, {
       gmail: person.gmail,
       grantId: hex(env.randomBytes(16)),
       tokenHash: tokenHash(env, token),
       sentAt: now,
-      computerId: computerId || '',
+      computerId: computerId,
+      replaces: again ? again.grantId : '',
     });
   }
 
@@ -1393,7 +1425,12 @@ var DrashtiAccess = (function () {
       if (typeof raw.token !== 'string' || raw.token.length > 100) throw refusal('bad-request');
       call.token = raw.token;
     }
-    if (op === 'check' || PROTOCOL.ownerOps.indexOf(op) >= 0) {
+    // A request is signed only from a computer asked to sign in again (alpha.32).
+    if (
+      op === 'check' ||
+      PROTOCOL.ownerOps.indexOf(op) >= 0 ||
+      (op === 'request' && hasOwn(raw, 'grantId'))
+    ) {
       if (typeof raw.grantId !== 'string' || !HEX32.test(raw.grantId)) throw refusal('bad-request');
       if (typeof raw.mac !== 'string' || !HEX64.test(raw.mac)) throw refusal('bad-request');
       if (
@@ -1450,7 +1487,7 @@ var DrashtiAccess = (function () {
   }
 
   /**
-   * The grant a signed call (a check, or the owner's) comes with, when its mac is right: the grant is the
+   * The grant a signed call (a check, the owner's, or a request to sign in again) comes with, when its mac is right: the grant is the
    * call's, made for this computer and this Gmail, and the call was signed with its secret. Null otherwise.
    */
   function signedGrant(env, props, data, call) {
@@ -1470,8 +1507,7 @@ var DrashtiAccess = (function () {
     // The owner's row is never asked for (nor made "requested" again, whatever anyone sends): the owner's
     // way in is Let me in, from the Sheet's own menu.
     if (call.key === ownerKey(props)) throw refusal('owner-row');
-    if (signsInAgain(env, props, snapshot(env), call) && tokenAgain(env, props, call))
-      return { ok: true, status: 'requested', mailed: true };
+    if (call.grantId && tokenAgain(env, props, call)) return { ok: true, status: 'requested', mailed: true };
     var person = withLock(env, function () {
       if (!countRequest(env, call)) throw refusal('too-many');
       var data = load(env);
@@ -1487,7 +1523,7 @@ var DrashtiAccess = (function () {
             return live(g) && !due(env, g);
           }) ||
           mine.some(function (g) {
-            return waiting(env, g);
+            return waitingFor(env, g, call.computer.id);
           })
         )
           throw refusal('already-approved');
@@ -1511,37 +1547,25 @@ var DrashtiAccess = (function () {
   }
 
   /**
-   * The row of a Gmail approved now that the owner asked to sign in again, when the call comes from a computer still let
-   * in from before that; null otherwise.
-   */
-  function signsInAgain(env, props, data, call) {
-    var p = data.byKey[call.key];
-    if (!p || changedByHand(p) || statusOf(p) !== 'approved' || ended(env, props, p)) return null;
-    var here = grantsOf(data, p.key).some(function (g) {
-      return askedAgain(data, p, g) && !due(env, g) && sameText(g.computerId, call.computer.id);
-    });
-    return here ? p : null;
-  }
-
-  /**
-   * Its new token, with nothing for the owner to approve: only the Gmail's own holder reads it, it lets in this computer
-   * alone, and its end and mode stay.
-   * Not one of the day's requests (a whole mandir may be asked at once), but few an hour for one computer. False when
-   * the row changed meanwhile: a request like any other.
+   * A new token for a computer that the owner asked to sign in again, with nothing for the owner to approve: the request
+   * is signed with the way in it still has, so a mailbox and a claimed computer id bring nothing. The token lets in this
+   * computer alone, and the row's end and mode stay. Not one of the day's requests (a whole mandir may be asked at once),
+   * but few an hour for one computer, and none of the last of the day's emails. False: a request like any other.
    */
   function tokenAgain(env, props, call) {
-    if (!allowed(env, 'again-computer', call.computer.id, HOUR, PROTOCOL.limits.againPerComputerPerHour))
-      throw refusal('too-many');
     return withLock(env, function () {
       var data = load(env);
-      var p = signsInAgain(env, props, data, call);
-      if (!p) return false;
-      sendToken(env, props, data, p, p.endsAt, null, call.computer.id);
-      // So this computer's status call says that its token is waiting.
-      writePerson(env, data, p, {
-        requestFrom: call.computer.id,
-        requestComputer: computerLine(call.computer),
+      var p = data.byKey[call.key];
+      if (p && changedByHand(p)) takeInHandEdit(env, data, p);
+      var g = signedGrant(env, props, data, call);
+      if (!g || !p || statusOf(p) !== 'approved' || ended(env, props, p)) return false;
+      if (due(env, g) || !askedAgain(env, props, p, g)) return false;
+      var sent = grantsOf(data, p.key).filter(function (x) {
+        return x.replaces && x.computerId === g.computerId && env.now() - x.sentAt < HOUR;
       });
+      if (sent.length >= PROTOCOL.limits.againPerComputerPerHour) throw refusal('too-many');
+      if (remaining(env) <= PROTOCOL.report.mailReserve) throw refusal('mail-limit');
+      sendToken(env, props, data, p, p.endsAt, null, { computer: call.computer, grantId: g.grantId });
       return true;
     });
   }
@@ -1549,8 +1573,13 @@ var DrashtiAccess = (function () {
   function status(env, props, call) {
     var data = snapshot(env);
     var p = data.byKey[call.key];
-    // Answered only to the computer that asked.
-    if (!p || p.requestFrom !== call.computer.id) return { ok: true, status: 'unknown', tokenWaiting: false };
+    var id = call.computer.id;
+    var asked = Boolean(p) && p.requestFrom === id;
+    var again = grantsOf(data, call.key).some(function (g) {
+      return boundTo(g, id) || (g.replaces && usedHere(env, g, id));
+    });
+    // Answered only to the computer that asked, or that has a token of its own to sign in again.
+    if (!p || !(asked || again)) return { ok: true, status: 'unknown', tokenWaiting: false };
     if (changedByHand(p)) {
       takeInHandEdits(env, [p.key]);
       data = load(env);
@@ -1564,7 +1593,7 @@ var DrashtiAccess = (function () {
       tokenWaiting:
         s === 'approved' &&
         grantsOf(data, p.key).some(function (g) {
-          return waiting(env, g) || usedHere(env, g, call.computer.id);
+          return (waitingFor(env, g, id) && (asked || g.computerId)) || usedHere(env, g, id);
         }),
     };
   }
@@ -1645,6 +1674,14 @@ var DrashtiAccess = (function () {
       data = load(env);
       g = data.byGrant[g.grantId] || g;
     }
+    // It signed in again, and is in: the way in it had before that ends (alpha.32), never sooner, for the answer to its
+    // token may have been lost.
+    var before = data.byGrant[g.replaces];
+    if (live(g) && before && live(before)) {
+      endThese(env, [before.grantId], REPLACED, live);
+      data = load(env);
+      g = data.byGrant[g.grantId] || g;
+    }
     // At most one check a computer every PROTOCOL.limits.checkGapMs counts (is recorded); one sooner (Drashti
     // quit and started again at once, say) is answered as any other. Only signed ones are counted, so nobody
     // else can use up a computer's checks.
@@ -1721,7 +1758,7 @@ var DrashtiAccess = (function () {
     // the status alone, unknown).
     if (g.endedAt && g.endedWhy === NO_CONTACT) answer.why = NO_CONTACT;
     // The owner asked for it to sign in again (alpha.32; a Drashti from before reads nothing of it, and stays in).
-    if (s === 'in' && askedAgain(data, p, g)) answer.again = true;
+    if (s === 'in' && askedAgain(env, props, p, g)) answer.again = true;
     return answer;
   }
 
@@ -1758,8 +1795,8 @@ var DrashtiAccess = (function () {
       endsUnreadable: p.key !== ownerKey(props) && p.endsAt === UNREADABLE,
       computers: mine
         .filter(function (g) {
-          // A computer that signed in again is one computer.
-          return Boolean(g.usedAt) && !replaced(data, p, g);
+          // A computer that signed in again is one computer; a way in that still works is never left out.
+          return Boolean(g.usedAt) && g.endedWhy !== REPLACED;
         })
         .map(function (g) {
           return {
@@ -1771,7 +1808,7 @@ var DrashtiAccess = (function () {
             ended: Boolean(g.endedAt),
             endedWhy: g.endedWhy,
             // Asked to sign in again, and not done yet.
-            again: askedAgain(data, p, g),
+            again: askedAgain(env, props, p, g),
           };
         }),
       token: token,

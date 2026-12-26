@@ -6,6 +6,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 - A small update: it mends faults, and nothing has moved.
 - On the owner’s computer, the Access List has Ask to sign in again…: one person, several, or everyone. Drashti asks them the next time it starts and emails a new token at once; nobody is stopped, and they can choose Not Now.
+- After the token is typed, Drashti opens sooner.
 - Update all the computers of one hall together, before a sabha, never during one.
 - On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it.
 - With the window’s zoom at 400 %, every button of a window can be reached and the manual can be read.

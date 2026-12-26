@@ -324,9 +324,16 @@ export class AccessClient {
       throw new Error('The access list’s public key is not an RSA key.');
   }
 
-  /** The person asks for access: their row requested, and the approver emailed (mailed: false when it could not be). */
-  request(gmail: string, name?: string): Promise<AccessResult<z.infer<typeof requestedSchema>>> {
-    return this.call('request', { gmail, ...(name === undefined ? {} : { name }) }, requestedSchema);
+  /**
+   * The person asks for access: their row requested, and the approver emailed (mailed: false when it could not be). With
+   * the grant of a computer asked to sign in again (alpha.32), its Gmail's token is emailed at once.
+   */
+  request(
+    gmail: string,
+    name?: string,
+    grant?: AccessGrant,
+  ): Promise<AccessResult<z.infer<typeof requestedSchema>>> {
+    return this.call('request', { gmail, ...(name === undefined ? {} : { name }) }, requestedSchema, grant);
   }
 
   /** What became of this computer's request. */

@@ -222,6 +222,11 @@ describe('only the owner’s computer, let in', () => {
       message: 'Asked 2 people to sign in again: Drashti asks the next time it starts.',
     });
     expect(r.made).toContain(`again ${PERSON} other.placeholder@example.com`);
+    // More than one call holds: a few at a time, and how many they were in all.
+    const many = Array.from({ length: 60 }, (_, i) => `p${String(i)}@example.com`);
+    expect((await r.list.again(many)).message).toContain('Asked 60 people');
+    const calls = r.made.filter((m) => /^again p\d/u.test(m)).map((m) => m.split(' ').length - 1);
+    expect(calls).toEqual([25, 25, 10]);
     const sent = r.made.length;
     expect(await r.list.again([PERSON, OWNER])).toMatchObject({
       ok: false,

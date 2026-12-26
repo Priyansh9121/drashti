@@ -482,7 +482,7 @@ describe('the list in Apps Script', () => {
     // The way each Gmail may use Drashti (Session 55), Pro or Simple only.
     expect(list?.header()[8]).toBe('Mode');
     expect(list?.validation.get(9)).toEqual(['Pro', 'Simple']);
-    expect(computers?.header()).toHaveLength(18);
+    expect(computers?.header()).toHaveLength(19);
     expect(list?.validation.get(3)).toEqual(['requested', 'approved', 'rejected', 'revoked']);
     expect([...(list?.hidden ?? [])].sort((a, b) => a - b)).toEqual([19, 20, 21, 22, 23, 24, 25, 26]);
     expect(list?.formats.get(4)).toBe('d mmm yyyy, h:mm');
@@ -531,6 +531,19 @@ describe('the list in Apps Script', () => {
     // Found, never added again.
     post(g, callBody('status', computer, { gmail: PERSON }).body);
     expect(list.header().filter((h) => h === 'Access ends')).toHaveLength(1);
+  });
+
+  it('adds the Computers tab’s own column for signing in again (alpha.32) to a Sheet from before it, hidden', () => {
+    const g = appsScript({ props: setUpProps() });
+    g.fn('prepareSheet_');
+    const computers = g.sheets.find((s) => s.name === 'Computers');
+    if (!computers) throw new Error('No Computers tab');
+    computers.cells = computers.cells.map((r) => r.slice(0, 18));
+    computers.hidden = new Set([15, 16, 17, 18]);
+    post(g, callBody('status', placeholderComputer('code-old-tab'), { gmail: PERSON }).body);
+    expect(computers.header()).toHaveLength(19);
+    expect(computers.header().at(-1)).toBe('Takes the place of');
+    expect(computers.hidden.has(19)).toBe(true);
   });
 
   it('Set up… on a Sheet from before modes came, with Gmails in it, leaves the Mode column to the list, which writes Pro for each one let in before (Session 55 review)', () => {

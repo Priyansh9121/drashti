@@ -65,6 +65,12 @@ class Computer {
     return this.call('request', { gmail, ...(name === undefined ? {} : { name }) });
   }
 
+  /** The request of a computer asked to sign in again (alpha.32): signed with the way in it has. */
+  requestAgain(grant: AccessGrant): AnswerPayload {
+    this.at += SECOND;
+    return this.call('request', { at: this.at }, grant);
+  }
+
   status(gmail: string): AnswerPayload {
     return this.call('status', { gmail });
   }
@@ -2199,11 +2205,12 @@ describe('asked to sign in again (alpha.32)', () => {
     owner.owner('length', me, { target: PERSON, length: 30 });
     const before = row(list, PERSON);
     const mails = list.mailbox.length;
-    expect(c.request(PERSON)).toMatchObject({ ok: true, status: 'requested', mailed: true });
+    expect(c.requestAgain(grant)).toMatchObject({ ok: true, status: 'requested', mailed: true });
     expect(list.mailbox).toHaveLength(mails + 1);
     expect(list.mailbox.at(-1)?.to).toBe(PERSON);
+    expect(list.mailbox.at(-1)?.body).toContain('Placeholder Hall PC');
     expect(c.status(PERSON)).toMatchObject({ status: 'approved', tokenWaiting: true });
-    // Still in with the old one until the new one is used.
+    // Still in with the old one until the new one is in.
     expect(c.check(grant)).toMatchObject({ status: 'in', again: true });
     list.move(MINUTE);
     const fresh = c.letIn(PERSON, list.tokenFor(PERSON) ?? '');
@@ -2218,9 +2225,72 @@ describe('asked to sign in again (alpha.32)', () => {
     expect(computers()).toMatchObject([{ name: 'Placeholder Hall PC', ended: false, again: false }]);
   });
 
+  it('a mailbox and a claimed computer id bring no token: the request is signed with the way in it has', () => {
+    const { list, c, grant } = asked();
+    const mails = list.mailbox.length;
+    expect(c.request(PERSON)).toMatchObject({ ok: false, error: 'already-approved' });
+    expect(c.requestAgain({ ...grant, secret: 'a'.repeat(64) })).toMatchObject({ error: 'already-approved' });
+    // The next day, for a Gmail's requests are counted.
+    list.move(24 * HOUR);
+    const another = new Computer(list, placeholderComputer('mac-again-thief'));
+    expect(another.requestAgain(grant)).toMatchObject({ ok: false, error: 'already-approved' });
+    expect(list.mailbox).toHaveLength(mails);
+    // Half signed: not read at all.
+    expect(c.call('request', { gmail: PERSON, grantId: grant.grantId })).toMatchObject({
+      error: 'bad-request',
+    });
+  });
+
+  it('the way in it had ends once the new one has checked in, never sooner, and is shown until then', () => {
+    const { list, c, grant, computers } = asked();
+    c.requestAgain(grant);
+    list.move(MINUTE);
+    const fresh = c.letIn(PERSON, list.tokenFor(PERSON) ?? '');
+    // The answer to the token may have been lost: the old one still works, and is still asked.
+    expect(c.check(grant)).toMatchObject({ status: 'in', again: true });
+    expect(computers()).toHaveLength(2);
+    expect(c.check(fresh)).toMatchObject({ status: 'in' });
+    expect(c.check(grant)).toMatchObject({ status: 'unknown' });
+    expect(computers()).toMatchObject([{ ended: false, again: false }]);
+    expect(row(list, PERSON)?.['Computers']).toBe('Placeholder Hall PC');
+  });
+
+  it('two computers of one Gmail each sign in with their own token, and one the owner sends for a third works too', () => {
+    const { list, owner, me, c, grant } = asked();
+    owner.owner('regrant', me, { target: PERSON });
+    const second = new Computer(list, placeholderComputer('mac-again-second'));
+    const its = second.letIn(PERSON, list.tokenFor(PERSON) ?? '');
+    list.move(MINUTE);
+    owner.owner('again', me, { targets: [PERSON] });
+    c.requestAgain(grant);
+    const first = list.tokenFor(PERSON) ?? '';
+    second.requestAgain(its);
+    const other = list.tokenFor(PERSON) ?? '';
+    owner.owner('regrant', me, { target: PERSON });
+    const third = list.tokenFor(PERSON) ?? '';
+    expect(c.status(PERSON)).toMatchObject({ status: 'approved', tokenWaiting: true });
+    expect(second.status(PERSON)).toMatchObject({ status: 'approved', tokenWaiting: true });
+    c.letIn(PERSON, first);
+    second.letIn(PERSON, other);
+    new Computer(list, placeholderComputer('mac-again-third')).letIn(PERSON, third);
+  });
+
+  it('a computer that waits for its first token still hears of it while another signs in again', () => {
+    const { list, owner, me, c, grant } = asked();
+    owner.owner('revoke', me, { target: PERSON });
+    const fresh = new Computer(list, placeholderComputer('mac-again-new'));
+    fresh.request(PERSON);
+    owner.owner('approve', me, { target: PERSON });
+    const token = list.tokenFor(PERSON) ?? '';
+    // Revoked, its way in is over: no token to sign in again.
+    expect(c.requestAgain(grant)).toMatchObject({ ok: false, error: 'already-approved' });
+    expect(fresh.status(PERSON)).toMatchObject({ status: 'approved', tokenWaiting: true });
+    fresh.letIn(PERSON, token);
+  });
+
   it('the token lets in that computer alone', () => {
-    const { list, c } = asked();
-    c.request(PERSON);
+    const { list, c, grant } = asked();
+    c.requestAgain(grant);
     const token = list.tokenFor(PERSON) ?? '';
     const another = new Computer(list, placeholderComputer('mac-again-other'));
     expect(another.redeem(PERSON, token)).toMatchObject({ ok: false, error: 'bad-token' });
@@ -2228,31 +2298,31 @@ describe('asked to sign in again (alpha.32)', () => {
   });
 
   it('a computer never let in, or one let in since, is asked for as ever: approved already, and nobody is emailed', () => {
-    const { list, c } = asked();
+    const { list, c, grant } = asked();
     const another = new Computer(list, placeholderComputer('mac-again-stranger'));
     const mails = list.mailbox.length;
     expect(another.request(PERSON)).toMatchObject({ ok: false, error: 'already-approved' });
     expect(list.mailbox).toHaveLength(mails);
-    c.request(PERSON);
+    c.requestAgain(grant);
     list.move(MINUTE);
-    c.letIn(PERSON, list.tokenFor(PERSON) ?? '');
-    expect(c.request(PERSON)).toMatchObject({ ok: false, error: 'already-approved' });
+    const fresh = c.letIn(PERSON, list.tokenFor(PERSON) ?? '');
+    expect(c.requestAgain(fresh)).toMatchObject({ ok: false, error: 'already-approved' });
   });
 
   it('a Gmail revoked, or ended, since is let in by nobody’s own request', () => {
-    const { list, owner, me, c } = asked();
+    const { list, owner, me, c, grant } = asked();
     owner.owner('revoke', me, { target: PERSON });
-    c.request(PERSON);
+    c.requestAgain(grant);
     expect(row(list, PERSON)?.['Status']).toBe('requested');
     expect(c.status(PERSON)).toMatchObject({ tokenWaiting: false });
   });
 
   it('three tokens an hour for one computer, and none of the day’s requests', () => {
-    const { c, list } = asked();
-    for (let i = 0; i < 3; i++) expect(c.request(PERSON)).toMatchObject({ ok: true });
-    expect(c.request(PERSON)).toMatchObject({ ok: false, error: 'too-many' });
+    const { c, list, grant } = asked();
+    for (let i = 0; i < 3; i++) expect(c.requestAgain(grant)).toMatchObject({ ok: true });
+    expect(c.requestAgain(grant)).toMatchObject({ ok: false, error: 'too-many' });
     list.move(HOUR);
-    expect(c.request(PERSON)).toMatchObject({ ok: true });
+    expect(c.requestAgain(grant)).toMatchObject({ ok: true });
   });
 
   it('is the owner’s to ask, of Gmails approved, several at once, and never of the owner', () => {
@@ -2266,25 +2336,35 @@ describe('asked to sign in again (alpha.32)', () => {
       owner.owner('again', me, { targets: [PLACEHOLDER_APPROVER, PERSON, OTHER, 'nobody@example.com'] }),
     ).toMatchObject({ ok: true, asked: 1 });
     expect(owner.check(me)).not.toHaveProperty('again');
-    for (const targets of [undefined, PERSON, [], [42], Array<string>(101).fill(PERSON)])
+    for (const targets of [undefined, PERSON, [], [42], Array<string>(26).fill(PERSON)])
       expect(owner.owner('again', me, { targets })).toMatchObject({ ok: false });
     expect(
       owner.owner('again', me, {
-        targets: Array.from({ length: 100 }, (_, i) => `p${String(i)}@example.com`),
+        targets: Array.from({ length: 25 }, (_, i) => `p${String(i)}@example.com`),
       }),
     ).toMatchObject({ ok: true, asked: 0 });
   });
 
-  it('with the day’s emails used up says so, and the computer is in as before', () => {
-    const list = newList({ mailQuota: 4 });
+  it('leaves the last of the day’s emails to approvals: it says so, and the computer is in as before', () => {
+    const list = newList({ mailQuota: 34 });
     const owner = new Computer(list, placeholderComputer('mac-owner-quota'));
     const me = ownerIn(list, owner);
     const c = new Computer(list, placeholderComputer('mac-again-quota'));
     const grant = approved(list, c);
     owner.owner('again', me, { targets: [PERSON] });
-    // The day's fourth email, and no fifth.
-    expect(c.request(PERSON)).toMatchObject({ ok: true });
-    expect(c.request(PERSON)).toMatchObject({ ok: false, error: 'mail-limit' });
+    // The day's fourth email leaves 30 (PROTOCOL.report.mailReserve): no fifth of these.
+    expect(c.requestAgain(grant)).toMatchObject({ ok: true });
+    expect(c.requestAgain(grant)).toMatchObject({ ok: false, error: 'mail-limit' });
     expect(c.check(grant)).toMatchObject({ status: 'in', again: true });
+    expect(owner.owner('regrant', me, { target: PERSON })).toMatchObject({ ok: true });
+  });
+
+  it('a time typed ahead in the hidden column, or on the owner’s own row, asks nobody', () => {
+    const { list, owner, me, c, grant } = asked();
+    list.sheet.type(PEOPLE, 'Gmail', PERSON, 'Sign in again', new Date(list.t + 24 * HOUR));
+    list.sheet.type(PEOPLE, 'Gmail', PLACEHOLDER_APPROVER, 'Sign in again', new Date(list.t));
+    list.move(MINUTE);
+    expect(c.check(grant)).not.toHaveProperty('again');
+    expect(owner.check(me)).not.toHaveProperty('again');
   });
 });

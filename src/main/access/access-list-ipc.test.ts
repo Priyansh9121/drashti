@@ -1,7 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { describe, expect, it, vi } from 'vitest';
 import { NO_VIEW } from '../../shared/access/access-list';
-import { ACCESS_AGAIN_MOST, ACCESS_ERROR_TEXT } from '../../shared/access/access-protocol';
+import { ACCESS_ERROR_TEXT } from '../../shared/access/access-protocol';
 import { IPC } from '../../shared/bridge/ipc';
 import type { AccessList } from './access-list';
 import { handleAccessList } from './access-list-ipc';
@@ -141,14 +141,8 @@ describe('the Access List’s channels', () => {
     expect(await call(IPC.accessList.revoke, PAGE, { gmail: PERSON })).toEqual(refused);
     expect(await call(IPC.accessList.revoke, PAGE, 'x'.repeat(400))).toEqual(refused);
     expect(await call(IPC.accessList.note, PAGE, PERSON, 42)).toEqual(refused);
-    // Asked to sign in again: a list of Gmails, no longer than one call holds.
-    for (const targets of [
-      PERSON,
-      [],
-      [42],
-      ['x'.repeat(400)],
-      Array<string>(ACCESS_AGAIN_MOST + 1).fill(PERSON),
-    ])
+    // Asked to sign in again: a list of Gmails.
+    for (const targets of [PERSON, [], [42], ['x'.repeat(400)]])
       expect(await call(IPC.accessList.again, PAGE, targets)).toEqual(refused);
     // Give access again asks what they may use (Session 55 review): a mode the list does not give, or none, is never
     // sent on.

@@ -76,7 +76,7 @@ old answer or another computer's answer is never believed. Before the list is se
 
 | op        | adds to the call                   | answers                                                                                                                   |
 | --------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `request` | `name` (optional)                  | `{ status: "requested", mailed }`; refused `owner-row`, `already-approved`, `too-many`                                    |
+| `request` | `name` (optional)                  | `{ status: "requested", mailed }`; refused `owner-row`, `already-approved`, `too-many`; signed: see Signing in again      |
 | `status`  |                                    | `{ status, tokenWaiting }`: `requested`, `approved`, `rejected`, `revoked`, or `unknown`                                  |
 | `redeem`  | `token`                            | `{ grantId, secret, owner, status, endsAt, mode }`; refused `bad-token`, `too-many`                                       |
 | `check`   | `grantId`, `at`, `activity`, `mac` | `{ status, owner, recorded, endsAt, mode, at, grantId, why?, again? }`: `in`, `revoked`, `rejected`, `expired`, `unknown` |
@@ -89,7 +89,8 @@ old answer or another computer's answer is never believed. Before the list is se
   up: the row is kept all the same, for the owner to see. The owner's own Gmail is never asked for
   (`owner-row`, before anything is counted or read), so nobody's request can make the owner's row
   "requested" again: the owner's way in is Let me in, from the Sheet's menu.
-- **status** answers only the computer that made the request (any other gets `unknown`).
+- **status** answers only the computer that made the request, or that has a token of its own to sign in again (any
+  other gets `unknown`).
   `tokenWaiting`: approved, and a token sent and not used yet, or used by this computer and still its to use
   again (within its 3 days, its grant not ended, no check recorded since it was used).
 - **redeem** checks, under the script's lock (so two at once cannot both win), that the row is approved and
@@ -155,7 +156,7 @@ Anyone else gets `not-owner`. The Gmail acted on is `target`.
 | `revoke`  | `target`                                       | an **approved** row revoked: every computer of that Gmail ends at once (and a token waiting)                                 |
 | `note`    | `target`, `note`                               | the row's note (up to 500 letters)                                                                                           |
 | `mode`    | `target`, `mode`                               | the row's mode (`pro` or `simple`), any status: `{ status, mode }`; its computers hear it at their next check                |
-| `again`   | `targets` (1 to 100 Gmails)                    | their computers in now sign in again as they next start: `{ asked }`, how many Gmails (see Signing in again)                 |
+| `again`   | `targets` (1 to 25 Gmails)                     | their computers in now sign in again as they next start: `{ asked }`, how many Gmails (see Signing in again)                 |
 
 `approve` and `regrant` answer `{ status, runsOut, endsAt }`. A `length` not given is Unlimited (`length` itself
 needs one: `bad-request`); one the list does not give is refused `bad-length`, before anything is changed.
@@ -323,16 +324,20 @@ after a revoke or a newer grant, and runs out 3 days after it is sent. Randomnes
 
 ## Signing in again (alpha.32)
 
-- **The owner asks** (`again`, up to 100 Gmails a call): the hidden **Sign in again** column takes the time. Only
+- **The owner asks** (`again`, up to 25 Gmails a call): the hidden **Sign in again** column takes the time. Only
   approved Gmails, never the owner's own. Nobody stops: every computer let in before that time stays in, and its check
-  adds `again: true` (a Drashti from before alpha.32 reads nothing of it).
+  adds `again: true` (a Drashti from before alpha.32 reads nothing of it). A time typed ahead in the Sheet asks nobody.
 - **Drashti asks at its next start**, before it opens, and Not Now opens it as ever. With a show to put back after a
   crash it does not ask.
-- **Its request brings the token at once**: a `request` for that Gmail from a computer still in from before is answered
-  `{ status: "requested", mailed: true }`, the token is emailed to the Gmail, and the approver is not asked. The row's
-  end and mode stay. That token lets in that computer alone (`bad-token` on any other). At most 3 an hour for one
-  computer; they are none of the day's requests. A request from any other computer is `already-approved`, as before.
-- **Done** once the token is used: the computer's newer grant takes the older one's place, in the list's answer too.
+- **Its request brings the token at once**: a `request` that carries `grantId`, `at` and `mac` as a check does, signed
+  with the way in the computer still has, is answered `{ status: "requested", mailed: true }`, the token is emailed to
+  the Gmail, and the approver is not asked. A mailbox and a claimed computer id bring nothing: with no signature, or one
+  that is not right, it is a request like any other, `already-approved`. The row's end and mode stay. That token lets in
+  that computer alone (`bad-token` on any other), and each computer has its own: one sent for another still works. At
+  most 3 an hour for one computer, counted by its rows in the Sheet; they are none of the day's requests. None once 30
+  or fewer of the day's emails are left (`mail-limit`): approvals keep room.
+- **Done** once the new way in has checked in: the grant it takes the place of (the hidden **Takes the place of**
+  column) ends then, `replaced`, and never sooner, for the answer to the token may have been lost.
 
 ## Approve and Reject links
 
@@ -382,12 +387,12 @@ Two tabs, made by Drashti › Set up… (which also puts back a column taken awa
   Request from, Request computer, Request at, Answered, Status seen, Length, Sign in again.
 - **Computers**, one row per grant (protected with a warning): Gmail, Computer, Version, Platform, Last seen,
   Minutes used, Shows, Streams, Recordings, Imports, Token sent, Token used, Ended, Why ended; and, hidden,
-  Grant, Token hash, Computer id, Last at.
+  Grant, Token hash, Computer id, Last at, Takes the place of.
 
 **Access ends** and **Length** came after the first Sheets were set up (28 Oct 2026), and **Mode** after them (29 Oct
 2026): the list adds each itself, after the last column, the first time it reads a Sheet without it (Length hidden,
 Access ends shown as dates and written `Unlimited` for each Gmail approved then; Mode taking Pro or Simple only and
-written `Pro` for each Gmail but a request waiting), and **Sign in again** (alpha.32, hidden, empty), so the owner never sets the Sheet up again for them. Set up… on a
+written `Pro` for each Gmail but a request waiting), and **Sign in again** and the Computers tab's **Takes the place of** (alpha.32, hidden, empty), so the owner never sets the Sheet up again for them. Set up… on a
 Sheet with Gmails in it leaves the Mode column to the list. **Mode is made once** (Session 55 review): the list keeps
 `MODE_COLUMN_MADE` in the script's settings when it, or Set up…, makes it; taken away or renamed after that, the column
 is put back empty, which reads Simple for every Gmail but the owner's (it fails closed, and the list's log says so),

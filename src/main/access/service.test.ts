@@ -227,8 +227,16 @@ class ScriptedList implements AccessCalls {
     detail: 'No answer within 20 s.',
   });
 
-  request(): Promise<AccessResult<{ status: 'requested'; mailed: boolean }>> {
+  /** What each request was signed with: none, but as this computer is asked to sign in again. */
+  signedWith: (string | undefined)[] = [];
+
+  request(
+    _gmail: string,
+    _name?: string,
+    grant?: AccessGrant,
+  ): Promise<AccessResult<{ status: 'requested'; mailed: boolean }>> {
     this.calls.push('request');
+    this.signedWith.push(grant?.grantId);
     if (this.requestAnswer === 'silent') return Promise.resolve(this.noAnswer());
     if (this.requestAnswer === 'already-approved')
       return Promise.resolve({ ok: false, kind: 'refused', error: 'already-approved', message: '' });
@@ -2061,6 +2069,9 @@ describe('asked to sign in again (alpha.32)', () => {
     list.statusAnswer = 'approved';
     const asked = await s.requestAccess(PERSON, '');
     expect(asked).toMatchObject({ reason: 'again', request: { status: 'approved', tokenWaiting: true } });
+    // Signed with the way in it has; for another Gmail it is a request like any other.
+    await s.requestAccess('another.placeholder@example.com', '');
+    expect(list.signedWith).toEqual([GRANT.grantId, undefined]);
     list.again = false;
     await s.redeemToken(PERSON, TOKEN);
     expect(accessState()).toMatchObject({ phase: 'in', reason: null });
@@ -2095,6 +2106,37 @@ describe('asked to sign in again (alpha.32)', () => {
     await clock.pass(120_000);
     expect(accessState().phase).toBe('in');
     expect(list.calls.filter((c) => c === 'status')).toHaveLength(calls);
+  });
+
+  it('Not Now while the list is asked how a request stands never waits for it, and its late answer changes nothing', async () => {
+    await askedWhileOpen();
+    const asked = new MemoryAsked();
+    await startAgain({ asked }).requestAccess(PERSON, '');
+    // The answer kept here opens nothing (its length over, say): Not Now asks the list.
+    const file = store().read(0);
+    if (file.status !== 'ok') throw new Error('nothing kept');
+    const { answer: _answer, ...none } = file.value;
+    store().save(none);
+    const s = startAgain({ asked });
+    await clock.move(0);
+    expect(accessState().reason).toBe('again');
+    let answers: () => void = () => undefined;
+    vi.spyOn(list, 'status').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answers = () => resolve({ ok: false, kind: 'no-answer', reason: 'timeout', detail: '' });
+        }),
+    );
+    void s.checkRequest();
+    expect(s.view().busy).toBe('asking');
+    // Just heard from the list: Not Now opens on that answer, also with no internet now.
+    list.check_ = 'silent';
+    s.notNow();
+    expect(accessState()).toMatchObject({ phase: 'in', reason: null });
+    answers();
+    await clock.move(0);
+    expect(accessState().phase).toBe('in');
+    expect(s.view().busy).toBeNull();
   });
 
   it('Not Now is only for that: it opens nothing on a computer not let in, revoked or stopped', async () => {

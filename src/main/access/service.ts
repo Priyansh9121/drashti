@@ -18,6 +18,7 @@ import {
   type AccessGrant,
   type AccessMode,
   type AccessRequestStatus,
+  gmailKey,
   gmailShaped,
   NO_ACTIVITY,
   NO_CONTACT,
@@ -95,7 +96,12 @@ export interface CheckAnswer {
 
 /** The list's calls this needs: client.ts's AccessClient has them all. */
 export interface AccessCalls {
-  request(gmail: string, name?: string): Promise<AccessResult<{ status: 'requested'; mailed: boolean }>>;
+  /** `grant`: what lets this computer in, as it is asked to sign in again. */
+  request(
+    gmail: string,
+    name?: string,
+    grant?: AccessGrant,
+  ): Promise<AccessResult<{ status: 'requested'; mailed: boolean }>>;
   status(gmail: string): Promise<AccessResult<{ status: AccessRequestStatus; tokenWaiting: boolean }>>;
   redeem(gmail: string, token: string): Promise<AccessResult<Redeemed>>;
   /** `stop` gives it up before its time limit (the network came back while it waited on the old one). */
@@ -495,6 +501,7 @@ export class AccessService {
     if (s.phase === 'locked' && s.reason === 'again' && free && !this.disposed) {
       this.o.log('info', 'Access: signing in again is left for the next start');
       this.notAgain = true;
+      this.busy = null;
       this.cancel('ask');
       this.openNow();
     }
@@ -526,7 +533,10 @@ export class AccessService {
     this.busy = 'requesting';
     this.message = null;
     this.changed();
-    const r = await safely(() => calls.request(g, n === '' ? undefined : n));
+    // Asked to sign in again: signed with the way in it has, so that the list emails its token at once.
+    const kept = accessState().reason === 'again' ? this.kept : null;
+    const grant = kept && gmailKey(kept.gmail) === gmailKey(g) ? grantOf(kept) : undefined;
+    const r = await safely(() => calls.request(g, n === '' ? undefined : n, grant));
     this.busy = null;
     if (this.disposed) return this.view();
     if (r.ok) {
@@ -558,8 +568,9 @@ export class AccessService {
     this.busy = 'asking';
     this.changed();
     const r = await safely(() => calls.status(asked.gmail));
-    this.busy = null;
+    // Not Now meanwhile: what is on its way then is another call's.
     if (this.disposed || accessState().phase !== 'locked') return this.view();
+    this.busy = null;
     if (r.ok) {
       this.request = { gmail: asked.gmail, status: r.value.status, tokenWaiting: r.value.tokenWaiting };
       this.message = requestWords(r.value.status, r.value.tokenWaiting);
@@ -853,16 +864,19 @@ export class AccessService {
    * none): as the list signed it, which is what a start believes, and its mode with it.
    */
   private keepAnswer(v: CheckAnswer, serverTime: number, signed: SignedAnswer | undefined): void {
+    const answer: KeptAnswer = {
+      status: v.status,
+      owner: v.owner,
+      endsAt: v.endsAt,
+      serverTime,
+      heardAt: this.o.now(),
+      mode: v.mode,
+      ...(signed ? { signed } : {}),
+    };
+    // Not Now opens on it (alpha.32).
+    if (this.kept) this.kept = { ...this.kept, answer, offlineMs: 0, clockSeen: 0 };
     try {
-      this.o.kept.heard({
-        status: v.status,
-        owner: v.owner,
-        endsAt: v.endsAt,
-        serverTime,
-        heardAt: this.o.now(),
-        mode: v.mode,
-        ...(signed ? { signed } : {}),
-      });
+      this.o.kept.heard(answer);
     } catch (error) {
       this.o.log(
         'warn',

@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import {
   DEFAULT_SORT,
-  askedAgainText,
   type AccessColumn,
   type AccessEdit,
   type AccessListAdd,
@@ -10,12 +9,7 @@ import {
   type AccessSort,
   type StatusFilter,
 } from '../../../shared/access/access-list';
-import {
-  ACCESS_AGAIN_MOST,
-  gmailKey,
-  type AccessLength,
-  type AccessMode,
-} from '../../../shared/access/access-protocol';
+import { gmailKey, type AccessLength, type AccessMode } from '../../../shared/access/access-protocol';
 
 /*
  * The Access List's page (Session 54, E4): the list as the main process last had it from the owner's Google
@@ -201,15 +195,9 @@ export async function giveMode(gmail: string, mode: AccessMode): Promise<void> {
   else if (result) useAccessList.setState({ dialogProblem: result.message, said: null });
 }
 
-/** Ask to sign in again… (alpha.32): the Gmails ticked, as many as one call holds at a time. */
+/** Ask to sign in again… (alpha.32): the Gmails ticked. */
 export async function askAgain(gmails: readonly string[]): Promise<void> {
-  const bridge = window.drashti.accessList;
-  const result = await run(async () => {
-    let done = await bridge.again(gmails.slice(0, ACCESS_AGAIN_MOST));
-    for (let at = ACCESS_AGAIN_MOST; done.ok && at < gmails.length; at += ACCESS_AGAIN_MOST)
-      done = await bridge.again(gmails.slice(at, at + ACCESS_AGAIN_MOST));
-    return done.ok ? { ...done, message: askedAgainText(gmails.length) } : done;
-  }, false);
+  const result = await run(() => window.drashti.accessList.again([...gmails]), false);
   if (result?.ok) closeDialog();
   else if (result) useAccessList.setState({ dialogProblem: result.message, said: null });
 }

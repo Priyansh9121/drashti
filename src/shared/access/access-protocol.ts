@@ -66,7 +66,7 @@ export const ACCESS_OWNER_OPS = [
   'again',
 ] as const;
 /** Gmails asked to sign in again in one call at the most. */
-export const ACCESS_AGAIN_MOST = 100;
+export const ACCESS_AGAIN_MOST = 25;
 export type AccessPublicOp = (typeof ACCESS_PUBLIC_OPS)[number];
 export type AccessOwnerOp = (typeof ACCESS_OWNER_OPS)[number];
 export type AccessOp = AccessPublicOp | AccessOwnerOp;
