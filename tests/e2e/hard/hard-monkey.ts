@@ -1083,8 +1083,10 @@ export class Child {
         return 'new places';
       case 'reload': {
         this.quietReload = true;
-        // Loaded again, the window has no change of its own to take back: Undo leaves the library as it is.
-        if (this.removed) this.removed = { ...this.removed, was: this.removed.now };
+        // Loaded again, the window has no change of its own to take back: Undo leaves the library as it is. The Lower
+        // Thirds window is another one, and still takes back what was deleted there.
+        if (this.removed && this.removed.where !== 'lower-thirds.html')
+          this.removed = { ...this.removed, was: this.removed.now };
         await this.win.reload();
         await operatorReady(this.win);
         return 'new places';
