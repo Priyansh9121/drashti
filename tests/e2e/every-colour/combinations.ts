@@ -5,7 +5,7 @@
  * spread over those cases so that every two values meet at least once. The same seed makes the same cases in the same
  * order, so a failure replays by its id.
  */
-import { type Span, spansOf } from '../helpers/seeing/never-blank';
+import { type Span, spansOf } from '../helpers/seeing/spans';
 
 export const CHANGES = [
   'toggleMode',
