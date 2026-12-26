@@ -290,7 +290,8 @@
   .arrangement-live [data-testid='time-bar-row'] {
     display: flex;
     height: 36px;
-    padding-block: 4px;
+    /* Its first line's own 5 px above it (PlayingBars.tsx): Pause stands still as the row closes up, a cue's card come. */
+    padding-block: 5px 3px;
     & > span[title] {
       display: none;
     }

@@ -882,24 +882,20 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
 
   // At CI's own window, 1024 × 645, the lead's split as designed (B, 558d131ab9; its unit pins
   // live-tool-split.test.ts:109 and :206): LIVE keeps its picture and Go, the tool its header and a notice, and the room
-  // scrolls in what is left. With the box video up that is 13 px of the row's 68 (:109), shorter than the slider's 28,
-  // so the room is a scroller shorter than one row. With the background alone (its skips under Go) it is 36 (:206): the
-  // slider, brought into sight as an operator scrolls to it, shows whole there and takes a drag.
+  // has what is left, about 36 px of the row's 68. The row closes up into one line there (arrangement-live.css): of two
+  // the room shows one and scrolls to the other, and one alone is whole, its slider too, with nothing to scroll.
   await win.setViewportSize({ width: 1024, height: 645 });
   const scrolls = () => room.evaluate((el) => el.scrollHeight > el.clientHeight);
-  const rowHeight = await bg.evaluate((el) => el.getBoundingClientRect().height);
   await expect.poll(scrolls, { message: '1024 × 645, the box video up: the room scrolls' }).toBe(true);
-  expect(await room.evaluate((el) => el.clientHeight), 'the room, shorter than one row').toBeLessThan(
-    rowHeight,
-  );
+  expect(
+    await room.evaluate((el) => el.clientHeight),
+    '1024 × 645, the box video up: a room for one row, not for two',
+  ).toBeLessThan(2 * (await bg.evaluate((el) => el.getBoundingClientRect().height)));
   await dispatch(win, { type: 'hidePip' });
   await expect(room.getByTestId('time-bar-row')).toHaveCount(1);
-  await expect.poll(scrolls, { message: '1024 × 645, the background alone: still a scroller' }).toBe(true);
+  await expect.poll(scrolls, { message: '1024 × 645, the background alone: nothing to scroll' }).toBe(false);
   const slider = bg.getByRole('slider', { name: 'Time of the background video', exact: true });
-  await slider.scrollIntoViewIfNeeded();
-  await expect
-    .poll(() => inRoom(slider), { message: '1024 × 645: the slider, brought into sight' })
-    .toBe('whole');
+  await expect.poll(() => inRoom(slider), { message: '1024 × 645: the slider' }).toBe('whole');
   const box = await slider.boundingBox();
   if (!box) throw new Error('the background’s slider is not drawn');
   await win.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
