@@ -4,6 +4,22 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 ## Unreleased
 
+- A small update: it mends faults, and nothing has moved.
+- On the owner’s computer, the Access List has Ask to sign in again…: one person, several, or everyone. Drashti asks them the next time it starts and emails a new token at once; nobody is stopped, and they can choose Not Now.
+- Update all the computers of one hall together, before a sabha, never during one.
+- On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it.
+- With the window’s zoom at 400 %, every button of a window can be reached and the manual can be read.
+- Hebrew or Arabic names mixed with English stand in the right order.
+- In a very large library, bringing back 100 deleted playlist rows takes a second or two, not up to ten. Long lists open sooner.
+- In a very long playlist, a row moved with the keyboard stays in sight.
+- All tools no longer comes over Back for a moment as it opens.
+- A Cancel while files are brought in also holds for files an older Drashti had passed over. A followed folder with only files that cannot be read no longer keeps the computer busy.
+- Joining videos: when the computer’s video chip fails on a good video, Drashti tries again without it before it calls the video damaged.
+- Very long names without a space stay inside their boxes.
+- On Windows, the letters of a PDF no longer have coloured edges.
+
+## 1.0.0-alpha.31 (27 Dec 2026)
+
 - Not tried yet with a projector, on a Windows PC in a hall or on an older Intel Mac. Try it once on your own computers before a sabha.
 - Update all the computers of one hall together, before a sabha, never during one. Open phones load the new pages by themselves; a private tab has to be opened again. A phone paired on the secure address may have to scan a new code once.
 - On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it. If the computer is shut down sooner, Drashti may have to be installed again (the library stays).

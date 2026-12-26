@@ -113,6 +113,7 @@ describe('the checks', () => {
       endsAt: null,
       mode: 'simple',
       why: null,
+      again: false,
       at: expect.any(Number) as unknown,
       // The grant it answers (Session 55 review).
       grantId: grant.grantId,
@@ -139,6 +140,7 @@ describe('the checks', () => {
       mode: 'simple',
       serverTime: r.serverTime,
       at: r.value.at,
+      again: false,
     });
     // Its text changed (Simple made Pro), its signature taken away, or read by another computer: not believed.
     expect(

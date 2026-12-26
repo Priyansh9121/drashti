@@ -411,6 +411,7 @@ const METHOD_REQUESTS: Readonly<Record<string, readonly string[]>> = {
   'accessList.approve': [IPC.accessList.approve],
   'accessList.reject': [IPC.accessList.reject],
   'accessList.revoke': [IPC.accessList.revoke],
+  'accessList.again': [IPC.accessList.again],
   'accessList.regrant': [IPC.accessList.regrant],
   'accessList.changeLength': [IPC.accessList.changeLength],
   'accessList.changeMode': [IPC.accessList.changeMode],
@@ -527,6 +528,7 @@ const METHOD_REQUESTS: Readonly<Record<string, readonly string[]>> = {
   'access.status': [IPC.access.status],
   'access.redeem': [IPC.access.redeem],
   'access.retry': [IPC.access.retry],
+  'access.notNow': [IPC.access.notNow],
   'access.quit': [IPC.access.quit],
   'ready.check': [IPC.ready.check],
   'quickBar.view': [IPC.quickBar.view],
@@ -1308,6 +1310,7 @@ export const PAGE_METHODS = {
   gallery: ['app.getMode', 'app.onModeChanged', 'app.renderError', 'manual.read'],
   zoom: ['app.renderError', 'zoom.onProgram', 'zoom.program'],
   lock: [
+    'access.notNow',
     'access.onChanged',
     'access.quit',
     'access.redeem',
@@ -1319,6 +1322,7 @@ export const PAGE_METHODS = {
   ],
   'access-list': [
     'accessList.add',
+    'accessList.again',
     'accessList.approve',
     'accessList.changeLength',
     'accessList.changeMode',

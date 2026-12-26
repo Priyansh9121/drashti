@@ -4,6 +4,7 @@ import {
   ACCESS_NAME_MAX,
   ACCESS_NOTE_MAX,
   accessListCsv,
+  askedAgainText,
   EDIT_NO_ANSWER_TEXT,
   formatDay,
   lengthWord,
@@ -75,6 +76,8 @@ export interface OwnerCalls {
   changeMode: (target: string, mode: AccessMode) => Promise<OwnerResult<{ mode: AccessMode }>>;
   reject: (target: string) => Promise<OwnerResult<{ mailed: boolean }>>;
   revoke: (target: string) => Promise<OwnerResult<unknown>>;
+  /** Asked to sign in again (alpha.32): how many of them were. */
+  again: (targets: readonly string[]) => Promise<OwnerResult<{ asked: number }>>;
   note: (target: string, note: string) => Promise<OwnerResult<unknown>>;
 }
 
@@ -107,6 +110,7 @@ export function ownerCalls(
     changeMode: (target, mode) => signed((c, g) => c.mode(g, target, mode)),
     reject: (target) => signed((c, g) => c.reject(g, target)),
     revoke: (target) => signed((c, g) => c.revoke(g, target)),
+    again: (targets) => signed((c, g) => c.again(g, targets)),
     note: (target, note) => signed((c, g) => c.note(g, target, note)),
   };
 }
@@ -380,6 +384,18 @@ export class AccessList {
   }
 
   /** Every computer of that Gmail stops at its next check (the window asks first). */
+  /** Ask to sign in again (alpha.32): their computers do as Drashti next starts, and nobody is cut off before that. */
+  again(targets: readonly string[]): Promise<AccessListResult> {
+    const gmails = targets.map((t) => t.trim());
+    for (const gmail of gmails) {
+      const refusal = this.refusal(gmail, true);
+      if (refusal) return Promise.resolve(refusal);
+    }
+    return this.edit('asked Gmails to sign in again', async (calls) =>
+      outcome(await calls.again(gmails), ({ asked }) => askedAgainText(asked)),
+    );
+  }
+
   revoke(target: string): Promise<AccessListResult> {
     return this.one('revoked a Gmail', target, true, (calls, gmail, shown) =>
       calls

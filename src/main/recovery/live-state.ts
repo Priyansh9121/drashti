@@ -435,6 +435,13 @@ export interface RecoveryFiles {
   cleanMark: string;
 }
 
+/** Where they are kept in the data folder. */
+export const liveStateFiles = (userData: string): RecoveryFiles => ({
+  state: join(userData, 'live-state.json'),
+  kept: join(userData, 'live-state.kept.json'),
+  cleanMark: join(userData, 'live-state.clean'),
+});
+
 /** What a start finds about the run before it (Session 20): one answer for restart recovery and the starting mode. */
 export interface StartupRecovery {
   /**

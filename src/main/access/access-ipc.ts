@@ -32,6 +32,7 @@ export function registerAccessIpc(o: {
   handle(IPC.access.status, () => o.service.checkRequest());
   handle(IPC.access.redeem, (_e, gmail, token) => o.service.redeemToken(text(gmail, 254), text(token, 200)));
   handle(IPC.access.retry, () => o.service.retry());
+  handle(IPC.access.notNow, () => o.service.notNow());
   handle(IPC.access.quit, () => {
     // After the answer: the window that asked is closing as it hears it.
     setTimeout(o.quit, 0);

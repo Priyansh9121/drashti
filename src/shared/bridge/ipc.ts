@@ -1352,6 +1352,8 @@ export const IPC = {
     approve: 'accesslist:approve',
     reject: 'accesslist:reject',
     revoke: 'accesslist:revoke',
+    /** Ask to sign in again (alpha.32): one Gmail, several, or all. */
+    again: 'accesslist:again',
     /** Give access again: a new token by email. */
     regrant: 'accesslist:regrant',
     /** A new length of access for a Gmail approved, counted from now. */
@@ -1559,6 +1561,8 @@ export const IPC = {
     redeem: 'access:redeem',
     /** Try Again: the access kept here, checked again. */
     retry: 'access:retry',
+    /** Asked to sign in again: left for the next start (alpha.32). */
+    notNow: 'access:not-now',
     /** Quit, the one button that always works. */
     quit: 'access:quit',
   },
@@ -1669,6 +1673,7 @@ export interface InvokeContract {
   [IPC.access.status]: { args: []; result: AccessView };
   [IPC.access.redeem]: { args: [gmail: string, token: string]; result: AccessView };
   [IPC.access.retry]: { args: []; result: AccessView };
+  [IPC.access.notNow]: { args: []; result: AccessView };
   [IPC.access.quit]: { args: []; result: null };
   [IPC.app.getInfo]: { args: []; result: AppInfo };
   [IPC.app.renderError]: { args: [report: RenderErrorReport]; result: null };
@@ -2259,6 +2264,7 @@ export interface InvokeContract {
   };
   [IPC.accessList.reject]: { args: [gmail: string]; result: AccessListResult };
   [IPC.accessList.revoke]: { args: [gmail: string]; result: AccessListResult };
+  [IPC.accessList.again]: { args: [gmails: string[]]; result: AccessListResult };
   [IPC.accessList.regrant]: {
     args: [gmail: string, length: AccessLength, mode: AccessMode];
     result: AccessListResult;

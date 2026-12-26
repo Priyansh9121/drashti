@@ -134,6 +134,11 @@ A token lets one computer in and runs out after **3 days**. If Drashti stopped b
   - **After 15 days with no answer, it stops**, saying "Drashti could not check your access for 15 days". That computer must ask for access again with **Request Access** on its lock screen, or you press **Give access again…** in the Access List. For your own computer, choose **Drashti › Let me in (the owner)…** in the Sheet (section 9).
   - **The list ends it too.** A computer that has not checked in for 15 days has its access ended at its next check, when your Access List is open, or by the daily check (section 8), whichever comes first. The Access List then says **No contact for 15 days** on that Gmail's row, and the Sheet's **Computers** tab says `no-contact` under **Why ended**.
   - **With no internet, a computer hears nothing.** A revoke, a rejection or a change of mode reaches it the moment it is back online. Kept offline, a revoked computer can run for up to 15 days after the revoke.
+- **Asking people to sign in again** (from alpha.32): **Ask to sign in again…** in the Access List, for one Gmail, several, or all with **Select all**. The next time their Drashti starts, it shows its lock screen first: they press **Email Me a Token**, the token comes to their Gmail at once with nothing for you to approve, and they type it. How long they have and what they may use stay the same.
+  - **Nobody is stopped.** A Drashti that is open stays open, and **Not Now, Open Drashti** opens it without signing in; it asks again at the next start. After a crash with a show to put back, it does not ask.
+  - **The token works on that computer alone.** To take someone's access away, use **Revoke…** instead.
+  - The row says **Asked to sign in again** until it is done. A computer with an older Drashti asks once it is updated. Your own Gmail is never asked.
+  - Each token is one of the 100 emails Google lets you send in a day (section 12).
 - **In the Sheet:** to stop someone at once, set their **Status** to **revoked** (it is a list to choose from). Their Drashti stops within about 30 seconds, and their computers stay out even if you set **approved** again later: to let them back in, use **Give access again** in Drashti's Access List. Setting **approved** in the Sheet sends no token: use the Approve link or the Access List.
 - **Leave alone:** the **Computers** tab (Google warns you before a change), the hidden columns, and the column headers. Do not add a second row for a Gmail that has one. In **Script Properties**, the list keeps its own settings beside your `APPROVER_EMAIL` (`WEB_APP_URL`, the keys, `REQUESTS_TODAY`, its count of the day's requests, and `MODE_COLUMN_MADE`, set once the **Mode** column is made): leave them as they are, except as section 13 says.
 - **Never share the Sheet or the script** with anyone: whoever can edit them can let people in.
@@ -172,6 +177,11 @@ The [Manual's Report a Problem steps](manual/help.md#report-a-problem) explain c
   3. **Deploy › Manage deployments**. Click your deployment (`Drashti access list`), then the pencil (**Edit**).
   4. **Version:** choose **New version**. Click **Deploy**, then **Done**. (Never **New deployment**: it makes a new address, and every Drashti would stop.)
   5. Open **Deploy › Manage deployments** again: your deployment shows a version one higher than before, and its **Web app** address is the same as before. Close it.
+
+- **Asking people to sign in again (alpha.32, 27 Dec 2026):** only `core.js` changes. Your keys, your Sheet and the address every Drashti knows stay the same, and Google asks for no new permission. The list adds its new hidden column, **Sign in again**, by itself at its first call. Every Drashti from before carries on as it is.
+  1. In **Extensions › Apps Script**, click `core.gs`, select all its text, and paste the new `core.js` over it. Save.
+  2. Check the paste: search `core.gs` for `askedAgain`. It is found **5** times.
+  3. **Deploy › Manage deployments**, the pencil (**Edit**), **Version:** **New version**, **Deploy**, then **Done**. (Never **New deployment**.)
 
 ## 12. The limits of a free Google account
 

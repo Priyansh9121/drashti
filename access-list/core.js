@@ -52,12 +52,15 @@ var DrashtiAccess = (function () {
       requestsPerDay: 50,
       redeemsPerGmailPerHour: 10,
       redeemsPerComputerPerHour: 10,
+      againPerComputerPerHour: 3,
       checkGapMs: 5 * 1000,
       recordGapMs: MINUTE,
       cacheMs: 10 * 1000,
     },
     publicOps: ['request', 'status', 'redeem', 'check', 'report'],
-    ownerOps: ['list', 'add', 'approve', 'reject', 'revoke', 'regrant', 'note', 'length', 'mode'],
+    ownerOps: ['list', 'add', 'approve', 'reject', 'revoke', 'regrant', 'note', 'length', 'mode', 'again'],
+    /** Asked to sign in again in one call at the most: they fit in a call's text. */
+    againMost: 100,
     statuses: ['requested', 'approved', 'rejected', 'revoked'],
     checkStatuses: ['in', 'revoked', 'rejected', 'expired', 'unknown'],
     requestStatuses: ['requested', 'approved', 'rejected', 'revoked', 'unknown'],
@@ -182,6 +185,8 @@ var DrashtiAccess = (function () {
     { field: 'statusSeen', header: 'Status seen', hidden: true },
     // The length last given (or chosen when the owner added the Gmail, for its approval): days, or 'unlimited'.
     { field: 'length', header: 'Length', length: true, hidden: true, added: true },
+    // When the owner last asked this Gmail to sign in again (alpha.32): see askedAgain.
+    { field: 'againAt', header: 'Sign in again', date: true, hidden: true, added: true },
   ];
   TABLES[COMPUTERS] = [
     { field: 'gmail', header: 'Gmail' },
@@ -929,6 +934,27 @@ var DrashtiAccess = (function () {
     return Boolean(g.usedAt) && !g.endedAt;
   }
 
+  /** Whether the same computer has a newer way in, which is the one it uses. */
+  function replaced(data, person, g) {
+    return grantsOf(data, person.key).some(function (x) {
+      return live(x) && x.usedAt > g.usedAt && sameText(x.computerId, g.computerId);
+    });
+  }
+
+  /**
+   * Whether this computer was let in before the owner asked its Gmail to sign in again (alpha.32). It stays in: its
+   * check says so, and Drashti opens at the access page the next time it starts, where a request brings its token. Done
+   * once the same computer has a newer way in.
+   */
+  function askedAgain(data, person, g) {
+    return (
+      live(g) &&
+      Number(person.againAt) > 0 &&
+      Number(g.usedAt) <= Number(person.againAt) &&
+      !replaced(data, person, g)
+    );
+  }
+
   /** A token sent and not used, ended or run out. */
   function waiting(env, g) {
     return !g.usedAt && !g.endedAt && Boolean(g.sentAt) && env.now() <= g.sentAt + PROTOCOL.tokenMs;
@@ -1230,11 +1256,26 @@ var DrashtiAccess = (function () {
    * Under the lock.
    */
   function grant(env, props, data, person, length, mode) {
-    if (remaining(env) < 1) throw refusal('mail-limit');
     var now = env.now();
     var endsAt = endsFor(now, length);
-    var token = makeToken(env);
     var given = person.key === ownerKey(props) ? PRO : mode || null;
+    sendToken(env, props, data, person, endsAt, given);
+    var changes = { status: 'approved', statusSeen: 'approved', endsAt: endsAt, length: length };
+    if (given) changes.mode = given;
+    if (statusOf(person) !== 'approved' || !person.approvedAt) changes.approvedAt = now;
+    if (person.requestId && !person.answered) changes.answered = 'approved';
+    writePerson(env, data, person, changes);
+    return { runsOut: now + PROTOCOL.tokenMs, endsAt: endsAt };
+  }
+
+  /**
+   * A new token emailed to a Gmail, the only one of its that works, on any computer or on `computerId` alone; its row is
+   * the caller's to change. Under the lock.
+   */
+  function sendToken(env, props, data, person, endsAt, given, computerId) {
+    if (remaining(env) < 1) throw refusal('mail-limit');
+    var now = env.now();
+    var token = makeToken(env);
     // The email first: if it cannot go, nothing changes (the token sent before still works).
     send(env, tokenMail(env, person, token, now + PROTOCOL.tokenMs, endsAt, given || modeOf(props, person)));
     grantsOf(data, person.key).forEach(function (g) {
@@ -1245,13 +1286,8 @@ var DrashtiAccess = (function () {
       grantId: hex(env.randomBytes(16)),
       tokenHash: tokenHash(env, token),
       sentAt: now,
+      computerId: computerId || '',
     });
-    var changes = { status: 'approved', statusSeen: 'approved', endsAt: endsAt, length: length };
-    if (given) changes.mode = given;
-    if (statusOf(person) !== 'approved' || !person.approvedAt) changes.approvedAt = now;
-    if (person.requestId && !person.answered) changes.answered = 'approved';
-    writePerson(env, data, person, changes);
-    return { runsOut: now + PROTOCOL.tokenMs, endsAt: endsAt };
   }
 
   /** A Gmail approved now ends `length` from now: its computers in (or stopped by an end) keep their grants. */
@@ -1382,7 +1418,14 @@ var DrashtiAccess = (function () {
         call.activity[k] = n;
       });
     }
-    if (PROTOCOL.ownerOps.indexOf(op) >= 0 && op !== 'list') {
+    if (op === 'again') {
+      if (!Array.isArray(raw.targets) || raw.targets.length < 1 || raw.targets.length > PROTOCOL.againMost)
+        throw refusal('bad-request');
+      call.targetKeys = raw.targets.map(function (t) {
+        if (typeof t !== 'string' || !gmailShaped(t)) throw refusal('bad-gmail');
+        return gmailKey(t.trim());
+      });
+    } else if (PROTOCOL.ownerOps.indexOf(op) >= 0 && op !== 'list') {
       if (typeof raw.target !== 'string' || !gmailShaped(raw.target)) throw refusal('bad-gmail');
       call.target = raw.target.trim();
       call.targetKey = gmailKey(call.target);
@@ -1427,6 +1470,8 @@ var DrashtiAccess = (function () {
     // The owner's row is never asked for (nor made "requested" again, whatever anyone sends): the owner's
     // way in is Let me in, from the Sheet's own menu.
     if (call.key === ownerKey(props)) throw refusal('owner-row');
+    if (signsInAgain(env, props, snapshot(env), call) && tokenAgain(env, props, call))
+      return { ok: true, status: 'requested', mailed: true };
     var person = withLock(env, function () {
       if (!countRequest(env, call)) throw refusal('too-many');
       var data = load(env);
@@ -1463,6 +1508,42 @@ var DrashtiAccess = (function () {
         mailed = false;
       }
     return { ok: true, status: 'requested', mailed: mailed };
+  }
+
+  /**
+   * The row of a Gmail approved now that the owner asked to sign in again, when the call comes from a computer still let
+   * in from before that; null otherwise.
+   */
+  function signsInAgain(env, props, data, call) {
+    var p = data.byKey[call.key];
+    if (!p || changedByHand(p) || statusOf(p) !== 'approved' || ended(env, props, p)) return null;
+    var here = grantsOf(data, p.key).some(function (g) {
+      return askedAgain(data, p, g) && !due(env, g) && sameText(g.computerId, call.computer.id);
+    });
+    return here ? p : null;
+  }
+
+  /**
+   * Its new token, with nothing for the owner to approve: only the Gmail's own holder reads it, it lets in this computer
+   * alone, and its end and mode stay.
+   * Not one of the day's requests (a whole mandir may be asked at once), but few an hour for one computer. False when
+   * the row changed meanwhile: a request like any other.
+   */
+  function tokenAgain(env, props, call) {
+    if (!allowed(env, 'again-computer', call.computer.id, HOUR, PROTOCOL.limits.againPerComputerPerHour))
+      throw refusal('too-many');
+    return withLock(env, function () {
+      var data = load(env);
+      var p = signsInAgain(env, props, data, call);
+      if (!p) return false;
+      sendToken(env, props, data, p, p.endsAt, null, call.computer.id);
+      // So this computer's status call says that its token is waiting.
+      writePerson(env, data, p, {
+        requestFrom: call.computer.id,
+        requestComputer: computerLine(call.computer),
+      });
+      return true;
+    });
   }
 
   function status(env, props, call) {
@@ -1508,6 +1589,8 @@ var DrashtiAccess = (function () {
         if (sameText(x.tokenHash, hash)) g = x;
       });
       if (!g || !(waiting(env, g) || usedHere(env, g, call.computer.id))) throw refusal('bad-token');
+      // One sent for a computer to sign in again lets in no other (alpha.32).
+      if (g.computerId && !sameText(g.computerId, call.computer.id)) throw refusal('bad-token');
       // Used before by this computer: answered as then, and nothing written (no second use, no totals).
       if (g.usedAt) return redeemed(env, props, p, g, call);
       var now = env.now();
@@ -1631,6 +1714,8 @@ var DrashtiAccess = (function () {
     // Ended for no check in 15 days: said, so Drashti can say to ask for access again (a Drashti from before reads
     // the status alone, unknown).
     if (g.endedAt && g.endedWhy === NO_CONTACT) answer.why = NO_CONTACT;
+    // The owner asked for it to sign in again (alpha.32; a Drashti from before reads nothing of it, and stays in).
+    if (s === 'in' && askedAgain(data, p, g)) answer.again = true;
     return answer;
   }
 
@@ -1667,7 +1752,8 @@ var DrashtiAccess = (function () {
       endsUnreadable: p.key !== ownerKey(props) && p.endsAt === UNREADABLE,
       computers: mine
         .filter(function (g) {
-          return Boolean(g.usedAt);
+          // A computer that signed in again is one computer.
+          return Boolean(g.usedAt) && !replaced(data, p, g);
         })
         .map(function (g) {
           return {
@@ -1678,6 +1764,8 @@ var DrashtiAccess = (function () {
             usedAt: g.usedAt,
             ended: Boolean(g.endedAt),
             endedWhy: g.endedWhy,
+            // Asked to sign in again, and not done yet.
+            again: askedAgain(data, p, g),
           };
         }),
       token: token,
@@ -1721,6 +1809,21 @@ var DrashtiAccess = (function () {
           }),
       };
     }
+    if (call.op === 'again')
+      return withLock(env, function () {
+        var data = load(env);
+        verify(data);
+        var asked = 0;
+        call.targetKeys.forEach(function (key) {
+          var p = data.byKey[key];
+          if (p && changedByHand(p)) takeInHandEdit(env, data, p);
+          // Only a Gmail approved, and never the owner's own: its way in is the Sheet's menu.
+          if (!p || key === ownerKey(props) || statusOf(p) !== 'approved') return;
+          writePerson(env, data, p, { againAt: env.now() });
+          asked += 1;
+        });
+        return { ok: true, asked: asked };
+      });
     return withLock(env, function () {
       var data = load(env);
       verify(data);

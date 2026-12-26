@@ -74,12 +74,12 @@ old answer or another computer's answer is never believed. Before the list is se
 
 ### Anyone's calls
 
-| op        | adds to the call                   | answers                                                                                                           |
-| --------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `request` | `name` (optional)                  | `{ status: "requested", mailed }`; refused `owner-row`, `already-approved`, `too-many`                            |
-| `status`  |                                    | `{ status, tokenWaiting }`: `requested`, `approved`, `rejected`, `revoked`, or `unknown`                          |
-| `redeem`  | `token`                            | `{ grantId, secret, owner }`; refused `bad-token`, `too-many`                                                     |
-| `check`   | `grantId`, `at`, `activity`, `mac` | `{ status, owner, recorded, endsAt, mode, at, grantId, why? }`: `in`, `revoked`, `rejected`, `expired`, `unknown` |
+| op        | adds to the call                   | answers                                                                                                                   |
+| --------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `request` | `name` (optional)                  | `{ status: "requested", mailed }`; refused `owner-row`, `already-approved`, `too-many`                                    |
+| `status`  |                                    | `{ status, tokenWaiting }`: `requested`, `approved`, `rejected`, `revoked`, or `unknown`                                  |
+| `redeem`  | `token`                            | `{ grantId, secret, owner }`; refused `bad-token`, `too-many`                                                             |
+| `check`   | `grantId`, `at`, `activity`, `mac` | `{ status, owner, recorded, endsAt, mode, at, grantId, why?, again? }`: `in`, `revoked`, `rejected`, `expired`, `unknown` |
 
 - **request** makes the Gmail's row (or makes it again) **requested**, with a new request id, so the links
   sent before for it are replaced, and emails the approver the Gmail, the name typed, the computer and its
@@ -153,6 +153,7 @@ Anyone else gets `not-owner`. The Gmail acted on is `target`.
 | `revoke`  | `target`                                       | an **approved** row revoked: every computer of that Gmail ends at once (and a token waiting)                                 |
 | `note`    | `target`, `note`                               | the row's note (up to 500 letters)                                                                                           |
 | `mode`    | `target`, `mode`                               | the row's mode (`pro` or `simple`), any status: `{ status, mode }`; its computers hear it at their next check                |
+| `again`   | `targets` (1 to 100 Gmails)                    | their computers in now sign in again as they next start: `{ asked }`, how many Gmails (see Signing in again)                 |
 
 `approve` and `regrant` answer `{ status, runsOut, endsAt }`. A `length` not given is Unlimited (`length` itself
 needs one: `bad-request`); one the list does not give is refused `bad-length`, before anything is changed.
@@ -166,7 +167,7 @@ review).
 
 Each of `list`'s people: `{ gmail, name, status, owner, requestedAt, approvedAt, rejectedAt, revokedAt,
 lastSeen, version, minutes, shows, streams, recordings, imports, note, length, endsAt, ended, endsUnreadable,
-computers: [{ name, version, platform, lastSeen, usedAt, ended, endedWhy }], token: { sentAt, runsOut } | null,
+computers: [{ name, version, platform, lastSeen, usedAt, ended, endedWhy, again }], token: { sentAt, runsOut } | null,
 request: { computer, at } | null, mode }`, dates in ms (or null), in the Sheet's order, one per Gmail. `mode`: the
 Gmail's, or for a request waiting the one its approval would give. `endedWhy`: `revoked`, `rejected`, `replaced`, or
 `no-contact` (Session 55). Asked, `list` first ends every computer with no check for 15 days. `length`: the
@@ -241,19 +242,20 @@ lower-case hex.
 
 ### Limits
 
-| What                              | Limit                  |
-| --------------------------------- | ---------------------- |
-| Requests for one Gmail            | 3 a day                |
-| Requests from one computer        | 10 a day               |
-| Requests in all                   | 50 a day               |
-| Tries of a token, one Gmail       | 10 an hour             |
-| Tries of a token, one computer    | 10 an hour             |
-| One computer's counted checks     | one every 5 seconds    |
-| A computer's last seen and totals | written once a minute  |
-| The Sheet as read for checks      | at most 10 seconds old |
-| Reports from one computer         | 5 a day                |
-| Reports in all                    | 20 a day               |
-| A report's files                  | 7 MB in all            |
+| What                                  | Limit                  |
+| ------------------------------------- | ---------------------- |
+| Requests for one Gmail                | 3 a day                |
+| Requests from one computer            | 10 a day               |
+| Requests in all                       | 50 a day               |
+| Tries of a token, one Gmail           | 10 an hour             |
+| Tries of a token, one computer        | 10 an hour             |
+| One computer's counted checks         | one every 5 seconds    |
+| A computer's last seen and totals     | written once a minute  |
+| Tokens to sign in again, one computer | 3 an hour              |
+| The Sheet as read for checks          | at most 10 seconds old |
+| Reports from one computer             | 5 a day                |
+| Reports in all                        | 20 a day               |
+| A report's files                      | 7 MB in all            |
 
 The day's requests are counted in the script's settings (`REQUESTS_TODAY`: a day by the list's clock, in
 UTC; in all, and for each Gmail and computer by a short hash), under the script's lock; a request refused is
@@ -317,6 +319,19 @@ after a revoke or a newer grant, and runs out 3 days after it is sent. Randomnes
   Free, as every Apps Script trigger is. A web page the script serves can call `drashtiDailyCheck` by name: it then
   does only what its rule says, at most once in 10 minutes, and returns nothing (Session 55 review).
 
+## Signing in again (alpha.32)
+
+- **The owner asks** (`again`, up to 100 Gmails a call): the hidden **Sign in again** column takes the time. Only
+  approved Gmails, never the owner's own. Nobody stops: every computer let in before that time stays in, and its check
+  adds `again: true` (a Drashti from before alpha.32 reads nothing of it).
+- **Drashti asks at its next start**, before it opens, and Not Now opens it as ever. With a show to put back after a
+  crash it does not ask.
+- **Its request brings the token at once**: a `request` for that Gmail from a computer still in from before is answered
+  `{ status: "requested", mailed: true }`, the token is emailed to the Gmail, and the approver is not asked. The row's
+  end and mode stay. That token lets in that computer alone (`bad-token` on any other). At most 3 an hour for one
+  computer; they are none of the day's requests. A request from any other computer is `already-approved`, as before.
+- **Done** once the token is used: the computer's newer grant takes the older one's place, in the list's answer too.
+
 ## Approve and Reject links
 
 `https://priyansh9121.github.io/drashti/access/#a=approve|reject&r=<request id>&x=<expiry, ms>&s=<HMAC-SHA-256(LINK_KEY,
@@ -362,7 +377,7 @@ Two tabs, made by Drashti › Set up… (which also puts back a column taken awa
 - **Access List**, one row per Gmail: Gmail, Name, Status (a list: requested, approved, rejected, revoked),
   Requested, Approved, Rejected, Revoked, Access ends, Mode (a list: Pro, Simple), Computers (the names of those in),
   Version, Last seen, Minutes used, Shows, Streams, Recordings, Imports, Note; and, hidden, the list's own: Request,
-  Request from, Request computer, Request at, Answered, Status seen, Length.
+  Request from, Request computer, Request at, Answered, Status seen, Length, Sign in again.
 - **Computers**, one row per grant (protected with a warning): Gmail, Computer, Version, Platform, Last seen,
   Minutes used, Shows, Streams, Recordings, Imports, Token sent, Token used, Ended, Why ended; and, hidden,
   Grant, Token hash, Computer id, Last at.
@@ -370,7 +385,7 @@ Two tabs, made by Drashti › Set up… (which also puts back a column taken awa
 **Access ends** and **Length** came after the first Sheets were set up (28 Oct 2026), and **Mode** after them (29 Oct
 2026): the list adds each itself, after the last column, the first time it reads a Sheet without it (Length hidden,
 Access ends shown as dates and written `Unlimited` for each Gmail approved then; Mode taking Pro or Simple only and
-written `Pro` for each Gmail but a request waiting), so the owner never sets the Sheet up again for them. Set up… on a
+written `Pro` for each Gmail but a request waiting), and **Sign in again** (alpha.32, hidden, empty), so the owner never sets the Sheet up again for them. Set up… on a
 Sheet with Gmails in it leaves the Mode column to the list. **Mode is made once** (Session 55 review): the list keeps
 `MODE_COLUMN_MADE` in the script's settings when it, or Set up…, makes it; taken away or renamed after that, the column
 is put back empty, which reads Simple for every Gmail but the owner's (it fails closed, and the list's log says so),

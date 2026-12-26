@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { core } from '../../../tests/access-core';
 import {
+  ACCESS_AGAIN_MOST,
   ACCESS_CHECK_EVERY_MS,
   ACCESS_CHECK_STATUSES,
   ACCESS_ERRORS,
@@ -54,6 +55,7 @@ describe('the access list’s copy of the protocol', () => {
     expect(p.publicOps).toEqual(ACCESS_PUBLIC_OPS);
     expect(p.ownerOps).toEqual(ACCESS_OWNER_OPS);
     expect(p.ownerOps).toContain('mode');
+    expect(p.againMost).toBe(ACCESS_AGAIN_MOST);
     expect(p.modes).toEqual(ACCESS_MODES);
     expect(p.statuses).toEqual(ACCESS_STATUSES);
     expect(p.checkStatuses).toEqual(ACCESS_CHECK_STATUSES);

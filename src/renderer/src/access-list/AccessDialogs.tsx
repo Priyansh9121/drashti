@@ -5,6 +5,7 @@ import {
   ACCESS_NAME_MAX,
   ACCESS_NOTE_MAX,
   endsCell,
+  maySignInAgain,
   LENGTH_CHOICES,
   LENGTH_MAX_DAYS,
   MODE_CHOICES,
@@ -24,8 +25,10 @@ import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
 import { Field, NumberInput, Select, Textarea, TextInput } from '../ui/panels/Field';
 import { Notice } from '../ui/dialogs/Notice';
 import { Checkbox } from '../ui/buttons/Toggle';
+import { plural } from '../../../shared/words/text';
 import {
   addGmail,
+  askAgain,
   closeDialog,
   edit,
   giveLength,
@@ -48,12 +51,15 @@ function AskDialog({
   title,
   name,
   words,
+  ready = true,
   onSave,
   children,
 }: {
   title: string;
   name: string;
   words: string;
+  /** Whether there is anything to send yet. */
+  ready?: boolean;
   onSave: () => void;
   children: ReactNode;
 }) {
@@ -71,7 +77,13 @@ function AskDialog({
           <Button onClick={closeDialog} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={onSave} busy={busy} data-testid={`${name}-save`}>
+          <Button
+            variant="primary"
+            onClick={onSave}
+            busy={busy}
+            disabled={!ready}
+            data-testid={`${name}-save`}
+          >
             {words}
           </Button>
         </>
@@ -291,6 +303,82 @@ export function ModeDialog({ gmail }: { gmail: string }) {
         hint={MODE_HINT}
         testId="access-mode-choice"
       />
+    </AskDialog>
+  );
+}
+
+/** Ask to sign in again… (alpha.32): who, one by one or everybody; the Gmail chosen in the list ticked at first. */
+export function AgainDialog() {
+  const busy = useAccessList((s) => s.busy);
+  const people = useAccessList((s) => s.view?.people ?? null);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(
+    () => new Set([useAccessList.getState().chosen].filter((key) => key !== null)),
+  );
+  const may = (people ?? []).filter(maySignInAgain);
+  const asked = may.filter((p) => ticked.has(gmailKey(p.gmail)));
+  const tick = (key: string, on: boolean) => {
+    const next = new Set(ticked);
+    if (on) next.add(key);
+    else next.delete(key);
+    setTicked(next);
+  };
+  return (
+    <AskDialog
+      title="Ask to sign in again"
+      name="access-again"
+      words={asked.length === 0 ? 'Ask' : `Ask ${plural(asked.length, 'person', 'people')}`}
+      ready={asked.length > 0}
+      onSave={() => void askAgain(asked.map((p) => p.gmail))}
+    >
+      <p className="text-sm">
+        The next time Drashti starts, it asks for their Gmail and emails them a new token. You approve
+        nothing, and nobody is stopped now: they can also choose Not Now.
+      </p>
+      <p className="text-sm text-muted">A computer with Drashti before alpha.32 asks once it is updated.</p>
+      {may.length === 0 ? (
+        <p className="text-sm" data-testid="access-again-nobody">
+          Nobody but you has a computer let in.
+        </p>
+      ) : (
+        <>
+          <Checkbox
+            data-autofocus=""
+            label={<span className="font-bold">{`Select all (${String(may.length)})`}</span>}
+            checked={asked.length === may.length}
+            disabled={busy}
+            data-testid="access-again-all"
+            onChange={(e) => {
+              setTicked(new Set(e.target.checked ? may.map((p) => gmailKey(p.gmail)) : []));
+            }}
+          />
+          <ul
+            className="max-h-60 space-y-1.5 overflow-y-auto rounded-md border border-line p-2"
+            data-testid="access-again-people"
+          >
+            {may.map((p) => {
+              const key = gmailKey(p.gmail);
+              return (
+                <li key={key}>
+                  <Checkbox
+                    className="w-full"
+                    label={
+                      <span className="wrap-anywhere">
+                        {p.gmail}
+                        {p.name && <span className="text-muted">{` · ${p.name}`}</span>}
+                      </span>
+                    }
+                    checked={ticked.has(key)}
+                    disabled={busy}
+                    onChange={(e) => {
+                      tick(key, e.target.checked);
+                    }}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </AskDialog>
   );
 }

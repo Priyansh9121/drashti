@@ -2,6 +2,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
 import { NO_VIEW, type AccessListResult, type AccessListSaved } from '../../shared/access/access-list';
 import {
+  ACCESS_AGAIN_MOST,
   ACCESS_ERROR_TEXT,
   ACCESS_LENGTH_MAX_DAYS,
   ACCESS_MODES,
@@ -32,6 +33,7 @@ const addSchema = z.object({
 });
 const noteSchema = z.string().max(5000);
 const gmailsSchema = z.array(gmail).max(100_000);
+const targetsSchema = z.array(gmail).min(1).max(ACCESS_AGAIN_MOST);
 
 const refused = (): AccessListResult => ({
   ok: false,
@@ -85,6 +87,10 @@ export function handleAccessList(o: {
     IPC.accessList.revoke,
     one((t) => list.revoke(t)),
   );
+  handle(IPC.accessList.again, (e, targets) => {
+    const t = targetsSchema.safeParse(targets);
+    return isPage(e) && t.success ? list.again(t.data) : refused();
+  });
   handle(IPC.accessList.regrant, (e, target, chosen, way) => {
     const t = gmail.safeParse(target);
     const l = length.safeParse(chosen);

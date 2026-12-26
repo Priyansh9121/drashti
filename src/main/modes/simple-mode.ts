@@ -38,6 +38,7 @@ export const ACCESS_LIST_EDITS: readonly InvokeChannel[] = [
   IPC.accessList.reject,
   IPC.accessList.revoke,
   IPC.accessList.regrant,
+  IPC.accessList.again,
   IPC.accessList.changeLength,
   // How a Gmail may use Drashti (Session 55).
   IPC.accessList.changeMode,

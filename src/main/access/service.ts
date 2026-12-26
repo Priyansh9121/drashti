@@ -89,6 +89,8 @@ export interface CheckAnswer {
   why: string | null;
   /** The check's own time on this computer's clock, as the list echoed it (Session 55); null from a list from before. */
   at: number | null;
+  /** The owner asked for this computer to sign in again (alpha.32). */
+  again: boolean;
 }
 
 /** The list's calls this needs: client.ts's AccessClient has them all. */
@@ -153,6 +155,11 @@ export interface AccessServiceOptions {
    * to this computer's totals (minutes, shows…).
    */
   counts?: boolean;
+  /**
+   * False when a start is not to ask the person to sign in again (alpha.32): with a show to put back after a crash, and for
+   * the performance check. Read only when the list asks for it.
+   */
+  asksAgain?: () => boolean;
   /** Tests only (a test switch): checks this often, the stop this long after the last answer (15 days), the line this long after. */
   checkEveryMs?: number;
   stopAfterMs?: number;
@@ -302,6 +309,8 @@ export class AccessService {
    */
   private answered: { mono: number; from: number; serverTime: number; counted: number; set: number } | null =
     null;
+  /** Not Now: this run opens without signing in again (alpha.32). */
+  private notAgain = false;
   /** At start, the answer kept let it in, but its 15 days are up: with no answer, the lock says to ask again. */
   private overdue = false;
   private busy: AccessBusy | null = null;
@@ -454,9 +463,42 @@ export class AccessService {
       this.lock('copied');
       return;
     }
-    if (this.openAtOnce()) return;
-    this.set({ phase: 'checking', gmail: read.value.gmail, owner: false, reason: null, stopsAt: null });
+    this.openNow();
+  }
+
+  /** At once within the 15 days, or once the list has been asked. */
+  private openNow(): void {
+    if (!this.kept || this.openAtOnce()) return;
+    this.set({ phase: 'checking', gmail: this.kept.gmail, owner: false, reason: null, stopsAt: null });
     void this.checkToOpen();
+  }
+
+  /**
+   * Asked to sign in again (alpha.32): the access page, before Drashti opens, never while it is open. What lets this
+   * computer in is kept until a new token is used, so Not Now opens it as ever, and the next start asks once more.
+   */
+  private signsInAgain(asked: boolean): boolean {
+    if (!asked || this.notAgain || this.o.asksAgain?.() === false) return false;
+    this.o.log('info', 'Access: let in, and asked to sign in again');
+    this.message = null;
+    this.lock('again');
+    // Its token may be on its way already, from a start before.
+    this.askAgainAtStart();
+    return true;
+  }
+
+  /** Not Now: Drashti opens with the access it has. */
+  notNow(): AccessView {
+    const s = accessState();
+    // The list asked by itself how a request stands is no reason to wait.
+    const free = this.busy === null || this.busy === 'asking';
+    if (s.phase === 'locked' && s.reason === 'again' && free && !this.disposed) {
+      this.o.log('info', 'Access: signing in again is left for the next start');
+      this.notAgain = true;
+      this.cancel('ask');
+      this.openNow();
+    }
+    return this.view();
   }
 
   /**
@@ -503,7 +545,8 @@ export class AccessService {
       this.askLater();
     } else this.message = this.failed(r, 'gmail');
     this.changed();
-    return this.view();
+    // Signing in again waits for nobody: its token is on its way.
+    return r.ok && accessState().reason === 'again' ? this.checkRequest() : this.view();
   }
 
   /** What became of the request made from this computer (Check Again, and every 30 s while it waits). */
@@ -655,6 +698,10 @@ export class AccessService {
       this.keepAnswer(r.value, r.serverTime, r.signed);
       if (status === 'in' || status === 'expired') this.heardEnds(endsAt, r.serverTime);
       if (status === 'in') {
+        if (this.signsInAgain(r.value.again)) {
+          this.afterCheck();
+          return;
+        }
         this.letIn(owner, mode, r.serverTime);
         this.afterCheck();
         return;
@@ -694,6 +741,7 @@ export class AccessService {
     const known = this.keptLetIn();
     if (!kept || !known) return false;
     const { since, from, answer: a } = known;
+    if (this.signsInAgain(a.again)) return true;
     this.answered = {
       mono: this.o.monotonic() - since,
       from,

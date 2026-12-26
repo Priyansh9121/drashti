@@ -747,6 +747,7 @@ const bridge: DrashtiBridge = {
     approve: (gmail, length, mode) => invoke(IPC.accessList.approve, gmail, length, mode),
     reject: (gmail) => invoke(IPC.accessList.reject, gmail),
     revoke: (gmail) => invoke(IPC.accessList.revoke, gmail),
+    again: (gmails) => invoke(IPC.accessList.again, gmails),
     regrant: (gmail, length, mode) => invoke(IPC.accessList.regrant, gmail, length, mode),
     changeLength: (gmail, length) => invoke(IPC.accessList.changeLength, gmail, length),
     changeMode: (gmail, mode) => invoke(IPC.accessList.changeMode, gmail, mode),
@@ -975,6 +976,7 @@ const bridge: DrashtiBridge = {
     status: () => invoke(IPC.access.status),
     redeem: (gmail, token) => invoke(IPC.access.redeem, gmail, token),
     retry: () => invoke(IPC.access.retry),
+    notNow: () => invoke(IPC.access.notNow),
     quit: () => invoke(IPC.access.quit),
   },
   ready: {

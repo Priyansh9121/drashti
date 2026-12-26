@@ -42,6 +42,8 @@ export type AccessReason =
    * the list ends this computer's grant too, so the person asks for access again (Request Access).
    */
   | 'no-contact'
+  /** Let in, and the owner asks for it to sign in again (alpha.32): its token comes at once, or Not Now opens Drashti. */
+  | 'again'
   /** The access kept in the data folder was made on another computer (a copied folder). */
   | 'copied'
   /** The access kept in the data folder could not be read. */
@@ -230,6 +232,8 @@ export const LOCK_REASON_TEXT: Record<AccessReason, string> = {
     'Your access to Drashti has ended. Ask the person who approves access for more time: once they give it, Drashti opens here by itself. Or ask for access again.',
   'no-answer': `No internet: Drashti cannot check your access, so it does not open. Without the internet it opens only within ${OFFLINE_DAYS_TEXT} of a check that let it in. Check the connection, then Try Again.`,
   'no-contact': `This computer could not reach the access list for ${OFFLINE_DAYS_TEXT}, so its access here has ended. Connect to the internet, then ask the person who approves access for access again: Request Access.`,
+  again:
+    'The person who approves access asks you to sign in again. A new token comes to your Gmail at once: nobody has to approve it.',
   copied:
     'This data folder was let in on another computer. Each computer needs its own access: ask for access with your Gmail.',
   unreadable:

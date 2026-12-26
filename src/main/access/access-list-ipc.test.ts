@@ -1,7 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { describe, expect, it, vi } from 'vitest';
 import { NO_VIEW } from '../../shared/access/access-list';
-import { ACCESS_ERROR_TEXT } from '../../shared/access/access-protocol';
+import { ACCESS_AGAIN_MOST, ACCESS_ERROR_TEXT } from '../../shared/access/access-protocol';
 import { IPC } from '../../shared/bridge/ipc';
 import type { AccessList } from './access-list';
 import { handleAccessList } from './access-list-ipc';
@@ -23,6 +23,7 @@ const PAGE = 7;
 const OPERATOR = 1;
 const from = (id: number) => ({ sender: { id } }) as unknown as IpcMainInvokeEvent;
 const PERSON = 'placeholder.user@example.com';
+const OTHER = 'placeholder.other@example.com';
 
 function setUp() {
   handlers.clear();
@@ -45,6 +46,7 @@ function setUp() {
     approve: (t: string, l: unknown, m: unknown) => done(`approve ${t} ${String(l)} ${String(m)}`),
     reject: (t: string) => done(`reject ${t}`),
     revoke: (t: string) => done(`revoke ${t}`),
+    again: (t: string[]) => done(`again ${t.join(' ')}`),
     regrant: (t: string, l: unknown, m: unknown) => done(`regrant ${t} ${String(l)} ${String(m)}`),
     changeLength: (t: string, l: unknown) => done(`length ${t} ${String(l)}`),
     changeMode: (t: string, m: unknown) => done(`mode ${t} ${String(m)}`),
@@ -78,6 +80,7 @@ describe('the Access List’s channels', () => {
     await call(IPC.accessList.approve, PAGE, PERSON, 'unlimited', 'pro');
     await call(IPC.accessList.reject, PAGE, PERSON);
     await call(IPC.accessList.revoke, PAGE, PERSON);
+    await call(IPC.accessList.again, PAGE, [PERSON, OTHER]);
     await call(IPC.accessList.regrant, PAGE, PERSON, 7, 'simple');
     await call(IPC.accessList.changeLength, PAGE, PERSON, 730);
     await call(IPC.accessList.changeMode, PAGE, PERSON, 'simple');
@@ -90,6 +93,7 @@ describe('the Access List’s channels', () => {
       `approve ${PERSON} unlimited pro`,
       `reject ${PERSON}`,
       `revoke ${PERSON}`,
+      `again ${PERSON} ${OTHER}`,
       `regrant ${PERSON} 7 simple`,
       `length ${PERSON} 730`,
       `mode ${PERSON} simple`,
@@ -121,6 +125,7 @@ describe('the Access List’s channels', () => {
       IPC.accessList.changeLength,
     ])
       expect(await call(channel, OPERATOR, PERSON, 'unlimited'), channel).toEqual(refused);
+    expect(await call(IPC.accessList.again, OPERATOR, [PERSON])).toEqual(refused);
     expect(await call(IPC.accessList.note, OPERATOR, PERSON, 'Placeholder note')).toEqual(refused);
     expect(await call(IPC.accessList.exportCsv, OPERATOR, [PERSON])).toEqual({
       ok: false,
@@ -136,6 +141,15 @@ describe('the Access List’s channels', () => {
     expect(await call(IPC.accessList.revoke, PAGE, { gmail: PERSON })).toEqual(refused);
     expect(await call(IPC.accessList.revoke, PAGE, 'x'.repeat(400))).toEqual(refused);
     expect(await call(IPC.accessList.note, PAGE, PERSON, 42)).toEqual(refused);
+    // Asked to sign in again: a list of Gmails, no longer than one call holds.
+    for (const targets of [
+      PERSON,
+      [],
+      [42],
+      ['x'.repeat(400)],
+      Array<string>(ACCESS_AGAIN_MOST + 1).fill(PERSON),
+    ])
+      expect(await call(IPC.accessList.again, PAGE, targets)).toEqual(refused);
     // Give access again asks what they may use (Session 55 review): a mode the list does not give, or none, is never
     // sent on.
     for (const way of ['Pro', 'admin', null, undefined])

@@ -134,6 +134,7 @@ export interface AccessCore {
     limits: Record<string, number>;
     publicOps: string[];
     ownerOps: string[];
+    againMost: number;
     statuses: string[];
     checkStatuses: string[];
     requestStatuses: string[];

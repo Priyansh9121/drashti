@@ -331,7 +331,14 @@ import { LiveLinesFollow } from './media/playing/not-on-screens-follow';
 import { phaseLine, windowStartLine } from './app/start-phases';
 import { parseStartMarks } from '../shared/controls/start-marks';
 import { heapAfterCollection } from './performance/heap-after-gc';
-import { LiveStateWriter, quitOnPurpose, startupRecovery, type StartupRecovery } from './recovery/live-state';
+import {
+  liveStateFiles,
+  LiveStateWriter,
+  quitOnPurpose,
+  startupRecovery,
+  type StartupRecovery,
+  toRestore,
+} from './recovery/live-state';
 import {
   handleMediaRequest,
   MEDIA_SCHEME_PRIVILEGES,
@@ -2016,6 +2023,7 @@ async function startMain(selfTest: boolean): Promise<void> {
         systemPreferences.getAnimationSettings().prefersReducedMotion ||
         // Its page has no light on a slow computer (access/world/world-play.ts).
         profileHere(chipSaid()) !== 'capable',
+      showWaits: () => toRestore(liveStateFiles(app.getPath('userData'))) !== null,
       open: () => {
         openInOrder({
           file: libraryFile(),
@@ -2338,11 +2346,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // The run before this one, if it quit on purpose: read before the library opens and before this run saves
   // anything. An upgrade notes it in the library as it goes through, so it is never counted as the upgraded
   // library's clean quit, even when this start stops before the copies' rule below (review3 S1r).
-  const recoveryFiles = {
-    state: join(app.getPath('userData'), 'live-state.json'),
-    kept: join(app.getPath('userData'), 'live-state.kept.json'),
-    cleanMark: join(app.getPath('userData'), 'live-state.clean'),
-  };
+  const recoveryFiles = liveStateFiles(app.getPath('userData'));
   const lastRun = quitOnPurpose(recoveryFiles);
   // Warmed up again after a crash or a power cut: what the graphics chip's pipelines were kept in may be damaged.
   if (lastRun === null) warmedBefore.forget();

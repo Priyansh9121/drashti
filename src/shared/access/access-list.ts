@@ -201,6 +201,7 @@ export function statusDetail(p: AccessPerson): string {
       return p.request.computer === ADDED_BY_OWNER ? 'Added by you' : `Asked from ${p.request.computer}`;
     case 'approved':
       if (p.token) return `Token sent: runs out ${formatDay(p.token.runsOut)}`;
+      if (p.computers.some((c) => c.again)) return 'Asked to sign in again';
       if (p.computers.some((c) => !c.ended)) return '';
       // Its computers ended for no check in 15 days (Session 55): Give access again lets one in.
       return p.computers.some((c) => c.endedWhy === NO_CONTACT)
@@ -379,6 +380,14 @@ export function shownPeople(
 }
 
 // ---- the edits ----
+
+/** Whom the owner may ask to sign in again (alpha.32): every Gmail approved with a computer in, but the owner's own. */
+export const maySignInAgain = (p: AccessPerson): boolean =>
+  !p.owner && knownStatus(p.status) === 'approved' && p.computers.some((c) => !c.ended);
+
+/** What was done, once they are asked. */
+export const askedAgainText = (n: number): string =>
+  `Asked ${plural(n, 'person', 'people')} to sign in again: Drashti asks the next time it starts.`;
 
 export type AccessEdit = 'approve' | 'reject' | 'regrant' | 'length' | 'mode' | 'revoke' | 'note';
 

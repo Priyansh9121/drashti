@@ -112,8 +112,10 @@ export function LockApp() {
     next?.focus();
   }, [step]);
   if (view === null || step === null) return <main data-lock-ground="" />;
-  // The Gmail of a request made before, until another is typed.
-  const gmail = typed ?? view.request?.gmail ?? '';
+  // Let in, and asked to sign in again (alpha.32): nothing to approve, and Drashti still opens with Not Now.
+  const again = view.reason === 'again';
+  // The Gmail of a request made before, or the one that signs in again, until another is typed.
+  const gmail = typed ?? view.request?.gmail ?? (again ? view.gmail : null) ?? '';
   const busy = view.busy !== null;
   // The list is asked by itself meanwhile: that never takes a field away from under the hand.
   const sent = view.busy === 'requesting' || view.busy === 'redeeming' || taken;
@@ -248,7 +250,7 @@ export function LockApp() {
               busy={busy}
               data-testid="access-request"
             >
-              {view.busy === 'requesting' ? 'Asking…' : 'Request Access'}
+              {view.busy === 'requesting' ? 'Asking…' : again ? 'Email Me a Token' : 'Request Access'}
             </Button>
             {home === 'gmail' || home === 'token' ? haveToken : back}
           </div>
@@ -384,6 +386,18 @@ export function LockApp() {
     >
       <div ref={page} className="space-y-4">
         {holds[step]()}
+        {again && !taken && (
+          <Button
+            variant="ghost"
+            size="lg"
+            className="w-full"
+            disabled={sent}
+            data-testid="access-not-now"
+            onClick={() => void act(() => window.drashti.access.notNow())}
+          >
+            Not Now, Open Drashti
+          </Button>
+        )}
       </div>
     </LockCard>
   );

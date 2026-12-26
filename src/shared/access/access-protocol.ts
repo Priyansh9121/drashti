@@ -37,6 +37,8 @@ export const ACCESS_LIMITS = {
   /** Tries of a token an hour, for one Gmail and from one computer. */
   redeemsPerGmailPerHour: 10,
   redeemsPerComputerPerHour: 10,
+  /** Tokens an hour for one computer asked to sign in again: the owner approves none of them. */
+  againPerComputerPerHour: 3,
   /** A computer's checks closer together than this are all answered; only one counts (is recorded). */
   checkGapMs: 5_000,
   /** A computer's last seen, version and activity are written at most this often. */
@@ -61,7 +63,10 @@ export const ACCESS_OWNER_OPS = [
   'note',
   'length',
   'mode',
+  'again',
 ] as const;
+/** Gmails asked to sign in again in one call at the most. */
+export const ACCESS_AGAIN_MOST = 100;
 export type AccessPublicOp = (typeof ACCESS_PUBLIC_OPS)[number];
 export type AccessOwnerOp = (typeof ACCESS_OWNER_OPS)[number];
 export type AccessOp = AccessPublicOp | AccessOwnerOp;
@@ -253,6 +258,8 @@ export interface AccessPerson {
     usedAt: number | null;
     ended: boolean;
     endedWhy: string;
+    /** Asked to sign in again, and not done yet (alpha.32). */
+    again: boolean;
   }[];
   /** A token sent and not used yet, and when it runs out. */
   token: { sentAt: number; runsOut: number } | null;

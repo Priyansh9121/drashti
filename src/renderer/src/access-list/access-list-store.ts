@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   DEFAULT_SORT,
+  askedAgainText,
   type AccessColumn,
   type AccessEdit,
   type AccessListAdd,
@@ -9,7 +10,12 @@ import {
   type AccessSort,
   type StatusFilter,
 } from '../../../shared/access/access-list';
-import { gmailKey, type AccessLength, type AccessMode } from '../../../shared/access/access-protocol';
+import {
+  ACCESS_AGAIN_MOST,
+  gmailKey,
+  type AccessLength,
+  type AccessMode,
+} from '../../../shared/access/access-protocol';
 
 /*
  * The Access List's page (Session 54, E4): the list as the main process last had it from the owner's Google
@@ -28,6 +34,8 @@ export type AccessDialog =
   | { kind: 'length'; edit: LengthEdit; gmail: string }
   /** Change the mode… (Session 55): Pro or Simple. */
   | { kind: 'mode'; gmail: string }
+  /** Ask to sign in again… (alpha.32): one Gmail, several, or all. */
+  | { kind: 'again' }
   | null;
 
 interface AccessListPage {
@@ -189,6 +197,19 @@ export async function giveLength(
 /** Change the mode… (Session 55): Pro or Simple, from its dialog, which closes once it is done. */
 export async function giveMode(gmail: string, mode: AccessMode): Promise<void> {
   const result = await run(() => window.drashti.accessList.changeMode(gmail, mode), false);
+  if (result?.ok) closeDialog();
+  else if (result) useAccessList.setState({ dialogProblem: result.message, said: null });
+}
+
+/** Ask to sign in again… (alpha.32): the Gmails ticked, as many as one call holds at a time. */
+export async function askAgain(gmails: readonly string[]): Promise<void> {
+  const bridge = window.drashti.accessList;
+  const result = await run(async () => {
+    let done = await bridge.again(gmails.slice(0, ACCESS_AGAIN_MOST));
+    for (let at = ACCESS_AGAIN_MOST; done.ok && at < gmails.length; at += ACCESS_AGAIN_MOST)
+      done = await bridge.again(gmails.slice(at, at + ACCESS_AGAIN_MOST));
+    return done.ok ? { ...done, message: askedAgainText(gmails.length) } : done;
+  }, false);
   if (result?.ok) closeDialog();
   else if (result) useAccessList.setState({ dialogProblem: result.message, said: null });
 }

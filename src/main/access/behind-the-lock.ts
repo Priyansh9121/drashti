@@ -73,6 +73,8 @@ export async function prepareTheLock(o: {
   operatorWindow: () => BrowserWindow | null;
   /** No light is to come: nothing is to move, by Drashti's own choice or this computer's, or it is slow. */
   still: () => boolean;
+  /** A show waits to be put back after a crash: this start asks nobody to sign in again (alpha.32). */
+  showWaits: () => boolean;
   /** Drashti opens (index.ts's start). */
   open: () => void;
   /** Opening stopped in the middle (index.ts's startFailed): nothing else would say so. */
@@ -141,6 +143,7 @@ export async function prepareTheLock(o: {
     selfTest,
     // The performance check's own run adds nothing to this computer's totals.
     counts: !perfCheck,
+    asksAgain: () => !perfCheck && !o.showWaits(),
     version: o.version,
     // The monotonic clock: the hour without an answer never follows the computer's clock.
     monotonic: () => performance.now(),

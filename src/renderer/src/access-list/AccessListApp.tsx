@@ -22,7 +22,7 @@ import { chunk31 } from '../ui/chunk';
 import { cx } from '../ui/drawing/cx';
 import { useDeviceNow } from '../ui/device-now';
 import { TextInput } from '../ui/panels/Field';
-import { ListFilter, Search, Upload, UserPlus, Users } from '../ui/drawing/icons';
+import { ListFilter, Mail, Search, Upload, UserPlus, Users } from '../ui/drawing/icons';
 import { Notice } from '../ui/dialogs/Notice';
 import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 import { EmptyState, ErrorState, Loading } from '../ui/panels/States';
@@ -309,6 +309,17 @@ export function AccessListApp() {
         <p className="ml-auto text-xs text-muted" data-testid="access-updated">
           {updatedWords(updatedAt, Math.max(now, updatedAt ?? 0))}
         </p>
+        <Button
+          size="sm"
+          icon={Mail}
+          disabled={people === null}
+          data-testid="access-again-open"
+          onClick={() => {
+            openDialog({ kind: 'again' });
+          }}
+        >
+          Ask to sign in again…
+        </Button>
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
         <div
@@ -390,6 +401,7 @@ export function AccessListApp() {
       {asks && dialog?.kind === 'length' && (
         <asks.LengthDialog key={`${dialog.edit}:${dialog.gmail}`} kind={dialog.edit} gmail={dialog.gmail} />
       )}
+      {asks && dialog?.kind === 'again' && <asks.AgainDialog />}
       {asks && dialog?.kind === 'mode' && <asks.ModeDialog key={dialog.gmail} gmail={dialog.gmail} />}
     </div>
   );

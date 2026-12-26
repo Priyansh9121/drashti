@@ -145,6 +145,8 @@ export interface KeptCheck {
   serverTime: number;
   /** The check's own time on this computer's clock, as the list echoed and signed it; null from a list from before. */
   at: number | null;
+  /** It is to sign in again (alpha.32). */
+  again: boolean;
 }
 
 export type AccessResult<T> =
@@ -216,6 +218,7 @@ const personSchema = z.object({
       usedAt: date,
       ended: z.boolean(),
       endedWhy: z.string(),
+      again: z.boolean().default(false),
     }),
   ),
   token: z.object({ sentAt: z.number(), runsOut: z.number() }).nullable(),
@@ -251,6 +254,8 @@ const checkSchema = z.object({
     .number()
     .optional()
     .transform((a) => a ?? null),
+  /** The owner asked for this computer to sign in again (alpha.32); not said when not, nor by a list from before. */
+  again: z.boolean().default(false),
   /** Which grant's check it answers (Session 55 review); null from a list from before. */
   grantId: z
     .string()
@@ -265,6 +270,7 @@ const rejectedSchema = z.object({ status: z.literal('rejected'), mailed: z.boole
 const revokedSchema = z.object({ status: z.literal('revoked') });
 const modeSchema = z.object({ status: z.string(), mode: z.enum(ACCESS_MODES) });
 const notedSchema = z.object({});
+const againSchema = z.object({ asked: count });
 /** A report received (x49): its reference, and whether it had been received before (then not emailed again). */
 const reportedSchema = z.object({
   received: z.literal(true),
@@ -344,6 +350,7 @@ export class AccessClient {
       mode: AccessMode;
       why: string | null;
       at: number | null;
+      again: boolean;
     }>
   > {
     return this.call('check', { activity }, checkSchema, grant, stop);
@@ -360,8 +367,8 @@ export class AccessClient {
     if (head?.op !== 'check' || !head.ok || head.computerId !== this.o.computer.id) return null;
     const value = checkSchema.safeParse(head.payload);
     if (!value.success || value.data.grantId !== grantId) return null;
-    const { status, owner, endsAt, mode, at } = value.data;
-    return { status, owner, endsAt, mode, serverTime: head.serverTime, at };
+    const { status, owner, endsAt, mode, at, again } = value.data;
+    return { status, owner, endsAt, mode, serverTime: head.serverTime, at, again };
   }
 
   /** The owner's: every Gmail on the list. */
@@ -425,6 +432,11 @@ export class AccessClient {
   /** The owner's: a request rejected, the person told. */
   reject(grant: AccessGrant, target: string): Promise<AccessResult<{ status: 'rejected'; mailed: boolean }>> {
     return this.call('reject', { target }, rejectedSchema, grant);
+  }
+
+  /** The owner's: the computers let in now for these Gmails sign in again as they next start (alpha.32); how many Gmails. */
+  again(grant: AccessGrant, targets: readonly string[]): Promise<AccessResult<{ asked: number }>> {
+    return this.call('again', { targets }, againSchema, grant);
   }
 
   /** The owner's: every computer of that Gmail stops at its next check. */

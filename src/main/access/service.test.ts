@@ -180,6 +180,8 @@ class ScriptedList implements AccessCalls {
   mode: AccessMode | null = 'pro';
   /** Why a computer's grant ended, with an unknown (Session 55: 'no-contact' after 15 days with no check). */
   why: string | null = null;
+  /** The owner asked for this computer to sign in again (alpha.32). */
+  again = false;
   /** The list's own clock: it moves with the test's (never with this computer's own clock). */
   listNow = (): number => LIST_START + clock.t;
   /** Every answer the list signed: its signature, for the text it signed. */
@@ -205,6 +207,7 @@ class ScriptedList implements AccessCalls {
       mode: p['mode'] === 'simple' ? 'simple' : 'pro',
       serverTime: Number(p['serverTime']),
       at: typeof p['at'] === 'number' ? p['at'] : null,
+      again: p['again'] === true,
     };
   }
 
@@ -257,6 +260,7 @@ class ScriptedList implements AccessCalls {
       mode: AccessMode;
       why: string | null;
       at: number | null;
+      again: boolean;
     }>
   > {
     // The check's own time as this computer's clock had it when it was sent (signed, echoed by the list).
@@ -290,6 +294,7 @@ class ScriptedList implements AccessCalls {
       mode: this.mode ?? 'pro',
       why: status === 'unknown' ? this.why : null,
       at,
+      again: status === 'in' && this.again,
     };
     return {
       ok: true,
@@ -361,6 +366,7 @@ function make(
     calls?: AccessCalls | null;
     asked?: AccessAsked;
     counts?: boolean;
+    asksAgain?: () => boolean;
     checkEveryMs?: number;
     /** How far this computer's clock was set while awake (behind-the-lock.ts). */
     clockSet?: () => number;
@@ -370,6 +376,7 @@ function make(
 ): AccessService {
   service = new AccessService({
     ...(o.counts === undefined ? {} : { counts: o.counts }),
+    ...(o.asksAgain ? { asksAgain: o.asksAgain } : {}),
     ...(o.checkEveryMs === undefined ? {} : { checkEveryMs: o.checkEveryMs }),
     ...(o.stopAfterMs === 'days' ? {} : { stopAfterMs: o.stopAfterMs ?? STOP }),
     calls: o.calls === undefined ? list : o.calls,
@@ -1991,5 +1998,105 @@ describe('a token used while its access could not be kept (pairsafe27 PS3)', () 
     await clock.move(0);
     expect(accessState()).toMatchObject({ phase: 'in', gmail: PERSON });
     expect(list.calls.filter((c) => c === 'redeem')).toEqual(['redeem']);
+  });
+});
+
+describe('asked to sign in again (alpha.32)', () => {
+  /** Drashti open as the owner asks: heard at its next check. */
+  async function askedWhileOpen(): Promise<AccessService> {
+    const s = await startedIn();
+    list.again = true;
+    await clock.pass(ACCESS_CHECK_EVERY_MS);
+    return s;
+  }
+
+  it('never stops what is open: it is asked at the next start, before Drashti opens, with the list or without it', async () => {
+    const s = await askedWhileOpen();
+    expect(accessState()).toMatchObject({ phase: 'in', reason: null });
+    expect(s.view().message).toBeNull();
+    list.check_ = 'silent';
+    const again = startAgain();
+    expect(accessState()).toMatchObject({ phase: 'locked', reason: 'again', gmail: PERSON });
+    expect(isLetIn()).toBe(false);
+    expect(again.view().busy).toBeNull();
+  });
+
+  it('asked while Drashti was closed: the first start opens at once as ever, the one after asks', async () => {
+    await startedIn();
+    list.again = true;
+    startAgain();
+    await clock.move(0);
+    expect(accessState().phase).toBe('in');
+    startAgain();
+    expect(accessState()).toMatchObject({ phase: 'locked', reason: 'again' });
+  });
+
+  it('its token is asked for, waited for by nobody, and used: in, and never asked again', async () => {
+    await askedWhileOpen();
+    const s = startAgain();
+    list.statusAnswer = 'approved';
+    const asked = await s.requestAccess(PERSON, '');
+    expect(asked).toMatchObject({ reason: 'again', request: { status: 'approved', tokenWaiting: true } });
+    list.again = false;
+    await s.redeemToken(PERSON, TOKEN);
+    expect(accessState()).toMatchObject({ phase: 'in', reason: null });
+    startAgain();
+    expect(accessState().phase).toBe('in');
+  });
+
+  it('a token sent before Drashti was closed is found by the next start', async () => {
+    await askedWhileOpen();
+    const asked = new MemoryAsked();
+    await startAgain({ asked }).requestAccess(PERSON, '');
+    list.statusAnswer = 'approved';
+    const s = startAgain({ asked });
+    await clock.move(0);
+    expect(s.view()).toMatchObject({ reason: 'again', request: { status: 'approved', tokenWaiting: true } });
+  });
+
+  it('Not Now opens Drashti with the access it has, also while a request waits; the next start asks once more', async () => {
+    await askedWhileOpen();
+    const s = startAgain();
+    s.notNow();
+    expect(accessState()).toMatchObject({ phase: 'in', reason: null });
+    await clock.pass(ACCESS_CHECK_EVERY_MS);
+    expect(accessState().phase).toBe('in');
+    const next = startAgain();
+    expect(accessState().reason).toBe('again');
+    await next.requestAccess(PERSON, '');
+    expect(next.view().request?.status).toBe('requested');
+    next.notNow();
+    expect(accessState().phase).toBe('in');
+    const calls = list.calls.filter((c) => c === 'status').length;
+    await clock.pass(120_000);
+    expect(accessState().phase).toBe('in');
+    expect(list.calls.filter((c) => c === 'status')).toHaveLength(calls);
+  });
+
+  it('Not Now is only for that: it opens nothing on a computer not let in, revoked or stopped', async () => {
+    const s = make();
+    s.start();
+    s.notNow();
+    expect(accessState()).toMatchObject({ phase: 'locked', reason: null });
+    keep();
+    list.check_ = 'revoked';
+    const revoked = startAgain();
+    await clock.move(0);
+    revoked.notNow();
+    expect(accessState()).toMatchObject({ phase: 'locked', reason: 'revoked' });
+  });
+
+  it('Not Now lets nobody in past a revoke: the list’s next answer stops it as ever', async () => {
+    await askedWhileOpen();
+    list.check_ = 'revoked';
+    startAgain().notNow();
+    await clock.move(0);
+    expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'revoked' });
+  });
+
+  it('a show to put back after a crash is not kept waiting', async () => {
+    await askedWhileOpen();
+    startAgain({ asksAgain: () => false });
+    expect(accessState()).toMatchObject({ phase: 'in', reason: null });
   });
 });

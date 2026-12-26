@@ -72,6 +72,7 @@ const mac = (name: string, o: Partial<AccessPerson['computers'][number]> = {}) =
   usedAt: null,
   ended: false,
   endedWhy: '',
+  again: false,
   ...o,
 });
 

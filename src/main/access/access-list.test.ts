@@ -123,6 +123,10 @@ function fakeCalls(
       made.push(`revoke ${target}`);
       return answer({});
     }),
+    again: vi.fn((targets: readonly string[]) => {
+      made.push(`again ${targets.join(' ')}`);
+      return answer({ asked: targets.length });
+    }),
     note: vi.fn((target: string, note: string) => {
       made.push(`note ${target} ${note}`);
       return answer({});
@@ -198,6 +202,7 @@ describe('only the owner’s computer, let in', () => {
       await r.list.approve(PERSON, 'unlimited', 'simple'),
       await r.list.reject(PERSON),
       await r.list.revoke(PERSON),
+      await r.list.again([PERSON]),
       await r.list.regrant(PERSON, 'unlimited', 'pro'),
       await r.list.changeLength(PERSON, 30),
       await r.list.note(PERSON, 'Placeholder note'),
@@ -207,6 +212,24 @@ describe('only the owner’s computer, let in', () => {
     expect(await r.list.exportCsv([PERSON])).toEqual({ ok: false, message: ACCESS_ERROR_TEXT['not-owner'] });
     expect(r.made).toEqual([]);
     expect(r.saved).toEqual([]);
+  });
+
+  it('asks several Gmails to sign in again in one call, and never the owner’s own (alpha.32)', async () => {
+    const r = rig();
+    await r.list.refresh();
+    expect(await r.list.again([` ${PERSON} `, 'other.placeholder@example.com'])).toMatchObject({
+      ok: true,
+      message: 'Asked 2 people to sign in again: Drashti asks the next time it starts.',
+    });
+    expect(r.made).toContain(`again ${PERSON} other.placeholder@example.com`);
+    const sent = r.made.length;
+    expect(await r.list.again([PERSON, OWNER])).toMatchObject({
+      ok: false,
+      message: ACCESS_ERROR_TEXT['owner-row'],
+    });
+    expect(await r.list.again(['not a gmail'])).toMatchObject({ ok: false });
+    expect(r.made).toHaveLength(sent);
+    expect(r.logs.join('\n')).not.toContain('@');
   });
 
   it('forgets the list at once when the owner’s access ends, and stops asking', async () => {

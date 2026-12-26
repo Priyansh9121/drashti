@@ -1150,6 +1150,8 @@ export interface DrashtiBridge {
     approve(gmail: string, length: AccessLength, mode: AccessMode): Promise<AccessListResult>;
     reject(gmail: string): Promise<AccessListResult>;
     revoke(gmail: string): Promise<AccessListResult>;
+    /** Asked to sign in again as their Drashti next starts (alpha.32). */
+    again(gmails: string[]): Promise<AccessListResult>;
     regrant(gmail: string, length: AccessLength, mode: AccessMode): Promise<AccessListResult>;
     /** A new length of access for a Gmail approved, counted from now. */
     changeLength(gmail: string, length: AccessLength): Promise<AccessListResult>;
@@ -1540,6 +1542,8 @@ export interface DrashtiBridge {
     status(): Promise<AccessView>;
     redeem(gmail: string, token: string): Promise<AccessView>;
     retry(): Promise<AccessView>;
+    /** Asked to sign in again: left for the next start. */
+    notNow(): Promise<AccessView>;
     quit(): Promise<null>;
   };
   /** Ready? (Session 55, Part 8): the check, with the playlist open in the window (its files are checked). */

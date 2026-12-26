@@ -284,7 +284,7 @@ const ownerGrants = new WeakMap<AccessStandIn, AccessGrant>();
 /** One of the owner's calls (revoke, reject, regrant, approve, add, note, length), as the Access List makes it. */
 export function ownerCall(
   standIn: AccessStandIn,
-  op: 'revoke' | 'reject' | 'regrant' | 'approve' | 'add' | 'note' | 'length',
+  op: 'revoke' | 'reject' | 'regrant' | 'approve' | 'add' | 'note' | 'length' | 'again',
   fields: Record<string, unknown>,
 ): AnswerPayload {
   let grant = ownerGrants.get(standIn);

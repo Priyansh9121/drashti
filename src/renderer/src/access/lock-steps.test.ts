@@ -54,7 +54,7 @@ describe('what the card of the access page holds', () => {
       expect(step(reason), reason).toBe('told');
       expect(step(reason, false), reason).toBe('gmail');
     }
-    for (const reason of ['revoked', 'rejected', 'no-contact', 'copied', 'unreadable'] as const)
+    for (const reason of ['again', 'revoked', 'rejected', 'no-contact', 'copied', 'unreadable'] as const)
       expect(step(reason), reason).toBe('gmail');
     for (const reason of ['no-list', 'no-computer-id', 'self-test'] as const) {
       expect(step(reason), reason).toBe('closed');

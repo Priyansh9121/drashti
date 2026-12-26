@@ -477,14 +477,14 @@ describe('the list in Apps Script', () => {
     const computers = g.sheets.find((s) => s.name === 'Computers');
     expect(g.sheets.map((s) => s.name)).toEqual(['Access List', 'Computers']);
     expect(list?.header().slice(0, 4)).toEqual(['Gmail', 'Name', 'Status', 'Requested']);
-    expect(list?.header()).toHaveLength(25);
+    expect(list?.header()).toHaveLength(26);
     expect(list?.header()[7]).toBe('Access ends');
     // The way each Gmail may use Drashti (Session 55), Pro or Simple only.
     expect(list?.header()[8]).toBe('Mode');
     expect(list?.validation.get(9)).toEqual(['Pro', 'Simple']);
     expect(computers?.header()).toHaveLength(18);
     expect(list?.validation.get(3)).toEqual(['requested', 'approved', 'rejected', 'revoked']);
-    expect([...(list?.hidden ?? [])].sort((a, b) => a - b)).toEqual([19, 20, 21, 22, 23, 24, 25]);
+    expect([...(list?.hidden ?? [])].sort((a, b) => a - b)).toEqual([19, 20, 21, 22, 23, 24, 25, 26]);
     expect(list?.formats.get(4)).toBe('d mmm yyyy, h:mm');
     expect(list?.formats.get(8)).toBe('d mmm yyyy, h:mm');
     expect(computers?.protections).toEqual([
@@ -498,13 +498,13 @@ describe('the list in Apps Script', () => {
     expect(list?.header().at(-1)).toBe('Name');
   });
 
-  it('adds Access ends, Mode and Length to a Sheet set up before they came, by itself: after its last column, as Set up… would', () => {
+  it('adds Access ends, Mode, Length and Sign in again to a Sheet set up before they came, by itself: after its last column, as Set up… would', () => {
     const g = appsScript({ props: setUpProps() });
     g.fn('prepareSheet_');
     const list = g.sheets.find((s) => s.name === 'Access List');
     if (!list) throw new Error('No Access List tab');
     // The Sheet as Set up… made it before lengths and modes came: 22 columns, the last 6 hidden, in a Sheet 22 wide.
-    const gone = ['Access ends', 'Mode', 'Length'].map((h) => list.header().indexOf(h));
+    const gone = ['Access ends', 'Mode', 'Length', 'Sign in again'].map((h) => list.header().indexOf(h));
     list.cells = list.cells.map((r) => r.filter((_, i) => !gone.includes(i)));
     list.hidden = new Set([17, 18, 19, 20, 21, 22]);
     list.formats = new Map();
@@ -513,11 +513,13 @@ describe('the list in Apps Script', () => {
     g.props.delete(core.MODE_MADE_PROPERTY);
     const computer = placeholderComputer('code-old-sheet');
     expect(post(g, callBody('request', computer, { gmail: PERSON }).body)).toMatchObject({ ok: true });
-    expect(list.header().slice(-3)).toEqual(['Access ends', 'Mode', 'Length']);
-    expect(list.maxColumns).toBe(25);
+    expect(list.header().slice(-4)).toEqual(['Access ends', 'Mode', 'Length', 'Sign in again']);
+    expect(list.maxColumns).toBe(26);
     expect(list.formats.get(23)).toBe('d mmm yyyy, h:mm');
     expect(list.validation.get(24)).toEqual(['Pro', 'Simple']);
     expect(list.hidden.has(25)).toBe(true);
+    expect(list.hidden.has(26)).toBe(true);
+    expect(list.formats.get(26)).toBe('d mmm yyyy, h:mm');
     expect(list.hidden.has(23)).toBe(false);
     expect(list.hidden.has(24)).toBe(false);
     expect(list.records()[0]).toMatchObject({
