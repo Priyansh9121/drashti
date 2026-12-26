@@ -9,6 +9,8 @@ export const nameUnits30 = (name) =>
     : joinConjuncts(new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment(name)).map(
         ({ segment }) => segment,
       );
+/** The step from letter to letter: quicker for a long name, so that its last letter lands within the time left. */
+const step30 = (step, letters, left) => Math.min(step, left / Math.max(1, letters - 1));
 const textUnits30 = (value) => {
   const raw = value
     .replace(/&lt;/g, '<')
@@ -2110,6 +2112,13 @@ export const buildAuthored30 = (s, names) => {
         'position:absolute;top:0;bottom:0;left:0;width:32%;background:linear-gradient(100deg,transparent,rgba(255,246,220,.32),transparent);transform:translateX(-120%);' +
           a('sweep', 1.1, t, 'soft'),
       );
+    // Turned over to the next name, a slab's lower edge is its upper one: it takes that one's light as it comes up.
+    const turnedOver = ({ faces, upper, fd = 0.7, ft = 0 }) => {
+      if (ph !== 'next' || !upper) return faces;
+      const [lower, ...others] = faces;
+      const light = `position:absolute;inset:0;background:${upper};` + a('fade', fd / 2, ft + fd / 2, 'lin');
+      return [{ ...lower, i: light, t: ' ' }, ...others];
+    };
     // one piece through the three movements
     const piece = (p) => {
       let from = TP0,
@@ -2150,7 +2159,7 @@ export const buildAuthored30 = (s, names) => {
           'transform-style:preserve-3d;' +
           `left:${p.x}cqw;bottom:${p.b}cqw;width:${p.w}cqw;height:${p.h}cqw;transform-origin:${org};--from:${from};--mid:${mid || end};--end:${end};transform:${end};` +
           an,
-        faces: p.faces,
+        faces: turnedOver(p),
         fit: p.fit,
       };
     };
@@ -2192,9 +2201,12 @@ export const buildAuthored30 = (s, names) => {
       const stc = (who) => ({ i: CAPS(1.1, P.stripC, 'letter-spacing:.12em'), t: who.s });
       const R0 = spec.R;
       const pieces = [];
-      const sliceWidth = v === 'slices' ? grownWidth('RP-05', 34, 77.8) : 34;
+      // A long name widens the plate itself, so that it stays joined to its coin.
+      const key = MORE.find((entry) => entry[3].v === v)[0],
+        plateWidth = grownWidth(key, 34, 77.8),
+        fit = { key, width: plateWidth, max: 77.8 };
       const capP = {
-        x: v === 'slices' ? 15 + sliceWidth : 49,
+        x: 15 + plateWidth,
         b: 8,
         w: 2.2,
         h: 8,
@@ -2207,12 +2219,13 @@ export const buildAuthored30 = (s, names) => {
         xd: 0.25,
       };
       const stripP = {
-        ...(v === 'slices' ? { fit: { key: 'RP-05', width: sliceWidth, max: 77.8 } } : {}),
+        fit,
         x: 15,
         b: 3.9,
-        w: sliceWidth - 4,
+        w: plateWidth - 4,
         h: 3.1,
-        faces: slab2(sliceWidth - 4, 3.1, 0.8, P.strip, stc(cur), stc(nxt), 'padding:0 2.6cqw 0 4.6cqw;'),
+        upper: P.strip.top,
+        faces: slab2(plateWidth - 4, 3.1, 0.8, P.strip, stc(cur), stc(nxt), 'padding:0 2.6cqw 0 4.6cqw;'),
         ...R0.strip,
         flip: tp(0, 0, 0, 180),
         ft: 0.25,
@@ -2232,11 +2245,12 @@ export const buildAuthored30 = (s, names) => {
           pieces.push({
             x: 15,
             b: 8 + (2 - k) * h3,
-            w: sliceWidth,
-            fit: { key: 'RP-05', width: sliceWidth, max: 77.8 },
+            w: plateWidth,
+            fit,
             h: h3,
+            upper: k === 0 ? P.plate.top : P.plate.right,
             faces: slab2(
-              sliceWidth,
+              plateWidth,
               h3,
               2,
               k === 0 ? P.plate : { ...P.plate, top: P.plate.right },
@@ -2259,11 +2273,13 @@ export const buildAuthored30 = (s, names) => {
         pieces.push({
           x: 15,
           b: 8,
-          w: 34,
+          w: plateWidth,
+          fit,
           h: 8,
+          upper: P.plate.top,
           faces: [
             ...slab2(
-              34,
+              plateWidth,
               8,
               2,
               P.plate,
@@ -2271,7 +2287,7 @@ export const buildAuthored30 = (s, names) => {
               ct(nxt),
               `padding-left:4.6cqw;padding-right:5cqw;box-shadow:inset 0 0 0 .14cqw ${P.M};`,
             ),
-            ...(on && ph === 'in' ? [sweep(34, 8, 1.04, R0.sw)] : []),
+            ...(on && ph === 'in' ? [sweep(plateWidth, 8, 1.04, R0.sw)] : []),
           ],
           ...R0.plate,
           flip: tp(0, 0, 0, 180),
@@ -2307,13 +2323,20 @@ export const buildAuthored30 = (s, names) => {
     const n = 3,
       t0 = st.t || 0,
       D = spec.D;
+    const cardOf = (bg) => {
+      const g = fitG(bg, 0.1, 0.12),
+        tc = pick([W, K], g[0], g[1]);
+      return {
+        tc,
+        rc: pick([mixc(M, W, 0.45), mixc(tc, bg, 0.22), tc], g[0], g[1]),
+        front: `background:linear-gradient(180deg,${g[0]},${g[1]});box-shadow:inset 0 0 0 .16cqw ${M},.12cqw .25cqw 0 ${mixc(bg, K, 0.45)}`,
+        back: `background:repeating-linear-gradient(135deg,${bg} 0 1cqw,${mixc(bg, M, 0.4)} 1cqw 1.3cqw);box-shadow:inset 0 0 0 .16cqw ${M};`,
+      };
+    };
     return cards.map((bg, i) => {
       const pos = (((i - t0) % n) + n) % n,
         P0 = PS[pos];
       const who = pos === 1 ? nxt : cur;
-      const g = fitG(bg, 0.1, 0.12);
-      const tc = pick([W, K], g[0], g[1]);
-      const rc = pick([mixc(M, W, 0.45), mixc(tc, bg, 0.22), tc], g[0], g[1]);
       // only the front card carries words; the next one fades its words in as it comes forward
       const tx =
         pos === 0
@@ -2348,17 +2371,30 @@ export const buildAuthored30 = (s, names) => {
         an = a('t3x', 0.5, pos * 0.09, 'soft');
         o += 'opacity:0;' + a('fadeOut', 0.3, pos * 0.09 + 0.2);
       }
+      const size = 'left:0;top:0;width:36cqw;height:10cqw;border-radius:.5cqw;';
+      const words = (card) => [NAMEc(card.tc, tx), who.n, { i2: ROLEc(card.rc, tx), t2: who.r }];
+      const own = cardOf(bg);
+      const comes = pos === 1 && ph === 'next';
       const faces = [
         F(
-          `left:0;top:0;width:36cqw;height:10cqw;border-radius:.5cqw;background:linear-gradient(180deg,${g[0]},${g[1]});box-shadow:inset 0 0 0 .16cqw ${M},.12cqw .25cqw 0 ${mixc(bg, K, 0.45)},.54cqw 1.2cqw 2.6cqw rgba(0,0,0,.45);${COL}padding:0 3cqw;`,
-          NAMEc(tc, tx),
-          who.n,
-          { i2: ROLEc(rc, tx), t2: who.r },
+          `${size}${own.front},.54cqw 1.2cqw 2.6cqw rgba(0,0,0,.45);${COL}padding:0 3cqw;`,
+          ...(comes ? [] : words(own)),
         ),
-        F(
-          `left:0;top:0;width:36cqw;height:10cqw;border-radius:.5cqw;transform:rotateY(180deg);background:repeating-linear-gradient(135deg,${bg} 0 1cqw,${mixc(bg, M, 0.4)} 1cqw 1.3cqw);box-shadow:inset 0 0 0 .16cqw ${M};`,
-        ),
+        F(`${size}transform:rotateY(180deg);${own.back}`),
       ];
+      if (ph === 'next') {
+        // The deck rests in its own order of colours after every name: each card takes the colour of the place it goes
+        // to, the one that comes forward while it is still covered, the front one on its way round the back.
+        const rests = cardOf(cards[(pos + n - 1 + t0) % n]),
+          light = pos ? a('fade', 0.1, 0, 'lin') : a('fade', 0.2, 0.6, 'lin');
+        faces.push(
+          F(
+            `${size}transform:translateZ(.02cqw);${rests.front};${COL}padding:0 3cqw;${light}`,
+            ...(comes ? words(rests) : []),
+          ),
+          F(`${size}transform:rotateY(180deg) translateZ(.02cqw);${rests.back}${light}`),
+        );
+      }
       if (on && ph === 'in' && pos === 0) faces.push(sweep(36, 10, 0.05, D.sw));
       return {
         o,
@@ -2399,7 +2435,8 @@ export const buildAuthored30 = (s, names) => {
       strip: { H: tp(0, 0, 0, 95), d: 0.45, t: 1.2, org: '0% 0%' },
       cap: { H: tp(0, 0, 0, 0, 0, 0, 1, 0), d: 0.4, t: 1.35 },
       sw: 1.8,
-      plate2: { flip: tp(0, 0, 0, 540), fd: 1, X: tp(0, 0, 0, 0, -100), Xo: '0% 50%', xd: 0.45, xt: 0.1 },
+      // One half-turn to the next name: three in a second flashed over a bright slide.
+      plate2: { flip: tp(0, 0, 0, 180), fd: 1, X: tp(0, 0, 0, 0, -100), Xo: '0% 50%', xd: 0.45, xt: 0.1 },
       coin2: { flip: tp(0, 0, 0, 0, 900), fd: 1.1, X: tp(-24, 0, 0, 0, 0, -540), xd: 0.55, xt: 0.35 },
     },
     toss: {
@@ -2481,7 +2518,8 @@ export const buildAuthored30 = (s, names) => {
       strip: { H: tp(0, 0, 0, 95), d: 0.45, t: 1.1, org: '0% 0%' },
       cap: { H: tp(0, 0, 0, 0, 0, 0, 1, 0), d: 0.4, t: 1.25 },
       sw: 1.7,
-      plate2: { flip: tp(0, 0, 0, -540), fd: 1, X: tp(0, 0, 0, 0, 100), Xo: '100% 50%', xd: 0.45, xt: 0.1 },
+      // One half-turn, as in roll.
+      plate2: { flip: tp(0, 0, 0, -180), fd: 1, X: tp(0, 0, 0, 0, 100), Xo: '100% 50%', xd: 0.45, xt: 0.1 },
       coin2: {
         flip: tp(0, 0, 0, 0, -540),
         fm: tp(9, -9, 4, 0, -270),
@@ -2807,39 +2845,41 @@ export const buildAuthored30 = (s, names) => {
     // one piece through in, next, rest and off. i/n/o = [pose, seconds, delay, options]
     const pc = (p) => {
       const bz = p.bz ? `translateZ(${p.bz}cqw) ` : '',
+        // at rest it stands at no depth: a movement starts and ends there, so nothing jumps
+        stands = bz && 'translateZ(0cqw) ',
         q0 = { in: p.i, next: p.n, out: p.o }[ph],
         S = ph === 'out' ? q0 || [tp(0, 0, -30, 0, 30), 0.45, 0] : q0,
         q = (S && S[3]) || {};
-      let from = TP0,
+      let from = stands + TP0,
         mid = null,
-        end,
+        end = 'none',
         an = '',
         o = PER + (p.pv ? `perspective-origin:${p.pv};` : '') + (p.z != null ? `z-index:${p.z};` : '');
       if (S && ph === 'in') {
-        from = S[0];
-        mid = q.mid;
+        from = bz + S[0];
+        mid = q.mid && bz + q.mid;
         an = a(q.kf || (mid ? 't3o' : 't3'), S[1], S[2], q.e);
         o += q.wr || (q.solid ? '' : a('fade', 0.18, S[2]));
       }
       if (S && ph === 'next') {
-        end = S[0];
-        from = q.from || TP0;
-        mid = q.mid;
+        end = stands + S[0];
+        if (q.from) from = bz + q.from;
+        mid = q.mid && bz + q.mid;
         an = a(q.kf || (mid ? 'turn' : 't3'), S[1], S[2], q.e || (mid ? 'lin' : 'soft'));
         if (q.gone) o += 'opacity:0;' + a('fadeOut', 0.25, S[2] + S[1] - 0.25);
         if (q.come) o += a('fade', 0.25, S[2]);
         if (q.wr) o += q.wr;
       }
       if (ph === 'out') {
-        end = S[0];
-        mid = q.mid;
+        end = bz + S[0];
+        mid = q.mid && bz + q.mid;
         an = a(q.kf || (mid ? 'turn' : 't3'), S[1], S[2], q.e || (mid ? 'lin' : 'go'));
         o += 'opacity:0;' + (q.wr || a('fadeOut', S[1] * 0.4, S[2] + S[1] * 0.6));
       }
       return {
         o,
         r:
-          `transform-style:preserve-3d;left:${p.x}cqw;bottom:${p.b}cqw;width:${p.w}cqw;height:${p.h}cqw;transform-origin:${q.org || p.org || '50% 50%'};${vars(bz + from, mid && bz + mid, bz + end)}` +
+          `transform-style:preserve-3d;left:${p.x}cqw;bottom:${p.b}cqw;width:${p.w}cqw;height:${p.h}cqw;transform-origin:${q.org || p.org || '50% 50%'};${vars(from, mid, end)}` +
           an,
         faces: p.faces,
         fit: p.fit,
@@ -3006,7 +3046,6 @@ export const buildAuthored30 = (s, names) => {
       range,
       chain,
       n: ph === 'next',
-      cnt: st.cur,
       dv,
       sv,
       nd,
@@ -3079,34 +3118,47 @@ export const buildAuthored30 = (s, names) => {
         nd: 1300,
         f: (g) => {
           const { P, box, wd, cur, nxt, pc, cut, range, ph } = g,
-            w = 7.2,
-            W5 = w * 5;
+            W5 = grownWidth('NW-02', 36, 88),
+            w = W5 / 5,
+            // a wider cube is a deeper one, or its next side would not fill its place; its front stays where it is
+            back = (7.2 - w) / 2;
           return range(5).map((k) =>
             pc({
               x: 5 + k * w,
               b: 6.4,
               w,
               h: 7.6,
+              fit: { key: 'NW-02', width: W5, max: 88 },
               bz: -2.8,
-              z: k,
+              // the cube nearer the middle is in front, so no side stands over a letter
+              z: 5 + (k + 0.5) * w < 50 ? k : 9 - k,
+              ...(back && { org: `50% 50% ${back}cqw` }),
               faces: box(
                 w,
                 7.6,
                 w,
                 { ...P.plate, top: mixc(P.P, W, 0.22) },
                 {
+                  // the side that turns into the front brings its gold lines
+                  all: ph === 'next',
                   front: cut(wd(cur), k * w, 0, W5, 7.6),
                   right: ph === 'rest' ? '' : cut(wd(nxt), k * w, 0, W5, 7.6),
                   bg: { right: P.plate.front, left: P.plate.front },
                 },
                 `box-shadow:inset 0 .16cqw 0 ${P.M},inset 0 -.16cqw 0 ${P.M};`,
-              ).filter(
-                (_, face) =>
-                  ph !== 'rest' ||
-                  (face !== 1 && face !== 2) ||
-                  (face === 1 && k === 0) ||
-                  (face === 2 && k === 4),
-              ),
+              )
+                .filter(
+                  (_, face) =>
+                    ph !== 'rest' ||
+                    (face !== 1 && face !== 2) ||
+                    (face === 1 && k === 0) ||
+                    (face === 2 && k === 4),
+                )
+                .map((side) =>
+                  back
+                    ? { ...side, f: side.f.replace('transform:', `transform:translateZ(${back}cqw) `) }
+                    : side,
+                ),
               i: [tp(0, -34, 0, -90, 0, 0), 0.6, k * 0.1, { mid: tp(0, 0.7, 0, 0) }],
               n: [tp(0, 0, 0, 0, -90), 0.65, k * 0.1, { mid: tp(0, -1.4, -3, 0, -45) }],
               o: [tp(0, 14, 0, 60), 0.4, (4 - k) * 0.06],
@@ -3149,9 +3201,12 @@ export const buildAuthored30 = (s, names) => {
               i: [tp(0, 0, 0, 95), 0.45, 0.95],
               o: [tp(0, 0, 0, 95), 0.3, 0],
             }),
-            ...range(n).map((k) =>
-              pc({
-                x: 5 + widths.slice(0, k).reduce((sum, width) => sum + width, 0),
+            ...range(n).map((k) => {
+              const x = 5 + widths.slice(0, k).reduce((sum, width) => sum + width, 0);
+              return pc({
+                x,
+                // while they turn, the one nearer the middle is in front: no letter hides behind its neighbour's side
+                ...(ph !== 'rest' && { z: x + widths[k] / 2 < 50 ? k : n - k }),
                 b: 8,
                 w: widths[k] - 0.06,
                 h: 5.4,
@@ -3169,11 +3224,11 @@ export const buildAuthored30 = (s, names) => {
                     (face === 1 && k === 0) ||
                     (face === 2 && k === n - 1),
                 ),
-                i: [tp(0, 0, 0, -540), 0.75, k * 0.05],
-                n: [tp(0, 0, 0, 540), 0.85, k * 0.05],
-                o: [tp(0, 5, 0, -100), 0.35, k * 0.03],
-              }),
-            ),
+                i: [tp(0, 0, 0, -540), 0.75, k * step30(0.05, n, 0.65)],
+                n: [tp(0, 0, 0, 540), 0.85, k * step30(0.05, n, 0.55)],
+                o: [tp(0, 5, 0, -100), 0.35, k * step30(0.03, n, 0.33)],
+              });
+            }),
           ];
         },
       },
@@ -3834,7 +3889,7 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#8a1530', acc: '#d9c08c', met: '#f0dfb4', strip: '#f6f1e7' },
         nd: 1400,
         f: (g) => {
-          const { P, box, wd, cur, nxt, pc, cut } = g,
+          const { P, box, wd, cur, nxt, n, pc, cut } = g,
             h = 1.76,
             WW = 35;
           return [4, 3, 2, 1, 0].map((k) =>
@@ -3849,7 +3904,12 @@ export const buildAuthored30 = (s, names) => {
                 h,
                 2.4,
                 k ? { ...P.plate, top: P.plate.right } : P.plate,
-                { front: cut(wd(cur), 0, k * h, WW, h * 5), back: cut(wd(nxt), 0, k * h, WW, h * 5) },
+                {
+                  front: cut(wd(cur), 0, k * h, WW, h * 5),
+                  back: cut(wd(nxt), 0, k * h, WW, h * 5),
+                  // half a turn brings the left side to the right: it comes there in that side's colour
+                  bg: n ? { left: P.plate.right } : {},
+                },
                 `background-size:100% 500%;background-position:0 ${k * 25}%;`,
               ),
               i: [tp(0, 0, -50, 0, -540), 1, k * 0.09],
@@ -3876,7 +3936,10 @@ export const buildAuthored30 = (s, names) => {
             p = P.plate.front,
             row = (x) =>
               `<div style="position:absolute;inset:0;${ROW}justify-content:space-between;gap:.7cqw;padding:0 6cqw;"><div data-lt-fit-viewport="" style="width:calc(65% - .35cqw);min-width:0;${T(3.4, ink, 800)}">${x.n}</div><div data-lt-fit-viewport="" style="width:calc(35% - .35cqw);min-width:0;text-align:right;${T(1.8, P.roleC, 600)}">${x.r}</div></div>`,
-            fx = `box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};`;
+            // a side's gold lines come and go with what is written on it: the top it turns into has none
+            lined = (words) =>
+              words +
+              `<div style="position:absolute;inset:0;box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};"></div>`;
           return range(10).map((k) =>
             pc({
               fit: { key: 'NW-17', width: WW, max: 100 },
@@ -3886,19 +3949,12 @@ export const buildAuthored30 = (s, names) => {
               h,
               bz: -2.6,
               z: k < 5 ? k : 10 - k,
-              faces: box(
-                w + 0.03,
-                h,
-                h,
-                P.plate,
-                {
-                  all: 1,
-                  front: gone(cut(row(cur), k * w, 0, WW, h), k * 0.06 + 0.25),
-                  bottom: cut(row(nxt), k * w, 0, WW, h),
-                  bg: { bottom: p, top: p },
-                },
-                fx,
-              ),
+              faces: box(w + 0.03, h, h, P.plate, {
+                front: gone(lined(cut(row(cur), k * w, 0, WW, h)), k * 0.06 + 0.25),
+                back: lined(''),
+                bottom: lined(cut(row(nxt), k * w, 0, WW, h)),
+                bg: { bottom: p, top: p },
+              }),
               i: [tp(0, 16, 0, -180), 0.65, k * 0.06],
               n: [tp(0, 0, 0, 90), 0.6, k * 0.06, { mid: tp(0, -1, -4, 45) }],
               o: [tp(0, 16, 0, 90), 0.4, k * 0.035],
@@ -3986,13 +4042,13 @@ export const buildAuthored30 = (s, names) => {
             H = cur.r.includes('\n') || nxt.r.includes('\n') ? 11.2 : 9,
             sh = ext([mixc(P.M, K, 0.3), mixc(P.M, K, 0.5)], 5, 0.07, '.8cqw');
           const gold = mixc(P.M, W, 0.55),
-            L = (who, kf, d, st0, step, x) =>
+            L = (who, kf, d, st0, step, left, x) =>
               `<div data-lt-fit-viewport="" data-lt-fit-group="NW-19-name" data-lt-fit-mode="scale" style="${fillP}${x || ''}">${textUnits30(
                 who.n,
               )
                 .map(
-                  (c, i) =>
-                    `<span style="white-space:pre;${a(kf, d, st0 + i * step)}${kf === 'lOut' ? 'opacity:0;' : ''}">${c}</span>`,
+                  (c, i, all) =>
+                    `<span style="white-space:pre;${a(kf, d, st0 + i * step30(step, all.length, left))}${kf === 'lOut' ? 'opacity:0;' : ''}">${c}</span>`,
                 )
                 .join('')}</div>`,
             fillP = `position:absolute;left:2.4cqw;right:2.4cqw;top:.9cqw;height:4.6cqw;transform-style:preserve-3d;${T(3.9, gold, 800)}${sh}`;
@@ -4013,11 +4069,11 @@ export const buildAuthored30 = (s, names) => {
                 ...box(width, H, 2.2, { ...P.plate, top: P.M }, { front: g.sw(role, 'wSd', 0.5) }),
                 hold(
                   ph === 'in'
-                    ? L(cur, 'lIn', 0.65, 0.35, 0.055)
+                    ? L(cur, 'lIn', 0.65, 0.35, 0.055, 0.605)
                     : n
-                      ? L(cur, 'lOut', 0.45, 0, 0.04) + L(nxt, 'lIn', 0.65, 0.5, 0.055)
+                      ? L(cur, 'lOut', 0.45, 0, 0.04, 1.14) + L(nxt, 'lIn', 0.65, 0.5, 0.055, 0.44)
                       : ph === 'out'
-                        ? L(cur, 'lOut', 0.4, 0, 0.02)
+                        ? L(cur, 'lOut', 0.4, 0, 0.02, 0.35)
                         : L(cur, 'none', 0, 0, 0),
                   'transform:translateZ(1.4cqw);',
                 ),
@@ -4536,7 +4592,10 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#2a1206', acc: '#e46a12', met: '#d4a24a', strip: '#f6f1e7' },
         nd: 1600,
         f: (g) => {
-          const { P, a, F, pc, box, wd, half, hold, nd, dv, sv, lathe, loop, abs } = g;
+          const { P, a, F, pc, box, wd, half, hold, nd, dv, sv, lathe, loop, abs } = g,
+            width = grownWidth('OB-02', 33, 74),
+            // the light reaches as far as the plate does
+            far = `--far:${29 + width}cqw;`;
           const bowl = (q) => {
             const c = mixc(P.M, q > 0 ? W : K, Math.abs(q) * 0.4),
               d = mixc(c, K, 0.35);
@@ -4573,11 +4632,12 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 19,
               b: 6,
-              w: 33,
+              w: width,
+              fit: { key: 'OB-02', width, max: 74 },
               h: 8.8,
               z: 1,
               faces: box(
-                33,
+                width,
                 8.8,
                 1.8,
                 P.plate,
@@ -4587,9 +4647,9 @@ export const buildAuthored30 = (s, names) => {
                 },
                 `box-shadow:inset 0 .16cqw 0 ${P.M},inset 0 -.16cqw 0 ${P.M};`,
               ),
-              i: [TP0, 1.1, 0.85, { solid: 1, wr: a('ciIn', 1.1, 0.85, 'soft') }],
-              n: [TP0, 0.01, 0, { wr: a('ciFold', 1.5, 0, 'lin') }],
-              o: [TP0, 0.5, 0, { wr: a('ciOut', 0.45, 0, 'go') }],
+              i: [TP0, 1.1, 0.85, { solid: 1, wr: far + a('ciIn', 1.1, 0.85, 'soft') }],
+              n: [TP0, 0.01, 0, { wr: far + a('ciFold', 1.5, 0, 'lin') }],
+              o: [TP0, 0.5, 0, { wr: far + a('ciOut', 0.45, 0, 'go') }],
             }),
             pc({
               x: 3.6,
@@ -4759,7 +4819,10 @@ export const buildAuthored30 = (s, names) => {
         nd: 1500,
         f: (g) => {
           const { P, pc, box, wd, half, hold, nd, dv, range, loop } = g,
-            B = mixc(P.P, W, 0.25);
+            B = mixc(P.P, W, 0.25),
+            width = grownWidth('OB-04', 35, 88),
+            // the rangoli stays round and under the middle of a wider plate
+            middle = (width - 35) / 2;
           const pet = (m, r0, r1, w, c, o = 0) =>
               range(m)
                 .map(
@@ -4797,12 +4860,12 @@ export const buildAuthored30 = (s, names) => {
             );
           return [
             pc({
-              x: 8.5,
+              x: 8.5 + middle,
               b: 8,
               w: 32,
               h: 2,
               z: 0,
-              pv: '24.5% 16%',
+              pv: `${24.5 + middle}% 16%`,
               faces: [
                 hold(
                   dv(
@@ -4845,12 +4908,13 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 7,
               b: 5.4,
-              w: 35,
+              w: width,
+              fit: { key: 'OB-04', width, max: 88 },
               h: 8.2,
               z: 1,
               org: '50% 100%',
               faces: box(
-                35,
+                width,
                 8.2,
                 1.4,
                 P.plate,
@@ -5092,13 +5156,13 @@ export const buildAuthored30 = (s, names) => {
         f: (g) => {
           const { P, a, F, pc, hold, cur, nxt, ph, n, sw, left, abs, range } = g,
             width = grownWidth('OB-07', 37, 90),
-            rows = (who, kf, d, t0) => {
+            rows = (who, kf, d, t0, left) => {
               const L = textUnits30(who.n);
               return `<div data-lt-fit-viewport="" data-lt-fit-mode="scale" data-lt-fit-group="OB-07-name" style="position:absolute;left:2.6cqw;right:2.6cqw;top:.85cqw;transform-style:preserve-3d;${T(3.7, P.nameC, 800)}">${L.map(
                 (c, i) => {
                   const x = `translateX(${(16 - i * 1.95).toFixed(2)}cqw) `,
                     y = (i * 360) / L.length;
-                  return `<span style="white-space:pre;--end:translateX(0cqw) rotateY(0deg) translateZ(0cqw);--mid:${x}rotateY(${(y + 330).toFixed(0)}deg) translateZ(11.5cqw);--from:${x}rotateY(${(y + 800).toFixed(0)}deg) translateZ(11.5cqw);${kf ? a(kf, d, t0 + i * 0.012, 'lin') : ''}${kf === 'ringO' ? 'opacity:0;' : ''}">${c}</span>`;
+                  return `<span style="white-space:pre;--end:translateX(0cqw) rotateY(0deg) translateZ(0cqw);--mid:${x}rotateY(${(y + 330).toFixed(0)}deg) translateZ(11.5cqw);--from:${x}rotateY(${(y + 800).toFixed(0)}deg) translateZ(11.5cqw);${kf ? a(kf, d, t0 + i * step30(0.012, L.length, left), 'lin') : ''}${kf === 'ringO' ? 'opacity:0;' : ''}">${c}</span>`;
                 },
               ).join('')}</div>`;
             };
@@ -5156,11 +5220,11 @@ export const buildAuthored30 = (s, names) => {
               faces: [
                 hold(
                   ph === 'in'
-                    ? rows(cur, 'ring', 1.75, 0)
+                    ? rows(cur, 'ring', 1.75, 0, 0.13)
                     : n
-                      ? rows(cur, 'ringO', 0.8, 0) + rows(nxt, 'ring', 1.25, 0.6)
+                      ? rows(cur, 'ringO', 0.8, 0, 1.146) + rows(nxt, 'ring', 1.25, 0.6, 0.096)
                       : ph === 'out'
-                        ? rows(cur, 'ringO', 0.65, 0)
+                        ? rows(cur, 'ringO', 0.65, 0, 0.15)
                         : rows(cur),
                 ),
               ],
@@ -5985,12 +6049,14 @@ export const buildAuthored30 = (s, names) => {
         nd: 1500,
         f: (g) => {
           const { P, a, pc, box, wd, sw, hold, nd, dv, range, loop, n } = g,
-            sunUp = g.cnt % 2 === 0,
+            width = grownWidth('OB-15', 46, 90),
+            // the sky and the sun stay round and over the middle of a wider plate
+            middle = (width - 46) / 2,
             night = ['#1a2148', '#2b3570', '#46539b'],
             day = [mixc(P.A, W, 0.05), mixc(P.A, W, 0.35), mixc(P.M, W, 0.45)];
           const sky = (cs, x) =>
             pc({
-              x: 17,
+              x: 17 + middle,
               b: 13.2,
               w: 30,
               h: 15,
@@ -6030,7 +6096,7 @@ export const buildAuthored30 = (s, names) => {
             });
           const orb = (sun, x) =>
             pc({
-              x: 28,
+              x: 28 + middle,
               b: 13.4,
               w: 8,
               h: 8,
@@ -6091,26 +6157,30 @@ export const buildAuthored30 = (s, names) => {
               ],
               ...x,
             });
-          const low = tp(0, 8.4, 0, 0, 0, 0, 0.42);
+          const low = tp(0, 8.4, 0, 0, 0, 0, 0.42),
+            comes = (d, t) => ({ n: [TP0, d, t, { wr: a('fade', d, t, 'lin') }] });
           return [
             ...(n
               ? [
-                  sky(sunUp ? day : night, { n: [TP0, 0.01, 0] }),
-                  sky(sunUp ? night : day, {
-                    n: [TP0, 1.1, 0.15, { from: TP0, wr: a('fade', 1.1, 0.15, 'lin') }],
-                  }),
-                  orb(sunUp, { n: [low, 0.65, 0, { e: 'go' }] }),
-                  orb(!sunUp, { n: [TP0, 0.85, 0.5, { from: low, e: 'out' }] }),
+                  // the sun sets, a night passes, and the sun it rests with rises on the new name;
+                  // the moon comes and goes while the sun, with its rays, is wholly behind the edge
+                  sky(day, { n: null }),
+                  sky(night, comes(0.32, 0.1)),
+                  orb(true, { n: [low, 0.42, 0, { e: 'go' }] }),
+                  orb(false, comes(0.14, 0.42)),
+                  sky(day, { z: 1, ...comes(0.16, 0.7) }),
+                  orb(true, { n: [TP0, 0.49, 0.86, { from: low, e: 'out' }] }),
                 ]
-              : [sky(sunUp ? day : night), orb(sunUp, { i: [low, 1, 0.55], o: [low, 0.45, 0] })]),
+              : [sky(day), orb(true, { i: [low, 1, 0.55], o: [low, 0.45, 0] })]),
             pc({
               x: 5,
               b: 5,
-              w: 46,
+              w: width,
+              fit: { key: 'OB-15', width, max: 90 },
               h: 8.4,
               z: 2,
               org: '0% 50%',
-              faces: box(46, 8.4, 2.2, { ...P.plate, top: P.M }, { front: sw((x) => wd(x), 'wUp', 0.4) }),
+              faces: box(width, 8.4, 2.2, { ...P.plate, top: P.M }, { front: sw((x) => wd(x), 'wUp', 0.4) }),
               i: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.55, 0, { e: 'wipe' }],
               n: null,
               o: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.35, 0.45],

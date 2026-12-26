@@ -55,6 +55,14 @@ it('Space let go while the mouse holds a button does not press it too, and does 
   target.dispatchEvent(new Event('pointerdown'));
   target.dispatchEvent(new Event('blur'));
   expect(letGo()).toBe(true);
+  // Nor was the window left: the mouse's own moves say that no button is down, but a single one may be wrong (macOS).
+  const move = (buttons: number) =>
+    target.dispatchEvent(Object.assign(new Event('pointermove'), { buttons }));
+  target.dispatchEvent(new Event('pointerdown'));
+  for (const buttons of [1, 0, 1, 0]) move(buttons);
+  expect(letGo()).toBe(false);
+  move(0);
+  expect(letGo()).toBe(true);
   remove();
 });
 it('leaves an input method the keys of the word it is making, and the page every other key', () => {
@@ -97,4 +105,8 @@ it('is there in every window with a button that changes the screens', () => {
   expect(Object.keys(pages)).toHaveLength(6);
   for (const [page, source] of Object.entries(pages))
     expect(source, page).toContain('\ninstallHeldPress(window);');
+});
+it('is there in the Access List too: the Enter that takes a name’s word added the person with half of it', async () => {
+  const { default: source } = await import('../../access-list/main.tsx?raw');
+  expect(source).toContain('\ninstallHeldPress(window);');
 });

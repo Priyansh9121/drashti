@@ -79,16 +79,39 @@ function setup(
   const clock = { now: 1_000_000 };
   /** While set, an import waits for it (a look held part-way). */
   const held: { gate: Promise<void> | null } = { gate: null };
+  /** Files the import's process stops at, everything after them in the same import never read. */
+  const stopsAt = new Set<string>();
+  /**
+   * How an import goes: `first`, what happens as it starts; `cancel`, stopped before its first file; `queued`,
+   * cancelled while it still waited its turn, so with no report; `free`, what is
+   * free on the library's drive.
+   */
+  const how = { first: () => Promise.resolve(), cancel: false, queued: false, free: 1024 ** 4 };
   const importFiles = async (paths: string[], options: ImportOptions) => {
     imports.push({ paths, options });
     if (held.gate) await held.gate;
+    await how.first();
     const items: ImportItemReport[] = [];
+    if (how.queued)
+      return { ok: false as const, message: 'Placeholder: cancelled.', ended: 'cancelled' as const };
+    if (how.cancel) paths = [];
     for (const path of paths) {
-      const bytes = await readFile(path).catch(() => null);
+      // A Keynote deck saved as a package is a folder: its own file inside.
+      const bytes = await readFile(path)
+        .catch(() => readFile(join(path, 'Index.zip')))
+        .catch(() => null);
       const name = basename(path);
+      if (stopsAt.has(name))
+        return { ok: false as const, message: 'Placeholder: the import stopped.', ended: 'stopped' as const };
       const base = { id: randomUUID(), sourcePath: path, counts: NO_COUNTS, message: null, issues: [] };
       if (!bytes || bytes.toString() === 'broken') {
         items.push({ ...base, format: 'media', outcome: 'failed', name, target: null });
+        continue;
+      }
+      if (how.free < 2 * 1024 ** 3) {
+        const fix = { kind: 'free-space' as const, neededBytes: 2 * 1024 ** 3 - how.free };
+        const issues = [{ severity: 'error' as const, code: 'no-space', message: 'Placeholder', fix }];
+        items.push({ ...base, format: 'media', outcome: 'failed', name, target: null, issues });
         continue;
       }
       const sha = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
@@ -148,7 +171,11 @@ function setup(
     db,
     playlists,
     importFiles,
-    report: (runId) => ({ items: reports.get(runId) ?? [] }),
+    report: (runId) => ({
+      status: how.cancel ? 'cancelled' : 'done',
+      items: reports.get(runId) ?? [],
+    }),
+    freeBytes: () => how.free,
     importNotice,
     changed: () => undefined,
     views: (v) => views.push(v),
@@ -189,6 +216,8 @@ function setup(
     views,
     clock,
     held,
+    stopsAt,
+    how,
     settle,
     shown,
     view,
@@ -286,6 +315,45 @@ describe('a smart playlist following a folder', () => {
     await settle(id);
     expect(imports).toHaveLength(1);
     expect(view(id)).toMatchObject({ copying: [], stalled: [] });
+  });
+
+  it('a deck the import’s process stops at each time holds up none of the others: left alone after three, said once, and joins once it changes (alpha.31)', async () => {
+    await put('Opening.mp4', 'video one');
+    await put('Week 1/Old.pptx', 'a deck that stops it');
+    await put('Week 1/Welcome.pptx', 'deck one');
+    await put('Week 1/Darshan.jpg', 'picture one');
+    const { service, settle, shown, imports, stopsAt, importNotice, view } = setup();
+    stopsAt.add('Old.pptx');
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    for (let i = 0; i < 4; i++) await settle(id);
+    expect([...shown(id)].sort()).toEqual(['# Week 1', 'Darshan.jpg', 'Opening.mp4', 'Welcome']);
+    // Four files, then a half, then each: the deck three times in all, and never again as it is.
+    expect(imports.filter(({ paths }) => paths.some((path) => basename(path) === 'Old.pptx'))).toHaveLength(
+      3,
+    );
+    const said = importNotice.mock.calls.filter(([notice]) => 'refused' in (notice as object));
+    expect(said).toEqual([
+      [
+        {
+          refused: [
+            {
+              name: 'Old.pptx',
+              reason:
+                'Drashti could not read it: the import stopped at it each time. It is left where it is; a new copy of it may work.',
+            },
+          ],
+        },
+      ],
+    ]);
+    expect(view(id)).toMatchObject({ adding: 0 });
+    stopsAt.clear();
+    await put('Week 1/Old.pptx', 'a new copy of the deck');
+    await settle(id);
+    expect(shown(id)).toContain('Old');
+    expect(warnings.splice(0)).toEqual(
+      Array(3).fill('Smart playlists: files from a followed folder could not be imported'),
+    );
   });
 
   it('waits while the stream is on air or recording, then adds what held still (Session 28)', async () => {
@@ -464,6 +532,136 @@ describe('a smart playlist following a folder', () => {
     await put('Bad.jpg', 'mended now');
     await settle(id);
     expect(shown(id)).toEqual(['Good.jpg', 'Bad.jpg']);
+  });
+
+  it('an import cancelled leaves its files for the next start, never out for good; not taken up again at once (alpha.31)', async () => {
+    await put('One.jpg', 'picture one');
+    const db = openDatabase(':memory:');
+    const first = setup(db);
+    const made = await first.service.create(folder());
+    const id = made.ok ? made.id : '';
+    await first.settle(id);
+    await put('One.jpg', 'picture one, changed');
+    await put('Two.jpg', 'picture two');
+    first.how.cancel = true;
+    await first.settle(id);
+    first.how.cancel = false;
+    await first.settle(id);
+    expect(first.imports).toHaveLength(2);
+    const [was] = first.playlists.itemsOf(id);
+    first.service.stop();
+    // Drashti started again.
+    const next = setup(db);
+    await next.service.start();
+    await next.settle(id);
+    expect(next.shown(id)).toEqual(['One.jpg', 'Two.jpg']);
+    const [now] = next.playlists.itemsOf(id);
+    expect(now?.id).toBe(was?.id);
+    expect(now).not.toMatchObject({ mediaId: was?.kind === 'media' ? was.mediaId : '' });
+  });
+
+  it('a Cancel after a file stopped the import holds for every file it had tried with it, too (alpha.31)', async () => {
+    await put('One.jpg', 'picture one');
+    const { service, settle, shown, how, imports, stopsAt } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    await settle(id);
+    for (const name of ['A.jpg', 'B.jpg', 'C.jpg', 'D.jpg']) await put(name, `picture ${name}`);
+    stopsAt.add('A.jpg');
+    const from = imports.length;
+    how.first = () => {
+      how.cancel = imports.length === from + 2;
+      return Promise.resolve();
+    };
+    for (let i = 0; i < 4; i++) await settle(id);
+    expect(imports.slice(from).map((i) => i.paths.length)).toEqual([4, 2]);
+    expect(shown(id)).toEqual(['One.jpg']);
+    // A changed one is a new file, as ever.
+    await put('C.jpg', 'picture C, changed');
+    await settle(id);
+    expect(shown(id)).toEqual(['One.jpg', 'C.jpg']);
+    expect(warnings.splice(0), 'the one import that stopped').toEqual([
+      'Smart playlists: files from a followed folder could not be imported',
+    ]);
+  });
+
+  it('a Cancel before an import had its turn holds for one put back after it was taken out, and one that waited for room (alpha.31)', async () => {
+    await put('One.jpg', 'picture one');
+    await put('Back.jpg', 'picture back');
+    const { service, settle, shown, how, imports } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    await settle(id);
+    await rename(join(folder(), 'Back.jpg'), join(root, 'Back.jpg'));
+    await service.scan(id);
+    service.removeMissing(id);
+    how.free = 1024 ** 3;
+    await put('Room.jpg', 'picture for which there is no room');
+    await settle(id);
+    // The one comes back as it was, there is room for the other, and the operator cancels before they had their turn.
+    await rename(join(root, 'Back.jpg'), join(folder(), 'Back.jpg'));
+    how.free = 1024 ** 4;
+    how.queued = true;
+    const from = imports.length;
+    await settle(id);
+    how.queued = false;
+    for (let i = 0; i < 3; i++) await settle(id);
+    expect(imports.slice(from).map((i) => i.paths.map((path) => basename(path)).toSorted())).toEqual([
+      ['Back.jpg', 'Room.jpg'],
+    ]);
+    expect(shown(id)).toEqual(['One.jpg']);
+  });
+
+  it('a stick pulled out while its files are brought in: back in, they join (alpha.31)', async () => {
+    await put('One.jpg', 'picture one');
+    await put('Two.jpg', 'picture two');
+    const { service, settle, shown, view, how, imports } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    how.first = () => rename(folder(), `${folder()} out`);
+    await settle(id);
+    how.first = () => Promise.resolve();
+    expect(imports).toHaveLength(1);
+    await service.scan(id);
+    expect([shown(id), view(id)?.state]).toEqual([[], 'folder-gone']);
+    await rename(`${folder()} out`, folder());
+    await settle(id);
+    expect(shown(id)).toEqual(['One.jpg', 'Two.jpg']);
+  });
+
+  it('no room for its files: not tried again while the drive is as full, and brought in once there is room (alpha.31)', async () => {
+    await put('One.jpg', 'picture one');
+    const { service, settle, shown, imports, how } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    how.free = 1024 ** 3;
+    await settle(id);
+    await settle(id);
+    expect([shown(id), imports.length]).toEqual([[], 1]);
+    how.free = 3 * 1024 ** 3;
+    await settle(id);
+    expect([shown(id), imports.length]).toEqual([['One.jpg'], 2]);
+  });
+
+  it('takes a Keynote deck saved as a package as the deck it is, never the pictures inside it (alpha.31)', async () => {
+    await put('Clip.mp4', 'video one');
+    await put('Talk.key/Index.zip', 'deck one');
+    await put('Talk.key/preview.jpg', 'inside one');
+    await put('Talk.key/Data/one.jpg', 'inside two');
+    const { service, settle, shown, imports, playlists } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    await settle(id);
+    expect(shown(id)).toEqual(['Clip.mp4', 'Talk']);
+    const items = playlists.itemsOf(id);
+    // Changed inside: the deck again, in its place.
+    await put('Talk.key/Data/one.jpg', 'inside two, changed');
+    await settle(id);
+    expect(imports.map((i) => i.paths.map((path) => basename(path)))).toEqual([
+      ['Clip.mp4', 'Talk.key'],
+      ['Talk.key'],
+    ]);
+    expect(playlists.itemsOf(id).map((i) => i.id)).toEqual(items.map((i) => i.id));
   });
 
   it('refuses a folder of more than the most files, and stops adding when one grows past it', async () => {

@@ -117,11 +117,21 @@ export async function publishExclusive(from: string, to: string): Promise<boolea
   await copyFile(from, to, constants.COPYFILE_EXCL);
   return true;
 }
-async function maybeStat(file: string, request: PdfCopyRequest): Promise<BigIntStats | null> {
+/**
+ * What a file answers that is not there: gone, or away with its whole drive or share (a stick taken out, a computer
+ * that is off). Windows has no name for some of these: UNKNOWN.
+ */
+const NOT_THERE = ['ENOENT', 'UNKNOWN', 'ETIMEDOUT', 'EHOSTDOWN', 'EHOSTUNREACH', 'ENETUNREACH'];
+const notThere = (error: unknown) => NOT_THERE.some((code) => codeIs(error, code));
+async function maybeStat(
+  file: string,
+  request: PdfCopyRequest,
+  missing = (error: unknown) => codeIs(error, 'ENOENT'),
+): Promise<BigIntStats | null> {
   try {
     return await checked(request, () => lstat(file, { bigint: true }));
   } catch (error) {
-    if (codeIs(error, 'ENOENT')) return null;
+    if (missing(error)) return null;
     throw error;
   }
 }
@@ -156,11 +166,12 @@ async function missingCanonical(file: string, request: PdfCopyRequest): Promise<
     try {
       return join(await checked(request, () => realpath(ancestor)), ...suffix.toReversed());
     } catch (error) {
-      if (!codeIs(error, 'ENOENT')) throw error;
-      const existing = await maybeStat(ancestor, request);
+      if (!notThere(error)) throw error;
+      const existing = await maybeStat(ancestor, request, notThere);
       if (existing?.isSymbolicLink()) unsafe();
       const parent = dirname(ancestor);
-      if (parent === ancestor) throw error;
+      // Not even its root is there (a Windows drive that is out, a share that is gone): nothing to resolve it by.
+      if (parent === ancestor) return file;
       suffix.push(basename(ancestor));
       ancestor = parent;
     }
@@ -187,7 +198,7 @@ async function source(
   budget: ProtectionBudget,
 ): Promise<SourceSnapshot[]> {
   if (!isAbsolute(chosen)) unsafe();
-  const entry = await maybeStat(chosen, request);
+  const entry = await maybeStat(chosen, request, notThere);
   if (!entry)
     return [
       takeSource({ chosen, canonical: await missingCanonical(chosen, request), identity: null }, budget),

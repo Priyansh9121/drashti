@@ -3,18 +3,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { endWindow, freshWindow } from '../../help/fresh-window';
 import { createToolDockStore } from '../tools/tool-dock-store';
-import type { ArrangementLiveToolsProps } from './columns/ArrangementLiveTools';
-import { arrangementChoices, arrangementGrid } from './arrangement-grid';
 
 /*
- * The tool rail's one Tab stop is in a landmark wherever an arrangement puts it (a11y-keyboard.spec.ts: every stop in a
- * landmark; the lead's batch 2). In the top bar it is in the header. In a rail of its own, and above LIVE in the grid,
- * it is a region named Tools, as its toolbar is (ArrangementTools.tsx).
+ * The tool rail's one Tab stop is in a landmark (a11y-keyboard.spec.ts: every stop in a landmark; the lead's batch 2):
+ * a region named Tools, as its toolbar is (ArrangementLiveTools.tsx).
  */
 
 afterEach(endWindow);
 
-async function draw(arrangement: ArrangementLiveToolsProps['arrangement']) {
+async function draw() {
   freshWindow('pro', false);
   Object.assign(window, { innerWidth: 1280 });
   const controller = createToolDockStore();
@@ -27,7 +24,6 @@ async function draw(arrangement: ArrangementLiveToolsProps['arrangement']) {
   try {
     return renderToStaticMarkup(
       createElement(ArrangementLiveTools, {
-        arrangement,
         platform: 'win32',
         run: () => undefined,
         onOpenScreens: () => undefined,
@@ -39,7 +35,6 @@ async function draw(arrangement: ArrangementLiveToolsProps['arrangement']) {
           bar: 'Owned bottom',
         },
         renderTool: (id) => createElement('section', { 'data-owned-body': id }),
-        day: 'Sabha · 15 Dec 2026',
         dock: { controller, statuses: [] },
       }),
     );
@@ -71,22 +66,13 @@ function landmarkOf(html: string, at: number): string {
   return 'none';
 }
 
-describe('the tool rail’s landmark in every arrangement', () => {
-  for (const { id } of arrangementChoices())
-    it(`${id}: the toolbar is in the header, or in its own region named Tools`, async () => {
-      const html = await draw(id);
-      const placement = arrangementGrid(id, 1280).tools;
-      const toolbar = html.indexOf('role="toolbar" aria-label="Tools"');
-      expect(toolbar, 'the one toolbar').toBeGreaterThanOrEqual(0);
-      expect(html.match(/role="toolbar" aria-label="Tools"/gu)).toHaveLength(1);
-      const at = html.lastIndexOf('<', toolbar);
-      expect(landmarkOf(html, at)).toBe(placement === 'topbar' ? 'header' : 'Tools');
-      if (placement !== 'topbar')
-        expect(html).toContain(`<section aria-label="Tools" data-arrangement-tools="${placement}"`);
-    });
-
-  it('covers a rail and a grid arrangement (so the region is drawn somewhere)', () => {
-    const placements = new Set(arrangementChoices().map(({ id }) => arrangementGrid(id, 1280).tools));
-    expect([...placements].sort()).toEqual(['grid', 'rail', 'topbar']);
+describe('the tool rail’s landmark', () => {
+  it('is its own region named Tools, round the one toolbar', async () => {
+    const html = await draw();
+    const toolbar = html.indexOf('role="toolbar" aria-label="Tools"');
+    expect(toolbar, 'the one toolbar').toBeGreaterThanOrEqual(0);
+    expect(html.match(/role="toolbar" aria-label="Tools"/gu)).toHaveLength(1);
+    expect(landmarkOf(html, html.lastIndexOf('<', toolbar))).toBe('Tools');
+    expect(html).toContain('<section aria-label="Tools" data-arrangement-tools="rail"');
   });
 });

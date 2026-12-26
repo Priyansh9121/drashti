@@ -37,7 +37,7 @@ export function openQrSlide(): void {
   useQrSlide.setState({ open: true });
 }
 
-function close(): void {
+export function closeQrSlide(): void {
   useQrSlide.setState({ open: false });
 }
 
@@ -143,7 +143,7 @@ function QrSlideForm() {
       setProblem(result.message);
       return;
     }
-    close();
+    closeQrSlide();
     await loadLibrary();
     clickPresentation(result.id, { toggle: false, range: false });
   };
@@ -152,13 +152,13 @@ function QrSlideForm() {
     <Dialog
       title="QR code"
       subtitle="A code phones can scan, as a slide or as a picture to save."
-      onClose={close}
+      onClose={closeQrSlide}
       testId="qr-dialog"
       size="md"
       note={words === '' && 'Type a link or words first.'}
       footer={
         <>
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={closeQrSlide}>Cancel</Button>
           <Button icon={Download} busy={busy !== null} disabled={!fits} onClick={() => void download()}>
             Download…
           </Button>

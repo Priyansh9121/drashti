@@ -19,7 +19,7 @@ import { UndoBar } from '../library/undo/UndoBar';
 import { WordsEditor } from '../library/words/WordsEditor';
 import { addWordsPrintToMenu } from '../library/words/words-print';
 import { connectSlideEditorSaves } from '../editor/open-editor';
-import { connectAppearance, useArrangementSelection } from '../appearance/appearance-store';
+import { connectAppearance } from '../appearance/appearance-store';
 import { undoRemoval } from '../library/undo/undo';
 import { ArrangementWallpapers } from '../wallpapers/ArrangementWallpapers';
 import {
@@ -32,7 +32,8 @@ import { Flying31 } from '../playlists/rows/Flying31';
 import { closeDashboard, useNodes } from '../nodes/nodes-store';
 import { connectScreens, useScreens } from '../screens/screens-store';
 import { cancelAsk, connectScreenSwitches } from './top-bar/screen-switches-store';
-import { runAction, undoSimple, useNotice, useTaskProgress } from './actions';
+import { runAction, undoSimple, useTaskProgress } from './actions';
+import { tell } from './notices/notice-store';
 import type { OperatorAction } from '../../../shared/controls/keymap';
 import { shortcutText } from '../../../shared/controls/keymap';
 import { addFileMenuItems } from '../files/file-menu';
@@ -122,6 +123,7 @@ import { KeepScreensQuestion } from './top-bar/KeepScreens';
 import { connectKeepScreens } from './top-bar/keep-screens-store';
 import { connectMode, useMode } from './top-bar/mode-store';
 import { connectSingleKeys, useSingleKeys } from './keys/single-keys-store';
+import { closeProDialogs } from './start/pro-dialogs';
 import { useStartMarks } from './start/start-marks';
 import { DropFolderDialog } from '../drop/DropFolderDialog';
 import { UpdatesDialog } from '../updates/UpdatesDialog';
@@ -187,9 +189,7 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     // Slides saved in the slide editor's window (Session 55, Part 17a): one change for Undo here.
     const offEditorSaves = connectSlideEditorSaves();
     // Things the main process tells the operator (for example where diagnostics were saved).
-    const offNotice = window.drashti.app.onNotice((text, mediaId) => {
-      useNotice.setState({ text, media: mediaId === undefined ? null : { text, mediaId } });
-    });
+    const offNotice = window.drashti.app.onNotice(tell);
     const offProgress = window.drashti.app.onProgress((next) => {
       useTaskProgress.setState({ progress: next });
     });
@@ -211,7 +211,7 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     const offAbout = window.drashti.app.onShowAbout(showAbout);
     // How a restore went, told once as the page opens.
     void window.drashti.app.startNotice().then((text) => {
-      if (text) useNotice.setState({ text });
+      if (text) tell(text);
     });
     // Files dropped where nothing takes them are never opened as a page (Pro Mode imports them,
     // below; Simple Mode into its one playlist, Session 55, Part 18). Heard as they come, too: ui/lists/drags-over.ts.
@@ -278,7 +278,6 @@ export function App() {
 
 function ProApp({ info }: { info: AppInfo | null }) {
   const [screensOpen, setScreensOpen] = useState(false);
-  const { arrangement } = useArrangementSelection();
   const { columnSizes, onColumnResize } = useArrangementColumnState();
   const pinCount = useQuickBar((state) => state.pins.length);
   const dashboardOpen = useNodes((s) => s.dashboard);
@@ -408,8 +407,9 @@ function ProApp({ info }: { info: AppInfo | null }) {
     () => () => {
       stopPractice();
       closeWelcome();
-      // A question about turning a screen off (Session 50) is Pro Mode's: it goes with it.
+      // A question about turning a screen off (Session 50) is Pro Mode's: it goes with it, as its windows do.
       cancelAsk();
+      closeProDialogs();
     },
     [],
   );
@@ -433,7 +433,10 @@ function ProApp({ info }: { info: AppInfo | null }) {
   // Original native controls, rendered once in the current Pro/practice shell.
   const quickBar = pinCount > 0 ? <QuickBar platform={platform} run={run} /> : null;
   const bottomBar = <LayerBar platform={platform} run={run} arranged={!practising} />;
-  const liveAccessory = <InputOnAudience className="px-3 pt-2" compact give="row" />;
+  // In a low window it gives 6 px of the empty room over it, so that the open tool keeps its 140 (ui-live-size.spec.ts).
+  const liveAccessory = (
+    <InputOnAudience className="px-3 pt-2 [@media(max-height:779px)]:pt-0.5" compact give="row" />
+  );
   const alerts = (
     <>
       <AccessEndsNotice />
@@ -458,7 +461,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
         <PracticeShow platform={platform} run={run} alerts={alerts} />
       ) : (
         <ArrangementLiveTools
-          arrangement={arrangement}
           platform={platform}
           run={run}
           onOpenScreens={openScreens}

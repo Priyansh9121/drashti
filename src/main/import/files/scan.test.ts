@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { OUTSIDE_IMPORT_FOLDER } from './folder-containment';
 import { formatOf, importableExtensions, mediaKindOf, scanPaths, SOUND_EXTENSIONS } from './scan';
 
 function tree(files: Record<string, string>): string {
@@ -107,6 +108,35 @@ describe('scanPaths', () => {
     }
     const result = await scanPaths([root]);
     expect(result.files.map((f) => relative(root, f.path))).toEqual([join('a', 'Song.txt')]);
+  });
+
+  it('on Windows, says nothing of its own hidden links in Documents; a link someone made is told of', async () => {
+    const root = tree({
+      'Documents/Song.txt': 'x',
+      'Documents/Old/My Music/Own.txt': 'x',
+      'Music/Other.txt': 'x',
+    });
+    const documents = join(root, 'Documents');
+    const own = ['My Music', 'My Pictures', 'My Videos'];
+    // Junctions, as Windows makes them: they need no rights.
+    for (const name of [...own, 'Made by hand'])
+      symlinkSync(join(root, 'Music'), join(documents, name), 'junction');
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    try {
+      const result = await scanPaths([documents]);
+      expect(result.skipped).toEqual([
+        { path: join(documents, 'Made by hand'), message: OUTSIDE_IMPORT_FOLDER },
+      ]);
+      expect(result.missing).toEqual([]);
+      // A folder of that name is one like any other.
+      expect(result.files.map((f) => relative(documents, f.path))).toEqual([
+        join('Old', 'My Music', 'Own.txt'),
+        'Song.txt',
+      ]);
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
+    }
   });
 });
 

@@ -56,6 +56,9 @@ export async function recordMomentHall(page: Page, folder: string) {
         join(folder, 'frames.txt'),
         '-fps_mode',
         'vfr',
+        // x264 takes even sides alone, and a small display's hall may have an odd one (GitHub's Windows: 928 × 475).
+        '-vf',
+        'pad=ceil(iw/2)*2:ceil(ih/2)*2',
         '-c:v',
         'libx264',
         '-preset',

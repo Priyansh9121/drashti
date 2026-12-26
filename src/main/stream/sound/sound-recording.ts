@@ -9,7 +9,8 @@ import { QUIET_DBFS } from '../worker/sound-meter';
 
 const BYTES_PER_SECOND = SPEECH_RATE * 2;
 const HEADER_BYTES = 44;
-const MAX_QUEUED_BYTES = 4 * BYTES_PER_SECOND;
+/** A drive that stands still (a USB stick busy with a big copy) is waited for: 30 s of sound, about 1 MB of memory. */
+const MAX_QUEUED_BYTES = 30 * BYTES_PER_SECOND;
 /** A second of sound whose mean square (16-bit samples) is below this is quiet: -50 dBFS, as the stream's No sound. */
 const QUIET_MEAN_SQUARE = 10 ** (QUIET_DBFS / 10) * 32_768 ** 2;
 /*

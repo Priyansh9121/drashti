@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   arrows,
+  CHAT_POP,
   everyThing,
   focusNow,
   focusOn,
@@ -149,7 +150,16 @@ async function byKeyboard(walked: Walk, place: Place): Promise<void> {
   const reachedRadios = new Set([...reached.keys()].flatMap((id) => radioName.get(id) ?? []));
   const reachedNames = new Set([...reached.values()].map(called));
   const reachedGroups = new Set(groupsWalked);
+  const chatKey = 'tool-rail-chat';
   for (const t of all) {
+    // Not come to, rightly: but then it must be told of, and Chat be come to wherever the window has it.
+    if (CHAT_POP.test(t.testid)) {
+      const told = page.locator('[role="status"][aria-live="polite"]').getByTestId(t.testid);
+      const chat = [...reachedNames, ...reachedGroups].some((name) => name.includes(` ${chatKey} `));
+      const gone = (await page.getByTestId(t.testid).count()) === 0;
+      if (gone || ((await told.count()) > 0 && (chat || (await page.getByTestId(chatKey).count()) === 0)))
+        continue;
+    }
     if (reached.has(t.id) || (radioName.has(t.id) && reachedRadios.has(radioName.get(t.id) ?? ''))) continue;
     if (reachedNames.has(called(t)) || (t.group > 0 && reachedGroups.has(called(t)))) continue;
     walked.bad(

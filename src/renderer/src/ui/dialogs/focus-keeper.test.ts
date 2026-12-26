@@ -1,3 +1,7 @@
+// eslint-disable-next-line no-restricted-imports -- only this test: what is let go of is seen once the rubbish is collected
+import { setFlagsFromString } from 'node:v8';
+// eslint-disable-next-line no-restricted-imports -- only this test: what is let go of is seen once the rubbish is collected
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as FocusKeeper from './focus-keeper';
 
@@ -373,6 +377,27 @@ describe('the operator focus keeper', () => {
     expect(page.activeElement).toBe(next);
   });
 
+  it('keeps focus on the mode’s own switch in the other mode, never round the whole header', () => {
+    const modeSwitch = (mode: string, header: ReturnType<typeof page.node>) =>
+      page.node(
+        'span',
+        { role: 'group', 'aria-label': `Interface mode: ${mode}`, 'data-console-mode': mode },
+        header,
+      );
+    const old = page.node('header');
+    const button = page.node('button', {}, modeSwitch('Pro', old));
+    keeper.installFocusKeeper();
+    button.focus();
+    old.remove();
+    const next = page.node('header');
+    page.node('span', { role: 'group', 'aria-label': 'Placeholder other group' }, next);
+    const group = modeSwitch('Simple', next);
+    page.settle();
+    expect(page.activeElement).toBe(group);
+    expect(group.hasAttribute('data-focus-kept')).toBe(true);
+    expect(next.hasAttribute('data-focus-kept')).toBe(false);
+  });
+
   it('prefers the same control made again, but never guesses between duplicate test ids', () => {
     const main = page.node('main');
     const old = page.node('button', { 'data-testid': 'placeholder-action' }, main);
@@ -483,6 +508,23 @@ describe('the operator focus keeper', () => {
     }
   });
 
+  it('gives the keyboard to the middle when the part it was in has none like it in the other mode, folded away there', () => {
+    const mode = page.node('div');
+    const opener = page.node('button', {}, page.node('section', { 'aria-label': 'Playlists' }, mode));
+    keeper.installFocusKeeper();
+    opener.focus();
+    const dialog = page.node('div', { role: 'dialog', 'aria-modal': 'true' });
+    const before = keeper.focusOrigin(html(dialog));
+    page.node('button', {}, dialog).focus();
+    mode.remove();
+    page.node('section', { 'aria-label': 'Playlists', hidden: '' });
+    const middle = page.node('main');
+    page.settle();
+    dialog.remove();
+    if (before) keeper.giveFocusBack(before);
+    expect(page.activeElement).toBe(middle);
+  });
+
   it('never recovers to the page behind an open modal', () => {
     const main = page.node('main');
     const opener = page.node('button', {}, main);
@@ -530,6 +572,34 @@ describe('the operator focus keeper', () => {
     next.focus();
     expect(group.getAttribute('tabindex')).toBe('0');
     expect(group.hasAttribute('data-focus-kept')).toBe(false);
+  });
+
+  // 26 Dec: LIVE's block is kept as Pro and Simple Mode change. Having had the keyboard once, it held the whole window of
+  // the mode before, with its listeners.
+  it('holds nothing of a window that went, by a part of it that stays and once had the keyboard', async () => {
+    setFlagsFromString('--expose-gc');
+    const collect = runInNewContext('gc') as () => void;
+    keeper.installFocusKeeper();
+    const live = page.node('section', { 'aria-label': 'LIVE', tabindex: '-1' });
+    const moveTo = (parent: Element) => {
+      live.remove();
+      parent.children.push(live);
+      live.parentElement = parent;
+    };
+    const before = (() => {
+      const aside = page.node('aside');
+      moveTo(page.node('li', {}, page.node('ul', {}, aside)));
+      live.focus();
+      page.node('button').focus();
+      moveTo(page.body);
+      aside.remove();
+      page.settle();
+      return new WeakRef(aside);
+    })();
+    // What a WeakRef has just named is kept until this turn is over.
+    await new Promise((next) => setImmediate(next));
+    collect();
+    expect(before.deref()).toBeUndefined();
   });
 
   it('does not add operator recovery in another window, but returns to a connected dialog opener there', () => {

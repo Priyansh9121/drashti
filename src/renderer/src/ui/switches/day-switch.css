@@ -41,8 +41,8 @@
     background: color-mix(in srgb, var(--day-plain-ink) 14%, transparent);
     box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day-plain-ink) 55%, transparent);
   }
-  /* The evening's light, along the foot of the pill. */
-  & svg[data-day-part='evening'] {
+  /* The evening's light, along the foot of the pill: as strong a rule as the one for whole parts above, or it is one. */
+  & > span > svg[data-day-part='evening'] {
     inset: calc(var(--day-high) * 0.6) auto auto 0;
     width: calc(var(--day-high) * 2);
     height: calc(var(--day-high) * 0.375);
@@ -197,4 +197,18 @@
 }
 [data-day-wide] [data-day-says='word'] {
   display: inline-grid !important;
+}
+/* A contrast theme takes every ground but no drawing's own colour: the plain key and pill have the theme's edge and its
+   words' colour, and what lies on the glass keeps the glass's. */
+@media (forced-colors: active) {
+  [data-day-small] {
+    --day-plain-ink: CanvasText;
+    --day-bead: CanvasText;
+  }
+  [data-day-glass] [data-day-part='plain'] {
+    border: 1px solid CanvasText;
+  }
+  [data-day-glass] :is([data-day-part='far'], [data-day-part='bead']) {
+    forced-color-adjust: none;
+  }
 }

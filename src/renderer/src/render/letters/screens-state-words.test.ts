@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { initialEngineState } from '../../../../shared/engine/state';
+import { type EngineState, initialEngineState } from '../../../../shared/engine/state';
 import type { HallPicture } from '../../../../shared/stage/stage-layouts';
-import { screensStateNote, screensStateWords } from '../stage-screen/StageView';
+import { DEFAULT_TIMER_LOOK } from '../../../../shared/messages-and-timers/timer-look';
+import type { TimerState } from '../../../../shared/messages-and-timers/timers';
+import { screensStateNote, screensStateWords, upWords } from '../stage-screen/StageView';
 
 /*
  * What a stage screen says of the audience screens: a stage layout's box of their state, and the Standard stage
@@ -71,6 +73,35 @@ describe('a stage screen’s words for the audience screens', () => {
     expect(
       screensStateWords({ ...chosen, chosenWallpaper: { ...chosen.chosenWallpaper, pictures: [] } }, hall),
     ).toBe('Nothing on the audience screens');
+  });
+
+  // alpha.31: under a countdown to the start, or a camera's box alone, the stage said nothing was up.
+  it('counts a timer full screen and the picture-in-picture box, with nothing else up', () => {
+    const timer = (place: 'full' | 'top-right') => ({
+      ...nothing,
+      timers: [{ id: 't', look: { ...DEFAULT_TIMER_LOOK, place } } as TimerState],
+      layers: { ...nothing.layers, timer: { timerId: 't', shownAt: 0 } },
+    });
+    const pip = { source: { kind: 'slides' }, swapped: false, shownAt: 0 } as EngineState['layers']['pip'];
+    const box = { ...nothing, layers: { ...nothing.layers, pip } };
+    expect(screensStateWords(timer('full'), hall)).toBe('Audience screens showing');
+    expect(upWords(timer('full'))).toBe('Timer on the screens');
+    expect(screensStateWords(box, hall)).toBe('Audience screens showing');
+    expect(upWords(box)).toBe('Picture in Picture on the screens');
+    // A small timer in a corner stands over the wallpaper, or black.
+    expect(screensStateWords(timer('top-right'), hall)).toBe('Nothing on the audience screens');
+    expect(upWords(timer('top-right'))).toBe('Nothing on the screens');
+    // Over a picture or a video, that is what is said, as before; under Black-out, that.
+    const video = {
+      kind: 'media',
+      mediaId: 'm',
+      media: 'video',
+      fit: 'fill',
+      loop: true,
+      startedAt: 1,
+    } as const;
+    expect(upWords({ ...box, layers: { ...box.layers, background: video } })).toBe('Video on the screens');
+    expect(screensStateWords({ ...timer('full'), blackout: true }, hall)).toBe('Audience screens black');
   });
 
   it('says what is up until it is told the hall, never that there are none', () => {

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type * as FsPromises from 'node:fs/promises';
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -17,6 +18,22 @@ import { mediaKindOf } from './scan';
  * the test; nothing looks again by itself.
  */
 
+/** On Windows, readdir calls every file that OneDrive keeps a link (files/folder-entries.ts). */
+const oneDrive = vi.hoisted(() => ({ on: false }));
+vi.mock('node:fs/promises', async (original) => {
+  const actual = await original<typeof FsPromises>();
+  return {
+    ...actual,
+    readdir: async (path: string, options: { withFileTypes: true }) => {
+      const entries = await actual.readdir(path, options);
+      if (oneDrive.on)
+        for (const entry of entries)
+          Object.assign(entry, { isFile: () => false, isSymbolicLink: () => true });
+      return entries;
+    },
+  };
+});
+
 let root: string;
 let folder: string;
 const services: DropFolder[] = [];
@@ -28,6 +45,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  oneDrive.on = false;
   for (const s of services.splice(0)) s.stop();
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
@@ -45,16 +63,28 @@ function setup(options: { db?: Db; maxBytes?: number; air?: { on: boolean }; sim
   const views: DropFolderView[] = [];
   const clock = { now: 1_000_000 };
   const busy = new Set<string>();
+  /** Files the import's process stops at, everything after them in the same import never read. */
+  const stopsAt = new Set<string>();
+  /** The operator cancels the next import before it begins. */
+  const cancels = { next: false };
   const watching = { failed: null as (() => void) | null, count: 0 };
   const scheduled: { ms: number; run: () => void }[] = [];
   let mediaChanged = 0;
   const importFiles = async (paths: string[], options: ImportOptions) => {
     importOptions.push(options);
+    if (cancels.next) {
+      cancels.next = false;
+      return { ok: false as const, message: 'Placeholder: cancelled.', ended: 'cancelled' as const };
+    }
     const items: ImportItemReport[] = [];
     const bytes: number[] = [];
     for (const path of paths) {
       const content = await readFile(path).catch(() => null);
       const name = basename(path);
+      if (stopsAt.has(name)) {
+        imports.push({ names: paths.map((p) => basename(p)), bytes });
+        return { ok: false as const, message: 'Placeholder: the import stopped.', ended: 'stopped' as const };
+      }
       const base = { id: randomUUID(), sourcePath: path, counts: NO_COUNTS, message: null, issues: [] };
       bytes.push(content?.length ?? -1);
       if (!content || content.toString() === 'broken') {
@@ -97,7 +127,7 @@ function setup(options: { db?: Db; maxBytes?: number; air?: { on: boolean }; sim
     settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
     dataDir: join(root, 'Drashti data'),
     importFiles,
-    report: (runId) => ({ items: reports.get(runId) ?? [] }),
+    report: (runId) => ({ status: 'done', items: reports.get(runId) ?? [] }),
     importNotice,
     onAir: () => air.on,
     simpleMode: () => options.simple ?? false,
@@ -150,6 +180,8 @@ function setup(options: { db?: Db; maxBytes?: number; air?: { on: boolean }; sim
     views,
     clock,
     busy,
+    stopsAt,
+    cancels,
     air,
     watching,
     scheduled,
@@ -195,6 +227,16 @@ describe('the drop folder', () => {
     // One quiet notice for the batch.
     expect(h.notices).toEqual(['3 files from the drop folder are in Media.']);
     expect(h.mediaChanged()).toBe(1);
+  });
+
+  it('takes what is dropped in a folder that OneDrive keeps, as in any other (alpha.31)', async () => {
+    await put('Darshan.png', 'picture one');
+    await put('Clip.webm', 'video one');
+    oneDrive.on = true;
+    const h = setup();
+    expect(await h.service.setFolder(folder)).toMatchObject({ ok: true });
+    await h.settle();
+    expect(h.dropped()).toEqual(['Clip.webm', 'Darshan.png']);
   });
 
   it('passes over a system file whatever its case; a picture named like one is taken, and a plain icon listed (Session 57, IM-8)', async () => {
@@ -441,6 +483,71 @@ describe('the drop folder', () => {
     await h.settle();
     expect(h.imports).toEqual([{ names: ['Stopped.mp4'], bytes: [exported.length] }]);
     expect(h.service.view().notTaken).toEqual([]);
+  });
+
+  it('a file the import’s process stops at each time holds up none of the others: left alone after three, said once, and tried again once it changes or Drashti starts again (alpha.31)', async () => {
+    const h = setup();
+    h.stopsAt.add('B.png');
+    await h.service.setFolder(folder);
+    for (const name of ['A.png', 'B.png', 'C.png']) await put(name, `placeholder ${name}`);
+    for (let i = 0; i < 4; i++) await h.settle();
+    expect(h.dropped()).toEqual(['A.png', 'C.png']);
+    expect(h.imports.map((i) => i.names)).toEqual([
+      ['A.png', 'B.png', 'C.png'],
+      ['A.png', 'B.png'],
+      ['A.png'],
+      ['B.png'],
+      ['C.png'],
+    ]);
+    const reason =
+      'Drashti could not read it: the import stopped at it each time. It is left where it is; a new copy of it may work.';
+    const said = h.importNotice.mock.calls.filter(([notice]) => 'refused' in (notice as object));
+    expect(said).toEqual([[{ refused: [{ name: 'B.png', reason }] }]]);
+    expect(h.service.view()).toMatchObject({ waiting: 0, notTaken: [{ name: 'B.png', reason }] });
+    expect(await readFile(join(folder, 'B.png'), 'utf8'), 'the file as it lay').toBe('placeholder B.png');
+    // Others still come in; and Drashti started again tries it afresh, by itself now: three times.
+    await put('D.png', 'placeholder D');
+    await h.settle();
+    expect(h.dropped()).toEqual(['A.png', 'C.png', 'D.png']);
+    const again = setup({ db: h.db });
+    again.stopsAt.add('B.png');
+    await again.service.setFolder(folder);
+    for (let i = 0; i < 6; i++) await again.settle();
+    expect(again.imports.map((i) => i.names)).toEqual([['B.png'], ['B.png'], ['B.png']]);
+    // Changed, here too.
+    h.stopsAt.clear();
+    await put('B.png', 'placeholder B, a new copy');
+    await h.settle();
+    expect(h.dropped()).toEqual(['A.png', 'B.png', 'C.png', 'D.png']);
+    expect(h.service.view().notTaken).toEqual([]);
+  });
+
+  it('a Cancel holds: what it never came to does not begin again by itself, and says why; a changed file does (alpha.31)', async () => {
+    const h = setup();
+    await h.service.setFolder(folder);
+    for (const name of ['A.png', 'B.png']) await put(name, `placeholder ${name}`);
+    h.cancels.next = true;
+    for (let i = 0; i < 3; i++) await h.settle();
+    expect(h.imports).toEqual([]);
+    const reason = 'Its import was cancelled. Use Import… to bring it in.';
+    const notTaken = ['A.png', 'B.png'].map((name) => ({ name, reason, tooLarge: false }));
+    expect(h.service.view()).toMatchObject({ waiting: 0, notTaken });
+    await put('B.png', 'placeholder B, a new copy');
+    await h.settle();
+    expect(h.dropped()).toEqual(['B.png']);
+  });
+
+  it('a Cancel after a file stopped the import for the third time: that one is listed once, as what it is (alpha.31)', async () => {
+    const h = setup();
+    h.stopsAt.add('B.png');
+    await h.service.setFolder(folder);
+    for (const name of ['A.png', 'B.png', 'C.png']) await put(name, `placeholder ${name}`);
+    // All three, then A and B, A, B: the Cancel comes as C's turn does.
+    Object.defineProperty(h.cancels, 'next', { get: () => h.imports.length === 4, set: () => undefined });
+    for (let i = 0; i < 3; i++) await h.settle();
+    expect(h.dropped()).toEqual(['A.png']);
+    const said = h.service.view().notTaken.map(({ name, reason }) => `${name}: ${reason.slice(0, 25)}`);
+    expect(said.toSorted()).toEqual(['B.png: Drashti could not read it', 'C.png: Its import was cancelled.']);
   });
 
   it('a file another program still has open waits (Windows’ check), then is taken', async () => {

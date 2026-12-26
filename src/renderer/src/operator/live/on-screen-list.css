@@ -1,8 +1,9 @@
 /*
  * What is on the screens (OnScreenList.tsx), where the open tool goes while none is open. Its rows share the room they
  * really have (their box is a size container): one column while each row has 22 px, else two, else three, where the dot
- * says the state. Here for every look, and for a contrast theme or more contrast, where a look's own rules do not hold;
- * a look gives the colours (styles/look.css).
+ * says the state. In the least room (a video, a sound and a notice at 1280 x 720) the six stand without their title: a
+ * list that scrolls hides half of what is up. Here for every look, and for a contrast theme or more contrast, where a
+ * look's own rules do not hold; a look gives the colours (styles/look.css).
  */
 .on-screen-list {
   position: relative;
@@ -64,6 +65,26 @@
     & ul {
       grid-template-columns: repeat(3, minmax(0, auto));
     }
+    & li {
+      min-height: clamp(16px, calc((100cqh - 24px) / 2), 20px);
+      line-height: 16px;
+    }
+  }
+  @container (height < 56px) {
+    padding-top: 0;
+    /* Still said to a screen reader. */
+    & > :not(ul) {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    & ul {
+      align-content: center;
+      min-height: 100cqh;
+      margin-top: 0;
+    }
+    & li {
+      min-height: clamp(16px, 50cqh, 20px);
+    }
   }
   /* A timer's row comes after the six, which keep their places. Where they fill the room (all but 46 + 7 x 34 px and
      more) it stands at the end of the title's line, as tall as that, so it is in sight at every size. */
@@ -78,6 +99,10 @@
     }
     @container (height < 180px) {
       top: 6px;
+    }
+    /* No title's line there: beside Audio, the shortest word. */
+    @container (height < 56px) {
+      top: calc(50cqh + 2px);
     }
   }
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PresentationDoc } from '../../shared/library/library';
 import type { CapturedPicture } from '../../shared/pdf/pdf-copy';
 import type { RenderSlide } from '../../shared/slides/model';
@@ -30,8 +30,16 @@ import { simpleModeRefusesWhole } from '../modes/simple-mode';
 import type { OscAction } from '../osc/mapping';
 import type { SimplePhoneScope } from '../modes/simple-mode-phones';
 import type { NetworkWorker } from './network-worker';
-import { NetworkService, OFFER_SETTLE_MS, OP_CHANNEL, type NetworkDeps } from './network-service';
+import {
+  ADDRESS_LOOK_MS,
+  NetworkService,
+  OFFER_SETTLE_MS,
+  OP_CHANNEL,
+  STAY_LOOKS,
+  type NetworkDeps,
+} from './network-service';
 import { hashToken } from './server/tokens';
+import { START_AGAIN_MS, START_AGAIN_WORDS } from './start-again';
 import type { FromNetworkWorker, ToNetworkWorker } from './worker/protocol';
 
 /* The main process's side of the network, with a stand-in worker; made-up tokens and placeholder names. */
@@ -115,6 +123,8 @@ function setup(
     onAir?: NetworkDeps['onAir'];
     /** This computer's addresses and name on the network as a test gives them (the guides' pictures, Session 55). */
     shown?: { addresses: string[]; localName: string };
+    /** Which of them it goes out by, as the system says it. */
+    goesOutBy?: NetworkDeps['goesOutBy'];
     /** The log's lines, for a test that reads them. */
     logs?: string[];
     notices?: string[];
@@ -145,6 +155,8 @@ function setup(
   };
   const commands: EngineCommand[] = [];
   let now = 1_000_000;
+  /** How far the computer's clock was set in all. */
+  let set = 0;
   const statuses: NetworkStatus[] = [];
   const state = initialEngineState();
   /** Main's Audience and Stage (Session 50), as the test turns them. */
@@ -165,7 +177,16 @@ function setup(
       localName: null,
     }),
     localName: () => options.shown?.localName ?? null,
-    ...(options.shown ? { interfaceAddresses: () => options.shown?.addresses ?? [] } : {}),
+    ...(options.shown
+      ? {
+          // As localInterfaceAddresses: the preferred first, in their order.
+          interfaceAddresses: (prefer: readonly string[]) => {
+            const here = options.shown?.addresses ?? [];
+            return [...new Set([...prefer.filter((a) => here.includes(a)), ...here])];
+          },
+        }
+      : {}),
+    ...(options.goesOutBy ? { goesOutBy: options.goesOutBy } : {}),
     engine: {
       dispatch: (c): CommandResult => {
         // As the engine does in Simple Mode (show-engine.ts, refuse).
@@ -267,6 +288,7 @@ function setup(
       options.logs?.push(line);
     },
     now: () => now,
+    steady: () => now - set,
     ...(options.letIn ? { letIn: () => options.letIn?.now ?? false } : {}),
   });
   const fromWorker = (m: FromNetworkWorker) => toMain?.(m);
@@ -287,6 +309,11 @@ function setup(
     spawns: () => spawns,
     tick: (ms: number) => {
       now += ms;
+    },
+    /** The computer's clock set on (or back, below 0) by so much: no time goes by. */
+    setClock: (by: number) => {
+      now += by;
+      set += by;
     },
   };
 }
@@ -604,7 +631,85 @@ describe('the network in the main process', () => {
     expect(service.status()).toMatchObject({
       on: true,
       state: 'failed',
-      message: 'Port 8740 is in use by another program.',
+      message: `Port 8740 is in use by another program.${START_AGAIN_WORDS}`,
+    });
+    service.setOn(false);
+    expect(service.status()).toMatchObject({ on: false, state: 'off', message: null });
+  });
+
+  describe('a port busy at the start is tried again by itself (alpha.31)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const TAKEN = 'Port 8740 is in use by another program.';
+    /** Phones on, its port taken. */
+    const refused = () => {
+      const s = setup();
+      const taken = () => {
+        s.fromWorker({ type: 'started', result: { ok: false, message: TAKEN } });
+      };
+      s.service.setOn(true);
+      taken();
+      return { ...s, taken };
+    };
+
+    it('a few times, further and further apart, saying why all along; then it says so no more, and rests', () => {
+      const { service, spawns, statuses, taken } = refused();
+      expect([...START_AGAIN_MS].sort((a, b) => a - b)).toEqual(START_AGAIN_MS);
+      for (const [i, wait] of START_AGAIN_MS.entries()) {
+        vi.advanceTimersByTime(wait - 1);
+        expect(spawns()).toBe(1 + i);
+        vi.advanceTimersByTime(1);
+        expect(spawns()).toBe(2 + i);
+        expect(service.status()).toMatchObject({ state: 'failed', message: TAKEN + START_AGAIN_WORDS });
+        taken();
+      }
+      expect(service.status()).toMatchObject({ on: true, state: 'failed', message: TAKEN });
+      vi.advanceTimersByTime(60 * 60_000);
+      expect(spawns()).toBe(1 + START_AGAIN_MS.length);
+      const said = statuses.slice(statuses.findIndex((s) => s.state === 'failed'));
+      expect(said.every((s) => s.state === 'failed')).toBe(true);
+    });
+
+    it('listens as soon as the port is free, and is tried as often again another time', () => {
+      const { service, fromWorker, spawns, taken } = refused();
+      vi.advanceTimersByTime(START_AGAIN_MS[0] ?? 0);
+      fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+      expect(service.status()).toMatchObject({ state: 'listening', message: null });
+      vi.advanceTimersByTime(START_AGAIN_MS.at(-1) ?? 0);
+      expect(spawns()).toBe(2);
+      service.setOn(false);
+      service.setOn(true);
+      taken();
+      vi.advanceTimersByTime(START_AGAIN_MS[0] ?? 0);
+      expect(spawns()).toBe(4);
+    });
+
+    it('never once the operator switched it off, chose another port, or Drashti closes', async () => {
+      const off = refused();
+      off.service.setOn(false);
+      const moved = refused();
+      moved.service.setPort(8790);
+      const closed = refused();
+      void closed.service.close();
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect([off.spawns(), moved.spawns(), closed.spawns()]).toEqual([1, 2, 1]);
+      expect(moved.sent.at(-1)).toMatchObject({ type: 'start', options: { port: 8790 } });
+    });
+
+    it('a pairing asked for meanwhile is not kept waiting for a secure address that is not to come', async () => {
+      const files = { cert: '', key: '', authority: '', fingerprint: 'ab', expiresAt: 2_000_000_000_000 };
+      const { service, fromWorker } = setup({
+        phoneTls: { kept: () => files, prepare: () => ({ ok: true, files, made: 'kept' }) },
+      });
+      service.setOn(true);
+      fromWorker({ type: 'started', result: { ok: false, message: TAKEN } });
+      await expect(service.startPairingReady('remote', 'Placeholder phone')).resolves.toMatchObject({
+        ok: true,
+      });
     });
   });
 
@@ -628,6 +733,22 @@ describe('the network in the main process', () => {
     expect(again.status.pairing.name).toBe('Stage 1');
     tick(PAIRING_CODE_TTL_MS + 1);
     expect(service.pair(again.status.pairing.code, '192.168.1.50')).toMatchObject({ ok: false });
+    expect(service.status().pairing).toBeNull();
+  });
+
+  it('a code ends when its two minutes have gone by, whatever the computer’s clock is set to meanwhile (alpha.31)', () => {
+    const { service, tick, setClock } = setup();
+    const offered = service.startPairing('remote', 'Placeholder phone');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    const { code, expiresAt } = offered.status.pairing;
+    setClock(-3_600_000);
+    expect(service.status().pairing?.expiresAt).toBe(expiresAt - 3_600_000);
+    tick(PAIRING_CODE_TTL_MS);
+    expect(service.status().pairing).toBeNull();
+    expect(service.pair(code, '192.168.1.50')).toMatchObject({ ok: false, status: 403 });
+    // Set on, or asleep with the steady clock standing: over by the computer's own.
+    expect(service.startPairing('remote', 'Placeholder phone')).toMatchObject({ ok: true });
+    setClock(PAIRING_CODE_TTL_MS);
     expect(service.status().pairing).toBeNull();
   });
 
@@ -1811,6 +1932,20 @@ describe('a pairing the network worker gave up on is undone (pairsafe27 858-B)',
     expect(devices.list().map((d) => d.name)).toEqual(['Placeholder phone']);
   });
 
+  it('is undone too where the computer’s clock was set on in those seconds (alpha.31)', () => {
+    const { service, devices, fromWorker, setClock } = setup();
+    service.setOn(true);
+    fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    const code = offer(service, 'Placeholder phone');
+    fromWorker({ type: 'ask', id: 81, question: { kind: 'pair', code, address: '192.168.1.50' } });
+    expect(devices.list()).toHaveLength(1);
+    setClock(3_600_000);
+    fromWorker({ type: 'gave-up', id: 81 });
+    expect(devices.list()).toEqual([]);
+    // Its code is over by then, by the computer's own clock.
+    expect(service.status().pairing).toBeNull();
+  });
+
   it('a give-up that comes over a minute after the pairing undoes nothing', async () => {
     const { service, devices, sent, fromWorker, tick } = setup();
     service.setOn(true);
@@ -2086,6 +2221,140 @@ describe('this computer moves to another network while Phones listens (the owner
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('the address the codes point at is the one this computer goes out by (alpha.31)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const HALL = '192.168.1.20';
+  const MIXER = '10.0.5.2';
+  const STICK = '192.168.8.100';
+  /** Phones listening on a computer with these addresses, the way out as given. */
+  const listening = async (addresses: string[], out: string | null | undefined) => {
+    const now = { addresses, localName: 'placeholder-pc', out };
+    const logs: string[] = [];
+    const t = setup({ shown: now, logs, goesOutBy: () => Promise.resolve(now.out) });
+    t.service.setOn(true);
+    await vi.advanceTimersByTimeAsync(0);
+    t.fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    /** The computer's addresses and way out from now on, and Phones' next look at them. */
+    const becomes = async (next: { addresses?: string[]; out?: string | null | undefined }) => {
+      Object.assign(now, next);
+      await vi.advanceTimersByTimeAsync(ADDRESS_LOOK_MS);
+    };
+    const aMinute = () => vi.advanceTimersByTimeAsync(STAY_LOOKS * ADDRESS_LOOK_MS);
+    return { ...t, logs, becomes, aMinute, codesAt: () => t.statuses.at(-1)?.here?.address };
+  };
+
+  it('from the first code on; not said in time, it stays, and nothing is drawn again', async () => {
+    const t = await listening([MIXER, HALL], HALL);
+    expect(t.statuses.at(-1)?.addresses[0]).toBe(`http://${HALL}:8740`);
+    const said = t.statuses.length;
+    await t.becomes({ out: undefined });
+    expect(t.statuses.length).toBe(said);
+    // Onto another network: a move, and by its way out at once.
+    await t.becomes({ addresses: [MIXER, '192.168.5.7'], out: '192.168.5.7' });
+    expect(t.statuses.at(-1)?.here).toMatchObject({ address: '192.168.5.7', moved: true });
+  });
+
+  it('a 4G stick or an Android phone plugged in for the internet never takes them away from the hall, nor a pairing going on', async () => {
+    const t = await listening([HALL], HALL);
+    await t.aMinute();
+    const offered = t.service.startPairing('remote', 'Placeholder phone');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    for (const addresses of [
+      [HALL, STICK],
+      [STICK, HALL],
+    ]) {
+      await t.becomes({ addresses, out: STICK });
+      expect(t.service.status().pairing?.url).toBe(offered.status.pairing.url);
+      expect(t.service.status().here).toMatchObject({ address: HALL, moved: false });
+    }
+  });
+
+  it('the hall’s gone, they go to the way out; back in a moment, they are the hall’s again, whatever the way out', async () => {
+    const t = await listening([HALL], HALL);
+    await t.aMinute();
+    await t.becomes({ addresses: [STICK, HALL], out: STICK });
+    await t.becomes({ addresses: [STICK] });
+    expect(t.service.status().here).toMatchObject({ address: STICK, moved: true });
+    await t.becomes({ addresses: [STICK, HALL] });
+    expect(t.codesAt()).toBe(HALL);
+    // Gone for longer, the next one stays as the first did.
+    await t.becomes({ addresses: [STICK] });
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+    await t.becomes({ addresses: [HALL, STICK], out: HALL });
+    expect(t.codesAt()).toBe(STICK);
+  });
+
+  it('a cable that is all there is for some seconds, between two Wi-Fis or before the first, never keeps them', async () => {
+    const NEXT = '192.168.5.7';
+    for (const start of [HALL, MIXER]) {
+      const t = await listening([MIXER, start], start);
+      if (start === HALL) await t.aMinute();
+      await t.becomes({ addresses: [MIXER], out: MIXER });
+      await t.becomes({});
+      expect(t.codesAt()).toBe(MIXER);
+      await t.becomes({ addresses: [MIXER, NEXT], out: NEXT });
+      expect(t.codesAt()).toBe(NEXT);
+      // A minute there, and a stick does not move them.
+      await t.aMinute();
+      await t.becomes({ addresses: [MIXER, STICK, NEXT], out: STICK });
+      expect(t.codesAt()).toBe(NEXT);
+    }
+  });
+
+  it('a stick there from the start beside the hall’s network: the way out is all that tells them apart, and both are listed', async () => {
+    const t = await listening([HALL, STICK], STICK);
+    expect(t.service.status().addresses).toEqual([`http://${STICK}:8740`, `http://${HALL}:8740`]);
+    await t.becomes({ addresses: [HALL], out: HALL });
+    expect(t.codesAt()).toBe(HALL);
+  });
+
+  it('turned off and on again, Phones has the way out decide afresh', async () => {
+    const t = await listening([HALL, STICK], STICK);
+    await t.aMinute();
+    await t.becomes({ out: HALL });
+    expect(t.codesAt()).toBe(STICK);
+    t.service.setOn(false);
+    t.service.setOn(true);
+    await vi.advanceTimersByTimeAsync(0);
+    t.fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    expect(t.codesAt()).toBe(HALL);
+  });
+
+  it('a hall whose network leads nowhere keeps them once a phone is connected there', async () => {
+    const t = await listening([HALL], null);
+    t.fromWorker({ type: 'connected', deviceIds: ['placeholder-phone'] });
+    await t.aMinute();
+    await t.becomes({ addresses: [STICK, HALL], out: STICK });
+    expect(t.codesAt()).toBe(HALL);
+  });
+
+  it('a mixer’s card that leads nowhere, first before the Wi-Fi is there, gives way to it however late', async () => {
+    const t = await listening([MIXER], null);
+    await t.aMinute();
+    expect(t.codesAt()).toBe(MIXER);
+    await t.becomes({ addresses: [MIXER, HALL], out: HALL });
+    expect(t.codesAt()).toBe(HALL);
+  });
+
+  it('an iPhone there for the internet, on its cable from the start, never brings them to its hotspot', async () => {
+    const t = await listening([HALL, '172.20.10.4'], '172.20.10.4');
+    expect(t.codesAt()).toBe(HALL);
+  });
+
+  it('another way out draws them again, and is no move, where none was chosen yet', async () => {
+    const t = await listening([MIXER, HALL], null);
+    expect(t.codesAt()).toBe(MIXER);
+    await t.becomes({ out: HALL });
+    expect(t.statuses.at(-1)?.here).toMatchObject({ address: HALL, moved: false });
+    expect(t.logs.at(-1)).toContain('goes out by another of its addresses');
   });
 });
 

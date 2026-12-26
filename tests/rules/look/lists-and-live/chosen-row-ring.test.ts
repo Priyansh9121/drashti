@@ -1,9 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { combinationAppearance } from '../../../../src/shared/appearance/combinations/combination-appearance.fixture';
-import { parseDraftCatalogue } from '../../../../src/shared/appearance/combinations/draft-combination-schema';
-import { contrastRatio } from '../../../../src/shared/words/contrast';
 
 /*
  * A chosen row's keyboard ring in the playlists' column (operator/layout/columns/arrangement-left.css). The ring is drawn inside the
@@ -11,9 +8,8 @@ import { contrastRatio } from '../../../../src/shared/words/contrast';
  * chosen row's start side on its 3 px edge, the tree's framed row every side on its 1 px frame and its start on the
  * rail, and the tree's chosen row's backing under Rename and Delete lay over its top and foot. Now the tree's ring
  * stands 1 px further in, past the frame, the backing 4 px in, clear of it, and a 2 px line in the ring's colour lies
- * just inside a chosen row's start mark while it has the keyboard. Here: the rules say so; the ring and the marks are one
- * colour (why no other place would do); and the ring reads at 3:1 or more on the chosen ground it now lies on, in every
- * set of all twenty catalogues. tests/e2e/live-column/chosen-row-ring.spec.ts reads it from the window's pixels.
+ * just inside a chosen row's start mark while it has the keyboard. Here: the rules say so, and the ring and the marks are one
+ * colour (why no other place would do). tests/e2e/live-column/chosen-row-ring.spec.ts reads it from the window's pixels.
  * Read here, as arrangement-list-inset-css.test.ts reads the same file: the unit run hands a renderer test every .css
  * file empty (?raw too: Vitest's css-disable), and the renderer's tsconfig has no node:fs. Not a main-process test.
  */
@@ -28,17 +24,6 @@ const flat = (text: string) =>
     .trim();
 const LISTS =
   "[data-arrangement-before-line] .arrangement-list-column :is([data-testid='playlist-tree'], [data-testid='playlist-folders'] > ul, [data-testid='presentation-list'])";
-
-function sets() {
-  const dir = join(__dirname, '..', '..', '..', '..', 'src', 'shared', 'appearance', 'catalogues');
-  return readdirSync(dir)
-    .filter((file) => file.endsWith('.json'))
-    .flatMap((name) =>
-      parseDraftCatalogue(JSON.parse(readFileSync(join(dir, name), 'utf8')) as unknown).combinations.map(
-        (entry) => ({ name, entry }),
-      ),
-    );
-}
 
 describe("a chosen row's keyboard ring in the playlists' column", () => {
   it('stands past the tree row’s frame, and a 2 px line in its colour lies inside a chosen row’s start mark', () => {
@@ -84,25 +69,10 @@ describe("a chosen row's keyboard ring in the playlists' column", () => {
     );
   });
 
-  it('is the chosen marks’ own colour, and reads at 3:1 or more on the chosen ground, in every set', () => {
+  it('is the chosen marks’ own colour', () => {
     // The window's own: the ring's blue is the chosen edge's.
     const app = source('styles/app.css');
     expect(app).toContain('--color-accent: #8ab4f8; /* focus ring, selection, links */');
     expect(app).toMatch(/--color-second: #8ab4f8;/u);
-    const under: string[] = [];
-    let count = 0;
-    for (const { name, entry } of sets()) {
-      count++;
-      const a = combinationAppearance(entry);
-      const edge = entry.tokens['--zone-left-selected-edge'] ?? '';
-      const ground = entry.tokens['--zone-left-selected'] ?? '';
-      // A set's ring (its accent) and its chosen marks (its second colour) are one colour, its left zone's edge.
-      expect(a.colours.accent, `${name}/${entry.name}: the ring`).toBe(edge);
-      expect(a.decoration.second, `${name}/${entry.name}: the chosen mark`).toBe(edge);
-      const ratio = contrastRatio(edge, ground);
-      if (ratio < 3) under.push(`${name}/${entry.name}: ${edge} on ${ground} ${ratio.toFixed(2)}:1`);
-    }
-    expect(under).toEqual([]);
-    expect(count).toBe(2000);
   });
 });

@@ -2,7 +2,7 @@ import { preparationLaunch, PRIORITY_FAILURE_EXIT } from '../lighter-copies/prep
 import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { DisplayCandidate, DisplayResult } from '../../media/pictures/display-copies';
-import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import { constants, getPriority, setPriority } from 'node:os';
 import { basename, dirname, extname, join, relative } from 'node:path';
@@ -12,6 +12,7 @@ import { isHevc } from '../../../shared/video-and-sound/convert';
 import { formatBytes } from '../../../shared/words/format';
 import type { ImportIssue } from '../../../shared/library/import';
 import type { Db } from '../../db/base/database';
+import { renameThroughLock, throughLockLater } from '../../files/state-file';
 import { CONVERTING_DIR, MediaStore, sha256File } from '../../import/media/media-store';
 import { libraryInput } from '../../media/playing/ffmpeg-input';
 import { alphaTold } from '../../media/playing/ffmpeg-words';
@@ -32,6 +33,7 @@ import { fileEncoder, SOFTWARE } from '../making/file-encoder';
 import {
   makePieces,
   manyThreads,
+  NO_CHIP,
   type Piece,
   type PieceJob,
   type PiecesDone,
@@ -521,6 +523,14 @@ export class ConvertService {
     }
   }
 
+  /** Something is being converted, or saved for a person, now: never what Drashti makes ready by itself. */
+  get atWork(): boolean {
+    return (
+      this.running !== null ||
+      [this.runningFile?.job, ...this.files].some((job) => job !== undefined && turnOf(job) === 0)
+    );
+  }
+
   list(): ConversionJob[] {
     return this.jobs.map((j) => ({ ...j }));
   }
@@ -762,31 +772,36 @@ export class ConvertService {
     said = 'A file converted already was used again: what uses it now uses its copy',
   ): void {
     const db = this.deps.db;
-    const more = moveMedia(db, originalId, done.converted_id);
-    const lists = Object.values(more) as (string[] | undefined)[];
-    if (lists.every((ids) => !ids || ids.length === 0)) return;
-    let was: Moved;
-    try {
-      was = movedSchema.parse(JSON.parse(done.moved));
-    } catch {
-      was = { cues: [], items: [], kirtans: [], elements: [], props: [], themes: [] };
-    }
-    const merged: Moved = {
-      cues: [...was.cues, ...more.cues],
-      items: [...was.items, ...more.items],
-      kirtans: [...was.kirtans, ...more.kirtans],
-      elements: [...was.elements, ...more.elements],
-      props: [...was.props, ...more.props],
-      themes: [...was.themes, ...more.themes],
-      tracks: [...(was.tracks ?? []), ...(more.tracks ?? [])],
-      // Kept for Undo as the first move kept them (they were left out here before).
-      decks: [...(was.decks ?? []), ...(more.decks ?? [])],
-      wallpapers: [...(was.wallpapers ?? []), ...(more.wallpapers ?? [])],
-      stageLayouts: [...(was.stageLayouts ?? []), ...(more.stageLayouts ?? [])],
-    };
-    db.prepare('UPDATE media_conversions SET moved = ? WHERE id = ?').run(JSON.stringify(merged), done.id);
+    // Moved and kept for Undo in one: refused between the two, no Undo would move them back.
+    const moved = db.transaction(() => {
+      const more = moveMedia(db, originalId, done.converted_id);
+      const lists = Object.values(more) as (string[] | undefined)[];
+      if (lists.every((ids) => !ids || ids.length === 0)) return null;
+      let was: Moved;
+      try {
+        was = movedSchema.parse(JSON.parse(done.moved));
+      } catch {
+        was = { cues: [], items: [], kirtans: [], elements: [], props: [], themes: [] };
+      }
+      const merged: Moved = {
+        cues: [...was.cues, ...more.cues],
+        items: [...was.items, ...more.items],
+        kirtans: [...was.kirtans, ...more.kirtans],
+        elements: [...was.elements, ...more.elements],
+        props: [...was.props, ...more.props],
+        themes: [...was.themes, ...more.themes],
+        tracks: [...(was.tracks ?? []), ...(more.tracks ?? [])],
+        // Kept for Undo as the first move kept them (they were left out here before).
+        decks: [...(was.decks ?? []), ...(more.decks ?? [])],
+        wallpapers: [...(was.wallpapers ?? []), ...(more.wallpapers ?? [])],
+        stageLayouts: [...(was.stageLayouts ?? []), ...(more.stageLayouts ?? [])],
+      };
+      db.prepare('UPDATE media_conversions SET moved = ? WHERE id = ?').run(JSON.stringify(merged), done.id);
+      return more;
+    })();
+    if (!moved) return;
     this.deps.log('info', said);
-    this.deps.libraryChanged(presentationsMoved(db, more));
+    this.deps.libraryChanged(presentationsMoved(db, moved));
   }
 
   /** Undo a conversion: everything that was moved to the copy goes back to the original. */
@@ -805,12 +820,15 @@ export class ConvertService {
     } catch {
       return { ok: false, message: 'That conversion cannot be undone.' };
     }
-    moveBack(this.deps.db, moved, row.original_id, row.converted_id);
-    this.deps.db
-      .prepare("UPDATE media_conversions SET undone_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
-      .run(id.data);
+    const { db } = this.deps;
+    db.transaction(() => {
+      moveBack(db, moved, row.original_id, row.converted_id);
+      db.prepare(
+        "UPDATE media_conversions SET undone_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+      ).run(id.data);
+    })();
     this.deps.log('info', 'A conversion was undone: the original is used again');
-    this.deps.libraryChanged(presentationsMoved(this.deps.db, moved));
+    this.deps.libraryChanged(presentationsMoved(db, moved));
     return { ok: true };
   }
 
@@ -1028,7 +1046,7 @@ export class ConvertService {
       },
     );
     child.stderr.on('data', (d: Buffer) => {
-      reader.push(d.toString());
+      reader.push(d);
     });
     const code = await new Promise<number | null>((resolve) => {
       child.on('error', () => {
@@ -1129,7 +1147,8 @@ export class ConvertService {
     const dest = join(this.deps.mediaDir, rel);
     mkdirSync(join(dest, '..'), { recursive: true });
     if (existsSync(dest)) removeQuietly(tmp);
-    else renameSync(tmp, dest);
+    // Windows: something may be reading the new file for a moment (a virus scanner). The same turn as the last look.
+    else renameThroughLock(tmp, dest);
     const db = this.deps.db;
     const base = basename(row.name, extname(row.name));
     const size = job.maxHeight === undefined ? '' : ` (${String(job.maxHeight)}p)`;
@@ -1494,11 +1513,11 @@ export class ConvertService {
       },
       // What FFmpeg says when it fails (a stream an MP4 cannot hold, say), for the log's reason.
       (line) => {
-        if (end.said.length < 2000) end.said += `${line}\n`;
+        if (end.said.length < 2000 && !NO_CHIP.test(line)) end.said += `${line}\n`;
       },
     );
     child.stderr.on('data', (d: Buffer) => {
-      reader.push(d.toString());
+      reader.push(d);
     });
     const ended = new Promise<number | null>((resolve) => {
       child.on('error', () => {
@@ -1965,8 +1984,9 @@ export class ConvertService {
       // Publish a show-gated copy in the same turn as the last activity check.
       job.copy?.finish?.(tmp);
       job.copy?.beforePublish?.(tmp, dest);
-      if (job.waitForShow) renameSync(tmp, dest);
-      else await rename(tmp, dest);
+      // Windows: something may be reading the new file for a moment (a virus scanner).
+      if (job.waitForShow) renameThroughLock(tmp, dest);
+      else await throughLockLater(() => rename(tmp, dest));
     } catch {
       removeQuietly(tmp);
       done({

@@ -132,12 +132,23 @@ describe('the bar over a list with several chosen', () => {
     );
     const [said = '', bar = ''] = drawn.split('data-testid="chosen-bar"');
     expect(said).toContain('>2 presentations chosen</p>');
-    const words = /<span class="[^"]*truncate[^"]*">(.*?chosen)<\/span>/u.exec(bar)?.[1] ?? '';
+    const words = /<span class="[^"]*truncate[^"]*">(.*?chosen<\/span>)<\/span>/u.exec(bar)?.[1] ?? '';
     expect(words.replace(/<[^>]+>/gu, '')).toBe('2 presentations chosen');
-    // The Library's column at its usual width leaves under 20rem (alpha.31: "2 presentation…").
+    // The Library's column at its usual width leaves under 20rem (alpha.31: "2 presentation…"), its narrowest under 13.
     expect(bar).toMatch(/class="@container\/chosen /u);
-    expect(words.replace(/<span class="@max-\[20rem\]\/chosen:hidden">.*?<\/span>/u, '')).toMatch(
-      /(?:^|>)2(?:<\/span>)* chosen$/u,
-    );
+    const under = (...rem: number[]) =>
+      rem
+        .reduce(
+          (left, r) =>
+            left.replace(
+              new RegExp(`<span class="@max-\\[${String(r)}rem\\]/chosen:hidden">.*?</span>`, 'u'),
+              '',
+            ),
+          words,
+        )
+        .replace(/<[^>]+>/gu, '')
+        .trim();
+    expect(under(20)).toBe('2 chosen');
+    expect(under(20, 13)).toBe('2');
   });
 });

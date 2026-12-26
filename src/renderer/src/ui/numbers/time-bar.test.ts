@@ -1,3 +1,5 @@
+// eslint-disable-next-line no-restricted-imports -- only this test: a style sheet comes empty to a unit test any other way
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { barFraction, barSpan, keyPress, keyTarget, leftText, timeAt, timeWords } from './time-bar';
 
@@ -68,4 +70,13 @@ describe('the time bar', () => {
     expect(leftText(80_000, span)).toBe('-0:00');
     expect(timeWords(12_300, barSpan(75_000))).toBe('0:12 of 1:15, 1:03 left');
   });
+});
+
+it('asks for no new styling as it moves: no stylesheet reads the time it writes on itself four times a second', () => {
+  const folder = 'src/renderer/src';
+  const sheets = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.css'));
+  expect(sheets.length).toBeGreaterThan(10);
+  expect(sheets.filter((f) => /\[data-at[\]=~^$*|]/u.test(readFileSync(`${folder}/${f}`, 'utf8')))).toEqual(
+    [],
+  );
 });

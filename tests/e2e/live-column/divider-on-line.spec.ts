@@ -30,9 +30,8 @@ test('the LIVE column’s divider is on the LIVE column’s line when the grid i
         const live = document.querySelector('[data-testid="column-right"]');
         if (!grid || !divider || !live) return null;
         const at = grid.getBoundingClientRect();
-        const back = divider.hasAttribute('data-arrangement-line-back') ? 1 : 0;
         return {
-          divider: Math.round(divider.getBoundingClientRect().left - at.left) + back,
+          divider: Math.round(divider.getBoundingClientRect().left - at.left),
           line: Math.round(live.getBoundingClientRect().left - at.left),
           grid: Math.round(at.width),
         };

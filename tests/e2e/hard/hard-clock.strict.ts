@@ -107,6 +107,8 @@ const DAYS: Record<string, readonly (readonly [string, string, string, string])[
 };
 
 let app: ElectronApplication;
+/** The same, for the close after each test: a test that is skipped has opened none. */
+let opened: ElectronApplication | null = null;
 let win: Page;
 let hall: Page;
 
@@ -115,6 +117,7 @@ async function start(env: Record<string, string>, args: string[] = []): Promise<
     ...args,
     ...PLAIN_COLOURS,
   ]));
+  opened = app;
   win = await operatorPage(app);
   await operatorReady(win);
   await setUpScreen(win, 'Main Hall', 0);
@@ -122,7 +125,8 @@ async function start(env: Record<string, string>, args: string[] = []): Promise<
   await outputReady(hall);
 }
 test.afterEach(async () => {
-  await app.close();
+  await opened?.close();
+  opened = null;
 });
 
 const run = (command: Parameters<PageGlobals['drashti']['engine']['dispatch']>[0]) =>
@@ -741,6 +745,9 @@ test('one show, and a clock that is set at random again and again: every frame o
     const before = await onTheHall(await setClockBy(app, by));
     steps++;
     const seen = await looking;
+    // By each frame's own clock: `before` is known to a millisecond, and a frame may come within it.
+    const [first] = seen;
+    const stepped = (f: Seen) => first && Math.abs(f.now - f.at - (first.now - first.at)) > 750;
     for (const f of seen) {
       frames++;
       const gone = (f.at - was.at) / 1000;
@@ -753,7 +760,7 @@ test('one show, and a clock that is set at random again and again: every frame o
       const down = f.at > message.to + 1500;
       const says = [f.now, f.now - LATE].map((ms) => today.format(ms).replace(/^0/u, ''));
       const [time = ''] = f.times;
-      const settled = f.at < before || f.at > before + LATE;
+      const settled = !stepped(f) || f.at > before + LATE;
       const bad = [
         f.timer < 0.99 && 'the countdown cannot be seen',
         left > 1.5 && `the countdown is ${left.toFixed(2)} s out`,

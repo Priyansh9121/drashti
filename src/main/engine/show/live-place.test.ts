@@ -130,6 +130,19 @@ describe('where the show is once its list has changed', () => {
     }
   });
 
+  it('of 300 slides and their choruses, eight put in near the start and eight taken out near the end at one save: Next is still the one after it', () => {
+    const rows = Array.from({ length: 300 }, (_, i) => ({
+      id: i % 4 === 1 ? `chorus ${String(Math.floor(i / 24))}` : `verse ${String(i)}`,
+    }));
+    const now = rows.filter((_, i) => i < 280 || i % 2 === 0 || i > 295);
+    for (let i = 0; i < 8; i += 1) now.splice(i * 2, 0, { id: `new ${String(i)}` });
+    expect(now).toHaveLength(300);
+    for (let at = 20; at < 270; at += 1) {
+      const place = placeNow({ in: rows, at }, now);
+      expect(place && 'at' in place && now[place.at + 1], `${String(at)} up`).toBe(rows[at + 1]);
+    }
+  });
+
   it('gives Next what came after it and Back what came before', () => {
     expect([placeBeside(2, undefined, 1), placeBeside(2, undefined, -1)]).toEqual([3, 1]);
     expect([placeBeside(1, 1, 1), placeBeside(1, 1, -1)]).toEqual([1, 0]);

@@ -69,6 +69,8 @@ export interface MediaInfo {
     height: number;
     still: boolean;
     interlaced?: true;
+    /** The file leaves its colours out, or all but the first of the three: what they are taken to be (alpha.31). */
+    coloursTaken?: 'bt709' | 'smpte170m';
     /**
      * Frames a second, as FFmpeg says ("29.97 fps"; a28-seek): what Drashti's own x264 encodes time their keyframes
      * by (keyframeGapArgs). Left out for a still, or where FFmpeg gives none.
@@ -117,16 +119,26 @@ export function parseFfmpegInfo(text: string): MediaInfo {
       const still = attached || !/fps|tbr/u.test(line) || line.includes('Main Still Picture');
       // Interlaced (alpha.20): its fields in turn, the top's or the bottom's first.
       const interlaced = /(^|, )(top|bottom)\b/u.test(v[3] ?? '');
+      // Its colours: one name for all three ("bt709"), or "matrix/primaries/transfer", "unknown" for one left out.
+      // With none said a player takes HD's from 720 lines on, and SD's below; of a VP9 or AV1 HD's at every height. One
+      // named alone counts, but not of a VP8 or AV1 (each measured in Electron 44, 26 Dec 2026).
+      const colours = /(?:^|, )((?:bt|fcc|smpte)[^,]*|[^,]*\/[^,]*)/u.exec(v[3] ?? '')?.[1];
+      const codec = v[1] ?? '';
+      const named = /^(bt709|bt470bg|smpte170m)\/unknown\/unknown$/u.exec(colours ?? '')?.[1];
+      const counts = named !== undefined && codec !== 'vp8' && codec !== 'av1';
+      const hd = counts ? named === 'bt709' : codec === 'vp9' || codec === 'av1' || Number(v[5]) >= 720;
+      const taken = (v[2] ?? '').startsWith('yuv') && (named ?? !colours);
       // Its frame rate (a28-seek): "25 fps", "29.97 fps", "1k fps".
       const rate = /, (\d+(?:\.\d+)?)(k?) fps\b/u.exec(line);
       const fps = rate ? Number(rate[1]) * (rate[2] ? 1000 : 1) : NaN;
       video = {
-        codec: v[1] ?? '',
+        codec,
         pixFmt: v[2] ?? '',
         width: Number(v[4]),
         height: Number(v[5]),
         still,
         ...(interlaced ? { interlaced: true as const } : {}),
+        ...(taken ? { coloursTaken: hd ? ('bt709' as const) : ('smpte170m' as const) } : {}),
         ...(!still && Number.isFinite(fps) && fps > 0 ? { fps } : {}),
       };
       continue;

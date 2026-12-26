@@ -352,15 +352,20 @@ export async function streamWatched(app: ElectronApplication, win: Page): Promis
   return stream;
 }
 
-/** A blue wallpaper chosen (what the screens show with nothing up) and a green picture to put up before the video. */
-export async function wallpaperAndPicture(win: Page, dir: string): Promise<string> {
+/**
+ * A blue wallpaper chosen (what the screens show with nothing up) and a green picture to put up before the video.
+ * `halves`: each in two lights of its colour, so that neither, whole and alone, is taken for a blank screen.
+ */
+export async function wallpaperAndPicture(win: Page, dir: string, halves = false): Promise<string> {
   const wall = await makeTestImage(win, join(dir, 'Placeholder wall.png'), {
     color: '#1e3a8a',
+    ...(halves ? { lower: '#3b82f6' } : {}),
     width: 320,
     height: 180,
   });
   const picture = await makeTestImage(win, join(dir, 'Placeholder before.png'), {
     color: '#14532d',
+    ...(halves ? { lower: '#22c55e' } : {}),
     width: 320,
     height: 180,
   });

@@ -1,14 +1,16 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, mkdtemp, open, readFile, rename, rm, stat, type FileHandle } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readFile, rm, stat, type FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { crc32 } from 'node:zlib';
 import { cutText } from '../../../shared/words/text';
 import type { Db } from '../../db/base/database';
 import type { ContentRows } from '../../db/library/content';
 import { MediaRepo } from '../../db/media/media';
 import { PresentationRepo } from '../../db/library/presentations';
+import { renameWhenLetGo } from '../../files/state-file';
 import { realPlaceAsync } from '../../media/contained';
 import { noRoomTo, SaidError } from '../../plain-errors';
 import { makeWorkFolder } from '../deck/leftovers';
@@ -331,9 +333,10 @@ export async function exportKirtanBundle(o: ExportKirtanBundle): Promise<BundleM
     };
     await writeBundleZip(pending, files, o.signal, gate);
     o.signal?.throwIfAborted();
-    await rename(pending, o.output);
+    await renameWhenLetGo(pending, o.output);
   } finally {
-    await rm(work, { recursive: true, force: true });
+    // Held (a scanner on Windows), it stays: the clean-up never decides whether the export worked.
+    await rm(work, { recursive: true, force: true }).catch(() => undefined);
   }
   return manifest;
 }
@@ -346,6 +349,8 @@ export interface OpenBundleOptions {
 export interface OpenKirtanBundle {
   manifest: BundleManifest;
   kirtans: BundleKirtan[];
+  /** The kirtans (their ids) read without a slide change only a later Drashti has. */
+  changesLeftOut: ReadonlySet<string>;
   media: (BundleManifest['media'][number] & { path: string | null })[];
 }
 
@@ -493,18 +498,23 @@ export async function withKirtanBundle<T>(
           if (digest.digest('hex') !== want.sha256) throw new Error('The bundle checksum does not match.');
         }
         const kirtans: BundleKirtan[] = [];
+        const changesLeftOut = new Set<string>();
         const mediaIds = new Set(manifest.media.map((m) => m.id));
         for (const k of manifest.kirtans) {
-          const result = bundleKirtanSchema.safeParse(await bundleJson(join(work, ...k.entry.split('/'))));
+          const kept = await bundleJson(join(work, ...k.entry.split('/')));
+          const result = bundleKirtanSchema.safeParse(kept);
           if (!result.success || result.data.content.presentationId !== k.id)
             throw new Error('The bundle has invalid kirtan data or references.');
           if (bundleMediaIds(result.data.content).some((id) => !mediaIds.has(id)))
             throw new Error('The bundle has an undescribed media reference.');
           kirtans.push(result.data);
+          // The reading changes nothing else (kirtan-bundle-schema.ts, withoutLater).
+          if (!isDeepStrictEqual(result.data, kept)) changesLeftOut.add(k.id);
         }
         return await use({
           manifest,
           kirtans,
+          changesLeftOut,
           media: manifest.media.map((m) => ({
             ...m,
             path: m.entry ? join(work, ...m.entry.split('/')) : null,

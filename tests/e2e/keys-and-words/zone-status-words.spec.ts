@@ -13,6 +13,8 @@ import {
   operatorReady,
   type PageGlobals,
 } from '../helpers/helpers';
+import { PLAIN_COLOURS } from '../helpers/seeing/pixels';
+import { decodePng } from '../helpers/seeing/png-decode';
 import { makeTestVideo } from '../helpers/shows/test-media';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 
@@ -27,7 +29,8 @@ import { sizeOperatorWindow } from '../helpers/seeing/window-size';
  *
  * Here, in White and in Black, in Pro Mode and in Simple Mode at 1280 × 720, with a background video held in its last
  * seconds (its times in the warning's words under LIVE): every such word in sight reads at 4.5:1 or more on what is
- * drawn under it (each box's own background, from the words up), and axe finds nothing serious in the window.
+ * drawn under it, every pixel of it in a picture of the window without those words (a key's face and a pane may be a
+ * gradient, which no style says at a point), and axe finds nothing serious in the window.
  */
 
 const dispatch = (win: Page, command: unknown) =>
@@ -36,16 +39,17 @@ const dispatch = (win: Page, command: unknown) =>
 interface Drawn {
   where: string;
   words: string;
-  ground: string;
-  layers: number;
-  image: boolean;
+  /** Where its letters are. */
+  boxes: { x: number; y: number; width: number; height: number }[];
   /** Its ground at the silk's brightest light, in a colour of glass. */
   lit: string;
 }
 
-/** Every warning's, danger's and success's words in sight: their colour and the colour under them. */
+const STATUS = '.text-warning-fg, .text-danger-fg, .text-success-fg';
+
+/** Every warning's, danger's and success's words in sight: their colour, and where they are. */
 const statusWords = (win: Page): Promise<Drawn[]> =>
-  win.evaluate(() => {
+  win.evaluate((status) => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -59,9 +63,7 @@ const statusWords = (win: Page): Promise<Drawn[]> =>
     };
     const hex = (rgb: number[]) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
     const out: Drawn[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>(
-      '.text-warning-fg, .text-danger-fg, .text-success-fg',
-    )) {
+    for (const el of document.querySelectorAll<HTMLElement>(status)) {
       // Words, not an icon alone (an icon's 3:1 is measured with its control's).
       if (!el.textContent.trim()) continue;
       const box = el.getBoundingClientRect();
@@ -75,41 +77,68 @@ const statusWords = (win: Page): Promise<Drawn[]> =>
         continue;
       // Words hidden from a screen reader are still read by eye (the time bar's times): only what is not drawn is left out.
       if (el.closest('[hidden], [inert]')) continue;
-      const layers: { rgb: number[]; alpha: number }[] = [];
-      let image = false;
       let lit = '';
       for (let at: HTMLElement | null = el; at; at = at.parentElement) {
         const s = getComputedStyle(at);
-        // The still silk of a colour of glass is read twice: on its ground, and on its brightest light through a pane.
+        // The still silk of a colour of glass is read twice: as it lies there, and at its brightest light.
         if (document.documentElement.dataset['material'] === 'glass' && at.matches('[data-light-ground]'))
           lit = getComputedStyle(document.documentElement).getPropertyValue('--console-w1').trim();
-        else if (s.backgroundImage !== 'none') image = true;
-        const paint = read(s.backgroundColor);
-        if (paint.alpha === 0) continue;
-        layers.push(paint);
-        if (paint.alpha === 1) break;
+        if (read(s.backgroundColor).alpha === 1) break;
       }
-      let ground = [0, 0, 0];
-      for (const layer of layers.reverse())
-        ground = layer.rgb.map((v, i) => v * layer.alpha + (ground[i] ?? 0) * (1 - layer.alpha));
+      const boxes: Drawn['boxes'] = [];
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let text = walk.nextNode(); text; text = walk.nextNode()) {
+        // Words for a screen reader alone (the name of a key with a picture on it) lie in one pixel: they are not drawn.
+        const room = text.parentElement?.getBoundingClientRect();
+        if (!text.textContent?.trim() || !room || room.width <= 1 || room.height <= 1) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        for (const { x, y, width, height } of range.getClientRects()) boxes.push({ x, y, width, height });
+      }
+      if (boxes.length === 0) continue;
       const zone = el.closest<HTMLElement>('[data-zone]')?.dataset['zone'] ?? 'no zone';
       out.push({
         where: `${zone}: ${el.dataset['testid'] ?? el.tagName.toLowerCase()} “${el.textContent.trim().slice(0, 40)}”`,
         words: hex(read(style.color).rgb),
-        ground: hex(ground),
-        layers: layers.length,
-        image,
+        boxes,
         lit: lit === '' ? '' : hex(read(lit).rgb),
       });
     }
     return out;
+  }, STATUS);
+
+/** The faintest each of them is on any pixel under its letters, in a picture of the window without them. */
+async function faintest(
+  win: Page,
+  drawn: readonly Drawn[],
+): Promise<{ where: string; words: string; ground: string; ratio: number }[]> {
+  const { width, height, rgba } = decodePng(
+    await win.screenshot({
+      scale: 'css',
+      animations: 'disabled',
+      style: `:is(${STATUS}), :is(${STATUS}) * { color: transparent !important; text-shadow: none !important; }`,
+    }),
+  );
+  return drawn.map(({ where, words, boxes, lit }) => {
+    const grounds = new Set(lit === '' ? [] : [lit]);
+    for (const box of boxes)
+      for (let y = Math.max(0, Math.ceil(box.y)); y < Math.min(height, Math.floor(box.y + box.height)); y++)
+        for (let x = Math.max(0, Math.ceil(box.x)); x < Math.min(width, Math.floor(box.x + box.width)); x++)
+          grounds.add(
+            `#${[...rgba.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`,
+          );
+    const [worst] = [...grounds]
+      .map((ground) => ({ where, words, ground, ratio: contrastRatio(words, ground) }))
+      .sort((a, b) => a.ratio - b.ratio);
+    return worst ?? { where, words, ground: 'nothing read', ratio: 0 };
   });
+}
 
 for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const)
   for (const mode of ['pro', 'simple'] as const)
     test(`${appearance}, ${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1280 × 720: a warning's, a danger's and a success's words read wherever they are drawn`, async () => {
       test.setTimeout(120_000);
-      const { app } = await launchApp();
+      const { app } = await launchApp({}, undefined, {}, PLAIN_COLOURS);
       try {
         const win = await operatorPage(app);
         await operatorReady(win);
@@ -149,10 +178,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const)
           drawn.some((d) => d.where.includes('time-bar-left')),
           `${appearance} ${mode}: the video's time left is read`,
         ).toBe(true);
-        const under = drawn
-          .filter((d) => !d.image && d.layers > 0)
-          .flatMap((d) => [d.ground, ...(d.lit === '' ? [] : [d.lit])].map((ground) => ({ ...d, ground })))
-          .map((d) => ({ ...d, ratio: contrastRatio(d.words, d.ground) }))
+        const under = (await faintest(win, drawn))
           .filter((d) => d.ratio < 4.5)
           .map((d) => `${d.where}: ${d.words} on ${d.ground} ${d.ratio.toFixed(2)}:1`);
         expect(under, `${appearance} ${mode}: status words under 4.5:1`).toEqual([]);

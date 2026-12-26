@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   combineRequestSchema,
@@ -11,6 +11,7 @@ import {
 import { log } from '../../logs/log';
 import type { DetailsRow } from '../../media/playing/media-details';
 import { errorLine } from '../../plain-errors';
+import type { VideoEditSnapshot } from '../../../shared/video-and-sound/video-edit';
 import {
   combinedName,
   combineJoins,
@@ -19,7 +20,8 @@ import {
   combineReadArgs,
 } from './combine-plan';
 import type { ExportFileResult } from '../../../shared/library/export-file';
-import { exportMediaFile } from '../edit/export-file';
+import { exportMediaFile, offeredName } from '../edit/export-file';
+import { emptyAtStart, removeWorkFile } from '../lighter-copies/quit-removal';
 import type { ConvertService, CopyOptions } from '../plan/convert-service';
 import { PiecedVideo } from '../making/pieced-video';
 import type { MediaInfo } from '../plan/plan';
@@ -39,9 +41,12 @@ import { TimeLeft } from '../making/time-left';
  */
 export interface CombineSource {
   mediaId: string;
+  /** Whose file it is in Media: its own, or that of the copy Edit Video made of it. */
+  fileId: string;
   name: string;
   path: string;
   sha256: string;
+  durationMs: number | null;
 }
 export interface CombineDeps {
   mediaDir: string;
@@ -50,6 +55,8 @@ export interface CombineDeps {
   row(
     mediaId: string,
   ): Pick<DetailsRow, 'name' | 'kind' | 'path' | 'sha256' | 'missing' | 'deleted' | 'durationMs'> | null;
+  /** Its Edit Video changes: the copy that has them, or null while that is being made or could not be. */
+  edit?(mediaId: string): Pick<VideoEditSnapshot, 'readyMediaId'> | null;
   conversions: Pick<ConvertService, 'saveCopy' | 'cancelFile'>;
   idle(): boolean;
   /** Copy the checked file into Media as a new video, not listed yet: its media id. */
@@ -118,18 +125,7 @@ export class CombineVideos {
   constructor(private readonly deps: CombineDeps) {
     // What a quit or a crash left of a combine (copied into Media, never listed): chosen now, removed shortly.
     void this.discard({ folder: deps.workDir });
-    // A work file still held (Windows: an FFmpeg that outlived its stop, a scanner) never stops Drashti starting: the
-    // folder is emptied at a later start (a22-review-combine2 S6).
-    try {
-      rmSync(deps.workDir, { recursive: true, force: true });
-    } catch {
-      /* Left for the next start. */
-    }
-    try {
-      mkdirSync(deps.workDir, { recursive: true });
-    } catch {
-      /* A combine then says it could not write in its own folder. */
-    }
+    emptyAtStart(deps.workDir);
   }
   /**
    * Whether what a combine left in Media may be removed now (a22-review-combine2 R-S1, R-S2): nothing playing, on air or
@@ -174,6 +170,7 @@ export class CombineVideos {
       short: [...job.short],
       damaged: [...job.damaged],
       stops: [...job.stops],
+      unedited: [...job.unedited],
     };
   }
   /** Each chosen video as Media holds it now, or why it cannot be combined. */
@@ -185,13 +182,26 @@ export class CombineVideos {
       return `“${row.name}”’s file is missing. Restore it, then Combine again.`;
     const path = join(this.deps.mediaDir, row.path);
     if (!existsSync(path)) return `“${row.name}”’s file is missing. Restore it, then Combine again.`;
-    return { mediaId, name: row.name, path, sha256: row.sha256 };
+    const { name, sha256, durationMs } = row;
+    return { mediaId, fileId: mediaId, name, path, sha256, durationMs };
+  }
+  /** A chosen video to combine: as Edit Video made it, which is how the hall shows it; its own file until that is ready. */
+  private chosen(mediaId: string): { source: CombineSource; unedited: boolean } | string {
+    const own = this.resolve(mediaId);
+    if (typeof own === 'string') return own;
+    const edit = this.deps.edit?.(mediaId);
+    const made = edit?.readyMediaId ? this.resolve(edit.readyMediaId) : null;
+    return made !== null && typeof made !== 'string'
+      ? { source: { ...made, mediaId, name: own.name }, unedited: false }
+      : { source: own, unedited: !!edit };
   }
   /** Why a chosen video is no longer the very file it was when its combine was asked for, in its own words; or null. */
   private changed(sources: readonly CombineSource[]): string | null {
     for (const source of sources) {
-      const now = this.resolve(source.mediaId);
-      if (typeof now === 'string') return now;
+      const own = this.resolve(source.mediaId);
+      const now = source.fileId === source.mediaId ? own : this.resolve(source.fileId);
+      if (typeof own === 'string') return own;
+      if (typeof now === 'string') return CHANGED;
       if (now.path !== source.path || now.sha256 !== source.sha256) return CHANGED;
     }
     return null;
@@ -218,22 +228,24 @@ export class CombineVideos {
         message: 'Several combines are waiting. Let one finish or stop one, then Combine again.',
       };
     const sources: CombineSource[] = [];
-    for (const id of parsed.data.mediaIds) {
-      const source = this.resolve(id);
-      if (typeof source === 'string') return { ok: false, message: source };
-      sources.push(source);
+    const unedited: number[] = [];
+    for (const [at, id] of parsed.data.mediaIds.entries()) {
+      const found = this.chosen(id);
+      if (typeof found === 'string') return { ok: false, message: found };
+      sources.push(found.source);
+      if (found.unedited) unedited.push(at);
     }
     const request = parsed.data;
     const choice = { transition: request.transition, transitionMs: request.transitionMs };
     const known = combineJoins(
-      request.mediaIds.map((id) => this.deps.row(id)?.durationMs ?? 0),
+      sources.map((source) => source.durationMs ?? 0),
       choice,
     );
     const name = combinedName(sources.map((s) => s.name));
     // Also save a copy to a file: chosen now, before anything is made (cancelled: nothing is).
     let copyTo: string | null = null;
     if (request.saveCopy) {
-      copyTo = await this.deps.pickCopy(name);
+      copyTo = await this.deps.pickCopy(offeredName(name, '.mp4'));
       if (copyTo === null) return { ok: true, job: null };
       if (this.closing() || !this.current(sources))
         return { ok: false, message: 'The videos changed while the save dialog was open. Combine again.' };
@@ -253,6 +265,7 @@ export class CombineVideos {
         short: named(sources, known.short),
         damaged: [],
         stops: [],
+        unedited: named(sources, unedited),
         state: 'waiting',
         progress: null,
         leftMs: null,
@@ -425,12 +438,7 @@ export class CombineVideos {
     entry.conversionId = null;
     if (result.ok) this.time.end(entry.work ?? 0);
     // The work file is only a step, as its pieces were: Media keeps its own copy.
-    if (result.ok && result.copy)
-      try {
-        rmSync(result.copy, { force: true });
-      } catch {
-        /* Still held (Windows): the folder is emptied at the next start. */
-      }
+    if (result.ok && result.copy) removeWorkFile(result.copy);
     const listed =
       !this.closed &&
       job.state !== 'stopped' &&

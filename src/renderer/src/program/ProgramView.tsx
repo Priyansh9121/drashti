@@ -37,6 +37,13 @@ function CameraVideo({ stream }: { stream: MediaStream | null }) {
 }
 
 /**
+ * The full-frame picture over the camera, not quite solid. As a wholly solid one went, the stream was black for one
+ * frame now and then (4 times in 41) before the camera was seen, though its pictures had kept coming; under this one it
+ * is there at once (none in 120). A thousandth of the camera moves no colour by half a step of 255.
+ */
+const OVER_CAMERA = 0.999;
+
+/**
  * What the stream shows, on its 1920 x 1080 canvas (see shared/screens/program.ts for the rules). A video input up as the
  * background (Session 50) is in the Slides layout's picture as the hall has it; the Camera layout keeps the
  * stream's own camera (which may be the same input). Whenever the stream shows the hall's picture, in either
@@ -111,7 +118,15 @@ export function ProgramView({
     >
       <CameraVideo stream={camera} />
       {picture.full && (
-        <div style={{ position: 'absolute', inset: 0, background: '#000000' }} data-testid="program-full">
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: '#000000',
+            ...(camera ? { opacity: OVER_CAMERA } : {}),
+          }}
+          data-testid="program-full"
+        >
           {/* The hall's picture (Session 51): its background and slide with the picture-in-picture box over them,
               as the Slides layout draws them; a video input (Session 50) only with a box up. */}
           <Scene

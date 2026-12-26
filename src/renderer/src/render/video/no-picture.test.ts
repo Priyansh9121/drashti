@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIRST_FRAME_MS } from '../../../../shared/screens/no-picture';
-import { tellCannotPlay, watchFirstFrame, watchStart } from './no-picture';
+import { sayAgain, tellCannotPlay, tellNoPicture, watchFirstFrame, watchStart } from './no-picture';
 
 /*
  * A page that said a showing could not play, drawing it after all (alpha.23, a22-halldrop's review, MUST-2): its first
@@ -65,6 +65,29 @@ describe('a page’s first frame after it said a showing could not play (alpha.2
       ['clip-a', 1000],
       ['clip-a', 1000],
     ]);
+  });
+
+  it('says all of it again for the same showing put up once more, as Back does, and once while it stays up (alpha.31)', () => {
+    const [cannot, none] = [vi.fn(() => Promise.resolve(null)), vi.fn(() => Promise.resolve(null))];
+    Object.assign((globalThis as unknown as { drashti: { media: object } }).drashti.media, {
+      cannotPlay: cannot,
+      noPicture: none,
+    });
+    const at = Date.now();
+    const up = () => {
+      const stop = watchStart(new FakeVideo() as unknown as HTMLVideoElement, 'clip-i', () => undefined, at);
+      vi.advanceTimersByTime(2500);
+      stop();
+      for (let twice = 0; twice < 2; twice++) {
+        tellCannotPlay('clip-i', at, 0, { code: 4, message: '' });
+        tellNoPicture('clip-i', at);
+      }
+      return [started, cannot.mock.calls, none.mock.calls].map((calls) => calls.length);
+    };
+    expect(up()).toEqual([1, 1, 1]);
+    expect(up(), 'still up').toEqual([1, 1, 1]);
+    sayAgain('clip-i', at);
+    expect(up(), 'up once more').toEqual([2, 2, 2]);
   });
 
   it('says nothing for a showing it never said could not play, nor for one taken down before it drew', () => {

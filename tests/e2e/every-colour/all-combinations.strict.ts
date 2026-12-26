@@ -3,7 +3,15 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../../src/shared/appearance/colours/approved-look';
-import { combinations, mayGoDark, OUTPUT_SETS, partOf, saidCase, type Combination } from './combinations';
+import {
+  combinations,
+  darkSpells,
+  mayGoDark,
+  OUTPUT_SETS,
+  partOf,
+  saidCase,
+  type Combination,
+} from './combinations';
 import { sizeWindow } from '../helpers/seeing/fit-sweep';
 import { dispatch, LIVE, wallpaperAndPicture } from '../helpers/seeing/hall-looks';
 import {
@@ -38,10 +46,12 @@ const WATCH_MS = 900;
 /** The Simple Mode switch each mode draws (mode-switch.spec.ts). */
 const SWITCH = { pro: '[data-testid="simple-mode-switch"]', simple: '[data-testid="simple-leave"]' } as const;
 
-const only = process.env['A31_ONLY'];
+/** Cases by id, commas between, one named twice run twice (`A31_KEEP`, a folder: every frame of each is kept there). */
+const only = process.env['A31_ONLY']?.split(',');
+const keep = process.env['A31_KEEP'];
 const [part = 1, of = 1] = (process.env['A31_PART'] ?? '1/1').split('/').map(Number);
 const all = combinations(APPROVED_COLOURS_30.map((c) => c.id));
-const mine = only ? all.filter((c) => c.id === only) : partOf(all, part, of);
+const mine = only ? only.flatMap((id) => all.filter((c) => c.id === id)) : partOf(all, part, of);
 
 interface Stage {
   app: ElectronApplication;
@@ -78,6 +88,40 @@ const message = { type: 'showMessage', message: { id: 'placeholder-a31', text: '
 /** The stream's page open (as its preview asks) or closed; nothing goes to the internet. */
 const streamPage = (win: Page, on: boolean) =>
   win.evaluate((watch) => (globalThis as PageGlobals).drashti.stream.watchPreview(watch), on);
+
+const streamShown = (app: ElectronApplication) =>
+  windowShowing(app, (p) => p.url().includes('stream.html'), 'stream');
+
+/**
+ * The app's rule NO CAMERA CHOSEN (shared/screens/program.ts, the Camera layout): the stream shows its camera under the
+ * words, and in place of the hall's Black-out and Wallpaper; with none chosen that is black. So the stream has one here,
+ * Chromium's own moving test picture, as a sabha's has: the rule never applies, and any black on the stream is a fault.
+ */
+async function streamCamera(win: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      win.evaluate(
+        async () => (await (globalThis as PageGlobals).drashti.stream.status()).inputs.cameras.length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const { profiles, activeId } = await d.stream.profiles();
+    const p = profiles.find((x) => x.id === activeId);
+    if (!p) throw new Error('no profile');
+    const saved = await d.stream.saveProfile(p.id, {
+      name: p.name,
+      url: p.url,
+      preset: p.preset,
+      camera: (await d.stream.status()).inputs.cameras[0] ?? null,
+      sound: null,
+      soundDelayMs: 0,
+      mixOwnSound: false,
+    });
+    if (!saved.ok) throw new Error(saved.message);
+  });
+}
 
 /** The last screen of the set turned off, or on again. */
 const lastScreen = async (s: Stage, enabled: boolean) => {
@@ -230,7 +274,7 @@ async function chooseColour(win: Page, id: string): Promise<void> {
 /** The app with this set of screens open, and what its live states need in the library. */
 async function open(outputs: number, chromiumLog: string, dir: string): Promise<Stage> {
   const { app } = await launchApp(
-    { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '3' },
+    { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '3', DRASHTI_TEST_FAKE_DEVICES: '1' },
     undefined,
     {},
     chromiumLogArgs(chromiumLog),
@@ -243,6 +287,7 @@ async function open(outputs: number, chromiumLog: string, dir: string): Promise<
   for (const role of OUTPUT_SETS[outputs] ?? []) {
     if (role === 'stream') {
       await streamPage(win, true);
+      await streamCamera(win);
       continue;
     }
     const on = displays.slice(at, (at += role === 'keyfill' ? 2 : 1)).map((x) => x.id);
@@ -267,7 +312,7 @@ async function open(outputs: number, chromiumLog: string, dir: string): Promise<
   }
   await expect.poll(() => outputPages(app).length).toBe(at);
   for (const page of outputPages(app)) await outputReady(page);
-  const picture = await wallpaperAndPicture(win, dir);
+  const picture = await wallpaperAndPicture(win, dir, true);
   const videos = [];
   for (const [i, hue] of [30, 210].entries())
     videos.push(
@@ -305,6 +350,7 @@ async function open(outputs: number, chromiumLog: string, dir: string): Promise<
 for (const outputs of OUTPUT_SETS.keys()) {
   const cases = mine.filter((c) => c.outputs === outputs);
   if (cases.length === 0) continue;
+  const roles: readonly string[] = OUTPUT_SETS[outputs] ?? [];
   test(`all combinations with ${(OUTPUT_SETS[outputs] ?? []).join(' + ')}: ${String(cases.length)} cases`, async () => {
     test.setTimeout(120_000 + cases.length * 20_000);
     const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-all-'));
@@ -312,7 +358,7 @@ for (const outputs of OUTPUT_SETS.keys()) {
     const s = await open(outputs, chromiumLog, dir);
     const failed: string[] = [];
     try {
-      for (const c of cases) {
+      for (const [n, c] of cases.entries()) {
         try {
           // Chosen in Pro Mode, as an operator must: Simple Mode keeps the colour as it is.
           if ((await s.win.locator(SWITCH.simple).count()) > 0) await s.win.locator(SWITCH.simple).dblclick();
@@ -324,7 +370,11 @@ for (const outputs of OUTPUT_SETS.keys()) {
             (motion) => (globalThis as PageGlobals).drashti.appearance.setMotion(motion),
             c.motion === 'reduced' ? ('off' as const) : ('calm' as const),
           );
-          if ((OUTPUT_SETS[outputs] as readonly string[]).includes('stream')) await streamPage(s.win, true);
+          if (roles.includes('stream')) {
+            await streamPage(s.win, true);
+            const camera = (await streamShown(s.app)).getByTestId('program-camera');
+            await expect(camera).toHaveAttribute('data-on', 'yes');
+          }
           await putUp(s, c.live);
           // Simple Mode keeps the screens, colours and box as they are, so all is up before it.
           if (c.mode === 'simple') await s.win.locator(SWITCH.pro).dblclick();
@@ -335,25 +385,55 @@ for (const outputs of OUTPUT_SETS.keys()) {
             { name: 'LIVE', page: s.win, part: `${LIVE} [data-testid="scene"]` },
             ...outputPages(s.app).map((page, i) => ({ name: `screen ${String(i + 1)}`, page })),
           ];
-          if ((OUTPUT_SETS[outputs] as readonly string[]).includes('stream') && c.change !== 'streamStop')
-            watched.push({
-              name: 'stream',
-              page: await windowShowing(s.app, (p) => p.url().includes('stream.html'), 'stream'),
-            });
-          const rec = await recordNeverBlank(s.app, watched, { chromiumLog });
+          if (roles.includes('stream') && c.change !== 'streamStop')
+            watched.push({ name: 'stream', page: await streamShown(s.app) });
+          const pair = new Set<string>();
+          for (const w of watched)
+            if (w.name.startsWith('screen ') && (await w.page.locator('[data-feed]').count()) > 0)
+              pair.add(w.name);
+          const rec = await recordNeverBlank(s.app, watched, {
+            chromiumLog,
+            ...(keep ? { keepFrames: join(keep, `${c.id}-${String(n)}`) } : {}),
+          });
           const asked = rec.mark(c.change);
           await change(s, c);
           const tookMs = Date.now() - asked;
           await letTimePass(s.win, WATCH_MS, 'every screen watched after the change');
           const report = await rec.stop();
+          const { state } = await s.win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
           const wrong: string[] = [];
           for (const w of watched) {
-            const f = faultsOf(screenOf(report, w.name));
+            const screen = screenOf(report, w.name);
+            const f = faultsOf(screen);
             const isWindow = w.name === 'operator';
-            if (isWindow || !mayGoDark(c))
+            const kind =
+              w.name === 'stream'
+                ? 'stream'
+                : pair.has(w.name)
+                  ? 'pair'
+                  : w.name.startsWith('screen ')
+                    ? 'hall'
+                    : 'window';
+            const live = {
+              covered: state.blackout || state.wallpaper,
+              slide: state.layers.slide !== null,
+            };
+            // The faults of one kind; what is let be is said in the log, by its name.
+            const wrongly = (fault: 'black' | 'blank') => {
+              const frames = screen.frames.map((x) => ({ t: x.t, dark: x[fault], lit: x.lit }));
+              const spells = darkSpells(frames, kind, live, report.until);
+              for (const why of ['pair', 'words'] as const)
+                if (spells[why].length)
+                  console.log(
+                    `A31_LET_BE ${why} ${c.id} ${w.name} ${fault}: ${said(report, spells[why]).join('; ')}`,
+                  );
+              return spells.faults;
+            };
+            // Black-out leaves the stream its camera.
+            if (isWindow || w.name === 'stream' || !mayGoDark(c))
               for (const [fault, spans] of [
-                ['black', f.black],
-                ['blank', f.blank],
+                ['black', wrongly('black')],
+                ['blank', wrongly('blank')],
               ] as const)
                 if (spans.length && !(c.change === 'screenOff' && !isWindow && w.name !== 'LIVE'))
                   wrong.push(`${w.name} ${fault}: ${said(report, spans).join('; ')}`);

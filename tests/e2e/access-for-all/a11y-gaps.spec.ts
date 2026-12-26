@@ -1,3 +1,4 @@
+import type { BrowserWindow } from 'electron';
 import { ACTIVE_PAINTS, DEFAULT_LIGHT } from '../helpers/seeing/approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
@@ -22,6 +23,7 @@ import {
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from '../helpers/shows/placeholder-show';
 import { makeSlides } from '../helpers/shows/placeholder-slides';
 import { makeTestTone } from '../helpers/shows/test-media';
+import { PLAIN_COLOURS } from '../helpers/seeing/pixels';
 import { dispatch, row } from '../helpers/seeing/time-bar-helpers';
 
 /*
@@ -134,9 +136,13 @@ test('in forced colours (a Windows contrast theme) the chosen tab and the focus 
 
 // D6: the approved Console keeps its quiet 1px rest line. Hold the original3:1 floor on BOTH
 // neighbours during hover, keyboard focus and actual dragging, for every approved palette.
-test('Console divider lines retain their quiet paint and meet 3:1 on both neighbours when active, all 55 colours', async () => {
+// At one pixel to a px, as most halls' screens draw: half a pixel off, a line of 1 px is smeared over two there.
+test('Console divider lines retain their quiet paint and meet 3:1 on both neighbours when active, in every colour', async () => {
   test.setTimeout(180_000);
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id });
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id }, undefined, {}, [
+    ...PLAIN_COLOURS,
+    '--force-device-scale-factor=1',
+  ]);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -144,63 +150,100 @@ test('Console divider lines retain their quiet paint and meet 3:1 on both neighb
     expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'))).toEqual(
       { ok: true },
     );
-    const readPairs = (quiet: string) =>
-      win.evaluate((quiet) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 1;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) throw new Error('No colour reader');
-        const pixel = () =>
-          `#${[...ctx.getImageData(0, 0, 1, 1).data]
-            .slice(0, 3)
-            .map((c) => c.toString(16).padStart(2, '0'))
-            .join('')}`;
-        const columns = ['left', 'middle', 'right'].map((zone) => {
-          const column = document.querySelector(`[data-testid="column-${zone}"]`);
-          if (!column) throw new Error(`Missing ${zone} column`);
-          if (zone !== 'right') return column;
-          const live = column.querySelector(':scope > [data-arrangement-slot="live"]');
-          if (!live) throw new Error("Missing the right column's LIVE slot");
-          return live;
-        });
-        return ['list', 'live'].flatMap((divider, i) => {
-          const zone = ['left', 'middle'][i] ?? '';
-          const line = document.querySelector(
-            `[data-arrangement-divider="${divider}"] > [role="separator"] > span`,
-          );
-          if (!line) throw new Error(`Missing ${divider} divider line`);
-          return [columns[i], columns[i + 1]].map((column) => {
-            if (!column) throw new Error('Missing divider neighbour');
-            const backgrounds: string[] = [];
-            for (let el: Element | null = column; el; el = el.parentElement)
-              backgrounds.unshift(getComputedStyle(el).backgroundColor);
-            ctx.clearRect(0, 0, 1, 1);
-            for (const background of backgrounds) {
-              ctx.fillStyle = background;
-              ctx.fillRect(0, 0, 1, 1);
-            }
-            if (ctx.getImageData(0, 0, 1, 1).data[3] !== 255)
-              throw new Error('Unresolved native column background');
-            const neighbour = pixel();
-            ctx.fillStyle = getComputedStyle(line).backgroundColor;
-            ctx.fillRect(0, 0, 1, 1);
-            return {
-              divider: zone,
-              neighbour: column.closest('[data-testid^="column-"]')?.getAttribute('data-testid') ?? null,
-              ground: neighbour,
-              line: pixel(),
-              approved: (() => {
-                ctx.fillStyle = neighbour;
-                ctx.fillRect(0, 0, 1, 1);
-                ctx.fillStyle = quiet;
-                ctx.fillRect(0, 0, 1, 1);
-                return pixel();
-              })(),
-              width: line.getBoundingClientRect().width,
-            };
+    /** Both dividers on both their sides; `as`, the state asked of a divider's target: whether it has it. */
+    const readPairs = (quiet: string, as = '*') =>
+      win.evaluate(
+        ({ quiet, as }) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 1;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) throw new Error('No colour reader');
+          const pixel = () =>
+            `#${[...ctx.getImageData(0, 0, 1, 1).data]
+              .slice(0, 3)
+              .map((c) => c.toString(16).padStart(2, '0'))
+              .join('')}`;
+          const columns = ['left', 'middle', 'right'].map((zone) => {
+            const column = document.querySelector(`[data-testid="column-${zone}"]`);
+            if (!column) throw new Error(`Missing ${zone} column`);
+            if (zone !== 'right') return column;
+            const live = column.querySelector(':scope > [data-arrangement-slot="live"]');
+            if (!live) throw new Error("Missing the right column's LIVE slot");
+            return live;
           });
-        });
-      }, quiet);
+          return ['list', 'live'].flatMap((divider, i) => {
+            const zone = ['left', 'middle'][i] ?? '';
+            const line = document.querySelector(
+              `[data-arrangement-divider="${divider}"] > [role="separator"] > span`,
+            );
+            if (!line) throw new Error(`Missing ${divider} divider line`);
+            return [columns[i], columns[i + 1]].map((column) => {
+              if (!column) throw new Error('Missing divider neighbour');
+              const backgrounds: string[] = [];
+              for (let el: Element | null = column; el; el = el.parentElement)
+                backgrounds.unshift(getComputedStyle(el).backgroundColor);
+              ctx.clearRect(0, 0, 1, 1);
+              for (const background of backgrounds) {
+                ctx.fillStyle = background;
+                ctx.fillRect(0, 0, 1, 1);
+              }
+              if (ctx.getImageData(0, 0, 1, 1).data[3] !== 255)
+                throw new Error('Unresolved native column background');
+              const neighbour = pixel();
+              ctx.fillStyle = getComputedStyle(line).backgroundColor;
+              ctx.fillRect(0, 0, 1, 1);
+              return {
+                divider: zone,
+                neighbour: column.closest('[data-testid^="column-"]')?.getAttribute('data-testid') ?? null,
+                ground: neighbour,
+                line: pixel(),
+                approved: (() => {
+                  ctx.fillStyle = neighbour;
+                  ctx.fillRect(0, 0, 1, 1);
+                  ctx.fillStyle = quiet;
+                  ctx.fillRect(0, 0, 1, 1);
+                  return pixel();
+                })(),
+                is: line.parentElement?.matches(as) === true,
+                width: line.getBoundingClientRect().width,
+                box: (({ x, y, width, height }) => ({ x, y, width, height }))(line.getBoundingClientRect()),
+              };
+            });
+          });
+        },
+        { quiet, as },
+      );
+    // The line as it is drawn and the pixel on each side of it, at three heights: a column's own colour does not say what
+    // stands beside the line where the still silk, or a gap between two panes, does (styles/glass-material.css). Read by
+    // Main: the page's own screenshot takes the mouse off what it points at.
+    const operator = await app.browserWindow(win);
+    // One small picture for both sides.
+    const ratiosDrawn = async (box: { x: number; y: number; width: number; height: number }) => {
+      const part = {
+        x: Math.floor(box.x) - 4,
+        y: Math.round(box.y),
+        width: Math.ceil(box.width) + 8,
+        height: Math.floor(box.height),
+      };
+      const drawn = await operator.evaluate(
+        async (w: BrowserWindow, { part, from, to }) => {
+          const picture = await w.webContents.capturePage(part, { stayHidden: true });
+          const { width, height } = picture.getSize();
+          if (width !== part.width || height !== part.height)
+            throw new Error(`Not one pixel to a px: ${String(width)} × ${String(height)}`);
+          const bits = picture.toBitmap();
+          return [0.25, 0.5, 0.75].map((share) =>
+            [Math.floor((from + to) / 2), from - 1, to].map((x) => {
+              const start = (Math.floor(height * share) * width + x) * 4;
+              const [b = 0, g = 0, r = 0] = bits.subarray(start, start + 3);
+              return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+            }),
+          );
+        },
+        { part, from: Math.round(box.x) - part.x, to: Math.round(box.x + box.width) - part.x },
+      );
+      return drawn.flatMap(([line = '', ...beside]) => beside.map((ground) => contrastRatio(line, ground)));
+    };
     const evidence: { id: string; name: string; state: string; divider: string; ratios: number[] }[] = [];
     for (const palette of ACTIVE_PAINTS) {
       expect(
@@ -220,44 +263,51 @@ test('Console divider lines retain their quiet paint and meet 3:1 on both neighb
       for (const [index, divider] of ['list', 'live'].entries()) {
         const zone = ['left', 'middle'][index];
         const splitter = win.locator(`[data-arrangement-divider="${divider}"] > [role="separator"]`);
-        const check = async (state: string) => {
+        const check = async (state: string, as: ':hover' | ':focus-visible' | ':active') => {
+          let ratios: number[] = [];
+          const held: boolean[] = [];
           await expect
             .poll(
               async () => {
-                const pairs = (await readPairs(palette.t.ln)).filter((pair) => pair.divider === zone);
-                return (
-                  pairs.length === 2 && pairs.every((pair) => contrastRatio(pair.line, pair.ground) >= 3)
-                );
+                const pairs = (await readPairs(palette.t.ln, as)).filter((pair) => pair.divider === zone);
+                held.push(...pairs.map((pair) => pair.is));
+                const [one] = pairs;
+                if (!one || pairs.length !== 2) return false;
+                ratios = pairs.map((pair) => contrastRatio(pair.line, pair.ground));
+                if (ratios.some((ratio) => ratio < 3)) return false;
+                ratios.push(...(await ratiosDrawn(one.box)));
+                return ratios.every((ratio) => ratio >= 3);
               },
-              { message: `${palette.name}: ${divider} ${state}, both neighbours at3:1` },
+              {
+                message: `${palette.name}: ${divider} ${state}, both neighbours at3:1`,
+                intervals: [20, 50, 100, 250, 500],
+              },
             )
             .toBe(true);
-          const pairs = (await readPairs(palette.t.ln)).filter((pair) => pair.divider === zone);
-          expect(pairs).toHaveLength(2);
-          const ratios = pairs.map((pair) => contrastRatio(pair.line, pair.ground));
+          expect(held.every(Boolean), `${palette.name}: ${divider} is ${as} whenever it is read`).toBe(true);
+          expect(ratios).toHaveLength(8);
           for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(3);
           evidence.push({ id: palette.id, name: palette.name, state, divider, ratios });
         };
         await splitter.hover();
-        expect(await splitter.evaluate((el) => el.matches(':hover'))).toBe(true);
-        await check('hover');
+        await check('hover', ':hover');
         await win.mouse.move(1, 1);
         await splitter.focus();
         await win.keyboard.press('Shift+Tab');
         await win.keyboard.press('Tab');
-        expect(await splitter.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
-        await check('keyboard');
-        await splitter.evaluate((el) => (el as HTMLElement).blur());
-        const box = await splitter.boundingBox();
-        if (!box) throw new Error('Missing divider target');
+        await check('keyboard', ':focus-visible');
+        const box = await splitter.evaluate((el) => {
+          (el as HTMLElement).blur();
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return { x, y, width, height };
+        });
         const x = box.x + box.width / 2,
           y = box.y + box.height / 2;
         await win.mouse.move(x, y);
         await win.mouse.down();
         try {
           await win.mouse.move(x + 8, y);
-          expect(await splitter.evaluate((el) => el.matches(':active'))).toBe(true);
-          await check('drag');
+          await check('drag', ':active');
           await win.mouse.move(x, y);
         } finally {
           await win.mouse.up();

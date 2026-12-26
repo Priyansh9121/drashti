@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../../../src/shared/appearance/colours/approved-look';
 import { NAME_MAX } from '../../../../src/shared/video-and-sound/media-removal';
-import { kitIn, ringLeast, ringSeen, thingOf, told, wrongNames } from './everyone';
+import { CHAT_POP, kitIn, ringLeast, ringSeen, thingOf, told, wrongNames } from './everyone';
 import { faultsIn, inTheirPlace, ownWords, SCRIPTS, seenAs } from '../../every-colour/scripts';
 import {
   faintWords,
@@ -16,7 +16,7 @@ import {
   wordKinds,
   wordsOnWords,
 } from '../../every-colour/seen';
-import { outFolder, showUp, Walk } from '../../helpers/walk';
+import { outFolder, roomsNotEnded, showUp, Walk } from '../../helpers/walk';
 import { problemsNow } from '../../helpers/seeing/fit-sweep';
 import { chooseMenuItem, type PageGlobals, windowShowing } from '../../helpers/helpers';
 import { type Decoded, decodePng } from '../../helpers/seeing/png-decode';
@@ -142,7 +142,9 @@ async function rings(
   met: Set<string>,
   rest: Decoded,
 ): Promise<string[]> {
-  const kinds = (await kindsOn(page, root)).filter((k) => !k.off && !met.has(k.kind));
+  const kinds = (await kindsOn(page, root)).filter(
+    (k) => !k.off && !met.has(k.kind) && !CHAT_POP.test(k.name),
+  );
   if (kinds.length === 0) return [];
   const contrast = await page.evaluate(() => matchMedia('(forced-colors: active)').matches);
   const read = await ringsAtOnce(page, cdp, kinds, rest);
@@ -306,6 +308,19 @@ test('every place, what a screen reader is told of it', async () => {
     for (const line of wrongNames(lines)) walk.bad(key, line);
   });
   await walk.everywhere('reader', OUT);
+});
+
+/*
+ * A walk is as long as A31_MINUTES, and each begins at the same room: the last ones, the slide editor's, had no time left.
+ * From the room the reader's walk was in when it stopped, each is gone through here to open all it has, for as long as
+ * that takes (hard-everyone-met reads what was met).
+ */
+test('the rooms the reader’s walk had no time for: everything in them opens and closes', async () => {
+  const walk: Walk = new Walk(app, win, () => Promise.resolve(), {
+    minutes: 25,
+    rooms: (names) => roomsNotEnded(names, join(OUT, 'reader.txt')),
+  });
+  await walk.everywhere('rest', OUT);
 });
 
 test('every place, with a person’s own words in every script', async () => {

@@ -14,11 +14,16 @@ import { sizeOperatorWindow } from '../helpers/seeing/window-size';
  */
 function film(file: string): string {
   const colours = "geq=r='255*X/W':g='255*Y/H':b='if(lt(X,W/3),200,40)'";
+  // Said in the picture itself, all three as a camera says them: asked for of the encoder, two were lost, and a small file
+  // that says only one is played in the colours of old television where the processor decodes it (GitHub's Windows).
+  const hd = 'colorspace=bt709:color_primaries=bt709:color_trc=bt709';
   const r = spawnSync(testFfmpeg() ?? '', [
     ...['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi'],
-    ...['-i', `color=c=black:s=1280x720:r=25:d=1,format=gbrp,${colours},scale=out_color_matrix=bt709`],
-    ...['-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '8', '-threads:v', '1'],
-    ...['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', file],
+    ...[
+      '-i',
+      `color=c=black:s=1280x720:r=25:d=1,format=gbrp,${colours},scale=out_color_matrix=bt709,format=yuv420p,setparams=${hd}`,
+    ],
+    ...['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '8', '-threads:v', '1', file],
   ]);
   expect(r.status, `the bundled FFmpeg made the film: ${String(r.stderr)}`).toBe(0);
   return file;

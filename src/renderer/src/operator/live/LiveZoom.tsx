@@ -10,7 +10,7 @@ import { engineNow } from '../../render/timer/clock';
 import { cx } from '../../ui/drawing/cx';
 import { IconButton } from '../../ui/buttons/Button';
 import { Bookmark, RotateCcw, ZoomIn, ZoomOut } from '../../ui/drawing/icons';
-import { useNotice } from '../actions';
+import { answered, useNotice } from '../notices/notice-store';
 import { draggedTo } from './live-drag';
 import { zoomTargetOf } from '../../web/viewer/live-zoom';
 import { useMode } from '../top-bar/mode-store';
@@ -312,9 +312,7 @@ export function LiveZoomControls({ className }: { className?: string } = {}) {
           data-testid="live-zoom-keep"
           className={ROOM_BESIDE_COVER}
           onClick={() => {
-            void window.drashti.media.keepLiveZoom().then((r) => {
-              useNotice.setState({ text: r.ok ? null : r.message });
-            });
+            void window.drashti.media.keepLiveZoom().then(answered);
           }}
         />
       )}

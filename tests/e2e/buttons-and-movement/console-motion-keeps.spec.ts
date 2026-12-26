@@ -1091,6 +1091,68 @@ for (const c of CASES)
     }
   });
 
+test('a button the mouse comes back to right after the show changed starts nothing, and swells at the first move after that', async () => {
+  test.setTimeout(120_000);
+  const bold = MOTION_RUNS[0];
+  if (!bold) throw new Error('no Bold run');
+  const { app, win } = await launchMotionApp(NETWORK_ENV);
+  try {
+    await onScreen(win, true);
+    await applyRun(win, bold);
+    const network = win.getByTestId('open-network');
+    const icon = network.locator(':scope > [data-console-icon]');
+    const at = await centre(icon);
+    // Only a round whose way back to the button fell within the way back of its icon is judged, and one of six must.
+    let away = Infinity;
+    for (let n = 0; n < 6 && away > 300; n++) {
+      await neutral(win);
+      await quietOver(win);
+      await win.mouse.move(at.x, at.y);
+      await expect(icon).toHaveCSS('scale', '1.1');
+      const seen = icon.evaluate(
+        (node, ms) =>
+          new Promise<{ away: number; back: number[] }>((done) => {
+            const button = node.parentElement;
+            let left = Infinity;
+            let over = Infinity;
+            const back: number[] = [];
+            button?.addEventListener('pointerleave', () => (left = performance.now()), { once: true });
+            button?.addEventListener(
+              'pointerenter',
+              () => {
+                over = performance.now();
+                const look = () => {
+                  back.push(Number.parseFloat(getComputedStyle(node).scale) || 1);
+                  if (performance.now() - over < ms) requestAnimationFrame(look);
+                  else done({ away: over - left, back });
+                };
+                requestAnimationFrame(look);
+              },
+              { once: true },
+            );
+          }),
+        QUIET_MS / 2,
+      );
+      await win.mouse.move(at.x, at.y + 60);
+      await changeShow(win, win);
+      await win.mouse.move(at.x, at.y);
+      const { away: ms, back } = await seen;
+      away = ms;
+      if (away <= 300)
+        expect(
+          back.filter((scale, i) => scale > (back[i - 1] ?? scale)),
+          'its icon never grows',
+        ).toEqual([]);
+    }
+    expect(away, 'one round fell within the way back').toBeLessThanOrEqual(300);
+    await quietOver(win);
+    await win.mouse.move(at.x + 1, at.y);
+    await expect(icon, 'the first move after that swells it').toHaveCSS('scale', '1.1');
+  } finally {
+    await app.close();
+  }
+});
+
 test('M1-07, a menu’s exit wears the menu’s own colours in a dark and in a light colour', async () => {
   test.setTimeout(120_000);
   const c = CASES.find((k) => k.name.startsWith('M1-07'));

@@ -265,6 +265,46 @@ describe.runIf(available)('one prepared video, original untouched', () => {
     );
     expect(pixel(blue.output, 1)[2]).toBeGreaterThan(180);
   });
+  it.each([
+    // [the film, what it says of its matrix and of the rest, its edit, what the copy says of all three]
+    ['1280x720', 'unknown', 'unknown', { crop: { x: 0, y: 0, w: 0.3, h: 0.3 } }, 'bt709'],
+    ['640x360', 'unknown', 'unknown', { frame: '16:9', crop: { x: 0, y: 0, w: 0.5, h: 0.5 } }, 'smpte170m'],
+    ['640x360', 'bt709', 'unknown', { crop: { x: 0, y: 0, w: 0.3, h: 0.3 } }, 'bt709'],
+    ['1280x720', 'smpte170m', 'smpte170m', { crop: { x: 0, y: 0, w: 0.9, h: 0.9 } }, 'smpte170m'],
+  ] as const)(
+    'a film of %s that says %s, then %s, keeps its colours in its copy',
+    (...[size, matrix, rest, picture, says]) => {
+      const file = join(dir, `colours-${size}-${matrix}-${rest}.mp4`);
+      ff([
+        ...['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=black:s=${size}:r=25:d=1`, '-vf'],
+        `format=yuv420p,geq=lum=86:cb=113:cr=194,setparams=range=tv:color_primaries=${rest}:color_trc=${rest}:colorspace=${matrix}`,
+        ...['-c:v', 'libx264', '-preset', 'ultrafast', '-threads:v', '1', file],
+      ]);
+      const info = parseFfmpegInfo(ff(['-i', file, '-f', 'null', '-']).stderr.toString());
+      expect(info.video?.coloursTaken).toBe(rest === 'unknown' ? says : undefined);
+      const recipe = { ...PLAIN_VIDEO_EDIT, picture: { ...PLAIN_VIDEO_EDIT.picture, ...picture } };
+      const output = join(dir, `colours-${size}-${matrix}-${rest}-edited.mp4`);
+      ff(editPlan({ file, recipe, info, identity: 'colours' }).args(output));
+      const said = ff(['-i', output, '-f', 'null', '-']).stderr.toString();
+      expect(/yuv420p\([^)]*\)/u.exec(said)?.[0]).toMatch(new RegExp(`\\b${says}, progressive`, 'u'));
+      expect(parseFfmpegInfo(said).video?.coloursTaken).toBeUndefined();
+      // The very same numbers, now with their meaning beside them.
+      const raw = [
+        '-frames:v',
+        '1',
+        '-vf',
+        'crop=2:2:20:20',
+        '-pix_fmt',
+        'yuv444p',
+        '-f',
+        'rawvideo',
+        'pipe:1',
+      ];
+      const bytes = ff(['-loglevel', 'error', '-i', output, ...raw]).stdout;
+      for (const [at, was] of [86, 113, 194].entries())
+        expect(Math.abs((bytes[at * 4] ?? 0) - was)).toBeLessThanOrEqual(2);
+    },
+  );
   it('keeps generated transparency through a prepared WebM', () => {
     const input = join(dir, 'Transparent placeholder.mov');
     ff([

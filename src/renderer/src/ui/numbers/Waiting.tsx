@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { followShow31, showSaid } from '../../motion/showpieces/show-asked';
 import { Words31 } from '../movement/Answers31';
-import { cx } from '../drawing/cx';
 import { watching31 } from '../lists/in-sight';
 import './waiting.css';
 
@@ -155,7 +154,7 @@ export function Waiting({
 }
 
 /** How long a wait goes unsaid: most answers come sooner, and a word that flashes up and away is noise. */
-const LONG_WAIT_MS = 500;
+const LONG_WAIT_MS = 400;
 /** Whether the wait has gone on that long, or is `known` to be long from its start. */
 export function useLongWait(known = false): boolean {
   const [long, setLong] = useState(known);
@@ -179,17 +178,13 @@ export function LateWait({ size, children }: { size: number; children: ReactNode
 export function WaitWords({
   children,
   kind = waitingFor(children),
-  done,
-  className,
 }: {
   children: string;
   kind?: WaitingKind;
-  done?: number | undefined;
-  className?: string;
 }) {
   return (
-    <span className={cx('inline-flex min-w-0 items-center gap-1.5', className)}>
-      <Waiting kind={kind} size={14} done={done} />
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <Waiting kind={kind} size={14} />
       <Words31>{children}</Words31>
     </span>
   );

@@ -99,6 +99,13 @@ describe('Save picture… (Session 55, Part 5)', () => {
       message: 'Drashti could not make this picture: it could not be read.',
     });
     expect(existsSync(join(dir, 'Sticker.png'))).toBe(false);
+    // The stick it is saved to is what is full, not this computer's drive (alpha.31).
+    const full = () => Promise.reject(Object.assign(new Error('placeholder full'), { code: 'ENOSPC' }));
+    expect(await savePicture(webp, 'webp', join(dir, 'Sticker.png'), null, full)).toEqual({
+      ok: false,
+      message:
+        'The picture could not be saved there. The drive is full. Free some space on it, or choose another drive.',
+    });
     const gone = await savePicture(join(dir, 'gone.png'), 'png', join(dir, 'Gone.png'), null, () =>
       Promise.resolve(true),
     );

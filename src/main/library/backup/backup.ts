@@ -21,8 +21,8 @@ import {
   writeFileSync,
   writeSync,
 } from 'node:fs';
-import { copyFile, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative } from 'node:path';
+import { copyFile, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
@@ -31,12 +31,20 @@ import { indexesAnewAtStart, searchAnewAtStart } from '../../db/library/backgrou
 import type { Db } from '../../db/base/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../../import/media/media-store';
 import { TRIM_RECORDS_FILE } from '../../convert/trim/trim-records';
-import { renameThroughLock, throughLock, throughLockLater } from '../../files/state-file';
+import { folderEntries } from '../../files/folder-entries';
+import {
+  removeSync,
+  removeWhenLetGo,
+  renameThroughLock,
+  throughLock,
+  throughLockLater,
+} from '../../files/state-file';
 import { SHARPENED_DIR } from '../../media/pictures/sharpened';
 import { BLURRED_DIR } from '../../media/pictures/blurred';
 import { DISPLAY_DIR } from '../../media/pictures/display-copies';
 import { realPlace } from '../../media/contained';
 import {
+  ORIGINALS_DIR,
   ORIGINALS_STAGING_DIR,
   originalRelative,
   retainedOriginals,
@@ -106,6 +114,8 @@ export interface BackupNote {
    * the library and everything else were still backed up. Not in `originals`; a check and a restore know.
    */
   originalsLeftOut?: LeftOutOriginal[];
+  /** Media files that could not be read when it was made (alpha.31), by name: not in it. */
+  mediaUnread?: string[];
 }
 
 const originalSchema = z.object({
@@ -135,25 +145,43 @@ const noteSchema: z.ZodType<BackupNote> = z.object({
     .array(originalSchema.extend({ name: z.string().max(1000).optional() }))
     .max(100_000)
     .optional(),
+  mediaUnread: z.array(z.string()).max(1_000_000).optional(),
 });
 
-/** A note as it is read (null when it is missing or not a backup's note). */
-export function readNote(folder: string): BackupNote | null {
+/**
+ * A backup's note as it is now: null when there is none, or what is there is no note; 'unread' when it is there and
+ * cannot be read (kept only online by OneDrive, held by another program, a bad sector): its backup may be whole.
+ */
+export function noteNow(folder: string): BackupNote | 'unread' | null {
+  let text: string;
   try {
-    return noteSchema.parse(JSON.parse(readFileSync(join(folder, NOTE), 'utf8')));
+    text = readFileSync(join(folder, NOTE), 'utf8');
+  } catch (error) {
+    return errorCode(error) === 'ENOENT' ? null : 'unread';
+  }
+  try {
+    return noteSchema.parse(JSON.parse(text));
   } catch {
     return null;
   }
 }
 
+/** A note as it is read (null when it is missing, cannot be read or is not a backup's note). */
+export function readNote(folder: string): BackupNote | null {
+  const note = noteNow(folder);
+  return note === 'unread' ? null : note;
+}
+
 const manifestSchema = z.object({ files: z.array(z.string().min(1).max(1024)).max(1_000_000) });
+
+/** A plain path inside the pool: nothing that climbs out of it. */
+const inThePool = (path: string) => !isAbsolute(path) && !path.split(/[\\/]/u).includes('..');
 
 /** The media files a scheduled backup needs from its pool, or null when its list cannot be read. */
 export function readManifest(folder: string): string[] | null {
   try {
     const files = manifestSchema.parse(JSON.parse(readFileSync(join(folder, MANIFEST), 'utf8'))).files;
-    // Only plain paths inside the pool: nothing that climbs out of it.
-    return files.every((f) => !isAbsolute(f) && !f.split(/[\\/]/u).includes('..')) ? files : null;
+    return files.every(inThePool) ? files : null;
   } catch {
     return null;
   }
@@ -221,17 +249,22 @@ const LEFT_OUT = new Set([
   ORIGINALS_STAGING_DIR,
   PROXY_WORK_DIR,
 ]);
+/**
+ * A song's drawn shape (alpha.31, convert/edit/video-analysis.ts), left out too: it is made again as the song plays, and
+ * a plain line stands there until then. A video's goes along: its editor waits for it.
+ */
+const SONG_SHAPE = /^video-analysis[\\/][0-9a-f]{64}-song-v\d+\.json$/u;
 
 /**
  * The files in a folder and below (regular files only, symbolic links not followed), with their sizes.
- * A media folder's conversions going on and sharpened copies are left out.
+ * What of a media folder can be made again, or is not whole yet, is left out.
  */
 export async function filesIn(dir: string): Promise<{ path: string; bytes: number }[]> {
   const found: { path: string; bytes: number }[] = [];
   const walk = async (at: string): Promise<void> => {
     let entries;
     try {
-      entries = await readdir(at, { withFileTypes: true });
+      entries = await folderEntries(at);
     } catch (error) {
       if (errorCode(error) === 'ENOENT') return;
       throw error;
@@ -241,7 +274,7 @@ export async function filesIn(dir: string): Promise<{ path: string; bytes: numbe
       if (entry.isDirectory()) {
         if (at === dir && (LEFT_OUT.has(entry.name) || entry.name.startsWith(IMPORTING))) continue;
         await walk(full);
-      } else if (entry.isFile())
+      } else if (entry.isFile() && !SONG_SHAPE.test(relative(dir, full)))
         try {
           found.push({ path: relative(dir, full), bytes: (await stat(full)).size });
         } catch (error) {
@@ -254,28 +287,87 @@ export async function filesIn(dir: string): Promise<{ path: string; bytes: numbe
   return found;
 }
 
-/** Copy a folder's files, reporting the bytes copied so far. */
+/** A media file could not be read (alpha.31): not the backup drive's fault, and the other files still go. */
+export class FileUnread extends Error {}
+
+/** A file's bytes, to copy: what stops the reading is told apart from what stops the writing. */
+export async function* bytesIn(file: string, highWaterMark: number): AsyncGenerator<Buffer> {
+  try {
+    yield* createReadStream(file, { highWaterMark }) as AsyncIterable<Buffer>;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT' && !existsSync(file)) throw error;
+    throw new FileUnread('A media file could not be read.', { cause: error });
+  }
+}
+
+/** A media file as the library has it. `used`: 1 where it is neither deleted nor lost at its import. */
+export interface MediaRow {
+  path: string;
+  name: string;
+  bytes: number | null;
+  used: 0 | 1;
+}
+
+/** The library's media files by path, in one query. */
+export function mediaRows(db: Db): Map<string, MediaRow> {
+  // Of two rows with one path, the one in use is last.
+  const rows = db
+    .prepare(
+      `SELECT path, name, bytes, deleted_at IS NULL AND missing = 0 AS used FROM media
+        WHERE path <> '' ORDER BY used`,
+    )
+    .all() as MediaRow[];
+  return new Map(rows.filter((row) => inThePool(row.path)).map((row) => [row.path, row]));
+}
+
+/** Those of another size than they came with: cut short on this computer (alpha.31). */
+export const cutShort = (
+  rows: ReadonlyMap<string, MediaRow>,
+  files: readonly { path: string; bytes: number }[],
+): string[] =>
+  files
+    .filter(({ path, bytes }) => {
+      const row = rows.get(path.split(sep).join('/'));
+      return row?.used === 1 && (row.bytes ?? bytes) !== bytes;
+    })
+    .map((file) => file.path);
+
+/** Media files by their names in the library, else their own. Original documents have words of their own. */
+export const mediaNames = (rows: ReadonlyMap<string, MediaRow>, paths: readonly string[]): string[] =>
+  paths
+    .map((path) => path.split(sep).join('/'))
+    .filter((path) => !path.startsWith(`${ORIGINALS_DIR}/`))
+    .map((path) => rows.get(path)?.name ?? basename(path));
+
+/** Copy a folder's files, reporting the bytes copied so far; those that could not be read are added to `unread`. */
 async function copyFolder(
+  files: Awaited<ReturnType<typeof filesIn>>,
   from: string,
   to: string,
   onProgress: (done: number, total: number) => void,
+  unread: string[],
 ): Promise<number> {
-  const files = await filesIn(from);
   const total = files.reduce((sum, f) => sum + f.bytes, 0);
   let done = 0;
+  let copied = 0;
   await mkdir(to, { recursive: true });
   for (const file of files) {
     const source = join(from, file.path);
     const target = join(to, file.path);
     await mkdir(dirname(target), { recursive: true });
     try {
-      if (file.bytes < STREAM_FROM) {
-        // A clone where the disk can (the same APFS volume), else a plain copy.
-        await copyFile(source, target, constants.COPYFILE_FICLONE);
-        done += file.bytes;
-      } else {
+      // A clone where the disk can (the same APFS volume), else a plain copy. Refused, the pieces say which side it was.
+      const clone = () => copyFile(source, target, constants.COPYFILE_FICLONE);
+      const cloned =
+        file.bytes < STREAM_FROM &&
+        (await clone().then(
+          () => true,
+          () => false,
+        ));
+      if (cloned) done += file.bytes;
+      else {
         await pipeline(
-          createReadStream(source, { highWaterMark: 1024 * 1024 }),
+          bytesIn(source, 1024 * 1024),
           new Transform({
             transform(chunk: Buffer, _encoding, next) {
               done += chunk.length;
@@ -286,12 +378,18 @@ async function copyFolder(
           createWriteStream(target),
         );
       }
+      copied++;
     } catch (error) {
-      if (errorCode(error) !== 'ENOENT' || existsSync(source)) throw error;
+      // Gone since the folder was read (a file being replaced): it is not part of this backup.
+      const gone = errorCode(error) === 'ENOENT' && !existsSync(source);
+      if (!gone && !(error instanceof FileUnread)) throw error;
+      // Never the half of it that was read, nor an empty one.
+      await removeWhenLetGo(target);
+      if (!gone) unread.push(file.path);
     }
     onProgress(done, total);
   }
-  return files.length;
+  return copied;
 }
 
 export interface BackupOptions {
@@ -304,6 +402,8 @@ export interface BackupOptions {
   check?: (copy: string) => Promise<unknown>;
   /** Media bytes copied so far, of the total. */
   onProgress?: (done: number, total: number) => void;
+  /** Stopped, and its half done folder could not be removed: it is there still. */
+  onLeft?: (folder: string) => void;
 }
 
 /**
@@ -317,20 +417,27 @@ export async function copyDamagedLibrary(db: Db, into: string, now: Date): Promi
     await db.backup(join(folder, LIBRARY_FILE));
     return folder;
   } catch (error) {
-    await rm(folder, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
 }
 
 /**
- * Back up into a new folder in `into`; returns that folder, how many media files went with it, and (alpha.15)
- * the required originals left out because they were missing or damaged in the library.
+ * Back up into a new folder in `into`; returns that folder, how many media files went with it, (alpha.15) the
+ * required originals left out because they were missing or damaged in the library, and (alpha.31) the names of media
+ * files that could not be read, and of those that are damaged here, so there too.
  */
 export async function backupLibrary(
   db: Db,
   into: string,
   options: BackupOptions,
-): Promise<{ folder: string; mediaFiles: number; originalsLeftOut?: LeftOutOriginal[] }> {
+): Promise<{
+  folder: string;
+  mediaFiles: number;
+  originalsLeftOut?: LeftOutOriginal[];
+  mediaUnread?: string[];
+  mediaDamaged?: string[];
+}> {
   const name = `Drashti backup ${fileStamp(options.now)}`;
   // Its name says so until it is whole (alpha.31): one a power cut stopped looked like any other on the stick.
   const folder = freshFolder(into, `${name} (not finished)`);
@@ -341,9 +448,32 @@ export async function backupLibrary(
     const originals = freshOriginalSet(join(folder, LIBRARY_FILE));
     const originalMedia = originalRoot(db.name, options.mediaDir);
     const mediaDir = options.mediaDir !== null && existsSync(options.mediaDir) ? options.mediaDir : null;
+    const unread: string[] = [];
+    const files = mediaDir ? await filesIn(mediaDir) : [];
     let mediaFiles = mediaDir
-      ? await copyFolder(mediaDir, join(folder, MEDIA), options.onProgress ?? (() => undefined))
+      ? await copyFolder(
+          files,
+          mediaDir,
+          join(folder, MEDIA),
+          options.onProgress ?? (() => undefined),
+          unread,
+        )
       : 0;
+    let rows = new Map<string, MediaRow>();
+    try {
+      if (mediaDir) rows = mediaRows(db);
+    } catch {
+      // Only names and words are lost: everything is copied.
+    }
+    const mediaUnread = mediaNames(rows, unread);
+    const mediaDamaged = mediaNames(
+      rows,
+      cutShort(rows, files).filter((path) => !unread.includes(path)),
+    );
+    const words = {
+      ...(mediaUnread.length ? { mediaUnread } : {}),
+      ...(mediaDamaged.length ? { mediaDamaged } : {}),
+    };
     let held = originals;
     let leftOut: LeftOutOriginal[] = [];
     if (originals) {
@@ -373,6 +503,7 @@ export async function backupLibrary(
         media: mediaDir !== null,
         ...(held ? { originals: held } : {}),
         ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
+        ...(mediaUnread.length ? { mediaUnread } : {}),
       }),
     );
     const whole = freshFolder(into, name);
@@ -381,10 +512,12 @@ export async function backupLibrary(
       () => whole,
       () => folder,
     );
-    return { folder: done, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}) };
+    return { folder: done, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}), ...words };
   } catch (error) {
-    // Nothing half-done is left behind to be taken for a backup later.
-    await rm(folder, { recursive: true, force: true });
+    // Nothing half-done is left behind to be taken for a backup later. Held, it keeps the name that says so.
+    await rm(folder, { recursive: true, force: true }).catch(() => {
+      options.onLeft?.(folder);
+    });
     throw error;
   }
 }
@@ -629,7 +762,8 @@ const reason = (error: unknown) => {
   if (error instanceof PoolRefused && error.words) return error.words;
   const code = errorCode(error);
   if (isFull(error)) return 'this computer’s drive is full';
-  if (code === 'EACCES' || code === 'EPERM') return 'a file could not be written (no permission, or in use)';
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EBUSY')
+    return 'a file could not be written (no permission, or in use)';
   if (code === 'ENOENT') return 'a file of the backup is missing';
   if (code === ORIGINAL_DAMAGED)
     return 'an original document (a PDF or PowerPoint file kept for editing) is damaged';
@@ -835,7 +969,7 @@ function cleanUp(p: Placement): void {
     `${p.journal}.tmp`,
   ])
     try {
-      rmSync(leftover, { recursive: true, force: true });
+      removeSync(leftover);
     } catch {
       // Left as said above.
     }
@@ -1130,7 +1264,7 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
     // Again with that room, when the drive was full.
     noteWhatIsKept(p);
     // With the library taken away since, what was kept of it may be the last of it: it stays.
-    if (!whole && existsSync(p.current)) rmSync(p.keptIn, { recursive: true, force: true });
+    if (!whole && existsSync(p.current)) removeSync(p.keptIn);
   } catch {
     // Held (Windows) or not readable: tidying only.
   }
@@ -1153,12 +1287,30 @@ function copyOwn(from: string, to: string): void {
 }
 
 /**
+ * The same for media, its folders too: read-only, a Mac adds nothing to them, takes nothing away and moves them nowhere,
+ * and Windows replaces no such file. Never what a link leads to.
+ */
+function makeOwn(path: string): void {
+  try {
+    const found = lstatSync(path);
+    if (found.isSymbolicLink()) return;
+    if (!(found.mode & 0o200))
+      throughLock(() => {
+        chmodSync(path, found.mode | 0o200);
+      });
+    if (found.isDirectory()) for (const name of readdirSync(path)) makeOwn(join(path, name));
+  } catch {
+    // Not there, or not this user's to change: what cannot go on without it says so.
+  }
+}
+
+/**
  * The backup's library copied in beside the one in use, and read whole as it stands here: what was read is what is put in
  * place (alpha.31). A kept one (Before restore …) can have a journal beside it, which holds its newest work: it goes into
  * the copy first. A damaged one is refused, unless the person said to try it anyway.
  */
 function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
-  for (const journal of JOURNALS) rmSync(`${incoming}${journal}`, { force: true });
+  for (const journal of ['', ...JOURNALS]) removeSync(`${incoming}${journal}`);
   for (const journal of ['', '-wal', '-journal']) {
     const file = join(from, `${LIBRARY_FILE}${journal}`);
     // A journal that is a plain file only, never a link's target.
@@ -1343,7 +1495,7 @@ export function applyPendingRestore(
       if (existsSync(`${current}${suffix}`))
         copyFileSync(`${current}${suffix}`, join(keptIn, `${LIBRARY_FILE}${suffix}`));
     const pages = copyLibraryIn(from, incomingDb, anyway);
-    rmSync(incomingMedia, { recursive: true, force: true });
+    removeSync(incomingMedia);
     if (check.pool && check.media) {
       // A scheduled backup: the files it lists, from the pool shared by the backups beside it.
       for (const file of check.pool.files) {
@@ -1369,6 +1521,8 @@ export function applyPendingRestore(
         },
       });
     if (check.originals) mergeOriginalSetSync(check.originals.root, incomingMedia, check.originals.set);
+    // The one in use too: an earlier Drashti may have brought it in from a disc.
+    for (const media of [incomingMedia, mediaDir]) makeOwn(media);
     try {
       previousOriginals = originalSet(current);
     } catch {
@@ -1395,7 +1549,7 @@ export function applyPendingRestore(
     // as Roll back does, so the copy stays a backup (gatekeeper27 L9). A plain file only, never a link's target. Put
     // in place last, below.
     if (itself(join(from, TRIM_RECORDS_FILE))?.isFile()) {
-      copyFileSync(join(from, TRIM_RECORDS_FILE), incomingTrimRecords);
+      copyOwn(join(from, TRIM_RECORDS_FILE), incomingTrimRecords);
       bringsTrimRecords = true;
     }
     // The kept copy's note before anything moves (pairsafe27 PS5): stopped at any step below, the library from before
@@ -1448,7 +1602,7 @@ export function applyPendingRestore(
   } catch (error) {
     cleanUp(p);
     try {
-      rmSync(keptIn, { recursive: true, force: true });
+      removeSync(keptIn);
     } catch {
       // Tidying too (reviewer27's SHOULD-1): left without its note, as a stop in step 1 leaves it, it is never
       // offered as a backup, and the answer keeps its own reason.

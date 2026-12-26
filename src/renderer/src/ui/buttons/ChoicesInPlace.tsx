@@ -150,6 +150,7 @@ const nameOf = (select: HTMLSelectElement) =>
   select.getAttribute('aria-label') ?? select.labels[0]?.textContent ?? undefined;
 
 function Row({ select, onClose }: Opened) {
+  const holder = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const [choices] = useState(() => choicesOf(select));
   const [chosen, setChosen] = useState(select.selectedIndex);
@@ -185,19 +186,20 @@ function Row({ select, onClose }: Opened) {
   useLayoutEffect(() => {
     const node = row.current;
     if (!node) return;
+    const held = holder.current;
     gone.current = false;
     const key = select.getBoundingClientRect();
     // On whole pixels, or a line of the key would show under it.
     const top = Math.floor(key.top);
     node.style.minWidth = `${String(Math.ceil(key.width))}px`;
     node.style.height = `${String(Math.ceil(key.bottom) - top)}px`;
-    node.showPopover();
+    held?.showPopover();
     const wide = node.getBoundingClientRect().width;
     const left = [Math.floor(key.left), Math.ceil(key.right) - wide].find((at) =>
       free(select, key, at, wide),
     );
     if (left === undefined) {
-      node.hidePopover();
+      held?.hidePopover();
       select.showPicker();
       onClose();
       return;
@@ -210,43 +212,46 @@ function Row({ select, onClose }: Opened) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it opens
   }, []);
+  // Its holder is the window's size and cuts off what goes past it: a row that starts from beyond the window's edge made
+  // the page wider for as long, a scroll bar along its foot where bars take room.
   return (
-    <div
-      ref={row}
-      popover="manual"
-      role="radiogroup"
-      aria-label={nameOf(select)}
-      data-choices-here="row"
-      data-console-choice-group=""
-      data-testid="choices-row"
-      onClick={(event) => event.stopPropagation()}
-    >
-      <ConsoleChoicePill
-        group={`choices:${select.id}`}
-        value={String(chosen)}
-        selected="[aria-checked='true']"
-      />
-      {choices.map(({ at, says, off }) => (
-        <button
-          key={at}
-          type="button"
-          role="radio"
-          aria-checked={at === chosen}
-          disabled={off}
-          tabIndex={-1}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={(event) => {
-            const same = at === chosen;
-            choose(select, at);
-            setChosen(at);
-            if (row.current) row.current.inert = true;
-            // The pill is there first, and then it is a key again.
-            if (!move(false, event.currentTarget, same ? 0 : CONSOLE_MOTION30.move * 0.7)) onClose();
-          }}
-        >
-          {says}
-        </button>
-      ))}
+    <div ref={holder} popover="manual" data-choices-holder="">
+      <div
+        ref={row}
+        role="radiogroup"
+        aria-label={nameOf(select)}
+        data-choices-here="row"
+        data-console-choice-group=""
+        data-testid="choices-row"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <ConsoleChoicePill
+          group={`choices:${select.id}`}
+          value={String(chosen)}
+          selected="[aria-checked='true']"
+        />
+        {choices.map(({ at, says, off }) => (
+          <button
+            key={at}
+            type="button"
+            role="radio"
+            aria-checked={at === chosen}
+            disabled={off}
+            tabIndex={-1}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              const same = at === chosen;
+              choose(select, at);
+              setChosen(at);
+              if (row.current) row.current.inert = true;
+              // The pill is there first, and then it is a key again.
+              if (!move(false, event.currentTarget, same ? 0 : CONSOLE_MOTION30.move * 0.7)) onClose();
+            }}
+          >
+            {says}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

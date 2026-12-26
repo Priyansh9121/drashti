@@ -17,6 +17,7 @@ import { Field, Select, TextInput } from '../ui/panels/Field';
 import { Waiting } from '../ui/numbers/Waiting';
 import { Checkbox } from '../ui/buttons/Toggle';
 import { FolderOpen } from '../ui/drawing/icons';
+import { fileName } from '../playlists/add/drop-names';
 import { closeLinkDialog, connectLinks, importLink, lookLink, stopDownload, useLinks } from './link-store';
 
 /** Metadata is checked on paste; only Download starts a download. */
@@ -317,6 +318,10 @@ export function LinkStatus({ platform }: { platform: string }) {
   const text = linkProgress(view);
   const showSaved = view.saved !== null && (view.phase === 'done' || view.phase === 'failed');
   if (!text && !showSaved) return null;
+  const [first, ...more] = text ? [] : (view.saved?.files ?? []);
+  const saved =
+    first !== undefined &&
+    `Saved ${more.length > 0 ? `${String(more.length + 1)} files` : `“${fileName(first)}”`}.`;
   const canStop = ['looking', 'waiting', 'downloading', 'unpacking'].includes(view.phase);
   const savedLabel = platform === 'darwin' ? 'Show in Finder' : 'Show in Explorer';
   return (
@@ -329,10 +334,15 @@ export function LinkStatus({ platform }: { platform: string }) {
           </span>
         </span>
       )}
-      {/* In the arrow's place: the ring is the tick's, once the file is here. */}
-      {!text && view.phase === 'done' && (
-        <span className="text-accent">
-          <ComingIn done size={16} />
+      {/* In the arrow's place: the ring is the tick's, once the file is here, with the file's name after it. */}
+      {saved && (
+        <span role="status" title={saved} className="flex min-w-0 items-center gap-1.5">
+          {view.phase === 'done' && (
+            <span className="text-accent">
+              <ComingIn done size={16} />
+            </span>
+          )}
+          <span className="truncate">{saved}</span>
         </span>
       )}
       {canStop && (

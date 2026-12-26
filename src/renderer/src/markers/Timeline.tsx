@@ -142,7 +142,8 @@ function Handle({
         'focus-visible:shadow-[0_0_0_2px_black,0_0_0_6px_white]',
         side === 'start' ? 'rounded-r-none' : 'rounded-l-none',
       )}
-      style={{ left: `${at(valueMs, durationMs)}%` }}
+      // Whole at both ends of the strip too, which cuts what stands outside it.
+      style={{ left: `clamp(0.375rem, ${String(at(valueMs, durationMs))}%, 100% - 0.375rem)` }}
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);

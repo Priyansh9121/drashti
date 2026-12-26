@@ -57,7 +57,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      # No cache before the installers are kept (Session 30, Q7): every download fresh, checked by its hash. Since
+      # No cache anywhere in this build (Session 30, Q7): every download fresh, checked by its hash.
       - name: This version's notes are in CHANGELOG.md
         run: node scripts/release-notes.mjs
       - run: pnpm install --frozen-lockfile
@@ -76,8 +76,6 @@ jobs:
       - name: Build video out for Intel Macs too
         if: runner.os == 'macOS'
         run: node scripts/fetch-video-out.mjs --target darwin-x64
-      # Prepare translations' engine (alpha.22): drashti-translate, CTranslate2 4.9.1 and SentencePiece 0.2.1 compiled
-      # here from their official sources, each download checked against its SHA-256 first; never from a cache.
       - run: pnpm build
       - name: The launch guard loads first in the real build
         run: node scripts/check-launch-first.mjs out/main
@@ -112,8 +110,8 @@ jobs:
         run: node scripts/check-ffmpeg.mjs --packaged
       - name: Restart after a restore (packaged app)
         run: node scripts/check-relaunch.mjs --packaged
-      # The installers are kept (uploaded) before anything comes from a cache, so no cache can reach them; the
-      # Assemble job takes them only if every check below passed (needs: build-mac and build-windows).
+      # The installers are kept (uploaded) here; the Assemble job takes them only if every check below passed too
+      # (needs: build-mac and build-windows).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installers-${{ runner.os }}
@@ -142,7 +140,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      # No cache before the installers are kept (Session 30, Q7): every download fresh, checked by its hash. Since
+      # No cache anywhere in this build (Session 30, Q7): every download fresh, checked by its hash.
       - name: This version's notes are in CHANGELOG.md
         run: node scripts/release-notes.mjs
       - run: pnpm install --frozen-lockfile
@@ -161,8 +159,6 @@ jobs:
       - name: Build video out for Intel Macs too
         if: runner.os == 'macOS'
         run: node scripts/fetch-video-out.mjs --target darwin-x64
-      # Prepare translations' engine (alpha.22): drashti-translate, CTranslate2 4.9.1 and SentencePiece 0.2.1 compiled
-      # here from their official sources, each download checked against its SHA-256 first; never from a cache.
       - run: pnpm build
       - name: The launch guard loads first in the real build
         run: node scripts/check-launch-first.mjs out/main
@@ -185,8 +181,8 @@ jobs:
         run: node scripts/check-ffmpeg.mjs --packaged
       - name: Restart after a restore (packaged app)
         run: node scripts/check-relaunch.mjs --packaged
-      # The installers are kept (uploaded) before anything comes from a cache, so no cache can reach them; the
-      # Assemble job takes them only if every check below passed (needs: build-mac and build-windows).
+      # The installers are kept (uploaded) here; the Assemble job takes them only if every check below passed too
+      # (needs: build-mac and build-windows).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installers-${{ runner.os }}
@@ -196,9 +192,6 @@ jobs:
             release/*/*.exe
           if-no-files-found: error
           retention-days: 7
-      # It is cached by its pinned SHA-256 (a dry run on main saves it, the publish restores it), so a slow Hugging
-      # Face never stops a publish; whatever the cache gives is checked against the SHA-256 before use, and a
-      # download is tried three times and must match it too.
       - name: Each installer installs as a person would, and what it installs starts
         run: node scripts/check-installers.mjs
 

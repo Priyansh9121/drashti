@@ -104,6 +104,7 @@ import { NodeCueCopying, subscribedWord } from './node-cue-copying';
 import { NodeStore, PairingSaver, ShowSaver, type NodeFile } from './node-state';
 import { cutText, plural } from '../../shared/words/text';
 import { packaged, sw, swMs } from '../app/switches';
+import { UncaughtErrors } from '../app/uncaught';
 import { type ClockStyle, validClockStyle } from '../../shared/words/format';
 
 /*
@@ -136,6 +137,8 @@ export interface NodeAppDeps {
   computerName: string;
   /** Restart as Main (the role file is written first). */
   restartAsMain(): void;
+  /** The quit goes ahead and the windows close: what stands still then is ended (../app/quit-deadline.ts); or not now. */
+  closing: (goesAhead: boolean) => void;
   /** Something to stop as Drashti quits, in the one ordered list (../lifecycle.ts, Session 23). */
   atQuit(name: string, stop: () => unknown): void;
   /** Where releases are, and how this computer installs one (Session 14: matching Main's version). */
@@ -221,6 +224,13 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     warn: (line) => {
       log.warn(line);
     },
+  });
+  /** What failed beside the show, which goes on past it: each said once a minute at most. */
+  const faults = new UncaughtErrors((error, more) => {
+    log.warn(
+      `Node: the show went on past an error${more > 0 ? ` (and ${String(more)} more times)` : ''}`,
+      error,
+    );
   });
   const host = nodeNameFrom(deps.computerName);
   const localNow = () => Date.now() + deps.clockSkewMs;
@@ -643,6 +653,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
         pairingSaver.now(paired);
       }
     },
+    displayKeyNotSaved: (error) => faults.came(error),
     openWindow: (config, display) => {
       log.info(`Node: opening output "${config.name}" on ${display.label || display.id}`);
       const { window, handle: h } = createOutputWindow(config, display, { windowed: deps.windowed });
@@ -967,10 +978,16 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
               addresses: client?.pinned.addresses ?? paired.main.addresses,
             },
           };
-          pairingSaver.now(paired);
+          try {
+            pairingSaver.now(paired);
+          } catch (error) {
+            // It waits there for its next try (F12); the link goes on.
+            faults.came(error);
+          }
           sendHealthNow();
         },
         message: fromMain,
+        failed: (error) => faults.came(error),
         refusedVersion: (version) => {
           if (version !== mainVersion) {
             mainVersion = version;
@@ -1337,6 +1354,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       const choice = parent ? dialog.showMessageBoxSync(parent, options) : dialog.showMessageBoxSync(options);
       return choice === 1;
     },
+    closing: deps.closing,
     manager,
   });
   const watchQuitRefusal = (window: BrowserWindow) => {

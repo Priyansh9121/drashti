@@ -3,6 +3,11 @@ import type { Piece30 } from './authored-geometry-30';
 const number = (css: string, property: string) =>
   Number(new RegExp(`(?:^|;)\\s*${property}:([-\\d.]+)cqw`).exec(css)?.[1] ?? 0);
 
+const isRound = (css: string) => {
+  const width = number(css, 'width');
+  return width > 0 && Math.abs(width - number(css, 'height')) < 0.01 && /border-radius:\s*50%/.test(css);
+};
+
 /** One horizontal geometry rule: widen plates and move their attachments, without stretching type or round seals. */
 export function plateGrowthBounds30(pieces: readonly Piece30[]) {
   const boxes = pieces
@@ -18,10 +23,8 @@ export function growAuthoredPlates30(pieces: Piece30[], scale: number): Piece30[
   if (!(scale > 1)) return pieces;
   const { left: anchor, max } = plateGrowthBounds30(pieces);
   const factor = Math.min(scale, max);
-  const css = (value: string, outer = false) => {
-    const width = number(value, 'width'),
-      height = number(value, 'height');
-    const round = width > 0 && Math.abs(width - height) < 0.01 && /border-radius:\s*50%/.test(value);
+  const css = (value: string, outer = false, round = isRound(value)) => {
+    const width = number(value, 'width');
     const side = /rotateY\((?:-?90)deg\)/.test(value);
     return value
       .replace(
@@ -62,7 +65,12 @@ export function growAuthoredPlates30(pieces: Piece30[], scale: number): Piece30[
       ? piece
       : {
           ...piece,
-          r: css(piece.r, true),
+          // A round seal keeps its own frame too, or it would turn about a point beside its middle.
+          r: css(
+            piece.r,
+            true,
+            isRound(piece.r) || (piece.faces.length > 0 && piece.faces.every((face) => isRound(face.f))),
+          ),
           faces: piece.faces.map((face) => ({
             ...face,
             f: css(face.f),

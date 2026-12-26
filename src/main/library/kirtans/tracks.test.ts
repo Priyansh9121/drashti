@@ -6,8 +6,7 @@ import { openDatabase } from '../../db/base/database';
 import { PresentationRepo } from '../../db/library/presentations';
 import { LYRICS_STYLE } from '../../import/formats/text';
 import { applySlideEdit, editDocOf } from '../slides/slides';
-import { applyTrackEdits, detailsOf, trackSlidesOf, withDetails } from './tracks';
-import type { NewSlideLook } from '../words/words';
+import { detailsOf, trackSlidesOf, withDetails } from './tracks';
 
 /* Placeholder words only: never real kirtan text. */
 
@@ -25,13 +24,6 @@ const box = (id: string, runs: TextRun[], y = 200): TextElement => ({
   style: LYRICS_STYLE,
   runs,
 });
-
-const look: NewSlideLook = {
-  frame: { x: 10, y: 20, width: 300, height: 200 },
-  style: { ...LYRICS_STYLE, fontSize: 66 },
-  langs: { en: { size: 40, color: '#dddddd' }, translit: { size: 44, italic: true } },
-  background: null,
-};
 
 function setup() {
   const db = openDatabase(':memory:');
@@ -87,61 +79,6 @@ describe('a kirtan by language', () => {
     expect(order).toEqual(['gu', 'translit', 'en', 'hi']);
   });
 
-  it('puts changed lines back, slide by slide, and keeps every other row exactly', () => {
-    const { repo, id, content } = setup();
-    const before = content();
-    const [s1, s2, s3] = trackSlidesOf(before).slides.map((s) => s.slideId);
-    const { rows, changed } = applyTrackEdits(
-      before,
-      [
-        { slideId: must(s1), lang: 'translit', lines: ['Paheli badleli'] },
-        { slideId: must(s2), lang: 'translit', lines: ['Biji pankti'] },
-        { slideId: must(s3), lang: 'en', lines: ['Placeholder refrain'] },
-        // The same words again: nothing to change.
-        { slideId: must(s1), lang: 'gu', lines: ['પહેલી પંક્તિ'] },
-      ],
-      look,
-      () => 'new-id',
-    );
-    expect(changed).toBe(3);
-    repo.setContent(rows);
-    const after = trackSlidesOf(content()).slides;
-    expect(after.map((s) => s.lines)).toEqual([
-      { gu: ['પહેલી પંક્તિ'], translit: ['Paheli badleli'] },
-      { gu: ['બીજી પંક્તિ'], translit: ['Biji pankti'] },
-      { gu: ['ટેક'], en: ['Placeholder refrain'] },
-    ]);
-    // The picture and the hidden slide are untouched; changed boxes keep their place in the slide.
-    const now = new Map(content().elements.map((e) => [e.id, e]));
-    for (const e of before.elements)
-      if (e.kind !== 'text' || ![s1, s2, s3].includes(e.slide_id)) expect(now.get(e.id)).toEqual(e);
-    expect(
-      content()
-        .elements.map((e) => [e.slide_id, e.position])
-        .sort(),
-    ).toEqual(before.elements.map((e) => [e.slide_id, e.position]).sort());
-    // A language new to a slide takes its look from elsewhere in the kirtan (translit), else the theme's (en).
-    const doc = must(repo.get(id));
-    const runsOf = (n: number) =>
-      doc.groups.flatMap((g) => g.slides)[n]?.slide.elements.find((e): e is TextElement => e.kind === 'text')
-        ?.runs;
-    expect(runsOf(1)?.[1]).toEqual({ text: 'Biji pankti', lang: 'translit', size: 60, italic: true });
-    expect(runsOf(2)?.[1]).toEqual({ text: 'Placeholder refrain', size: 40, color: '#dddddd', lang: 'en' });
-    expect(repo.list()[0]?.kirtanTracks).toEqual(['en', 'gu', 'translit']);
-  });
-
-  it('takes a language off a slide, which then shows it as missing', () => {
-    const { repo, content } = setup();
-    const [s1] = trackSlidesOf(content()).slides;
-    const { rows } = applyTrackEdits(
-      content(),
-      [{ slideId: must(s1).slideId, lang: 'translit', lines: [] }],
-      look,
-    );
-    repo.setContent(rows);
-    expect(trackSlidesOf(content()).slides[0]?.lines).toEqual({ gu: ['પહેલી પંક્તિ'] });
-  });
-
   it('makes a presentation a kirtan and back without touching its words', () => {
     const { repo, id, content } = setup();
     const before = content();
@@ -166,17 +103,12 @@ describe('one copy of the words', () => {
     return { boxes, tracks: trackSlidesOf(rows).slides.map((s) => s.lines) };
   }
 
-  it('the slide editor and the tracks read the same words after each saves', () => {
+  it('the slide editor and the tracks read the same words, before and after it saves', () => {
     const { repo, content } = setup();
-    // By language...
-    const first = must(trackSlidesOf(content()).slides[0]).slideId;
-    repo.setContent(
-      applyTrackEdits(content(), [{ slideId: first, lang: 'translit', lines: ['Navi'] }], look).rows,
-    );
     let v = views(content());
     expect(v.boxes).toEqual(v.tracks);
-    expect(v.tracks[0]).toEqual({ gu: ['પહેલી પંક્તિ'], translit: ['Navi'] });
-    // ...then the slide editor (typing in the box replaces its runs).
+    expect(v.tracks[0]).toEqual({ gu: ['પહેલી પંક્તિ'], translit: ['Paheli pankti'] });
+    // The slide editor saves (typing in the box replaces its runs).
     const rows = content();
     const { doc } = editDocOf(rows, 'Placeholder Kirtan');
     const slide = must(doc.groups[0]?.slides[0]);

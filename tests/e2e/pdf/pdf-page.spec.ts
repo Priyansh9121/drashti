@@ -13,10 +13,12 @@ import {
   outputReady,
   type PageGlobals,
   setUpScreen,
+  sizeSlideEditor,
   slideEditorWindow,
 } from '../helpers/helpers';
 import { inspectPdf } from './pdf-export-oracle';
 import { decodePng, type Decoded } from '../helpers/seeing/png-decode';
+import { IPC } from '../../../src/shared/bridge/ipc';
 
 /*
  * A page of a PDF is its own picture, on every screen and in a saved PDF, whatever is put on it (alpha.31). Up to
@@ -33,11 +35,14 @@ interface Box {
   height: number;
 }
 
-/** A PDF that carries its own letters, Gujarati among them, as a printing program makes it. */
+/**
+ * A PDF that carries its own letters, Gujarati among them, as a printing program makes it. Its first line is ended by
+ * hand, on a round letter: dark to its edge in the letters of every computer, as the thin arm of an F is not.
+ */
 const ownLetters = (app: ElectronApplication) =>
   app.evaluate(async ({ BrowserWindow }) => {
     const page = new BrowserWindow({ show: false });
-    const html = `<body style="margin:60px;font-family:Didot,Georgia,serif;font-size:30px"><h1>Placeholder programme, page one</h1><p>A line of placeholder words that the PDF carries with its own letters, long enough to break once or twice across the page.</p><p style="font-family:'Gujarati MT','Gujarati Sangam MN','Nirmala UI'">નમૂના શબ્દો આ પાના પર છે, અને તે બીજી લીટી સુધી જાય છે, જેથી લીટી ક્યાં તૂટે છે તે દેખાય.</p><p style="font-family:'Snell Roundhand','Apple Chancery',cursive">A line in a hand's letters</p><div style="break-before:page"><h1>Placeholder second page</h1></div></body>`;
+    const html = `<body style="margin:60px;font-family:Didot,Georgia,serif;font-size:30px"><h1>Placeholder programme, page one</h1><p>A line of placeholder words, cut in two<br>by hand, that the PDF carries with its own letters, long enough to break twice.</p><p style="font-family:'Gujarati MT','Gujarati Sangam MN','Nirmala UI'">નમૂના શબ્દો આ પાના પર છે, અને તે બીજી લીટી સુધી જાય છે, જેથી લીટી ક્યાં તૂટે છે તે દેખાય.</p><p style="font-family:'Snell Roundhand','Apple Chancery',cursive">A line in a hand's letters</p><div style="break-before:page"><h1>Placeholder second page</h1></div></body>`;
     await page.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
     const pdf = await page.webContents.printToPDF({ pageSize: 'A4', printBackground: true });
     page.destroy();
@@ -62,9 +67,26 @@ function where(picture: Decoded, like: (rgb: readonly [number, number, number]) 
 }
 const red = (rgb: readonly [number, number, number]) => RED.every((c, i) => Math.abs(c - (rgb[i] ?? 0)) < 40);
 const light = (rgb: readonly [number, number, number]) => rgb.every((c) => c > 200);
-/** The ring on its page, as shares of the page, in a picture. */
-function ringOn(picture: Decoded, page: Box) {
-  const ring = where(picture, red, page);
+/**
+ * A picture with only what is red on it and was not before: the ring alone. Letters have thin red edges of their own on
+ * Windows (its smoothing), and counted as the ring they put its sides 24 points off.
+ */
+function ringAlone(picture: Decoded, before: Decoded): Decoded {
+  expect([picture.width, picture.height], 'the page before the ring is as large').toEqual([
+    before.width,
+    before.height,
+  ]);
+  const rgba = new Uint8Array(picture.width * picture.height * 4);
+  for (let y = 0; y < picture.height; y++)
+    for (let x = 0; x < picture.width; x++) {
+      const is = at(picture, x, y);
+      if (red(is) && !red(at(before, x, y))) rgba.set(is, (y * picture.width + x) * 4);
+    }
+  return { width: picture.width, height: picture.height, rgba };
+}
+/** The ring on its page, as shares of the page, in a picture; the same picture before the ring tells what is the ring. */
+function ringOn(picture: Decoded, before: Decoded, page: Box) {
+  const ring = where(ringAlone(picture, before), red, page);
   return {
     left: (ring.x - page.x) / page.width,
     top: (ring.y - page.y) / page.height,
@@ -72,21 +94,31 @@ function ringOn(picture: Decoded, page: Box) {
     bottom: (ring.y + ring.height - page.y) / page.height,
   };
 }
+/** Two rings sit alike on their pages: each side within two points of the page's picture, counted along that side. */
+function sitsAlike(ring: ReturnType<typeof ringOn>, as: typeof ring, page: Box, name = '') {
+  const both = `${JSON.stringify(ring)} for ${JSON.stringify(as)}, on ${String(page.width)} × ${String(page.height)}`;
+  for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+    const along = side === 'left' || side === 'right' ? page.width : page.height;
+    expect(Math.abs(ring[side] - as[side]) * along, `${name}${side}: ${both}`).toBeLessThanOrEqual(2);
+  }
+}
 /**
- * In how many points two pictures are not the same, and by how much at most (of 255); null for the same. A page drawn
- * again beside a new mark is rounded otherwise in a few points (19 of 392368 seen, 24 Dec 2026), by 1: nobody can see it.
- * So 1 of 255, in at most one point of 10,000, is let pass, and nothing more.
+ * In how many points of this part two pictures are not the same, and by how much at most (of 255); null for the same. 1
+ * of 255, which nobody can see, in at most one point of 10,000, is let pass, and nothing more.
  */
-function apart(a: Decoded, b: Decoded): string | null {
+function apart(a: Decoded, b: Decoded, part: Box): string | null {
   if (a.width !== b.width || a.height !== b.height) return 'another size';
   let [points, most] = [0, 0];
-  for (let n = 0; n < a.rgba.length; n += 4) {
-    const by = Math.max(...[0, 1, 2].map((c) => Math.abs((a.rgba[n + c] ?? 0) - (b.rgba[n + c] ?? 0))));
-    if (by > 0) points += 1;
-    most = Math.max(most, by);
-  }
-  if (most <= 1 && points * 10_000 <= a.rgba.length / 4) return null;
-  return `${String(points)} of ${String(a.rgba.length / 4)} points, by ${String(most)} at most`;
+  for (let y = part.y; y < part.y + part.height; y++)
+    for (let x = part.x; x < part.x + part.width; x++) {
+      const [p, q] = [at(a, x, y), at(b, x, y)];
+      const by = Math.max(...p.map((c, i) => Math.abs(c - (q[i] ?? 0))));
+      if (by > 0) points += 1;
+      most = Math.max(most, by);
+    }
+  const all = part.width * part.height;
+  if (most <= 1 && points * 10_000 <= all) return null;
+  return `${String(points)} of ${String(all)} points, by ${String(most)} at most`;
 }
 /** How many points differ between two pictures, outside a place. */
 function differ(a: Decoded, b: Decoded, but: Box): number {
@@ -106,6 +138,23 @@ const round = (box: Box, by: number): Box => ({
   width: box.width + 2 * by,
   height: box.height + 2 * by,
 });
+
+/**
+ * The hall drawn as its whole canvas, a point to each of the canvas's own, whatever this computer's display is: two of
+ * its pictures are compared as finely everywhere, and a page's picture is not made smaller for it: now and then that
+ * comes out softer the next time it is drawn (13781 points, by 57 at most, seen in a hall of 960 x 508).
+ */
+async function wholeCanvas(out: Page): Promise<void> {
+  const dots = await out.evaluate(() => devicePixelRatio);
+  const camera = await out.context().newCDPSession(out);
+  const [width, height] = [1920 / dots, 1080 / dots];
+  await camera.send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height,
+    deviceScaleFactor: dots,
+    mobile: false,
+  });
+}
 
 async function open() {
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_NO_CONVERTER: '1' });
@@ -130,6 +179,8 @@ async function open() {
     await win.getByTestId('presentation-row').filter({ hasText: 'Placeholder page' }).click();
     await win.getByTestId('edit-slides').click();
     const opened = await slideEditorWindow(app, { simple: true });
+    // Its page has as many points as the hall's, on a small display and with its edges cut too: a place is read as finely.
+    await sizeSlideEditor(app, opened.ed, { width: 2560, height: 1600 });
     await expect(opened.editor.locator('[data-page-words]')).toContainText('Placeholder');
     return opened;
   };
@@ -164,6 +215,29 @@ async function ring(ed: Page, from: [number, number], to: [number, number]) {
   // Nothing is chosen after it: Escape would be the way out of the editor here.
   await ed.getByTestId('pdf-tool-stop').click();
 }
+/** A Save is done at once, and answered only when let go: “Saved” waits for the test. */
+async function holdSaved(app: ElectronApplication): Promise<() => Promise<void>> {
+  const held = await app.evaluateHandle(({ ipcMain }, channel) => {
+    type Handler = (...args: unknown[]) => unknown;
+    const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })._invokeHandlers;
+    const save = handlers?.get(channel);
+    if (!handlers || !save) throw new Error(`Nothing answers ${channel}`);
+    let go!: () => void;
+    const told = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    handlers.set(channel, async (...args: unknown[]) => {
+      const answer = await save(...args);
+      await told;
+      return answer;
+    });
+    return { go };
+  }, IPC.library.saveSlides);
+  return () =>
+    held.evaluate(({ go }) => {
+      go();
+    });
+}
 /** The editor's page alone, with nothing chosen on it. */
 async function editorPage(ed: Page) {
   const page = ed.getByTestId('editor-slide');
@@ -175,54 +249,61 @@ const whole = (picture: Decoded): Box => ({ x: 0, y: 0, width: picture.width, he
 test('a page of a PDF stays its own picture in the hall and in a saved PDF, with a ring round its words where it was drawn', async () => {
   test.setTimeout(240_000);
   const { app, out, folder, file, edit, hall, keep } = await open();
+  await wholeCanvas(out);
   const before = await hall('page-1-before');
   const paper = where(before, light);
   const { ed, editor } = await edit();
+  const bare = await editorPage(ed);
   // A ring goes round what it is drawn over: wide of it on every side, and here still on the page.
   await ring(ed, [0.25, 0.3], [0.65, 0.36]);
   await expect(editor.getByTestId('editor-note')).toHaveCount(0);
   keep('page-2-editor', await ed.screenshot());
-  const drawn = ringOn(...both(await editorPage(ed)));
-  function both(picture: Decoded): [Decoded, Box] {
-    return [picture, whole(picture)];
-  }
+  const drawn = ringOn(await editorPage(ed), bare, whole(bare));
 
-  // While it is saved the hall's page is looked at again and again: it never goes, and never is another one.
+  // While it is saved the hall's page is looked at again and again: it never goes, and never is another one. The whole
+  // hall each time, and its words read in the picture: for a picture of a part the page is scaled a moment, and a few of
+  // its points then come out a shade apart with nothing changed.
   const words = { x: paper.x, y: paper.y, width: paper.width, height: Math.floor(paper.height * 0.27) };
-  const steady = await out.screenshot({ clip: words });
-  let looks = 0;
+  const steady = await out.screenshot();
   const others: Buffer[] = [];
+  /** When each look that has ended began. */
+  const looks: number[] = [];
+  const look = async () => {
+    const begun = Date.now();
+    const now = await out.screenshot();
+    if (!now.equals(steady)) others.push(now);
+    looks.push(begun);
+  };
+  await look();
+  const answerSave = await holdSaved(app);
   const saving = { on: true };
   const watch = (async () => {
-    while (saving.on) {
-      const look = await out.screenshot({ clip: words });
-      if (!look.equals(steady)) others.push(look);
-      looks += 1;
-    }
+    while (saving.on || looks.length < 6) await look();
   })();
   await editor.getByTestId('save-stay').click();
+  const pressed = Date.now();
+  // One whole look at least between the press and “Saved”, however quick the save and slow the look.
+  await expect.poll(() => looks.some((begun) => begun >= pressed), { timeout: 60_000 }).toBe(true);
+  await expect(editor.getByTestId('editor-saved')).not.toHaveText('Saved');
+  await answerSave();
   await expect(editor.getByTestId('editor-saved')).toHaveText('Saved');
   await expect(out.locator('[data-slide]').last().locator('[data-shape="path"]')).toHaveCount(1);
   await letTimePass(out, 700, 'the hall draws nothing more after the save');
   saving.on = false;
   await watch;
-  expect(looks, 'looked while it was saved').toBeGreaterThan(5);
   others.forEach((look, n) => {
     keep(`page-3-other-${String(n + 1)}`, look);
   });
   expect(
-    others.flatMap((look) => apart(decodePng(steady), decodePng(look)) ?? []),
-    `the hall showed something else while it was saved, in ${String(looks)} looks`,
+    others.flatMap((look) => apart(decodePng(steady), decodePng(look), words) ?? []),
+    `the hall showed something else while it was saved, in ${String(looks.length)} looks`,
   ).toEqual([]);
 
   const after = await hall('page-3-after');
   expect(where(after, light), 'the page stands where it stood').toEqual(paper);
-  const ringed = where(after, red, paper);
+  const ringed = where(ringAlone(after, before), red, paper);
   expect(differ(before, after, round(ringed, 3)), 'points of the page that changed beside the ring').toBe(0);
-  const shown = ringOn(after, paper);
-  // Two points of the hall's picture at most.
-  for (const side of ['left', 'top', 'right', 'bottom'] as const)
-    expect(Math.abs(shown[side] - drawn[side]) * paper.width, side).toBeLessThanOrEqual(2);
+  sitsAlike(ringOn(after, before, paper), drawn, paper);
 
   await test.step('saved as a PDF, it is the page of the PDF with the ring on it', async () => {
     const copy = join(folder, 'Placeholder copy.pdf');
@@ -244,11 +325,9 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
       rgba: new Uint8Array(one.pixels),
     });
     const [marked, plain] = [picture(first), picture(own)];
-    const place = where(marked, red);
+    const place = where(ringAlone(marked, plain), red);
     expect(differ(plain, marked, round(place, 3)), 'points of the saved page that changed').toBe(0);
-    const printed = ringOn(marked, whole(marked));
-    for (const side of ['left', 'top', 'right', 'bottom'] as const)
-      expect(Math.abs(printed[side] - drawn[side]) * marked.width, side).toBeLessThanOrEqual(2);
+    sitsAlike(ringOn(marked, plain, whole(marked)), drawn, whole(marked));
     expect(readFileSync(file).equals(was)).toBe(true);
   });
   await app.close();
@@ -264,22 +343,24 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
     await expect(editor.getByTestId('editor-saved')).toHaveText('Saved');
     await expect(editor.locator('[data-page-words]')).toContainText('Placeholder');
   };
-  const same = async (name: string) => {
-    const shownInEditor = await editorPage(ed);
+  /** The page as the editor and the hall show it now, saved. */
+  const looks = async (name: string) => {
+    const inEditor = await editorPage(ed);
     keep(`${name}-editor`, await ed.screenshot());
+    return { inEditor, inHall: await hall(`${name}-hall`) };
+  };
+  type Looks = Awaited<ReturnType<typeof looks>>;
+  const same = (name: string, ringed: Looks, bare: Looks) => {
     // What is cut off is darker there: the page is what is light.
-    const left = where(shownInEditor, light);
-    const drawn = ringOn(shownInEditor, left);
-    const picture = await hall(`${name}-hall`);
-    const paper = where(picture, light);
-    const shown = ringOn(picture, paper);
-    for (const side of ['left', 'top', 'right', 'bottom'] as const)
-      expect(Math.abs(shown[side] - drawn[side]) * paper.width, `${name}, ${side}`).toBeLessThanOrEqual(2);
+    const left = where(ringed.inEditor, light);
+    const drawn = ringOn(ringed.inEditor, bare.inEditor, left);
+    const paper = where(ringed.inHall, light);
+    sitsAlike(ringOn(ringed.inHall, bare.inHall, paper), drawn, paper, `${name}, `);
     // Its own words too: the first dark line of the page stands at the same height.
     const dark = (rgb: readonly [number, number, number]) => rgb.every((c) => c < 90);
     const [mine, theirs] = [
-      where(shownInEditor, dark, round(left, -4)),
-      where(picture, dark, round(paper, -4)),
+      where(ringed.inEditor, dark, round(left, -4)),
+      where(ringed.inHall, dark, round(paper, -4)),
     ];
     expect(
       Math.abs((mine.y - left.y) / left.height - (theirs.y - paper.y) / paper.height) * paper.height,
@@ -287,9 +368,11 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
     ).toBeLessThanOrEqual(6);
   };
   await press('Turn page');
+  await saved();
+  const turned = await looks('turned-bare');
   await ring(ed, [0.2, 0.2], [0.6, 0.5]);
   await saved();
-  await same('turned');
+  same('turned', await looks('turned'), turned);
 
   await press('Cut edges…');
   await press('Cut the empty edge off');
@@ -297,13 +380,22 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
   await expect(ed.getByTestId('pdf-crop-dialog')).toHaveCount(0);
   await expect(editor.getByTestId('page-cut')).toHaveCount(1);
   await saved();
-  await same('cut');
+  const cut = await looks('cut');
+  // The same page once the ring is off it again: chosen on its own line, at its left end, and deleted.
+  const page = await ed.getByTestId('editor-slide').boundingBox();
+  if (!page) throw new Error('no page');
+  await ed.mouse.click(page.x + page.width * (0.4 - 0.2 * Math.SQRT2), page.y + page.height * 0.35);
+  await ed.keyboard.press('Delete');
+  await expect(editor.locator('[data-shape="path"]')).toHaveCount(0);
+  await saved();
+  same('cut', cut, await looks('cut-bare'));
   await app.close();
 });
 
 test('one changed line is written in its place, in English and in Gujarati; every other point of the page is the PDF’s', async () => {
   test.setTimeout(240_000);
   const { app, out, folder, edit, hall, keep } = await open();
+  await wholeCanvas(out);
   const before = await hall('line-1-before');
   const paper = where(before, light);
   const { ed, editor } = await edit();

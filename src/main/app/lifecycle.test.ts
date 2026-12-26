@@ -1,5 +1,8 @@
+import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { StopList, stopTimes } from './lifecycle';
+import { holdSessionEnd, StopList, stopTimes } from './lifecycle';
 
 describe('the stop list (Session 23)', () => {
   it('stops services in reverse order of creation, then the last steps in their own order', () => {
@@ -113,5 +116,59 @@ describe('the stop list (Session 23)', () => {
       ]),
     ).toBe('events out 0, updates (an install at quit) 0, library 2105');
     expect(stopTimes([])).toBe('');
+  });
+});
+
+/** alpha.31: with changes not saved in the slide editor or the studio, a shutdown threw them away without a word. */
+describe('Windows asks before it ends the session', () => {
+  /** Whether Windows is asked to wait, for these reasons. */
+  function held(unsaved: boolean, reasons: string[]) {
+    const operatorWindow = new EventEmitter();
+    let shown = 0;
+    holdSessionEnd(operatorWindow, () => {
+      if (unsaved) shown++;
+      return unsaved;
+    });
+    let waits = false;
+    operatorWindow.emit('query-session-end', {
+      reasons,
+      preventDefault: () => {
+        waits = true;
+      },
+    });
+    return { waits, shown };
+  }
+
+  it('waits with changes not saved, their window brought forward, and goes on with none', () => {
+    for (const reasons of [['shutdown'], ['logoff'], ['close-app', 'shutdown'], []]) {
+      expect(held(true, reasons), reasons.join()).toEqual({ waits: true, shown: 1 });
+      expect(held(false, reasons), reasons.join()).toEqual({ waits: false, shown: 0 });
+    }
+  });
+
+  it('an installer that only asks Drashti to close is never asked to wait: the show and the editor stay', () => {
+    expect(held(true, ['close-app'])).toEqual({ waits: false, shown: 0 });
+  });
+
+  it('Main has every operator window ask it, never while the show is live', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const start = main.indexOf('const watchOperatorWindow = (win: BrowserWindow) => {');
+    expect(main.slice(start, main.indexOf('\n  };', start))).toContain(
+      'holdSessionEnd(win, () => !printingLive() && unsavedFirst());',
+    );
+  });
+});
+
+describe('Drashti pressed again while the one before is still quitting (alpha.31)', () => {
+  it('starts once that one has gone: never over a window still there, a restart or an update to install', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const show = main.slice(main.indexOf('function start('));
+    const pressed = show.slice(show.indexOf("app.on('second-instance'"));
+    const handler = pressed.slice(0, pressed.indexOf('\n  });'));
+    expect(handler).toContain(
+      'if (!quitStarted || window || restarting || updates.view().installOnQuit) return;',
+    );
+    // As every restart: only once nothing can refuse the quit any more, and forgotten where something does.
+    expect(handler).toMatch(/restarting = \{\s+sure: \(\) => \{\s+if \(!noRelaunch\) app\.relaunch\(\);/u);
   });
 });

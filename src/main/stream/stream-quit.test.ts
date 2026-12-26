@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,10 @@ import { STOP_EXIT_MS } from './worker/pipeline';
  * the update's install at quit among them. A made-up key, this computer only; nothing goes live.
  */
 
+vi.mock(import('node:fs'), async (original) => {
+  const actual = await original();
+  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+});
 vi.mock('electron', () => ({
   dialog: {},
   MessageChannelMain: class {
@@ -35,7 +39,10 @@ let dir = '';
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-stream-quit-'));
 });
+const platform = Object.getOwnPropertyDescriptor(process, 'platform') ?? {};
 afterEach(() => {
+  vi.useRealTimers();
+  Object.defineProperty(process, 'platform', platform);
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
@@ -123,7 +130,11 @@ function service() {
     log: vi.fn(),
   } as unknown as StreamServiceDeps);
   const saved = () => JSON.parse(readFileSync(stateFile, 'utf8')) as { live: boolean; recording: boolean };
-  return { stream, workers, program, saved };
+  /** Drashti stopped `ago` ms before this start by this computer's clock (below 0: its clock was set back since). */
+  const stopped = (was: { live: boolean; recording: boolean }, ago: number) => {
+    writeFileSync(stateFile, JSON.stringify({ ...was, profileId: profile.id, at: Date.now() - ago }));
+  };
+  return { stream, workers, program, saved, stopped };
 }
 
 /** Where a wait stands now: its end, or 'waiting'. */
@@ -201,6 +212,41 @@ describe('the stream service at a quit: it ends the stream and says when its wor
     expect(stream.end()).toMatchObject({ ok: true });
     workers[0]?.exit();
     expect(stream.endForQuit()).toBeNull();
+  });
+
+  it('End and Stop are kept through a moment’s Windows lock; the look each 5 s on air never makes Main wait for one', () => {
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    vi.useFakeTimers();
+    const { stream, saved } = service();
+    const held = (times: number) => {
+      vi.mocked(renameSync).mockClear();
+      for (let n = 0; n < times; n++)
+        vi.mocked(renameSync).mockImplementationOnce(() => {
+          throw Object.assign(new Error('Placeholder: held.'), { code: 'EPERM' });
+        });
+    };
+    stream.setRecordingFolder(dir);
+    expect(stream.startRecording()).toMatchObject({ ok: true });
+    held(2);
+    expect(stream.goLive()).toMatchObject({ ok: true });
+    expect(saved()).toMatchObject({ live: true, recording: true });
+    held(1);
+    vi.advanceTimersByTime(5000);
+    expect(renameSync, 'refused, the next look is soon').toHaveBeenCalledOnce();
+    held(2);
+    expect(stream.end()).toMatchObject({ ok: true });
+    expect(saved(), 'after a crash now it does not go on air again').toMatchObject({
+      live: false,
+      recording: true,
+    });
+    held(2);
+    expect(stream.stopRecording()).toMatchObject({ ok: true });
+    expect(saved()).toMatchObject({ live: false, recording: false });
+    // One that stays refused never stops the stream from ending.
+    expect(stream.goLive()).toMatchObject({ ok: true });
+    held(4);
+    expect(stream.end()).toMatchObject({ ok: true });
+    expect(renameSync).toHaveBeenCalledTimes(4);
   });
 
   it("waits no longer than a worker's own cap needs: its bound is more than that cap", () => {
@@ -334,4 +380,38 @@ describe('index.ts holds will-quit for the stream first (S14)', () => {
     const install = /stops\.addLast\('updates \(an install at quit\)', \(\) => \{\s+updates\.quit\(\);/u;
     expect(source).toMatch(install);
   });
+});
+
+describe('a start after a stop on air or recording (alpha.31: a clock set back tells nobody how long ago)', () => {
+  const MINUTE = 60_000;
+  const ON_AIR = { live: true, recording: false };
+  const RECORDING = { live: false, recording: true };
+
+  it.each([
+    ['on air', ON_AIR, -365 * 24 * 60 * MINUTE],
+    ['on air', ON_AIR, -3 * MINUTE],
+    ['recording', RECORDING, -3 * MINUTE],
+    ['on air', ON_AIR, 6 * MINUTE],
+  ])('%s, %o, its time %i ms off: only offered, never by itself', (what, was, ago) => {
+    const { stream, workers, saved, stopped } = service();
+    stopped(was, ago);
+    const told = stream.resumeAfterStop({ cleanQuit: false });
+    expect(workers).toHaveLength(0);
+    expect(told).toContain(`Drashti stopped unexpectedly while ${what}`);
+    expect(told?.includes('more than 5 minutes ago')).toBe(ago > 0);
+    expect(stream.status().resume).toMatchObject(was);
+    expect(saved(), 'offered once').toMatchObject({ live: false, recording: false });
+  });
+
+  it.each([MINUTE, 0, -MINUTE])(
+    '%i ms ago (a clock may be put right by a little): on air again by itself',
+    (ago) => {
+      const { stream, workers, stopped } = service();
+      stopped(ON_AIR, ago);
+      expect(stream.resumeAfterStop({ cleanQuit: false })).toContain('It went live again by itself');
+      expect(workers).toHaveLength(1);
+      void stream.endForQuit();
+      workers[0]?.exit();
+    },
+  );
 });

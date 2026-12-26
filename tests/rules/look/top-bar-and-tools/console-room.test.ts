@@ -3,12 +3,10 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { arrangementGrid } from '../../../../src/renderer/src/operator/layout/arrangement-grid';
 const css = (file: string) => readFileSync(join(__dirname, '../../../../src/renderer/src', file), 'utf8');
-it('uses the owner room tracks only for Console and retains the archived Night geometry', () => {
-  expect(arrangementGrid('console', 1024).columns).toEqual([232, '1fr', 304, 72]);
-  expect(arrangementGrid('console', 1280).columns).toEqual([280, '1fr', 372, 84]);
-  expect(arrangementGrid('console', 1024).rows).toEqual([56, '1fr', 48, 54]);
-  expect(arrangementGrid('night', 1024).columns).toEqual([224, '1fr', 300, 58]);
-  expect(arrangementGrid('night', 1024).rows).toEqual([54, '1fr', 36, 42]);
+it('uses the owner room tracks for Console', () => {
+  expect(arrangementGrid(1024).columns).toEqual([232, '1fr', 304, 72]);
+  expect(arrangementGrid(1280).columns).toEqual([280, '1fr', 372, 84]);
+  expect(arrangementGrid(1024).rows).toEqual([56, '1fr', 48, 54]);
 });
 it('defines the exact room axes and compact boundary without a second override sheet', () => {
   const owner = css('styles/console-look.css');
@@ -55,6 +53,15 @@ it('fits ten complete native tools in the smallest approved room while preservin
   expect(rail).toMatch(/@media \(height < 614px\) \{[^{}]+\{\s*--room-tool: 2px;/u);
   expect(10 * 46 + 9 * 4 + 2 * 4).toBeLessThanOrEqual(614 - 56 - 54);
   expect(10 * 46 + 9 * 2 + 2 * 4).toBeLessThanOrEqual(601 - 56 - 54);
+  // In a shorter one the rows give, never under an icon and its name: a column that scrolled cut the names by its bar.
+  expect(rail).toMatch(
+    /@media \(height < 600px\) \{[^{}]+\{\s*--room-tool-min: clamp\(34px, round\(down, \(100vh - 140px\) \/ 10, 1px\), 46px\);\s*--room-tool-padding: 1px;/u,
+  );
+  expect(20 + 12 + 2 * 1).toBeLessThanOrEqual(34);
+  for (let height = 480; height < 600; height++) {
+    const row = Math.min(46, Math.max(34, Math.floor((height - 140) / 10)));
+    expect(10 * row + 9 * 2 + 2 * 4, String(height)).toBeLessThanOrEqual(height - 56 - 54);
+  }
 });
 it('aligns the native LIVE picture, above-picture frame and transport at the panel inset', () => {
   expect(css('styles/console-look.css')).toContain('--room-live-outset: 0px');

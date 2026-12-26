@@ -293,8 +293,8 @@ async function fingerprint(win: Page) {
     const live = document.querySelector('[data-testid="live-status"]');
     const liveBox = box(live);
     const liveRect = live?.getBoundingClientRect();
-    // alpha.29: the arranged header's tools (Header.tsx), whose start LIVE's line runs up to (PLACES).
-    const tools = header?.querySelector('.arrangement-header-tools') ?? null;
+    // The group of keys, 8 px past the bar's own 8 (header-arrangement.css): where LIVE's line runs up to (PLACES).
+    const group = header?.querySelector('[data-top-group]') ?? null;
     // The chosen tab's key, under the tab itself (alpha.30's one sliding pill, a key since alpha.31).
     const tab = document.querySelector('[role="tab"][aria-selected="true"]')?.getBoundingClientRect();
     const pill = document.querySelector('[role="tablist"] [data-console-choice-pill]');
@@ -321,11 +321,11 @@ async function fingerprint(win: Page) {
       // What Stream and Screens lie in, and the four colours' key after them.
       tray: [css(tray, 'background-color'), box(tray)],
       four: box(header?.querySelector('[data-day-small]') ?? null),
-      // LIVE's line: its colour; where it starts and how tall it is; and how far before the tools it ends (PLACES).
+      // LIVE's line: its colour; where it starts and how tall it is; and how far before the group's room it ends (PLACES).
       live: [
         css(live, 'color'),
         liveBox ? [liveBox[0], liveBox[1], liveBox[3]] : null,
-        liveRect && tools ? Math.round(tools.getBoundingClientRect().x - liveRect.right) : null,
+        liveRect && group ? Math.round(group.getBoundingClientRect().x - 8 - liveRect.right) : null,
       ],
       tab: [
         tab !== undefined &&

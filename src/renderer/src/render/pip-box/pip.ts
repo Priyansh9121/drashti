@@ -629,13 +629,14 @@ export function pipMainDissolve(run: Pick<PipRun, 'phase' | 'layer' | 'from'>): 
  * One of the main picture's two pictures at `now` as it dissolves (pipMainPlaces marks them), coming in or going
  * out over its half of the swap (pipMainDissolve), on the Movement's curve as a slide's dissolve is (Calm on
  * smoothstep, Bold on its ease in and out: transition-frame.ts dissolveCurve), the two adding up to one at every
- * moment; whole when nothing dissolves.
+ * moment; whole when nothing dissolves. A slide going into the box goes out over the whole of the box's coming in.
  */
 export function pipMainOpacity(run: PipRun, way: 'in' | 'out', now: number): number {
   const dissolve = pipMainDissolve(run);
-  if (!dissolve || run.length <= 0) return 1;
-  const half = run.length / 2;
-  const e = seg(now, run.start + (dissolve.half === 'second' ? half : 0), half, dissolveCurve(run.movement));
+  if ((!dissolve && run.phase !== 'in') || run.length <= 0) return 1;
+  const length = dissolve ? run.length / 2 : run.length;
+  const start = run.start + (dissolve?.half === 'second' ? length : 0);
+  const e = seg(now, start, length, dissolveCurve(run.movement));
   return way === 'in' ? e : 1 - e;
 }
 
@@ -657,13 +658,21 @@ const keptBackground = (kind: PipSource['kind'] | null, slots: PipSlot[]): PipSl
  * (`dissolve`), the upper of the two added light for light over the other (`adds`), as a slide's dissolve adds the
  * new slide: the two add up to the whole picture at every moment, so it never dips or goes black, with nothing
  * laid under it, on every screen alike (a key and fill pair's too, where black laid under it would be keyed).
+ * `leaves` (alpha.31): a slide the hall saw goes into a box of the slides that comes in. It dissolves out as the box
+ * comes, over the background: cut, the hall was black for 0.2 s with no background behind it.
  */
 export function pipMainPlaces(
   kind: PipSource['kind'] | null,
   run: Pick<PipRun, 'phase' | 'layer' | 'from' | 'swapped'> | null,
   swapped: boolean,
+  leaves = false,
 ): PipSlot[] {
   if (!run) return keptBackground(kind, pipPlaces(kind, swapped, swapped).main);
+  if (leaves && run.phase === 'in' && kind === 'slides' && !swapped)
+    return [
+      { picture: 'background', shown: true },
+      { picture: 'slide', shown: true, dissolve: 'out' },
+    ];
   const dissolve = pipMainDissolve(run);
   // Before the swap's middle it is drawn as it was: a dissolve in the first half runs then, one in the second after.
   const first = run.swapped !== swapped;

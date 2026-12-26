@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { luminance } from '../../../../src/shared/stream/flash';
 import { decodePng } from './png-decode';
+import { type Span, spansOf } from './spans';
 
 /*
  * "Never blank" (alpha.30: A30-MODE-SWITCH-FLICKER, the oracle A30-ALL-COMBINATIONS builds on). The screens an action
@@ -55,6 +56,8 @@ export const FLAT = 0.01;
  */
 export const TRANSIENT = 0.04;
 export const MAX_FLICKER_FRAMES = 6;
+/** A pixel this much lighter than its frame's mean light stands out from it (sRGB 63 of 255 on black). */
+export const LIT = 0.05;
 /** A wait between two of a page's own frames over this: a gap. */
 export const GAP_MS = 100;
 /**
@@ -80,18 +83,12 @@ export interface Frame {
   black: boolean;
   blank: boolean;
   transient: boolean;
+  /** The share of its pixels lighter than its mean by over LIT: words, however small or thin, still seen on black. */
+  lit: number;
   /** The part was not on the page. */
   absent: boolean;
   /** The part moved or changed size within MOVED_MS of it: not judged (where it was in this frame is not known). */
   moved: boolean;
-}
-
-/** A run of frames alike in a fault: from its first frame's time to the next good frame's (or the recording's end). */
-export interface Span {
-  from: number;
-  to: number;
-  ms: number;
-  frames: number;
 }
 
 export interface ScreenRecord {
@@ -247,6 +244,7 @@ function lightOf(png: Buffer, cssWidth: number, box: OwnClock['boxes'][number]['
   const bins = new Map<number, number>();
   const cells = new Array<number>(16 * 9).fill(0);
   const cellN = new Array<number>(16 * 9).fill(0);
+  const lights: number[] = [];
   let sum = 0;
   let n = 0;
   for (let y = y0; y < y1; y++)
@@ -257,6 +255,7 @@ function lightOf(png: Buffer, cssWidth: number, box: OwnClock['boxes'][number]['
       const b = rgba[o + 2] ?? 0;
       const l = luminance(r, g, b);
       sum += l;
+      lights.push(l);
       n++;
       const bin = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
       bins.set(bin, (bins.get(bin) ?? 0) + 1);
@@ -267,8 +266,12 @@ function lightOf(png: Buffer, cssWidth: number, box: OwnClock['boxes'][number]['
       cellN[c] = (cellN[c] ?? 0) + 1;
     }
   const top = Math.max(0, ...bins.values());
+  const mean = sum / Math.max(1, n);
+  let lit = 0;
+  for (const l of lights) if (l > mean + LIT) lit++;
   return {
-    mean: sum / Math.max(1, n),
+    mean,
+    lit: lit / Math.max(1, n),
     uniform: top / Math.max(1, n),
     cells: cells.map((v, i) => v / Math.max(1, cellN[i] ?? 0)),
   };
@@ -276,27 +279,6 @@ function lightOf(png: Buffer, cssWidth: number, box: OwnClock['boxes'][number]['
 
 const apart = (a: readonly number[], b: readonly number[]) =>
   a.reduce((s, v, i) => s + Math.abs(v - (b[i] ?? 0)), 0) / Math.max(1, a.length);
-
-/** Runs of frames with `bad`, each to the next frame without it (or `until`). */
-export function spansOf<T extends { t: number }>(
-  frames: readonly T[],
-  bad: (f: T) => boolean,
-  until: number,
-): Span[] {
-  const out: Span[] = [];
-  let from = NaN;
-  let count = 0;
-  const close = (to: number) => {
-    if (count > 0) out.push({ from, to, ms: Math.round(to - from), frames: count });
-    count = 0;
-  };
-  for (const f of frames) {
-    if (!bad(f)) close(f.t);
-    else if (count++ === 0) from = f.t;
-  }
-  close(until);
-  return out;
-}
 
 function judge(
   name: string,
@@ -345,6 +327,7 @@ function judge(
         t: l.t,
         mean: NaN,
         uniform: NaN,
+        lit: NaN,
         black: false,
         blank: false,
         transient: false,
@@ -357,6 +340,7 @@ function judge(
       t: l.t,
       mean: l.mean,
       uniform: l.uniform,
+      lit: l.lit,
       black: blank && l.mean < BLACK,
       blank,
       transient,

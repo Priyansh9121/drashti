@@ -11,6 +11,7 @@ import {
   updateManifestSchema,
 } from '../../shared/help/updates';
 import { RateGate } from '../app/rate-gate';
+import { removeSync, throughLock, writePrivateState } from '../files/state-file';
 import { downloadFile, DownloadStopped, sha512Of } from './download';
 import { FILE_CHANGED, type Installer } from './installer';
 
@@ -34,10 +35,14 @@ const pendingSchema = z.object({
   matchMain: z.boolean().optional(),
   /** A signed Mac was given it at a start, and no quit has come since (alpha.31). */
   given: z.literal(true).optional(),
+  /** Why the last quit did not install it (no room on the drive): said in the update window at the next start (alpha.31). */
+  why: z.string().optional(),
 });
 type Pending = z.infer<typeof pendingSchema>;
 const NOT_SAVED =
   'This could not be saved on this computer’s drive. Free up some space, then choose it again.';
+const NOT_TURNED_OFF =
+  'This could not be turned off just now: the update still installs when Drashti quits. Try again in a moment.';
 const SHA512 = /^[A-Za-z0-9+/]{86}==$/u;
 
 /** A file's size, time and identity, as checked: one changed since is refused at quit. */
@@ -159,7 +164,7 @@ export class UpdateService {
   private takePending(p: Pending): void {
     const drop = (why: string | null) => {
       if (why) this.deps.log('warn', `Updates: the update waiting to install was not taken (${why})`);
-      rmSync(join(this.deps.dir, PENDING), { force: true });
+      this.forget();
       this.phase = 'idle';
     };
     const file = resolve(p.file);
@@ -195,6 +200,10 @@ export class UpdateService {
       if (!ready.ok) {
         drop(ready.cause ?? 'this Mac would not take it');
         this.message = ready.message;
+      } else if (p.why !== undefined) {
+        // Said at this start only: by the next there may be room.
+        this.message = p.why;
+        this.waitWith(undefined);
       }
       this.taken = mac && ready.ok;
       this.checked = checkedNow(file);
@@ -500,8 +509,16 @@ export class UpdateService {
       return this.answer();
     }
     if (!on) {
+      try {
+        this.unkeep();
+      } catch {
+        // Windows held the note longer than it is waited for: with it there, a later quit would install.
+        this.message = NOT_TURNED_OFF;
+        this.deps.log('warn', 'Updates: still installing at quit: its note could not be removed');
+        return this.answer();
+      }
       this.installOnQuit = false;
-      rmSync(join(this.deps.dir, PENDING), { force: true });
+      this.message = null;
       this.deps.log('info', 'Updates: not installing at quit after all');
       return this.answer();
     }
@@ -550,10 +567,17 @@ export class UpdateService {
     return this.answer();
   }
 
+  /** The say-so goes: also one that may only be read, or that Windows holds for a moment. */
+  private unkeep(): void {
+    throughLock(() => {
+      removeSync(join(this.deps.dir, PENDING));
+    });
+  }
+
   /** The say-so goes, if it can be taken away (a disk that fails may refuse that too). */
   private forget(): void {
     try {
-      rmSync(join(this.deps.dir, PENDING), { force: true });
+      this.unkeep();
     } catch {
       this.deps.log('warn', 'Updates: the note of an update to install could not be removed');
     }
@@ -586,15 +610,30 @@ export class UpdateService {
     // The file as it was when it was checked (a look at its size, time and identity: quitting stays quick).
     if (!sameAs(checkedNow(this.downloaded), this.checked)) {
       this.deps.log('warn', 'Updates: not installed: its file changed after it was checked');
-      rmSync(join(this.deps.dir, PENDING), { force: true });
+      this.forget();
       return;
     }
     this.deps.log('info', 'Updates: installing as Drashti quits');
     // The installer checks the bytes once more, last, against the release's SHA-512 (D5). On a slow computer the quit's
     // deadline can end Drashti meanwhile (quit-deadline.ts): the say-so goes only afterwards, so the next quit does it.
     const ran = this.deps.installer.atQuit(this.downloaded, this.checkedSha512);
-    this.forget();
+    if (!ran.ok && ran.waits) this.waitWith(ran.message);
+    else this.forget();
     if (!ran.ok) this.deps.log('warn', `Updates: not installed: ${ran.message}`);
+  }
+
+  /**
+   * The say-so stays for the next quit, with why (or without, once that is said). Written beside and moved: on a full
+   * drive the one there stays whole.
+   */
+  private waitWith(why: string | undefined): void {
+    const pending = this.readPending();
+    if (!pending) return;
+    try {
+      writePrivateState(join(this.deps.dir, PENDING), JSON.stringify({ ...pending, why }));
+    } catch {
+      this.deps.log('warn', 'Updates: the note of an update to install could not be saved');
+    }
   }
 
   /** An admin allows a look once a day (never a download), or not. */
@@ -609,7 +648,8 @@ export class UpdateService {
     if (this.dailyTimer) clearTimeout(this.dailyTimer);
     this.dailyTimer = null;
     if (!this.deps.autoCheck?.get()) return;
-    const since = this.checkedAt === null ? DAY_MS : this.deps.now() - this.checkedAt;
+    // A clock set back since then (alpha.31) is no time gone by: past 24 days, a timer that long runs at once, on and on.
+    const since = this.checkedAt === null ? DAY_MS : Math.max(0, this.deps.now() - this.checkedAt);
     this.dailyTimer = setTimeout(
       () => {
         this.dailyTimer = null;

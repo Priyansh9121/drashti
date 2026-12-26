@@ -33,7 +33,7 @@ import './layout-dialogs.css';
  */
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), details > summary:first-of-type, [tabindex]:not([tabindex="-1"])';
 
 interface Trap extends Stacked<HTMLElement> {
   readonly root: HTMLElement;
@@ -109,9 +109,18 @@ function sameStop(a: Element | null, b: HTMLElement): boolean {
   );
 }
 
-function focusables(root: HTMLElement): HTMLElement[] {
+/** In a fold that is shut, but not in its heading: it still has a place in the page, and Tab never comes to it. */
+function foldedAway(el: Element): boolean {
+  const fold = el.closest('details:not([open])');
+  if (!fold) return false;
+  if (el.closest('summary')?.parentElement !== fold) return true;
+  return fold.parentElement !== null && foldedAway(fold.parentElement);
+}
+
+export function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => (el.offsetParent !== null && tabStop(el, root)) || el === document.activeElement,
+    (el) =>
+      (el.offsetParent !== null && tabStop(el, root) && !foldedAway(el)) || el === document.activeElement,
   );
 }
 
@@ -262,7 +271,6 @@ export function Dialog({
   describedBy,
   className,
   testId,
-  panelTestId,
   onTop = false,
   besideShow = false,
 }: {
@@ -297,8 +305,6 @@ export function Dialog({
   className?: string;
   /** data-testid on the dialog element (the one with the role). */
   testId?: string;
-  /** data-testid on the visible panel inside it. */
-  panelTestId?: string;
   /**
    * Above every other dialog, with the keyboard, until it closes (Keep these screens?, Session 51): one opened
    * meanwhile goes under it, so its Enter and Esc still answer it.
@@ -385,7 +391,7 @@ export function Dialog({
         )}
       >
         {/* A line of help is 75 letters at most. */}
-        <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col [&_p]:max-w-[70ch]">
+        <div className="flex min-h-0 flex-1 flex-col [&_p]:max-w-[70ch]">
           <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more
@@ -398,7 +404,7 @@ export function Dialog({
                 {title}
               </h2>
               {subtitle && (
-                <div className="mt-0.5 max-w-[70ch] text-sm text-pretty text-muted">
+                <div className="mt-0.5 max-w-[70ch] text-sm text-pretty break-words text-muted">
                   {typeof subtitle === 'string' ? <Words31>{subtitle}</Words31> : subtitle}
                 </div>
               )}
@@ -415,7 +421,10 @@ export function Dialog({
           </header>
           <div
             ref={body}
-            className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', bodyClassName)}
+            className={cx(
+              'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 break-words',
+              bodyClassName,
+            )}
             data-dialog-body=""
             {...(bodyFocusable
               ? {
@@ -432,7 +441,7 @@ export function Dialog({
             // One size of key in every foot; what takes something away stands apart from the one beside it.
             <footer
               className="flex shrink-0 flex-wrap items-center justify-end gap-[10px] border-t border-line px-5 py-3 [&_[data-variant=danger]]:ml-2 [&_[data-variant]]:h-9 [&_[data-variant]]:px-4"
-              onClick={() => {
+              onClickCapture={() => {
                 refusal.current?.disconnect();
                 if (body.current) refusal.current = refusalInSight31(body.current);
               }}

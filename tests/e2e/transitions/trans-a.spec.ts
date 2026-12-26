@@ -118,6 +118,8 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
           DRASHTI_WINDOWED_OUTPUTS: '1',
           DRASHTI_EXTRA_DISPLAYS: '1',
           DRASHTI_TEST_CLOCK_HOLD: '1',
+          // As with a graphics chip, which GitHub's Windows has not: without one a change on a Calm screen is the Fade.
+          DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
         },
         userData,
       );

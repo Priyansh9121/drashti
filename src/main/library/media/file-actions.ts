@@ -5,6 +5,7 @@ import { MEDIA_ID_PATTERN } from '../../../shared/video-and-sound/media';
 import { NAME_MAX, USED_IN_NAMES } from '../../../shared/video-and-sound/media-removal';
 import { cleanRenameName, type RenameAnswer } from '../../../shared/words/rename-name';
 import type { Db } from '../../db/base/database';
+import { SearchIndex } from '../../db/library/search';
 import { isInside } from '../../media/contained';
 
 /*
@@ -70,16 +71,23 @@ export class FileActions {
     return { playlists: usedIn(rows), live: live !== null && ids.includes(live) };
   }
 
-  /** Rename a presentation (not deleted); refused, in words, when the name is none or it is no longer there. */
+  /**
+   * Rename a presentation (not deleted), as Find knows it too; refused, in words, when the name is none or it is no
+   * longer there.
+   */
   renamePresentation(id: string, name: string): RenameAnswer {
     const clean = cleanName(name);
     if (clean === null) return NAME_RULE;
-    const changed = this.db
-      .prepare(
-        "UPDATE presentations SET name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND deleted_at IS NULL",
-      )
-      .run(clean, id).changes;
-    return changed === 1 ? KEPT : gone('presentation');
+    return this.db.transaction((): RenameAnswer => {
+      const changed = this.db
+        .prepare(
+          "UPDATE presentations SET name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND deleted_at IS NULL",
+        )
+        .run(clean, id).changes;
+      if (changed !== 1) return gone('presentation');
+      new SearchIndex(this.db).update(id);
+      return KEPT;
+    })();
   }
 
   /**

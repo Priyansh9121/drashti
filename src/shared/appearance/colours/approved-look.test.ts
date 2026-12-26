@@ -252,7 +252,7 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
     expect(inWords).toEqual(['s53']);
     expect(approvedConsoleVars30()['--console-rail-ring']).toBe('initial');
   });
-  it('keeps live and on-air words at 4.5:1 in all 55 without changing state fills', () => {
+  it('keeps live and on-air words at 4.5:1 in every colour without changing state fills', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       const vars = approvedConsoleVars30(t);
       for (const [key, ground] of [
@@ -268,7 +268,29 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
     expect(approvedConsoleVars30()['--console-live-words']).toBe('initial');
     expect(approvedConsoleVars30()['--console-onair-words']).toBe('initial');
   });
-  it('keeps active divider paint at 3:1 on every adjacent surface in all 55 palettes', () => {
+  // The retired sets' rules (tests/rules/look: zone-words-, middle-words- and set-marks-contrast, zone-status-words,
+  // chosen-row-ring) measure what no window draws any more: these are the same words and marks, in the owner's colours.
+  it('finds LIVE’s mark, a warning’s, a success’s and the ring on every ground at 3:1, and reads their words at 7:1', () => {
+    APPROVED_APPEARANCES_30.forEach(({ id, colours }, index) => {
+      const t = APPROVED_COLOURS_30[index]?.t;
+      if (!t) throw new Error('Missing source palette.');
+      const chosen = approvedConsoleVars30(t)['--console-selected'] ?? '';
+      const grounds = [t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg, chosen];
+      for (const ground of grounds) {
+        for (const mark of ['live-edge', 'warning', 'success', 'accent'] as const)
+          expect(contrastRatio(colours[mark], ground), `${id}: ${mark} on ${ground}`).toBeGreaterThanOrEqual(
+            3,
+          );
+      }
+      for (const kind of ['warning', 'danger', 'success'] as const)
+        for (const ground of [...grounds, colours[`${kind}-bg`]])
+          expect(
+            contrastRatio(colours[`${kind}-fg`], ground),
+            `${id}: ${kind}'s words on ${ground}`,
+          ).toBeGreaterThanOrEqual(7);
+    });
+  });
+  it('keeps active divider paint at 3:1 on every adjacent surface in every colour', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       const vars = approvedConsoleVars30(t);
       const paint = vars['--console-divider-active'] ?? '';
@@ -354,6 +376,44 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
         expect(vars['--console-next-s2'], id).toBe(t.nxt);
       if (contrastRatio(t.nxt, t.w1) >= 7) expect(vars['--console-next-s1'], id).toBe(t.nxt);
     }
+  });
+  // The owner, 25 Dec, evening: red is LIVE's alone in Palace Sunrise too, and no blue in a black, copper and white room.
+  it('marks what comes next in Palace Sunrise in dark gold, and draws White Onyx’s levels in copper', () => {
+    const paints = (id: string) => {
+      const t = APPROVED_COLOURS_30.find((colour) => colour.id === id)?.t;
+      if (!t) throw new Error(`Missing ${id}`);
+      return { t, grounds: [t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg] };
+    };
+    const [sunrise, onyx] = [paints('s75'), paints('s81')];
+    expect([sunrise.t.nx, sunrise.t.nxt]).toEqual(['#8a5a00', '#8a5a00']);
+    expect(onyx.t.sl).toBe('#a5521c');
+    for (const ground of sunrise.grounds)
+      expect(contrastRatio(sunrise.t.nx, ground), `next on ${ground}`).toBeGreaterThanOrEqual(3);
+    for (const ground of onyx.grounds)
+      expect(contrastRatio(onyx.t.sl, ground), `a level on ${ground}`).toBeGreaterThanOrEqual(3);
+  });
+  // What the evening drew or repainted, in every colour and on the chosen row too: the quiet words (a recording getting
+  // ready), what comes next as a mark (dark gold in Palace Sunrise) and the levels (copper in White Onyx).
+  it('reads quiet words at 7:1 and finds what comes next at 3:1 on every ground, and White Onyx’s copper on the chosen row', () => {
+    APPROVED_APPEARANCES_30.forEach(({ id, colours }, index) => {
+      const t = APPROVED_COLOURS_30[index]?.t;
+      if (!t) throw new Error('Missing source palette.');
+      const chosen = approvedConsoleVars30(t)['--console-selected'] ?? '';
+      for (const ground of [t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg, chosen]) {
+        expect(
+          contrastRatio(colours.muted, ground),
+          `${id}: quiet words on ${ground}`,
+        ).toBeGreaterThanOrEqual(7);
+        expect(contrastRatio(colours.next, ground), `${id}: next on ${ground}`).toBeGreaterThanOrEqual(3);
+        if (id === 's81')
+          expect(contrastRatio(t.sl, ground), `${id}: a level on ${ground}`).toBeGreaterThanOrEqual(3);
+      }
+    });
+  });
+  it('names no colour after an eclipse, which is held to be inauspicious', () => {
+    expect(APPROVED_COLOURS_30.find((colour) => colour.id === 's58')?.name).toBe('Black, gold and red glow');
+    for (const { id, name, use = '' } of APPROVED_COLOURS_30)
+      expect(`${name} ${use}`, id).not.toMatch(/eclipse|grahan/iu);
   });
   it('keeps exact saved colours and maps retired colours by background distance', () => {
     const first = APPROVED_COLOURS_30[0];

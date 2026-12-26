@@ -7,7 +7,7 @@ import { useConvert } from '../library/videos/convert-store';
 import { copyFor } from '../library/videos/converting';
 import { importPaths } from '../library/import/import-store';
 import { showImportNotice } from '../library/import/import-notices';
-import { inParts, pushRemoval } from '../library/undo/undo';
+import { changesMade, inParts, pushRemoval } from '../library/undo/undo';
 import { useNotice } from '../operator/actions';
 import { drawQuotes } from './quote-pictures';
 
@@ -67,6 +67,7 @@ const wallpaperOf = (id: string): Wallpaper | undefined =>
 export async function addWallpapers(
   mediaIds: readonly string[],
   into: string | null = null,
+  since?: number,
 ): Promise<boolean> {
   if (mediaIds.length === 0) return false;
   const before = into === null ? null : (wallpaperOf(into)?.pictures.map((p) => p.mediaId) ?? null);
@@ -74,20 +75,16 @@ export async function addWallpapers(
   if (!settled(result)) return false;
   if (into !== null && before !== null) {
     const name = wallpaperOf(into)?.name ?? 'the wallpaper';
-    pushRemoval({
-      text: `Added ${String(mediaIds.length)} picture${mediaIds.length === 1 ? '' : 's'} to “${name}”`,
-      restore: () => api().setPictures(into, before),
-    });
+    const text = `Added ${String(mediaIds.length)} picture${mediaIds.length === 1 ? '' : 's'} to “${name}”`;
+    pushRemoval({ text, restore: () => api().setPictures(into, before) }, since);
     return true;
   }
   const names = result.ids.map((id) => wallpaperOf(id)?.name ?? '');
-  pushRemoval({
-    text:
-      result.ids.length === 1
-        ? `Added the wallpaper “${names[0] ?? ''}”`
-        : `Added ${String(result.ids.length)} wallpapers`,
-    restore: inParts(result.ids.map((id) => () => api().remove(id))),
-  });
+  const text =
+    result.ids.length === 1
+      ? `Added the wallpaper “${names[0] ?? ''}”`
+      : `Added ${String(result.ids.length)} wallpapers`;
+  pushRemoval({ text, restore: inParts(result.ids.map((id) => () => api().remove(id))) }, since);
   return true;
 }
 
@@ -100,6 +97,7 @@ export async function addWallpaperFiles(
   into: string | null = null,
 ): Promise<boolean> {
   if (paths.length === 0) return false;
+  const since = changesMade();
   const sorted = await api().sortFiles([...paths]);
   for (const refused of sorted.refused) {
     const message = refusedWords([refused]);
@@ -109,7 +107,7 @@ export async function addWallpaperFiles(
   const imported = await importPaths(sorted.pictures, undefined, async (made) => {
     const jobs = useConvert.getState().jobs;
     const ids = made.flatMap((item) => (item.kind === 'media' ? [copyFor(item.mediaId, jobs)] : []));
-    placement.succeeded = await addWallpapers(ids, into);
+    placement.succeeded = await addWallpapers(ids, into, since);
   });
   return placement.succeeded && sorted.refused.length === 0 && importSucceeded30(imported);
 }

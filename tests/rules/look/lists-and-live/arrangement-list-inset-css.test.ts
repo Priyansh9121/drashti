@@ -11,8 +11,7 @@ import { describe, expect, it } from 'vitest';
  * up their own 8 px end, so they still read 8 px from the line; the banded strips and the sheets over the list reach
  * back over the 8 px, edge to edge as the mock's bands, what is on them still 8 px in (renderer/src/operator/
  * arrangement-list-inset.test.tsx marks the slots; tests/e2e/buttons-and-movement/left-even.spec.ts presses beside it). Read here, as
- * middle-words-contrast.test.ts reads the renderer's CSS. Not where the tool rail meets the line (R, T): the list keeps
- * the gutter there (the lead's ruling of 16 Dec).
+ * middle-words.test.ts reads the renderer's CSS.
  */
 const operator = join(__dirname, '..', '..', '..', '..', 'src', 'renderer', 'src', 'operator');
 const strip = (name: string) => readFileSync(join(operator, name), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -69,8 +68,11 @@ describe('the playlists’ column, even at both ends in Pro', () => {
   it('the divider after the list keeps a 24 px target that straddles its line, 8 px back over the list', () => {
     expect(width).toBe(24);
     expect(reach).toBe(inset);
-    // Its line on the divider's own pixel, as before: 0.5 px past the reach, the 1 px line centred there.
-    expect(rule(grid, `${TARGET} > span`)).toEqual({ left: `${String(reach + 0.5)}px` });
+    // Its line on the divider's own pixel, the whole of it: by halves, and moved back by half its width, a 1x screen drew
+    // it over two pixels at half its strength (a11y-gaps.spec.ts reads it drawn).
+    expect(rule(grid, `${TARGET} > span`)).toEqual({ left: `${String(reach)}px` });
+    expect(strip('../ui/panels/splitter-targets.css')).toMatch(/> span \{\s*left: calc\(100% - 1px\);/u);
+    expect(strip('../ui/panels/Splitter.tsx')).not.toMatch(/translate-[xy]-1\/2/u);
   });
 
   it('the slot after the divider keeps its start clear for the rest of the target: the middle gives up 4 px', () => {
@@ -154,16 +156,7 @@ describe('the playlists’ column, even at both ends in Pro', () => {
     });
   });
 
-  it('a divider one pixel back keeps a 24 px target in the column before’s empty 24 px, its line its last pixel', () => {
-    expect(rule(grid, '.arrangement-divider[data-arrangement-line-back] .splitter-column-target')).toEqual({
-      width: '24px',
-      'margin-inline-start': '-23px',
-    });
-    // Its line stays the target's last pixel, the divider's own (ui/panels/splitter-targets.css): no rule of its own here.
-    expect(grid).not.toMatch(/data-arrangement-line-back\][^{]*> span/u);
-  });
-
-  it('no gutter rule of the list’s or the rail’s own: the end one only, which the list keeps beside the rail alone', () => {
+  it('no gutter rule of the list’s or the rail’s own: the end one only, the middle’s', () => {
     expect(rule(grid, `${ARRANGED} [data-arrangement-gutter='end']`)).toEqual({
       'padding-inline-end': '24px',
     });

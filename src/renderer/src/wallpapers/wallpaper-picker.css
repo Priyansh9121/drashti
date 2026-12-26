@@ -28,16 +28,6 @@
   box-shadow: var(--shadow-overlay);
 }
 
-.wallpaper-picker[data-wallpaper-zone='right'] {
-  --wallpaper-surface: var(--zone-right-surface);
-  --wallpaper-selected: var(--zone-right-band);
-  --wallpaper-line: var(--zone-right-line);
-  --wallpaper-band: var(--zone-right-band);
-  --wallpaper-text: var(--zone-right-text);
-  --wallpaper-muted: var(--zone-right-muted);
-  --wallpaper-on-band: var(--zone-right-on-band);
-}
-
 /* The approved Console no longer supplies legacy zone aliases. Keep the popup's own paints valid too. */
 :root[data-arrangement='console'][data-appearance] .wallpaper-picker {
   --wallpaper-surface: var(--console-s1);

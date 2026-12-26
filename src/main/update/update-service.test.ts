@@ -11,6 +11,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
   writeSync,
@@ -34,7 +35,12 @@ import { UpdateService } from './update-service';
 // as they are.
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof NodeFs>();
-  return { ...fs, createWriteStream: vi.fn(fs.createWriteStream), rmSync: vi.fn(fs.rmSync) };
+  return {
+    ...fs,
+    createWriteStream: vi.fn(fs.createWriteStream),
+    rmSync: vi.fn(fs.rmSync),
+    unlinkSync: vi.fn(fs.unlinkSync),
+  };
 });
 
 const servers: Server[] = [];
@@ -192,6 +198,29 @@ describe('updates', () => {
     expect(readFileSync(t.installed[0] ?? '').equals(body)).toBe(true);
   });
 
+  it('look once a day by itself, also after the clock was set back a year (alpha.31)', async () => {
+    const r = await releases({}, (base) => manifestFor(base, '1.0.0', 'placeholder.exe', Buffer.alloc(1)));
+    const day = 24 * 3600 * 1000;
+    const clock = vi.spyOn(Date, 'now');
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      const at = 1_800_000_000_000;
+      clock.mockReturnValue(at);
+      const u = service(r.base).make();
+      expect(await u.check()).toMatchObject({ ok: true, view: { phase: 'up-to-date' } });
+      for (const now of [at, at - 365 * day]) {
+        clock.mockReturnValue(now);
+        timers.mockClear();
+        u.setAutoCheck(true);
+        expect(timers.mock.calls.map((call) => call[1])).toEqual([day]);
+      }
+      u.quit();
+    } finally {
+      timers.mockRestore();
+      clock.mockRestore();
+    }
+  });
+
   it('say when the say-so could not be saved (a full disk), and never install at quit while the switch is off', async () => {
     const body = Buffer.alloc(300_000, 7);
     const r = await releases({ 'Drashti-1.0.1-setup-x64.exe': body }, (base) =>
@@ -209,7 +238,7 @@ describe('updates', () => {
     u.quit();
     expect(t.installed, 'installed at quit, though it was never kept').toEqual([]);
     // Room again: kept, and the words go.
-    rmSync(join(t.dir, 'pending.json'), { recursive: true });
+    rmSync(join(t.dir, 'pending.json'), { recursive: true, force: true });
     expect(await u.setInstallOnQuit(true)).toMatchObject({
       ok: true,
       view: { installOnQuit: true, message: null },
@@ -253,7 +282,7 @@ describe('updates', () => {
       mkdirSync(note);
       await u.setInstallOnQuit(true);
       expect(did, 'handed over, though it was never kept').toEqual([]);
-      rmSync(note, { recursive: true });
+      rmSync(note, { recursive: true, force: true });
       // Refused: nothing is left that would install it after a restart.
       takes = false;
       await u.setInstallOnQuit(true);
@@ -301,6 +330,21 @@ describe('updates', () => {
     expect(existsSync(join(t.dir, 'pending.json')), 'the note of before stays').toBe(false);
     u.quit();
     expect(t.installed).toEqual([]);
+  });
+
+  it('an update that is installed, its note not to be taken away yet, never keeps Drashti from starting (alpha.31)', () => {
+    const t = service('http://127.0.0.1:9');
+    const note = join(t.dir, 'pending.json');
+    const file = join(t.dir, 'placeholder.exe');
+    writeFileSync(file, '');
+    writeFileSync(note, JSON.stringify({ version: '1.0.0', file, sha512: '' }));
+    // Nothing in it can go (a Mac's way to refuse it; on Windows it goes).
+    chmodSync(t.dir, 0o555);
+    try {
+      expect(t.make().view()).toMatchObject({ phase: 'idle', installOnQuit: false });
+    } finally {
+      chmodSync(t.dir, 0o755);
+    }
   });
 
   it('carry a stopped download on only into the same version, as the release names never change', async () => {
@@ -432,6 +476,91 @@ describe('a pending update, after a restart (Session 30)', () => {
     await until(() => u.view().installOnQuit);
     u.quit();
     expect(t.installed).toEqual([file]);
+  });
+
+  it('a drive filled since the say-so: the quit runs nothing, the next start says why, the next quit installs (alpha.31)', async () => {
+    const ran: string[] = [];
+    // One drive: the packed file and two whole copies, each taken as three times its size.
+    const needs = body.length * 7;
+    let free = needs;
+    const unsigned = { valid: false, subject: null, status: 'NotSigned' };
+    const installer = windowsInstaller({
+      self: 'C:\\Placeholder\\Drashti.exe',
+      signatures: { read: () => Promise.resolve(unsigned), readSync: () => unsigned },
+      run: (file) => ran.push(file),
+      temp: 'C:\\Placeholder\\Temp',
+      freeBytes: () => free,
+    });
+    const t = service('http://127.0.0.1:9', { current: '1.0.0', installer });
+    const file = pend(t.dir, '1.0.1', body);
+    const u = t.make();
+    await until(() => u.view().phase === 'ready');
+    expect((await u.setInstallOnQuit(true)).ok).toBe(true);
+    expect(u.view()).toMatchObject({ installOnQuit: true, message: null });
+    // A sabha's recording.
+    free = needs - 1;
+    u.quit();
+    expect(ran).toEqual([]);
+    const next = t.make();
+    await until(() => next.view().phase === 'ready');
+    expect(next.view()).toMatchObject({
+      installOnQuit: true,
+      message: expect.stringMatching(
+        /^Drive C had .+ free when Drashti quit, and this update needs .+ to install\. Free up some space/u,
+      ) as string,
+    });
+    free = needs;
+    next.quit();
+    expect(ran).toEqual([file]);
+    expect(existsSync(join(t.dir, 'pending.json'))).toBe(false);
+  });
+
+  it('no room at the quit is said at the next start only, not at every start after it (alpha.31)', async () => {
+    const t = service('http://127.0.0.1:9', { current: '1.0.0' });
+    const file = pend(t.dir, '1.0.1', body);
+    const note = join(t.dir, 'pending.json');
+    writeFileSync(
+      note,
+      JSON.stringify({ version: '1.0.1', file, sha512: sha(body), why: 'Placeholder: no room' }),
+    );
+    const said = t.make();
+    await until(() => said.view().phase === 'ready');
+    expect(said.view()).toMatchObject({ installOnQuit: true, message: 'Placeholder: no room' });
+    // Drashti stopped with no quit, and there is room by now.
+    const next = t.make();
+    await until(() => next.view().phase === 'ready');
+    expect(next.view()).toMatchObject({ installOnQuit: true, message: null });
+    next.quit();
+    expect(t.installed).toEqual([file]);
+  });
+
+  it('turned off while Windows holds its note: said, and the switch stays on, as the update still installs (alpha.31)', async () => {
+    const t = service('http://127.0.0.1:9', { current: '1.0.0' });
+    pend(t.dir, '1.0.1', body);
+    const note = join(t.dir, 'pending.json');
+    const u = t.make();
+    await until(() => u.view().installOnQuit);
+    const real = vi.mocked(unlinkSync).getMockImplementation();
+    vi.mocked(unlinkSync).mockImplementation(() => {
+      throw Object.assign(new Error('EPERM: placeholder'), { code: 'EPERM' });
+    });
+    try {
+      expect(await u.setInstallOnQuit(false)).toMatchObject({
+        ok: true,
+        view: { installOnQuit: true, message: expect.stringContaining('could not be turned off') as string },
+      });
+      expect(existsSync(note)).toBe(true);
+    } finally {
+      if (real) vi.mocked(unlinkSync).mockImplementation(real);
+    }
+    // Let go: off, and the words go with it.
+    expect(await u.setInstallOnQuit(false)).toMatchObject({
+      ok: true,
+      view: { installOnQuit: false, message: null },
+    });
+    expect(existsSync(note)).toBe(false);
+    u.quit();
+    expect(t.installed).toEqual([]);
   });
 
   it('a signed Mac that stopped as it took the update is given it again, or the switch is off (alpha.31)', async () => {

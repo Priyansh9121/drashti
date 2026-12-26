@@ -99,8 +99,13 @@ describe('the slide transition registry', () => {
     const own = { ...wipe, deckEffect: 'wipe' } as const;
     expect([drawnLength(wipe), drawnLength(own)]).toEqual([1100, 2000]);
     const lens = { kind: 'lens', durationMs: 900 } as const;
-    const comes = (transition: Transition) => asPressed(lens, 1500, { shownAt: 0, transition })?.kind;
+    const comes = (transition: Transition, kirtan = false) =>
+      asPressed(lens, 1500, { shownAt: 0, transition, slide: { kirtan } })?.kind;
     expect([comes(wipe), comes(own)]).toEqual(['lens', 'dissolve']);
+    // A kirtan's Word by word is drawn as Line cascade, which is one of them.
+    const words = { kind: 'words', durationMs: 2000 } as const;
+    expect([drawnLength(words), drawnLength(words, true)]).toEqual([2000, 1100]);
+    expect([comes(words), comes(words, true)]).toEqual(['dissolve', 'lens']);
   });
 
   it('keeps every picker kind parseable and refuses invalid kinds and lengths', () => {

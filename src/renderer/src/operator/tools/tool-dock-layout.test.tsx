@@ -5,7 +5,7 @@ import { ToolDock } from './ToolDock';
 import type { ToolDockLayoutParts } from './tool-dock-layout';
 import { createToolDockStore } from './tool-dock-store';
 import { TOOL_IDS } from './tool-dock-state';
-import { ToolRail } from './ToolRail';
+import { PlacedToolRail } from './ToolRail';
 
 describe('one canonical dock inside an arrangement layout', () => {
   it('supplies the same controller navigation and independently placed body/notices once', () => {
@@ -26,7 +26,7 @@ describe('one canonical dock inside an arrangement layout', () => {
           return createElement(
             'main',
             { 'data-testid': 'arranged-parts' },
-            createElement(ToolRail, { ...value.navigation, placement: 'rail' }),
+            createElement(PlacedToolRail, value.navigation),
             value.body,
             value.notices,
           );

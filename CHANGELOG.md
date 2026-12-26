@@ -2,29 +2,33 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
-## 1.0.0-alpha.31 (25 Dec 2026)
+## 1.0.0-alpha.31 (27 Dec 2026)
 
-- Untried on show hardware (an older Intel Mac, a Windows PC, a projector): test before going live.
-- Update the computers of one hall together, before a sabha, never during one. Phones and web pages left open load themselves again, but not a tab in a private window. A phone paired as Remote or Stage on the secure address may need to scan a new code once.
-- A new look, in 74 colours and seven families: Day and night (glass over still silk), Made for a purpose (each says what for), Signature, Jewels and metals, Classic, Shiny and Simple. A colour from alpha.30 opens as the nearest new one. Colours of your own are kept.
-- Four of them are on one round key at the top right, from sunrise to night. Press it: it opens, and the keys beside it make room.
-- 3D buttons go down when pressed. The light over the top bar rests during a show. To stop it, turn Moving off in View › Appearance….
-- Slide changes is a key of its own, beside Edit slides. Point at a picture to see the change move, then press one for all the slides. The hall plays it too; with reduced motion or on a slow computer most are a Fade. New: Liquid, Fluted glass, Ink in water, Lens, Silk curtain, Dawn, Curved reveal, and two not for a murti or a saint’s photo: Whirlwind and Through the universes.
-- Twenty-nine big animated timers, full screen or in a corner, among them Mandir rises (Swaminarayan Akshardham, Robbinsville, stone by stone), Flight to sunrise, Rangoli, Thousand diyas, and six for children. The last ten seconds are one large number, and each has an end of its own. In Timers, press Style… to see them play. On a slow computer they move less or stand still.
-- Lower thirds stand in five kinds: Simple, Standard, Premium, Festive and Playful. Twelve are new, of metal, glass, silk, paper and water.
-- Edit slides… is simpler: it shows what you need for the thing you chose; the rest is under All tools. In a PDF, click a printed line and type: only that line changes. Cut a page’s edges, swap a page or split one in two. Save keeps the window open; Save and close closes it.
-- Slides of a PowerPoint that an older Drashti brought in as small films come with a Fade in place of some slide changes. Bring the PowerPoint in again, and every one plays.
+- Not tried yet with a projector, on a Windows PC in a hall or on an older Intel Mac. Try it once on your own computers before a sabha.
+- Update all the computers of one hall together, before a sabha, never during one. Open phones load the new pages by themselves; a private tab has to be opened again. A phone paired on the secure address may have to scan a new code once.
+- On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it. If the computer is shut down sooner, Drashti may have to be installed again (the library stays).
+- A new look: 74 colours in seven families, and keys that go down when you press them. The colour you had opens as the nearest new one. Colours you made yourself are kept.
+- Four of the colours, from sunrise to night, are on one round key at the top right.
+- Slide changes is a key of its own, beside Edit slides. Point at a picture to see the change, press it to use it for all the slides. Nine are new. Two of them, Whirlwind and Through the universes, are not for a murti or a saint’s photo.
+- Slides that an older Drashti brought in from PowerPoint as small films may show a Fade instead of their own change. Bring that PowerPoint in again, and every change plays.
+- 29 big moving timers for the hall, six of them for children. In one, Mandir rises, Swaminarayan Akshardham in Robbinsville goes up stone by stone. In Timers, press Style… to see them.
+- Lower thirds come in five kinds: Simple, Standard, Premium, Festive and Playful. Twelve are new.
+- Edit slides… shows only what you need for the thing you chose; the rest is under All tools. In a PDF, click a printed line and type: only that line changes. Save keeps the window open; Save and close closes it.
+- Make a background… paints 22 kinds of picture for a slide or a wallpaper. Joining videos is far quicker.
 - The page for the access code has the Earth turning behind it (pictures: NASA), still on a slow computer.
-- Quicker to open and work in, most of all with a long playlist on a slow computer. Joining videos is far quicker.
-- Bigger movements, only while nothing is live: what you delete goes as gold dust, and Undo gathers it back. They need Motion on Bold in View › Appearance…. Next, Back, Oops, Black-out and Clear all stay in their place.
-- Make a background… paints 22 kinds of picture for a slide or a wallpaper.
-- Simple Mode: Picture in Picture is in the top bar, and the right column no longer shakes.
-- Pro Mode: Audio and Video are sliders, each with a − and a + key. With no tool open, what is on the screens is listed under LIVE.
-- Oops takes back music started by mistake, and a short video too. Quitting asks first about slides and lower thirds you have not saved.
-- Safer in a sabha: on a Mac, Command+H no longer hides the hall’s picture. Next goes on rightly when another helper takes away the live slide, and after a crash. Recordings, videos and countdowns stay right when the computer’s clock is set. A bad Wi-Fi no longer costs a phone or a screen computer its pairing. A damaged library is never backed up over good copies.
-- Mended: a first press while the window opens is no longer lost; a long text without an empty line comes in whole; when something cannot be saved or brought in, Drashti says why.
-- Taken out: alpha.30’s 51 colours, and parts that no key opened any more.
-- Still open: rare quit crashes seen on test computers, an occasional slow Next, and sound and picture timing. Some older graphics lower thirds can pause briefly the first time: open all hall screens and take each once before a show.
+- Help, then Use Another Gmail… signs this computer out and lets it in for another Gmail.
+- Pro Mode: Audio and Video are sliders with a − and a + key, and with no tool open, LIVE lists what is on the screens. Simple Mode: Picture in Picture is in the top bar.
+- Oops also takes back music or a short video started by mistake, and passes over a timer or message that has gone by itself. Quitting asks first about slides, lower thirds, layouts, markers and trims you have not saved.
+- Safer in a sabha: on a Mac, Command+H no longer hides the hall’s picture. A weak Wi-Fi no longer unpairs a phone or a screen computer. Countdowns, videos and recordings stay right when the computer’s clock is changed.
+- On a slow computer most of the new slide changes are a plain Fade, and the big timers move less or stand still.
+- An updated computer keeps its Motion. To see every new movement in Drashti’s own window, choose Bold in View › Appearance…; Calm and Reduced quieten it.
+- A backup no longer stops at a picture, video or sound that cannot be read: it names it. A scheduled backup keeps the good copy it already has of one that is damaged or missing here.
+- A press from a phone that arrives late, after the show has moved on, changes nothing.
+- Next always goes on, also when the next video is not ready yet or cannot be read.
+- While a recording gets ready, the Stream panel says so until REC shows.
+- Next, Back, Oops, Black-out and Clear all never move, whatever the colour.
+- A bundle for another mandir whose slides use a new slide change opens only in alpha.31.
+- Still open: with the window’s zoom at 400 %, some windows do not fit; Hebrew or Arabic mixed with English can show words or punctuation in the wrong order; in a very large library, bringing back 100 deleted playlist rows takes up to 10 seconds.
 
 ## 1.0.0-alpha.30 (21 Dec 2026)
 

@@ -54,7 +54,8 @@ const cardLines = (win: Page) =>
         const glyphs = [...range.getClientRects()]
           .filter((r) => r.width > 0.5)
           .map((r) => ({ t: r.top, b: r.bottom, mid: (r.top + r.bottom) / 2 }));
-        const rows = [...new Set(glyphs.map((g) => Math.round(g.mid)))];
+        // One middle for each row, as it is: rounded, it moved a line that begins on a part of a pixel out of its own box.
+        const rows = [...new Map(glyphs.map((g) => [Math.round(g.mid), g.mid])).values()];
         const lineBox = (mid: number) => ({ t: mid - lineHeight / 2, b: mid + lineHeight / 2 });
         const inside = (mid: number) => {
           const l = lineBox(mid);

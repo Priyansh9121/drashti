@@ -100,7 +100,8 @@ function MatchMain({ view }: { view: NodeView }) {
       {offered && u.phase === 'ready' && u.install === 'at-quit' && (
         <div className="space-y-1">
           <p className="text-sm">
-            Downloaded and checked. Quitting this node installs it; then start Drashti again here.
+            Downloaded and checked. Quitting this node installs it, with nothing on the screen to show it:
+            leave this computer on, and after five minutes start Drashti again here.
           </p>
           <Button
             variant="primary"

@@ -101,6 +101,31 @@ export interface SessionEndSource {
   once(event: 'session-end', listener: (event?: { reasons?: readonly string[] }) => void): unknown;
 }
 
+/** Only Drashti asked to close (Restart Manager, for an installer or Windows servicing): the session goes on. */
+const onlyDrashti = (event?: { reasons?: readonly string[] }): boolean => {
+  const reasons = event?.reasons ?? [];
+  return reasons.length > 0 && reasons.every((reason) => reason === 'close-app');
+};
+
+/** A window's question before the session ends, as a BrowserWindow gives it (Windows only). */
+export interface SessionEndQuestion {
+  on(
+    event: 'query-session-end',
+    listener: (event: { reasons?: readonly string[]; preventDefault(): void }) => void,
+  ): unknown;
+}
+
+/**
+ * Windows asks before it shuts down, restarts or signs out (alpha.31). With changes not saved in an editor it was let go
+ * on, and they were gone without a word, where a quit asks. Now it waits, as for any program with work open: the person
+ * saves, or tells Windows to go on all the same. `unsavedFirst` brings the editor forward and says so, when there is one.
+ */
+export function holdSessionEnd(win: SessionEndQuestion, unsavedFirst: () => boolean): void {
+  win.on('query-session-end', (event) => {
+    if (!onlyDrashti(event) && unsavedFirst()) event.preventDefault();
+  });
+}
+
 /** What Drashti does first as Windows ends the session, before the quit's stops. */
 export interface SessionEndSteps {
   /** An update set to install at quit waits for the next quit: Windows would end its installer half-way. */
@@ -128,8 +153,7 @@ export function stopAtSessionEnd(
   const onEnd = (event?: { reasons?: readonly string[] }) => {
     // Only Drashti asked to close ('close-app' alone: Restart Manager, for an installer or Windows servicing): the
     // session goes on, so the show does, as in alpha.28 (K21's final review), and the next real end is still handled.
-    const reasons = event?.reasons ?? [];
-    if (reasons.length > 0 && reasons.every((reason) => reason === 'close-app')) {
+    if (onlyDrashti(event)) {
       log(
         'Windows asked Drashti to close (close-app: an installer or Windows servicing needs one of its files), but the session goes on, and so does the show',
       );

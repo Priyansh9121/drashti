@@ -220,7 +220,17 @@ describe('a deck checked before an app is asked to open it (Session 16)', () => 
   it('refuses a damaged PowerPoint file, which PowerPoint would ask about where nobody sees', async () => {
     const whole = makeTestPptx([{ color: '1E3A8A', text: 'Placeholder' }]);
     const cut = await checkDeck('pptx', write('Cut.pptx', whole.subarray(0, 600)));
-    expect(cut.ok ? '' : cut.message).toContain('This file looks damaged (Not a ZIP archive');
+    const plain =
+      'This file looks damaged (it is not a whole presentation). If it opens in PowerPoint, save it again there (or save it as PDF) and import that.';
+    expect(cut.ok ? '' : cut.message).toBe(plain);
+    // Cut short with its list of parts kept, and no presentation at all.
+    const short = await checkDeck(
+      'pptx',
+      write('Short.pptx', Buffer.concat([whole.subarray(0, 60), whole.subarray(-60)])),
+    );
+    expect(short.ok ? '' : short.message).toBe(plain);
+    const none = await checkDeck('key', write('None.key', 'placeholder words'));
+    expect(none.ok ? '' : none.message).toBe(plain.replace('PowerPoint', 'Keynote'));
     const broken = await checkDeck(
       'pptx',
       write(

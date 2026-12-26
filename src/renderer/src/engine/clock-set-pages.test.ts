@@ -607,6 +607,40 @@ describe('the clock put right while a slide comes in, as every page reads it', (
     }
   }, 120_000);
 
+  it('a node on Windows, its clock set twice within a minute, in a quiet show: its screens are never off for more than 20 s', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0' });
+    for (const steps of [
+      [-5000, -5000],
+      [90_000, 90_000],
+      [HOUR, -5000],
+    ]) {
+      vi.resetModules();
+      vi.setSystemTime(START);
+      const from = performance.now();
+      const page = await import('../render/timer/clock');
+      page.waitForClockWord();
+      page.setClockOffset(0, START);
+      let off = 0;
+      let longest = 0;
+      for (let at = 10; at <= 240_000; at += 10) {
+        vi.advanceTimersByTime(10);
+        // The page's own clock shows the two a minute apart; the node sees both at once, and says so as it next asks Main.
+        if (at === 20_000 || at === 80_000)
+          vi.setSystemTime(Date.now() + (steps[at === 20_000 ? 0 : 1] ?? 0));
+        if (at === 25_000) {
+          const node = steps.reduce((a, b) => a + b);
+          page.setClockOffset(-node, START + at + node);
+        }
+        if (at % CLOCK_WORD_MS === 0) page.hearClock(START + at, 0);
+        if (at % 50 !== 0) continue;
+        off = Math.abs(page.engineNow() - (START + performance.now() - from)) > 60 ? off + 50 : 0;
+        longest = Math.max(longest, off);
+      }
+      expect(longest, `set by ${steps.join(' and ')} ms`).toBeLessThan(20_000);
+      expect(off, 'at the end').toBe(0);
+    }
+  });
+
   it('a clock and a countdown to a time of day go by the new time', async () => {
     const { timerDuration } = await import('../../../shared/messages-and-timers/timers');
     for (const reader of READERS) {

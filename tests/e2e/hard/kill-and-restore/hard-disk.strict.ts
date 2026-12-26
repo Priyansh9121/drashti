@@ -4,7 +4,6 @@ import { once } from 'node:events';
 import {
   chmodSync,
   closeSync,
-  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -26,10 +25,12 @@ import {
   outputReady,
   type PageGlobals,
   relaunchApp,
+  savedLive,
   setUpScreen,
 } from '../../helpers/helpers';
 import { instanceLines } from '../../helpers/log-lines';
 import { setUpPlaceholderShow } from '../../helpers/shows/placeholder-show';
+import { makeTestPhoto } from '../../helpers/shows/test-photo';
 import { alive } from '../../helpers/processes';
 
 /*
@@ -359,11 +360,14 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       const text = join(files, 'Placeholder import.txt');
       writeFileSync(text, 'Placeholder import words\n');
       const picture = join(files, 'Placeholder picture.jpg');
-      copyFileSync('resources/opening/default.jpg', picture);
+      await makeTestPhoto(win, picture, 600, 400);
       console.log(`${trouble}: slowest slide before ${String(await slowestSlide(win, show.kirtanId))} ms`);
 
       const pid = await app.evaluate(() => process.pid);
       const before = await names(win);
+      // The show is saved a quarter of a second after a change, never in the press itself (live-state.ts): the first slide
+      // of all went up less than that before the drive was pulled out, and no start could know of it.
+      await savedLive(d.dir, (saved) => saved.slide?.slideIndex === 1);
       mend = await make(d);
       const did: Did[] = [];
       let slides = 0;

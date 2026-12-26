@@ -59,6 +59,19 @@ function edit(presentations: PresentationRepo, revisions: Revisions, id: string,
   return revisions.keep([before]);
 }
 
+describe('the name a new presentation is given', () => {
+  it('is said to be too long when it is, not to be missing (alpha.31)', () => {
+    const t = setup();
+    const made = (name: string) => t.call(IPC.library.newFromWords, name, 'Placeholder words');
+    expect(made('  ')).toEqual({ ok: false, message: 'Give the presentation a name.' });
+    expect(made('ક'.repeat(201))).toEqual({
+      ok: false,
+      message: 'A presentation’s name has 200 letters at most.',
+    });
+    expect(made('ક'.repeat(200))).toMatchObject({ ok: true });
+  });
+});
+
 describe('a new presentation from words when the drive fills', () => {
   it('returns a full-drive refusal for new words instead of rejecting the editor request', () => {
     const t = setup();

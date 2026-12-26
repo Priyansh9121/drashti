@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from '../helpers/a11y';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from '../helpers/helpers';
+import { launchApp, operatorPage, operatorReady } from '../helpers/helpers';
 import { FIT_LAYOUTS } from '../helpers/seeing/layouts';
 
 /*
@@ -66,7 +66,14 @@ async function expectSmallSeeThroughInTheCorner(
   const ends = await boxOf(column);
   const width = ends.x + ends.width; // The approved rail is outside Pro's notice/desk column.
   // In the bottom-right corner: its right edge near the window's, its foot just above the bars (Pro Mode: the desk).
-  expect(width - (card.x + card.width)).toBeLessThanOrEqual(24);
+  // Where scroll bars take room, the place it stands in keeps that much free beside it, whether or not it scrolls
+  // (motion/notices/notice-stack.css: Dismiss moved from under the pointer as one came); where they float, nothing.
+  const bar = await notice.evaluate((el) => {
+    const place = el.closest<HTMLElement>('[data-testid="notice-place"]');
+    return place ? place.offsetWidth - place.clientWidth : 0;
+  });
+  expect(bar, 'a thin scroll bar’s room at most').toBeLessThanOrEqual(12);
+  expect(width - bar - (card.x + card.width)).toBeLessThanOrEqual(24);
   expect(card.y + card.height).toBeLessThanOrEqual(foot.y);
   expect(foot.y - (card.y + card.height)).toBeLessThanOrEqual(16);
   // Small: its words at 12 px at most, the card at most 352 px wide.
@@ -143,7 +150,7 @@ test('a notice is small and see-through, in the bottom-right corner, taking no r
 // one device pixel to a CSS pixel): leading-snug gave Saral 16.5 px lines and Ek 17.875 px, so a long notice's lines sat
 // on half pixels in LIVE's notices, and scrolling there, in whole pixels, could never bring its first words whole into
 // sight. Each line, its words and so the card, a whole number of pixels tall, in every Layout there is: Saral alone now
-// (Ek and Rekha are refused, and the Appearance window offers none: layout-choice.spec.ts).
+// (the Appearance window offers no other: layout-choice.spec.ts).
 test('a long notice’s lines and its card are whole pixels tall in every Layout', async () => {
   test.setTimeout(90_000);
   const { app } = await launchApp();
@@ -160,9 +167,6 @@ test('a long notice’s lines and its card are whole pixels tall in every Layout
   const html = win.locator('html');
   expect(FIT_LAYOUTS.length).toBeGreaterThan(0);
   for (const layout of FIT_LAYOUTS) {
-    expect(
-      await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.setLayout(id), layout),
-    ).toMatchObject({ ok: true });
     await expect(html).toHaveAttribute('data-layout', layout);
     // At rest: while it rises into place its boxes are read through the move, a hair off whole (207.99997).
     await settled(win);

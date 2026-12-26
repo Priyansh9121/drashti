@@ -96,11 +96,13 @@ export class SlideEditorWindow {
       sendToPage(open, IPC.slideEditor.edit, what);
       return;
     }
+    const bounds = slideEditorBounds(this.deps.workArea());
     const win = new BrowserWindow({
       show: false,
-      ...slideEditorBounds(this.deps.workArea()),
-      minWidth: 900,
-      minHeight: 560,
+      ...bounds,
+      // Never more than the desktop has (alpha.31): a small screen at 150 % is 464 high, its foot under the taskbar.
+      minWidth: Math.min(900, bounds.width),
+      minHeight: Math.min(560, bounds.height),
       title: SLIDE_EDITOR_TITLE,
       backgroundColor: this.deps.background(),
       fullscreenable: false,
@@ -170,11 +172,6 @@ export class SlideEditorWindow {
   /** True for the editor's own page. */
   isPage(contents: WebContents | null): boolean {
     return contents !== null && pageAlive(this.win) && contents.id === this.win.webContents.id;
-  }
-
-  /** Its window is open, with its page. */
-  isOpen(): boolean {
-    return pageAlive(this.win);
   }
 
   /** Its window, when it is open and has the keyboard (the application menu's Undo and Redo go to it then). */

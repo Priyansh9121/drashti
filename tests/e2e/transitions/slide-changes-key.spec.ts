@@ -46,6 +46,8 @@ async function start(): Promise<{ app: ElectronApplication; win: Page; hall: Pag
   });
   const win = await operatorPage(app);
   await operatorReady(win);
+  // Wide enough for the key beside Edit slides, which a small window keeps in the slides' own menu (Middle.tsx).
+  await sizeOperatorWindow(app, win, { width: 1440, height: 830 });
   await setUpScreen(win, 'Placeholder hall', 0);
   const hall = await outputPage(app);
   await outputReady(hall);
@@ -250,12 +252,16 @@ test('a PowerPoint whose slides are clips: its slides come in Drashti’s way in
     await expect(own).toHaveAttribute('aria-selected', 'true');
     await tile(win, 'universes').click();
     await expect.poll(async () => kinds(await stored(win, id))).toEqual(['universes', 'universes']);
+    // The hall's clock is held in the change: a Fade in its place takes half a second, over before a busy computer looks.
+    await holdClock(app, Date.now());
     await next(win, 1);
+    await holdClock(app, ((await engineState(win)).layers.slide?.shownAt ?? 0) + 200);
     // Brought in by an older Drashti, or played as PowerPoint's video on Windows: a clip is seen moving, so no picture of
     // the slide is right, and the hall fades (operator-guide.md, "Transitions").
     const layer = hall.locator('[data-layer="slide"]');
     await expect(layer).toHaveAttribute('data-transition-requested', 'universes');
     await expect(layer).toHaveAttribute('data-transition', 'dissolve');
+    await holdClock(app, null);
 
     await key.click();
     await expect(tile(win, 'universes')).toHaveAttribute('aria-selected', 'true');

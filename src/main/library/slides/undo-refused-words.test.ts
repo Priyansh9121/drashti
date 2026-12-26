@@ -104,6 +104,14 @@ describe('a refused Undo of a kept change says why, and stays for Undo again (P5
     expect(t.presentations.content(t.id)).toEqual(t.before);
   });
 
+  it('a damaged library refuses it every time: thrown on to its own words, where the step goes (ipc/handle.ts)', () => {
+    const t = edited();
+    vi.spyOn(t.presentations, 'setContent').mockImplementationOnce(() => {
+      throw Object.assign(new Error('placeholder refusal'), { code: 'SQLITE_CORRUPT' });
+    });
+    expect(attempt(() => t.call(IPC.library.restoreRevision, t.revisionId))).toBe('threw');
+  });
+
   it('control: nothing to undo any more is still main’s own answer, not one to try again', () => {
     const t = edited();
     expect(t.call(IPC.library.restoreRevision, t.revisionId)).toEqual({ ok: true, presentationId: t.id });

@@ -9,8 +9,9 @@ import type {
 import {
   backupScheduleSchema,
   keptBackupSchedule,
-  leftOutText,
   SCHEDULED_FOLDER,
+  olderUnreadText,
+  withoutText,
 } from '../../shared/library/backups';
 import { nextScheduleTime, scheduleTimes } from '../../shared/calendar/schedule';
 import type { BackupWorker } from './spawn-backup-worker';
@@ -95,7 +96,7 @@ export class ScheduledBackups {
     const now = this.deps.now();
     const last = this.last();
     const dismissed = this.deps.settings.get(DISMISSED);
-    // A finished backup that left original documents out says so too (alpha.15), until read.
+    // A finished backup that left something out says so too (alpha.15), until read.
     const leftOut = last?.outcome === 'done' && typeof last.leftOut === 'string' ? last.leftOut : null;
     const warning =
       !last || dismissed === last.endedAt
@@ -246,7 +247,15 @@ export class ScheduledBackups {
         this.progress = { done: message.done, total: message.total };
         this.changed();
       } else if (message.type === 'done') {
-        const leftOut = message.originalsLeftOut ?? [];
+        const {
+          originalsLeftOut = [],
+          mediaUnread = [],
+          mediaKept = [],
+          mediaGone = [],
+          mediaDamaged = [],
+        } = message;
+        const ours = mediaKept.length + mediaGone.length;
+        const leftOut = withoutText(message);
         this.finish(
           at,
           'done',
@@ -254,10 +263,16 @@ export class ScheduledBackups {
           {
             copied: message.copied,
             files: message.files,
-            ...(leftOut.length ? { leftOut: leftOutText(leftOut) } : {}),
+            ...(leftOut ? { leftOut } : {}),
+            ...(message.unreadBackup ? { older: olderUnreadText(message.unreadBackup) } : {}),
           },
-          leftOut.length,
+          originalsLeftOut.length,
         );
+        if (mediaUnread.length + ours + mediaDamaged.length)
+          this.deps.log(
+            'warn',
+            `Scheduled backup for ${hhmm(at)}: ${String(mediaUnread.length)} media file(s) not read, left out; ${String(ours)} damaged, missing or not read here, the backup’s own kept; ${String(mediaDamaged.length)} damaged in the backup`,
+          );
         // Done, and older ones not all removed (gatekeeper27 L10): the log only, by its code; the next one removes them.
         if (message.pruneError)
           this.deps.log(

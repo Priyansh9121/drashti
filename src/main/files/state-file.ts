@@ -1,5 +1,18 @@
-import { closeSync, existsSync, openSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { rm, writeFile } from 'node:fs/promises';
+import {
+  chmodSync,
+  closeSync,
+  existsSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileStamp } from '../../shared/words/format';
@@ -149,9 +162,34 @@ export function renameThroughLock(from: string, to: string, waits?: readonly num
   }, waits);
 }
 
+/**
+ * Taken away: a file, or a folder with all in it, or nothing there (alpha.31). Each is looked at first, and rmSync is never
+ * asked: on Windows it leaves a read-only file, and whether it goes into a folder a link leads to is not known. unlink takes
+ * a link itself, and a file whatever its mode. A Mac takes nothing out of a read-only folder, so one that goes is made
+ * writable first. What a program holds is refused.
+ */
+export function removeSync(path: string): void {
+  const found = lstatSync(path, { throwIfNoEntry: false });
+  if (!found) return;
+  if (!found.isDirectory()) {
+    unlinkSync(path);
+    return;
+  }
+  try {
+    chmodSync(path, 0o700);
+  } catch {
+    // Taken away all the same, or what cannot be says so.
+  }
+  for (const name of readdirSync(path)) removeSync(join(path, name));
+  rmdirSync(path);
+}
+
 /** throughLock, off Main's thread (the day's chat; the remembered Wi-Fi details, F4: wifi-credential-store.ts). */
-export async function throughLockLater(step: () => Promise<void>): Promise<void> {
-  for (const ms of LOCK_WAITS_MS) {
+export async function throughLockLater(
+  step: () => Promise<void>,
+  waits: readonly number[] = LOCK_WAITS_MS,
+): Promise<void> {
+  for (const ms of waits) {
     try {
       await step();
       return;
@@ -162,6 +200,20 @@ export async function throughLockLater(step: () => Promise<void>): Promise<void>
   }
   await step();
 }
+
+/** 5.7 s in all. */
+const LET_GO_MS = [25, 50, 100, 500, 1000, 2000, 2000];
+
+/**
+ * A big file just copied, moved into its place off Main's thread. A virus scanner or OneDrive may read it for seconds,
+ * and one refusal threw the whole scheduled backup away (alpha.31): it waits 5.7 s at most.
+ */
+export const renameWhenLetGo = (from: string, to: string): Promise<void> =>
+  throughLockLater(() => rename(from, to), LET_GO_MS);
+
+/** The same for one that is half copied, to take away. */
+export const removeWhenLetGo = (file: string): Promise<void> =>
+  throughLockLater(() => rm(file, { force: true }), LET_GO_MS);
 
 /**
  * Write a state file that holds a secret (the security audit's SEC-3, X08): whole (written beside it, then moved into

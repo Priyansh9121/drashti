@@ -44,6 +44,7 @@ let server: LinkServer | null = null;
 let dir = '';
 
 afterEach(async () => {
+  vi.useRealTimers();
   await server?.stop();
   server = null;
   if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -238,6 +239,38 @@ describe('the node link', () => {
     again.stop();
   });
 
+  it('hears every message after one it could not take, and says so (alpha.31)', async () => {
+    const { port, host, server: s } = await start();
+    s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });
+    const paired = await pair(port, '482913');
+    if (!paired.ok) throw new Error(paired.message);
+    s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
+    const heard: string[] = [];
+    const failed: unknown[] = [];
+    const full = new Error('Placeholder: no room left to write');
+    const client = new LinkClient(paired.main, paired.token, VERSION, {
+      state: () => undefined,
+      // As a node whose drive is full, told another address of Main's; then as one whose screens could not be set.
+      welcome: () => {
+        throw full;
+      },
+      message: (m) => {
+        heard.push(m.type);
+        if (m.type === 'screens') throw full;
+      },
+      clock: () => undefined,
+      removed: () => undefined,
+      failed: (error) => failed.push(error),
+    });
+    client.start();
+    try {
+      await expect.poll(() => heard, { timeout: 5000 }).toEqual(['engine', 'screens', 'media']);
+      expect(failed).toEqual([full, full]);
+    } finally {
+      client.stop();
+    }
+  });
+
   it('follows a clock set to another time on either computer with the next change of the show (alpha.31)', async () => {
     const { port, host, server: s } = await start();
     s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });
@@ -314,31 +347,44 @@ describe('the node link', () => {
     client.stop();
   });
 
-  it('two clocks of Main’s that drifted apart over quiet hours are no clock set: a node that comes then is told the right time (alpha.31)', async () => {
-    const { port, host, server: s } = await start();
-    s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });
-    const paired = await pair(port, '482913');
-    if (!paired.ok) throw new Error(paired.message);
-    s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
-    const real = Date.now.bind(Date);
-    const now = vi.spyOn(Date, 'now').mockImplementation(() => real() + 1200);
-    const offsets: number[] = [];
-    const client = new LinkClient(paired.main, paired.token, VERSION, {
-      state: () => undefined,
-      welcome: () => undefined,
-      message: () => undefined,
-      clock: (c) => offsets.push(c.offsetMs),
-      removed: () => undefined,
-    });
-    try {
-      client.start();
-      await expect.poll(() => offsets.length, { timeout: 5000 }).toBeGreaterThanOrEqual(6);
-      expect(Math.abs(offsets.at(-1) ?? NaN)).toBeLessThan(100);
-    } finally {
-      client.stop();
-      now.mockRestore();
-    }
-  });
+  // On Windows Main looks at its two clocks once a minute instead (network/server/clock-answers.ts): both ways are walked.
+  it.each(['darwin', 'win32'] as const)(
+    'two clocks of Main’s that drifted apart over quiet hours are no clock set: a node that comes then is told the right time (alpha.31, %s)',
+    async (system) => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue(system);
+      const { port, host, server: s } = await start();
+      platform.mockRestore();
+      s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });
+      const paired = await pair(port, '482913');
+      if (!paired.ok) throw new Error(paired.message);
+      s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
+      const real = Date.now.bind(Date);
+      let drift = 0;
+      const now = vi.spyOn(Date, 'now').mockImplementation(() => real() + drift);
+      for (let minute = 0; minute < 720; minute += 1) {
+        drift += 1200 / 720;
+        vi.advanceTimersByTime(60_000);
+      }
+      vi.useRealTimers();
+      const offsets: number[] = [];
+      const client = new LinkClient(paired.main, paired.token, VERSION, {
+        state: () => undefined,
+        welcome: () => undefined,
+        message: () => undefined,
+        clock: (c) => offsets.push(c.offsetMs),
+        removed: () => undefined,
+      });
+      try {
+        client.start();
+        await expect.poll(() => offsets.length, { timeout: 5000 }).toBeGreaterThanOrEqual(6);
+        expect(Math.abs(offsets.at(-1) ?? NaN)).toBeLessThan(100);
+      } finally {
+        client.stop();
+        now.mockRestore();
+      }
+    },
+  );
 
   it('says plainly when the two computers disagree about the date, and keeps trying', async () => {
     // Main made its certificate on a day still to come by this computer's clock (its clock was

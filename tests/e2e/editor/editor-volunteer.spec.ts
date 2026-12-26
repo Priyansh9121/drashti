@@ -266,6 +266,20 @@ test('a bhajan’s slides, by somebody who opens no help: one word gold, two sli
     await letTimePass(ed, 700, 'slower than a double-click with it: the words are only chosen by now');
     await ed.mouse.dblclick(at.x, at.y);
     await expect.poll(chosen).toBe('golden');
+    await letTimePass(ed, 700, 'the words were open before: in them the system chooses');
+    const other = await after(ed, 'first', 3);
+    await ed.mouse.dblclick(other.x, other.y);
+    await expect.poll(chosen).toBe('first');
+    // Windows takes the space after it too, as its second press goes down: on a Mac the test does.
+    await ed.mouse.click(at.x, at.y);
+    await ed.mouse.down({ clickCount: 2 });
+    await ed.evaluate(() => {
+      const words = getSelection();
+      if (!/\s$/u.test(String(words))) words?.modify('extend', 'forward', 'character');
+    });
+    await expect.poll(chosen).toBe('golden ');
+    await ed.mouse.up({ clickCount: 2 });
+    await expect.poll(chosen).toBe('golden');
     await press(editor.getByTestId('quick-colour'));
     await press(ed.getByRole('menuitem', { name: 'Gold', exact: true }));
     expect(counted()).toBe(2);

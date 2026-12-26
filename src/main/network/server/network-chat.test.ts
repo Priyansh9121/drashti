@@ -73,7 +73,8 @@ function setup(
     },
     kill: () => undefined,
   };
-  const clock = { t: Date.UTC(2026, 10, 25, 10, 0) };
+  /** The time, and how far the computer's clock was set in all. */
+  const clock = { t: Date.UTC(2026, 10, 25, 10, 0), set: 0 };
   const logs: string[] = [];
   const statuses: NetworkStatus[] = [];
   let chatChanges = 0;
@@ -141,6 +142,7 @@ function setup(
     log,
     now: () => (options.network ? options.network.t : clock.t),
     ...(options.network ? { chatNow: () => clock.t } : {}),
+    steady: () => clock.t - clock.set,
     ...(options.letIn ? { letIn: () => options.letIn?.now ?? false } : {}),
   });
   const listen = () => {
@@ -185,6 +187,18 @@ function invite(service: NetworkService): string {
 }
 
 describe('the Chat QR', () => {
+  it('ends when its 10 minutes have gone by though the computer’s clock was set back meanwhile (alpha.31)', () => {
+    const { service, clock, listen } = setup();
+    listen();
+    const code = invite(service);
+    clock.t -= 3_600_000;
+    clock.set -= 3_600_000;
+    expect(service.status().chatInvite?.expiresAt).toBe(clock.t + CHAT_INVITE_TTL_MS);
+    clock.t += CHAT_INVITE_TTL_MS;
+    expect(service.status().chatInvite).toBeNull();
+    expect(service.pair(code, PHONE)).toMatchObject({ ok: false, status: 410 });
+  });
+
   it('pairs each phone that scans it by itself, as a chat phone kept by its token’s hash only, for 10 minutes', () => {
     const { service, chat, clock, listen, lastDevices, devices } = setup();
     listen();

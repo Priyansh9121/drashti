@@ -21,13 +21,8 @@ import {
 } from '../../library/list/library-store';
 import { ShastraPanel } from '../../shastra/ShastraPanel';
 import { SearchResults } from '../../library/list/SearchResults';
-import {
-  applyFilters,
-  filtering,
-  KirtanFilters,
-  toggleFilters,
-  useFilters,
-} from '../../library/list/KirtanFilters';
+import { applyFilters, filtering, useFilters } from '../../library/list/kirtan-filter';
+import { KirtanFilters, toggleFilters } from '../../library/list/KirtanFilters';
 import { presentationsView } from '../../library/list/list-views';
 import { deleteKey, useRowPlace } from '../../library/list/row-place';
 import { newFromWords } from '../../library/words/words-store';
@@ -340,7 +335,8 @@ export function PresentationList({ platform }: { platform: string }) {
         b,
       ),
     begin: () => {
-      boxBase.current = useLibrary.getState().marked;
+      const shown = new Set(rowIds);
+      boxBase.current = useLibrary.getState().marked.filter((id) => shown.has(id));
       holdBar();
     },
     onBox: (ids, adding) => {

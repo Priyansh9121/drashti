@@ -290,6 +290,7 @@ export function FilmLowerThird({
                 height: u(first.size * 1.36),
                 lineHeight: u(first.size * 1.36),
                 whiteSpace: 'pre',
+                direction: row.direction,
                 fontFamily: row.family,
                 fontWeight: row.weight,
                 fontSize: u(row.size),

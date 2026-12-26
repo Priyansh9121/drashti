@@ -1,6 +1,6 @@
 # The admin's guide: looking after Drashti
 
-These instructions describe **1.0.0-alpha.31**. Keep Main, nodes and phone pages on the matching build when updating.
+These instructions describe the version of Drashti they came with (**About Drashti** says which one it is). Keep Main, nodes and phone pages on the matching build when updating.
 
 This guide is for the **admins**: whoever sets Drashti up at the mandir and keeps it right from week to week. The operators' side, running a sabha in Pro Mode, is in `docs/operator-guide.md`; the first evenings beside the old presentation program are in `docs/parallel-run.md`; the day Drashti is set up on the mandir's computers has its own list, `docs/setup-day.md`. **Help › Drashti Manual…** gives the short steps for each feature; **?** on a panel keeps its short help there, with **Open the manual** for its chapter.
 
@@ -40,7 +40,7 @@ On the Mac, open the `.dmg` and drag Drashti into **Applications**; on Windows, 
 
 - **On a Mac**, the disk image's window shows the two steps: "1 Drag Drashti to Applications" and "2 The first time you open it". The first time Drashti is opened from **Applications**, the Mac says it can't be opened and to contact the developer (newer versions say Apple could not verify it). Close that message with **Done** or **OK**, never **Move to Trash**. Then **System Settings**, **Privacy & Security**: near the bottom, beside the message about Drashti, press **Open Anyway** (it is there only after that first try, for about an hour) and confirm with the Mac's password or Touch ID. Open Drashti again, and press **Open Anyway** once more if the Mac asks. From then on it opens as any app does.
 - **For whoever looks after Drashti**, one line in Terminal does the same on a Mac, once Drashti is in Applications: `xattr -dr com.apple.quarantine /Applications/Drashti.app`. It takes away the mark the Mac puts on a downloaded app, so the Mac opens it without asking. Use it only for a Drashti downloaded from the links above.
-- **On Windows**, when the setup program is opened, Windows says "Windows protected your PC": press **More info**, then **Run anyway**. (If the browser says the file is not commonly downloaded, keep it.)
+- **On Windows**, when the setup program is opened, Windows says "Windows protected your PC": press **More info**, then **Run anyway**. (If the browser says the file is not commonly downloaded, keep it.) Quit Drashti first if it is open: when the setup program says Drashti is running, its OK closes it at once, with the show, the stream and anything not saved.
 
 Section 2 of `docs/parallel-run.md` has the same steps for the volunteers.
 
@@ -48,7 +48,7 @@ Section 2 of `docs/parallel-run.md` has the same steps for the volunteers.
 
 ![An update offered](screenshots/updates-offer.png)
 
-- **On Windows**, the update installs by itself as Drashti quits. If Drashti says this could not be saved on the computer's drive, free some space, then turn the switch on again.
+- **On Windows**, the update installs by itself as Drashti quits, with nothing on the screen to show it. Leave the computer on, and start Drashti again only after five minutes. A computer shut down sooner can be left without Drashti: install it again (the links are at the top of this section), and the library is as it was. If Drashti says this could not be saved on the computer's drive, free some space, then turn the switch on again.
 - **On the Mac**, the update is downloaded and checked but cannot install itself (only an app signed with a paid Apple certificate can, and Drashti has none), so there is no such switch: press **Show the file**, quit Drashti, open the file and drag Drashti into **Applications**.
 - **Look for a newer version once a day** makes Drashti check by itself (it only tells you; it never downloads on its own). It is off to begin with.
 - **An update waiting to install** is checked again before it installs: if Drashti was updated meanwhile by hand to that version or a newer one, or the downloaded file changed, it is dropped (download it again if it is still wanted). Only a release's own files from GitHub are taken. Once an update is installed, its download is cleaned away at the next start.
@@ -78,7 +78,7 @@ A Wi-Fi password remembered for the phones (section 7) stays in the data folder,
 
 **Who may open Drashti.** Drashti opens only on a computer let in with a Gmail that the **owner** has approved. The owner is whoever approves access: the access list is a Google Sheet in their own Google account, with a small program behind it that answers every Drashti and sends the emails. Drashti asks the list over the internet as it starts and then every 15 seconds while it runs; without the internet it keeps working for up to 15 days (With no internet, below). It tells the list this computer's name, its Drashti's version, how long it has been used and how many shows, streams, recordings and imports it has had: counts only, never words, names of files or pictures. A node needs no Gmail of its own (below).
 
-**One Gmail per computer.** Each computer is let in once, under one Gmail. A mandir computer is let in under the Gmail the owner chooses for it, and everyone who works at it works under that Gmail; an operator's own computer (a laptop to prepare at home, say) is let in under the operator's own Gmail.
+**One Gmail per computer.** Each computer is let in once, under one Gmail. A mandir computer is let in under the Gmail the owner chooses for it, and everyone who works at it works under that Gmail; an operator's own computer (a laptop to prepare at home, say) is let in under the operator's own Gmail. To change it, choose **Help › Use Another Gmail…** on that computer (the operator's guide, section 3); a Gmail it was let in under before needs **Give access again…** to come back.
 
 **Letting a computer in.** On a computer not let in yet, a window opens before anything else: **Let this computer in**. (While the check at start takes more than a second, the same window says "Checking this computer's access…".)
 
@@ -240,6 +240,8 @@ A click on a column's heading sorts by it, a second the other way (it opens with
 - While a backup by hand is being written, its folder's name ends in **(not finished).** A folder still named so was most likely stopped part-way, by a power cut say: back up again.
 
 **Original documents.** The PDF and PowerPoint files Drashti keeps so their pages can be edited go with the library in every backup, with or without the media, and the size Drashti shows before a backup counts them. If one is missing or damaged on this computer, a scheduled backup keeps the whole copy an earlier one put on the drive, and says nothing. When there is no whole copy anywhere, the backup still goes ahead without it and says so once it has finished: "…1 original document was missing or damaged, so it isn’t in this backup: “Name”. Its slides are in the backup." A backup by hand says it at once; a scheduled one on a status card (**OK** closes it) and in **Scheduled Backups…** Its slides still play; only changing its pages in the editor needs the original, and a backup made before it went missing brings it back (restoring puts back the whole library as it was then).
+
+**Pictures, videos and sounds.** One that is damaged, missing or cannot be read does not stop a backup. A scheduled backup names it once it has finished, on a status card and in **Scheduled Backups…**, and keeps the good copy an earlier one put on the drive, if there is one. A backup by hand leaves out a file it cannot read, takes a damaged one as it is, and names both; it does not name a missing one.
 
 **Restoring.** Never restore during a sabha: the screens go black, with nothing on them afterwards.
 
@@ -733,7 +735,7 @@ The tick belongs to this computer, not the library: it is kept in Drashti's data
 
 **PDF lines and new letters.** Each printed line is a line of its own: click it and type. What you do not change stays exactly as the PDF prints it. A changed line stands in the place of the printed one; one that is longer is written a little smaller and closer together, so that it stays on the page. It uses Drashti's own letters (Noto Sans, or Noto Serif where the PDF's letters have feet, Noto Sans Gujarati and Noto Sans Devanagari) instead of the PDF’s; the line under the page says so, and **Undo** brings the PDF's back. Letters that Drashti cannot read for sure stay as they are printed: choose them and press **Write it anew** under the page, and a line for your own words stands in their place. Type nothing, and the printed ones stay. A new letter uses the letters for its script on the screens and in **Save as PDF…**
 
-**Find words across PDF pages.** Open **Words › Find and replace**, or press **Cmd/Ctrl+F**. Find searches the ready PDF pages, in page order; **Next** and **Previous** choose each result and show its page number. Pages still marked **Preparing…** join the search when ready, and Find says how many are waiting. **Replace** changes the current result; **Replace all** changes every result in one Undo step, including making those pages editable. The original file stays unchanged.
+**Find words across PDF pages.** Open **Words › Find and replace**, or press **Cmd/Ctrl+F**. Find searches the ready PDF pages, in page order; **Next** and **Previous** choose each result and show its page number. Pages still marked **Preparing…** join the search when ready, and Find says how many are waiting. **Replace** changes the current result and goes on to the next; **Replace all** changes every result in one Undo step, including making those pages editable. The original file stays unchanged.
 
 **An older import may need a match.** **Link the page it came from…** lets the operator choose a PDF reading copy and match the saved picture to its page. For an older PowerPoint or Keynote import (a Keynote deck whose PowerPoint copy did not match it among them), make that PDF in the deck's own program first. Drashti does not guess an uncertain match. Check the page, its fonts and the source notes before approving; an unsupported turn, crop or other change to the old source picture may prevent linking.
 

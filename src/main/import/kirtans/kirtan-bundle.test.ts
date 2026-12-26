@@ -1,10 +1,17 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { readFile, rm, writeFile, mkdir, symlink } from 'node:fs/promises';
+import { readdir, readFile, rm, writeFile, mkdir, symlink } from 'node:fs/promises';
+import type * as NodeFsPromises from 'node:fs/promises';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { listZip } from '../files/zip';
 import { exportKirtanBundle, withKirtanBundle } from './kirtan-bundle';
 import { bundleLibrary } from '../testing/kirtan-bundle-fixture';
+
+// What is removed, seen by the test (a folder held); otherwise as it is.
+vi.mock('node:fs/promises', async (original) => {
+  const fs = await original<typeof NodeFsPromises>();
+  return { ...fs, rm: vi.fn(fs.rm) };
+});
 
 describe('kirtan bundle export', () => {
   it('refuses a media-folder link leading outside its own media pool', async () => {
@@ -49,6 +56,14 @@ describe('kirtan bundle export', () => {
     const first = await identity();
     await t.exportBundle();
     expect(await identity()).toBe(first);
+  });
+
+  it('a work folder that is held never makes an export that is saved say it failed (alpha.31)', async () => {
+    const t = await bundleLibrary();
+    vi.mocked(rm).mockRejectedValueOnce(Object.assign(new Error('EBUSY'), { code: 'EBUSY' }));
+    await t.exportBundle();
+    expect((await readdir(t.dir)).some((name) => name.startsWith('.drashti-kirtan-export-'))).toBe(true);
+    expect((await listZip(t.output)).map((e) => e.name)).toContain('manifest.json');
   });
 
   it('exports words without media bytes when asked, keeping portable missing-media descriptions', async () => {

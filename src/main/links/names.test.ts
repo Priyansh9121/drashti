@@ -58,6 +58,7 @@ describe('safe file names for both systems', () => {
     const from = performance.now();
     expect(safeName(`a${'. '.repeat(10_000)}b.mp4`, 'Download')).toMatch(/^a[. ]+\.mp4$/u);
     expect(nameFromDisposition(`attachment; filename*=${' '.repeat(20_000)}`)).toBeNull();
+    expect(nameFromDisposition('filename*='.repeat(20_000))).toBeNull();
     expect(performance.now() - from).toBeLessThan(1000);
   });
 

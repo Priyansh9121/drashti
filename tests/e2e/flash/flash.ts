@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { WARMING_STALE_MS } from '../../../src/main/outputs/watch/heartbeat';
 import {
+  type LightGrid,
   luminance,
   redSwings,
   redWatch,
@@ -105,6 +106,23 @@ export function chosen<T>(all: readonly T[], name: (item: T) => string): T[] {
   const m = /^(\d+):(\d+)$/u.exec(process.env['UI29_FLASH_SLICE'] ?? '');
   return m ? all.slice(Number(m[1]), Number(m[2])) : [...all];
 }
+/** A part of each frame, as a series of its light or its red. */
+export const lightIn = (
+  frames: readonly LightGrid[],
+  what: 'light' | 'red' | 'redW3c',
+  [left, right]: readonly [number, number],
+  [top, bottom]: readonly [number, number],
+): number[] =>
+  frames.map((f) => {
+    let sum = 0;
+    let n = 0;
+    for (let y = f.rows * top; y < f.rows * bottom; y++)
+      for (let x = f.columns * left; x < f.columns * right; x++) {
+        sum += f[what][y * f.columns + x] ?? 0;
+        n++;
+      }
+    return sum / Math.max(1, n);
+  });
 const dispatch = (win: Page, command: unknown) =>
   win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
 

@@ -1,3 +1,4 @@
+import { besideLive31 } from './beside-live';
 import { flourish31, showpiece31 } from './showpiece';
 
 /*
@@ -90,10 +91,11 @@ function throwIt(kind: keyof typeof BURSTS31, from: Element | string | null, may
   const { reach } = burst;
   const x = box.left + box.width / 2;
   const y = box.top + box.height / 2;
-  const left = Math.max(0, x - reach.x);
-  const top = Math.max(0, y - reach.up);
-  const width = Math.min(innerWidth, x + reach.x) - left;
-  const height = Math.min(innerHeight, y + reach.down) - top;
+  const room = besideLive31(box);
+  const left = Math.max(room.left, x - reach.x);
+  const top = Math.max(room.top, y - reach.up);
+  const width = Math.min(room.right, x + reach.x) - left;
+  const height = Math.min(room.bottom, y + reach.down) - top;
   // Paper is as good at one picture point to a point; a spark is small, and drawn sharp.
   const scale = kind === 'sparks' ? Math.min(2, devicePixelRatio || 1) : 1;
   const { canvas } = pen;

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { Db } from '../../db/base/database';
+import { throughLockLater } from '../../files/state-file';
 import { MediaStore } from '../../import/media/media-store';
 import { hashOffMain } from '../../library/media/hash-off-main';
 import type { SourceWrite } from '../../documents/source-write';
@@ -46,7 +47,8 @@ export async function registerEditedFile(options: {
     );
     guard();
     combined.throwIfAborted();
-    await rename(part, destination);
+    // Windows: something may be reading the new file for a moment (a virus scanner).
+    await throughLockLater(() => rename(part, destination));
     const store = new MediaStore(options.db, { dir: mediaDir });
     return await options.write({ signal: combined, allowed: () => options.idle() }, () => {
       guard();

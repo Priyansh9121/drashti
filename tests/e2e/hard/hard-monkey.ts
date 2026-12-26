@@ -1,7 +1,7 @@
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
 import { closeSync, existsSync, mkdtempSync, openSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, parse } from 'node:path';
 import { flowTablePage, makeFlowPdf } from '../../../src/main/documents/testing/sabha-flow-pdfs';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../src/shared/lower-thirds/lower-thirds';
 import { DEFAULT_TIMER_LOOK, type TimerShow } from '../../../src/shared/messages-and-timers/timer-look';
@@ -12,6 +12,7 @@ import {
   letTimePass,
   operatorPage,
   operatorReady,
+  type OutputGlobals,
   outputPages,
   type PageGlobals,
   setUpScreen,
@@ -192,9 +193,12 @@ interface Watch {
   ground: boolean;
   focused: number;
   long: number;
-  intervals: Set<unknown>;
+  /** Each that runs: how often, and where in the app it was started. */
+  intervals: Map<unknown, string>;
   timeouts: Set<unknown>;
   frames: number;
+  /** The page's own, not counted: for what this file itself looks at frame by frame. */
+  frame: typeof requestAnimationFrame;
 }
 interface HallSpan {
   from: number;
@@ -208,6 +212,8 @@ interface HallWatch {
   frames: number;
   was: string;
   spans: HallSpan[];
+  /** The last change of the show this page was told of, and when. */
+  heard: { rev: number; at: number } | null;
 }
 type Watched = typeof globalThis & { a31Hard?: Watch; a31Hall?: HallWatch };
 
@@ -218,17 +224,21 @@ function countTimers(): void {
     ground: false,
     focused: 0,
     long: 0,
-    intervals: new Set(),
+    intervals: new Map(),
     timeouts: new Set(),
     frames: 0,
+    frame: globalThis.requestAnimationFrame.bind(globalThis),
   };
   g.a31Hard = w;
   const { setInterval: every, clearInterval: noMore, setTimeout: later, clearTimeout: never } = globalThis;
-  const frame = globalThis.requestAnimationFrame;
   Object.assign(globalThis, {
     setInterval: (...args: Parameters<typeof every>) => {
       const id = every(...args);
-      w.intervals.add(id);
+      const from = new Error().stack?.split('\n')[2] ?? '';
+      w.intervals.set(
+        id,
+        `${String(args[1] ?? 0)} ms, ${from.slice(from.lastIndexOf('/') + 1).replace(')', '')}`,
+      );
       return id;
     },
     clearInterval: (id: never) => {
@@ -253,7 +263,7 @@ function countTimers(): void {
     },
     requestAnimationFrame: (run: FrameRequestCallback) => {
       w.frames += 1;
-      return frame.call(globalThis, run);
+      return w.frame(run);
     },
   });
   // Who asked for what the page's own policy refuses: the console's line names the page alone.
@@ -426,15 +436,23 @@ const watchHall = (page: Page) =>
   page.evaluate(() => {
     const g = globalThis as Watched;
     if (g.a31Hall) return;
-    const w: HallWatch = { since: null, frames: 0, was: '', spans: [] };
+    const w: HallWatch = { since: null, frames: 0, was: '', spans: [], heard: null };
     g.a31Hall = w;
+    (g as unknown as PageGlobals).drashti.engine.onMessage(({ rev }) => {
+      w.heard = { rev, at: performance.now() };
+    });
+    // Not the page's own to ask for: counted, it was the hall's frames at rest, and kept its late-frame counter awake.
+    const frame = g.a31Hard?.frame ?? requestAnimationFrame;
     const drawn = (): boolean => {
-      const scene = document.querySelector('[data-testid="output-root"] [data-testid="scene"]');
+      const root = document.querySelector<HTMLElement>('[data-testid="output-root"]');
+      // A stage screen or a key and fill pair is black where it is asked to be (audienceHall).
+      if ((root?.dataset['role'] ?? 'audience') !== 'audience') return true;
+      const scene = root?.querySelector('[data-testid="scene"]');
       if (!scene) return false;
       if (scene.querySelector('[data-layer="blackout"]')) return true;
       const shows = (el: Element) => {
         const s = getComputedStyle(el);
-        return s.visibility !== 'hidden' && Number(s.opacity) > 0.01;
+        return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0.01;
       };
       for (const el of scene.querySelectorAll<HTMLElement>('[data-bg-slot]'))
         if (el.dataset['state'] !== 'loading' && el.dataset['state'] !== 'failed' && shows(el)) return true;
@@ -446,10 +464,11 @@ const watchHall = (page: Page) =>
         )
       )
         return true;
-      // A slide that still waits for its pictures is on the page and not yet to be seen.
+      // A slide that still waits for its pictures is on the page and not yet to be seen. A change drawn by the graphics
+      // chip (Through the universes) hides both slides under its canvas, which is shown once it has drawn them.
       return [
         ...scene.querySelectorAll(
-          '[data-layer="slide"] [data-slide-in], [data-layer="slide"] [data-slide-out]',
+          '[data-layer="slide"] :is([data-slide-in], [data-slide-out], canvas[data-transition-shader])',
         ),
       ].some(shows);
     };
@@ -469,7 +488,7 @@ const watchHall = (page: Page) =>
       // A page still loading has drawn nothing yet, not its scene either: it counts from its first scene on.
       begun ||= document.querySelector('[data-testid="output-root"] [data-testid="scene"]') !== null;
       if (!begun) {
-        requestAnimationFrame(tick);
+        frame(tick);
         return;
       }
       const now = performance.now();
@@ -490,9 +509,9 @@ const watchHall = (page: Page) =>
         }
         w.frames += 1;
       }
-      requestAnimationFrame(tick);
+      frame(tick);
     };
-    requestAnimationFrame(tick);
+    frame(tick);
   });
 
 // ---- the walk's Drashti -----------------------------------------------------------------------------------------
@@ -599,7 +618,16 @@ export class Child {
   /** The window as the step before left it. */
   last: Look | null = null;
   private library: Library | null = null;
-  private removed: { was: Library; now: Library; where: Where | undefined } | null = null;
+  private lookedAt = 0;
+  private removed: {
+    was: Library;
+    now: Library;
+    where: Where | undefined;
+    at: number;
+    mode: 'pro' | 'simple';
+  } | null = null;
+  /** The files dropped, and when: what they make comes in when it does, between two looks at the library too. */
+  private readonly drops: { name: string; at: number }[] = [];
   private logRead = 0;
   private quietReload = false;
   private readonly cdp = new Map<Page, CDPSession>();
@@ -744,6 +772,9 @@ export class Child {
   underMenu = 0;
   /** How often the keyboard was nowhere beside an open dialog, and one Tab took it into that. */
   tabbedBack = 0;
+  /** Looks at which the hall's screen had been given another job, and how many of them had it given back. */
+  otherJob = 0;
+  givenBack = 0;
 
   private fault(kind: string, said: string): void {
     this.faults.push({ kind, said });
@@ -754,7 +785,18 @@ export class Child {
       const name = () =>
         page === this.win ? 'the window' : basename(new URL(page.url()).pathname) || 'a window';
       page.on('pageerror', (e) => {
-        this.fault(`threw: ${plain(e.message)}`, `${name()} threw: ${e.stack ?? e.message}`);
+        const said = () => {
+          this.fault(`threw: ${plain(e.message)}`, `${name()} threw: ${e.stack ?? e.message}`);
+        };
+        // A window closed while it still fetches a part of itself is refused that part: nobody is there to miss it.
+        if (page === this.win || !e.message.startsWith('Failed to fetch dynamically imported module')) said();
+        else if (!page.isClosed())
+          page.waitForEvent('close', { timeout: 2_000 }).then(
+            () => undefined,
+            () => {
+              if (!page.isClosed()) said();
+            },
+          );
       });
       page.on('console', (m) => {
         if (m.type() !== 'error') return;
@@ -918,7 +960,10 @@ export class Child {
     this.last = null;
     if (page) {
       try {
-        if (takes(s)) this.library = await this.lib();
+        if (takes(s)) {
+          this.lookedAt = Date.now();
+          this.library = await this.lib();
+        }
         const did = await within(this.act(page, s), 45_000, `the step took over 45 s: ${say(s)}`);
         if (did === 'missed') this.missed += 1;
         else await this.check(s, page, did);
@@ -1010,6 +1055,7 @@ export class Child {
         return this.drag(page, s);
       case 'files': {
         const f = await makeFiles(this.win);
+        this.drops.push({ name: parse(f[s.kind]).name, at: Date.now() });
         await this.drop(page, f[s.kind]);
         return 'done';
       }
@@ -1037,6 +1083,10 @@ export class Child {
         return 'new places';
       case 'reload': {
         this.quietReload = true;
+        // Loaded again, the window has no change of its own to take back: Undo leaves the library as it is. The Lower
+        // Thirds window is another one, and still takes back what was deleted there.
+        if (this.removed && this.removed.where !== 'lower-thirds.html')
+          this.removed = { ...this.removed, was: this.removed.now };
         await this.win.reload();
         await operatorReady(this.win);
         return 'new places';
@@ -1306,7 +1356,25 @@ export class Child {
     const flow = (all: typeof was) => Object.keys(all?.['Sabha flow'] ?? {}).length;
     if (flow(was) > 0 && flow(now) === 0) return;
     if (was && Object.keys(was).some((k) => Object.keys(was[k] ?? {}).some((id) => !(id in (now[k] ?? {})))))
-      this.removed = { was, now, where };
+      this.removed = { was, now, where, at: this.lookedAt, mode: this.mode };
+  }
+  /** `now` without what files dropped just before `was` was read brought in since: no Undo is asked to hold that up. */
+  private withoutDropped({ was, at }: { was: Library; at: number }, now: Library): Library {
+    const out: Library = { ...now };
+    for (const { name } of this.drops.filter((d) => at - d.at < 10_000))
+      for (const [k, all] of Object.entries(out)) {
+        if (k !== 'media' && k !== 'presentations' && !k.startsWith('rows of ')) continue;
+        const come = Object.keys(all).find((id) => !(id in (was[k] ?? {})) && all[id]?.includes(name));
+        if (come === undefined) continue;
+        out[k] = Object.fromEntries(Object.entries(all).filter(([id]) => id !== come));
+        const list = k.replace('rows of ', '');
+        const node = out['playlists']?.[list];
+        if (node === undefined) continue;
+        const kept = JSON.parse(node) as { itemCount: number };
+        const counted = JSON.stringify({ ...kept, itemCount: kept.itemCount - 1 });
+        out['playlists'] = { ...out['playlists'], [list]: counted };
+      }
+    return out;
   }
   /** Whether a dialog was open before the step just done. */
   get under(): boolean {
@@ -1322,8 +1390,12 @@ export class Child {
     const gone = this.removed;
     const typing = this.before?.typing === true;
     this.removed = null;
-    // Something else has changed since: Undo is for that now.
-    const same = gone !== null && JSON.stringify(await this.lib()) === JSON.stringify(gone.now);
+    // Something else has changed since: Undo is for that now. And what Pro Mode took out is Pro Mode's to bring back
+    // (library/undo/undo.ts): after a rest's change to Simple Mode, its line offers Simple's own last change.
+    const same =
+      gone !== null &&
+      (gone.mode === 'simple' || this.mode === 'pro') &&
+      JSON.stringify(await this.lib()) === JSON.stringify(gone.now);
     // The Lower Thirds window takes back what was deleted there by an Undo of its own, in either mode.
     const studio = gone?.where === 'lower-thirds.html' ? this.page('lower-thirds.html') : null;
     const line = this.win.getByTestId('undo-removal').getByRole('button', { name: 'Undo' });
@@ -1345,7 +1417,7 @@ export class Child {
     if (!gone || !same) return gone ? 'missed' : 'done';
     let left: string[] = [];
     for (let i = 0; i < 25; i++) {
-      const now = await this.lib();
+      const now = this.withoutDropped(gone, await this.lib());
       left = [...new Set([...Object.keys(gone.was), ...Object.keys(now)])].filter(
         (k) => JSON.stringify(gone.was[k]) !== JSON.stringify(now[k]),
       );
@@ -1470,10 +1542,61 @@ export class Child {
     return 'keyboard';
   }
 
+  /**
+   * The hall's page, the screen of the audience's picture, which is what LIVE shows. A child that finds Screens can give
+   * its group another job: a stage screen's, or a key and fill pair's, which draws no background and no wallpaper by
+   * design. It has the audience's picture back then, and is held against LIVE as ever. Simple Mode has no such choice:
+   * there it waits for Pro Mode, at the latest for the next rest.
+   */
+  private async audienceHall(): Promise<Page | null> {
+    const find = async (): Promise<Page | null> => {
+      for (const p of outputPages(this.app).filter((o) => !o.isClosed())) {
+        const root = p.getByTestId('output-root');
+        const job = await root.getAttribute('data-role', { timeout: 1_000 }).catch(() => null);
+        if ((job ?? 'audience') === 'audience') return p;
+      }
+      return null;
+    };
+    let hall = await find();
+    if (hall || !this.hall()) return hall;
+    this.otherJob += 1;
+    if (this.mode === 'simple') return null;
+    await this.win.evaluate(async () => {
+      const { screens } = (globalThis as PageGlobals).drashti;
+      for (const g of (await screens.get()).groups)
+        if (g.screens.length > 0) await screens.setGroupRole(g.id, 'audience');
+    });
+    if (await this.until(async () => (hall = await find()) !== null, 6_000)) this.givenBack += 1;
+    else
+      this.fault(
+        'no audience picture',
+        'the hall’s screen was given the audience’s picture back and never took it',
+      );
+    return hall;
+  }
+
+  /** What the hall's page says of itself, for a find: the last change it was told of, the last it drew, and Main's own. */
+  private async hallSays(hall: Page): Promise<string> {
+    const { rev } = await this.win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+    const says = await hall
+      .evaluate(() => {
+        const g = globalThis as Watched & OutputGlobals;
+        const heard = g.a31Hall?.heard;
+        const drew = g.drashtiPaintLog?.at(-1);
+        const told = heard
+          ? `${String(heard.rev)}, ${(performance.now() - heard.at).toFixed(0)} ms ago`
+          : 'nothing yet';
+        return `told of ${told}; drew ${drew ? `${String(drew.rev)}, ${String(Date.now() - drew.wallAt)} ms ago` : 'nothing yet'}`;
+      })
+      .catch(() => 'gone');
+    return `the hall’s page (one of ${String(outputPages(this.app).length)}): ${says}; Main is at ${String(rev)}`;
+  }
+
   /** The engine, LIVE and the hall say the same, within the time a slow movement takes; and the hall was never blank. */
   async agree(): Promise<void> {
-    const hall = this.hall();
-    if (!hall || this.before?.practising === true) return;
+    if (this.before?.practising === true) return;
+    const hall = await this.audienceHall();
+    if (!hall) return;
     await watchHall(hall).catch(() => undefined);
     let last = '';
     const same = await this.until(async () => {
@@ -1481,7 +1604,10 @@ export class Child {
       return last === '';
     }, 6_000);
     if (!same)
-      this.fault(`LIVE, hall and engine: ${last.split(':')[0] ?? ''}`, `not the same after 6 s: ${last}`);
+      this.fault(
+        `LIVE, hall and engine: ${last.split(':')[0] ?? ''}`,
+        `not the same after 6 s: ${last} (${await this.hallSays(hall)})`,
+      );
     else {
       const px = await this.pixels(hall);
       if (px) this.fault(`pixels: ${px.split(':')[0] ?? ''}`, px);
@@ -1557,45 +1683,162 @@ export class Child {
 
   /** LIVE and the hall as last seen apart, for the one who looks into it. */
   pictures: { live: Buffer; hall: Buffer } | null = null;
+  /** How many of LIVE's 24 × 14 parts the last look held against the hall's. */
+  compared = 0;
+  /** Whether it found only a little too much between them, and no part far off: what a small LIVE's thicker lines give. */
+  private nearly = false;
+
+  /**
+   * The two pictures held against each other (looks); where they are a little apart all over, once more with the hall's
+   * page drawn as small as LIVE is, its window as it was. No line of a timer is thinner than a pixel, so a small LIVE is
+   * lighter than a large hall (the crystal's, by 12 to 16 of 255 on average); at one size they are one drawing. More than
+   * that counts as it is seen: a hall that drew nothing may well draw again once its size changes.
+   */
+  private async pixels(hall: Page): Promise<string> {
+    const said = await this.looks(hall);
+    const kept = this.pictures;
+    const live = await this.win.evaluate(() => {
+      const r = document
+        .querySelector('[data-testid="live-preview"] [data-testid="scene"]')
+        ?.getBoundingClientRect();
+      return r ? { width: Math.round(r.width), height: Math.round(r.height), ratio: devicePixelRatio } : null;
+    });
+    if (!said.includes('do not look alike') || !this.nearly || !live || hall.isClosed()) return said;
+    const cdp = await this.app.context().newCDPSession(hall);
+    try {
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: live.width,
+        height: live.height,
+        deviceScaleFactor: live.ratio,
+        mobile: false,
+      });
+      await letTimePass(this.win, 1500, 'a timer looks at its own size once a second');
+      if ((await this.looks(hall)) === '') return '';
+      this.pictures = kept;
+      return `${said}, and as far with the hall as small as LIVE`;
+    } finally {
+      await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => undefined);
+      await cdp.detach().catch(() => undefined);
+    }
+  }
 
   /**
    * The two pictures themselves, 24 × 14 parts of each: no part far lighter or darker in one than in the other, and
-   * the hall not one black where LIVE is not. Three looks, as a video or an animated timer moves on between them.
+   * the hall not one black where LIVE is not. Three looks, as a video or an animated timer moves on between them. The two
+   * are taken a moment apart: where that moment alone tells them apart (one has a clock's 7 and the other its 6, and a
+   * second pair shows the same parts changed) the look is taken again, up to six times; the parts that stand still, and
+   * all of them after that, count as ever.
+   * What a question asked before the show began has over LIVE is no part of LIVE's picture: the parts under it, and those
+   * beside them for its shadow, are left out, and all the others looked at. Anything else over LIVE is a find of its own.
    */
-  private async pixels(hall: Page): Promise<string> {
+  private async looks(hall: Page): Promise<string> {
     let worst = '';
+    let changing = 0;
     for (let tries = 0; tries < 3; tries++) {
       const at = await this.win.evaluate(() => {
-        const r = document
-          .querySelector('[data-testid="live-preview"] [data-testid="scene"]')
-          ?.getBoundingClientRect();
+        const live = document.querySelector('[data-testid="live-preview"]');
+        const r = live?.querySelector('[data-testid="scene"]')?.getBoundingClientRect();
         if (!r || r.width < 40 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)
           return null;
-        for (const [x, y] of [
-          [r.x + r.width / 2, r.y + r.height / 2],
-          [r.x + 12, r.y + 12],
-          [r.right - 12, r.bottom - 12],
-        ] as const)
-          if (!document.elementFromPoint(x, y)?.closest('[data-testid="live-preview"]')) return null;
-        return { x: r.x, y: r.y, width: r.width, height: r.height };
+        const drawn = (el: Element): boolean => {
+          if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+          const s = getComputedStyle(el);
+          return (
+            s.backgroundImage !== 'none' ||
+            !/^transparent$|[,/] ?0\)$/u.test(s.backgroundColor) ||
+            el.matches('img, canvas, video, svg *') ||
+            [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
+          );
+        };
+        // A tip lets the pointer through, and is found like all else for this one look.
+        const all = document.createElement('style');
+        all.textContent = '* { pointer-events: auto !important; }';
+        document.head.append(all);
+        const over = new Set<number>();
+        let covering: string | undefined;
+        const question = document.querySelector('[aria-modal="true"]') !== null;
+        for (let y = r.top + 1; y < r.bottom; y += 4)
+          for (let x = r.left + 1; x < r.right; x += 4) {
+            const stack = document.elementsFromPoint(x, y);
+            const first = stack.findIndex((el) => live?.contains(el) === true);
+            if (first >= 0 && !stack.slice(0, first).some(drawn)) continue;
+            // A question may lie over LIVE, and LIVE's own frame does; nothing else ever may.
+            const lies = stack
+              .slice(0, Math.max(0, first))
+              .find((el) => drawn(el) && !question && live?.parentElement?.contains(el) !== true);
+            if (lies) {
+              const part = lies.closest('[role], [data-testid]') ?? lies;
+              // One with no name of its own is said with all it carries, and what it hangs on.
+              const whole = (el: Element) => el.outerHTML.slice(0, 160).split('>')[0] ?? '';
+              const what =
+                part.getAttribute('data-testid') ??
+                part.getAttribute('role') ??
+                `${whole(part)}> in ${part.parentElement ? whole(part.parentElement) : 'nothing'}>`;
+              covering ??= `${what} “${lies.textContent.trim().slice(0, 40)}”`;
+            }
+            const col = Math.floor(((x - r.left) / r.width) * 24);
+            const row = Math.floor(((y - r.top) / r.height) * 14);
+            for (const down of [-1, 0, 1])
+              for (const along of [-1, 0, 1])
+                if (col + along >= 0 && col + along < 24) over.add((row + down) * 24 + col + along);
+          }
+        all.remove();
+        return { x: r.x, y: r.y, width: r.width, height: r.height, over: [...over], covering };
       });
       if (!at || hall.isClosed()) return '';
       // Identify's card stands over the hall for a few seconds, as asked, and never in LIVE.
       if ((await hall.getByTestId('identify-name').count()) > 0) return '';
-      const [a, b] = await Promise.all([
-        this.win.screenshot({ clip: at, scale: 'css', animations: 'allow' }),
-        hall
-          .locator('[data-testid="output-root"] [data-testid="scene"]')
-          .screenshot({ scale: 'css', animations: 'allow', timeout: 4_000 })
-          .catch(() => null),
-      ]);
+      const pair = () =>
+        Promise.all([
+          this.win.screenshot({
+            clip: { x: at.x, y: at.y, width: at.width, height: at.height },
+            scale: 'css',
+            animations: 'allow',
+          }),
+          hall
+            .locator('[data-testid="output-root"] [data-testid="scene"]')
+            .screenshot({ scale: 'css', animations: 'allow', timeout: 4_000 })
+            .catch(() => null),
+        ]);
+      const [a, b] = await pair();
       if (!b) return '';
+      if (at.covering) {
+        this.pictures = { live: a, hall: b };
+        worst = `something lies over LIVE: ${at.covering}`;
+        await letTimePass(this.win, 700, 'what was on its way out has gone');
+        continue;
+      }
       const live = parts(a);
       const there = parts(b);
-      const far = live.map((v, i) => Math.abs(v - (there[i] ?? 0)));
-      const most = Math.max(...far);
-      const mean = far.reduce((sum, v) => sum + v, 0) / far.length;
-      if (mean < 14 && most < 110) return '';
+      const apart = (but: readonly number[]) => {
+        const far = live.flatMap((v, i) => (but.includes(i) ? [] : [Math.abs(v - (there[i] ?? 0))]));
+        const most = Math.max(0, ...far);
+        const mean = far.reduce((sum, v) => sum + v, 0) / Math.max(1, far.length);
+        return { compared: far.length, most, mean, alike: mean < 14 && most < 110 };
+      };
+      const { compared, most, mean, alike } = apart(at.over);
+      this.compared = compared;
+      if (alike) return '';
+      this.nearly = false;
+      if (changing < 6) {
+        const [a2, b2] = await pair();
+        if (!b2) return '';
+        const [liveNext, thereNext] = [parts(a2), parts(b2)];
+        const changed = live.flatMap((v, i) =>
+          Math.max(Math.abs(v - (liveNext[i] ?? 0)), Math.abs((there[i] ?? 0) - (thereNext[i] ?? 0))) >= 24
+            ? [i]
+            : [],
+        );
+        const still = apart([...at.over, ...changed]);
+        this.nearly = still.mean < 18 && still.most < 110;
+        if (still.alike) {
+          changing += 1;
+          tries -= 1;
+          await letTimePass(this.win, 300, 'what was changing has come to rest');
+          if ((await this.differ(hall)) !== '') return '';
+          continue;
+        }
+      }
       this.pictures = { live: a, hall: b };
       worst = `LIVE and the hall do not look alike: ${mean.toFixed(0)} of 255 apart on average, ${most.toFixed(0)} in one part`;
       await letTimePass(this.win, 700, 'both have drawn the same moment');
@@ -1620,6 +1863,7 @@ export class Child {
     await this.dispatch({ type: 'setBlackout', on: false });
     await this.dispatch({ type: 'setWallpaper', on: false });
     if (!this.hall()) await setUpScreen(this.win, 'Main Hall', 0).catch(() => undefined);
+    await this.audienceHall();
     await this.win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       const papers = await d.wallpapers.view();
@@ -1628,6 +1872,19 @@ export class Child {
     });
     await this.setColour(start.colour);
     await this.setSize(1280, 720);
+    // The last press is kept until the next (Drashti's button, Chromium's right-click and chosen words), with all of the
+    // window it was in, which may have gone. One each and never more: LIVE's own word here, as at every other rest.
+    const word = await this.win.evaluate(() => {
+      const r = document.getElementById('live-preview-title')?.getBoundingClientRect();
+      return r ? { x: r.x + Math.min(30, r.width / 2), y: r.y + r.height / 2 } : { x: 1, y: 1 };
+    });
+    await this.win.mouse.click(word.x, word.y);
+    await this.win.evaluate(() => {
+      const live = document.getElementById('live-preview-title');
+      if (live) getSelection()?.selectAllChildren(live);
+    });
+    await this.win.mouse.click(word.x, word.y, { button: 'right' });
+    await this.win.evaluate(() => getSelection()?.removeAllRanges());
     await letTimePass(this.win, 3_000, 'every movement and every answer has ended');
     const count = async (page: Page, name: string): Promise<Record<string, number>> => {
       let cdp = this.cdp.get(page);
@@ -1635,6 +1892,10 @@ export class Child {
         cdp = await page.context().newCDPSession(page);
         this.cdp.set(page, cdp);
       }
+      // What ends by itself is not left behind: a window in its first minute has work that waits for ten seconds with no
+      // press (render/warm-up/hands-off.ts), once for each time LIVE came.
+      const waiting = () => page.evaluate(() => (globalThis as Watched).a31Hard?.timeouts.size ?? 0);
+      await this.until(async () => (await waiting()) <= 4, 12_000);
       await cdp.send('HeapProfiler.collectGarbage');
       const dom = await cdp.send('Memory.getDOMCounters');
       const heap = await cdp.send('Runtime.getHeapUsage');
@@ -1642,8 +1903,16 @@ export class Child {
         const w = (globalThis as Watched).a31Hard;
         const from = w?.frames ?? 0;
         const began = performance.now();
-        while (performance.now() - began < 500) await new Promise((r) => requestAnimationFrame(r));
+        while (performance.now() - began < 500)
+          await new Promise((r) => (w?.frame ?? requestAnimationFrame)(r));
+        let shown = 1;
+        for (const all = document.createTreeWalker(document); all.nextNode();) shown += 1;
+        // Each kind of interval by itself too, so that a find says whose they are.
+        const kinds: Record<string, number> = {};
+        for (const which of w?.intervals.values() ?? [])
+          kinds[`interval of ${which}`] = (kinds[`interval of ${which}`] ?? 0) + 1;
         return {
+          shown,
           elements: document.querySelectorAll('*').length,
           bodies: document.body.childElementCount,
           moving: document
@@ -1652,14 +1921,18 @@ export class Child {
             .length,
           loops: document.getAnimations().filter((a) => a.playState === 'running').length,
           intervals: w?.intervals.size ?? 0,
+          ...kinds,
           timeouts: w?.timeouts.size ?? 0,
           frames: (w?.frames ?? 0) - from,
         };
       });
+      const { shown, ...rest } = own;
       return Object.fromEntries(
         Object.entries({
-          ...own,
+          ...rest,
           nodes: dom.nodes,
+          // Taken out of the page and still held by something: whatever is open, a window at rest has few.
+          gone: dom.nodes - shown,
           listeners: dom.jsEventListeners,
           'heap MB': Math.round(heap.usedSize / 1e6),
         }).map(([k, v]) => [`${name} ${k}`, v]),

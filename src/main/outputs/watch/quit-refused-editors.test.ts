@@ -27,7 +27,7 @@ vi.mock('electron', async () => {
         this.asked.push(channel);
       },
     });
-    constructor(_options: unknown) {
+    constructor(readonly options: unknown) {
       super();
       Window.all.push(this);
     }
@@ -77,12 +77,14 @@ afterEach(() => {
   for (const win of BrowserWindow.getAllWindows()) win.destroy();
 });
 
+const DESKTOP = { x: 0, y: 0, width: 1280, height: 720 };
+let desktop = DESKTOP;
 const quits = vi.fn();
 const lost = vi.fn();
 const deps = () => ({
   quitAgain: quits,
   lost,
-  workArea: () => ({ x: 0, y: 0, width: 1280, height: 720 }),
+  workArea: () => desktop,
   background: () => '#202020',
   track: () => undefined,
   log: () => undefined,
@@ -113,6 +115,20 @@ const editors = [
     },
   },
 ];
+
+describe('the least each may be made', () => {
+  afterEach(() => {
+    desktop = DESKTOP;
+  });
+  it.each(editors)('$name: 900 × 560, and never more than the desktop has (alpha.31)', ({ make }) => {
+    make();
+    expect(newest()).toMatchObject({ options: { minWidth: 900, minHeight: 560 } });
+    // 1366 × 768 at 175 %, the taskbar off: whole on it, its foot above the taskbar.
+    desktop = { x: 0, y: 0, width: 780, height: 391 };
+    make();
+    expect(newest()).toMatchObject({ options: { ...desktop, minWidth: 780, minHeight: 391 } });
+  });
+});
 
 describe('a quit with nothing on the screens, where "Quit Drashti?" is not asked (alpha.31)', () => {
   for (const { name, make } of editors) {

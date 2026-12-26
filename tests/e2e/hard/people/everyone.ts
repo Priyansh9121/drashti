@@ -30,6 +30,8 @@ export interface Thing {
   /** The composite it belongs to (a toolbar, a tablist...), which its own arrows walk. */
   group: number;
   groupRole: string;
+  /** Of a canvas that Tab goes about in (the stage's boxes, a slide's): what it says is chosen; '' for any other. */
+  chosen: string;
 }
 
 interface Kit {
@@ -153,6 +155,10 @@ export async function kitIn(page: Page): Promise<void> {
           /\btext-danger\b/u.test(el.getAttribute('class') ?? ''),
         group: group && group !== el ? id(group) : 0,
         groupRole: group && group !== el ? (group.getAttribute('role') ?? '') : '',
+        chosen:
+          el.getAttribute('role') === 'application'
+            ? (document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? '')
+            : '',
       };
     };
     g.a31Kit = {
@@ -239,7 +245,13 @@ export interface Walk {
   left: Thing[];
 }
 
-/** Tab (or Shift+Tab) round, from wherever the keyboard is, until it is back at its first stop. */
+/** So many things a canvas may have chosen by Tab before that is no way through it, but a trap. */
+const INSIDE = 60;
+
+/**
+ * Tab (or Shift+Tab) round, from wherever the keyboard is, until it is back at its first stop. In a canvas Tab chooses
+ * its boxes one after another, each told, and goes on past the last: the walk goes with it.
+ */
 export async function walk(
   page: Page,
   root = 'body',
@@ -248,6 +260,8 @@ export async function walk(
 ): Promise<Walk> {
   const out: Walk = { stops: [], nowhere: 0, round: false, left: [] };
   const seen = new Set<number>();
+  let chosen = '';
+  let inside = 0;
   for (let i = 0; i < max; i++) {
     await page.keyboard.press(key);
     const now = await focusNow(page, root);
@@ -261,10 +275,16 @@ export async function walk(
       if (out.left.length > 3) return out;
       continue;
     }
+    if (now.id === out.stops.at(-1)?.id && now.chosen !== chosen && ++inside < INSIDE) {
+      ({ chosen } = now);
+      continue;
+    }
     if (seen.has(now.id)) {
-      out.round = now.id === out.stops[0]?.id;
+      out.round = now.id === out.stops[0]?.id && inside < INSIDE;
       return out;
     }
+    ({ chosen } = now);
+    inside = 0;
     seen.add(now.id);
     out.stops.push(now);
   }
@@ -314,6 +334,11 @@ const LOOKED_AT: Readonly<Record<string, number>> = {
   // Read 0.84, 0.85, 0.87. Seen: a plain ring all round the row, crossed at its end by the row's own two buttons.
   'music-playlist': 0.83,
 };
+/**
+ * The chat's popup never takes the keyboard (docs/reference/phones.md, chat-pop.test.ts): it is read out, goes by itself,
+ * and what it says stands in Chat. By its buttons' test ids.
+ */
+export const CHAT_POP = /^chat-pop-(open|dismiss)\b/u;
 /** The share of a line round it that its ring must have (ringSeen): 0.9, but for those looked at. */
 export const ringLeast = (testid: string): number => LOOKED_AT[testid] ?? 0.9;
 

@@ -463,10 +463,14 @@ const homeFaults = async (win: Page): Promise<string[]> => [
     const sound = document.querySelector('[data-testid="sound-status"], [data-testid="sound-warning"]');
     const row = sound?.parentElement?.getBoundingClientRect();
     const r = sound?.getBoundingClientRect();
+    // In the Sound desk it is a key as tall as those beside it, 24 px wide still where the desk is narrow (alpha.31, as
+    // top-bar-and-tools/status-bar-review.spec.ts asks it).
+    const desk = sound?.closest('.sound-desk')?.getBoundingClientRect();
+    const [wide, high] = !desk ? [24, 24] : [desk.width < 330 ? 24 : 28, 28];
     if (!r || !row) out.push('no Sound on the Audio row');
     else if (
-      r.width !== 24 ||
-      r.height !== 24 ||
+      r.width !== wide ||
+      r.height !== high ||
       r.left < row.left - 0.5 ||
       r.right > row.right + 0.5 ||
       r.top < row.top - 0.5 ||

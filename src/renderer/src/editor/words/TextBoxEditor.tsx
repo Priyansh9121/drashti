@@ -396,6 +396,18 @@ export function TextBoxEditor({
             typeAt({ x: event.clientX, y: event.clientY, word: true });
             return true;
           },
+          // Later the system chooses, and Windows takes the space after the word too: here the word alone, as on a Mac.
+          dblclick: (words) => {
+            const chosen = getSelection();
+            if (!chosen?.rangeCount) return false;
+            const { startContainer, startOffset, endContainer, endOffset } = chosen.getRangeAt(0);
+            const from = words.posAtDOM(startContainer, startOffset);
+            const { doc, tr } = words.state;
+            const text = doc.textBetween(from, words.posAtDOM(endContainer, endOffset));
+            const word = /^(\S+)\s+$/u.exec(text)?.[1];
+            if (word) words.dispatch(tr.setSelection(TextSelection.create(doc, from, from + word.length)));
+            return false;
+          },
         },
       },
     );

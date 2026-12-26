@@ -22,7 +22,7 @@ import { decodePng } from '../../helpers/seeing/png-decode';
  */
 
 /** Those the build was made of. */
-const PICTURES = join(NEW, 'src', 'renderer', 'src', 'render', 'timer-shows', 'pictures');
+const PICTURES = join(NEW, 'src', 'renderer', 'src', 'render', 'timer-shows', 'rendered-pictures');
 
 /** The build in one archive, as it is packed. */
 async function packed(): Promise<string> {

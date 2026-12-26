@@ -18,6 +18,8 @@ for (const colour of ['s58', 's37']) {
     const info = test.info();
     const { app } = await launchApp({
       DRASHTI_TEST_MOTION_AT_START: 'on',
+      // GitHub's Windows has no graphics chip, and without one the console does not move.
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
       DRASHTI_TEST_SEED_PLACEHOLDERS: '',
     });
     try {

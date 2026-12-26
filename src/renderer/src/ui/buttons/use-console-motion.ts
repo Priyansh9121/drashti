@@ -1,3 +1,4 @@
+import { sinceShowChanged } from '../../engine/show-changed';
 import { showQuiet } from '../../engine/show-quiet';
 import { installAnswers31 } from '../../motion/answers/answers-bindings';
 import { installConsolePointer30 } from '../../motion/console/console-pointer-bindings';
@@ -31,7 +32,8 @@ function answersOf31(doc: Document): () => void {
 let active = false;
 let pointer = false;
 let hand: Element | null = null;
-const left = new Map<Element, number>();
+/** What the mouse has only just left: when, and the timer of its rest. */
+const left = new Map<Element, { at: number; timer: number }>();
 /** Longer than any button's way back (styles/buttons.css). */
 const WAY_BACK_MS = 400;
 /** The give's way down (styles/buttons.css). */
@@ -39,6 +41,17 @@ const GIVE_MS = 80;
 /** How the arrows go comes with the first hand on a button, so that a window opens without it. */
 const arrows = () => import('../../motion/answers/arrows');
 let keyboardEpoch = 0;
+/** As a button the mouse was never on. */
+function rests(button: Element): void {
+  button.removeAttribute('data-hand31');
+  void arrows().then(({ arrowRests }) => arrowRests(button));
+  back(button);
+}
+/** Left no longer: at rest, or under the mouse again. */
+function back(button: Element): void {
+  window.clearTimeout(left.get(button)?.timer);
+  left.delete(button);
+}
 /**
  * The one button the mouse is on, and those it has only just left, for their way back: they alone may swell, shine or
  * give (styles/buttons.css), or have the line under their words drawn (ui/movement/arrows.css). A key leaves them as they
@@ -54,17 +67,17 @@ function handOn(target: EventTarget | null): void {
   const was = hand;
   hand = next;
   if (was && was !== next)
-    left.set(
-      was,
-      window.setTimeout(() => {
-        was.removeAttribute('data-hand31');
-        void arrows().then(({ arrowRests }) => arrowRests(was));
-        left.delete(was);
+    left.set(was, {
+      at: performance.now(),
+      timer: window.setTimeout(() => {
+        rests(was);
       }, WAY_BACK_MS),
-    );
-  if (next) {
-    window.clearTimeout(left.get(next));
-    left.delete(next);
+    });
+  const gone = next && left.get(next);
+  if (gone) {
+    // The show changed while the mouse was away from it: it starts nothing now, as any other button pointed at.
+    if (!mayStart(next) && performance.now() - gone.at > sinceShowChanged()) rests(next);
+    else back(next);
   }
   if (hand && !['yes', 'down'].includes(hand.getAttribute('data-hand31') ?? '') && mayStart(hand)) {
     hand.setAttribute('data-hand31', 'yes');

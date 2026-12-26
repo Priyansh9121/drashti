@@ -3,7 +3,6 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { APPROVED_ARRANGEMENT_IDS } from '../../shared/appearance/arrangements/arrangement-registration';
 import { ARRANGEMENT_IDS } from '../../shared/appearance/arrangements/arrangements';
 import { APPEARANCE_FILE, readAppearance, writeAppearance } from './appearance-file';
 import { type ComputerTheme, createConsoleAppearanceService } from './appearance-service';
@@ -22,10 +21,7 @@ const fixture = (arrangement: string) => ({
   colourState: {
     version: 1,
     selections: Object.fromEntries(
-      APPROVED_ARRANGEMENT_IDS.map((id, index) => [
-        id,
-        { mode: 'chosen', id: index % 2 === 0 ? 'black' : 'white' },
-      ]),
+      ARRANGEMENT_IDS.map((id, index) => [id, { mode: 'chosen', id: index % 2 === 0 ? 'black' : 'white' }]),
     ),
   },
 });
@@ -45,37 +41,30 @@ class Computer extends EventEmitter implements ComputerTheme {
 }
 
 describe('approved twenty-ID existing Main selection and settings boundary', () => {
-  it('exposes exactly the approved ordered twenty IDs without a competing ID list', () => {
-    expect(ARRANGEMENT_IDS).toEqual(APPROVED_ARRANGEMENT_IDS);
+  it.each(ARRANGEMENT_IDS)('round-trips %s and all twenty memories in the existing version1 file', (id) => {
+    const dir = folder();
+    const input = fixture(id);
+    store(dir, input);
+    const loaded = readAppearance(dir, () => {
+      throw new Error('Valid twenty-ID data must not be set aside.');
+    });
+    expect(loaded.arrangement).toBe(id);
+    expect(loaded).toMatchObject(preserved);
+    expect(loaded.colourState).toEqual(input.colourState);
+    writeAppearance(dir, loaded);
+    expect(readAppearance(dir, () => undefined)).toEqual(loaded);
+    const disk = JSON.parse(readFileSync(join(dir, APPEARANCE_FILE), 'utf8')) as Record<string, unknown>;
+    expect(disk).toMatchObject({
+      version: 1,
+      arrangement: id,
+      colourState: input.colourState,
+      seconds: input.seconds,
+    });
+    expect(Object.keys(disk).sort()).toEqual(Object.keys(input).sort());
+    expect(readdirSync(dir)).toEqual([APPEARANCE_FILE]);
   });
 
-  it.each(APPROVED_ARRANGEMENT_IDS)(
-    'round-trips %s and all twenty memories in the existing version1 file',
-    (id) => {
-      const dir = folder();
-      const input = fixture(id);
-      store(dir, input);
-      const loaded = readAppearance(dir, () => {
-        throw new Error('Valid twenty-ID data must not be set aside.');
-      });
-      expect(loaded.arrangement).toBe(id);
-      expect(loaded).toMatchObject(preserved);
-      expect(loaded.colourState).toEqual(input.colourState);
-      writeAppearance(dir, loaded);
-      expect(readAppearance(dir, () => undefined)).toEqual(loaded);
-      const disk = JSON.parse(readFileSync(join(dir, APPEARANCE_FILE), 'utf8')) as Record<string, unknown>;
-      expect(disk).toMatchObject({
-        version: 1,
-        arrangement: id,
-        colourState: input.colourState,
-        seconds: input.seconds,
-      });
-      expect(Object.keys(disk).sort()).toEqual(Object.keys(input).sort());
-      expect(readdirSync(dir)).toEqual([APPEARANCE_FILE]);
-    },
-  );
-
-  it.each(APPROVED_ARRANGEMENT_IDS)(
+  it.each(ARRANGEMENT_IDS)(
     'a file left in %s opens in the Console, keeps every other setting, and remembers a choice over a restart',
     (id) => {
       for (const dark of [false, true]) {

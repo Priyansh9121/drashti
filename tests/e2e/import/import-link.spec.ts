@@ -183,6 +183,7 @@ test('Dropbox: a file link and a folder link are pasted and imported from the de
   await holdStill(() => standIn?.requests.length === asked, 2500, 'the file is not fetched on air');
   await setOnAir(app, false);
   await linkFinished(win);
+  await expect(status.getByRole('status')).toHaveText('Saved “Placeholder clip.mp4”.');
   expect(readFileSync(join(chosen, 'Placeholder clip.mp4')).equals(clip)).toBe(true);
   await expect.poll(async () => (await listMedia(win)).map((m) => m.name)).toContain('Placeholder clip.mp4');
   await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder clip');
@@ -190,6 +191,7 @@ test('Dropbox: a file link and a folder link are pasted and imported from the de
   await chooseMenuItem(app, 'import-from-link');
   await pasteLink(win, folderLink('foldAAAAAAAAAAA'));
   await linkFinished(win);
+  await expect(status.getByRole('status')).toHaveText('Saved 2 files.');
   const folder = join(chosen, 'Placeholder folder');
   // X07 (C): a link saves only what it takes in or keeps waiting; the text file is left out, and said.
   expect(filesIn(folder)).toEqual(['Placeholder deck.pptx', 'Videos/Placeholder 1080p.mp4']);

@@ -80,6 +80,13 @@
   /* The key's own face: it stands dark on a light panel in some looks. */
   stroke: var(--k3-face-b, var(--color-panel));
 }
+/* A contrast theme takes the disc, not the tick's own colour. */
+@media (forced-colors: active) {
+  .tg-tile [data-chosen-mark] svg,
+  .tg-plain [data-chosen-mark] svg {
+    stroke: CanvasText;
+  }
+}
 .tg-note {
   display: flex;
   flex-shrink: 0;

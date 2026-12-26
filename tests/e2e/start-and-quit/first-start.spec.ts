@@ -53,6 +53,39 @@ const primaries = (win: Page) =>
       }),
   );
 
+/** The drawn lamp and the card round it, as seen in every frame until the lamp's picture alone is left. */
+interface LampSeen {
+  flame?: { names: string; delays: string; seen: boolean };
+  drawn?: { x: number; y: number; width: number; height: number };
+  /** The card's own top and height, each once: by its layout, which its rise does not touch. */
+  cards: string[];
+  over: boolean;
+}
+type LampWindow = typeof globalThis & { lampSeen?: LampSeen };
+
+function watchLamp(): void {
+  const seen: LampSeen = { cards: [], over: false };
+  (globalThis as LampWindow).lampSeen = seen;
+  const look = () => {
+    const panel = document.querySelector<HTMLElement>('[data-testid="welcome"]');
+    const flame = panel?.querySelector('[data-testid="lit-lamp"] .lamp-flame');
+    const b = panel?.querySelector('[data-art="emblem-welcome"]')?.getBoundingClientRect();
+    if (panel && flame && b && !seen.drawn) {
+      const { animationName: names, animationDelay: delays } = getComputedStyle(flame);
+      seen.flame = { names, delays, seen: flame.checkVisibility() };
+      const p = panel.getBoundingClientRect();
+      seen.drawn = { x: b.x - p.x, y: b.y - p.y, width: b.width, height: b.height };
+    }
+    if (panel && seen.drawn) {
+      const card = `${String(panel.offsetTop)} ${String(panel.offsetHeight)}`;
+      if (!seen.cards.includes(card)) seen.cards.push(card);
+      seen.over = !flame;
+    }
+    if (!seen.over) requestAnimationFrame(look);
+  };
+  look();
+}
+
 async function welcomeOf(
   app: ElectronApplication,
 ): Promise<{ win: Page; welcome: ReturnType<Page['getByTestId']> }> {
@@ -65,16 +98,22 @@ async function welcomeOf(
 test('the lamp lights once, then Set Up Screens… opens the wizard at its Screens step; never again', async () => {
   const { app, userData } = await launchApp(FIRST);
   const { win, welcome } = await welcomeOf(app);
+  // Seen from its page's own start: on a full computer the lamp had burnt down before a first look (25 Dec).
+  await app.context().addInitScript(watchLamp);
+  await win.reload();
   await expect(welcome.getByRole('heading', { name: 'Welcome to Drashti' })).toBeVisible();
-  // The lamp lights over 1.4 s: its parts move in turn, all within --dur-light (the breath after it).
   const lamp = welcome.getByTestId('lit-lamp');
-  await expect(lamp).toBeVisible();
-  const flame = await lamp.locator('.lamp-flame').evaluate((el) => {
-    const st = getComputedStyle(el);
-    return { names: st.animationName, durations: st.animationDuration, delays: st.animationDelay };
-  });
-  expect(flame.names).toBe('lamp-flame, lamp-breath');
-  expect(flame.delays.split(', ')[1]).toBe('1.4s');
+  await expect(lamp).toHaveCount(0, { timeout: 10_000 });
+  await expect.poll(() => win.evaluate(() => (globalThis as LampWindow).lampSeen?.over)).toBe(true);
+  const { flame, drawn, cards } = await win.evaluate(
+    () => (globalThis as LampWindow).lampSeen ?? { flame: undefined, drawn: undefined, cards: [] },
+  );
+  // The lamp lights over 1.4 s: its parts move in turn, all within --dur-light (the breath after it).
+  expect(flame?.seen).toBe(true);
+  expect(flame?.names).toBe('lamp-flame, lamp-breath');
+  expect(flame?.delays.split(', ')[1]).toBe('1.4s');
+  // The card keeps its place and its height as the picture comes (alpha.31: it shrank by 5 px and shifted by 2).
+  expect(cards, 'the card, from the drawn lamp to its picture').toHaveLength(1);
   // Lit and breathed, the drawn lamp gives way to Drashti's Blender lamp (alpha.28, ui29 P13), 72 × 72, in the same box
   // (the drawing's 1.7 × 1.25 its size) at the same place in the welcome: nothing moves.
   // Its place in the welcome, the panel's box and the lamp's read in one look: the welcome comes in with a rise (4 px
@@ -87,10 +126,8 @@ test('the lamp lights once, then Set Up Screens… opens the wizard at its Scree
       const b = panel.querySelector('[data-art="emblem-welcome"]')?.getBoundingClientRect();
       return b ? { x: b.x - p.x, y: b.y - p.y, width: b.width, height: b.height } : null;
     });
-  const drawn = await at();
   expect(drawn?.width).toBeCloseTo(72 * 1.7, 1);
   expect(drawn?.height).toBeCloseTo(90, 1);
-  await expect(lamp).toHaveCount(0, { timeout: 10_000 });
   const picture = lampBox.locator('img');
   await expect(picture).toBeVisible();
   expect(await picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);

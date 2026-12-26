@@ -73,12 +73,6 @@ describe('a slide’s card says the slide’s own words first', () => {
     }
   });
 
-  it('and leaves the filmstrip’s small card, which hides the name by itself, as it was', () => {
-    const html = drawn({ compact: true });
-    expect(classes(html, 'slide-line')).toEqual(['block', 'truncate', 'py-px', 'text-xs', 'text-muted']);
-    expect(classes(html, 'slide-label')).toEqual(['truncate', ...STRONG]);
-  });
-
   it('while a screen reader hears the name, the words and the section as before', () => {
     expect(drawn()).toContain('aria-label="Placeholder Kirtan_2: Placeholder first verse, Verse 1"');
   });

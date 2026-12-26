@@ -351,7 +351,7 @@
     }
 
     & [data-testid='screens-summary'] > [aria-hidden] {
-      background-color: color-mix(in srgb, var(--console-hdt) 16%, transparent);
+      background-color: color-mix(in srgb, var(--console-hdt) 13%, transparent);
     }
 
     /* A quiet badge is let into the bar, a shade away from its word, so the word never loses by it. */
@@ -368,7 +368,6 @@
         [data-zone='left'],
         [data-zone='right'],
         [data-zone='desk'],
-        [data-zone='side'],
         [data-zone='bar'],
         [data-tool-placement='rail'] [role='toolbar']
       ) {

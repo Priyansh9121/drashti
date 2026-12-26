@@ -1,10 +1,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { LiveState, StreamStatus } from '../../../shared/stream/stream';
+import type { LiveState, RecordingState, StreamStatus } from '../../../shared/stream/stream';
 import { OnAirBadges } from './OnAirBadges';
 import type * as StreamStoreModule from './stream-store';
-import { OnAirControls } from './StreamControls';
+import { OnAirControls, RecordingControls } from './StreamControls';
 
 /*
  * Rendered to static markup in Node, a Zustand store gives its first state (status null). The stream store is read
@@ -96,6 +96,36 @@ describe('End the stream… while the stream ends (endtail27)', () => {
   it('can be pressed on air, as before', () => {
     const end = opening(render('live'), 'end-stream');
     expect(end).not.toMatch(/\sdisabled=""/u);
+  });
+});
+
+describe('a recording asked for that has not begun', () => {
+  const recording = (state: RecordingState) => {
+    const at = status('off');
+    at.recording = { ...at.recording, state, kind: 'video', since: null, freeBytes: null };
+    store.state.status = at;
+    const markup = renderToStaticMarkup(createElement(RecordingControls, { status: at }));
+    const rec = renderToStaticMarkup(createElement(OnAirBadges)).includes('data-testid="rec"');
+    store.state.status = null;
+    return { markup, rec };
+  };
+  const READY = 'Getting the recording ready…';
+  const COST = 'Video records the stream’s layout';
+
+  it('says so where its words stand, until REC shows', () => {
+    const [off, starting, on] = (['off', 'starting', 'recording'] as const).map(recording);
+    expect(off?.markup).toContain(COST);
+    expect(off?.markup).not.toContain(READY);
+    expect(starting?.rec).toBe(false);
+    expect(starting?.markup).toContain(READY);
+    expect(starting?.markup).not.toContain(COST);
+    // In the one line that is read out as it changes.
+    expect(opening(off?.markup ?? '', 'recording-words')).toBe(
+      opening(starting?.markup ?? '', 'recording-words'),
+    );
+    expect(opening(starting?.markup ?? '', 'recording-words')).toContain('aria-live="polite"');
+    expect(on?.rec).toBe(true);
+    expect(on?.markup).not.toContain(READY);
   });
 });
 

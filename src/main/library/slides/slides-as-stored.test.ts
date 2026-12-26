@@ -45,7 +45,7 @@ type Opened = Extract<EditSlidesResult, { ok: true }>;
 function world(reader = vi.fn(nativeSourceReader)) {
   const w = originalWorld();
   const presentations = new PresentationRepo(w.db);
-  const editorOpen = vi.fn(() => false);
+  const editorOpen = vi.fn((_page: unknown) => false);
   registerSlidesIpc({
     db: w.db,
     presentations,
@@ -199,6 +199,24 @@ it('anything but the change on a page the file was not read for is refused, as b
     expect(slidesOf((await s.read(id, { stored: true })).doc).map((x) => x.deck)).toEqual(
       slidesOf(now.doc).map((x) => x.deck),
     );
+  } finally {
+    s.w.clean();
+  }
+});
+
+it('does not say so of the slides of an editor that was closed, though another one is open and has not asked yet', async () => {
+  const s = world();
+  try {
+    const id = await deck(s);
+    const closed = { id: 7 };
+    await handlers.get(IPC.library.slidesForEdit)?.({ sender: closed }, id, {
+      requestId: randomUUID(),
+      slideId: null,
+    });
+    s.editorOpen.mockReturnValue(true);
+    expect((await s.read(id, { stored: true })).inEditor).toBe(true);
+    s.editorOpen.mockImplementation((page) => page !== closed);
+    expect((await s.read(id, { stored: true })).inEditor).toBeUndefined();
   } finally {
     s.w.clean();
   }

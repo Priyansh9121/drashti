@@ -97,13 +97,23 @@ test('a row move keeps its local focus; removing its non-live item then gives it
 async function expectKeptRing(dialog: Locator): Promise<void> {
   await expect(dialog).toBeFocused();
   await expect(dialog).toHaveAttribute('data-focus-kept', '');
-  await expect(dialog).toBeInViewport({ ratio: 1 });
-  await expect(dialog).toHaveCSS('outline-style', 'solid');
-  await expect(dialog).toHaveCSS('outline-width', '2px');
   await expect(dialog).toHaveCSS('outline-offset', '-2px');
+  await expectRing(dialog);
   // Fully drawn once its entrance (180 ms) has played: awaited, never read at one instant.
   await expect(dialog).toHaveCSS('opacity', '1');
-  const drawn = await dialog.evaluate((el) => {
+}
+/** A key whose own answer is on the way keeps the keyboard itself (alpha.31): it, and not its dialog, is marked. */
+async function expectKeyRing(key: Locator, dialog: Locator): Promise<void> {
+  await expect(key).toBeFocused();
+  await expect(dialog).not.toHaveAttribute('data-focus-kept', '');
+  await expectRing(key);
+}
+/** Whole, of 2 px, in a colour of its own, and the keyboard's. */
+async function expectRing(marked: Locator): Promise<void> {
+  await expect(marked).toBeInViewport({ ratio: 1 });
+  await expect(marked).toHaveCSS('outline-style', 'solid');
+  await expect(marked).toHaveCSS('outline-width', '2px');
+  const drawn = await marked.evaluate((el) => {
     const style = getComputedStyle(el);
     return {
       keyboard: el.matches(':focus-visible'),
@@ -123,7 +133,7 @@ for (const media of [
   { name: 'reduced motion', reducedMotion: 'reduce', forcedColors: 'none' },
   { name: 'forced colours with reduced motion', reducedMotion: 'reduce', forcedColors: 'active' },
 ] as const)
-  test(`the kept Manual dialog has a full visible ring during printing and live-show restrictions: ${media.name}`, async () => {
+  test(`the Manual’s Print keeps the keyboard and its ring while it prints, and its dialog has a full visible one under live-show restrictions: ${media.name}`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -161,7 +171,8 @@ for (const media of [
       await win.keyboard.press('Enter');
       await expect(print).toBeDisabled();
       await expect(save).toBeDisabled();
-      await expectKeptRing(manual);
+      await expect(print).toHaveAttribute('aria-busy', 'true');
+      await expectKeyRing(print, manual);
       await expect
         .poll(() =>
           app.evaluate(
@@ -173,7 +184,7 @@ for (const media of [
         (globalThis as { drashtiFinishFocusPrint?: () => void }).drashtiFinishFocusPrint?.(),
       );
       await expect(print).toBeEnabled();
-      await expectKeptRing(manual);
+      await expectKeyRing(print, manual);
 
       // The other action can become disabled through the live-show restriction while it holds keyboard focus.
       await save.focus();

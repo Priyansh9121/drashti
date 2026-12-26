@@ -11,7 +11,7 @@ import {
   writeFileSync,
   appendFileSync,
 } from 'node:fs';
-import { copyFile } from 'node:fs/promises';
+import { copyFile, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ vi.mock('node:fs', async (importOriginal) => {
 });
 vi.mock('node:fs/promises', async (importOriginal) => {
   const fs = await importOriginal<typeof FsPromisesModule>();
-  return { ...fs, copyFile: vi.fn(fs.copyFile) };
+  return { ...fs, copyFile: vi.fn(fs.copyFile), rename: vi.fn(fs.rename) };
 });
 
 const LARGE = 64 * 1024 * 1024;
@@ -53,6 +53,7 @@ beforeEach(async () => {
   const promises = await vi.importActual<typeof FsPromisesModule>('node:fs/promises');
   vi.mocked(createReadStream).mockReset().mockImplementation(fs.createReadStream);
   vi.mocked(copyFile).mockReset().mockImplementation(promises.copyFile);
+  vi.mocked(rename).mockReset().mockImplementation(promises.rename);
 });
 afterEach(() => {
   for (const w of worlds.splice(0)) {
@@ -326,4 +327,38 @@ describe('large direct media bytes', () => {
     expect(readdirSync(w.mediaDir).filter((name) => name.startsWith('.importing-'))).toEqual([]);
     expect(await sha256File(file)).toEqual(expected);
   });
+});
+
+describe('on Windows, a virus scanner reading the copy just written', () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  beforeEach(() => {
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+  });
+  afterEach(() => {
+    if (platform) Object.defineProperty(process, 'platform', platform);
+  });
+  const held = (code: string) => Object.assign(new Error(`${code}: placeholder`), { code });
+
+  for (const [how, size] of [
+    ['large', LARGE],
+    ['small', 1024],
+  ] as const) {
+    it(`for a moment: a ${how} file comes in all the same`, async () => {
+      const w = world();
+      const file = w.source('Placeholder scanned.mp4', undefined, size);
+      vi.mocked(rename).mockRejectedValueOnce(held('EPERM')).mockRejectedValueOnce(held('EBUSY'));
+      const { sha256 } = await sha256File(file);
+      expect(await stage(w.store, file, size)).toMatchObject({ ok: true, staged: { sha256 } });
+      expect(rename).toHaveBeenCalledTimes(3);
+      expect(w.files()).toEqual([`${sha256}.mp4`]);
+    });
+
+    it(`that never lets go: a ${how} file is refused in words, with nothing left behind`, async () => {
+      const w = world();
+      const file = w.source('Placeholder held.mp4', undefined, size);
+      vi.mocked(rename).mockRejectedValue(held('EBUSY'));
+      expect(await stage(w.store, file, size)).toMatchObject({ ok: false, issue: { code: 'copy-failed' } });
+      expect(w.files()).toEqual([]);
+    });
+  }
 });

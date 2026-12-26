@@ -16,6 +16,7 @@ import {
   setUpScreen,
 } from '../helpers/helpers';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
+import { aHair } from './never-drawn';
 
 /*
  * The first showing of each lower third with a story of its own (render/films/), on a computer that never drew one, with
@@ -36,16 +37,16 @@ type Watching = typeof globalThis & { shown?: number[] };
 
 /** The computer keeps what its chip made of a shader for good: each is a hair another at every run. */
 const neverDrawn = (page: Page, hair: string) =>
-  page.evaluate((by) => {
+  page.evaluate(({ by, writes }) => {
     const of = WebGL2RenderingContext.prototype;
     // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the context it was asked of, below
     const given = of.shaderSource;
     of.shaderSource = function (shader, source) {
-      const other = source.replace(/\b(?:shown|colour|gl_Position) = /gu, `$&${by} * `);
+      const other = source.replace(writes, `$&${by} * `);
       if (other === source) console.error(`A shader as the computer may know it: ${source.slice(0, 200)}`);
       given.call(this, shader, other);
     };
-  }, hair);
+  }, aHair(hair));
 
 /** Every frame of the page from now on. */
 const watch = (page: Page) =>

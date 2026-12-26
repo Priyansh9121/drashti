@@ -145,7 +145,6 @@ async function measureStrip(strip: Locator) {
         list.clientHeight -
         Number.parseFloat(style.borderTopWidth) -
         Number.parseFloat(style.borderBottomWidth),
-      overlayGutter: Number.parseFloat(style.getPropertyValue('--compact-overlay-gutter')),
       gap: Number.parseFloat(style.columnGap),
       padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft],
       cards,
@@ -159,7 +158,6 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
   const strip = host.locator('[data-testid="slide-list"], [data-testid="slide-rows"]');
   const cards = strip.getByTestId('slide-thumb');
   await expect(cards).toHaveCount(16);
-  await expect(host).not.toHaveAttribute('data-playlist-filmstrip', 'compact');
   await cards.first().scrollIntoViewIfNeeded();
   const before = await measureStrip(strip);
   writeFileSync(test.info().outputPath(`${name}-geometry.json`), JSON.stringify(before, null, 2));
@@ -333,30 +331,14 @@ async function proveNativeCards(
     const library = await openLibrary(win);
     await library.getByTestId('presentation-row').filter({ hasText: title }).click();
     await closeLibrary(win);
-    for (const layout of ['saral'] as const) {
-      expect(
-        await win.evaluate(
-          (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
-          layout,
-        ),
-      ).toEqual({ ok: true });
-      const host = win.getByTestId('slide-grid');
-      await chooseView(host, 'grid');
-      await expect(host).toHaveAttribute('data-playlist-layout', 'grid');
-      await proveStrip(win, host, `${name}-${viewport.width}-presentation-${layout}`, gutter);
-    }
+    const host = win.getByTestId('slide-grid');
+    await chooseView(host, 'grid');
+    await expect(host).toHaveAttribute('data-playlist-layout', 'grid');
+    await proveStrip(win, host, `${name}-${viewport.width}-presentation-saral`, gutter);
     await win.locator(`[data-testid="playlist-node"][data-node-id="${made.playlistId}"]`).click();
     const playlist = win.getByTestId('open-playlist');
     await chooseView(playlist, 'grid');
-    for (const layout of ['saral'] as const) {
-      expect(
-        await win.evaluate(
-          (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
-          layout,
-        ),
-      ).toEqual({ ok: true });
-      await proveStrip(win, playlist, `${name}-${viewport.width}-playlist-${layout}`, gutter);
-    }
+    await proveStrip(win, playlist, `${name}-${viewport.width}-playlist-saral`, gutter);
     // Retain the own-colour gate, while recording native geometry if that later provider is absent.
     await assertOwnNColours(win);
   } finally {

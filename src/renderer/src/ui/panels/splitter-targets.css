@@ -16,5 +16,5 @@
 /* Centre the visible line in the 20 px space outside the columns. */
 .splitter-column-target > span {
   /* The line on the divider's own pixel. */
-  left: calc(100% - 0.5px);
+  left: calc(100% - 1px);
 }

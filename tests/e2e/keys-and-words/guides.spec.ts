@@ -116,7 +116,7 @@ test('a curated answer comes first, in its guide’s own words, and opens the gu
   await app.close();
 });
 
-test('Loading waits half a second (Sessions 31–36): a slow guide says “Opening the guide…” then, never sooner (Session 37: timed by Loading itself)', async () => {
+test('Loading waits 0.4 s (Sessions 31–36): a slow guide says “Opening the guide…” then, never sooner (Session 37: timed by Loading itself)', async () => {
   // The guide arrives 4 s after it is asked for (a test switch): time enough for Loading to speak on any
   // machine, however slow, before the guide replaces it.
   const { app } = await launchApp({ DRASHTI_TEST_GUIDES_DELAY_MS: '4000' });
@@ -135,7 +135,7 @@ test('Loading waits half a second (Sessions 31–36): a slow guide says “Openi
   const since = Number(await status.getAttribute('data-since'));
   const shownAt = Number(await status.getAttribute('data-shown-at'));
   expect(since).toBeGreaterThan(0);
-  expect(shownAt - since).toBeGreaterThanOrEqual(499);
+  expect(shownAt - since).toBeGreaterThanOrEqual(399);
   // The guide comes, and the words go.
   await expect(guides.getByRole('heading', { level: 1 })).toContainText('The operator', { timeout: 10_000 });
   await expect(words).toBeHidden();

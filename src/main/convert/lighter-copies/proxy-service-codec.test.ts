@@ -118,7 +118,8 @@ function library(header: { info: MediaInfo; words: string }) {
         if (typeof issue === 'string' && issue) return { ok: false, message: issue };
         await copy.preparePublish?.(tmp, new AbortController().signal);
         copy.beforePublish?.(tmp, _dest);
-        return { ok: true, copy: tmp };
+        // Held: a folder in its place, a removal every system refuses.
+        return { ok: true, copy: held ? dir : tmp };
       })();
       return { id: `job-${String(queued.length)}`, done };
     },
@@ -126,6 +127,7 @@ function library(header: { info: MediaInfo; words: string }) {
   };
   let kept: unknown = null;
   let saveFails = false;
+  let held = false;
   const deps = (computer: () => ProxyComputer): ProxyDeps => ({
     mediaDir: dir,
     row: (id) => rows.get(id) ?? null,
@@ -168,6 +170,10 @@ function library(header: { info: MediaInfo; words: string }) {
     failSaves: () => {
       saveFails = true;
     },
+    /** Its work file cannot be removed yet (Windows: a scanner reads it). */
+    hold: () => {
+      held = true;
+    },
     dropCopy: () => {
       rmSync(join(dir, 'copy.mp4'), { force: true });
     },
@@ -207,6 +213,22 @@ const state = (service: ProxyService) => {
 };
 
 describe('a 4K60 VP9 on a computer that decodes VP9 only in software', () => {
+  it('has its copy ready though its work file cannot be removed yet (Windows)', async () => {
+    const lib = library(VP9_4K(60));
+    lib.hold();
+    const service = lib.open(() => VP9_SOFT);
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'preparing', required: true });
+    });
+    lib.finish();
+    await vi.waitFor(() => {
+      expect(state(service)).toMatchObject({ state: 'ready', readyMediaId: 'copy', message: null });
+    });
+    // Nor does it turn to failed once the removal has been tried.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(state(service)).toMatchObject({ state: 'ready' });
+  });
+
   it('gets a 1080p copy while idle, and every showing plays the original until it is ready, then the copy', async () => {
     const lib = library(VP9_4K(60));
     const service = lib.open(() => VP9_SOFT);

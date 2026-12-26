@@ -5,7 +5,7 @@
  * Simple/Pro switch), the keyboard fell to the window's body: a screen reader said nothing, and the next Tab began again
  * from the top of the window. Now it stays in the part of the window it was in: the nearest landmark or group around
  * the control (the show controls' Clear one layer, the status bar, the middle, the header), or, where that went too
- * (the Simple/Pro switch), the one like it that came in its place. Never on another show control or a field: Enter
+ * (the Simple/Pro switch), the one like it that came in its place, or the middle. Never on another show control or a field: Enter
  * there presses nothing, and Space and the arrows still run the show, as on the window's body (useKeymap). The next Tab
  * goes on from there. A control made again in its place (the same test id, alone in the window before and after) takes it
  * back. Where it went with its row of a list (a lower third, a message, a playlist deleted), the row that came in its
@@ -28,22 +28,34 @@
 const PLACES =
   'header, footer, main, aside, nav, section[aria-label], section[aria-labelledby], [role="region"], [role="group"], [role="search"], [role="dialog"], [role="alertdialog"], [role="banner"], [role="contentinfo"], [role="main"], [role="complementary"], [role="navigation"]';
 
+const MODES = '[data-console-mode]';
+
 /** What can take the keyboard (Dialog.tsx's FOCUSABLE, with tabindex -1 too: made again, it took it then). */
 const FOCUSABLE =
   'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex], [contenteditable="true"]';
 
+/**
+ * A part of the window as a trail names it: held weakly, as every control that once had the keyboard keeps its trail. The
+ * LIVE block, kept as the mode changes, held the whole window of the mode before (26 Dec: some 1,000 nodes each time).
+ */
+type Part = WeakRef<HTMLElement>;
+
 /** A place the control sat in, as it was when it had the keyboard. */
 interface Place {
-  readonly el: HTMLElement;
+  readonly el: Part;
   readonly tag: string;
   readonly role: string | null;
   readonly label: string | null;
+  /** The mode's switch (ui/buttons/ConsoleHeaderParts.tsx): the same one in either mode, whose name says the mode. */
+  readonly modes: boolean;
 }
 
 /** A row of a list the control sat in. */
 interface Row {
-  readonly el: HTMLElement;
-  readonly list: HTMLElement;
+  readonly el: Part;
+  readonly list: Part;
+  /** One of the rows that can be chosen (rowsLike), and its place among them. */
+  readonly chosen: boolean;
   readonly at: number;
 }
 
@@ -67,8 +79,8 @@ let held: HTMLElement | null = null;
 let prior: HTMLElement | null = null;
 
 /** The list's rows of the same kind: where they can be chosen those, never “Add a video…” under them. */
-const rowsLike = (row: Element, list: Element) =>
-  [...list.children].filter((r) => r.hasAttribute('data-select-id') === row.hasAttribute('data-select-id'));
+const rowsLike = (chosen: boolean, list: Element) =>
+  [...list.children].filter((r) => r.hasAttribute('data-select-id') === chosen);
 
 /** Read where `el` is, for when it goes. */
 export function rememberPlace(el: HTMLElement): void {
@@ -78,13 +90,22 @@ export function rememberPlace(el: HTMLElement): void {
   // From itself (a place the keeper gave the keyboard to, that goes in its turn: one like it in its place).
   for (let at: HTMLElement | null = el; at && at !== document.body; at = at.parentElement) {
     const list = at.parentElement;
-    if (at.tagName === 'LI' && list) rows.push({ el: at, list, at: rowsLike(at, list).indexOf(at) });
+    if (at.tagName === 'LI' && list) {
+      const chosen = at.hasAttribute('data-select-id');
+      rows.push({
+        el: new WeakRef(at),
+        list: new WeakRef(list),
+        chosen,
+        at: rowsLike(chosen, list).indexOf(at),
+      });
+    }
     if (at.matches(PLACES))
       places.push({
-        el: at,
+        el: new WeakRef(at),
         tag: at.tagName,
         role: at.getAttribute('role'),
         label: at.getAttribute('aria-label'),
+        modes: at.matches(MODES),
       });
   }
   // A portal may have no landmark of its own (a help card, a menu). Keep its originating region through every
@@ -145,7 +166,9 @@ function nowhere(el: HTMLElement | null): boolean {
 function likeIt(place: Place, top: Element | undefined): HTMLElement | null {
   const all =
     place.label !== null && place.tag !== 'MAIN'
-      ? document.querySelectorAll<HTMLElement>(`${place.tag}[aria-label="${CSS.escape(place.label)}"]`)
+      ? document.querySelectorAll<HTMLElement>(
+          place.modes ? MODES : `${place.tag}[aria-label="${CSS.escape(place.label)}"]`,
+        )
       : ['HEADER', 'FOOTER', 'MAIN', 'ASIDE', 'NAV'].includes(place.tag)
         ? document.querySelectorAll<HTMLElement>(place.tag)
         : [];
@@ -159,10 +182,11 @@ function placeFor(lost: HTMLElement): { el: HTMLElement; place: boolean } | null
   if (!trail) return null;
   const top = topDialog();
   // The row in the place of the one it went with, or the last where that was the last.
-  for (const { el, list, at } of trail.rows) {
-    if (el.isConnected) continue;
-    const rows = rowsLike(el, list);
-    const next = rows[Math.min(at, rows.length - 1)];
+  for (const row of trail.rows) {
+    const list = row.list.deref();
+    if (!list || row.el.deref()?.isConnected) continue;
+    const rows = rowsLike(row.chosen, list);
+    const next = rows[Math.min(row.at, rows.length - 1)];
     if (next instanceof HTMLElement && usable(next, top)) return { el: next, place: true };
   }
   // The same control, made again (its test id, alone in the window).
@@ -174,11 +198,17 @@ function placeFor(lost: HTMLElement): { el: HTMLElement; place: boolean } | null
     if (only && same.length === 1) return { el: only, place: false };
   }
   // Its nearest place still in the window, then one like it come in its place.
-  for (const p of trail.places) if (usable(p.el, top)) return { el: p.el, place: true };
+  for (const p of trail.places) {
+    const el = p.el.deref();
+    if (el && usable(el, top)) return { el, place: true };
+  }
   for (const p of trail.places) {
     const like = likeIt(p, top);
     if (like) return { el: like, place: true };
   }
+  // None is like it (Simple's playlists, with Pro's folded away: a question asked in one and answered in the other).
+  for (const el of document.querySelectorAll<HTMLElement>('main'))
+    if (usable(el, top)) return { el, place: true };
   return null;
 }
 

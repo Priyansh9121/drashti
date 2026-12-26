@@ -22,7 +22,6 @@ export function ArrangementWallpapers({
   const root = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState<WallpaperPickerBox | null>(null);
-  const [zone, setZone] = useState<'left' | 'right'>('left');
   const close = useCallback(() => {
     setOpen(false);
   }, []);
@@ -68,21 +67,16 @@ export function ArrangementWallpapers({
           window.innerHeight,
         ),
       );
-      setZone(arrangement?.getAttribute('data-arrangement') === 'mirror' ? 'right' : 'left');
     };
     const resize = new ResizeObserver(measure);
     resize.observe(element);
     if (slot !== element) resize.observe(slot);
     if (top) resize.observe(top);
     if (arrangement) resize.observe(arrangement);
-    const attributes = new MutationObserver(measure);
-    if (arrangement)
-      attributes.observe(arrangement, { attributes: true, attributeFilter: ['data-arrangement'] });
     window.addEventListener('resize', measure);
     measure();
     return () => {
       resize.disconnect();
-      attributes.disconnect();
       window.removeEventListener('resize', measure);
     };
   }, [open, folded]);
@@ -119,7 +113,6 @@ export function ArrangementWallpapers({
       {open && box && (
         <WallpaperPicker
           box={box}
-          zone={zone}
           onClose={close}
           returnFocus={returnFocus}
           opener={opener}

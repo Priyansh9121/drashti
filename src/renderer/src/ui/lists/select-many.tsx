@@ -261,9 +261,10 @@ export function ChosenBar({
           className="@container/chosen flex shrink-0 items-center gap-1.5 px-3 py-1 text-xs"
         >
           {/* "2 chosen" where its two buttons leave no room for what they are: the Library's column cut it, "2
-              presentation…" (alpha.31). The list under it shows them, and the status line always says it whole. */}
+              presentation…" (alpha.31); and the number alone in the narrowest one. The list under it shows them, and the status line always says it whole. */}
           <span className="min-w-0 flex-1 truncate font-medium">
-            <RollNumber30 value={count} /> <span className="@max-[20rem]/chosen:hidden">{noun} </span>chosen
+            <RollNumber30 value={count} /> <span className="@max-[20rem]/chosen:hidden">{noun} </span>
+            <span className="@max-[13rem]/chosen:hidden">chosen</span>
           </span>
           <Button size="sm" variant="danger" icon={Trash2} data-testid="chosen-delete" onClick={onDelete}>
             {deleteLabel}

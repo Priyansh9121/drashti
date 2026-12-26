@@ -482,7 +482,12 @@ test('the held clock reaches the stream’s picture: part-way through a dissolve
 
 test('every move draws the words apart where it should: the pictures and the background only dissolve, then the slide is whole again; Calm fades the Bold kinds; never word by word on a kirtan', async () => {
   test.setTimeout(400_000);
-  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
+  const { app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_TEST_CLOCK_HOLD: '1',
+    // GitHub's Windows has no graphics chip, and without one Calm keeps to its Fade (catalogue-motion.ts).
+    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+  });
   const win = await operatorPage(app);
   await operatorReady(win);
   const waits = await waitsFor(win);

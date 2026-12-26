@@ -43,6 +43,7 @@ function actions(mode: 'pro' | 'simple', on = { audience: true, stage: true }) {
     backUpLibrary: nothing,
     restoreLibrary: nothing,
     useAsNode: nothing,
+    anotherGmail: nothing,
     scheduledBackups: nothing,
     eventsOut: nothing,
     dropFolder: nothing,
@@ -512,7 +513,7 @@ describe('Help › Keyboard Shortcuts… (Session 25; Simple Mode’s too, a25 i
 
 describe('Help › About Drashti (alpha.28, ui29 P13: its picture drawn in Blender)', () => {
   it.each(PLATFORMS)(
-    'is last under Help in Pro Mode and in Simple Mode, after a line, and opens the About dialog (%s)',
+    'is last under Help in Pro Mode and in Simple Mode, after Use Another Gmail…, and opens the About dialog (%s)',
     (platform) => {
       for (const mode of ['pro', 'simple'] as const) {
         let opened = 0;
@@ -527,9 +528,9 @@ describe('Help › About Drashti (alpha.28, ui29 P13: its picture drawn in Blend
         const help = (built.at(-1) ?? []).find((m) => m.role === 'help')?.submenu;
         const list = Array.isArray(help) ? help : [];
         expect(
-          list.slice(-2).map((m) => m.id ?? m.type),
+          list.slice(-3).map((m) => m.id ?? m.type),
           mode,
-        ).toEqual(['separator', 'about']);
+        ).toEqual(['separator', 'another-gmail', 'about']);
         expect(item('about'), mode).toEqual({
           id: 'about',
           label: 'About Drashti',

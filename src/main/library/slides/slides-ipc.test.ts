@@ -5,6 +5,7 @@ import { openDatabase } from '../../db/base/database';
 import { PresentationRepo } from '../../db/library/presentations';
 import { SettingsRepo } from '../../db/base/settings';
 import { textSlide } from '../../engine/show/testing';
+import { FileActions } from '../media/file-actions';
 import { Revisions } from './revisions';
 import { registerSlidesIpc } from './slides-ipc';
 import { themeLook } from './themes';
@@ -148,6 +149,20 @@ describe('the slide editor’s guard', () => {
       ok: false,
       changedElsewhere: true,
     });
+  });
+
+  it('renamed while the editor is open, its slides are saved all the same, under the new name', () => {
+    const t = setup();
+    const opened = t.open();
+    // Not in the same millisecond as the opening.
+    t.db.prepare("UPDATE presentations SET updated_at = '2026-01-02T03:04:05.000Z' WHERE id = ?").run(t.id);
+    const reopened = t.open();
+    const files = new FileActions(t.db, { mediaDir: '', livePresentation: () => null });
+    expect(files.renamePresentation(t.id, 'Placeholder renamed')).toEqual({ ok: true });
+    expect(t.save(reopened, 'Placeholder from the editor')).toMatchObject({ ok: true });
+    expect(t.stored()).toBe('Placeholder from the editor');
+    expect(t.open().doc.name).toBe('Placeholder renamed');
+    expect(t.save(opened, 'Placeholder older')).toMatchObject({ ok: false, changedElsewhere: true });
   });
 
   it('a save the full drive refuses half way loses no word, tells nobody, and is kept when it is pressed again', () => {

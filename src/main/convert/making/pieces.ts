@@ -120,6 +120,13 @@ export function manyThreads(
 }
 
 /**
+ * FFmpeg's words, at its error level, for a chip that cannot read a video (-hwaccel auto): the processor reads it whole
+ * then, so they are no complaint, and no line of them is kept (convert-service.ts).
+ */
+export const NO_CHIP =
+  /Failed setup for format \S+: hwaccel initialisation returned error|Device creation failed: |Cannot load nvcu\w+\.dll|Could not dynamically load CUDA|^\s*Last message repeated/u;
+
+/**
  * Which of a piece's videos FFmpeg complained of: it names each by its place among the files it opened ("[in#1/mov…]",
  * "[vist#1:0/h264…]"), which is their place in `from`; a piece of one video can only mean that one.
  */

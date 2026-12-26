@@ -143,6 +143,15 @@
     font-size: 13px;
     line-height: 14px;
   }
+  /* In a shorter window the row's foot has lifted both: there the two lines share the 28 px of the keys beside them. */
+  @media (height < 860px) {
+    .sound-desk [data-testid='sound-levels'] [id$='-name'] {
+      top: 0;
+    }
+    .sound-desk [data-testid='sound-levels'] output {
+      margin-bottom: 0;
+    }
+  }
   /* With the name gone from between them, where the sound goes stands clear of Mute. */
   .sound-desk [data-testid='sound-levels'] > * > :nth-child(3) {
     width: 24px;

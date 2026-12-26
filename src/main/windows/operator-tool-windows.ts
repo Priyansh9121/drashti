@@ -106,7 +106,12 @@ export class OperatorToolWindows {
     win.on('closed', () => {
       if (this.windows.get(kind) === win) this.windows.delete(kind);
     });
+    let altWithKey = false;
     win.webContents.on('before-input-event', (event, input) => {
+      // Alt let go after another key came with it (Alt+↓ on a list) opens no menu bar on Windows, as in the operator
+      // window (help-store.ts); Alt alone still does.
+      if (input.type === 'keyDown') altWithKey = input.alt && input.key !== 'Alt';
+      else if (altWithKey && input.key === 'Alt') event.preventDefault();
       const key = ownWindowKey(input, process.platform);
       if (key === null) return;
       event.preventDefault();

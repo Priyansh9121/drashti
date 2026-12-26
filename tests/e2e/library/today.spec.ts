@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
 import type { PageGlobals } from '../helpers/helpers';
-import { launchApp, operatorPage, operatorReady, relaunchApp } from '../helpers/helpers';
+import { importAndGetIds, launchApp, operatorPage, operatorReady, relaunchApp } from '../helpers/helpers';
 import { applyRun, launchMotionApp } from '../helpers/operator-motion-native';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
 import { DEFAULT_DARK, DEFAULT_LIGHT } from '../helpers/seeing/approved-appearance-axis';
@@ -19,11 +20,16 @@ const YOUTH = 'Placeholder today youth';
 /**
  * Continue at the window's size, with a Windows scrollbar's 17 px taken from it (codex-lead's Windows review of P8,
  * 12 Dec): its words keep 12rem, as each first step's do (Session 51), and every part of it stays inside its card,
- * the card inside the middle. What is wrong, in words; none, an empty list.
+ * the card inside the middle. Where a bar of its own already takes room, only what a Windows one has more is taken: the
+ * same words are asked beside the same bar. What is wrong, in words; none, an empty list.
  */
 const continueProblems = (win: Page) =>
   win.getByTestId('today-continue').evaluate((card) => {
-    const SCROLLBAR = 17;
+    let own = 0;
+    for (let el = card.parentElement; el; el = el.parentElement)
+      if (/auto|scroll/u.test(getComputedStyle(el).overflowY))
+        own += el.offsetWidth - el.clientWidth - 2 * el.clientLeft;
+    const SCROLLBAR = Math.max(0, 17 - own);
     const out: string[] = [];
     const c = card.getBoundingClientRect();
     const middle = document.querySelector('[data-testid="column-middle"]')?.getBoundingClientRect();
@@ -355,6 +361,54 @@ test('the Gujarati greeting is the largest thing on Today, one whole line at eve
         )
           out.push(`“${el.textContent.trim().slice(0, 30)}” is nearly as large`);
       return out;
+    }),
+  );
+  await app.close();
+});
+
+test('“Good evening.” stays whole beside a calendar’s long day, at every width and at larger text', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await todayToContinue31(win, 'Placeholder today sabha');
+  const word = { gu: 'નમૂનો', en: 'Placeholder' };
+  const now = new Date();
+  // Today's and its neighbours': the day may turn, or be another in UTC.
+  const days = [-1, 0, 1].map((by) => {
+    const day = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + by));
+    return {
+      date: day.toISOString().slice(0, 10),
+      samvat: 1001,
+      month: word,
+      paksha: word,
+      tithi: word,
+      festivals: [],
+    };
+  });
+  const file = test.info().outputPath('placeholder-calendar.json');
+  writeFileSync(
+    file,
+    JSON.stringify({ format: 'drashti-calendar', version: 1, name: 'Placeholder calendar', days }),
+  );
+  await importAndGetIds(win, [file]);
+  await expect(win.getByTestId('today').locator('.today-samvat')).toContainText('Placeholder Placeholder');
+  await atEveryWidth31(app, win, () =>
+    win.getByTestId('today').evaluate((place) => {
+      const line = place.querySelector('.today-line');
+      const day = place.querySelector('.today-date');
+      if (!line || !day) return ['no first line'];
+      const [box, before] = [line.getBoundingClientRect(), day.getBoundingClientRect()];
+      const words = document.createRange();
+      words.selectNodeContents(line);
+      const drawn = [...words.getClientRects()].filter((r) => r.width > 0);
+      const out = new Set<string>();
+      const rows = new Set(drawn.map((r) => Math.round(r.top))).size;
+      if (rows > (document.documentElement.style.fontSize === '100%' ? 1 : 2)) out.add('it is broken up');
+      if (drawn.some((r) => r.right > box.right + 1)) out.add('it sticks out of its place');
+      if (box.right > place.getBoundingClientRect().right) out.add('it sticks out of the middle');
+      if (before.right > box.left) out.add('the day lies over it');
+      return [...out];
     }),
   );
   await app.close();

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MenuItemConstructorOptions } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { APPROVED_ARRANGEMENT_IDS } from '../../shared/appearance/arrangements/arrangement-registration';
+import { ARRANGEMENT_IDS } from '../../shared/appearance/arrangements/arrangements';
 import { familyOf, FOLLOW, OWN_FAMILY } from '../../shared/appearance/colours/appearances';
 import { SWITCH_STOPS } from '../../shared/appearance/switches/switch-stops';
 import { inWindowOrder } from '../../shared/appearance/arrangements/window-order';
@@ -52,6 +52,7 @@ const actions = (choices: MenuActions['appearance']['choices']): MenuActions => 
   backUpLibrary: nothing,
   restoreLibrary: nothing,
   useAsNode: nothing,
+  anotherGmail: nothing,
   scheduledBackups: nothing,
   eventsOut: nothing,
   dropFolder: nothing,
@@ -133,7 +134,7 @@ function checkMenu(service: AppearanceService) {
 }
 
 describe('View › Appearance lists the colour sets in the Appearance window’s order (alpha.29)', () => {
-  it.each(APPROVED_ARRANGEMENT_IDS)(
+  it.each(ARRANGEMENT_IDS)(
     '%s: each family headed once, its sets in the window’s order, Default first and one’s own last',
     (arrangement) => {
       const service = createConsoleAppearanceService({ userData: userData(arrangement), say: nothing });
@@ -147,7 +148,7 @@ describe('View › Appearance › Time of Day, the sun switch for the keyboard (
   /** Its four items, with this colour chosen, and what choosing one asks for. */
   function timeOfDay(chosen: string, choose: (id: string) => void = nothing) {
     const service = createConsoleAppearanceService({
-      userData: userData(APPROVED_ARRANGEMENT_IDS[0]),
+      userData: userData(ARRANGEMENT_IDS[0]),
       say: nothing,
     });
     const all = actions(appearanceChoices(service.list()));

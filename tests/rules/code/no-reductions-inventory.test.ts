@@ -26,7 +26,6 @@ import {
   ARRANGEMENT_IDS,
   DEFAULT_ARRANGEMENT,
 } from '../../../src/shared/appearance/arrangements/arrangements';
-import { SHARED_COLOUR_PALETTE_SOURCE } from '../../../src/shared/appearance/colours/shared-colour-palette';
 import { PAGES } from '../../../src/shared/bridge/bridge-page';
 import { BUILTIN_THEMES } from '../../../src/shared/slides/builtin-themes';
 import { engineCommandSchema } from '../../../src/shared/engine/commands';
@@ -327,6 +326,7 @@ function menuActions(
     backUpLibrary: nothing,
     restoreLibrary: nothing,
     useAsNode: nothing,
+    anotherGmail: nothing,
     scheduledBackups: nothing,
     eventsOut: nothing,
     dropFolder: nothing,
@@ -480,7 +480,6 @@ function registryLines(): string[] {
     ['colours.editor-marks', EDITOR],
     ['colours.dark-states', DARK_STATES],
     ['colours.light-states', LIGHT_STATES],
-    ['colours.shared-palette', SHARED_COLOUR_PALETTE_SOURCE],
     ['colours.group-colours', GROUP_COLOURS],
     ['colours.group-colour-order', GROUP_COLORS],
     ['colours.slide-themes', BUILTIN_THEMES],

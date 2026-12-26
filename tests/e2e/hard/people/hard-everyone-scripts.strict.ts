@@ -304,8 +304,8 @@ test('lower thirds: the designs, and the older ones by line, word and letter', a
       faults.push(
         ...(await judge(
           hall,
-          // Not the unseen words a drawn design keeps for a screen reader.
-          '[data-lt-line]:not([data-lt-reading-plane] *), [data-lt30-placement]',
+          // Not the unseen words a drawn design keeps for a screen reader; one with a story of its own writes film lines.
+          '[data-lt-line]:not([data-lt-reading-plane] *), [data-lt30-placement], [data-film-line]:not([data-film-old])',
           design ? `lower third ${design.id}` : `a lower third (${animation})`,
           script,
           short,

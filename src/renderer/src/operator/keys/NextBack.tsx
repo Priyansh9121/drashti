@@ -1,5 +1,5 @@
 import { consoleAnswerMotion30, consoleKeyboardEpoch30 } from '../../ui/buttons/use-console-motion';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { NextCaptionName30 } from '../live/NextCaptionName';
 import { ArrangementTransport } from '../layout/ArrangementTransport';
 import type { OperatorAction } from '../../../../shared/controls/keymap';
@@ -128,11 +128,9 @@ export function NextBack({
   canStart = false,
   caption: captionLine = false,
   arranged = false,
-  warnings,
 }: {
   /** Approved arrangement composition; omission retains legacy Simple/Pro/practice markup. */
   arranged?: boolean;
-  warnings?: ReactNode;
   platform: string;
   run: (action: OperatorAction) => void;
   /**
@@ -303,7 +301,6 @@ export function NextBack({
     return (
       <ArrangementTransport
         upNext={upNextLine}
-        warnings={warnings}
         back={backButton}
         next={nextButton}
         oops={<Oops platform={platform} run={run} />}

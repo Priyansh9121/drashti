@@ -42,6 +42,8 @@ export interface Ahead {
   end?: () => void;
   /** Whether it is about to be wanted: then it goes before the others, whatever plays. */
   now?: () => boolean;
+  /** Whether nothing that it has left is in what is open: then the others go before it. */
+  last?: () => boolean;
   /** Its turns have a graphics chip make things for the first time. */
   chip?: boolean;
 }
@@ -108,7 +110,8 @@ function rest(): void {
 }
 function first(): Ahead | undefined {
   const ones = Array.from(all);
-  return ones.find((ahead) => ahead.now?.()) ?? ones.find((ahead) => !waitsForFilm(ahead)) ?? ones[0];
+  const free = ones.filter((ahead) => !waitsForFilm(ahead));
+  return ones.find((ahead) => ahead.now?.()) ?? free.find((ahead) => !ahead.last?.()) ?? free[0] ?? ones[0];
 }
 
 /** The wait before the next turn; undefined: none, or that turn is asked for. */

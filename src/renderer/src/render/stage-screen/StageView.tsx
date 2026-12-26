@@ -15,9 +15,12 @@ import { TimerText } from '../timer/TimerText';
 import { useNow } from '../timer/useNow';
 import { ClockStyleContext } from '../timer/clock-style';
 import { type ClockStyle, formatClock } from '../../../../shared/words/format';
+import { lookOf } from '../../../../shared/messages-and-timers/audience-timer';
 import { wallAhead } from '../../../../shared/messages-and-timers/wall-clock';
 import { StageMessageOnStage } from './StageMessageBanner';
 import { createTextSizeObserver, type TextSizes } from '../letters/observe-text-sizes';
+
+const NOTHING_UP = 'Nothing on the screens';
 
 /**
  * What a stage screen says is up when no slide is: the background's kind, never the picture itself (a video input,
@@ -27,7 +30,24 @@ export function backgroundWords(background: EngineState['layers']['background'])
   if (background?.kind === 'media')
     return `${background.media === 'image' ? 'Picture' : 'Video'} on the screens`;
   if (background?.kind === 'input') return 'Video input on the screens';
-  return 'Nothing on the screens';
+  return NOTHING_UP;
+}
+
+/**
+ * What the hall sees with no slide and nothing behind one (alpha.31: the stage said nothing was up under a countdown to
+ * the start): a timer full screen, or the picture-in-picture box; null for neither.
+ */
+function seenAlone({ layers, timers }: EngineState): string | null {
+  const timer = timers.find((t) => t.id === layers.timer?.timerId);
+  if (timer && lookOf(timer).place === 'full') return 'Timer';
+  return layers.pip ? 'Picture in Picture' : null;
+}
+
+/** What a stage screen says is up when no slide is: the background, else what is seen alone. */
+export function upWords(state: EngineState): string {
+  const words = backgroundWords(state.layers.background);
+  const alone = words === NOTHING_UP ? seenAlone(state) : null;
+  return alone ? `${alone} on the screens` : words;
 }
 
 /**
@@ -42,7 +62,7 @@ export function screensStateWords(state: EngineState, hall: HallPicture | null |
   if (hall?.off === true) return 'Audience screens off';
   if (state.blackout) return 'Audience screens black';
   if (state.wallpaper) return 'Wallpaper on the audience screens';
-  if (state.layers.slide || state.layers.background) return 'Audience screens showing';
+  if (state.layers.slide || state.layers.background || seenAlone(state)) return 'Audience screens showing';
   // Nothing up: the chosen wallpaper shows (Session 55, Part 6), or black.
   return (state.chosenWallpaper?.pictures.length ?? 0) > 0
     ? 'Wallpaper on the audience screens'
@@ -293,10 +313,9 @@ export function StageView({
   // Main's way of writing the time (Sessions 31–36, I18N-8): given, or the page's.
   const pageStyle = useContext(ClockStyleContext);
   const clock = formatClock(now + wallAhead(), clockStyle ?? pageStyle);
-  const background = state.layers.background;
   const currentSlide = slide && !slide.slide.deck ? languageView(slide.slide, languages) : null;
   const nextSlide = next?.kind === 'slide' && !next.slide.deck ? languageView(next.slide, languages) : null;
-  const currentLabel = backgroundWords(background);
+  const currentLabel = upWords(state);
   const nextLabel =
     next?.kind === 'media'
       ? `${kindName[next.media]}: ${next.label}`

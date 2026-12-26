@@ -1,6 +1,6 @@
 /**
  * The warm-up catches every kind of Drashti's own part-way where it looks, by the length the slide layer draws it for
- * (catalogue-motion.ts resolveTransitionDuration: a Phase 2 kind at most 1.5 s). A kind drawn as the 500 ms Fade
+ * (catalogue-motion.ts drawnSlideTransition: a Phase 2 kind at most 1.5 s). A kind drawn as the 500 ms Fade
  * has ended there: the Fade is warmed part-way as `dissolve/<movement>`. As warm-up.spec.ts reads it on a screen.
  */
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ import { MOVEMENTS } from '../../../../shared/controls/looks';
 import { TRANSITION_KINDS } from '../../../../shared/slides/model';
 import { isPhase2Transition } from '../../../../shared/decks/phase2-transition-registry';
 import { isAddedTransition, WORD_MOVES31 } from '../../../../shared/slides/transition-registry';
-import { resolveTransitionDuration, resolveTransitionKind } from '../transition/catalogue-motion';
+import { drawnSlideTransition } from '../transition/catalogue-motion';
 import { nextShowing } from '../slide/SlideLayerView';
 import { warmScenes } from './WarmUp';
 
@@ -46,8 +46,15 @@ describe('the warm-up, part-way where it looks', () => {
         if (isPhase2Transition(kind)) capped++;
         for (const gpuAvailable of [true, false]) {
           const where = `${kind}/${movement}, ${gpuAvailable ? 'with' : 'without'} a chip`;
-          const drawn = resolveTransitionKind(kind, { movement, gpuAvailable });
-          const ms = resolveTransitionDuration(kind, drawn, asked.durationMs);
+          // What the slide layer itself draws, so that no change of it leaves the warm-up behind (26 Dec 2026).
+          const { kind: drawn, ms } = drawnSlideTransition({
+            fading: true,
+            requested: kind,
+            requestedMs: asked.durationMs,
+            native: false,
+            kirtan: layer.slide.kirtan,
+            policy: { movement, gpuAvailable, prefersReducedMotion: false },
+          });
           const at = (moment: number) => (moment - layer.shownAt) / ms;
           if (isAddedTransition(kind) && drawn === 'dissolve') {
             expect(at(AT), `${where}: the 500 ms Fade, over`).toBeGreaterThanOrEqual(1);

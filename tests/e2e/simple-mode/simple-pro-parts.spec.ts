@@ -16,6 +16,7 @@ import {
   openSection,
   operatorPage,
   operatorReady,
+  sizeSlideEditor,
   slideEditorClosed,
   slideEditorWindow,
 } from '../helpers/helpers';
@@ -480,6 +481,8 @@ test('Edit slides in Simple Mode opens Pro’s slide editor from a row: its save
   await win.getByRole('menuitem', { name: 'Edit slides…' }).click();
   const { ed, editor } = await slideEditorWindow(app);
   await expect(ed).toHaveTitle(/Placeholder Simple Kirtan/u);
+  // Large enough for a free place beside the words: on a small screen their corner's handle reaches over it.
+  await sizeSlideEditor(app, ed, { width: 1440, height: 900 });
   // Duplicate the words in place on the slide. The slight offset keeps both boxes under the same point.
   const elements = editor.getByTestId('editor-slide').locator('[data-element]');
   const picked = editor.getByTestId('selection');

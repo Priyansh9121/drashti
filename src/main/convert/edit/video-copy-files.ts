@@ -14,6 +14,7 @@ import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { type Db, withoutWaiting } from '../../db/base/database';
 import { isBusy } from '../../db/base/later-writes';
+import { throughLockLater } from '../../files/state-file';
 import { mediaInUse } from '../../library/media/media-uses';
 import { isTaken } from '../../library/media/media-taken';
 import { removeDerived } from '../../library/media/media-removal';
@@ -91,7 +92,8 @@ export async function registerProxyFile(options: {
       );
       guard();
       combined.throwIfAborted();
-      await rename(part, destination);
+      // Windows: something may be reading the new file for a moment (a virus scanner).
+      await throughLockLater(() => rename(part, destination));
       own.renamed = true;
     }
     const store = new MediaStore(db, { dir: mediaDir });

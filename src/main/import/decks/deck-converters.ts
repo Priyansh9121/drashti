@@ -126,6 +126,8 @@ const KEY_PROTECTED =
   'This Keynote file is protected with a password. Open it in Keynote, take the password off (File › Change Password), save it, and import it again.';
 const OLD_KIND =
   'This is an old PowerPoint file with a .pptx name. Open it in PowerPoint and save it as a PowerPoint Presentation (.pptx), then import that.';
+/** What the unpacker says, for the log, of a file cut short and of one that is no presentation at all. */
+const NOT_WHOLE = /central directory|ZIP64|\bentry\b|ends early/u;
 const OLE_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 
 /**
@@ -154,6 +156,8 @@ export async function checkDeck(
     const ours =
       error instanceof ZipError ||
       (error instanceof Error && error.constructor === Error && !('code' in error));
+    if (error instanceof ZipError && NOT_WHOLE.test(error.message))
+      return damaged('it is not a whole presentation');
     return damaged(ours ? error.message.replace(/\.$/u, '') : 'a part of it is not whole');
   };
   if (source === 'pptx') {

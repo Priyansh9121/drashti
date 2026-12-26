@@ -1,20 +1,32 @@
 import { sign } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { core, linkParams, PEOPLE, placeholderComputer, TestList } from '../../../tests/access-core';
 import { ACCESS_CHECK_EVERY_MS } from '../../shared/access/access-protocol';
 import { flushesLeftOut } from '../testing/processes/unit-no-flush';
 import { AccessClient, bodyText, type AccessReply, type AccessTransport } from './client';
 import { accessState, setAccessState } from './gate';
-import { AccessService, keptAt } from './service';
+import { type AccessAsked, AccessService, AskedFile, keptAt } from './service';
 import { AccessStore } from './store';
 
 // Access logic here, not durability: a save writes without waiting for the disk (testing/processes/unit-no-flush.ts).
-vi.mock('node:fs', async (importOriginal) =>
-  (await import('../testing/processes/unit-no-flush')).withoutFlush(importOriginal),
-);
+// And a file another program holds, as a Windows PC answers it: its name, and how many removals it refuses.
+const held = vi.hoisted(() => new Map<string, number>());
+vi.mock('node:fs', async (importOriginal) => {
+  const real = await (await import('../testing/processes/unit-no-flush')).withoutFlush(importOriginal);
+  const rmSync: typeof real.rmSync = (path, options) => {
+    const name = basename(String(path));
+    const more = held.get(name) ?? 0;
+    if (more > 0) {
+      held.set(name, more - 1);
+      throw Object.assign(new Error('EBUSY: placeholder answer'), { code: 'EBUSY' });
+    }
+    real.rmSync(path, options);
+  };
+  return { ...real, rmSync };
+});
 
 /*
  * The attacker's review of Session 55's Parts 3 and 19 together (30 Oct 2026): its proofs, kept as tests that each
@@ -163,7 +175,9 @@ afterEach(() => {
 const file = (): string => join(dir, 'access.json');
 
 /** One run of Drashti on this computer. */
-function start(o: { computer?: typeof COMPUTER; checkEveryMs?: number } = {}): AccessService {
+function start(
+  o: { computer?: typeof COMPUTER; checkEveryMs?: number; asked?: AccessAsked } = {},
+): AccessService {
   const computer = o.computer ?? COMPUTER;
   const store = new AccessStore(dir);
   const client = new AccessClient({
@@ -180,7 +194,7 @@ function start(o: { computer?: typeof COMPUTER; checkEveryMs?: number } = {}): A
   const service = new AccessService({
     calls: client,
     kept: store,
-    asked: new MemoryAsked(),
+    asked: o.asked ?? new MemoryAsked(),
     computer: { ok: true, id: computer.id },
     selfTest: false,
     version: '1.0.0-alpha.14',
@@ -204,9 +218,12 @@ function quit(s: AccessService): void {
 /** Asked, approved on the Approve page as the owner presses it, the token typed: let in. */
 async function letIn(
   gmail: string,
-  o: { mode?: 'pro' | 'simple'; length?: string; checkEveryMs?: number } = {},
+  o: { mode?: 'pro' | 'simple'; length?: string; checkEveryMs?: number; asked?: AccessAsked } = {},
 ): Promise<AccessService> {
-  const s = start(o.checkEveryMs ? { checkEveryMs: o.checkEveryMs } : {});
+  const s = start({
+    ...(o.checkEveryMs ? { checkEveryMs: o.checkEveryMs } : {}),
+    ...(o.asked ? { asked: o.asked } : {}),
+  });
   await clock.move(0);
   expect(accessState().phase).toBe('locked');
   await s.requestAccess(gmail, 'Placeholder Person');
@@ -285,6 +302,80 @@ describe('finding 1: the 15 days count from the list’s own time, so a clock se
     passOff(60 * DAY);
     await startOffline();
     expect(accessState()).toMatchObject({ phase: 'locked', reason: 'no-contact' });
+  });
+});
+
+describe('alpha.31: a date once set far ahead, then put right, is no time gone by, and gains nothing', () => {
+  const kept = () => JSON.parse(readFileSync(file(), 'utf8')) as Record<string, unknown>;
+  /** One check with the date 30 days ahead; the date put right, and the list's answer heard once more. */
+  const aheadOnce = async (): Promise<AccessService> => {
+    const s = await letIn(PERSON, { mode: 'pro' });
+    clock.wall += 30 * DAY;
+    await passBoth(ACCESS_CHECK_EVERY_MS);
+    clock.wall -= 30 * DAY;
+    await passBoth(ACCESS_CHECK_EVERY_MS);
+    return s;
+  };
+  /** Drashti started without the internet, and what it comes to; then quit. */
+  const offline = async () => {
+    google.offline = true;
+    const s = await startOffline();
+    const { phase, reason } = accessState();
+    quit(s);
+    return { phase, reason };
+  };
+  const OPEN = { phase: 'in', reason: null };
+  const SHUT = { phase: 'locked', reason: 'no-contact' };
+
+  it('a start without the internet an hour after the list’s answer opens; 16 days after it, not', async () => {
+    quit(await aheadOnce());
+    passOff(HOUR);
+    expect(await offline()).toEqual(OPEN);
+    passOff(16 * DAY);
+    expect(await offline()).toEqual(SHUT);
+  });
+
+  it('the date set back again and again brings nothing back: the latest day seen since the answer counts', async () => {
+    quit(await aheadOnce());
+    passOff(10 * DAY);
+    expect(await offline()).toEqual(OPEN);
+    passOff(6 * DAY);
+    expect(await offline()).toEqual(SHUT);
+    for (const back of [15 * DAY, HOUR, 30 * DAY]) {
+      clock.wall -= back;
+      expect(await offline()).toEqual(SHUT);
+    }
+  });
+
+  it('taken off the list meanwhile: stopped at the list’s first answer, and shut from then on', async () => {
+    quit(await aheadOnce());
+    revoke();
+    passOff(10 * DAY);
+    const s = await startOffline();
+    expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'revoked' });
+    quit(s);
+    expect((await offline()).phase).toBe('locked');
+  });
+
+  it('a file as alpha.30 wrote it counts as it did there, until the list has answered once', async () => {
+    quit(await aheadOnce());
+    const { clockSeen: _clockSeen, ...before } = kept();
+    writeFileSync(file(), JSON.stringify(before));
+    expect(await offline()).toEqual(SHUT);
+    google.offline = false;
+    const s = await startOffline();
+    expect(accessState().phase).toBe('in');
+    quit(s);
+    expect(await offline()).toEqual(OPEN);
+  });
+
+  it('the file edited by hand gains no day: the list’s own signed time counts', async () => {
+    quit(await aheadOnce());
+    passOff(16 * DAY);
+    for (const edit of [{ clockSeen: 0 }, { clockSeen: 0, lastAt: 0, offlineMs: 0 }]) {
+      writeFileSync(file(), JSON.stringify({ ...kept(), ...edit }));
+      expect(await offline()).toEqual(SHUT);
+    }
   });
 });
 
@@ -413,5 +504,147 @@ describe('finding 6: the network coming back never keeps a slow list from being 
     google.delayMs = 6_000;
     await passBoth(MINUTE);
     expect(accessState()).toMatchObject({ phase: 'stopped', reason: 'revoked' });
+  });
+});
+
+// The owner, 25 Dec 2026: "how do i log out and log in using different gmail?" (another-gmail.ts).
+describe('alpha.31: signed out for another Gmail', () => {
+  const asked = () => new AskedFile(dir);
+  const signOut = (s: AccessService): void => {
+    expect(s.whyNotForget()).toBeNull();
+    s.forget();
+    quit(s);
+  };
+  const startAgain = async (): Promise<AccessService> => {
+    const s = start({ asked: asked() });
+    await clock.move(0);
+    return s;
+  };
+  const approve = (gmail: string, mode: 'pro' | 'simple') =>
+    core.answerLink(list.env, { ...linkParams(list.linksFor(gmail)?.approve ?? ''), mode }).kind;
+
+  it('the lock knows nothing of the first Gmail; the same computer is let in for a second one, in its own mode; and the first one’s used token brings nobody back', async () => {
+    const first = await letIn(PERSON, { mode: 'pro', asked: asked() });
+    // A check of it recorded since its token was used (the list records one a minute): until then the list lets the same
+    // computer use that token again (its usedHere, for a Drashti that stopped before it kept its access).
+    await passBoth(2 * MINUTE);
+    // One left over, as a token used while the folder took no writes leaves it.
+    asked().write(PERSON);
+    const oldToken = list.tokenFor(PERSON) ?? '';
+    signOut(first);
+    expect([existsSync(file()), existsSync(asked().file)]).toEqual([false, false]);
+
+    const second = await startAgain();
+    expect(second.view()).toMatchObject({ phase: 'locked', reason: null, gmail: null, request: null });
+    await second.requestAccess(SECOND_PERSON, '');
+    expect(approve(SECOND_PERSON, 'simple')).toBe('done');
+    // The first Gmail's token was used: it opens nothing again.
+    await passBoth(ACCESS_CHECK_EVERY_MS);
+    await second.redeemToken(PERSON, oldToken);
+    expect(accessState().phase).toBe('locked');
+    await second.redeemToken(SECOND_PERSON, list.tokenFor(SECOND_PERSON) ?? '');
+    expect(accessState()).toMatchObject({ phase: 'in', gmail: SECOND_PERSON, mode: 'simple' });
+    signOut(second);
+
+    const back = await startAgain();
+    // The list still counts the first Gmail as let in here: only the owner’s Give Access Again brings a token.
+    await back.requestAccess(PERSON, '');
+    expect(back.view().message?.text).toContain('already approved');
+    expect(accessState().phase).toBe('locked');
+  });
+
+  it('gets round nothing: with no internet after it, the 15 days open nothing', async () => {
+    signOut(await letIn(PERSON));
+    google.offline = true;
+    await startAgain();
+    expect(accessState()).toMatchObject({ phase: 'locked', gmail: null });
+  });
+
+  it('waits while the list does not answer: nobody could be let in again', async () => {
+    const s = await letIn(PERSON);
+    expect(s.whyNotForget()).toBeNull();
+    google.offline = true;
+    await passBoth(ACCESS_CHECK_EVERY_MS);
+    expect(s.whyNotForget()).toContain('the access list does not answer');
+    google.offline = false;
+    await passBoth(ACCESS_CHECK_EVERY_MS);
+    expect(s.whyNotForget()).toBeNull();
+    // Awake after a night: not before the list has answered again.
+    passOff(8 * HOUR);
+    expect(s.whyNotForget()).toContain('the access list does not answer');
+  });
+
+  it('a data folder that takes no writes: said, and let in as before, at the next start too', async () => {
+    const s = await letIn(PERSON, { asked: asked() });
+    const kept = readFileSync(file(), 'utf8');
+    mkdirSync(`${file()}.writing`);
+    expect(s.whyNotForget()).toBe('Drashti could not write in its data folder');
+    // Found out only as Drashti quits, or Drashti ends in the middle: the way in goes last, so it is whole.
+    asked().write(PERSON);
+    expect(() => {
+      s.forget();
+    }).toThrow();
+    expect(readFileSync(file(), 'utf8')).toBe(kept);
+    quit(s);
+    rmSync(`${file()}.writing`, { recursive: true });
+    await startAgain();
+    expect(accessState()).toMatchObject({ phase: 'in', gmail: PERSON });
+  });
+
+  describe('on Windows, with a file another program holds (its antivirus, reading one just written)', () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    /** The sign-out as Drashti quits, there; its waits counted, never waited. */
+    const forgetThere = (s: AccessService): number => {
+      const waits = vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
+      Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+      try {
+        s.forget();
+        return waits.mock.calls.length;
+      } finally {
+        if (platform) Object.defineProperty(process, 'platform', platform);
+        waits.mockRestore();
+        held.clear();
+      }
+    };
+
+    it('held for a moment: waited out, and signed out', async () => {
+      const s = await letIn(PERSON, { asked: asked() });
+      asked().write(PERSON);
+      held.set('access-request.json', 1).set('access.json.writing', 2).set('access.json', 6);
+      expect(forgetThere(s)).toBe(9);
+      expect([existsSync(file()), existsSync(asked().file)]).toEqual([false, false]);
+    });
+
+    it('the Gmail last asked for held for good: signed out all the same', async () => {
+      const s = await letIn(PERSON, { asked: asked() });
+      asked().write(PERSON);
+      held.set('access-request.json', Infinity);
+      forgetThere(s);
+      expect(existsSync(file())).toBe(false);
+      quit(s);
+      await startAgain();
+      expect(accessState()).toMatchObject({ phase: 'locked', gmail: null });
+    });
+
+    it('the way in held for good: thrown on (and said at the next start), let in as before', async () => {
+      const s = await letIn(PERSON, { asked: asked() });
+      const kept = readFileSync(file(), 'utf8');
+      held.set('access.json', Infinity);
+      expect(() => forgetThere(s)).toThrow('EBUSY');
+      expect(readFileSync(file(), 'utf8')).toBe(kept);
+      quit(s);
+      await startAgain();
+      expect(accessState()).toMatchObject({ phase: 'in', gmail: PERSON });
+    });
+  });
+
+  it('an answer on its way meanwhile, a show counted or a minute gone by: nothing writes the first Gmail back', async () => {
+    const s = await letIn(PERSON);
+    google.delayMs = 5_000;
+    await passBoth(ACCESS_CHECK_EVERY_MS);
+    s.forget();
+    s.count('shows');
+    await passBoth(2 * MINUTE);
+    expect(existsSync(file())).toBe(false);
   });
 });

@@ -96,7 +96,7 @@ export function flyPlane(key: Element, lands: Element | null, sent = true, dots 
     'svg',
     { viewBox: '-9 -9 18 18' },
     draw(doc, 'path', { d: 'M9 0L-8 -7L-4.5 0Z' }),
-    draw(doc, 'path', { d: 'M9 0L-4.5 0L-8 7Z' }),
+    draw(doc, 'path', { d: 'M9 0L-4.5 0L-8 7Z', 'data-shade': '' }),
   );
   // No larger than the line: a mask is painted apart.
   const [xs, ys] = [

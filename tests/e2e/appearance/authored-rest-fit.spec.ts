@@ -63,6 +63,14 @@ test.beforeAll(async () => {
   await setUpScreen(win, 'Main Hall', 0);
   hall = await outputPage(app);
   await outputReady(hall);
+  // Whatever this computer's display leaves it: GitHub's Windows has 1024 × 768 pixels, half that at two pixels each.
+  const cdp = await hall.context().newCDPSession(hall);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 960,
+    height: 540,
+    deviceScaleFactor: 2,
+    mobile: false,
+  });
   const mediaId = await wallpaperAndPicture(win, mkdtempSync(join(tmpdir(), 'drashti-a30-rest-fit-')));
   expect(
     await dispatch(win, {

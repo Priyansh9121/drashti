@@ -525,24 +525,32 @@ test('Save in Edit Video, pressed by the mouse, has its own ground, edge and sha
   }
 });
 
-/** How clear working words are, and the light over them, on the ground of the box they are in. */
+/**
+ * How clear working words are, and the light over them, on the ground of the box they are in: its colour over what it
+ * stands on, as a button turned off in a light colour has none of its own.
+ */
 const contrastOn = (words: Locator, box: string) =>
   words.evaluate((node, box) => {
     const pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
-    const light = (colour: string) => {
+    const light = (colours: string[]) => {
       if (!pen) return 0;
       pen.clearRect(0, 0, 1, 1);
-      pen.fillStyle = colour;
-      pen.fillRect(0, 0, 1, 1);
+      for (const colour of colours) {
+        pen.fillStyle = colour;
+        pen.fillRect(0, 0, 1, 1);
+      }
       const [r = 0, g = 0, b = 0] = [...pen.getImageData(0, 0, 1, 1).data].map((v) => {
         const c = v / 255;
         return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
       });
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    const ground = light(getComputedStyle(node.closest(box) ?? node).backgroundColor);
+    const under: string[] = [];
+    for (let el: Element | null = node.closest(box) ?? node; el; el = el.parentElement)
+      under.unshift(getComputedStyle(el).backgroundColor);
+    const ground = light(under);
     return [node.firstElementChild, node.querySelector('[data-work-light] > [data-words]')].map((part) => {
-      const [hi = 0, lo = 0] = [light(getComputedStyle(part ?? node).color), ground].sort((a, b) => b - a);
+      const [hi = 0, lo = 0] = [light([getComputedStyle(part ?? node).color]), ground].sort((a, b) => b - a);
       return (hi + 0.05) / (lo + 0.05);
     });
   }, box);
@@ -578,7 +586,8 @@ test('words that say work is running have a light until the work ends, 7:1 at ev
               ),
             ),
           ].filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
-          wider: Math.round((own?.width ?? 0) - (words?.width ?? 0)),
+          // Plus nought: a hair narrower rounds to a nought with a minus, which is no 0 to toEqual.
+          wider: Math.round((own?.width ?? 0) - (words?.width ?? 0)) + 0,
           higher: Math.round((own?.height ?? 0) - (words?.height ?? 0)) <= 4,
         };
       }),

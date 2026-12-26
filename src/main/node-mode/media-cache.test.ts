@@ -1,14 +1,28 @@
 import { createHash } from 'node:crypto';
+import type * as FsPromises from 'node:fs/promises';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MediaWant } from '../../shared/nodes/nodes';
 import { MediaCache } from './media-cache';
 
 /* A node's copies of Main's media (made-up files only). */
+
+/** What a copy's move into place is answered next, one a try, before it works (a Windows lock's codes). */
+const held = vi.hoisted(() => [] as string[]);
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof FsPromises>();
+  return {
+    ...real,
+    rename: (from: string, to: string) => {
+      const code = held.shift();
+      return code ? Promise.reject(Object.assign(new Error(code), { code })) : real.rename(from, to);
+    },
+  };
+});
 
 let dir = '';
 afterEach(() => {
@@ -124,6 +138,23 @@ describe('a node’s media copies', () => {
     expect(await c.ensure('a')).not.toBeNull();
     expect(main.asked).toEqual([{ id: 'a', from: 20_000 }]);
     expect(readFileSync(c.pathFor('a') ?? '')).toEqual(a);
+  });
+
+  it('on Windows, held for a moment as it is put in place (its antivirus): put there, never copied again', async () => {
+    const film = Buffer.alloc(50_000, 7);
+    const main = fakeMain({ film: { bytes: film, ext: 'mp4' } });
+    const c = cache(main);
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    held.push('EBUSY', 'EPERM', 'EACCES');
+    try {
+      expect(await c.ensure('film')).toBe(join(dir, `${sha(film)}.mp4`));
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
+    }
+    expect(held).toEqual([]);
+    expect(readFileSync(c.pathFor('film') ?? '')).toEqual(film);
+    expect(main.asked).toEqual([{ id: 'film', from: 0 }]);
   });
 
   it('keeps 2 GB free, and says so', async () => {

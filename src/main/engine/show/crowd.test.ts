@@ -788,6 +788,9 @@ describe('a start after a crash', () => {
       // The last one, deleted before the sound; and one deleted under it, after another was put in before it.
       [4, ['ABCD', null], null, 'D'],
       [3, [null, 'NABCDE', 'NABCE'], 'E', 'C'],
+      // Every slide there another since, and fewer: the one at its number, or the last.
+      [4, [null, 'VW'], 'W', 'V'],
+      [1, [null, 'X'], 'X', null],
     ] as const) {
       const start = () => {
         const s = show([deck('i-p', 'p'), sound('i-s'), deck('i-q', 'q')]);
@@ -805,6 +808,23 @@ describe('a start after a crash', () => {
       expect(one.then('next')).toEqual([next]);
       expect(start().then('back')).toEqual([back]);
     }
+  });
+
+  it('and a second time, two slides deleted since the first: Next passes none over', () => {
+    const s = show([deck('i-p', 'p'), sound('i-s'), deck('i-q', 'q')]);
+    s.press(PRESS_ROW(2), 'nextItem');
+    const start = (saved: ReturnType<typeof stopped>) => {
+      const engine = new ShowEngine(s.source, new RecordingTransport(), () => 90_000, s.playlists);
+      engine.restore(saved);
+      return engine;
+    };
+    const first = start(stopped(s.engine));
+    expect(first.current.layers.slide?.slide.id).toBe('C');
+    s.source.set('p', slides('BDE'));
+    first.refreshLive('p');
+    s.playlists.set('pl', [deck('i-p', 'p'), deck('i-q', 'q')]);
+    first.reorderLive();
+    expect(start(stopped(first)).current.next).toMatchObject({ slide: { id: 'D' } });
   });
 
   it('a chorus whose place was taken out while it was up: its words are back, and the verse after it is next', () => {

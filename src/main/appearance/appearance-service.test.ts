@@ -243,6 +243,15 @@ describe('AppearanceService', () => {
     const again = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     again.start(new Computer(true));
     expect(again.shown().id).toBe(DARK);
+    // Unless it can be written as Drashti quits: nobody was told to choose again.
+    expect(service.setSwitches('tide')).toBe(true);
+    rmSync(join(dir, `${APPEARANCE_FILE}.writing`), { recursive: true });
+    service.stop();
+    expect(kept(dir)).toMatchObject({ choice: LIGHT, switches: 'tide' });
+    // Written, a quit writes nothing more.
+    rmSync(join(dir, APPEARANCE_FILE));
+    service.stop();
+    expect(existsSync(join(dir, APPEARANCE_FILE))).toBe(false);
   });
 
   it('sets aside a file it cannot read and follows the computer, saying so', () => {
@@ -372,7 +381,7 @@ describe('AppearanceService', () => {
     expect(kept(dir)).toMatchObject({ motion: 'lively' });
   });
 
-  it('has one Layout, Saral (alpha.30): one kept before opens in it, any other is refused, nothing is written', () => {
+  it('has one Layout, Saral (alpha.30): one kept before opens in it, and nothing is written', () => {
     const dir = fresh();
     const text = JSON.stringify({ version: 1, choice: 'follow', motion: 'lively', own: [], layout: 'rekha' });
     writeFileSync(join(dir, APPEARANCE_FILE), text);
@@ -380,9 +389,6 @@ describe('AppearanceService', () => {
     service.start(new Computer(true));
     const { win, sent } = aWindow();
     service.track(win as never);
-    for (const layout of ['ek', 'rekha', 'bouncy', '', 'Saral'])
-      expect(service.setLayout(layout)).toBe(false);
-    expect(service.setLayout('saral')).toBe(true);
     expect(service.now().layout).toBe('saral');
     expect(service.view().layout).toBe('saral');
     expect(sent).toEqual([]);

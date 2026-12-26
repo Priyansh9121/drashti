@@ -119,7 +119,7 @@ export function GujaratiName({ className }: { className?: string }) {
  * the wick, its core, the halo): `lamp-lights` in app.css moves them once, over --dur-light; with
  * reduced motion it is simply lit.
  */
-export function LitLamp({ size = 96, className }: { size?: number; className?: string }) {
+export function LitLamp({ size = 96 }: { size?: number }) {
   const id = useId();
   return (
     <svg
@@ -127,7 +127,7 @@ export function LitLamp({ size = 96, className }: { size?: number; className?: s
       height={size * 1.25}
       viewBox="-60 40 1144 1000"
       aria-hidden="true"
-      className={cx('lamp-lit overflow-visible', className)}
+      className="lamp-lit overflow-visible"
       data-testid="lit-lamp"
     >
       <Paints id={id} />

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { usePlaylists } from '../../playlists/panel/playlist-store';
-import { clearFilters, useFilters } from '../list/KirtanFilters';
+import { useFilters } from '../list/kirtan-filter';
+import { clearFilters } from '../list/KirtanFilters';
 import { useLibraryTab } from '../list/library-store';
 
 /*

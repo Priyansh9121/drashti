@@ -63,9 +63,9 @@ import {
   structuralWarmSlot,
   structuralWarmTurns,
 } from '../../ui/panels/structure-warm-up';
+import { drawnSlideTransition } from '../transition/catalogue-motion';
 import { bigMoments } from '../transition/big-moments/big-moments-load';
 import { effectsChip } from './capability';
-import { resolveTransitionDuration } from '../transition/catalogue-motion';
 import { engineNow, pauseClock } from '../timer/clock';
 import { deckTransitionFrame } from '../transition/transition-frame';
 import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from '../video/start/frames-on-time';
@@ -714,6 +714,7 @@ export function primeNativeCovers(
       else box.dataset['warmUiPainted'] = 'wide';
       const clone = source.cloneNode(true) as HTMLElement;
       clone.style.mixBlendMode = 'normal';
+      clone.style.contentVisibility = '';
       if (i === 2) {
         // On the grid, as the LIVE picture places a slide (its scene's own is half a pixel off it), and black: it lies
         // under the box's own rounded clip alone, as the show's Cover does, so its antialiased corners show only black.
@@ -801,12 +802,19 @@ export function warmScenes(): WarmScene[] {
       if (movement === 'calm' && (WORD_MOVES31.includes(kind) || isHallMove(kind))) continue;
       const all = kind === 'dissolve';
       // PART through the length the slide layer draws this kind for when looked at, as a lower third's own length is
-      // (catalogue-motion.ts: a Phase 2 kind at most 1.5 s, the rest as asked). One that falls back to the 500 ms
+      // (a Phase 2 kind at most 1.5 s, a Wipe, a Push or a Zoom about one, the rest as asked). One drawn as the 500 ms
       // Fade has ended by then: the Fade itself is warmed part-way as `dissolve/<movement>`. It is still asked for
       // MAX_TRANSITION_MS, the slide layer capping what it draws: a layer takes its transition only while the clock,
       // unpaused until the warm-up's moment is set, is short of shownAt plus what was asked (SlideLayerView.tsx
       // nextShowing), so a scene rendered late on a loaded page still takes it (6 s or more past the moment).
-      const length = resolveTransitionDuration(kind, kind, MAX_TRANSITION_MS);
+      const { ms: length } = drawnSlideTransition({
+        fading: true,
+        requested: kind,
+        requestedMs: MAX_TRANSITION_MS,
+        native: false,
+        kirtan: false,
+        policy: { movement, gpuAvailable: true, prefersReducedMotion: false },
+      });
       transitions.push({
         key: `${kind}/${movement}`,
         ...(kind === 'crash-zoom' ? { large: true as const } : {}),
@@ -1333,6 +1341,7 @@ function FailForTests(): never {
 function WarmScenes({
   list,
   count,
+  painted,
   turned,
   at,
   before,
@@ -1343,6 +1352,8 @@ function WarmScenes({
   /** This page's scenes; the first `count` of them drawn (all, once its drawing is all in: E188). */
   list: readonly WarmScene[];
   count: number;
+  /** Those painted now; the rest are laid out alone. Null: all of them. */
+  painted: readonly WarmScene[] | null;
   /** How many of them are drawn part-way, at `at`; the rest as before, at `before` (E188: turned a few at a time). */
   turned: number;
   at: number;
@@ -1357,6 +1368,7 @@ function WarmScenes({
         <WarmSceneView
           key={s.key}
           scene={s}
+          painted={painted?.includes(s) ?? true}
           during={i < turned}
           at={i < turned ? at : before}
           canvas={canvas}
@@ -1375,6 +1387,7 @@ function WarmScenes({
 const WarmSceneView = memo(
   function WarmSceneView({
     scene,
+    painted,
     during,
     at,
     canvas,
@@ -1382,6 +1395,7 @@ const WarmSceneView = memo(
     matte,
   }: {
     scene: WarmScene;
+    painted: boolean;
     during: boolean;
     at: number;
     canvas: Size;
@@ -1394,7 +1408,12 @@ const WarmSceneView = memo(
       // Ordinary scenes add light for light. The normal-blended canvas cells occupy separate places.
       <div
         data-warm-scene={scene.key}
-        style={{ position: 'absolute', inset: 0, mixBlendMode: scene.blend ?? 'plus-lighter' }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          mixBlendMode: scene.blend ?? 'plus-lighter',
+          ...(painted ? {} : { contentVisibility: 'hidden' as const }),
+        }}
       >
         <div style={{ position: 'absolute', inset: 0, clipPath: scene.clip, transform: scene.offset }}>
           {/* Drawn for the GPU, never shown: a slide's slow zoom is drawn at the clock's moment, never started. */}
@@ -1412,6 +1431,7 @@ const WarmSceneView = memo(
   },
   (a, b) =>
     a.scene === b.scene &&
+    a.painted === b.painted &&
     a.during === b.during &&
     a.at === b.at &&
     a.scaling === b.scaling &&
@@ -1721,10 +1741,9 @@ export function WarmUp({
         return;
       }
       finished.current = true;
-      // A hall screen's and the stream page's drawing is unpainted before the clock is let go: let go, every scene in
-      // draws itself again, and was painted whole once more, for nobody, beside the drawing the GPU still held.
+      // Its drawing is unpainted before the clock is let go: let go, every scene in draws itself again, and was painted
+      // whole once more, for nobody, beside the drawing the GPU still held.
       const drawn =
-        page !== 'live' &&
         canvasHost.current &&
         trees.get(canvasHost.current)?.querySelector<HTMLElement>('[data-warm-drawing]');
       if (drawn) drawn.style.contentVisibility = 'hidden';
@@ -1751,7 +1770,7 @@ export function WarmUp({
         },
       });
     },
-    [gives, hold, mark, page],
+    [gives, hold, mark],
   );
   // Told the page draws without a graphics chip (Session 58, h-black2): it ends here.
   useEffect(() => {
@@ -1766,10 +1785,17 @@ export function WarmUp({
   // them are), and which of their groups is.
   const [groupSize, setGroupSize] = useState<number | null>(null);
   const [group, setGroup] = useState<WarmGroup>({ n: 0, turned: true });
-  const groups = useMemo(
+  const lots = useMemo(
     () => (groupSize === null ? null : warmGroups(scenes, groupSize)),
     [scenes, groupSize],
   );
+  // The LIVE picture's are all in (they come in and turn at idle moments: E188) and painted a group at a time, at its cap
+  // and hurried too: whole, and again a moment on beside the drawing they take the place of, they asked for 680 MB of the
+  // 590 there are on a Mac's own screen, and the window's own parts were left out with them (a first start's welcome, a
+  // part of its face missing).
+  const inTurn = page === 'live' && !gives ? lots : null;
+  const groups = page === 'live' && !gives ? null : lots;
+  const [painted, setPainted] = useState(0);
   // Where it gives way: which lot is in, if any.
   const [lot, setLot] = useState<WarmLot | null>(null);
   const lotIn = (lot && groups?.[lot.n]) ?? [];
@@ -1834,9 +1860,11 @@ export function WarmUp({
       // is drawn as before from this commit: all of it, or its first group on a page too large for that. A test that
       // holds it looks at all of it.
       const moment = engineNow();
-      const box = page === 'live' || hold ? null : canvasHost.current?.getBoundingClientRect();
+      const box = hold ? null : canvasHost.current?.getBoundingClientRect();
       if (box) {
-        const size = warmGroupSize(box.width * box.height * window.devicePixelRatio ** 2);
+        // The LIVE picture's as on a sharp screen, whatever the page says of it: beside the whole window's own drawing.
+        const ratio = Math.max(page === 'live' ? 2 : 0, window.devicePixelRatio);
+        const size = warmGroupSize(box.width * box.height * ratio ** 2);
         if (size < scenes.length) setGroupSize(size);
       }
       if (gives) setGroupSize(WARM_GIVES_SCENES);
@@ -2013,31 +2041,48 @@ export function WarmUp({
       stepCap = setTimeout(end, SETTLE_MS);
       void framesOnTime({ maxMs: SETTLE_MS, each, live, keep }).then(end);
     } else if (step.phase === 'before') {
-      startWarmUpBeforeFrames({
-        drewFrame,
-        live: warming,
-        keep,
-        // Part-way next: the LIVE picture's scenes turn a few at a time first (E188, turnedAll).
-        ready: () => {
-          const at = engineNow();
-          pauseClock(at);
-          setStep({ phase: 'during', at });
-        },
-        // Tests only: a frame already queued by the browser can be delivered after the cut. A packaged page never holds.
-        ...(hold
-          ? {
-              frame: (tick: FrameRequestCallback) => {
-                const request = new CustomEvent('drashti-test-warm-up-before-frame', {
-                  bubbles: true,
-                  cancelable: true,
-                  detail: { tick, drew: drewFrame.current },
-                });
-                if (canvasHost.current?.dispatchEvent(request) === false) return 0;
-                return requestAnimationFrame(tick);
-              },
-            }
-          : {}),
-      });
+      const begin = () => {
+        startWarmUpBeforeFrames({
+          drewFrame,
+          live: warming,
+          keep,
+          // Part-way next: the LIVE picture's scenes turn a few at a time first (E188, turnedAll).
+          ready: () => {
+            const at = engineNow();
+            pauseClock(at);
+            setStep({ phase: 'during', at });
+          },
+          // Tests only: a frame already queued by the browser can be delivered after the cut. A packaged page never holds.
+          ...(hold
+            ? {
+                frame: (tick: FrameRequestCallback) => {
+                  const request = new CustomEvent('drashti-test-warm-up-before-frame', {
+                    bubbles: true,
+                    cancelable: true,
+                    detail: { tick, drew: drewFrame.current },
+                  });
+                  if (canvasHost.current?.dispatchEvent(request) === false) return 0;
+                  return requestAnimationFrame(tick);
+                },
+              }
+            : {}),
+        });
+      };
+      // The LIVE picture's other groups first, a frame each.
+      let next = 1;
+      const others = () => {
+        if (!warming()) return;
+        drewFrame.current = true;
+        const over = next >= (inTurn?.length ?? 1);
+        flushSync(() => {
+          setPainted(over ? 0 : next);
+        });
+        next += 1;
+        if (over) begin();
+        else keep(requestAnimationFrame(others));
+      };
+      if (inTurn) keep(requestAnimationFrame(others));
+      else begin();
     } else {
       const framesFrom = (first: number, count: number) =>
         new Promise<void>((ready) => {
@@ -2144,6 +2189,19 @@ export function WarmUp({
             return;
           }
         }
+        // The LIVE picture's other groups once each first: a first press, or its cap, may end it at any moment.
+        const others = (inTurn?.length ?? 1) - 1;
+        if (others > 0) {
+          groupsLeft.current = true;
+          for (let n = others; n >= 0; n -= 1) {
+            flushSync(() => {
+              setPainted(n);
+            });
+            if (n > 0) await boundedFrames(1);
+            if (!warming()) return;
+          }
+          groupsLeft.current = false;
+        }
         // The native image needs its upload and a resumed draw, not two compositor cache hits.
         // Two bounded frames in the existing source complete its four-frame turn; caps stay the same.
         if (page === 'live' && uiParent) {
@@ -2175,6 +2233,20 @@ export function WarmUp({
         // A moment on: every change drawn again in part, as a show's next frame is.
         if (!gives) pauseClock(step.at + 50);
         await steadyFrames();
+        // The other groups again, their pictures decoded, each in the place of the one before it and in a frame a moment, as
+        // a hall screen's (drawWarmGroups); at its cap part-way only.
+        for (let n = 1; n <= others; n += 1) {
+          flushSync(() => {
+            setPainted(n);
+          });
+          for (const on of hurry || atCap() ? [0] : [0, 50]) {
+            pauseClock(step.at + on);
+            await boundedFrames(1);
+            if (!warming()) return;
+          }
+        }
+        if (others > 0) await steadyFrames();
+        if (!warming()) return;
         // At its cap those were two frames each: the native turns they lacked, within the last passes' time.
         const native = page === 'live' && uiParent !== null;
         if (native && atCap() && turns.left() > 0) await boundedFrames(turns.left());
@@ -2191,7 +2263,7 @@ export function WarmUp({
       clearTimeout(stepCap);
       // The next phase may not commit for seconds: the warm-up owns the pause until finish/unmount.
     };
-  }, [step, turning, tree, finish, page, uiParent, hold, hurry, groups, gives, mark]);
+  }, [step, turning, tree, finish, page, uiParent, hold, hurry, groups, inTurn, gives, mark]);
   const urlOf = useCallback(
     (id: string, attempt?: number) => pictures[id] ?? mediaUrl(id, attempt),
     [pictures],
@@ -2273,6 +2345,7 @@ export function WarmUp({
                     <MediaUrls.Provider value={urlOf}>
                       <WarmScenes
                         list={grouped ? grouped.list : scenes}
+                        painted={inTurn?.[painted] ?? null}
                         count={step.phase === 'mounting' ? mounted : scenes.length}
                         turned={
                           turning ? turned : step.phase === 'during' ? (grouped?.turned ?? scenes.length) : 0

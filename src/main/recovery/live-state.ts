@@ -1,7 +1,7 @@
 import { type SavedVideoCue, savedVideoCueSchema, savedVideoCue } from './video-cue';
 import { pipLayoutSchema } from '../../shared/pip/pip-layouts';
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { z } from 'zod';
@@ -36,6 +36,7 @@ import {
 import { momentsMovedBy } from '../../shared/engine/moments';
 import { CLOCK_STEP_MS } from '../engine/timers/clock-step';
 import type { SavedPlace } from '../engine/show/show-engine';
+import { renameThroughLock } from '../files/state-file';
 
 /*
  * Restart recovery (PLAN.md Phase 1). What is live is saved to a small file
@@ -844,11 +845,15 @@ export class LiveStateWriter {
         writeFileSync(state, JSON.stringify(savedFrom(this.latest, this.session, this.now())), {
           flush: true,
         });
-        renameSync(state, this.files.state);
+        renameThroughLock(state, this.files.state);
         // Surely on the disk itself: one kept by an earlier run is never read for it.
         if (this.files.kept !== undefined) rmSync(this.files.kept, { force: true });
       } catch (error) {
-        rmSync(state, { force: true });
+        try {
+          rmSync(state, { force: true });
+        } catch {
+          // Held: the next start removes it. The mark below is written whatever happens.
+        }
         this.options.log?.(`Could not save the live state at quit: ${(error as Error).message}`);
       }
     }
@@ -857,7 +862,7 @@ export class LiveStateWriter {
       // On the disk before the move (pairsafe27 S5b): a power cut soon after a quit never leaves the mark
       // torn, which the next start would read as a crash, putting the show back.
       writeFileSync(partial, JSON.stringify({ session: this.session }), { flush: true });
-      renameSync(partial, this.files.cleanMark);
+      renameThroughLock(partial, this.files.cleanMark);
     } catch (error) {
       this.options.log?.(`Could not mark a clean quit: ${(error as Error).message}`);
     }

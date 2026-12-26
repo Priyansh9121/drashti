@@ -196,7 +196,6 @@ describe('the existing choose-string Main path', () => {
     const again = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     again.start(new Computer(false));
     expect(again.choice).toBe(plain(true));
-    expect(again.setLayout('ek')).toBe(false);
     expect(again.now()).toMatchObject({ layout: 'saral', arrangement: 'console' });
     expect(again.choose('follow')).toBe(true);
     expect(

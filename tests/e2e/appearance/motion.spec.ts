@@ -524,8 +524,19 @@ for (const [colour, passes] of [
         mode.console,
       );
       const moves = await watchMoves(win);
-      // Held as a hand holds it, so its give is always read, on a fast computer too.
-      await win.locator('[data-move="up"]').click({ delay: 100 });
+      // Held as a hand holds it, so its give is always read, on a fast computer too; and until it has been drawn pressed, as
+      // a frame of a colour of glass can take longer than that on one without a graphics chip.
+      await win.mouse.down();
+      await win.evaluate(
+        () =>
+          new Promise<void>((drawn) =>
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => drawn());
+            }),
+          ),
+      );
+      await letTimePass(win, 100, 'as a hand holds it');
+      await win.mouse.up();
       await expect(rows.first()).toHaveAttribute('data-item-id', moved ?? '');
       expect(await rowsMoving, `${mode.name}: nothing in the rows moves, no slide`).toEqual([]);
       // The move's Undo (undo-removal) is a notice, its arrival M1-09's (operator-notice.ts), not this row's.
@@ -645,8 +656,11 @@ async function nothingMoves(app: ElectronApplication, win: Page): Promise<void> 
   await win.keyboard.press('Escape');
   await still(win, 'a dialog closing');
   await win.getByRole('button', { name: 'Screens', exact: true }).click();
+  // There before it is looked at: on a slow computer Esc came first, and closed nothing.
+  await expect(win.getByRole('dialog')).toBeVisible();
   await still(win, 'a side sheet');
   await win.keyboard.press('Escape');
+  await expect(win.getByRole('dialog')).toHaveCount(0);
   await openLibrary(win);
   await win.getByTestId('presentation-list').getByRole('button').first().click({ button: 'right' });
   await expect(win.getByRole('menu')).toBeVisible();

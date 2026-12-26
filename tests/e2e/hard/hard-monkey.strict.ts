@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { IPC } from '../../../src/shared/bridge/ipc';
 import { TIMER_SHOWS } from '../../../src/shared/messages-and-timers/timer-look';
 import { letTimePass, type PageGlobals } from '../helpers/helpers';
 import {
@@ -19,6 +20,7 @@ import {
   type Target,
 } from './hard-monkey';
 import { openToolPanel } from '../helpers/seeing/tool-window';
+import { setTransition } from '../helpers/shows/placeholder-slides';
 
 /*
  * alpha.31, the hard testing: a child at the keyboard. A walk by chance over the real window, in Pro and in Simple, at
@@ -293,11 +295,14 @@ for (const mode of AGAIN ? [] : MODES)
     const next = chance(SEED * 2 + (mode === 'simple' ? 1 : 0));
     const pick = pickOf(next);
     const finds = new Map<string, Find>();
-    const rests: Record<string, number>[] = [];
+    /** One list for each Drashti the walk had: what one holds says nothing of the next. */
+    const rests: Record<string, number>[][] = [];
     let total = 0;
     let missed = 0;
     let underMenu = 0;
     let tabbedBack = 0;
+    let otherJob = 0;
+    let givenBack = 0;
     let slowest = 0;
     const until = Date.now() + MINUTES * 60_000;
     // Its Drashti lives as long as the walk does; one that cannot go on is taken away and another started.
@@ -313,9 +318,11 @@ for (const mode of AGAIN ? [] : MODES)
       const child = await Child.start(start);
       const steps: Step[] = [];
       // Kept among the steps: it clears the screens and chooses a wallpaper, and a find done again needs that too.
+      const its: Record<string, number>[] = [];
+      rests.push(its);
       const rest = async () => {
         steps.push({ do: 'rest' });
-        rests.push(await child.rest());
+        its.push(await child.rest());
       };
       let modalFor = 0;
       let since = 0;
@@ -375,6 +382,8 @@ for (const mode of AGAIN ? [] : MODES)
       missed += child.missed;
       underMenu += child.underMenu;
       tabbedBack += child.tabbedBack;
+      otherJob += child.otherJob;
+      givenBack += child.givenBack;
       slowest = Math.max(slowest, child.slowest);
       await child.close().catch((error: unknown) => {
         finds.set('does not quit', {
@@ -391,8 +400,11 @@ for (const mode of AGAIN ? [] : MODES)
     );
     tell(`a menu lay over a show control at ${String(underMenu)} looks`);
     tell(`the keyboard nowhere beside an open dialog, one Tab from it: ${String(tabbedBack)}`);
-    for (const r of rests) tell(`at rest: ${JSON.stringify(r)}`);
-    for (const f of leftBehind(rests))
+    tell(
+      `the hall’s screen had another job at ${String(otherJob)} looks, given back at ${String(givenBack)} of them`,
+    );
+    for (const r of rests.flat()) tell(`at rest: ${JSON.stringify(r)}`);
+    for (const f of rests.flatMap(leftBehind))
       finds.set(f.kind, {
         ...f,
         start: { mode, width: 1280, height: 720, colour: 's76' },
@@ -439,16 +451,15 @@ for (const mode of AGAIN ? [] : MODES)
     expect(said, `what went wrong in ${String(total)} steps`).toEqual([]);
   });
 
-/** What grew from rest to rest and never came back: the last rests against the first, warm, ones. */
+/** What grew from rest to rest of one Drashti and never came back: the last rests against the first, warm, ones. */
 function leftBehind(rests: Record<string, number>[]): Fault[] {
-  // The first is cold: what opens for the first time stays loaded.
-  if (rests.length < 6) return [];
   const middle = (list: number[]) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
-  const early = rests.slice(1, 4);
-  const late = rests.slice(-3);
-  return Object.keys(rests[0] ?? {}).flatMap((k) => {
-    const from = middle(early.map((r) => r[k] ?? 0));
-    const to = middle(late.map((r) => r[k] ?? 0));
+  return [...new Set(rests.flatMap((r) => Object.keys(r)))].flatMap((k) => {
+    // The first is cold: what opens for the first time stays loaded. A rest with no hall has no count of it, not none.
+    const seen = rests.slice(1).flatMap((r) => r[k] ?? []);
+    if (seen.length < 5) return [];
+    const from = middle(seen.slice(0, 3));
+    const to = middle(seen.slice(-3));
     // Room for what the walk itself made (a playlist, a picture): a few rows, never a page.
     const room = /elements|nodes/u.test(k)
       ? 1.5
@@ -466,8 +477,10 @@ function leftBehind(rests: Record<string, number>[]): Fault[] {
           : k.includes('MB')
             ? 60
             : k.includes('frames')
-              ? 60
-              : 3;
+              ? 15
+              : k.includes('gone')
+                ? 800
+                : 3;
     return to > from * room && to - from > least
       ? [{ kind: `left behind: ${k}`, said: `${k} at rest went from ${String(from)} to ${String(to)}` }]
       : [];
@@ -575,6 +588,70 @@ test('the rules see a fault made on purpose', async () => {
       () => hall?.locator(words).evaluate((el) => el.append('Placeholder more')) ?? Promise.resolve(),
       () => hall?.reload() ?? Promise.resolve(),
     );
+    // Another job for the hall's screen, as the walk can choose one: no fault of the hall's, and only until the next look.
+    for (const job of ['keyfill', 'stage'] as const) {
+      await win.evaluate(async (job) => {
+        const { screens } = (globalThis as PageGlobals).drashti;
+        for (const g of (await screens.get()).groups)
+          if (g.screens.length > 0) await screens.setGroupRole(g.id, job);
+      }, job);
+      await expect
+        .poll(() => hall?.getByTestId('output-root').getAttribute('data-role'), 'the hall has the other job')
+        .toBe(job);
+      await child.step({ do: 'put', what: 'picture', then: 1500 });
+      expect(
+        await child.step({ do: 'agree' }),
+        `the hall was ${job}, and is held against LIVE again`,
+      ).toEqual([]);
+      expect(child.compared, 'all of LIVE').toBe(24 * 14);
+    }
+    // A big change from the wallpaper hides the slide under its canvas for nearly 3 s: the hall is not blank then.
+    const [language] = await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.library.listPresentations(),
+    );
+    await setTransition(win, language?.id ?? '', { kind: 'universes', durationMs: 2800 }, 3);
+    await child.step({ do: 'answers', which: 'clear all', then: 1500 });
+    await win.evaluate(
+      (presentationId) =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({
+          type: 'goLive',
+          presentationId,
+          slideIndex: 1,
+        }),
+      language?.id ?? '',
+    );
+    await expect(
+      hall?.locator('canvas[data-transition-shader]') ?? win.locator('nothing'),
+      'the change is drawn on its canvas',
+    ).toBeVisible();
+    await letTimePass(win, 3500, 'the whole change');
+    expect(await child.step({ do: 'agree' }), 'a big change').toEqual([]);
+    // A hall that really stays behind: told of each change without what changed, it says it has drawn it, so that Drashti's
+    // own watchdog leaves it (one that says nothing it starts again after 5 s, and readLog tells). The find says what it
+    // was told last.
+    await child.step({ do: 'put', what: 'long slide', then: 1500 });
+    expect(await child.step({ do: 'agree' }), 'the hall hears the show').toEqual([]);
+    await app.evaluate(
+      ({ webContents }, { url, shows }) => {
+        const page = webContents.getAllWebContents().find((c) => c.getURL() === url);
+        if (!page) throw new Error('no page of the hall’s');
+        const send = page.send.bind(page);
+        page.send = (channel: string, ...args: unknown[]) => {
+          send(channel, ...(channel === shows ? args.map((m) => ({ ...(m as object), ops: [] })) : args));
+        };
+      },
+      { url: hall?.url(), shows: IPC.engine.message },
+    );
+    await child.step({ do: 'put', what: 'slide' });
+    const behind = await child.step({ do: 'agree' });
+    expect(behind.map((f) => f.said).join(' | '), 'a hall that stays behind').toMatch(
+      /LIVE and the hall differ in slide.*told of \d+, \d+ ms ago; drew \d+.*Main is at \d+/u,
+    );
+    await app.evaluate(({ webContents }, url) => {
+      const page = webContents.getAllWebContents().find((c) => c.getURL() === url);
+      if (page) Reflect.deleteProperty(page, 'send');
+    }, hall?.url());
+    await hall?.reload();
     // A message deleted, and Main no longer putting one back.
     await openToolPanel(win, 'messages');
     await child.step({
@@ -592,6 +669,25 @@ test('the rules see a fault made on purpose', async () => {
     );
     await child.step({ do: 'put', what: 'long slide', then: 1500 });
     await child.step({ do: 'agree' });
+    expect(child.compared, 'all of LIVE held against the hall').toBe(24 * 14);
+    // Over LIVE's corner: a question there is no part of its picture, and the rest is still looked at; a tip never is there.
+    const cover = (role: string) =>
+      win.evaluate((role) => {
+        const live = document.querySelector('[data-testid="live-preview"]')?.getBoundingClientRect();
+        const el = document.createElement('div');
+        el.id = 'made-on-purpose';
+        el.role = role;
+        if (role === 'dialog') el.ariaModal = 'true';
+        el.textContent = `Placeholder ${role}`;
+        el.style.cssText = `position:fixed;left:${String(live?.x)}px;top:${String(live?.y)}px;width:100px;height:60px;z-index:60;background:#fff;pointer-events:none`;
+        document.body.append(el);
+      }, role);
+    await cover('dialog');
+    expect(await child.step({ do: 'agree' }), 'a question over LIVE is no part of its picture').toEqual([]);
+    expect(child.compared, 'all but what is under the question').toBeGreaterThan(200);
+    expect(child.compared, 'what is under the question is left out').toBeLessThan(24 * 14);
+    await unstyle();
+    await seen(/something lies over LIVE/u, { do: 'agree' }, () => cover('tooltip'), unstyle);
     await seen(
       /pixels|blank/u,
       { do: 'agree' },
@@ -600,6 +696,7 @@ test('the rules see a fault made on purpose', async () => {
         Promise.resolve(),
       () => hall?.reload() ?? Promise.resolve(),
     );
+    await unstyle();
     await seen(
       /cannot be closed/u,
       { do: 'close all' },
@@ -614,6 +711,37 @@ test('the rules see a fault made on purpose', async () => {
         }),
       unstyle,
     );
+  } finally {
+    await child.close();
+  }
+});
+
+test('a clock that changes between the two pictures is no fault, and a clock that is not the hall’s is one', async () => {
+  test.setTimeout(240_000);
+  const child = await Child.start({ mode: 'pro', width: 1280, height: 720, colour: 's76' });
+  try {
+    await child.step({
+      do: 'timer',
+      show: 'crystal',
+      seconds: 70,
+      place: 'full',
+      atZero: 'stay',
+      then: 1500,
+    });
+    // At every moment of its second.
+    for (let n = 0; n < 12; n++) {
+      expect(await child.step({ do: 'agree' }), `look ${String(n)} at a clock that runs`).toEqual([]);
+      expect(child.compared, 'all of LIVE').toBe(24 * 14);
+      await letTimePass(child.win, 170, 'another moment of its second');
+    }
+    // Its figures gone from the hall alone, all else as it was: the frame round them and the curtains stand still.
+    const hall = child.hall();
+    await hall?.addStyleTag({
+      content:
+        '[data-testid="output-root"] [data-testid="scene"]::after { content: ""; position: absolute; inset: 30% 22%; background: #15161a; z-index: 99; }',
+    });
+    const said = await child.step({ do: 'agree' });
+    expect(said.map((f) => f.kind).join(' | '), 'a clock without its figures').toMatch(/pixels/u);
   } finally {
     await child.close();
   }

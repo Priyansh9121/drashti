@@ -297,6 +297,7 @@ describe('kirtan bundle import and re-import', () => {
       format: 'kirtan-bundle',
       outcome: 'imported',
       target: { kind: 'presentation' },
+      issues: [],
     });
     const rows = t.content();
     expect(rows.kirtan?.row).toMatchObject({ kavi: 'Placeholder poet', raag: 'Placeholder raag' });
@@ -516,7 +517,17 @@ describe('damaged and hostile kirtan bundles', () => {
       });
       must(content.slides[1]).transition = kept;
     });
-    expect((await t.run(path)).summary.totals.failed).toBe(0);
+    const first = await t.run(path);
+    expect(first.summary.totals.failed).toBe(0);
+    // Said, by a code the window shows (import-notices.ts).
+    expect(first.report.items[0]?.issues).toEqual([
+      {
+        severity: 'warning',
+        code: 'slide-changes-left-out',
+        message: 'Slide changes that need a newer Drashti were left out.',
+        fix: null,
+      },
+    ]);
     const slides = t.target.db.prepare('SELECT transition, deck FROM slides ORDER BY position').all() as {
       transition: string | null;
       deck: string | null;

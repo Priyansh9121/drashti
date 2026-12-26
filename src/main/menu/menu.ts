@@ -133,6 +133,8 @@ export interface MenuActions {
    * Left out (or null): no such item.
    */
   help?: { on: boolean; toggle: () => void } | null;
+  /** Help › Use Another Gmail… (alpha.31; both modes): signs this computer out, once it has asked. */
+  anotherGmail: () => void;
   /**
    * Help › About Drashti (alpha.28, ui29 P13; both modes): the window's About dialog, its picture drawn in Blender, last
    * under Help. Left out (or null): no such item.
@@ -556,12 +558,11 @@ export function installMenu(actions: MenuActions): void {
             { type: 'separator' } as MenuItemConstructorOptions,
             { id: 'check-for-updates', label: 'Check for Updates…', click: actions.checkForUpdates },
           ]),
-      // About Drashti (alpha.28, ui29 P13): last, after a line, in both modes.
+      { type: 'separator' },
+      { id: 'another-gmail', label: 'Use Another Gmail…', click: actions.anotherGmail },
+      // About Drashti (alpha.28, ui29 P13): last, in both modes; it shows the Gmail let in.
       ...(actions.about
-        ? [
-            { type: 'separator' } as MenuItemConstructorOptions,
-            { id: 'about', label: 'About Drashti', click: actions.about } as MenuItemConstructorOptions,
-          ]
+        ? [{ id: 'about', label: 'About Drashti', click: actions.about } as MenuItemConstructorOptions]
         : []),
     ],
   });
@@ -574,10 +575,15 @@ export function installMenu(actions: MenuActions): void {
         { type: 'separator' },
         { label: 'Crash the Operator Window (watchdog test)', click: d.crashOperator },
         { label: 'Crash the Output Windows (watchdog test)', click: d.crashOutputs },
-        { type: 'separator' },
-        { id: 'component-gallery', label: 'Component Gallery', click: d.openGallery },
-        // Developer Tools only in a development run: never in a packaged Drashti (the owner's item 9, ELEC1-A).
-        ...(packaged() ? [] : [{ role: 'toggleDevTools' } as MenuItemConstructorOptions]),
+        // For whoever builds Drashti, so only in a development run: the parts' gallery, and Developer Tools (the owner's
+        // item 9, ELEC1-A).
+        ...(packaged()
+          ? []
+          : [
+              { type: 'separator' } as MenuItemConstructorOptions,
+              { id: 'component-gallery', label: 'Component Gallery', click: d.openGallery },
+              { role: 'toggleDevTools' } as MenuItemConstructorOptions,
+            ]),
       ],
     });
   }

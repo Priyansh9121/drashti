@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { BIG_MOMENTS_30 } from '../../../src/shared/wallpapers/big-moments';
 import {
@@ -27,6 +27,7 @@ import {
 } from '../helpers/shows/placeholder-slides';
 import { recordMomentHall, timeMomentHall } from './big-moment-recording';
 import { makeTestVideo } from '../helpers/shows/test-media';
+import { makeTestPhoto } from '../helpers/shows/test-photo';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { pressDuringMoment } from './big-moment-controls';
 import { dispatch, streamWatched } from '../helpers/seeing/hall-looks';
@@ -126,17 +127,15 @@ for (const moment of moments)
             console.log('NATIVE_LOG', message.text());
         });
       await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
-      // Drawn here for the one that throws the slide away into space: the bundled one is a portrait of a saint.
+      // Drawn here, never the bundled portrait. A PNG: one JPEG is not always drawn with the same colours (up to 25 of 255
+      // apart in a few pixels, here and on GitHub's Mac, 25 Dec), and the ends below are compared exactly.
+      const drawn = join(mkdtempSync(join(tmpdir(), 'drashti-moment-')), 'Placeholder picture.png');
       const file =
         moment.kind === 'universes'
-          ? await drawPicture(
-              win,
-              join(mkdtempSync(join(tmpdir(), 'drashti-moment-')), 'Placeholder place.png'),
-              halves('200,120,40', '40,90,160'),
-            )
-          : resolve('resources/opening/default.jpg');
+          ? await drawPicture(win, drawn, halves('200,120,40', '40,90,160'))
+          : await makeTestPhoto(win, drawn);
       const [picture] = await importAndGetIds(win, [file]);
-      if (!picture) throw new Error('Bundled picture not imported');
+      if (!picture) throw new Error('The picture was not imported');
       const id = await makeSlides(
         win,
         'Big moment proof',
@@ -148,7 +147,7 @@ for (const moment of moments)
         ],
         { kind: moment.kind, durationMs: moment.durationMs },
       );
-      // Preserve this bundled photo's aspect within the presentation canvas.
+      // The picture in its own shape, 3 by 2, within the presentation's canvas.
       await win.evaluate(async (id) => {
         const d = (globalThis as PageGlobals).drashti,
           opened = await d.library.slidesForEdit(id);
@@ -182,7 +181,7 @@ for (const moment of moments)
         if (!at) throw new Error('No real shownAt');
         return at;
       };
-      const revealStart = async (at: number) => {
+      const fadeStart = async (at: number) => {
         // Keep the real clock from finishing a cold decode's transition before the held-clock proof starts.
         await holdClock(app, at);
         // Photo decode can begin the real reveal after Main's request. Freeze the actual output clock,
@@ -197,13 +196,16 @@ for (const moment of moments)
             return starts.every((value) => value !== null && Number(value) >= at);
           })
           .toBe(true);
-        const revealAt = Math.max(
+        return Math.max(
           ...(await Promise.all(
             [hall, stream].map(async (page) =>
               Number(await page.locator('[data-layer="slide"]').getAttribute('data-fade-start')),
             ),
           )),
         );
+      };
+      const revealStart = async (at: number) => {
+        const revealAt = await fadeStart(at);
         // Its worlds are made while Next shows the slide, and the clock moves here in one leap: what the hall has some
         // 170 ms for, and leaves to a fade when it comes too late, is waited for at the change's own first frame.
         if (moment.kind === 'universes')
@@ -295,7 +297,8 @@ for (const moment of moments)
         }
         await setTransition(win, id, { kind: 'dissolve', durationMs: 500 });
         await holdClock(app, (await start(0)) + 600);
-        await holdClock(app, (await start(index)) + 600);
+        // From its own first frame, as the moment's end: one whose photo is decoded late begins after Main's request.
+        await holdClock(app, (await fadeStart(await start(index))) + 600);
         for (const [i, page] of [hall, stream].entries()) {
           await expect(page.locator('[data-layer="slide"]')).not.toHaveAttribute('data-fading', 'true');
           const actual = await page.screenshot(),

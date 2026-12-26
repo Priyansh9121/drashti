@@ -24,7 +24,7 @@ async function markup(withQuick = false) {
     bar: createElement(LayerBar, { platform: 'darwin', arranged: true, run: () => undefined }),
     quickBar: withQuick ? createElement('nav', { 'data-test-quick': '' }) : null,
   };
-  return renderToStaticMarkup(createElement(ArrangementGrid, { arrangement: 'console', slots }));
+  return renderToStaticMarkup(createElement(ArrangementGrid, { slots }));
 }
 
 describe('canonical boundaries around native bar markup, not runtime fit proof', () => {

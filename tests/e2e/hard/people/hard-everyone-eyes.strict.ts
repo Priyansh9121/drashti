@@ -27,8 +27,11 @@ import { engineState, holdClock } from '../../helpers/shows/placeholder-slides';
  * The timers and the LIVE mark, as people see them who do not tell red from green, or blue from yellow, or see no colour
  * at all; and who asked their computer to hold still (alpha.31, the hard tests of 23 Dec 2026).
  *
- * How far a timer's figures stand out is read from two pictures a second apart that show other figures and are otherwise
- * the same: where they differ, one of them has a figure's stroke and the other what is behind it.
+ * How far a timer's figures stand out is read from two pictures that show other figures and are otherwise the same: where
+ * they differ, one of them has a figure's stroke and the other what is behind it. A scene that goes on with the time (the
+ * flight over its valley, a lamp lit for every moment gone) is not the same some seconds later: so each is read twice, a
+ * few seconds apart, and as a longer and a shorter timer with the same share of its time left, where such a scene stands
+ * at the same place; the pair of which less is another picture is the one the figures are read from.
  */
 const OUT = process.env['A31_OUT'] ?? join('test-results', 'a31-eyes');
 const EYES = ['none', 'protanopia', 'deuteranopia', 'tritanopia', 'achromatopsia'] as const;
@@ -141,39 +144,61 @@ test('the figures of every timer animation stand out for every eye, as it runs, 
     await letTimePass(hall, 260, 'it is drawn for the moment held');
     return hall.screenshot({ caret: 'hide' });
   };
+  // Moments of the longer timer: with 1:09 and 1:02, and with 9 and 6 left; the shorter has 1:02 and 8 at the first ones.
+  const [LONG, SHORT] = [120_000, 108_000];
+  const MOMENTS = [
+    ['as it runs', 51_500, 58_500],
+    ['at its last seconds', 111_500, 114_500],
+  ] as const;
   for (const digits of TIMER_DIGITS) {
-    const id = await timer(`Placeholder ${digits}`, { digits, label: '' }, 120_000);
-    await dispatch(win, { type: 'startTimer', timerId: id });
-    await dispatch(win, { type: 'showAudienceTimer', timerId: id });
-    const from = await startedAt(id);
-    // Until its picture is there the time stands in plain figures: what is measured is the animation.
-    if (digits !== 'letters' && digits !== 'dots')
-      await expect(hall.locator(`canvas[data-timer-show="${digits}"]`)).toBeVisible({ timeout: 60_000 });
-    // The two moments of a pair show 8 and 1, 4 and 1: strokes in other places.
-    for (const [when, a, b] of [
-      ['as it runs', 51_500, 58_500],
-      ['at its last seconds', 111_500, 114_500],
-    ] as const) {
-      await holdClock(app, from + a);
-      const one = await picture();
+    /** Up in the hall; and its picture at a moment of its own time. */
+    const up = async (durationMs: number) => {
+      const id = await timer(`Placeholder ${digits}`, { digits, label: '' }, durationMs);
+      await dispatch(win, { type: 'startTimer', timerId: id });
+      await dispatch(win, { type: 'showAudienceTimer', timerId: id });
+      const from = await startedAt(id);
+      // Until its picture is there the time stands in plain figures: what is measured is the animation.
+      if (digits !== 'letters' && digits !== 'dots')
+        await expect(hall.locator(`canvas[data-timer-show="${digits}"]`)).toBeVisible({ timeout: 60_000 });
+      return {
+        at: async (ms: number) => {
+          await holdClock(app, from + ms);
+          return picture();
+        },
+        away: async () => {
+          await holdClock(app, null);
+          await dispatch(win, { type: 'hideAudienceTimer' });
+          await dispatch(win, { type: 'resetTimer', timerId: id });
+        },
+      };
+    };
+    const long = await up(LONG);
+    const seen: { when: string; one: Decoded; later: Decoded }[] = [];
+    for (const [when, a, b] of MOMENTS) {
+      const one = await long.at(a);
       if (when !== 'as it runs' || digits !== 'letters')
         writeFileSync(join(OUT, `${digits}-${when.replace(/ /gu, '-')}.png`), one);
-      await holdClock(app, from + b);
-      const [first, second] = [decodePng(one), decodePng(await picture())];
+      seen.push({ when, one: decodePng(one), later: decodePng(await long.at(b)) });
+    }
+    await long.away();
+    const short = await up(SHORT);
+    for (const [i, { when, one, later }] of seen.entries()) {
+      const same = decodePng(await short.at(((MOMENTS[i]?.[1] ?? 0) * SHORT) / LONG));
+      const pairs = { later: apart(one, later).n, 'as far': apart(one, same).n };
+      const how = pairs['as far'] < pairs.later ? 'as far' : 'later';
       for (const eyes of EYES) {
-        const seen = apart(first, second, eyes);
+        const { n, middle, most } = apart(one, how === 'later' ? later : same, eyes);
         lines.push(
-          `${digits}, ${when}, ${eyes}: ${String(seen.n)} px, middle ${seen.middle.toFixed(1)}, most ${seen.most.toFixed(1)}`,
+          `${digits}, ${when}, ${eyes}: ${String(n)} px, middle ${middle.toFixed(1)}, most ${most.toFixed(1)} (${how}; ${JSON.stringify(pairs)})`,
         );
-        if (seen.n < 150) faults.push(`${digits}, ${when}, ${eyes}: no other figures were seen`);
+        if (n < 150 || Math.min(...Object.values(pairs)) < 150)
+          faults.push(`${digits}, ${when}, ${eyes}: no other figures were seen`);
         // Large figures need 3 to 1 (WCAG 1.4.3); the whole of the strokes, but for their soft edges.
-        else if (seen.most < 3)
-          faults.push(`${digits}, ${when}, ${eyes}: its figures stand out by ${seen.most.toFixed(1)} only`);
+        else if (most < 3)
+          faults.push(`${digits}, ${when}, ${eyes}: its figures stand out by ${most.toFixed(1)} only`);
       }
     }
-    await holdClock(app, null);
-    await dispatch(win, { type: 'hideAudienceTimer' });
-    await dispatch(win, { type: 'resetTimer', timerId: id });
+    await short.away();
     // After each: a run cut short still says what it saw.
     writeFileSync(join(OUT, 'figures.txt'), lines.join('\n'));
   }
@@ -288,13 +313,16 @@ test('twenty running timers and their gallery with reduced motion: nothing moves
   for (const [i, id] of ids.entries()) {
     await dispatch(win, { type: 'showAudienceTimer', timerId: id });
     await expect(hall.locator('[data-layer="timer"]')).toHaveCount(1);
-    await holdClock(app, (await startedAt(id)) + 30_500);
+    // By when it went up, not when it was started: all twenty have run since then, and before it goes up nothing is there.
+    const shown = (await engineState(win)).layers.timer?.shownAt;
+    if (shown == null) throw new Error('not shown');
+    await holdClock(app, shown + 2_500);
     // Figures are drawn as their next second comes, so they may be a second late for the clock that is held.
     await letTimePass(hall, 1500, 'it has come on, for the moment that is held');
     await oneBy(hall, `the hall, ${TIMER_DIGITS[i + 2] ?? ''}`);
     // It stands still because it is held, not because nothing is there: a later moment is another picture.
     const now = decodePng(await hall.screenshot({ caret: 'hide' }));
-    await holdClock(app, (await startedAt(id)) + 41_500);
+    await holdClock(app, shown + 13_500);
     const later = await expect
       .poll(async () => apart(now, decodePng(await hall.screenshot({ caret: 'hide' }))).n, { timeout: 4000 })
       .toBeGreaterThan(150)
@@ -306,7 +334,7 @@ test('twenty running timers and their gallery with reduced motion: nothing moves
       faults.push(
         `the hall, ${TIMER_DIGITS[i + 2] ?? ''}: eleven seconds later it is the same picture: nothing was seen`,
       );
-    await holdClock(app, (await startedAt(id)) + 30_500);
+    await holdClock(app, shown + 2_500);
     if (i === 0) await oneBy(win, 'the window with twenty timers', true);
     for (const [page, name] of [
       [win, 'the window'],

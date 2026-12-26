@@ -192,7 +192,11 @@ export class Model {
       to.at.slide === was.at.slide &&
       to.at.step === was.at.step
     ) {
-      if (how !== 'clear' && !to.heard) this.cover = null;
+      if (how === 'clear' || to.heard || this.cover === null) return;
+      // Its cover taken off is the operator's change all the same: Oops puts it back on, with what was under it (alpha.31;
+      // the manual's Black-out and Wallpaper, 4). Back and Put it back keep what they had: nothing else moved.
+      this.cover = null;
+      this.oops = [...this.oops, { ...was, left: null }].slice(-20);
       return;
     }
     this.up = to.up;

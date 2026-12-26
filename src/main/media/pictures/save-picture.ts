@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { copyFile, rename, rm, stat } from 'node:fs/promises';
+import { copyFile, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { isJpegExtension, savedPictureName } from '../../../shared/video-and-sound/media';
 import type { PictureLook } from '../../../shared/slides/picture-look';
 import { FULL_CROP, hasEdit } from '../../../shared/slides/picture-look';
+import { renameWhenLetGo } from '../../files/state-file';
 import { fileProblem } from '../../plain-errors';
 import type { BlurRun } from './blurred';
 import { libraryInput } from '../playing/ffmpeg-input';
@@ -89,10 +90,10 @@ export async function savePicture(
     const made = await stat(partial);
     if (made.size === 0)
       return { ok: false, message: 'Drashti could not make this picture: it came out empty.' };
-    await rename(partial, target);
+    await renameWhenLetGo(partial, target);
     return { ok: true };
   } catch (error) {
-    return { ok: false, message: `The picture could not be saved there. ${fileProblem(error, 'own')}` };
+    return { ok: false, message: `The picture could not be saved there. ${fileProblem(error)}` };
   } finally {
     await rm(partial, { force: true }).catch(() => undefined);
   }

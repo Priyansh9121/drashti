@@ -4,7 +4,7 @@
 
 ## The Help menu
 
-**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the **Help** switch at the end of the bar along the bottom, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day) **Check for Updates…** and **About Drashti**, which says the version.
+**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the **Help** switch at the end of the bar along the bottom, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day), **Check for Updates…**, **Use Another Gmail…** (signs this computer out, to be let in for another Gmail; the operator's guide, section 3) and **About Drashti**, which says the version and the Gmail this computer is let in for.
 
 **When you would use it.** Whenever you need help, or after a problem.
 
@@ -92,7 +92,7 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 
 1. Choose **Help**, then **Check for Updates…**
 2. Read what changed, then press **Download**.
-3. On Windows, turn on **Install it when Drashti quits**, then quit Drashti after the sabha. It does not start again by itself.
+3. On Windows, turn on **Install it when Drashti quits**, then quit Drashti after the sabha. Nothing on the screen shows it installing: leave the computer on, and start Drashti again after five minutes.
 4. On a Mac there is no such switch: press **Show the file**, quit Drashti, open the file, and drag the new Drashti into **Applications**.
 5. Phones and tablets with Drashti's page left open load it again by themselves. A page in a private window cannot: open it again, and pair it again if it asks.
 

@@ -6,7 +6,7 @@ import type * as NodeHttp from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Authenticode, SignatureReader, SquirrelUpdater } from './installer';
 import { macInstaller, samePublisher, windowsInstaller, windowsSignatures } from './installer';
 
@@ -254,6 +254,82 @@ describe('the Windows installer runs only the bytes its release names, hashed la
     } finally {
       rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
+  });
+});
+
+/*
+ * Room for the update (alpha.31). Windows' installer takes the old Drashti away before it unpacks the new one, so a
+ * drive that fills on the way would leave no Drashti: it is asked before the say-so stands.
+ */
+describe('the Windows installer has room before it may install', () => {
+  const MB = 1024 * 1024;
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-installer-'));
+  const update = join(dir, 'placeholder-setup.exe');
+  // Unpacked it is taken as three times its size: 1 MB here, so 3 MB for each whole copy.
+  writeFileSync(update, Buffer.alloc(MB));
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  });
+
+  /** Drashti on drive C, the temporary folder on `temp`'s, and what is free by a drive's letter (none: it does not answer). */
+  function room(free: Record<string, number>, temp = 'C:', own: Authenticode | null = null) {
+    const self = 'C:\\Placeholder\\Drashti\\Drashti.exe';
+    const ran: string[] = [];
+    const i = windowsInstaller({
+      self,
+      signatures: reader({ ...(own ? { [self]: own } : {}), [update]: signed(PUBLISHER) }),
+      run: (file) => ran.push(file),
+      temp: `${temp}\\Placeholder\\Temp`,
+      freeBytes: (folder) => {
+        const bytes = free[folder.slice(0, 1).toUpperCase()];
+        if (bytes === undefined) throw Object.assign(new Error('placeholder: no answer'), { code: 'EIO' });
+        return bytes;
+      },
+    });
+    return { prepared: i.prepare(update, '1.0.1'), ran };
+  }
+
+  it('one drive for both needs the packed files and two whole copies, for a signed Drashti or not', async () => {
+    for (const own of [null, signed(PUBLISHER)]) {
+      expect(await room({ C: 7 * MB }, 'C:', own).prepared).toEqual({ ok: true });
+      const { prepared, ran } = room({ C: 7 * MB - 1024 * 512 }, 'C:', own);
+      expect(await prepared).toEqual({
+        ok: false,
+        message:
+          'Drive C has 6.5 MB free, and this update needs 7.0 MB to install. Free up some space, then choose it again.',
+        cause: 'not enough free space: 6.5 MB, 7.0 MB needed',
+      });
+      expect(ran).toEqual([]);
+      // The downloaded file stays, to choose again.
+      expect(existsSync(update)).toBe(true);
+    }
+  });
+
+  it('knows one drive by its letter, written large or small', async () => {
+    expect((await room({ C: 6 * MB }, 'c:').prepared).ok).toBe(false);
+  });
+
+  it('two drives each need their own part, and the one that is short is named', async () => {
+    expect(await room({ C: 3 * MB, D: 4 * MB }, 'D:').prepared).toEqual({ ok: true });
+    expect(await room({ C: 90 * MB, D: 3 * MB }, 'D:').prepared).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('Drive D has 3.0 MB free, and this update needs 4.0 MB') as string,
+    });
+    expect(await room({ C: 2 * MB, D: 90 * MB }, 'D:').prepared).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('Drive C has 2.0 MB free, and this update needs 3.0 MB') as string,
+    });
+  });
+
+  it('a drive that cannot be asked refuses nothing, and the other one still counts', async () => {
+    expect(await room({}).prepared).toEqual({ ok: true });
+    expect(await room({ C: 3 * MB }, 'D:').prepared).toEqual({ ok: true });
+    expect((await room({ C: 2 * MB }, 'D:').prepared).ok).toBe(false);
+  });
+
+  it('one signed by someone else is refused for that, whatever is free', async () => {
+    const prepared = await room({ C: 0 }, 'C:', signed(SOMEONE_ELSE)).prepared;
+    expect(!prepared.ok && prepared.message).toContain('signed by someone else');
   });
 });
 

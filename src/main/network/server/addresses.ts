@@ -1,3 +1,5 @@
+import { createSocket } from 'node:dgram';
+import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { type NetworkInterfaceInfo, networkInterfaces } from 'node:os';
@@ -82,17 +84,20 @@ const AWAY_STARTS: readonly string[] = [
 ];
 /** …or by a word anywhere in them. */
 const AWAY_WORDS: readonly string[] = ['virtualbox', 'vmware', 'zerotier', 'vpn'];
+/** …or, where Windows calls it “Ethernet 3”, by the hardware address OpenVPN's and Cisco's adapters make up. */
+const AWAY_MACS: readonly string[] = ['00:ff:', '00:05:9a:3c:7a:'];
 
 /**
  * An adapter phones on the hall's network are unlikely to reach this computer through (NET-13, alpha.27): a VPN's or a
- * virtual machine's by its name, a tunnel with no hardware address, a point-to-point /32, or an address the computer
- * gave itself (169.254.x.x).
+ * virtual machine's by its name or hardware address, a tunnel with no hardware address, a point-to-point /32, or an
+ * address the computer gave itself (169.254.x.x).
  */
 function awayAdapter(name: string, nic: NetworkInterfaceInfo): boolean {
   const n = name.toLowerCase();
   return (
     AWAY_STARTS.some((start) => n.startsWith(start)) ||
     AWAY_WORDS.some((word) => n.includes(word)) ||
+    AWAY_MACS.some((start) => nic.mac.toLowerCase().startsWith(start)) ||
     nic.mac === '00:00:00:00:00:00' ||
     nic.netmask === '255.255.255.255' ||
     nic.address.startsWith('169.254.')
@@ -102,23 +107,47 @@ function awayAdapter(name: string, nic: NetworkInterfaceInfo): boolean {
 /**
  * This computer's addresses on its local networks (not loopback), IPv4 first. The QR codes point at the first, so the
  * hall's network comes before a VPN's or a virtual machine's adapter listed ahead of it (NET-13); those stay listed,
- * after, and otherwise the computer's own order holds.
+ * after. Among each, those in `prefer` come first, in its order (NetworkService's stay); then the computer's own order
+ * holds.
  */
-export function localInterfaceAddresses(): string[] {
-  const found: { address: string; rank: number }[] = [];
+export function localInterfaceAddresses(prefer: readonly string[] = []): string[] {
+  const found: { address: string; kind: number; place: number }[] = [];
   for (const [name, list] of Object.entries(networkInterfaces())) {
     for (const nic of list ?? []) {
       if (nic.internal) continue;
       if (!isLocalAddress(nic.address)) continue;
       const v4 = nic.family === 'IPv4';
+      const place = prefer.indexOf(nic.address);
       found.push({
         address: v4 ? nic.address : plainAddress(nic.address),
-        rank: (v4 ? 0 : 2) + (awayAdapter(name, nic) ? 1 : 0),
+        kind: (v4 ? 0 : 2) + (awayAdapter(name, nic) ? 1 : 0),
+        place: place < 0 ? prefer.length : place,
       });
     }
   }
-  // A stable sort: the same rank keeps the computer's order.
-  return [...new Set(found.sort((a, b) => a.rank - b.rank).map((f) => f.address))];
+  // A stable sort: the same kind and place keep the computer's order.
+  return [...new Set(found.sort((a, b) => a.kind - b.kind || a.place - b.place).map((f) => f.address))];
+}
+
+/**
+ * Which of its own addresses this computer goes out by (alpha.31): its default route, as the system itself says it.
+ * Nothing is sent: a UDP socket only has its way chosen as it is connected, here towards an address that is nobody's
+ * (192.0.2.1, RFC 5737). Null where no way leads out; undefined when the system did not say in time.
+ */
+export async function goesOutBy(limitMs = 500): Promise<string | null | undefined> {
+  const signal = AbortSignal.timeout(limitMs);
+  try {
+    const socket = createSocket('udp4');
+    try {
+      socket.connect(9, '192.0.2.1');
+      await once(socket, 'connect', { signal });
+      return socket.address().address;
+    } finally {
+      socket.close();
+    }
+  } catch {
+    return signal.aborted ? undefined : null;
+  }
 }
 
 /**

@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { BrowserWindow, WebContents } from 'electron';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CropRect } from '../../../shared/slides/picture-look';
-import type { PdfPrintPage } from '../../../shared/pdf/pdf-copy';
+import { effectScale, type PdfPrintPage } from '../../../shared/pdf/pdf-copy';
 import { PdfCopySession } from './pdf-copy-session';
 
 const sessions = new Set<PdfCopySession>();
@@ -380,15 +380,59 @@ it('captures a default 1920 by 1080 native canvas at print resolution while stay
     await s.result;
   }
 });
-it('still refuses an oversized 3840 by 2160 effect canvas before capture allocation', async () => {
-  const s = setup({ width: 3840, height: 2160 });
+// A larger slide's shadows are pictured smaller, never more than 4 million dots at once (Main holds the picture).
+it.each([
+  { width: 1920, height: 1200, css: [2530, 1582] },
+  { width: 1920, height: 1440, css: [2310, 1733] },
+  { width: 3840, height: 2160, css: [2667, 1500] },
+  { width: 14_400, height: 14_400, css: [2000, 2000] },
+])('captures the shadows of a $width by $height slide within 4 million dots', async (slide) => {
+  const s = setup(slide);
   try {
-    expect(await s.session.capture(s.own, s.job.id, 0)).toBeNull();
-    expect(s.win.setContentSize).not.toHaveBeenCalled();
-    expect(s.win.webContents.capturePage).not.toHaveBeenCalled();
+    expect(await s.session.capture(s.own, s.job.id, 0)).toEqual(
+      new Uint8Array(Buffer.from('Generated effect pixels')),
+    );
+    expect(s.win.setContentSize).toHaveBeenCalledExactlyOnceWith(...slide.css);
+    const scale = effectScale(slide);
+    expect(scale * scale * slide.width * slide.height).toBeLessThanOrEqual(4_000_001);
   } finally {
     s.session.stop();
     await s.result;
+  }
+});
+it('captures every shadow of a copy, however many there are, and stops at 64 MB of them', async () => {
+  const s = setup();
+  for (let box = 0; box < 600; box++)
+    expect(await s.session.capture(s.own, s.job.id, 0), `box ${String(box + 1)}`).not.toBeNull();
+  const large = { ...capturedImage(640, 427), toPNG: vi.fn(() => Buffer.alloc(30 * 1024 * 1024)) };
+  s.win.webContents.capturePage.mockResolvedValue(large);
+  expect(await s.session.capture(s.own, s.job.id, 0)).not.toBeNull();
+  expect(await s.session.capture(s.own, s.job.id, 0)).not.toBeNull();
+  expect(await s.session.capture(s.own, s.job.id, 0)).toBeNull();
+});
+it('goes on as long as it gets further, and ends three minutes after the last step', async () => {
+  vi.useFakeTimers();
+  try {
+    const s = setup();
+    const ended = vi.fn();
+    void s.result.then(ended);
+    for (let step = 0; step < 5; step++) {
+      await vi.advanceTimersByTimeAsync(170_000);
+      expect(await s.session.capture(s.own, s.job.id, 0)).not.toBeNull();
+    }
+    await vi.advanceTimersByTimeAsync(170_000);
+    expect(await s.session.print(s.own, s.job.id, 0)).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(170_000);
+    expect(await s.session.normalized(s.own, s.job.id, 0, metadata)).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(179_000);
+    // A page that asks for what is refused gets no further.
+    expect(await s.session.capture(s.own, 'another-job', 0)).toBeNull();
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_001);
+    expect(ended).toHaveBeenCalledWith(null);
+    expect(s.win.isDestroyed()).toBe(true);
+  } finally {
+    vi.useRealTimers();
   }
 });
 

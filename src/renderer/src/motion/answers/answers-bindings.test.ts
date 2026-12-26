@@ -196,6 +196,15 @@ describe('a tick box', () => {
     frame();
     expect(answers.tickBox31).toHaveBeenCalledTimes(1);
   });
+  it('pressed and not changed is forgotten with the next press, on anything', () => {
+    const field = box();
+    listen(field);
+    heard.get('pointerdown')?.({ target: field, button: 0 });
+    heard.get('pointerdown')?.({ target: new Part([]), button: 0 });
+    // As it was at that press: held still, it would be waited for as one not saved yet.
+    heard.get('change')?.({ target: field });
+    expect(vi.mocked(answers.tickBox31).mock.calls).toEqual([[field]]);
+  });
 });
 
 describe('a search box', () => {

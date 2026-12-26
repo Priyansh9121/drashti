@@ -85,7 +85,7 @@ const SIMPLE: Places = {
  * the desk. Tools occupy the side rail. Next remains1.6 times Back; derive all live bounds/defaults from the shared
  * layout function, including its rail budget, then measure every real width in that range.
  */
-const proColumns = arrangementColumns(arrangementGrid('console', WINDOW.width), WINDOW.width);
+const proColumns = arrangementColumns(arrangementGrid(WINDOW.width), WINDOW.width);
 const proLive = proColumns.dividers.find((divider) => divider.column === 'live');
 if (!proLive) throw new Error('Missing approved Console live bounds');
 const PRO: Places = {

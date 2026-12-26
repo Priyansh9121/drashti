@@ -1,11 +1,11 @@
-import type { Dirent } from 'node:fs';
-import { lstat, readdir, realpath, stat } from 'node:fs/promises';
+import { lstat, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { isSystemFileName } from '../../../shared/playlists/drop-folder';
 import { captionFileInfo } from '../../../shared/captions/video-captions';
 import type { ImportFormat } from '../../../shared/library/import';
 import { IMAGE_EXTENSIONS, SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from '../../../shared/video-and-sound/media';
 import { PICTURE_EXTENSIONS, pictureSourceOf } from '../../../shared/slides/pictures';
+import { folderEntries, type FolderEntry } from '../../files/folder-entries';
 import { fileProblem } from '../../plain-errors';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
 
@@ -28,6 +28,8 @@ for (const ext of SOUND_EXTENSIONS) MEDIA[ext] = 'audio';
 const PP6 = new Set(['pro6', 'pro6x', 'pro6pl', 'pro6plx', 'pro6template']);
 const PP7 = new Set(['pro', 'probundle', 'proplaylist']);
 const IGNORED_DIRS = new Set(['__macosx', '$recycle.bin', 'system volume information']);
+/** Windows' own hidden links in each Documents folder, to the folders beside it: nobody made them, so none is told of. */
+const WINDOWS_LINKS = new Set(['my music', 'my pictures', 'my videos']);
 
 /**
  * Every extension Drashti imports (Session 26a: the Import… menu's Files… offers just these): text and
@@ -152,9 +154,9 @@ export async function scanPaths(paths: readonly string[], options: ScanOptions =
     folderRoot: string,
   ) => {
     if (depth > maxDepth || options.skip?.(dir)) return;
-    let entries: Dirent[];
+    let entries: FolderEntry[];
     try {
-      entries = await readdir(dir, { withFileTypes: true });
+      entries = await folderEntries(dir);
     } catch (error) {
       // Never passed over in silence: a stick pulled out here, or a folder macOS keeps Drashti out of, said nothing.
       result.missing.push({
@@ -168,6 +170,7 @@ export async function scanPaths(paths: readonly string[], options: ScanOptions =
       const name = entry.name;
       const lower = name.toLowerCase();
       if (name.startsWith('.') || isSystemFileName(name)) continue;
+      if (process.platform === 'win32' && entry.isSymbolicLink() && WINDOWS_LINKS.has(lower)) continue;
       const full = join(dir, name);
       if (entry.isDirectory()) {
         // A Keynote file saved as a package is a folder: one item, never its pictures inside.

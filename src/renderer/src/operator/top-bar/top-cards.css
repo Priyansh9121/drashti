@@ -7,6 +7,13 @@
   padding: 3px;
   border-radius: 11px;
 }
+/* The key whose panel is open: a contrast theme has no light to show it by. The keyboard's own ring goes before it. */
+@media (forced-colors: active) {
+  [data-top-keys] [data-chosen]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
 /* The count is of what the next key names, Screens, which starts as much nearer to it: clear of the key before. */
 @media (width >= 1200px) {
   [data-top-keys] [data-card='count'] {

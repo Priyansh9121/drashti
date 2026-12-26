@@ -1,5 +1,13 @@
 import { expect, type ElectronApplication, type Page, test } from '@playwright/test';
-import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { flowTablePage, makeFlowPdf } from '../../../src/main/documents/testing/sabha-flow-pdfs';
 import { placeholderComputer } from '../../access-core';
@@ -170,7 +178,7 @@ export interface Place {
 
 /** Never pressed: what leaves this computer, ends Drashti, changes what it is, or writes outside the test's folder. */
 const NEVER =
-  /\bquit\b|print|sign out|sign in|check (for|now|again)|install|download|restart|as a node|back up library|restore library|diagnostics|^send/iu;
+  /\bquit\b|print|sign out|sign in|another gmail|check (for|now|again)|install|download|restart|as a node|back up library|restore library|diagnostics|^send/iu;
 /** In the menu, by its exact words: what opens a window of the Mac's own, which no page has (macsOwnOpens). */
 const MACS_OWN = new Set(['Automatic Error Reports…']);
 /** And Save Diagnostics' three: each saves a file on the Desktop, which here is a folder of the test's (savesOnDesktop). */
@@ -192,6 +200,21 @@ const NOBODYS = /(output|stream|stage-display|stream-sound|audio|pdf|pdf-export|
 const kindOf = (t: Thing) => t.testid || `${t.role} ${t.name}`;
 const called = (t: Thing) => `${t.role} ${t.testid} “${t.name}”`;
 
+/**
+ * The rooms of `names` (in the order a walk goes) that the walk kept in `file` did not come to the end of: a walk stops
+ * when its time is over, and what it met names the rooms it was in; it has left a room when it was in a later one.
+ */
+export function roomsNotEnded(names: readonly string[], file: string): string[] {
+  const met = existsSync(file) ? readFileSync(file, 'utf8').split('\n') : [];
+  const last = names.findLastIndex((name) =>
+    met.some(
+      (line) =>
+        line.startsWith(`${name}  =>  `) || (line.startsWith(`${name} > `) && line.includes('  =>  ')),
+    ),
+  );
+  return names.slice(Math.max(0, last));
+}
+
 export class Walk {
   readonly problems: string[] = [];
   /** The Desktop of the walk's app: never this computer's. */
@@ -211,11 +234,15 @@ export class Walk {
     private readonly how: {
       everything?: boolean;
       depth?: number;
+      /** So long, where it is not A31_MINUTES; and then every room must be ended. */
+      minutes?: number;
+      /** Only these of the rooms, by the names of all. */
+      rooms?: (names: string[]) => string[];
       /** A place has been left, for the page it was opened from. */
       left?: (place: Place, from: Page) => Promise<unknown>;
     } = {},
   ) {
-    this.until = Date.now() + MINUTES * 60_000;
+    this.until = Date.now() + (how.minutes ?? MINUTES) * 60_000;
   }
   late(): boolean {
     return Date.now() > this.until;
@@ -227,14 +254,20 @@ export class Walk {
 
   /** Through every room asked for, and everything they open; what was met and what was wrong, kept and told. */
   async everywhere(name: string, out: string): Promise<void> {
-    test.setTimeout((MINUTES + 5) * 60_000);
+    test.setTimeout(((this.how.minutes ?? MINUTES) + 5) * 60_000);
     // Nothing the walk presses writes on this computer's own Desktop.
     mkdirSync((this.desktop = join(out, 'desktop')), { recursive: true });
     await this.app.evaluate(({ app }, dir) => {
       app.setPath('desktop', dir);
     }, this.desktop);
-    for (const room of await roomsOf(this.app, this.win))
-      if (only?.includes(room.name) ?? true) await this.room(room);
+    const rooms = await roomsOf(this.app, this.win);
+    const names = rooms.map((room) => room.name);
+    const those = this.how.rooms?.(names) ?? names;
+    for (const room of rooms) {
+      if (!those.includes(room.name) || !(only?.includes(room.name) ?? true)) continue;
+      await this.room(room);
+      if (this.how.minutes !== undefined && this.late()) this.bad(room.name, 'the time was over in it');
+    }
     const part = (title: string, lines: readonly string[]) =>
       `--- ${title} (${String(lines.length)})\n${lines.join('\n')}\n`;
     writeFileSync(
@@ -648,11 +681,11 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
     },
     back,
   });
-  const window = (name: string, open: () => Promise<Page>): Room => {
+  const window = (name: string, open: () => Promise<Page>, root = 'body'): Room => {
     let page: Page | undefined;
     return {
       name,
-      go: async () => ({ page: (page = await open()), root: 'body' }),
+      go: async () => ({ page: (page = await open()), root }),
       back: async () => page?.close(),
     };
   };
@@ -662,19 +695,24 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
     file: (name: string) => string | Promise<string>,
     first?: (id: string) => Promise<unknown>,
     then?: (ed: Page) => Promise<unknown>,
+    root?: string,
   ): Room =>
-    window(`slide editor, ${kind}`, async () => {
-      const [id = ''] = await importAndGetIds(win, [await file(`Placeholder ${kind}`)]);
-      await first?.(id);
-      const opened = await win.evaluate(
-        (id) => (globalThis as PageGlobals).drashti.slideEditor.open(id, null),
-        id,
-      );
-      if (!opened.ok) throw new Error(opened.message);
-      const { ed } = await slideEditorWindow(app);
-      await then?.(ed);
-      return ed;
-    });
+    window(
+      `slide editor, ${kind}`,
+      async () => {
+        const [id = ''] = await importAndGetIds(win, [await file(`Placeholder ${kind}`)]);
+        await first?.(id);
+        const opened = await win.evaluate(
+          (id) => (globalThis as PageGlobals).drashti.slideEditor.open(id, null),
+          id,
+        );
+        if (!opened.ok) throw new Error(opened.message);
+        const { ed } = await slideEditorWindow(app);
+        await then?.(ed);
+        return ed;
+      },
+      root,
+    );
   const rail = await win
     .locator('[data-testid^="tool-rail-"][aria-expanded]')
     .evaluateAll((all) => all.map((el) => (el.dataset['testid'] ?? '').replace('tool-rail-', '')));
@@ -749,6 +787,16 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
         await noExtras();
       },
     ),
+    // Its menu has "Save as template…" only with the extras.
+    room(
+      'a playlist’s heading, with the extras',
+      '[data-testid="open-playlist"] > :first-child',
+      async () => {
+        await showExtras(win);
+        await win.getByTestId('playlist-title').scrollIntoViewIfNeeded();
+      },
+      noExtras,
+    ),
     room(
       'library, books',
       '[data-testid="library-sheet"]',
@@ -800,7 +848,8 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
       'practising',
       '#root',
       async () => {
-        const name = await practicePlaylist(win);
+        // A name of its own each time: the room is gone into again where its look was broken off.
+        const name = await practicePlaylist(win, `Placeholder practice ${String(Date.now())}`);
         await win.getByTestId('playlist-node').filter({ hasText: name }).click();
         await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
         await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
@@ -851,7 +900,22 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
           const saved = await d.library.saveSlides(id, read.doc, read.stamp);
           if (!saved.ok) throw new Error(saved.message);
         }, id),
-      (ed) => ed.getByTestId('editor-canvas').click(),
+      async (ed) => {
+        await ed.getByTestId('editor-canvas').click();
+        // Where it is cropped; the walk pressed this tab in the words' room, where no picture was chosen.
+        await ed.getByTestId('editor-tab-insert').click();
+      },
+    ),
+    // As it opens nothing is chosen, and the slide's own settings stand beside it: gone with the first thing chosen.
+    editor(
+      'its settings',
+      (name) => {
+        writeFileSync(kept(`${name}.txt`), '[Verse]\nPlaceholder words\n\nPlaceholder second words\n');
+        return kept(`${name}.txt`);
+      },
+      undefined,
+      undefined,
+      '[data-testid="inspector"]',
     ),
     editor('PowerPoint', () => join(__dirname, '../../fixtures/decks/placeholder-keynote-copy.pptx')),
     room(

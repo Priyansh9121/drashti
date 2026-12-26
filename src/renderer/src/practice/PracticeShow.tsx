@@ -128,7 +128,7 @@ function PracticeSlides() {
   const playlist = usePractice((s) => s.source.playlist);
   const live = usePractice((s) => s.practice.index);
   return (
-    <section aria-labelledby="practice-slides" className="flex min-h-0 flex-1 flex-col">
+    <main aria-labelledby="practice-slides" className="flex min-h-0 flex-1 flex-col">
       {/* Share LIVE's header centre at each room breakpoint, with the slides' existing type and horizontal inset. */}
       <h2
         id="practice-slides"
@@ -182,6 +182,6 @@ function PracticeSlides() {
           );
         })}
       </ol>
-    </section>
+    </main>
   );
 }

@@ -248,7 +248,7 @@ export interface MediaSummary {
   /** How many times it has gone up (alpha.20), and when it last did (ISO-8601); left out until it first has. */
   playCount?: number;
   lastPlayedAt?: string;
-  /** A video's length (Combine videos… shows it); left out while it is not known. */
+  /** A video's length as it plays, Edit Video's changes in it (Combine videos… shows it); left out while not known. */
   durationMs?: number;
 }
 
@@ -274,6 +274,8 @@ export const PLAYLIST_IDS_MAX = 1000;
 export const idListSchema = z.array(id).min(1).max(PLAYLIST_IDS_MAX);
 /** A playlist's, a folder's or a header's name, cleaned as Rename… cleans a file's (Session 58, X3). */
 export const playlistNameSchema = cleanNameSchema(200);
+/** The most items one request adds: the operator window sends more in parts. */
+export const NEW_ITEMS_MAX = 500;
 export const newItemsSchema: z.ZodType<NewItem[]> = z
   .array(
     z.discriminatedUnion('kind', [
@@ -288,7 +290,7 @@ export const newItemsSchema: z.ZodType<NewItem[]> = z
     ]),
   )
   .min(1)
-  .max(500);
+  .max(NEW_ITEMS_MAX);
 /** The furthest place a position can name: past the end, which is where it lands. */
 export const POSITION_MAX = 100_000;
 export const positionSchema = z.number().int().min(0).max(POSITION_MAX);

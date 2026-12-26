@@ -19,6 +19,16 @@ it('a full drive is one sentence, whoever says it: the system, a quota or the li
   );
 });
 
+it('what Windows has no word for is a drive that has gone or a file only online, and says what to do for each', () => {
+  for (const use of ['read', 'write', 'own'] as const) {
+    const words = fileProblem(coded('UNKNOWN'), use);
+    expect(words).toMatch(
+      /taken out, put it back in; .*only online .*“Always keep on this device”.* Then try again\.$/u,
+    );
+    expect(words).not.toContain('UNKNOWN');
+  }
+});
+
 it('the log has the system’s code alone, whose words may name a file; a fault of Drashti’s own, its words and its place', () => {
   expect(errorLine(coded('EIO'))).toBe('EIO');
   expect(errorLine(new TypeError('placeholder is not a function'))).toMatch(

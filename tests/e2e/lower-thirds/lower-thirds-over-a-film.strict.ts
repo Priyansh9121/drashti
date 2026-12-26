@@ -20,6 +20,7 @@ import {
 } from '../helpers/helpers';
 import { engineState, goLive, makeSlides } from '../helpers/shows/placeholder-slides';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
+import { aHair } from './never-drawn';
 
 /*
  * A looping film behind the words from the first second to the last, as in many mandirs, on a computer that never drew
@@ -62,6 +63,8 @@ type Watching = typeof globalThis & {
   thirds?: Seen[];
   counts?: { at: number; cover: number }[];
   made?: Made[];
+  /** The beginnings of the shaders that went on as they are: the computer may know them. */
+  unchanged?: string[];
   /** When each frame of the page began. */
   drawnAt?: number[];
   lost?: { at: number; frames: number }[];
@@ -69,15 +72,18 @@ type Watching = typeof globalThis & {
 
 /** Each shader a hair another at every run, for the computer keeps what its chip made of one; and all that is made. */
 const neverDrawn = (page: Page, hair: string) =>
-  page.evaluate((by) => {
+  page.evaluate(({ by, writes }) => {
     const of = WebGL2RenderingContext.prototype;
     const all: Made[] = ((globalThis as Watching).made = []);
+    const unchanged: string[] = ((globalThis as Watching).unchanged = []);
     const made = (kind: Made['kind']) => all.push({ at: performance.timeOrigin + performance.now(), kind });
     /* eslint-disable @typescript-eslint/unbound-method -- called on the context they were asked of, below */
     const { shaderSource, linkProgram, getProgramParameter, fenceSync, texImage2D } = of;
     /* eslint-enable @typescript-eslint/unbound-method */
     of.shaderSource = function (shader, source) {
-      shaderSource.call(this, shader, source.replace(/\b(?:shown|colour|gl_Position) = /gu, `$&${by} * `));
+      const other = source.replace(writes, `$&${by} * `);
+      if (other === source) unchanged.push(source.slice(0, 200));
+      shaderSource.call(this, shader, other);
     };
     of.linkProgram = function (program) {
       made('program');
@@ -111,7 +117,7 @@ const neverDrawn = (page: Page, hair: string) =>
       if (asked[0] instanceof HTMLCanvasElement) made('picture');
       return createImageBitmap(...asked);
     }) as typeof createImageBitmap;
-  }, hair);
+  }, aHair(hair));
 
 /** When each frame of a page begins, from now on. */
 const watchFrames = (page: Page) =>
@@ -336,6 +342,13 @@ async function overAFilm(work: (its: Over) => Promise<void>, streamed = true): P
       both: async () => ({ hall: await taken(hall), stream: await taken(stream) }),
       timerIds,
     });
+    for (const page of new Set([hall, stream, win]))
+      expect
+        .soft(
+          await page.evaluate(() => (globalThis as Watching).unchanged ?? []),
+          'every shader is one the computer never saw',
+        )
+        .toEqual([]);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

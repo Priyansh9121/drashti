@@ -12,6 +12,8 @@ export interface LowerThirdDesign30 {
   movements: readonly string[];
   inMs: number;
   nextMs?: number;
+  /** Without a nextMs: where in its coming a change of name turns round. At its start, unless that would flash. */
+  turnMs?: number;
   outMs?: number;
   parts: number;
 }
@@ -273,6 +275,8 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
     group: 'max',
     movements: ['in', 'out'],
     inMs: 3000,
+    // Its doors are shut: they close over the one name and open on the other.
+    turnMs: 600,
     parts: 18,
   },
   {
@@ -1230,9 +1234,10 @@ export function fallbackNameChangeClock30(design: LowerThirdDesign30, elapsedMs:
   const durationMs = Math.min(design.inMs * 2, 2500);
   const progress = Math.max(0, Math.min(1, elapsedMs / durationMs));
   const second = progress >= 0.5;
+  const turnMs = design.turnMs ?? 0;
   return {
     durationMs,
     second,
-    animationTimeMs: (second ? (progress - 0.5) * 2 : 1 - progress * 2) * design.inMs,
+    animationTimeMs: turnMs + (second ? (progress - 0.5) * 2 : 1 - progress * 2) * (design.inMs - turnMs),
   };
 }

@@ -5,6 +5,8 @@
  * spread over those cases so that every two values meet at least once. The same seed makes the same cases in the same
  * order, so a failure replays by its id.
  */
+import { type Span, spansOf } from '../helpers/seeing/spans';
+
 export const CHANGES = [
   'toggleMode',
   'chooseColour',
@@ -161,6 +163,43 @@ export function partOf<T>(cases: readonly T[], part: number, of: number): T[] {
 /** The screens a change may rightly leave dark: Black-out, and clearing what was up with no wallpaper behind it. */
 export function mayGoDark(c: Pick<Combination, 'change' | 'live'>): boolean {
   return c.change === 'blackout' || (c.change === 'clear' && c.live !== 'wallpaper');
+}
+
+/** Words cover this share of a screen's points at least (never-blank.ts `lit`), however small they are. */
+export const SEEN = 0.001;
+/** The longest the first, still unseen frames of a slide's words may take as they fade in (ms): three frames. */
+export const WORDS_COME_MS = 50;
+
+/** What a watched screen is, for what may rightly be dark on it. */
+export type ScreenKind = 'hall' | 'pair' | 'stream' | 'window';
+
+/**
+ * The dark (or one-colour) spells of a screen: those that are a fault, and those let be, each by its name.
+ *
+ * `pair`: the app's rule that a key and fill pair keys its graphics alone. Black-out and the Wallpaper take them off
+ * (Scene.tsx `off`): dark until the end, never for a while. It has no background of its own (looks.ts roleLook): a
+ * slide's words fade in over nothing, so their first frames are dark, never longer and never at the end.
+ *
+ * `words`: no rule of the app but what a black frame is: one with a slide's words still to be read on it is none. Asked
+ * of the hall's screens and the stream alone; the operator's window, LIVE and the stage are judged as they were.
+ */
+export function darkSpells(
+  frames: readonly { t: number; dark: boolean; lit: number }[],
+  screen: ScreenKind,
+  live: { covered: boolean; slide: boolean },
+  until: number,
+): { faults: Span[]; pair: Span[]; words: Span[] } {
+  const all = spansOf(frames, (f) => f.dark, until);
+  if (screen === 'window') return { faults: all, pair: [], words: [] };
+  const unseen = spansOf(frames, (f) => f.dark && f.lit < SEEN, until);
+  const keysNothing = (s: Span) =>
+    screen === 'pair' &&
+    (live.covered ? s.to >= until : live.slide && s.to < until && s.to - s.from <= WORDS_COME_MS);
+  return {
+    faults: unseen.filter((s) => !keysNothing(s)),
+    pair: unseen.filter(keysNothing),
+    words: all.filter((a) => !unseen.some((u) => u.from < a.to && u.to > a.from)),
+  };
 }
 
 /** One line that says a case in a report. */

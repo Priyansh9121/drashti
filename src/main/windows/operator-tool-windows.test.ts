@@ -332,6 +332,33 @@ describe('the Picture in Picture window', () => {
   });
 });
 
+describe('Alt in them, on Windows, where Alt alone opens the menu bar', () => {
+  it.each(['messages', 'timers', 'pip'] as const)(
+    '%s: let go after another key came with it, before that key or after it: taken; Alt alone is let by, before and after',
+    (kind) => {
+      setup().open(kind);
+      /** The keys pressed (+) and let go (-), in turn: those kept from its page and the menu. */
+      const taken = (...keys: string[]) => {
+        const kept: string[] = [];
+        let alt = false;
+        for (const said of keys) {
+          const [down, key] = [said.startsWith('+'), said.slice(1)];
+          if (key === 'Alt') alt = down;
+          const event = { preventDefault: () => kept.push(said) };
+          for (const [name, listener] of fakes.windows[0]?.webContents.on.mock.calls ?? [])
+            if (name === 'before-input-event')
+              listener(event, { type: down ? 'keyDown' : 'keyUp', key, alt });
+        }
+        return kept;
+      };
+      expect(taken('+Alt', '-Alt')).toEqual([]);
+      expect(taken('+Alt', '+ArrowDown', '-Alt', '-ArrowDown')).toEqual(['-Alt']);
+      expect(taken('+Alt', '+ArrowDown', '-ArrowDown', '-Alt')).toEqual(['-Alt']);
+      expect(taken('+Alt', '-Alt')).toEqual([]);
+    },
+  );
+});
+
 describe('closing them', () => {
   it('one kind alone, as Simple Mode comes without Picture in Picture: the others stay; then every one', () => {
     const tools = setup();

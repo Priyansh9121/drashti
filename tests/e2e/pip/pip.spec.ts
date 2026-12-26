@@ -801,7 +801,8 @@ test('black-out and the Wallpaper cover the box and take nothing off; LIVE drags
   await expect.poll(async () => (await drawn(hall)).inBox).toEqual(['slide']);
 
   // (A Look could leave the box out of a hall's group until Session 55 took Looks out: an audience group shows it.)
-  expect((await drawn(hall)).main).toEqual(['background']);
+  // The slide has gone from the main picture once it has faded out there, as the box came in (alpha.31).
+  await expect.poll(async () => (await drawn(hall)).main, { timeout: 2_000 }).toEqual(['background']);
 
   // Black-out and the Wallpaper (Session 55, in the logo's place) cover it, and take nothing off.
   await dispatch(win, { type: 'setBlackout', on: true });
@@ -1072,6 +1073,49 @@ test('with nothing else up, Swap and Swap back dissolve the chosen wallpaper as 
   await expect.poll(async () => (await drawn(hall)).box?.phase).toBe('still');
   expect(await mainLit(hall)).toEqual({ wallpaper: 1, boxed: 0 });
   await expect(hallScene).toHaveAttribute('data-nothing-up', 'wallpaper');
+  await holdClock(app, null);
+  await app.close();
+});
+
+test('the slide up goes into the box with nothing behind it: it fades out as the box comes in, held at moments through it: never cut to black; one the Wallpaper hid is not seen going (alpha.31)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp({ ...WINDOWED, DRASHTI_TEST_CLOCK_HOLD: '1' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const { slides } = await backdropAndWords(win);
+  await setUpScreen(win);
+  const hall = await outputPage(app);
+  await outputReady(hall);
+  await goLive(win, slides, 0);
+  await expect(hall.locator('[data-pip-main="slide"]')).toContainText('Placeholder words one');
+  const intoTheBox = () => dispatch(win, { type: 'showPip', source: { kind: 'slides' }, place: PLACE });
+  // Fade, Calm: the box is in after 300 ms.
+  const moment = async (t: number) => {
+    await holdClock(app, ((await pipNow(win))?.shownAt ?? 0) + t);
+    await expect.poll(async () => (await drawn(hall)).box?.at).toBe(t < 300 ? String(t) : '');
+    return drawn(hall);
+  };
+
+  await heldChange(app, intoTheBox);
+  for (const t of [0, 60, 150, 240, 290]) {
+    const now = await moment(t);
+    expect(now.going, `at ${String(t)} ms`).toMatchObject({ picture: 'slide', shown: true, at: String(t) });
+    const seen = opacityOf(now.going?.opacity ?? '') + opacityOf(now.box?.opacity ?? '');
+    expect(seen, `at ${String(t)} ms: the slide and the box together, never less than one whole`).toBeCloseTo(
+      1,
+      2,
+    );
+  }
+  expect(await moment(400)).toMatchObject({ main: ['background'], going: null, inBox: ['slide'] });
+
+  // Hidden by the Wallpaper as the box goes up: the hall never sees the slide it did not see.
+  await holdClock(app, null);
+  await dispatch(win, { type: 'hidePip' });
+  await expect.poll(async () => (await drawn(hall)).pip).toBe('none');
+  await dispatch(win, { type: 'setWallpaper', on: true });
+  await expect(hall.getByTestId('wallpaper')).toBeVisible();
+  await heldChange(app, intoTheBox);
+  for (const t of [0, 150]) expect(await moment(t)).toMatchObject({ main: ['background'], going: null });
   await holdClock(app, null);
   await app.close();
 });

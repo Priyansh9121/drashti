@@ -145,6 +145,19 @@ it('draws each once, a program at a time and none before it is there, first thos
   expect([seen.held, calls.let]).toEqual([0, 1]);
 });
 
+it('lets the lower thirds go first once those that the slides come on with are there, and until one has another', () => {
+  const { doc } = page();
+  let used: ChipChange[] = ['dawn'];
+  const ahead = changesAhead(16 / 9, () => used, backend, doc);
+  while (ahead.last?.() === false) ahead.turn();
+  expect(seen.drawn).toEqual(['dawn']);
+  used = ['dawn', 'gl-page'];
+  while (ahead.last?.() === false) ahead.turn();
+  expect(seen.drawn).toEqual(['dawn', 'page']);
+  while (ahead.turn() === 'more');
+  expect(seen.drawn).toHaveLength(16);
+});
+
 it('gives nothing back as the show moves, which would hold its frames, but all once it is done', () => {
   const { calls, doc } = page();
   const ahead = changesAhead(16 / 9, () => [], backend, doc);

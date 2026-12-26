@@ -165,7 +165,7 @@
   }
   /*
    * Square inner viewports protect all four arcs; the middle's popup anchor remains a direct last child. The middle's
-   * viewport is what the window puts there: a main, or the practice show's section of slides
+   * viewport is what the window puts there: a main, the practice show's slides too
    * (practice/PracticeShow.tsx).
    */
   :root[data-window-look='depth']
@@ -182,7 +182,7 @@
    * The column splitter reaches 4 px back into the left column and the middle (ui/panels/splitter-targets.css), over the end
    * they keep empty for it (pr-1, operator/layout/Layout.tsx). Here the inner viewport's own margin is that empty end, so
    * they keep no second one (U03: the inset and the reserve were counted twice, 12 px of each one's content where the
-   * inset takes 8). The middle wherever it has that viewport (a main, or the practice show's section). The chat card's
+   * inset takes 8). The middle wherever it has that viewport (a main). The chat card's
    * place then needs no -mr-1 to span the whole middle, and reaches no further than it.
    */
   /* alpha.28 UI (Direction A): no inset, so the left column and the middle keep their own 8 px for the divider's reach. */

@@ -137,7 +137,8 @@ test.beforeEach(async () => {
   await setUpScreen(win, 'Main Hall', 0);
   hall = await outputPage(app);
   await outputReady(hall);
-  await hall.emulateMedia({ reducedMotion: 'no-preference' });
+  // Movement allowed, whatever this computer asks for: with less of it neither the hall nor the gallery plays a show.
+  for (const page of [win, hall]) await page.emulateMedia({ reducedMotion: 'no-preference' });
   sharpness = await hall.evaluate(() => window.devicePixelRatio);
   await hallSize(1920, 1080);
   timerId = await win.evaluate(async () => {
@@ -629,7 +630,8 @@ test('A label of any length ends above the digits of every show, whatever the ha
   await watchFiles(hall);
   for (const [width, height] of SHAPES) {
     const shape = `${String(width)} x ${String(height)}`;
-    await hallShape(width, height, 1 / 3);
+    // As many pixels on every computer: at one to each of the page's, the height of a letter is read to 3 px of 1920.
+    await hallShape(width, height, 2 / (3 * sharpness));
     // How far down a label goes, in a font with wide letters too. It is the same over every show.
     await holdClock(app, null);
     await dress({ digits: 'sand', over: 'wallpaper', label: 'Placeholder' });
@@ -670,38 +672,51 @@ test('A label of any length ends above the digits of every show, whatever the ha
           .poll(async () => (await drawing(hall, ON_HALL)).pictures, { message: show })
           .toBeGreaterThan(0);
       for (const left of [74_400, 10_400, 9900, 9650, 9300, 4900, 4650, 4300, 900]) {
-        let top = NaN;
-        for (const font of ['Noto Sans', 'Libre Baskerville'] as const) {
-          await dress({ ...look, font });
+        let drawn = 0;
+        /** Drawn at this moment in the one font, then the other, in turn: whether it is the drawing before the last again. */
+        const next = async () => {
+          await dress({ ...look, font: drawn++ % 2 === 0 ? 'Noto Sans' : 'Libre Baskerville' });
           // The look comes with the next frame drawn: another moment first, then this one.
           await at(zero - left - 1);
           await at(zero - left);
-          top = await hall.evaluate((where) => {
-            const page = globalThis as { before?: ImageData | undefined };
+          return hall.evaluate((where) => {
+            const page = globalThis as { drawings?: ImageData[] };
             const canvas = document.querySelector<HTMLCanvasElement>(where);
             const now = canvas?.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height);
-            const { before } = page;
-            page.before = now;
-            if (!now || before?.width !== now.width || before.height !== now.height) return NaN;
-            // As much of a letter as no grain, spark or ring is: this wide and this high, all of it another.
-            const [wide, high] = [now.width * 0.012, now.height * 0.015];
-            const down = new Uint16Array(now.width);
-            // A glow that hardly covers counts for as little as is seen of it.
-            const seen = ({ data }: ImageData, i: number, c: number) =>
-              ((data[i + c] ?? 0) * (data[i + 3] ?? 0)) / 255;
-            for (let y = 0; y < now.height; y++) {
-              let run = 0;
-              for (let x = 0; x < now.width; x++) {
-                const i = (y * now.width + x) * 4;
-                const apart = [0, 1, 2].some((c) => Math.abs(seen(now, i, c) - seen(before, i, c)) > 70);
-                down[x] = apart ? (down[x] ?? 0) + 1 : 0;
-                run = (down[x] ?? 0) >= high ? run + 1 : 0;
-                if (run >= wide) return (y + 1 - high) / now.height;
-              }
-            }
-            return 1;
+            if (!now) return false;
+            const [last, first] = page.drawings ?? [];
+            page.drawings = last ? [now, last] : [now];
+            return first?.data.length === now.data.length && first.data.every((v, i) => v === now.data[i]);
           }, ON_HALL);
-        }
+        };
+        await next();
+        await next();
+        // One of its pictures may come between two drawings, on a slow computer: the third is the first again once none did.
+        if (RENDERED.includes(show))
+          await expect
+            .poll(next, { message: `${show}, ${String(left)} ms left`, timeout: 60_000 })
+            .toBe(true);
+        const top = await hall.evaluate(() => {
+          const [now, before] = (globalThis as { drawings?: ImageData[] }).drawings ?? [];
+          if (!now || before?.width !== now.width || before.height !== now.height) return NaN;
+          // As much of a letter as no grain, spark or ring is: this wide and this high, all of it another.
+          const [wide, high] = [now.width * 0.012, now.height * 0.015];
+          const down = new Uint16Array(now.width);
+          // A glow that hardly covers counts for as little as is seen of it.
+          const seen = ({ data }: ImageData, i: number, c: number) =>
+            ((data[i + c] ?? 0) * (data[i + 3] ?? 0)) / 255;
+          for (let y = 0; y < now.height; y++) {
+            let run = 0;
+            for (let x = 0; x < now.width; x++) {
+              const i = (y * now.width + x) * 4;
+              const apart = [0, 1, 2].some((c) => Math.abs(seen(now, i, c) - seen(before, i, c)) > 70);
+              down[x] = apart ? (down[x] ?? 0) + 1 : 0;
+              run = (down[x] ?? 0) >= high ? run + 1 : 0;
+              if (run >= wide) return (y + 1 - high) / now.height;
+            }
+          }
+          return 1;
+        });
         if (top < highest.top) highest = { top, left };
         if (!(top >= lowest))
           wrong.push(
@@ -874,7 +889,12 @@ test('Its pictures are made before it goes up, never while a video plays, and no
         last = now;
         return before === now;
       },
-      { intervals: [3000], timeout: 60_000 },
+      {
+        // Longer than the three seconds that all of them wait again as another warm-up comes (when-still.ts): at three
+        // to the second, a pause was taken for the end.
+        intervals: [5000],
+        timeout: 60_000,
+      },
     )
     .toBe(true);
   const ready = await made();
@@ -1381,7 +1401,8 @@ test('Seven shows one after another: two minutes after the last, the hall has ba
   // One show's drawings on a full HD screen are up to some 100 MB; the page without any has a few screens' canvases.
   await expect(hall.locator('html')).toHaveAttribute('data-a31-same', 'yes');
   // More than may stay, or nothing was there to give back: the memory is read at all.
-  if (SHOWS.length >= 7) expect(most, JSON.stringify(figures)).toBeGreaterThan(150);
+  // (A screen of one pixel to each of the page's takes less for the same shows.)
+  if (SHOWS.length >= 7) expect(most, JSON.stringify(figures)).toBeGreaterThan(sharpness > 1 ? 150 : 120);
   expect(ahead, JSON.stringify(figures)).toBeLessThanOrEqual(120);
   expect(after, JSON.stringify(figures)).toBeLessThanOrEqual(48);
   // Its own canvas is React's: what was ready is not made again, what was let go is.

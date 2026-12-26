@@ -342,6 +342,144 @@ describe('importing ProPresenter 6 files', () => {
     ]);
   });
 
+  it('brings a deleted playlist back in when its file, unchanged, is imported again', async () => {
+    const t = setup();
+    const file = t.write(
+      'Default.pro6pl',
+      pp6Playlist([{ name: 'Sunday', entries: [{ header: 'Opening' }] }]),
+    );
+    await t.run([file]);
+    t.playlists.remove(t.playlists.list().flatMap((p) => (p.parentId === null ? [p.id] : [])));
+    expect(t.playlists.list()).toEqual([]);
+    expect((await t.run([file])).report?.items[0]?.outcome).toBe('imported');
+    expect(t.playlists.list().map((p) => [p.name, p.itemCount])).toEqual([
+      ['Services', 0],
+      ['Sunday', 1],
+    ]);
+  });
+
+  it('brings one playlist deleted out of an imported folder back when its file, unchanged, is imported again', async () => {
+    const t = setup();
+    const file = t.write(
+      'Default.pro6pl',
+      pp6Playlist([
+        { name: 'Sunday', entries: [{ header: 'Opening' }] },
+        { name: 'Monday', entries: [] },
+      ]),
+    );
+    await t.run([file]);
+    const names = () => t.playlists.list().map((p) => p.name);
+    expect(names()).toEqual(['Services', 'Sunday', 'Monday']);
+    t.playlists.remove(t.playlists.list().flatMap((p) => (p.name === 'Sunday' ? [p.id] : [])));
+    expect((await t.run([file])).report?.items[0]).toMatchObject({
+      outcome: 'replaced',
+      message: 'Whole again, as its file has it.',
+    });
+    expect(names()).toEqual(['Services', 'Sunday', 'Monday']);
+    expect((await t.run([file])).report?.items[0]?.outcome).toBe('skipped');
+  });
+
+  it('keeps what a person made in an imported folder when its changed file is imported again, and says so', async () => {
+    const t = setup();
+    const sunday = (...headers: string[]) =>
+      t.write(
+        'Default.pro6pl',
+        pp6Playlist([{ name: 'Sunday', entries: headers.map((header) => ({ header })) }]),
+      );
+    const file = sunday('Opening');
+    await t.run([file]);
+    const [top, list] = t.playlists.list();
+    t.playlists.addItems(list?.id ?? '', null, [{ kind: 'header', label: 'Placeholder of mine' }]);
+    const own = t.playlists.create('Placeholder own list', top?.id ?? null, false) ?? '';
+    t.playlists.addItems(own, null, [{ kind: 'header', label: 'Placeholder in it' }]);
+    sunday('Opening', 'New');
+    const again = (await t.run([file])).report?.items[0];
+    const stays =
+      '“Services” stays as it is in Drashti, with anything changed or added there: what its file holds now came in beside it.';
+    expect(again).toMatchObject({
+      outcome: 'kept-both',
+      message: stays,
+      issues: [{ severity: 'warning', code: 'playlist-kept', message: stays, fix: null }],
+    });
+    const labels = (id: string) => t.playlists.items(id).map((i) => i.label);
+    const newest = () => {
+      const now = t.playlists.list();
+      const beside = now.filter((p) => p.name === 'Services (2)');
+      expect(beside).toHaveLength(1);
+      return labels(now.find((p) => p.parentId === beside[0]?.id)?.id ?? '');
+    };
+    const mine = () => [
+      labels(list?.id ?? ''),
+      labels(own),
+      t.playlists.list().filter((p) => p.id === top?.id),
+    ];
+    const kept = [['Opening', 'Placeholder of mine'], ['Placeholder in it'], [top]];
+    expect(mine()).toEqual(kept);
+    expect(newest()).toEqual(['Opening', 'New']);
+    // The kept one is no longer the file's: the new one is, and as nobody changed that, its file does.
+    expect((await t.run([file])).report?.items[0]?.outcome).toBe('skipped');
+    sunday('Opening', 'Newer');
+    expect((await t.run([file])).report?.items[0]).toMatchObject({ outcome: 'replaced', issues: [] });
+    expect(newest()).toEqual(['Opening', 'Newer']);
+    expect(mine()).toEqual(kept);
+  });
+
+  it('Drashti’s own mark on a playlist from a folder is no change of a person’s: its changed file takes its place', async () => {
+    const t = setup();
+    const sunday = (header: string) =>
+      t.write('Default.pro6pl', pp6Playlist([{ name: 'Sunday', entries: [{ header }] }]));
+    const file = sunday('Opening');
+    await t.run([file]);
+    const list = t.playlists.list().find((p) => p.name === 'Sunday');
+    t.playlists.markFromFolder(list?.id ?? '');
+    sunday('Closing');
+    expect((await t.run([file])).report?.items[0]).toMatchObject({ outcome: 'replaced', issues: [] });
+    expect(t.playlists.list().map((p) => p.name)).toEqual(['Services', 'Sunday']);
+  });
+
+  it('puts a presentation imported later in the place a playlist kept for it, as the notice says', async () => {
+    const t = setup();
+    const file = t.write(
+      'Default.pro6pl',
+      pp6Playlist([
+        {
+          name: 'Sunday',
+          entries: [
+            { document: '/x/Placeholder Later.pro6', name: 'Later', arrangement: 0 },
+            { document: '/x/Not Here.pro6', name: 'Not Here' },
+          ],
+        },
+      ]),
+    );
+    await t.run([file]);
+    const list = t.playlists.list().find((p) => p.name === 'Sunday')?.id ?? '';
+    const [mine = ''] = t.playlists.addItems(list, 0, [{ kind: 'header', label: 'Placeholder of mine' }]);
+    const verse = { text: [{ rtf: cocoaRtf([['Placeholder verse', 72, [255, 255, 255]]]) }] };
+    const later = t.write(
+      'Placeholder Later.pro6',
+      pp6Presentation({
+        uuid: 'LATER',
+        groups: [{ name: 'Verse', uuid: 'G-V', slides: [verse] }],
+        arrangements: [{ name: 'Usual', groups: ['G-V', 'G-V'] }],
+      }),
+    );
+    await t.run([later]);
+    const again = (await t.run([file])).report?.items[0];
+    expect(again).toMatchObject({ outcome: 'replaced', message: 'Found now, and in its place: “Later”.' });
+    expect(again?.issues.map((i) => [i.code, i.message.slice(0, 10)])).toEqual([
+      ['missing-presentation', '“Not Here”'],
+    ]);
+    const items = t.playlists.itemsOf(list);
+    expect(items[0]?.id).toBe(mine);
+    expect(items[1]).toMatchObject({
+      kind: 'presentation',
+      presentationId: t.presentations.list()[0]?.id,
+      label: 'Later',
+      order: { mode: 'arrangement' },
+    });
+    expect(items[2]).toMatchObject({ kind: 'placeholder', label: 'Not Here' });
+  });
+
   it('keeps the arrangement a presentation plays in, and the one a playlist item names', async () => {
     const t = setup();
     const verse = { text: [{ rtf: cocoaRtf([['Placeholder verse', 72, [255, 255, 255]]]) }] };

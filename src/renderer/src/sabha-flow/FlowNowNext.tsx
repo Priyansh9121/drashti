@@ -261,7 +261,7 @@ function NowNextLines({
         </div>
       )}
       {steady && !measured && (
-        // Said only after half a second (most waits are shorter), over the unseen Back and Next: it takes no room, so
+        // Said only after 0.4 s (most waits are shorter), over the unseen Back and Next: it takes no room, so
         // nothing moves when it goes.
         <div
           className={`pointer-events-none absolute ${look.inset} top-2 flex`}

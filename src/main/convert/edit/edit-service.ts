@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { videoEditNeedsCopy, type VideoEditSnapshot } from '../../../shared/video-and-sound/video-edit';
 import type { VideoEditsRepo } from '../../db/media/video-edits';
 import type { SourceWrite } from '../../documents/source-write';
 import { log } from '../../logs/log';
 import { errorLine } from '../../plain-errors';
+import { emptyAtStart, removeWorkFile } from '../lighter-copies/quit-removal';
 import type { ConvertService, CopyOptions, ReadWords } from '../plan/convert-service';
 import { editPlan, type EditPlan } from './edit-plan';
 import { keptParts } from '../making/pieced-video';
@@ -48,8 +49,7 @@ export class EditService {
   private readonly work: string;
   constructor(private readonly deps: EditServiceDeps) {
     this.work = join(deps.mediaDir, 'video-edit-work');
-    rmSync(this.work, { recursive: true, force: true });
-    mkdirSync(this.work, { recursive: true });
+    emptyAtStart(this.work);
   }
   resume(): void {
     if (this.timer || this.closed) return;
@@ -178,7 +178,7 @@ export class EditService {
     this.active = { sourceId: pending.mediaId, revision: pending.revision, job: job.id };
     void job.done
       .then(async (result) => {
-        if (result.ok && result.copy) rmSync(result.copy, { force: true });
+        if (result.ok && result.copy) removeWorkFile(result.copy);
         if (!current()) return;
         if (!result.ok) {
           if (!result.stopped) this.fail(pending.mediaId, pending.revision, result.message);

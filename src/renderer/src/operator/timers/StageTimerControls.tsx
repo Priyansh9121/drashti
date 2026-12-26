@@ -24,8 +24,9 @@ import { useOperateOnly } from '../../simple/simple-features-store';
 
 /**
  * What a stage timer counts to, changed in place (Session 55): the time of day a countdown to a time counts to (a time
- * field: each change of it is kept at once), or a countdown's length (kept on Enter or on leaving the field). Esc puts
- * back what it was; what does not read is said, and changes nothing.
+ * field), or a countdown's length, kept on Enter or on leaving the field: the time field holds a whole time after each
+ * figure typed, and every stage screen counted to those on the way (alpha.31). Esc puts back what it was; what does not
+ * read is said, and changes nothing.
  */
 function TargetField({ timer }: { timer: TimerState }) {
   const now = stageTimerTarget(timer);
@@ -72,10 +73,7 @@ function TargetField({ timer }: { timer: TimerState }) {
           value={value}
           className="h-7 w-24 min-w-0 rounded-md border border-field bg-panel-3 px-1.5 text-sm text-fg tabular-nums"
           onChange={(e) => {
-            const text = e.target.value;
-            setTyped(text);
-            // A time of day is kept as soon as the field holds a whole one; a length when it is left or on Enter.
-            if (toTime && text !== '') void keep(text);
+            setTyped(e.target.value);
           }}
           onBlur={() => {
             if (typed !== null) void keep(typed);

@@ -414,31 +414,24 @@ for (const scene of [
       );
       /**
        * For 700 ms: how long each ghost's own animation is (its face's, the paint inside it: operator-bindings.ts), and how
-       * long each copy that goes back into its button takes to be cut down to it (it is in a closed root, so as it is asked).
+       * long each copy that goes back into its button takes to be cut down to it. Both as they are asked: the copy is in a
+       * closed root, and GitHub's Mac can draw no frame in the ghost's 150 ms.
        */
       const leaving = win.evaluate(
         () =>
           new Promise<{ ghosts: number[]; folds: number[] }>((resolve) => {
-            const seen = new Map<Animation, number>();
+            const ghosts: number[] = [];
             const folds: number[] = [];
             const animate = Reflect.get(Element.prototype, 'animate');
             Element.prototype.animate = function (keyframes, options) {
+              const lasts = Number(typeof options === 'number' ? options : options?.duration);
               const cut = Array.isArray(keyframes) && keyframes.some((frame) => 'clipPath' in frame);
               if (cut && this instanceof HTMLElement && this.dataset['leaving'] === 'folds')
-                folds.push(Number(typeof options === 'number' ? options : options?.duration));
+                folds.push(lasts);
+              if (this.closest('[data-operator-motion-paint="ghost"]')) ghosts.push(lasts);
               return animate.call(this, keyframes, options);
             };
-            const from = performance.now();
-            const look = () => {
-              for (const a of document.getAnimations()) {
-                const target = (a.effect as KeyframeEffect | null)?.target;
-                if (target?.closest('[data-operator-motion-paint="ghost"]'))
-                  seen.set(a, Number(a.effect?.getComputedTiming().duration));
-              }
-              if (performance.now() - from < 700) requestAnimationFrame(look);
-              else resolve({ ghosts: [...seen.values()], folds });
-            };
-            look();
+            setTimeout(() => resolve({ ghosts, folds }), 700);
           }),
       );
       await closeLibrary(win);

@@ -1,4 +1,5 @@
 import type { CameraState, DeviceChoice, SoundState } from '../../../shared/stream/stream';
+import { isSystemCopy } from '../../../shared/video-and-sound/sound-devices';
 import { reportInputs, useProgram } from './program-store';
 
 /*
@@ -29,10 +30,7 @@ export async function listDevices(): Promise<void> {
   const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
   const pick = (kind: MediaDeviceKind, fallback: string) =>
     all
-      .filter(
-        (d) =>
-          d.kind === kind && d.deviceId !== '' && d.deviceId !== 'default' && d.deviceId !== 'communications',
-      )
+      .filter((d) => d.kind === kind && d.deviceId !== '' && !isSystemCopy(d.deviceId))
       .map((d, i) => ({ id: d.deviceId, label: d.label || `${fallback} ${i + 1}` }));
   useProgram.setState({
     cameras: pick('videoinput', 'Camera'),
@@ -59,7 +57,8 @@ export async function applyCameraChoice(
   const device = findDevice(choice, useProgram.getState().cameras);
   const key = choice ? `${device?.id ?? 'missing'}@${size.width}x${size.height}` : null;
   const current = useProgram.getState();
-  if (key === cameraFor && (current.camera === 'on' || current.camera === 'none')) return;
+  const again = key === cameraFor;
+  if (again && (current.camera === 'on' || current.camera === 'none')) return;
   cameraFor = key;
   stopCamera();
   if (!choice) {
@@ -73,8 +72,11 @@ export async function applyCameraChoice(
     reportInputs();
     return;
   }
-  useProgram.setState({ camera: 'starting' });
-  reportInputs();
+  // Asked for again (inputs-in-turn.ts): the operator is told it would not start until it does, never "starting" in turns.
+  if (!again) {
+    useProgram.setState({ camera: 'starting' });
+    reportInputs();
+  }
   starting = (async () => {
     let state: CameraState;
     try {
@@ -89,7 +91,7 @@ export async function applyCameraChoice(
       });
       for (const t of stream.getVideoTracks())
         t.addEventListener('ended', () => {
-          // Unplugged: say so, and try again when devices change.
+          // Unplugged: say so; it is looked for again (inputs-in-turn.ts).
           cameraFor = null;
           stopCamera();
           useProgram.setState({ camera: 'missing' });

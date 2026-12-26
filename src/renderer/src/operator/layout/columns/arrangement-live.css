@@ -51,15 +51,8 @@
   aspect-ratio: auto;
   height: round(down, calc(100cqw * 9 / 16), 1px);
 }
-/* Each layout's approved preview cap (arrangement-grid.ts's preview, the grid's --arrangement-preview-max: the frame's
-   width, from 1024 to 1280 px of window), drawn as the review mock draws it (mock.css's .program, min(width, --pmax)):
-   the program keeps LIVE's 12 px sides round the frame and stands centred in its slot. Before this only L took its
-   cap; Q's LIVE was 436 px against 216, S's 250 against 176, and a compact LIVE up to 250 whatever its cap. A layout
-   with no cap (A-D, F, H) has none there, which leaves this max-width invalid at computed-value time and so none
-   (CSS Variables, section 3.1): its picture keeps its slot's whole width, as before. */
 .arrangement-program {
   width: 100%;
-  max-width: calc(var(--arrangement-preview-max) + 24px);
   justify-self: center;
 }
 /* The approved short-window step: give the tool 190 px at 1008 × 681 without moving any control when a cue,
@@ -69,43 +62,6 @@
   :root[data-arrangement='console'] .arrangement-program {
     max-width: 240px;
   }
-}
-.arrangement-live[data-live-presentation='studio'] .arrangement-monitors {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-.arrangement-next {
-  min-width: 0;
-  padding: 12px 0 0 12px;
-  /* The NEXT picture's whole-pixel height is measured from this column's width (BASICS point 10). */
-  container-type: inline-size;
-}
-.arrangement-next h2 {
-  display: flex;
-  height: 24px;
-  margin-bottom: 8px;
-  align-items: center;
-  color: var(--color-next-fg);
-  font-size: 12px;
-  font-weight: 700;
-}
-.arrangement-next [data-testid='arrangement-next-preview'] {
-  position: relative;
-  height: round(down, calc(100cqw * 9 / 16), 1px);
-  overflow: hidden;
-  border: 2px dashed var(--zone-right-next-edge);
-  border-radius: var(--radius-md);
-  background: black;
-}
-.arrangement-next-label {
-  position: absolute;
-  z-index: 1;
-  top: 6px;
-  left: 6px;
-  padding: 1px 5px;
-  background: var(--zone-right-next-edge);
-  color: var(--zone-right-on-next-label);
-  font-size: 11px;
-  font-weight: 700;
 }
 .arrangement-transport {
   min-width: 0;
@@ -134,22 +90,12 @@
 .arrangement-transport [data-testid='up-next-dot'] + span {
   color: var(--color-next-fg);
 }
-.arrangement-live-warnings {
-  flex: none;
-  min-width: 0;
-}
-.arrangement-live-warnings:empty {
-  display: none;
-}
 .arrangement-live-actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
   gap: var(--room-gap, 6px);
   /* 4 px over the 32 px buttons, so the row stays 44 px and nothing under it moves (L's LIVE has no room to spare). */
   padding: var(--room-gap, 4px) var(--room-panel, 12px) calc(var(--room-gap, 4px) + 4px);
-}
-[data-live-presentation='compact'] .arrangement-live-actions {
-  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 .arrangement-live-actions > button {
   position: relative;
@@ -273,15 +219,20 @@
 }
 
 /* LIVE's last row stands off the open tool as Back and Next stand off what is over them: it lay on the tool's own strip.
-   Only while there is one, so LIVE keeps no more room than it has at rest. */
+   Only while there is one, so LIVE keeps no more room than it has at rest. Part of what scrolls, never padding: padding
+   gives nothing up at a squeeze, and past LIVE's foot it brought Windows' scroll bar, and Go and Cancel moved aside. */
 .arrangement-live [data-testid='live-lower-rows']:has(> :not(:empty)) {
-  padding-bottom: 10px;
+  &::after {
+    content: '';
+    display: block;
+    height: 10px;
+  }
   /* With a video input's row over it, LIVE and the open tool's least (live-tool-split.ts) need 756 px of window. In a
      shorter one the row stands whole first: it is 6 px less tall (styles/buttons.css), and the room under it goes,
      to none at 740 px. */
   @media (width >= 1200px) and (700px <= height < 756px) {
-    [data-live-give='row'] ~ & {
-      padding-bottom: clamp(0px, 100vh - 740px, 10px);
+    [data-live-give='row'] ~ &::after {
+      height: clamp(0px, 100vh - 740px, 10px);
     }
   }
 }
@@ -326,6 +277,28 @@
     [data-live-lower] {
     --zone-right-surface: var(--console-s1);
     background-color: transparent;
+  }
+}
+
+/* Where the playing bar's room is under its two lines (a video input's row over it, in a small window), its row closes up
+   into one: Play or Pause, CC, the ⋯ and the slider, in the page's order. The slider's line lay out of sight under the
+   first (alpha.31). The room, and all of LIVE, keep their places; the row's name stays its group's. */
+.arrangement-live [data-testid='time-bar-room'] {
+  container: live-bars / size;
+}
+@container live-bars (height < 64px) {
+  .arrangement-live [data-testid='time-bar-row'] {
+    display: flex;
+    height: 36px;
+    /* Its first line's own 5 px above it (PlayingBars.tsx): Pause stands still as the row closes up, a cue's card come. */
+    padding-block: 5px 3px;
+    & > span[title] {
+      display: none;
+    }
+    /* The slider takes what the keys leave, less than its own 160 px where a scroll bar takes room beside it (Windows). */
+    & > :last-child {
+      min-width: 0;
+    }
   }
 }
 

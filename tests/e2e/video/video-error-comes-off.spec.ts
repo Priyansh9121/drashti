@@ -166,6 +166,62 @@ test('a video cut with no movie box (a copy or a download stopped part-way), put
   }
 });
 
+test('a damaged video passed over with Next before it was taken off, and come back to with Back (Simple Mode’s) or Oops: it comes off then too, with its notice, never up unseen for good, the hall on the picture before it and LIVE on “Starting…”', async () => {
+  test.setTimeout(180_000);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-video-passed-'));
+  const clip = join(dir, 'Placeholder passed over.mp4');
+  writeFileSync(clip, Buffer.alloc(4096, 7));
+  const { app, userData } = await launchApp(SCREENS);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const hall = await audienceScreen(app, win);
+    const beforeId = await wallpaperAndPicture(win, dir);
+    const [id = ''] = await importAndGetIds(win, [clip]);
+    const list = await openNewPlaylist(win, 'Placeholder passed over', id);
+    await win.evaluate(
+      ({ list, mediaId }) =>
+        (globalThis as PageGlobals).drashti.playlists.addItems(list, null, [{ kind: 'media', mediaId }]),
+      { list: list.id, mediaId: beforeId },
+    );
+    const passed = () => logOf(userData).split('not up as the show’s background').length - 1;
+    for (const [n, back] of (['back', 'oops'] as const).entries()) {
+      // It has failed on the hall and in LIVE, and Next is pressed within the second Main waits for the other screens'
+      // word: the log says so, and it is done again on a computer too slow for it.
+      for (let tries = 0; tries < 5 && passed() === n; tries++) {
+        await pictureUp(win, hall.page, beforeId);
+        await row(win, list.item).click();
+        for (const page of [hall.page, win])
+          await page.waitForSelector(`video[data-media-id="${id}"][data-state="failed"]`, {
+            state: 'attached',
+          });
+        await win.getByTestId('show-next').click();
+        await letTimePass(win, 1_500, 'Main’s wait for the other screens’ word');
+      }
+      expect(passed(), 'it was passed over before it was taken off').toBe(n + 1);
+      expect(await backgroundUp(win), 'the next row is up').toBe(beforeId);
+      await dispatch(win, { type: back });
+      expect(await backgroundUp(win), `${back} brings it back`).toBe(id);
+      await expect
+        .poll(() => backgroundUp(win), {
+          timeout: 10_000,
+          message: `come back to with ${back}, it comes off`,
+        })
+        .toBe('none');
+      await expect.poll(() => shown(hall.page, OUT), { timeout: 10_000 }).toBe('WALL');
+      await expect.poll(() => shown(win, LIVE), { timeout: 10_000 }).toBe('WALL');
+      await expect(win.getByText('Starting on the screen')).toHaveCount(0);
+      await expect
+        .poll(() => notices(win), { timeout: 10_000, message: 'a notice names the file and the screen' })
+        .toContainEqual(
+          expect.stringMatching(new RegExp(`Placeholder passed over[\\s\\S]*${hall.name}`, 'u')),
+        );
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test('a video that stops part-way (cut half-way, or damaged in its middle): at its failure it comes off with its sound, the hall never black, and a notice names it and the screen', async () => {
   test.setTimeout(300_000);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-video-part-'));

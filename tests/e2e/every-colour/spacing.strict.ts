@@ -101,9 +101,7 @@ test('controls have room around them at every size, and nothing runs over', asyn
               32,
             );
           const controls = [
-            ...document.querySelectorAll(
-              'button, a[href], input, select, [role="tab"], [role="switch"], [data-testid="arrangement-next-preview"]',
-            ),
+            ...document.querySelectorAll('button, a[href], input, select, [role="tab"], [role="switch"]'),
           ]
             .filter(
               (e) =>

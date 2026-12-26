@@ -79,7 +79,7 @@ export function connectUpdates(): void {
   });
 }
 
-const close = () => {
+export const closeUpdates = () => {
   useUpdates.setState({ open: false });
 };
 
@@ -97,7 +97,7 @@ export function UpdatesDialog() {
     <Dialog
       title="Updates"
       size="md"
-      onClose={close}
+      onClose={closeUpdates}
       closeLabel="Close updates"
       testId="updates-dialog"
       footer={
@@ -112,7 +112,7 @@ export function UpdatesDialog() {
           >
             Check now
           </Button>
-          <Button onClick={close}>Close</Button>
+          <Button onClick={closeUpdates}>Close</Button>
         </>
       }
     >
@@ -184,12 +184,20 @@ export function UpdatesDialog() {
                   Downloaded and checked.
                 </p>
                 {view.install === 'at-quit' ? (
-                  <Toggle
-                    checked={view.installOnQuit}
-                    label="Install it when Drashti quits (Drashti does not start again by itself)"
-                    data-testid="updates-install-on-quit"
-                    onChange={(on) => void window.drashti.updates.setInstallOnQuit(on)}
-                  />
+                  <>
+                    <Toggle
+                      checked={view.installOnQuit}
+                      label="Install it when Drashti quits (Drashti does not start again by itself)"
+                      data-testid="updates-install-on-quit"
+                      onChange={(on) => void window.drashti.updates.setInstallOnQuit(on)}
+                    />
+                    {view.installOnQuit && (
+                      <p className="text-muted">
+                        Once you have quit, leave the computer on for five minutes: nothing on the screen
+                        shows it installing.
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <Notice tone="info">
                     This copy of Drashti is not signed with an Apple Developer ID, so the Mac cannot install

@@ -1,38 +1,13 @@
-import { createContext, useCallback, useContext, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useState, type CSSProperties } from 'react';
 import type { Icon } from '../../ui/drawing/icons';
 import { LayoutGrid, LayoutList, List } from '../../ui/drawing/icons';
 import type { MenuEntry } from '../../ui/dialogs/Menu';
 import { MenuButton } from '../../ui/dialogs/Menu';
 import { readPersisted, usePersistentState, writePersisted } from '../../ui/panels/persist';
-import type { FilmstripPresentation } from '../rows/filmstrip';
 
 import { PLAYLIST_LAYOUTS, type PlaylistLayout } from './playlist-layout-geometry';
 
 export { PLAYLIST_LAYOUTS, type PlaylistLayout };
-const DefaultLayout = createContext<PlaylistLayout>('list');
-const DefaultPreviewWidth = createContext(208);
-const DefaultFilmstrip = createContext<FilmstripPresentation>(null);
-
-/** A middle-column default only; a playlist's explicit View choice always takes precedence. */
-export function PlaylistLayoutDefault({
-  layout,
-  previewWidth = 208,
-  filmstrip = null,
-  children,
-}: {
-  layout: PlaylistLayout;
-  previewWidth?: number;
-  filmstrip?: FilmstripPresentation;
-  children: ReactNode;
-}) {
-  return (
-    <DefaultLayout value={layout}>
-      <DefaultPreviewWidth value={isPlaylistPreviewWidth(previewWidth) ? previewWidth : 208}>
-        <DefaultFilmstrip value={filmstrip}>{children}</DefaultFilmstrip>
-      </DefaultPreviewWidth>
-    </DefaultLayout>
-  );
-}
 
 export const isPlaylistLayout = (value: unknown): value is PlaylistLayout =>
   PLAYLIST_LAYOUTS.some((layout) => layout === value);
@@ -41,19 +16,16 @@ export const isPlaylistPreviewWidth = (value: unknown): value is number =>
 
 /** Display preferences only: never edits a playlist, its marks or the live engine. */
 export function usePlaylistLayout(key: string) {
-  const defaultLayout = useContext(DefaultLayout);
-  const defaultWidth = useContext(DefaultPreviewWidth);
-  const defaultFilmstrip = useContext(DefaultFilmstrip);
   const storedKey = `playlist.layout.${key}`;
   const [selection, setSelection] = useState(() => ({
     key: storedKey,
-    layout: readPersisted<PlaylistLayout | null>(storedKey, null, isPlaylistLayout),
+    layout: readPersisted<PlaylistLayout>(storedKey, 'list', isPlaylistLayout),
   }));
   let layout = selection.layout;
   // The same OpenPlaylist stays mounted on a direct playlist switch. Read its own preference
   // before rendering children, without writing a value inherited from the previous playlist.
   if (selection.key !== storedKey) {
-    layout = readPersisted<PlaylistLayout | null>(storedKey, null, isPlaylistLayout);
+    layout = readPersisted<PlaylistLayout>(storedKey, 'list', isPlaylistLayout);
     setSelection({ key: storedKey, layout });
   }
   const setLayout = useCallback(
@@ -63,23 +35,9 @@ export function usePlaylistLayout(key: string) {
     },
     [storedKey],
   );
-  const [storedWidth, setStoredWidth] = usePersistentState<number | null>(
-    'playlist.previewWidth',
-    null,
-    isPlaylistPreviewWidth,
-  );
-  const width = storedWidth ?? defaultWidth;
-  const setWidth = useCallback((next: number) => setStoredWidth(next), [setStoredWidth]);
+  const [width, setWidth] = usePersistentState('playlist.previewWidth', 208, isPlaylistPreviewWidth);
   const style = { '--playlist-preview-width': `${width}px` } as CSSProperties;
-  const shownLayout = layout ?? defaultLayout;
-  return {
-    layout: shownLayout,
-    setLayout,
-    width,
-    setWidth,
-    style,
-    filmstrip: shownLayout === 'grid' ? defaultFilmstrip : null,
-  };
+  return { layout, setLayout, width, setWidth, style };
 }
 
 /** Each view's name, as its menu choice says it and the button's name and tooltip do. */

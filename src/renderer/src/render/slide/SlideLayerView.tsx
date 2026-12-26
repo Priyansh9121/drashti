@@ -944,11 +944,13 @@ export function SlideLayerView({
   const picturesBy = fade?.picturesBy;
   const initialPictures = fade?.initial === true;
   const onKey = on ? keyOf(on) : null;
-  // The slide before while the new one waits (null: none); a screen that has just come up tells its slide at once.
-  const drawnNow = waiting && !initialPictures ? (off ? keyOf(off) : null) : onKey;
+  // The slide before while the new one waits (null: none). Of its very first one nothing is told until it is drawn: it
+  // may have come from the main picture into the box, or back, where the hall saw it.
+  const drawnNow = waiting ? (off ? keyOf(off) : null) : onKey;
+  const firstWaits = waiting && initialPictures;
   useLayoutEffect(() => {
-    onDrawn?.(drawnNow);
-  }, [drawnNow, onDrawn]);
+    if (!firstWaits) onDrawn?.(drawnNow);
+  }, [firstWaits, drawnNow, onDrawn]);
   const shaderFailure = useCallback(
     (kind: Phase2TransitionKind, what: EffectFailure) =>
       setEffectFailures((old) => effectFailed(old, kind, what, onKey)),

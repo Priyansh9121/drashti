@@ -7,6 +7,7 @@ import { useEngine } from '../../engine/engine-store';
 import { api } from '../device';
 import { oneAtATime } from '../one-at-a-time';
 import { onListsChanged, onOnline } from '../feed';
+import { ReadAgain } from '../read-again';
 import { forgetDocs, gateDocs } from './phone-tools-store';
 
 /*
@@ -134,9 +135,12 @@ function catchUp(): void {
   if (v) void loadDoc(v.presentationId);
 }
 
+const listsAgain = new ReadAgain();
+
 async function readPlaylists(): Promise<void> {
   if (!mayRead()) return;
   const r = await api<{ playlists: PlaylistNode[] }>('/api/v1/playlists');
+  listsAgain.after(r, () => void loadPlaylists());
   if (!r.ok) return;
   const lists = r.playlists.filter((p) => !p.template);
   const { playlistId } = useRemote.getState();
@@ -152,6 +156,7 @@ async function readPlaylists(): Promise<void> {
 }
 
 let itemsRead = 0;
+const itemsAgain = new ReadAgain();
 
 export async function showPlaylist(playlistId: string | null): Promise<void> {
   if (playlistId === null) {
@@ -160,6 +165,7 @@ export async function showPlaylist(playlistId: string | null): Promise<void> {
   }
   if (useRemote.getState().playlistId !== playlistId) {
     useRemote.setState({ playlistId, items: null });
+    itemsAgain.stop();
   }
   await refreshPlaylist(playlistId);
 }
@@ -171,7 +177,11 @@ export async function refreshPlaylist(playlistId: string): Promise<void> {
   const r = await api<{ items: PlaylistItemInfo[] }>(
     `/api/v1/playlists/${encodeURIComponent(playlistId)}/items`,
   );
-  if (r.ok && read === itemsRead && useRemote.getState().playlistId === playlistId) {
+  if (read !== itemsRead || useRemote.getState().playlistId !== playlistId) return;
+  itemsAgain.after(r, () => {
+    if (mayRead()) void refreshPlaylist(playlistId);
+  });
+  if (r.ok) {
     useRemote.setState({ items: r.items });
     catchUpLive();
   }
@@ -187,13 +197,16 @@ function catchUpLive(): void {
   if (v?.item && viewing?.presentationId === v.presentationId && viewing.item === null) view(v, false);
 }
 
+const docAgain = new ReadAgain();
+
 async function loadDoc(presentationId: string): Promise<void> {
   if (!mayRead()) return;
   const r = await api<{ presentation: PresentationDoc }>(
     `/api/v1/presentations/${encodeURIComponent(presentationId)}`,
   );
-  if (r.ok && useRemote.getState().viewing?.presentationId === presentationId)
-    useRemote.setState({ doc: r.presentation });
+  if (useRemote.getState().viewing?.presentationId !== presentationId) return;
+  docAgain.after(r, () => void loadDoc(presentationId));
+  if (r.ok) useRemote.setState({ doc: r.presentation });
 }
 
 /** Show a playlist item's slides (it does not go live until a slide is tapped); on a phone, on the Show tab. */
@@ -202,12 +215,14 @@ export function view(viewing: Viewing, toShowTab = true): void {
   useRemote.setState(toShowTab ? { viewing, tab: 'show' } : { viewing });
   if (before?.presentationId !== viewing.presentationId) {
     useRemote.setState({ doc: null });
+    docAgain.stop();
     void loadDoc(viewing.presentationId);
   }
 }
 
 /** Mode and screen changes can arrive together: never let an older hall answer win a race. */
 const loadHall = oneAtATime(readHall);
+const hallAgain = new ReadAgain();
 
 async function readHall(): Promise<void> {
   const r = await api<{
@@ -217,6 +232,7 @@ async function readHall(): Promise<void> {
     stageGroupId?: string | null;
     simple?: RemoteSimple | null;
   }>('/api/v1/hall');
+  hallAgain.after(r, () => void loadHall().then(catchUp));
   if (!r.ok) return;
   const { hall, viewing } = useRemote.getState();
   const simple = r.simple ?? null;
@@ -304,7 +320,7 @@ const refreshLists = oneAtATime(async () => {
   libraryChanged = null;
   lastRefreshAt = Date.now();
   await loadHall();
-  // Its hall not heard (the read failed): nothing let go or read, until the next change or connection.
+  // Its hall not heard (the read failed): nothing let go or read until one is (hallAgain).
   if (!hallKnown) return;
   // This connection's first hall heard here (its own first read failed): its reads too, every row let go (S2).
   if (!caughtUp) {
@@ -352,7 +368,7 @@ export function startRemote(): void {
     // presentation. Then what Pro Mode shows, read afresh: the playlists, the slides shown, the rows' pages (MUST-3).
     hallKnown = false;
     caughtUp = false;
-    // Its hall not heard (the read failed): nothing let go or read until the next hall is heard (catchUp, S2).
+    // Its hall not heard (the read failed): nothing let go or read until one is (hallAgain; S2).
     void loadHall().then(catchUp);
   });
   onListsChanged((what, ids) => {

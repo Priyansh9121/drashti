@@ -40,6 +40,7 @@ describe('what plays as it is and what is converted by itself (alpha.20, x47)', 
       height: 360,
       still: false,
       interlaced: true,
+      coloursTaken: 'smpte170m',
       fps: 10,
     });
     expect(parseFfmpegInfo(MPEG2_BOTTOM).video).toMatchObject({ codec: 'mpeg2video', interlaced: true });
@@ -54,6 +55,7 @@ describe('what plays as it is and what is converted by itself (alpha.20, x47)', 
       height: 360,
       still: false,
       interlaced: true,
+      coloursTaken: 'smpte170m',
       fps: 10,
     });
     expect(parseFfmpegInfo(H264_8K).video).toEqual({
@@ -62,6 +64,7 @@ describe('what plays as it is and what is converted by itself (alpha.20, x47)', 
       width: 7680,
       height: 4320,
       still: false,
+      coloursTaken: 'bt709',
       fps: 10,
     });
   });

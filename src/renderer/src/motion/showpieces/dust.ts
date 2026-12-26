@@ -1,5 +1,6 @@
 import { CONSOLE_GLIDE30 } from '../console/console-motion';
 import { trackConsoleAnimation30 } from '../console/console-transition';
+import { besideLive31 } from './beside-live';
 import { showpiece31 } from './showpiece';
 import { gapOf31, slideFrames31, slides31, type SlidingRow31 } from '../cards/slide-beside';
 
@@ -221,11 +222,16 @@ const SHOW_BAR = ':is([data-testid="layer-bar"], [data-testid="simple-buttons"])
 /** Where the grains may fly round these rows. */
 function roomRound(boxes: readonly DOMRect[]): { left: number; top: number; right: number; bottom: number } {
   const floor = document.querySelector(SHOW_BAR)?.getBoundingClientRect().top ?? innerHeight;
+  const left = Math.min(...boxes.map((b) => b.left));
+  const top = Math.min(...boxes.map((b) => b.top));
+  const right = Math.max(...boxes.map((b) => b.right));
+  const bottom = Math.max(...boxes.map((b) => b.bottom));
+  const room = besideLive31({ left, top, right, bottom });
   return {
-    left: Math.max(0, Math.min(...boxes.map((b) => b.left)) - ROOM.left),
-    top: Math.max(0, Math.min(...boxes.map((b) => b.top)) - ROOM.top),
-    right: Math.min(innerWidth, Math.max(...boxes.map((b) => b.right)) + ROOM.right),
-    bottom: Math.min(innerHeight, floor, Math.max(...boxes.map((b) => b.bottom)) + ROOM.bottom),
+    left: Math.max(room.left, left - ROOM.left),
+    top: Math.max(room.top, top - ROOM.top),
+    right: Math.min(room.right, right + ROOM.right),
+    bottom: Math.min(room.bottom, floor, bottom + ROOM.bottom),
   };
 }
 

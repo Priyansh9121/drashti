@@ -120,6 +120,8 @@
 
 .made-line {
   display: flex;
+  /* Never less than its colours, which go on in a second row in a small window: they lay over the button above. */
+  flex-shrink: 0;
   min-height: 36px;
   align-items: center;
   justify-content: space-between;

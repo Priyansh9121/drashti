@@ -152,6 +152,7 @@ The 48, as the studio lists them:
 2. Choose the input by its small live picture, and give it a name, such as "Input 1".
 3. Press **Add to Media**. Nothing goes up yet.
 4. In **Media**, click it to put it up.
+5. The button **… on the audience** under LIVE puts the chosen input up, and off again: a video that was up goes on from where it was.
 
 ![The tool buttons, with Add a Video Input… in the open Video inputs tool](../screenshots/manual-more-tools.png)
 

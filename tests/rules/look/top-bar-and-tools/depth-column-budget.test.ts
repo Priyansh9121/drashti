@@ -155,8 +155,8 @@ const px = (value: string) => {
 /** How each column is spelt in look-depth.css, its content's viewport, and its index in BOXES. */
 const MIDDLE = "[data-testid='column-middle']";
 /**
- * What a window puts in the middle is the middle's viewport in Depth: a main (the operator's, Simple Mode's) or the
- * practice show's section of slides (practice/PracticeShow.tsx). MIDDLES below reads each window's.
+ * What a window puts in the middle is the middle's viewport in Depth: a main (the operator's, Simple Mode's and the
+ * practice show's slides). MIDDLES below reads each window's; the spelling takes a section too, as look-depth.css does.
  */
 const MIDDLE_CHILD = ':is(main, section)';
 const ZONES = {
@@ -334,9 +334,9 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
     );
   });
 
-  it('the practice show’s middle (a section) has Depth’s viewport, as the others’ main does: the divider’s 24 px once', () => {
-    expect(MIDDLES, 'what each window puts in the middle: no other is a section').toEqual({
-      'practice/PracticeShow.tsx': 'section',
+  it('the practice show’s middle has Depth’s viewport, as the others’ main does: the divider’s 24 px once', () => {
+    expect(MIDDLES, 'what each window puts in the middle').toEqual({
+      'practice/PracticeShow.tsx': 'main',
       'simple/SimpleApp.tsx': 'main',
     });
     // alpha.29: Pro Mode lays out the owner-approved arrangement, not Columns. Its middle slot is the same main

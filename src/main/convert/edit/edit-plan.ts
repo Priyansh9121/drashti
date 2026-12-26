@@ -59,7 +59,11 @@ export function editPlan(input: EditPlanInput): EditPlan {
   const target = alpha ? 'webm' : 'mp4';
   const p = r.picture;
   const frame = videoFrameSize(input.frame ?? p.frame, video);
+  // What the film leaves out of its colours is said of its copy: cropped small or framed large, the copy was taken the
+  // other way (HD's for SD's) and its colours moved (alpha.31).
+  const taken = video.coloursTaken;
   const prep = [
+    ...(taken ? [`setparams=color_primaries=${taken}:color_trc=${taken}:colorspace=${taken}`] : []),
     `trim=duration=${seconds(sourceEndMs - sourceStartMs)}`,
     `setpts=(PTS-STARTPTS)/${String(r.speed)}`,
     `fps=fps=source_fps*${String(r.speed)}`,

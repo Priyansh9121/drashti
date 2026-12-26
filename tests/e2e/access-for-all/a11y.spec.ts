@@ -1,7 +1,7 @@
 import { ACTIVE_APPEARANCES, DEFAULT_LIGHT, DEFAULT_DARK } from '../helpers/seeing/approved-appearance-axis';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type JSHandle, type Page } from '@playwright/test';
+import type { BrowserWindow } from 'electron';
 import { familyOf } from '../../../src/shared/appearance/colours/appearances';
-import { contrastRatio, over } from '../../../src/shared/words/contrast';
 import { expectNoSeriousA11yIssues } from '../helpers/a11y';
 import {
   chooseMenuItem,
@@ -11,7 +11,9 @@ import {
   operatorReady,
   type PageGlobals,
 } from '../helpers/helpers';
+import { PLAIN_COLOURS } from '../helpers/seeing/pixels';
 import { openEditor, openToolPanel } from '../helpers/seeing/tool-window';
+import { onWhatIsDrawn, withoutWords } from '../helpers/seeing/under-words';
 import { livelyOnAChip, watchMovement } from '../helpers/seeing/watch-movement';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 
@@ -240,10 +242,13 @@ for (const size of [
 const CATALOGUE = ACTIVE_APPEARANCES;
 const CATALOGUE_FAMILIES = [...new Set(CATALOGUE.map(familyOf))];
 
+/** The mark on a key whose picture is up. */
+const LIT = '[class~="bg-live-edge"]';
+
 // The lit PiP opener has its own translucent fill: check its actual hover surface as well as the token rules.
 for (const family of CATALOGUE_FAMILIES) {
   test(`alpha.28 lit PiP opener contrast, including hover (${family})`, async () => {
-    const { app } = await launchApp();
+    const { app } = await launchApp({}, undefined, {}, PLAIN_COLOURS);
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
@@ -252,6 +257,7 @@ for (const family of CATALOGUE_FAMILIES) {
         (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'showPip', source: { kind: 'slides' } }),
       );
       expect(result.ok).toBe(true);
+      const operator = (await app.browserWindow(win)) as JSHandle<BrowserWindow>;
       for (const appearance of CATALOGUE.filter((a) => familyOf(a) === family)) {
         await chooseMenuItem(app, `appearance-${appearance.id}`);
         await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance.id);
@@ -265,58 +271,19 @@ for (const family of CATALOGUE_FAMILIES) {
             `lit PiP ${hovered ? 'hover ' : ''}${appearance.id}`,
             '[data-testid="open-pip"]',
           );
-          // Axe cannot always resolve a translucent control over a gradient. Resolve the rendered colours and
-          // measure both header ends (and the moving touch), rather than treating an incomplete axe result as proof.
-          const colours = await opener.evaluate((el) => {
-            const canvas = document.createElement('canvas');
-            canvas.width = canvas.height = 1;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) throw new Error('No colour resolver');
-            const read = (colour: string) => {
-              ctx.clearRect(0, 0, 1, 1);
-              ctx.fillStyle = colour;
-              ctx.fillRect(0, 0, 1, 1);
-              const rgba = ctx.getImageData(0, 0, 1, 1).data;
-              return {
-                hex: `#${[...rgba]
-                  .slice(0, 3)
-                  .map((v) => v.toString(16).padStart(2, '0'))
-                  .join('')}`,
-                alpha: (rgba[3] ?? 0) / 255,
-              };
-            };
-            const style = getComputedStyle(el);
-            const dot = el.querySelector('[class~="bg-live-edge"]');
-            const under = [];
-            for (
-              let parent = el.parentElement;
-              parent && !parent.matches('[data-header]');
-              parent = parent.parentElement
-            )
-              under.push(read(getComputedStyle(parent).backgroundColor));
-            return {
-              fg: read(style.color),
-              bg: read(style.backgroundColor),
-              mark: dot ? read(getComputedStyle(dot).backgroundColor) : null,
-              under,
-            };
-          });
-          for (const behind of [appearance.decoration.header, appearance.decoration['header-2']]) {
-            const ground = colours.under.reduceRight(
-              (base, fill) => over(fill.hex, fill.alpha, base),
-              behind,
-            );
-            const fill = over(colours.bg.hex, colours.bg.alpha, ground);
-            expect(
-              contrastRatio(colours.fg.hex, fill),
-              `${appearance.id}: ${hovered ? 'hovered' : 'resting'} PiP words on ${behind}`,
-            ).toBeGreaterThanOrEqual(4.5);
-            expect(colours.mark, 'the lit state has its mark').not.toBeNull();
-            expect(
-              contrastRatio(colours.mark?.hex ?? '#000000', fill),
-              `${appearance.id}: ${hovered ? 'hovered' : 'resting'} PiP mark on ${behind}`,
-            ).toBeGreaterThanOrEqual(3);
-          }
+          // Axe cannot always resolve a translucent control over a gradient, and the bar of a colour of glass is one that is
+          // seen through: the words and the mark are read on every pixel under them, as they are drawn.
+          const how = `${appearance.id}: ${hovered ? 'hovered' : 'resting'} PiP`;
+          expect(await opener.evaluate((el) => el.matches(':hover'))).toBe(hovered);
+          const bare = await withoutWords(win, '[data-testid="open-pip"]', LIT);
+          const { words, mark } = await onWhatIsDrawn(operator, opener, LIT);
+          await bare.evaluate((el) => (el as Element).remove());
+          expect(words.ratio, `${how} words ${words.ink} on ${words.ground}`).toBeGreaterThanOrEqual(4.5);
+          expect(mark, 'the lit state has its mark').not.toBeNull();
+          expect(
+            mark?.ratio,
+            `${how} mark ${mark?.ink ?? ''} on ${mark?.ground ?? ''}`,
+          ).toBeGreaterThanOrEqual(3);
         }
       }
     } finally {

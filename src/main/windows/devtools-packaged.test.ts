@@ -8,8 +8,9 @@ import { secureWebPreferences } from './web-preferences';
 /*
  * No Developer Tools in a packaged Drashti (the owner's item 9, ELEC1-A; the security audit's ELEC-1): the Diagnostics
  * menu, Main's and a node's (only with the diagnostics switch), leaves out Toggle Developer Tools, and every window's
- * page is made with devTools off, so nothing else opens them either. The watchdog check, the crash buttons and the
- * gallery stay: they are what the guides use. A development run (Electron's own executable, the tests') keeps them.
+ * page is made with devTools off, so nothing else opens them either. Main's leaves out the parts' gallery with them
+ * (alpha.31). The watchdog check and the crash buttons stay: they are what the guides use. A development run
+ * (Electron's own executable, the tests') keeps them all.
  */
 
 let packagedNow = false;
@@ -50,6 +51,7 @@ const mainActions: MenuActions = {
   backUpLibrary: nothing,
   restoreLibrary: nothing,
   useAsNode: nothing,
+  anotherGmail: nothing,
   scheduledBackups: nothing,
   eventsOut: nothing,
   dropFolder: nothing,
@@ -93,9 +95,14 @@ describe('Toggle Developer Tools in the Diagnostics menu (ELEC1-A)', () => {
     install();
     const shipped = diagnosticsMenu();
     expect(shipped).not.toContain('toggleDevTools');
-    // Only the item, with the separator it would have left at the end: the watchdog check, crash buttons, gallery.
-    expect(shipped.at(-1)).not.toBe('-');
-    expect(shipped).toEqual(developed.slice(0, developed.at(-2) === '-' ? -2 : -1));
+    // Only what is for whoever builds Drashti, with the separator it would have left at the end: the watchdog check
+    // and the crash buttons stay.
+    expect(shipped).not.toContain('Component Gallery');
+    const gone = developed.findLastIndex((item) => item === '-');
+    expect(developed.slice(gone + 1).filter((item) => item !== 'Component Gallery')).toEqual([
+      'toggleDevTools',
+    ]);
+    expect(shipped).toEqual(developed.slice(0, gone));
     expect(shipped).toContain('Run Watchdog Self-Test');
   });
 });

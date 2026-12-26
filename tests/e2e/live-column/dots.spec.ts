@@ -48,6 +48,8 @@ test.beforeEach(async () => {
   await setUpScreen(win, 'Main Hall', 0);
   hall = await outputPage(app);
   await outputReady(hall);
+  // Movement allowed, whatever this computer asks for: with less of it the numbers do not bounce as they settle.
+  await hall.emulateMedia({ reducedMotion: 'no-preference' });
   // The hall's own size, whatever this computer's display is.
   const cdp = await hall.context().newCDPSession(hall);
   await cdp.send('Emulation.setDeviceMetricsOverride', {

@@ -45,6 +45,57 @@ it.each(['NW-19', 'NW-20', 'OB-07', 'RP-05'])(
     expect(JSON.stringify(grown)).not.toBe(JSON.stringify(normal));
   },
 );
+it.each([
+  ['RP-01', 34],
+  ['RP-02', 34],
+  ['RP-03', 34],
+  ['RP-04', 34],
+  ['RP-05', 34],
+  ['RP-06', 34],
+  ['RP-07', 34],
+  ['RP-08', 34],
+  ['OB-02', 33],
+  ['OB-04', 35],
+  ['OB-15', 46],
+])('%s widens its plate for a long name and leaves what stands beside it in its place', (id, drawnWidth) => {
+  const left = (piece: Piece30) => Number(/left:([-\d.]+)cqw/.exec(piece.r)?.[1]);
+  for (const ph of ['in', 'rest', 'next', 'out']) {
+    const normal = draw(id, {}, ph),
+      grown = draw(id, { [id]: 70 }, ph);
+    expect(grown).toHaveLength(normal.length);
+    const plates = normal.flatMap((piece, i) => {
+      const long = grown[i];
+      return long ? [[piece, long] as const] : [];
+    });
+    expect(plates.some(([a, b]) => width(a) === drawnWidth && width(b) === 70)).toBe(true);
+    // the plate begins where it did, joined to its coin or its lamp; round things keep their size
+    for (const [a, b] of plates)
+      if (a.fit) expect(left(b)).toBe(left(a));
+      else expect(width(b)).toBe(width(a));
+  }
+});
+it('NW-02 keeps its five cubes cubes for a long name, their fronts in the plane they had', () => {
+  const order = (piece: Piece30) => Number(/z-index:(\d+)/.exec(piece.o)?.[1]);
+  expect(draw('NW-02', {}, 'next').map(order)).toEqual([0, 1, 2, 3, 4]);
+  // Of two neighbours the one nearer the middle of the screen is in front: no side stands over a letter.
+  expect(draw('NW-02', { 'NW-02': 70 }, 'next').map(order)).toEqual([0, 1, 2, 6, 5]);
+  // The side that turns into the front has the front's gold lines all the way.
+  const lined = (ph: string) =>
+    draw('NW-02', {}, ph).map(({ faces }) =>
+      faces.some(({ f }) => f.includes('rotateY(90deg)') && f.includes('box-shadow')),
+    );
+  expect(lined('next')).toEqual(Array(5).fill(true));
+  expect(lined('rest')).toEqual(Array(5).fill(false));
+  const [cube] = draw('NW-02', { 'NW-02': 70 }, 'next');
+  const face = (turn: string) => cube?.faces.find(({ f }) => f.includes(turn))?.f ?? '';
+  expect(cube && width(cube)).toBe(14);
+  for (const turn of ['rotateY(90deg)', 'rotateY(-90deg)']) expect(face(turn)).toMatch(/width:14(\.0+)?cqw/);
+  const [back = 0, front = 0] = [
+    ...(cube?.faces.at(-1)?.f ?? '').matchAll(/translateZ\(([-\d.]+)cqw\)/g),
+  ].map((m) => Number(m[1]));
+  expect(back + front).toBeCloseTo(3.6);
+  expect(cube?.r).toContain(`transform-origin:50% 50% ${String(back)}cqw`);
+});
 it('NW03 fits all shaped glyphs in one common current/next group with an inset viewport', () => {
   const art = JSON.stringify(draw('NW-03'));
   expect(art).toContain('data-lt-fit-group=');
@@ -111,4 +162,18 @@ it('NW03 gives wide native clusters their measured tiles rather than shrinking e
   expect(pieces[2]?.r).toContain('width:1.94cqw');
   expect(pieces[3]?.r).toContain('left:12cqw');
   expect(pieces[3]?.r).toContain('width:7.94cqw');
+});
+
+it('NW-17 takes a side’s gold lines away with the name on it, so the top it turns into is plain, as at rest', () => {
+  const lined = (ph: string) =>
+    draw('NW-17', {}, ph).map(({ faces }) =>
+      faces.map(({ f, t }) => f.includes('box-shadow') || t.includes('box-shadow')),
+    );
+  const [bottom, left, right, top, back, front] = [true, false, false, false, true, true];
+  for (const ph of ['in', 'rest', 'next', 'out'])
+    expect(lined(ph), ph).toEqual(Array(10).fill([bottom, left, right, top, back, front]));
+  for (const { faces } of draw('NW-17', {}, 'next')) {
+    expect(faces.at(-1)?.f).not.toContain('box-shadow');
+    expect(faces.at(-1)?.t).toMatch(/^<div style="[^"]*opacity:0;animation:fadeOut [^"]*">.*box-shadow/s);
+  }
 });

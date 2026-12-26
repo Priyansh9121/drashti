@@ -242,7 +242,7 @@ export class AppearanceService {
         '--console-primary-image': paints.acbi,
         '--wordmark': paints.hdt,
         '--wordmark-rule': paints.hdd,
-        ...(approved ? {} : ownCombinationVars(shown, this.settings.arrangement)),
+        ...(approved ? {} : ownCombinationVars(shown)),
         ...(approved ? {} : ownSigns31(paints)),
       },
       motion: this.settings.motion,
@@ -383,11 +383,6 @@ export class AppearanceService {
     return true;
   }
 
-  /** The Layout: Saral is the only one (alpha.30), so there is nothing to change. */
-  setLayout(layout: string): boolean {
-    return layout === 'saral';
-  }
-
   /** One of Drashti's own windows: told of every change until it closes, in the colour it `keepsTo` if it has one. */
   track(win: AppearanceWindow, keepsTo?: string): void {
     if (this.windows.has(win)) return;
@@ -405,10 +400,20 @@ export class AppearanceService {
     });
   }
 
+  /** The last writing failed (a full disk). */
+  private unkept = false;
+
+  /** As Drashti quits: what could not be written is written now, if it can be. */
+  stop(): void {
+    if (this.unkept) this.keep();
+  }
+
   private keep(): void {
     try {
       writeAppearance(this.deps.userData, this.settings);
+      this.unkept = false;
     } catch (error) {
+      this.unkept = true;
       this.deps.say(`Appearance: the choice could not be kept for the next start (${String(error)})`);
     }
   }

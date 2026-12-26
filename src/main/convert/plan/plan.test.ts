@@ -31,13 +31,16 @@ const HEIC_TILES = `  Duration: N/A, start: 0.000000, bitrate: N/A
 const TIFF_ALPHA = `  Duration: N/A, bitrate: N/A
   Stream #0:0: Video: tiff, rgba, 64x48 [SAR 1:1 DAR 4:3], 25 fps, 25 tbr, 25 tbn`;
 
+/** A small film that says nothing of its colours: SD's. */
+const SMALL = { width: 320, height: 180, still: false, coloursTaken: 'smpte170m', fps: 25 };
+
 describe('what FFmpeg says a file holds', () => {
   it('reads the duration, the picture and the sound', () => {
     // These texts start at the duration: no Input line, so no container (Session 50 reads it).
     expect(parseFfmpegInfo(PRORES)).toEqual({
       container: null,
       durationMs: 2000,
-      video: { codec: 'prores', pixFmt: 'yuv422p10le', width: 320, height: 180, still: false, fps: 25 },
+      video: { ...SMALL, codec: 'prores', pixFmt: 'yuv422p10le' },
       audio: { codec: 'pcm_s16le' },
     });
     expect(parseFfmpegInfo(AVI).video).toMatchObject({ codec: 'mpeg4', pixFmt: 'yuv420p', width: 320 });
@@ -55,6 +58,27 @@ describe('what FFmpeg says a file holds', () => {
       width: 3000,
       height: 2000,
     });
+  });
+
+  it('takes the colours the player takes of a film that says none: by its height, of a VP9 or AV1 always HD’s', () => {
+    const film = (codec: string, says: string, height: number) =>
+      parseFfmpegInfo(
+        `  Stream #0:0: Video: ${codec}, yuv420p(${says}), 1280x${String(height)}, 25 fps, 25 tbr, 1k tbn`,
+      ).video?.coloursTaken;
+    const both = (codec: string, says: string) => [360, 720].map((height) => film(codec, says, height));
+    expect(both('h264 (High)', 'progressive')).toEqual(['smpte170m', 'bt709']);
+    expect(both('vp8', 'tv, progressive')).toEqual(['smpte170m', 'bt709']);
+    expect(both('vp9 (Profile 0)', 'tv, progressive')).toEqual(['bt709', 'bt709']);
+    expect(both('av1 (Main)', 'tv')).toEqual(['bt709', 'bt709']);
+    // One of the three named: a VP9 is shown by it, a VP8 or an AV1 as if it said nothing.
+    expect(both('vp8', 'tv, smpte170m/unknown/unknown, progressive')).toEqual(['smpte170m', 'bt709']);
+    expect(both('vp9 (Profile 0)', 'tv, bt470bg/unknown/unknown, progressive')).toEqual([
+      'smpte170m',
+      'smpte170m',
+    ]);
+    expect(both('av1 (Main)', 'tv, smpte170m/unknown/unknown, progressive')).toEqual(['bt709', 'bt709']);
+    // All three named: they go with it as they are.
+    expect(both('av1 (Main)', 'tv, smpte170m/smpte170m/bt709, progressive')).toEqual([undefined, undefined]);
   });
 
   it('knows transparency from the pixel format', () => {
@@ -88,7 +112,7 @@ describe('a title that poses as FFmpeg’s own words', () => {
     expect(parseFfmpegInfo(POSING)).toEqual({
       container: 'mov,mp4,m4a,3gp,3g2,mj2',
       durationMs: 4000,
-      video: { codec: 'h264', pixFmt: 'yuv420p', width: 320, height: 180, still: false, fps: 25 },
+      video: { ...SMALL, codec: 'h264', pixFmt: 'yuv420p' },
       audio: { codec: 'aac' },
     });
     expect(streamLines(POSING)).toHaveLength(2);
@@ -111,6 +135,7 @@ describe('a video whose cover picture comes first', () => {
       width: 640,
       height: 360,
       still: false,
+      coloursTaken: 'bt709',
       fps: 25,
     });
     // Its copy is made of its moving picture (FFmpeg's V: never a cover), as its keyframes are listed from it.

@@ -86,7 +86,8 @@ async function screens(app: ElectronApplication): Promise<{ audience: Page; stag
 
 /** Two screens (audience and stage), and the placeholder sabha with a video. */
 async function setUp(win: Page) {
-  const show = await setUpPlaceholderShow(win, { video: true });
+  // Long enough to play still when a slow computer puts it back: over by then, it goes on from where it was taken off.
+  const show = await setUpPlaceholderShow(win, { video: true, videoSeconds: 30 });
   await setUpScreen(win, 'Main Hall', 0);
   await setUpScreen(win, 'Stage', 1);
   await win.evaluate(async () => {
@@ -283,9 +284,6 @@ test('a short sabha in Simple Mode with the keys only, and nothing can be broken
         names: (await d.library.listPresentations()).length,
         // Session 8: kirtans, screens' languages, templates and the setup wizard.
         kirtan: await d.kirtans.setDetails(welcomeId, null),
-        translit: await d.kirtans.makeTransliteration(welcomeId, 'plain', 'replace'),
-        translitStyle: await d.kirtans.setTranslitStyle('iso'),
-        category: await d.kirtans.addCategory('Placeholder category'),
         languages: await d.screens.setGroupLanguages('x', ['gu']),
         template: await d.playlists.saveAsTemplate('x', { name: 'Placeholder', slots: [] }),
         fromTemplate: await d.playlists.newFromTemplate('x', 'Placeholder', null),
@@ -311,9 +309,6 @@ test('a short sabha in Simple Mode with the keys only, and nothing can be broken
     screens: no,
     sound: true,
     kirtan: no,
-    translit: no,
-    translitStyle: no,
-    category: no,
     languages: no,
     template: no,
     fromTemplate: no,
@@ -485,4 +480,50 @@ test('Pro Mode on Simple Mode’s own screen, by keyboard alone: one press of En
   await expect(win.getByTestId('simple-mode')).toHaveCount(0);
   expect(await modeOf(win)).toBe('pro');
   await app.close();
+});
+
+// Its Next goes on with the show whatever is open, and Pro Mode's starts what is open: a row chosen before Simple Mode
+// came was still the chosen one, and Next put its first slide up in the hall (alpha.31).
+test('back in Pro Mode with something live, the live row is the chosen one, and Next goes on from it', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const show = await setUpPlaceholderShow(win);
+    await openTheSabha(win);
+    const items = await win.evaluate(
+      (id) => (globalThis as PageGlobals).drashti.playlists.items(id),
+      show.playlistId,
+    );
+    const rowOf = (id: string) =>
+      items.find((i) => i.kind === 'presentation' && i.presentationId === id)?.id ?? '';
+    const [welcome, kirtan] = [rowOf(show.welcomeId), rowOf(show.kirtanId)];
+    const live = async () => {
+      const { presentationId, slideIndex } = (await state(win)).live;
+      return presentationId === show.kirtanId ? slideIndex : presentationId;
+    };
+    const row = (id: string) =>
+      win.getByTestId('open-playlist').locator(`[data-item-row="${id}"]`).getByTestId('playlist-item');
+    await win.evaluate(
+      ([playlistId = '', itemId = '']) =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'playItem', playlistId, itemId }),
+      [show.playlistId, kirtan],
+    );
+    await expect.poll(live).toBe(0);
+    await row(welcome).click();
+    await expect(row(welcome)).toHaveAttribute('aria-current', 'true');
+    await expect.poll(live).toBe(0);
+
+    await win.getByRole('button', { name: 'Simple Mode' }).dblclick();
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+    await win.keyboard.press('PageDown');
+    await expect.poll(live).toBe(1);
+    await win.getByTestId('simple-leave').dblclick();
+    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+    await win.keyboard.press('PageDown');
+    await expect.poll(live).toBe(2);
+    await expect(row(kirtan)).toHaveAttribute('aria-current', 'true');
+  } finally {
+    await app.close();
+  }
 });

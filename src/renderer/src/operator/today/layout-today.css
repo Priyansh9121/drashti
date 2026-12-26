@@ -35,7 +35,8 @@
 /* ---------- the greeting: the date and "Good evening." small on one line, over the largest words on the page ---------- */
 .today-head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* "Good evening." keeps its room: a calendar's long day beside it goes on in a second line. */
+  grid-template-columns: fit-content(60%) minmax(min-content, 1fr);
   align-items: baseline;
   gap: 0.375rem 0.75rem;
 }
@@ -408,6 +409,10 @@
   .today-step[data-now] {
     box-shadow: none;
     border-color: CanvasText;
+  }
+  /* The step to do now is told from the others by the theme's own highlight. */
+  .today-step[data-now] {
+    border-color: Highlight;
   }
   .today-chip[data-on='true'] .today-dot {
     background: CanvasText;

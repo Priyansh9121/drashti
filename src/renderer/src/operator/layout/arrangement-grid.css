@@ -37,8 +37,7 @@
   flex-direction: column;
 }
 
-/* Preserve the existing 25px splitter target and keep it off body controls. It stops above Wallpaper. The playlists'
-   column keeps it only where the tool rail meets its line (below). */
+/* Preserve the existing 25px splitter target and keep it off body controls: the middle's end, before LIVE's divider. */
 .arrangement-grid[data-arrangement-resizable='true'] [data-arrangement-gutter='end'] {
   padding-inline-end: 24px;
 }
@@ -49,9 +48,7 @@
  * the divider after it keeps no empty end in it. Its 24 px target straddles its line instead: 8 px back over the list,
  * whose body ends there with nothing to press or scroll under it (arrangement-left.css), and 16 px on, over the start of
  * the slot after the line, which keeps its first control 16 px in (its own 12 px and 4 more), clear of the target. The
- * chat card's place gives the middle's 4 px back (ArrangementGrid.tsx). Where the tool rail meets the line (R, T) its
- * 58 px chips (the owner's approved geometry) leave no room past it: the list keeps the gutter there and its divider
- * the usual target, one pixel back, in the list's room (ArrangementGrid.tsx's `pastLine`, `lineBack`).
+ * chat card's place gives the middle's 4 px back (ArrangementGrid.tsx).
  */
 .arrangement-grid[data-arrangement-resizable='true'] [data-arrangement-after-list] {
   padding-inline-start: 4px;
@@ -64,14 +61,7 @@
 
 /* Its line on the divider's own pixel, as before: the target's ninth. */
 .arrangement-divider[data-arrangement-past-line] .splitter-column-target > span {
-  left: 8.5px;
-}
-
-/* A divider one pixel back (ArrangementGrid.tsx's `lineBack`): 24 px, the column before's empty 24 px, its line on its
-   last pixel, the divider's own (ui/panels/splitter-targets.css), nothing past the line. */
-.arrangement-divider[data-arrangement-line-back] .splitter-column-target {
-  width: 24px;
-  margin-inline-start: -23px;
+  left: 8px;
 }
 
 .arrangement-grid[data-arrangement-resizable='true']
@@ -152,10 +142,6 @@
   flex: 1;
 }
 
-.arrangement-grid[data-arrangement-side='true'] > .arrangement-right {
-  display: contents;
-}
-
 .arrangement-slot[data-arrangement-slot='live'],
 .arrangement-slot[data-arrangement-slot='desk'] {
   flex-shrink: 0;
@@ -167,35 +153,24 @@
   height: var(--sound-desk-tall);
 }
 
-/* FIT-SOUND-STRIP: the Sound desk whole at the column's foot, however wide LIVE is made. Where the desk is under the
-   tools in LIVE's column, that column keeps the desk's room (the tools may give all theirs), and LIVE gives way:
+/* FIT-SOUND-STRIP: the Sound desk whole at the column's foot, however wide LIVE is made. LIVE's column keeps the desk's room (the tools may give all theirs), and LIVE gives way:
    when the column cannot hold LIVE and the desk (1280 × 720 with LIVE at its 620 px, 569 px of LIVE in a 624 px column,
    the desk pushed 61 px past the column's foot, its sliders cut and its mutes under the bar), LIVE's slot is that much
    shorter and LIVE's own rows under Back and Next (the time bars, the cued video's card) scroll in what is left. Its
    picture, Back, Next and Oops never move, nor slide under the header. Where it fits, nothing changes. */
-.arrangement-grid:not([data-arrangement-side='true'])
-  > .arrangement-right
-  > .arrangement-slot[data-arrangement-slot='live'] {
+.arrangement-right > .arrangement-slot[data-arrangement-slot='live'] {
   flex-shrink: 1;
 }
-.arrangement-grid:not([data-arrangement-side='true'])
-  > .arrangement-right
-  > .arrangement-slot[data-arrangement-slot='live']
-  > .arrangement-live {
+.arrangement-right > .arrangement-slot[data-arrangement-slot='live'] > .arrangement-live {
   display: flex;
   min-height: 0;
   flex: 0 1 auto;
   flex-direction: column;
 }
-.arrangement-grid:not([data-arrangement-side='true'])
-  > .arrangement-right
-  > .arrangement-slot[data-arrangement-slot='live']
-  > .arrangement-live
-  > * {
+.arrangement-right > .arrangement-slot[data-arrangement-slot='live'] > .arrangement-live > * {
   flex-shrink: 0;
 }
-.arrangement-grid:not([data-arrangement-side='true'])
-  > .arrangement-right
+.arrangement-right
   > .arrangement-slot[data-arrangement-slot='live']
   > .arrangement-live
   > [data-testid='arrangement-live-details'] {
@@ -217,10 +192,6 @@
   }
 }
 
-.arrangement-slot[data-arrangement-slot='rail'][hidden] {
-  display: none;
-}
-
 .arrangement-slot[data-zone='top'] {
   color: var(--zone-top-text);
   background: var(--zone-top-surface);
@@ -239,11 +210,6 @@
 .arrangement-slot[data-zone='right'] {
   color: var(--zone-right-text);
   background: var(--zone-right-surface);
-}
-
-.arrangement-slot[data-zone='side'] {
-  color: var(--zone-side-text);
-  background: var(--zone-side-surface);
 }
 
 .arrangement-slot[data-zone='desk'] {

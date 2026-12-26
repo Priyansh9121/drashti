@@ -22,6 +22,7 @@ import { ColorInput, Field, TextInput } from '../ui/panels/Field';
 import { HoldButton } from '../ui/buttons/HoldButton';
 import { CopyPlus, FilePlus, Undo2 } from '../ui/drawing/icons';
 import { KeepChangesDialog } from '../ui/dialogs/KeepChanges';
+import { useQuitAsks } from '../ui/dialogs/quit-asks';
 import { Notice } from '../ui/dialogs/Notice';
 import { Checkbox } from '../ui/buttons/Toggle';
 import { Truncate } from '../ui/lists/Truncate';
@@ -74,6 +75,7 @@ function LayoutPicture({ layout }: { layout: PipLayout }) {
   return (
     <div
       aria-hidden="true"
+      data-own-colours=""
       className="relative"
       style={{ width: PIP_CANVAS.width, height: PIP_CANVAS.height, background: layout.background }}
     >
@@ -199,6 +201,9 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
   }, []);
   const e = s.editing;
   const dirty = isPipLayoutDirty(s);
+  useQuitAsks('pipLayout', dirty, ask !== null || s.saving, () => {
+    setAsk({ why: 'close' });
+  });
   const shown = e ?? findPipLayout(s.shownId, s.own) ?? BUILT_IN_PIP_LAYOUTS[0];
   const box = e && s.boxKind ? (e.boxes.find((b) => b.kind === s.boxKind) ?? null) : null;
   const step = lastPipStep(s);
@@ -441,6 +446,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
                   >
                     <span
                       aria-hidden="true"
+                      data-own-colours=""
                       className="h-3 w-3 rounded-sm"
                       style={{ background: PIP_MINI_COLOURS[b.kind] }}
                     />

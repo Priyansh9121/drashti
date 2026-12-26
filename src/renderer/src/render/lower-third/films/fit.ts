@@ -1,5 +1,5 @@
 import { fontFamilyFor } from '../../letters/fonts';
-import { joinConjuncts, letters } from '../../../../../shared/words/text';
+import { joinConjuncts, letters, readsRightToLeft } from '../../../../../shared/words/text';
 import { detectLang } from '../../../../../shared/words/text-runs';
 import type { LowerThirdFont } from '../../../../../shared/lower-thirds/templates/lower-third-fonts';
 import type { Film, FilmRow, FilmWords } from './film';
@@ -61,6 +61,8 @@ export function layOut(
     if (!text.trim()) return;
     const family = fontFamilyFor(typed?.font ?? film.font, detectLang(text));
     const heavy = typed?.weight ?? weight;
+    // As a page decides it: by the first letter there is.
+    const direction = readsRightToLeft(/\p{L}/u.exec(text)?.[0] ?? '') ? 'rtl' : 'ltr';
     // Letters of a joined script are never spaced apart.
     const apart = /^[\p{Script=Latin}\p{Script=Common}]*$/u.test(text) ? spacing : 0;
     const wide = (words: string) => measured(words, family, heavy, apart).width;
@@ -73,6 +75,7 @@ export function layOut(
       rows.push({
         text: words,
         line,
+        direction,
         family,
         weight: heavy,
         size: fitted,

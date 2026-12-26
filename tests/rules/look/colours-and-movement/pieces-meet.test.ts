@@ -134,10 +134,10 @@ it('the keys of LIVE’s own rows stand inside their row, and the last row stand
   // What it stands off: the same room as from the picture's own words to Back and Next, only while there is a row.
   const [last] = saying(
     'operator/layout/columns/arrangement-live.css',
-    /\[data-testid='live-lower-rows'\]:has\(> :not\(:empty\)\)$/u,
-    /padding-bottom: \d+px;/u,
+    /\[data-testid='live-lower-rows'\]:has\(> :not\(:empty\)\)::after$/u,
+    /height: \d+px;/u,
   );
-  expect(Number(/padding-bottom: (\d+)px;/u.exec(last?.body ?? '')?.[1])).toBeGreaterThanOrEqual(8);
+  expect(Number(/height: (\d+)px;/u.exec(last?.body ?? '')?.[1])).toBeGreaterThanOrEqual(8);
 });
 
 it('a slide’s small picture has a thin line round it, not a black frame: its black stops at its edge', () => {
@@ -184,7 +184,7 @@ it('a small plate under LIVE holds its key whole, and an open tool’s quiet key
     join(import.meta.dirname, '../../../../src/renderer/src/screens/ScreensSaid.tsx'),
     'utf8',
   );
-  expect(said.match(/className="h-6!"/gu)).toHaveLength(2);
+  expect(said.match(/className="h-6!(?: [^"]*)?"/gu)).toHaveLength(2);
   const line = (part: RegExp, body: RegExp) => saying('styles/buttons.css', part, body)[0]?.body ?? '';
   const box = line(/\[data-testid='screens-said'\] \[data-variant\]$/u, /isolation: isolate;/u);
   expect(box).toMatch(/--k3-tray: transparent;\s*--k3-contact: transparent;/u);

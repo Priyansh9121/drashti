@@ -6,6 +6,7 @@ import {
   STRIP_KIND_PIECE,
   STRIP_KIND_STOPS,
   SEE_THROUGH_ALPHA,
+  drawKeyLights,
   drawSeeThroughPicture,
   drawStripKinds,
   paintStripPiece,
@@ -40,6 +41,7 @@ function pen(): { pen: StripPen; calls: Call[] } {
     clearRect: (...args: number[]) => calls.push(['clearRect', ...args]),
     closePath: () => calls.push(['closePath']),
     createLinearGradient: (...args: number[]) => gradient(args),
+    createRadialGradient: (...args: number[]) => gradient(args),
     createPattern: (_source: unknown, repeat: string | null) => {
       const pattern = {
         repeat,
@@ -69,7 +71,7 @@ function pen(): { pen: StripPen; calls: Call[] } {
 const names = (calls: Call[]) => calls.map(([name]) => name);
 
 describe('a strip pass drawn in a canvas no one sees', () => {
-  it('draws a multisampled path, the strip tiled a pixel down, then the opaque two-stop strip on whole pixels', () => {
+  it('draws a multisampled path, the strip tiled a pixel down (also between pixels), then the opaque two-stop strip on whole pixels', () => {
     const { pen: p, calls } = pen();
     drawStripKinds(p, {} as CanvasImageSource, false);
     expect(names(calls)).toEqual([
@@ -80,6 +82,7 @@ describe('a strip pass drawn in a canvas no one sees', () => {
       'closePath',
       'fill',
       'pattern',
+      'fillRect',
       'fillRect',
       'gradient',
       'fillRect',
@@ -102,7 +105,14 @@ describe('a strip pass drawn in a canvas no one sees', () => {
       [1, STRIP_KIND_STOPS[1]],
     ]);
     const rects = calls.filter(([name]) => name === 'fillRect');
-    for (const [, , ...box] of rects) for (const n of box) expect(Number.isInteger(n)).toBe(true);
+    const [tiled, soft, strip] = rects;
+    for (const [, , ...box] of [tiled ?? [], strip ?? []])
+      for (const n of box) expect(Number.isInteger(n)).toBe(true);
+    // The tiled strip once more between them, inside the canvas and clear of the other two: a row's picture, softly edged.
+    expect(soft?.[1]).toBe(tiled?.[1]);
+    expect([Number(soft?.[2]) % 1, Number(soft?.[3]) % 1]).toEqual([0.5, 0.5]);
+    expect(Number(soft?.[3])).toBeGreaterThan(Number(tiled?.[3]) + Number(tiled?.[5]));
+    expect(Number(soft?.[3]) + Number(soft?.[5])).toBeLessThan(STRIP_KIND_CANVAS.height);
     // Tiled, moved one pixel down within its box, as a strip at background-position 0 1px.
     const [, pattern] = calls.find(([name]) => name === 'pattern') ?? [];
     expect(pattern).toMatchObject({ repeat: 'repeat', moved: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 1 } });
@@ -152,6 +162,27 @@ describe('a picture drawn see-through in a canvas no one sees', () => {
     const [, style, ...box] = calls[1] ?? [];
     expect(style).toBe(calls[0]?.[1]);
     for (const n of box) expect(Number.isInteger(n)).toBe(true);
+  });
+});
+
+describe('a key’s light and its band, drawn in a canvas no one sees', () => {
+  it('draws a multisampled path, then a round light of four stops at most and a band of five to eight, between pixels', () => {
+    const { pen: p, calls } = pen();
+    drawKeyLights(p);
+    const path = names(resumedCalls()).slice(0, 6);
+    expect(names(calls)).toEqual([...path, 'gradient', 'gradient', 'fillRect', 'fillRect']);
+    const [light, band] = calls.filter(([name]) => name === 'gradient');
+    // Six numbers are a round gradient's (two middles, each with how far), four a straight one's.
+    expect(light).toHaveLength(1 + 6 + 1);
+    expect(band).toHaveLength(1 + 4 + 1);
+    expect((light?.at(-1) as unknown[]).length).toBeLessThanOrEqual(4);
+    expect((band?.at(-1) as unknown[]).length).toBeGreaterThan(4);
+    expect((band?.at(-1) as unknown[]).length).toBeLessThanOrEqual(8);
+    // Edges between pixels are softened, as a round corner's are: on whole pixels it is another kind.
+    for (const [, , x, y] of calls.filter(([name]) => name === 'fillRect'))
+      expect([Number(x) % 1, Number(y) % 1]).toEqual([0.5, 0.5]);
+    expect(names(calls)).not.toContain('getImageData');
+    expect(names(calls)).not.toContain('clearRect');
   });
 });
 
@@ -268,8 +299,8 @@ describe('warmStripKinds', () => {
 
   it('covers sRGB and the display’s colours, each resumed and cleared, in canvases the graphics chip draws', () => {
     const seen = STRIP_KIND_PASSES.map(
-      ({ space, cleared, seeThrough }) =>
-        `${space} ${cleared ? 'cleared' : 'resumed'}${seeThrough ? ' see-through' : ''}`,
+      ({ space, cleared, seeThrough, lights }) =>
+        `${space} ${cleared ? 'cleared' : 'resumed'}${seeThrough ? ' see-through' : ''}${lights ? ' lights' : ''}`,
     );
     expect(new Set(seen)).toEqual(
       new Set([
@@ -278,6 +309,7 @@ describe('warmStripKinds', () => {
         'display-p3 resumed',
         'display-p3 cleared',
         'display-p3 resumed see-through',
+        'display-p3 resumed lights',
       ]),
     );
     expect(seen).toHaveLength(new Set(seen).size);

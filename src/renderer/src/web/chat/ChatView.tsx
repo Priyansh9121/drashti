@@ -305,7 +305,7 @@ export function ChatNameForm({
 
 /**
  * The messages' place (alpha.28 UI pass, audit 6 P3, P4): until the chat is first read, a wait said as a wait (only
- * after half a second), or the read's problem said as a problem (it was drawn in the wait's place, in its grey): a
+ * after 0.4 s), or the read's problem said as a problem (it was drawn in the wait's place, in its grey): a
  * status, as before, never an alert, since the page read it by itself and must not interrupt a show (PhoneProblem's
  * rule); then the day's messages.
  */

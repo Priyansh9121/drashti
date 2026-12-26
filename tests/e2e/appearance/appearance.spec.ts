@@ -343,6 +343,25 @@ async function bitmap(app: ElectronApplication, page: Page): Promise<AppearanceP
   return { pixels, png };
 }
 
+/**
+ * Have a page draw its letters anew: a style that changes nothing seen, put on or taken off. Chromium on a Mac leaves a
+ * block of up to 16 px wrong in a letter it draws for the first time, about once in 400 (alpha.31; a bare page in the same
+ * Electron does it too), and it stays until the page draws again, which a picture alone does not ask: two pictures of one
+ * drawing were alike, block and all. What an appearance did to a screen would be in every drawing of it.
+ */
+const drawnAnew = (page: Page) =>
+  page.evaluate(async () => {
+    const on = document.getElementById('drawn-anew');
+    if (on) on.remove();
+    else {
+      const style = document.createElement('style');
+      style.id = 'drawn-anew';
+      style.textContent = '* { caret-color: transparent !important; }';
+      document.head.append(style);
+    }
+    for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+  });
+
 /*
  * Every appearance, each compared on both screens with Black’s pictures (Session 60: sixty-four in one launch, 480 s,
  * 7.5 s each). alpha.29: every Console colour set, one family to a launch (FAMILIES, above; as the axe tests above), so
@@ -377,13 +396,14 @@ for (const family of FAMILIES) {
       await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex: 0 });
     });
     const roleOf = (p: Page) => p.getByTestId('output-root').getAttribute('data-role');
-    /** Each screen's picture, by its role, once two in a row are the same (it has settled). */
+    /** Each screen's picture, by its role, once two drawings of it in a row are the same (it has settled). */
     const pictures = async () => {
       const out: Record<string, AppearancePicture> = {};
       for (const page of outputPages(app)) {
         const role = (await roleOf(page)) ?? '';
         let last = await bitmap(app, page);
         for (let i = 0; i < 10; i++) {
+          await drawnAnew(page);
           const now = await bitmap(app, page);
           if (now.pixels === last.pixels) break;
           last = now;

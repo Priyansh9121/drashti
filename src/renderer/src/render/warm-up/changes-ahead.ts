@@ -143,11 +143,12 @@ export function changesAhead(
     gl = null;
   };
 
+  const usedLeft = () => used().find((one) => left.has(one));
   let kind: ChipChange | undefined;
   function* inTurn(): Parts<void> {
     // On air a held frame stays for good, a camera's too: there only those that may be wanted soon.
     const other = () => (pointedNow().onAir ? undefined : left.values().next().value);
-    while ((kind = used().find((one) => left.has(one)) ?? other())) {
+    while ((kind = usedLeft() ?? other())) {
       yield* drawn(kind);
       left.delete(kind);
       yield;
@@ -158,6 +159,8 @@ export function changesAhead(
   return {
     chip: true,
     pauseMs: PAUSE_MS,
+    // A saved lower third goes up by one press; a change that no open slide has is not wanted before one has it.
+    last: () => usedLeft() === undefined,
     turn() {
       const second = standingSecond(engineNow());
       if (typeof second === 'string') return second;
