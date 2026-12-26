@@ -486,7 +486,7 @@ export async function ringsAtOnce(
 
 /** What of a place cannot be come to: each control brought into sight as the keyboard does, and then looked for. */
 export const outOfReach = (page: Page, root: string): Promise<string[]> =>
-  page.evaluate((root) => {
+  page.evaluate(async (root) => {
     const out: string[] = [];
     const top = [...document.querySelectorAll(root)].filter((el) => !el.closest('[inert]')).pop();
     if (!top) return [`nothing: ${root} is not there`];
@@ -498,15 +498,26 @@ export const outOfReach = (page: Page, root: string): Promise<string[]> =>
       if (el.offsetParent === null || el.closest('[hidden], [aria-hidden="true"], [inert]')) continue;
       if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-      const r = el.getBoundingClientRect();
+      let r = el.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) continue; // For a screen reader alone, or with a label that is pressed.
       looked += 1;
-      const hit = document.elementFromPoint(
-        Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)),
-        Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)),
-      );
       const label = el instanceof HTMLInputElement ? el.closest('label') : null;
-      if (!hit || !(el.contains(hit) || hit.contains(el) || label?.contains(hit)))
+      const hitNow = () => {
+        r = el.getBoundingClientRect();
+        return document.elementFromPoint(
+          Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)),
+          Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)),
+        );
+      };
+      const its = (hit: Element | null) =>
+        hit !== null && (el.contains(hit) || hit.contains(el) || label?.contains(hit) === true);
+      let hit = hitNow();
+      // A key's press area is anchored to it (hit-areas.css) and goes with it as the next picture is drawn, not before.
+      if (!its(hit)) {
+        await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+        hit = hitNow();
+      }
+      if (!its(hit))
         out.push(
           `${el.dataset['testid'] ?? el.tagName.toLowerCase()} “${(el.getAttribute('aria-label') ?? el.textContent).trim().replace(/\s+/gu, ' ').slice(0, 40)}” at ${String(Math.round(r.left))},${String(Math.round(r.top))} ${String(Math.round(r.width))}×${String(Math.round(r.height))}, under ${hit?.closest('[data-testid]')?.getAttribute('data-testid') ?? hit?.tagName ?? 'nothing'}`,
         );

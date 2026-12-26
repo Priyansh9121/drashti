@@ -118,6 +118,7 @@ export const seenAs = (page: Page, root: string, text: string): Promise<Seen> =>
       const order: string[] = [];
       const shapes: string[] = [];
       const outside: string[] = [];
+      const unseen = (holder.closest('.sr-only')?.getBoundingClientRect().width ?? 2) <= 1;
       here.forEach((h, i) => {
         const t = there[i];
         if (!t) return;
@@ -134,7 +135,9 @@ export const seenAs = (page: Page, root: string, text: string): Promise<Seen> =>
         if (Math.min(h.bottom, n.bottom) - Math.max(h.top, n.top) < (h.bottom - h.top) * 0.6) return;
         const after = n.left + n.right > h.left + h.right;
         const wants = nt.left + nt.right > t.left + t.right;
-        if (after !== wants) order.push(`"${n.token}" is ${after ? 'right' : 'left'} of "${h.token}"`);
+        // Words for a screen reader alone (sr-only, one pixel) are read in their own order, and seen by nobody.
+        if (after !== wants && !unseen)
+          order.push(`"${n.token}" is ${after ? 'right' : 'left'} of "${h.token}"`);
       });
       if (order.length > 0) {
         // How it is drawn, for whoever mends it.
@@ -205,7 +208,10 @@ export async function fontsOf(page: Page, root: string, text: string): Promise<s
   }
 }
 
-type Lent = typeof globalThis & { a31Lent?: Map<Text, { was: string; now: string }> };
+type Lent = typeof globalThis & {
+  a31Lent?: Map<Text, { was: string; now: string }>;
+  a31Said?: { el: Element; name: string; was: string }[];
+};
 
 /**
  * Where a place shows a person's own words (the test's all begin with “Placeholder”), each kind once: a picture of a
@@ -254,7 +260,10 @@ export async function ownWords(
   return { own, wrongWay };
 }
 
-/** Other words there in their stead, once their fonts have come; or, for null, those that were there again. */
+/**
+ * Other words there in their stead, as the library keeps them (NFC), and in what is said of them on hover, once their
+ * fonts have come; or, for null, those that were there again.
+ */
 export const inTheirPlace = (
   page: Page,
   own: readonly { n: string }[],
@@ -265,13 +274,26 @@ export const inTheirPlace = (
       const lent = ((globalThis as Lent).a31Lent ??= new Map<Text, { was: string; now: string }>());
       for (const [node, { was, now }] of lent) if (node.data === now) node.data = was;
       lent.clear();
+      const said = ((globalThis as Lent).a31Said ??= []);
+      for (const { el, name, was } of said.splice(0)) el.setAttribute(name, was);
       if (words === null) return;
       for (const n of all)
         for (const node of document.querySelector(`[data-a31-own="${n}"]`)?.childNodes ?? []) {
           if (!(node instanceof Text) || !node.data.includes('Placeholder')) continue;
           const was = node.data;
-          node.data = was.replace(/Placeholder(?: \w+)?/u, () => words);
+          const NAME = /Placeholder(?: \w+)?/u;
+          node.data = was.replace(NAME, () => words);
           lent.set(node, { was, now: node.data });
+          for (const name of ['title', 'data-tip-words']) {
+            const el = node.parentElement?.closest(`[${name}]`);
+            const tip = el?.getAttribute(name) ?? '';
+            if (!el || !tip.includes(was.trim())) continue;
+            said.push({ el, name, was: tip });
+            el.setAttribute(
+              name,
+              tip.replace(was.trim(), () => node.data.trim()),
+            );
+          }
           break;
         }
       const frame = () => new Promise((next) => requestAnimationFrame(next));
@@ -279,5 +301,5 @@ export const inTheirPlace = (
       await document.fonts.ready;
       await frame();
     },
-    { all: own.map(({ n }) => n), words },
+    { all: own.map(({ n }) => n), words: words?.normalize('NFC') ?? null },
   );

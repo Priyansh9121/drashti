@@ -194,7 +194,9 @@ function problemsIn(root: Element, sideways: readonly string[]): string[] {
     if (['SCRIPT', 'STYLE', 'OPTION', 'TITLE'].includes(el.tagName)) return false;
     if (!(el.matches(CONTROL) || ownWords(el))) return false;
     const r = el.getBoundingClientRect();
-    return r.width > 1 && r.height > 1 && shown(el);
+    // Words in a box for a screen reader alone (sr-only, one pixel): nobody sees them cut.
+    const unseen = el.closest('.sr-only')?.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && shown(el) && !(unseen && unseen.width <= 1 && unseen.height <= 1);
   });
   const docScrolls =
     document.documentElement.scrollHeight > vh + 1 &&
@@ -300,6 +302,9 @@ function problemsIn(root: Element, sideways: readonly string[]): string[] {
   for (const [i, one] of shownParts.entries()) {
     for (const other of shownParts.slice(i + 1)) {
       if (one.el.contains(other.el) || other.el.contains(one.el)) continue;
+      // A small picture of a change from one slide to the next, held in its midst: both are there, by its nature.
+      const sample = one.el.closest('[data-sample]');
+      if (sample?.contains(other.el)) continue;
       const over = one.boxes.some((a) =>
         other.boxes.some(
           (b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1,

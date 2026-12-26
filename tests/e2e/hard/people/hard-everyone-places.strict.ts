@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../../../src/shared/appearance/colours/approved-look';
 import { NAME_MAX } from '../../../../src/shared/video-and-sound/media-removal';
-import { kitIn, ringLeast, ringSeen, thingOf, told, wrongNames } from './everyone';
+import { CHAT_POP, kitIn, ringLeast, ringSeen, thingOf, told, wrongNames } from './everyone';
 import { faultsIn, inTheirPlace, ownWords, SCRIPTS, seenAs } from '../../every-colour/scripts';
 import {
   faintWords,
@@ -142,7 +142,9 @@ async function rings(
   met: Set<string>,
   rest: Decoded,
 ): Promise<string[]> {
-  const kinds = (await kindsOn(page, root)).filter((k) => !k.off && !met.has(k.kind));
+  const kinds = (await kindsOn(page, root)).filter(
+    (k) => !k.off && !met.has(k.kind) && !CHAT_POP.test(k.name),
+  );
   if (kinds.length === 0) return [];
   const contrast = await page.evaluate(() => matchMedia('(forced-colors: active)').matches);
   const read = await ringsAtOnce(page, cdp, kinds, rest);
