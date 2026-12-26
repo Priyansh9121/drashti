@@ -485,7 +485,13 @@ it('the disk filling, or a video’s file moved away, while pieces are made: it 
   disk.free = 100 * 1024 ** 3;
   const moved = await started(ask(['long', 'one']));
   await making(moved.id);
-  renameSync(join(fixture.dir, 'one.mp4'), join(fixture.dir, 'elsewhere.mp4'));
+  // Windows moves no file while one reads it: as an operator would, once more until it goes.
+  await vi.waitFor(
+    () => {
+      renameSync(join(fixture.dir, 'one.mp4'), join(fixture.dir, 'elsewhere.mp4'));
+    },
+    { timeout: 20_000, interval: 5 },
+  );
   expect((await ended(moved.id, 'failed'))?.message).toBe(
     '“Placeholder one.mp4”’s file is missing. Restore it, then Combine again.',
   );
