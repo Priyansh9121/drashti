@@ -7,6 +7,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - A small update: it mends faults, and nothing has moved.
 - On the owner’s computer, the Access List has Ask to sign in again…: one person, several, or everyone. Drashti asks them the next time it starts and emails a new token at once; nobody is stopped, and they can choose Not Now.
 - A new opening, The mandir’s doors: a diya is lit, the carved doors open, and Drashti is there. Choose it in File, then Opening…
+- The timer Elephant’s bath is made anew, with real skin, enamel and water. The joke is the same.
 - After the token is typed, Drashti opens sooner.
 - The switch of the window’s colours answers sooner and runs more smoothly, most of all on a slower computer.
 - Update all the computers of one hall together, before a sabha, never during one.

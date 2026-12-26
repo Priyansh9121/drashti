@@ -94,23 +94,9 @@ export function float(
   ctx.globalAlpha = was;
 }
 
-/** A drop with the light through it. */
-const drop = (): HTMLCanvasElement =>
-  picture('elephant drop', 64, 64, (c) => {
-    const g = c.createRadialGradient(32, 40, 4, 32, 32, 31);
-    g.addColorStop(0, 'rgba(214, 234, 255, 0.95)');
-    g.addColorStop(0.5, 'rgba(92, 150, 245, 0.8)');
-    g.addColorStop(0.88, 'rgba(22, 60, 170, 0.75)');
-    g.addColorStop(1, 'rgba(14, 40, 130, 0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 64, 64);
-    c.fillStyle = 'rgba(255, 255, 255, 0.95)';
-    c.beginPath();
-    c.ellipse(22, 20, 8, 6, -0.6, 0, TAU);
-    c.fill();
-  });
+/** A drop, clear, with the lamp on its skin and its light within. */
 export function drip(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, long = 1): void {
-  ctx.drawImage(drop(), x - r, y - r * long, 2 * r, 2 * r * long);
+  ctx.drawImage(ART.drop, x - r, y - r * long, 2 * r, 2 * r * long);
 }
 
 let glass: Path2D | null = null;
@@ -186,6 +172,24 @@ function drawn(ctx: CanvasRenderingContext2D, glad: boolean): void {
   }
 }
 
+/** The net of light that water throws, under its top at `y0`: two of them slide over each other and never repeat. */
+function net(ctx: CanvasRenderingContext2D, y0: number, t: number): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-HALF, y0, 2 * HALF, FOOT - y0);
+  ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [wide, pace, down, a] of [
+    [5.2, 23_000, 0, 0.34],
+    [3.9, -17_000, 0.03, 0.26],
+  ] as const) {
+    ctx.globalAlpha = a;
+    const x = (((t / pace) % 1) + 1) % 1;
+    for (let k = -2; k < 2; k++) ctx.drawImage(ART.net, (k + x) * wide, TOP - down, wide, wide / 2);
+  }
+  ctx.restore();
+}
+
 /** The tub's window: steam, the water before it with foam on top, and the glass. `glad`: the face in the steam smiles. */
 export function inWindow(
   ctx: CanvasRenderingContext2D,
@@ -204,9 +208,9 @@ export function inWindow(
   ctx.drawImage(steam(), -HALF - 0.05, TOP - 0.05, 2 * HALF + 0.1, FOOT - TOP + 0.1);
   drawn(ctx, glad);
   const depth = ctx.createLinearGradient(0, y0, 0, FOOT);
-  depth.addColorStop(0, 'rgba(48, 112, 236, 0.94)');
-  depth.addColorStop(0.35, 'rgba(26, 78, 206, 0.96)');
-  depth.addColorStop(1, 'rgba(10, 32, 128, 0.98)');
+  depth.addColorStop(0, 'rgba(52, 128, 206, 0.93)');
+  depth.addColorStop(0.35, 'rgba(20, 82, 164, 0.96)');
+  depth.addColorStop(1, 'rgba(6, 32, 88, 0.98)');
   // The far edge of the water first, a little higher and lighter: it has a top.
   for (const [back, k, ink] of [
     [0.13, 1.7, 'rgba(126, 184, 255, 0.5)'],
@@ -230,20 +234,8 @@ export function inWindow(
     ctx.lineTo(x, height(x, 0));
   }
   ctx.stroke();
-  // The net of light that water throws, and small bubbles on their way up.
-  ctx.lineWidth = 0.05;
-  ctx.strokeStyle = 'rgba(170, 214, 255, 0.2)';
-  ctx.beginPath();
-  for (let k = 0; k < 4; k++)
-    for (let i = 0; i <= 16; i++) {
-      const x = mix(-HALF, HALF, i / 16);
-      const y =
-        mix(y0 + 0.2, FOOT, (k + 0.5) / 4) +
-        0.09 * Math.sin(x * 3.1 + k * 2 + t / 700) * Math.cos(x * 1.3 - t / 900);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-  ctx.stroke();
+  net(ctx, y0 + wave, t);
+  // Small bubbles on their way up.
   ctx.fillStyle = 'rgba(220, 238, 255, 0.75)';
   ctx.beginPath();
   for (let i = 0; i < 14; i++) {
@@ -289,7 +281,7 @@ export function brim(ctx: CanvasRenderingContext2D, level: number, wave: number,
   const [y0, y1] = [MARKS.rimBack[1] + 0.12, MARKS.rimFront[1]];
   const was = ctx.globalAlpha;
   ctx.globalAlpha = was * full;
-  ctx.fillStyle = '#2f6fe8';
+  ctx.fillStyle = '#3580c8';
   ctx.beginPath();
   ctx.ellipse(
     0,
@@ -332,8 +324,8 @@ export function jet(
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   for (const [wide, ink, dash] of [
-    [0.4, 'rgba(34, 92, 226, 0.55)', null],
-    [0.27, 'rgba(108, 170, 255, 0.85)', null],
+    [0.4, 'rgba(58, 104, 160, 0.42)', null],
+    [0.27, 'rgba(168, 204, 236, 0.72)', null],
     [0.11, 'rgba(240, 248, 255, 0.95)', [0.42, 0.3]],
   ] as const) {
     way();
@@ -388,8 +380,9 @@ export function fountain(
   if (strong > 0) {
     // The column, slice by slice of streaming water: wider upwards, its edges alive, foam rolling up along them.
     const reach = settle3(between(q, 0, 210)) * high;
-    const made = stream();
-    const slices = Math.ceil(reach * 7) + 1;
+    const slices = Math.ceil(reach * 14) + 1;
+    // As much of the stream's picture as lies between one slice and the next: its threads run on through all of them.
+    const tall = Math.min(16, (1.6 * 256) / slices);
     const at = (u: number, side = 0): Point => {
       const half = (0.3 + Math.min(1.7, 0.42 * u * reach) + 0.07 * Math.sin(u * 12 - t / 34)) * strong;
       return [
@@ -403,7 +396,7 @@ export function fountain(
       const [x1, y1] = at(v, 1);
       const [, y0] = at(u);
       const row = ((((v * 1.6 - t / 210) % 1) + 1) % 1) * 256;
-      ctx.drawImage(made, 0, 256 - row, 256, 16, x0, y1, x1 - x0, y0 - y1 + 0.02);
+      ctx.drawImage(ART.stream, 0, 256 - row, 256, tall, x0, y1, x1 - x0, y0 - y1 + 0.02);
     }
     for (let i = 0; i < 22; i++) {
       const u = (t / 330 + chance(i, 76)) % 1;
@@ -433,119 +426,6 @@ export function fountain(
 }
 const settle3 = (p: number): number => 1 - (1 - unit(p)) ** 3;
 
-/** Water that streams along: soft bright and dark threads in it, and it begins again where it ends. */
-const stream = (): HTMLCanvasElement =>
-  picture('elephant stream', 256, 272, (c) => {
-    const across = c.createLinearGradient(0, 0, 256, 0);
-    for (const [at, ink] of [
-      [0, 'rgba(150, 196, 255, 0)'],
-      [0.1, 'rgba(140, 190, 255, 0.7)'],
-      [0.3, 'rgba(70, 136, 246, 0.86)'],
-      [0.62, 'rgba(40, 100, 232, 0.88)'],
-      [0.88, 'rgba(96, 156, 250, 0.72)'],
-      [1, 'rgba(120, 176, 255, 0)'],
-    ] as const)
-      across.addColorStop(at, ink);
-    c.fillStyle = across;
-    c.fillRect(0, 0, 256, 272);
-    c.lineCap = 'round';
-    for (let i = 0; i < 46; i++) {
-      const x = mix(26, 230, chance(i, 86));
-      const y = 256 * chance(i, 87);
-      const long = mix(30, 130, chance(i, 88));
-      c.strokeStyle = i % 4 === 0 ? 'rgba(20, 62, 180, 0.35)' : 'rgba(240, 248, 255, 0.55)';
-      c.lineWidth = mix(1.5, 7, chance(i, 89) ** 2);
-      for (const again of [-256, 0, 256]) {
-        c.beginPath();
-        c.moveTo(x, y + again);
-        c.bezierCurveTo(
-          x + 7,
-          y + again + long / 3,
-          x - 7,
-          y + again + (long * 2) / 3,
-          x + 2,
-          y + again + long,
-        );
-        c.stroke();
-      }
-    }
-  });
-
-/** A run of water down a glass, `kind` 0 to 3: soft at its sides, light caught along them, and heavy and round at its end. */
-const running = (kind: number): HTMLCanvasElement =>
-  picture(`elephant run ${String(kind)}`, 128, 640, (c) => {
-    const half = (y: number) => {
-      const p = y / 640;
-      const end = Math.max(0, (y - 560) / 74);
-      const neck = 20 + 9 * Math.sin(p * 9 + kind * 1.7) + 6 * Math.sin(p * 23 + kind * 2.9);
-      return end > 1
-        ? 0
-        : end > 0
-          ? 40 * Math.sqrt(1 - end * end)
-          : mix(neck, 40, smooth(between(y, 440, 560)));
-    };
-    const middle = (y: number) => 64 + 7 * Math.sin(y / 74 + kind * 2.1) * (1 - y / 700);
-    const shape = (k: number) => {
-      c.beginPath();
-      for (let y = 0; y <= 634; y += 6) c.lineTo(middle(y) - half(y) * k, y);
-      for (let y = 634; y >= 0; y -= 6) c.lineTo(middle(y) + half(y) * k, y);
-      c.closePath();
-    };
-    // Soft at its edge: laid over itself, each a little smaller.
-    for (let k = 0; k < 7; k++) {
-      shape(1 - k * 0.045);
-      c.fillStyle = 'rgba(58, 118, 240, 0.11)';
-      c.fill();
-    }
-    c.lineJoin = 'round';
-    for (const [side, ink, wide] of [
-      [-1, 'rgba(236, 246, 255, 0.8)', 5],
-      [1, 'rgba(16, 48, 150, 0.5)', 6],
-      [0.72, 'rgba(190, 220, 255, 0.45)', 3],
-    ] as const) {
-      c.beginPath();
-      for (let y = 40; y <= 610; y += 6) c.lineTo(middle(y) + side * half(y) * 0.76, y);
-      c.strokeStyle = ink;
-      c.lineWidth = wide;
-      c.stroke();
-    }
-    const g = c.createRadialGradient(46, 572, 1, 46, 572, 13);
-    g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    c.fillStyle = g;
-    c.fillRect(20, 540, 60, 60);
-    // It comes to nothing above.
-    c.globalCompositeOperation = 'destination-in';
-    const gone = c.createLinearGradient(0, 0, 0, 640);
-    gone.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    gone.addColorStop(0.6, 'rgba(0, 0, 0, 0.7)');
-    gone.addColorStop(1, 'rgba(0, 0, 0, 1)');
-    c.fillStyle = gone;
-    c.fillRect(0, 0, 128, 640);
-  });
-/** The thin film between the runs: ripples, soft above and below. */
-const film = (): HTMLCanvasElement =>
-  picture('elephant film', 480, 270, (c) => {
-    const g = c.createLinearGradient(0, 0, 0, 270);
-    g.addColorStop(0, 'rgba(52, 110, 236, 0)');
-    g.addColorStop(0.5, 'rgba(52, 110, 236, 0.4)');
-    g.addColorStop(0.82, 'rgba(70, 130, 246, 0.42)');
-    g.addColorStop(1, 'rgba(70, 130, 246, 0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 480, 270);
-    c.globalCompositeOperation = 'source-atop';
-    c.lineCap = 'round';
-    for (let i = 0; i < 90; i++) {
-      const [x, y] = [480 * chance(i, 81), 270 * chance(i, 82)];
-      const long = mix(20, 90, chance(i, 83));
-      c.strokeStyle = i % 3 === 0 ? 'rgba(12, 40, 130, 0.22)' : 'rgba(224, 238, 255, 0.2)';
-      c.lineWidth = mix(1, 5, chance(i, 84));
-      c.beginPath();
-      c.moveTo(x, y);
-      c.bezierCurveTo(x + 5, y + long / 3, x - 5, y + (long * 2) / 3, x + 1, y + long);
-      c.stroke();
-    }
-  });
 /** The water runs down the glass of the whole screen, each way of it at its own pace; `a` how thick. */
 export function curtain(ctx: CanvasRenderingContext2D, w: number, h: number, q: number, a: number): void {
   if (q <= 0 || a <= 0) return;
@@ -554,14 +434,25 @@ export function curtain(ctx: CanvasRenderingContext2D, w: number, h: number, q: 
   const down = (late: number, over: number) => h * 1.3 * Math.max(0, (q - late) / over) ** 1.35;
   const sheet = down(120, 900);
   ctx.globalAlpha = was * a * thin;
-  if (sheet > 0 && sheet < h * 2.2) ctx.drawImage(film(), 0, sheet - h * 1.2, w, h * 1.2);
+  if (sheet > 0 && sheet < h * 2.2) ctx.drawImage(ART.film, 0, sheet - h * 1.2, w, h * 1.2);
   const many = Math.max(9, Math.round((w / h) * 13));
   for (let i = 0; i < many; i++) {
     const front = down(170 * chance(i, 91), mix(560, 900, chance(i, 92)));
     const long = h * mix(0.7, 1.15, chance(i, 93));
     if (front <= 0 || front - long > h) continue;
     const wide = (w / many) * mix(1.3, 2.3, chance(i, 94));
-    ctx.drawImage(running(i % 4), ((i + 0.5) / many) * w - wide / 2, front - long, wide, long);
+    // Four runs side by side in one picture.
+    ctx.drawImage(
+      ART.runs,
+      (i % 4) * 128,
+      0,
+      128,
+      640,
+      ((i + 0.5) / many) * w - wide / 2,
+      front - long,
+      wide,
+      long,
+    );
   }
   ctx.globalAlpha = was;
 }
@@ -583,7 +474,7 @@ export function onGlass(ctx: CanvasRenderingContext2D, w: number, h: number, q: 
     ctx.globalAlpha = seen * (stays ? 0.8 : 0.85 * (1 - smooth(between(q, 2300, 2800))));
     if (run > r) {
       // The wet way behind it.
-      ctx.strokeStyle = 'rgba(170, 206, 255, 0.28)';
+      ctx.strokeStyle = 'rgba(196, 216, 240, 0.18)';
       ctx.lineWidth = r * 0.7;
       ctx.lineCap = 'round';
       ctx.beginPath();
