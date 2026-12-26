@@ -174,7 +174,10 @@ export async function makePieces<P extends Piece>(
     const going = { stop: () => run.stop(), threads, encoder, spare: false };
     one.going = going;
     const end = await run.ended;
-    const good = end.code === 0 && !going.spare && piece.whole(end.written, end.said, part);
+    // What goes wrong as the video chip reads may be the chip's fault, and the picture's then: the processor reads it again,
+    // and only what it complains of is the file's (alpha.32: a sound video was named beside the damaged one).
+    const chip = encoder !== SOFTWARE && !piece.oneThread && end.said !== '';
+    const good = end.code === 0 && !going.spare && !chip && piece.whole(end.written, end.said, part);
     try {
       // Windows: something may be reading the new file for a moment (a virus scanner).
       if (good)

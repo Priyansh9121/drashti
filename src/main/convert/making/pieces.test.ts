@@ -248,6 +248,29 @@ describe('makePieces', () => {
     expect(runs[4]?.stopped).toBe(true);
   });
 
+  it('a complaint while the video chip reads: the processor reads it again, and only its complaint is the file’s (alpha.32)', async () => {
+    const { runs, live, job } = bench({ encoder: CHIP, threads: 4, encodes: 1 });
+    const sound = piece('sound', { from: [2], oneThread: true });
+    const made = makePieces([piece('a'), piece('b', { from: [1] }), sound], job);
+    const said = 'hardware accelerator failed to decode picture';
+    for (let looks = 0; looks < 6; looks++) {
+      await seen();
+      // The first video is well and the chip stumbles; the second is damaged, whoever reads it; sound has no chip.
+      for (const run of [...live]) run.end(run.name === 'a' && run.encoder === SOFTWARE ? {} : { said });
+    }
+    expect((await made).pieces?.map((one) => one.name)).toEqual(['a', 'b', 'sound']);
+    expect([...job.done.damaged].sort()).toEqual([1, 2]);
+    expect(runs.filter((run) => run.name === 'sound')).toHaveLength(1);
+    expect(runs.filter((run) => run.name !== 'sound').map((run) => [run.name, run.encoder])).toEqual(
+      expect.arrayContaining([
+        ['a', CHIP],
+        ['a', SOFTWARE],
+        ['b', CHIP],
+        ['b', SOFTWARE],
+      ]),
+    );
+  });
+
   it('a copied stretch that did not come out whole is made anew in its place', async () => {
     const { now, runs, live, job } = bench();
     const instead = () => [piece('b1', { work: 200 }), piece('b2', { work: 200 })];
