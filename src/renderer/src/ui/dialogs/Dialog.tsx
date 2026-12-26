@@ -367,7 +367,7 @@ export function Dialog({
       className={cx(
         'fixed inset-0 flex data-[beside-show]:pointer-events-none data-[beside-show]:*:pointer-events-auto',
         onTop ? 'z-50' : 'z-40',
-        right ? 'justify-end' : 'items-center justify-center p-4',
+        right ? 'justify-end' : 'items-center justify-center p-4 low:p-1',
       )}
     >
       <Dim31 />
@@ -391,8 +391,9 @@ export function Dialog({
           className,
         )}
       >
-        {/* A line of help is 75 letters at most. */}
-        <div className="flex min-h-0 flex-1 flex-col [&_p]:max-w-[70ch]">
+        {/* A line of help is 75 letters at most. At 400 % the window is some 200 px high: the title and the buttons, which
+            left what is between them no room, then roll with it (alpha.32). */}
+        <div className="flex min-h-0 flex-1 flex-col low:block low:overflow-y-auto [&_p]:max-w-[70ch]">
           <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more
@@ -423,7 +424,7 @@ export function Dialog({
           <div
             ref={body}
             className={cx(
-              'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 break-words',
+              'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 break-words low:overflow-visible!',
               bodyClassName,
             )}
             data-dialog-body=""

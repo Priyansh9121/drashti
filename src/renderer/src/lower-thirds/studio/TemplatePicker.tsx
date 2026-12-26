@@ -394,7 +394,10 @@ export function Gallery({
                     <p className="text-xs text-muted">{line}</p>
                   </div>
                 )}
-                <ul aria-label={name ?? 'Templates'} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <ul
+                  aria-label={name ?? 'Templates'}
+                  className="grid gap-3 min-[31rem]:grid-cols-2 sm:grid-cols-3"
+                >
                   {templates.map((template) => (
                     <TemplateTile
                       key={template.id}

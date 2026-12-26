@@ -10,6 +10,9 @@
   letter-spacing: var(--tracking-display);
 }
 
+/* A window as low as one at 400 % (alpha.32): some 200 px. No window at its own size is. */
+@custom-variant low (@media (max-height: 320px));
+
 /*
  * The name above a field or a group of choices (ui/panels/Field.tsx): as large as what is typed under it, and in the words' full
  * colour. Beside LIVE and in the slide editor's column, where every row counts, it is small and quiet.
