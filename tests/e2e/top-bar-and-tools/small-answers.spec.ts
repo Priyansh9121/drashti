@@ -586,7 +586,8 @@ test('words that say work is running have a light until the work ends, 7:1 at ev
               ),
             ),
           ].filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
-          wider: Math.round((own?.width ?? 0) - (words?.width ?? 0)),
+          // Plus nought: a hair narrower rounds to a nought with a minus, which is no 0 to toEqual.
+          wider: Math.round((own?.width ?? 0) - (words?.width ?? 0)) + 0,
           higher: Math.round((own?.height ?? 0) - (words?.height ?? 0)) <= 4,
         };
       }),
