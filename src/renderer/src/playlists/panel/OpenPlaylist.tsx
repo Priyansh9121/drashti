@@ -552,6 +552,13 @@ function keepFocus(id: string, on: 'item' | 'up' | 'down', still = false): void 
   });
 }
 
+/** How far down the window an item's row stands, while any of it is in sight in `list`. */
+function topInSight(list: HTMLElement | null, id: string): number | undefined {
+  const row = list?.querySelector(`[data-item-row="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+  const sight = list?.getBoundingClientRect();
+  return row && sight && row.bottom > sight.top && row.top < sight.bottom ? row.top : undefined;
+}
+
 /** An item's slide rows, as the middle shows them. */
 const slideRowsOf = (itemId: string) =>
   document.querySelector(`[data-item-row="${CSS.escape(itemId)}"] [data-testid="slide-rows"]`);
@@ -787,8 +794,16 @@ const NO_SLIDES: readonly SlideMiddleRow[] = [];
 
 interface PlaylistRowProps {
   listRef: RefObject<HTMLUListElement | null>;
-  /** Where the keyboard was before a move, put back in the same commit as the list's new order. */
-  focusFromRef: RefObject<{ id: string; on: 'item' | 'up' | 'down'; still?: boolean } | null>;
+  /**
+   * Where the keyboard was before a move, put back in the same commit as the list's new order; and how far down the window
+   * its row stood, if it was in sight.
+   */
+  focusFromRef: RefObject<{
+    id: string;
+    on: 'item' | 'up' | 'down';
+    still?: boolean;
+    top?: number | undefined;
+  } | null>;
   /**
    * A slide's row moved from the keyboard (Alt+↑ ↓, Part 4b), while its moves are under way: the keyboard goes with it
    * in the same commit as each new order, so a key pressed straight after lands on the row that moved.
@@ -1110,7 +1125,7 @@ const PlaylistRow = memo(function PlaylistRow({
           'border-dashed border-warning/70! bg-warning-bg';
   const move = (step: -1 | 1, on: 'item' | 'up' | 'down') => {
     // Membership uses the new gate. Only this explicit old Up/Down action retains chipless feedback.
-    focusFromRef.current = { id: item.id, on };
+    focusFromRef.current = { id: item.id, on, top: topInSight(listRef.current, item.id) };
     void moveItemBy(item.id, step).then((moved) => {
       if (!moved) {
         focusFromRef.current = null;
@@ -1313,7 +1328,12 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   useLayoutEffect(() => {
     const keep = focusFrom.current;
     focusFrom.current = null;
-    if (keep) keepFocus(keep.id, keep.on, keep.still);
+    if (keep) keepFocus(keep.id, keep.on, keep.still ?? keep.top !== undefined);
+    // The row stays where the operator had it and the list goes by under it. Left to the browser, its own hold on a row of
+    // its choice came on top of the keyboard's way back, and a list of 300 went three rows too far (alpha.32).
+    const row = keep && document.querySelector(`[data-item-row="${CSS.escape(keep.id)}"]`);
+    if (row && keep.top !== undefined)
+      listRef.current?.scrollBy({ top: row.getBoundingClientRect().top - keep.top, behavior: 'instant' });
     const slide = slideFocus.current;
     if (slide) slide.on = keepSlideFocus(slide.itemId, slide.row, (now) => now === slide.on) ?? slide.on;
     keepMadeFocus(items);
