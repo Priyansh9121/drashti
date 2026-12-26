@@ -260,6 +260,20 @@ test('a playlist duplicated and practised from its menu; the one right-click men
   await win.getByTestId('practice-leave').click();
   await expect(win.getByTestId('practice-banner')).toHaveCount(0);
 
+  // By the keyboard alone (alpha.31): the row it was asked from goes with its list, and the practice's slides have the
+  // keyboard, never nothing; the arrows move the practice alone. As it ends, the playlist's middle has it.
+  const node = win.getByTestId('playlist-node').filter({ hasText: 'Placeholder rows', hasNotText: 'copy' });
+  await node.focus();
+  await node.press('Shift+F10');
+  await win.getByRole('menuitem', { name: 'Practise this playlist' }).press('Enter');
+  await expect(win.locator('main[aria-labelledby="practice-slides"]')).toBeFocused();
+  await win.keyboard.press('ArrowRight');
+  await expect(win.getByTestId('practice-thumb').first()).toHaveAttribute('aria-current', 'true');
+  expect((await state(win)).layers.slide).toBeNull();
+  await win.getByTestId('practice-leave').press('Enter');
+  await expect(win.getByTestId('practice-banner')).toHaveCount(0);
+  await expect(win.getByRole('main', { name: 'Playlist and slides' })).toBeFocused();
+
   // The one right-click menu on the picture's row: its Delete takes it out of this playlist only, with Undo.
   await row(win, items.picture).getByTestId('playlist-item').click({ button: 'right' });
   await expect(win.getByRole('menuitem', { name: 'Picture editor…' })).toBeVisible();
