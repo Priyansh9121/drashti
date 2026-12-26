@@ -117,7 +117,12 @@ const standing = (page: Page, rests = false) =>
         out,
         rested: alike >= 3,
         parts,
-        mode: document.querySelector('[data-testid="simple-mode"]') ? ('simple' as const) : ('pro' as const),
+        // The practice show has LIVE and the controls to itself, in places of their own (hard-monkey.ts too).
+        mode: document.querySelector('[data-testid="practice-banner"]')
+          ? ('practice' as const)
+          : document.querySelector('[data-testid="simple-mode"]')
+            ? ('simple' as const)
+            : ('pro' as const),
         sideways: root ? root.scrollWidth - root.clientWidth : 0,
         long: ((globalThis as Watched).a31Watch?.long ?? []).splice(0),
         gone: document.querySelector('.console-mode-group, [data-testid="column-right"]') === null,
@@ -179,7 +184,7 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
     });
     await watch(win);
     let size: readonly [number, number] = SIZES[1];
-    let mode: 'pro' | 'simple' = 'pro';
+    let mode: 'pro' | 'simple' | 'practice' = 'pro';
     let places = new Map<string, string>();
     let parts: string[] = [];
     let longest = 0;
@@ -261,7 +266,7 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
       heard(now.long);
       if (now.gone) problem('the window’s own parts are gone');
       if (now.sideways > 0) problem(`scrolls sideways by ${String(now.sideways)} px`);
-      // A press on Pro or Simple changed the mode, whose controls have their own places.
+      // A press on Pro, Simple or Practise changed the mode, whose controls have their own places.
       if (now.mode !== mode) {
         mode = now.mode;
         await settle();
