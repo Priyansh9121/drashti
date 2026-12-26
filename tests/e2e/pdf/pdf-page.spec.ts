@@ -68,21 +68,29 @@ function where(picture: Decoded, like: (rgb: readonly [number, number, number]) 
 const red = (rgb: readonly [number, number, number]) => RED.every((c, i) => Math.abs(c - (rgb[i] ?? 0)) < 40);
 const light = (rgb: readonly [number, number, number]) => rgb.every((c) => c > 200);
 /**
- * A picture with only what is red on it and was not before: the ring alone. Letters have thin red edges of their own on
- * Windows (its smoothing), and counted as the ring they put its sides 24 points off.
+ * A picture with the ring alone: of what is red now and was not before, the largest piece that hangs together. Letters
+ * have thin red edges of their own on Windows (its smoothing), a little elsewhere at each look at the editor; counted as
+ * the ring they put its sides up to 190 points off.
  */
 function ringAlone(picture: Decoded, before: Decoded): Decoded {
-  expect([picture.width, picture.height], 'the page before the ring is as large').toEqual([
-    before.width,
-    before.height,
-  ]);
-  const rgba = new Uint8Array(picture.width * picture.height * 4);
-  for (let y = 0; y < picture.height; y++)
-    for (let x = 0; x < picture.width; x++) {
-      const is = at(picture, x, y);
-      if (red(is) && !red(at(before, x, y))) rgba.set(is, (y * picture.width + x) * 4);
-    }
-  return { width: picture.width, height: picture.height, rgba };
+  const { width, height } = picture;
+  expect([width, height], 'the page before the ring is as large').toEqual([before.width, before.height]);
+  const left = new Set<number>();
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      if (red(at(picture, x, y)) && !red(at(before, x, y))) left.add(y * width + x);
+  let ring: number[] = [];
+  for (const first of left) {
+    left.delete(first);
+    const piece = [first];
+    for (const point of piece)
+      for (const beside of [-width - 1, -width, -width + 1, -1, 1, width - 1, width, width + 1])
+        if (left.delete(point + beside)) piece.push(point + beside);
+    if (piece.length > ring.length) ring = piece;
+  }
+  const rgba = new Uint8Array(width * height * 4);
+  for (const point of ring) rgba.set([...RED, 255], point * 4);
+  return { width, height, rgba };
 }
 /** The ring on its page, as shares of the page, in a picture; the same picture before the ring tells what is the ring. */
 function ringOn(picture: Decoded, before: Decoded, page: Box) {
