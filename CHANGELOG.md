@@ -28,7 +28,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - While a recording gets ready, the Stream panel says so until REC shows.
 - Next, Back, Oops, Black-out and Clear all never move, whatever the colour.
 - A bundle for another mandir whose slides use a new slide change opens only in alpha.31.
-- Still open: on test computers Drashti rarely crashed while quitting, Next is slow now and then, and sound and picture can be slightly apart. Some older lower thirds pause for a moment the first time: open all the hall’s screens and take each one once before the sabha.
+- Still open: with the window’s zoom at 400 %, some windows do not fit; Hebrew or Arabic mixed with English can show words or punctuation in the wrong order; in a very large library, bringing back 100 deleted playlist rows takes up to 10 seconds.
 
 ## 1.0.0-alpha.30 (21 Dec 2026)
 
