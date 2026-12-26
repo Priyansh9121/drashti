@@ -111,12 +111,12 @@ function GuidesWindow() {
           />
         )}
       </div>
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 low:block">
         {query === '' && sections.length > 0 && (
           // 4 px above the first section: its focus ring whole, where the scroller cut its top (alpha.27, ui-dialogs11).
           <nav
             aria-label="Sections"
-            className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
+            className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3 low:max-h-24 low:w-auto low:border-r-0 low:border-b"
           >
             <ul className="space-y-0.5 text-sm" data-follow="">
               {sections.map((h) => (
@@ -148,7 +148,7 @@ function GuidesWindow() {
           tabIndex={0}
           role="region"
           aria-label={query === '' ? `The ${tabOf(shown)} guide` : 'What the search found'}
-          className="min-w-0 flex-1 overflow-y-auto px-5 pb-6 focus-visible:-outline-offset-2"
+          className="min-w-0 flex-1 overflow-y-auto px-5 pb-6 focus-visible:-outline-offset-2 low:overflow-visible"
         >
           {query !== '' && (
             <div data-testid="guide-results" className="space-y-4">

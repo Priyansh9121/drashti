@@ -201,11 +201,12 @@ function ManualWindow() {
           </Button>
         </div>
       </div>
-      <div className="flex min-h-0 flex-1">
+      {/* In a very low window (400 %) the chapters stand over the text, which has the whole width. */}
+      <div className="flex min-h-0 flex-1 low:block">
         {/* 4 px above the first chapter: its focus ring whole, where the scroller cut its top (alpha.27, ui-dialogs11). */}
         <nav
           aria-label="Chapters"
-          className="w-[min(14rem,35%)] shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
+          className="w-[min(14rem,35%)] shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3 low:max-h-24 low:w-auto low:border-r-0 low:border-b"
         >
           <ul className="space-y-0.5 text-sm" data-follow="">
             {MANUAL_CHAPTERS.map((c) => (
@@ -234,7 +235,7 @@ function ManualWindow() {
           tabIndex={0}
           role="region"
           aria-label={query === '' ? title : 'What the search found'}
-          className="min-w-0 flex-1 overflow-y-auto px-5 pb-6 focus-visible:-outline-offset-2"
+          className="min-w-0 flex-1 overflow-y-auto px-5 pb-6 focus-visible:-outline-offset-2 low:overflow-visible"
         >
           {query !== '' && doc !== null && (
             <div data-testid="manual-results" className="space-y-4 pt-3">
