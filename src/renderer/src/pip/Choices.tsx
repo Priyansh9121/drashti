@@ -76,7 +76,7 @@ export function Choices<T extends string>({
             className={cx(CHOICE, on ? CHOSEN : UNCHOSEN)}
           >
             {c.picture}
-            <span className="own-name min-w-0">{c.label}</span>
+            <span className="own-name min-w-0 wrap-anywhere">{c.label}</span>
           </button>
         );
       })}

@@ -154,9 +154,11 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+.today-card-meta bdi {
+  overflow-wrap: anywhere;
+}
 .today-card-meta {
   font-size: var(--text-sm);
-  overflow-wrap: anywhere;
   line-height: var(--text-sm--line-height);
   color: var(--color-muted);
   overflow-wrap: anywhere;
