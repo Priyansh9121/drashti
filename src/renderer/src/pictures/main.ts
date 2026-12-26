@@ -96,7 +96,9 @@ async function draw(): Promise<void> {
   // The page is drawn on a canvas of its own, its fitted size: pdf.js paints the whole canvas it
   // draws on white first, which would whiten the black either side of a page of another shape.
   const sheet = document.createElement('canvas');
-  const sheetCtx = sheet.getContext('2d', { alpha: false });
+  // Not `alpha: false`: on such a canvas Windows smooths letters in colour, thin red and blue edges on a hall's screen
+  // (alpha.32). It is as opaque: pdf.js paints it white first.
+  const sheetCtx = sheet.getContext('2d');
   const failed: number[] = [];
   // Sabha flow: each page's text layer, read once every page is drawn.
   const flowPages: FlowTextPage[] = [];
@@ -113,16 +115,17 @@ async function draw(): Promise<void> {
       if (job.part) {
         // Make a slide… (alpha.21): only the part, as large as fits in the canvas size, on the page's own white.
         const d = partDrawing(job.part, base, job);
-        canvas.width = d.width;
-        canvas.height = d.height;
+        canvas.width = sheet.width = d.width;
+        canvas.height = sheet.height = d.height;
         await page.render({
-          canvas,
-          canvasContext: ctx,
+          canvas: sheet,
+          canvasContext: sheetCtx,
           viewport: page.getViewport({ scale: d.scale }),
           transform: [1, 0, 0, 1, -d.dx, -d.dy],
           intent: 'print',
           annotationMode: AnnotationMode.DISABLE,
         }).promise;
+        ctx.drawImage(sheet, 0, 0);
         const png = await canvasPng(canvas);
         // Sabha flow (alpha.23): the page's own words and borders, kept here for the reading; a page whose text layer
         // cannot be read still sends its picture.
