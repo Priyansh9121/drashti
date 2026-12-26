@@ -138,7 +138,9 @@ function PracticeSlides() {
         className="flex shrink-0 items-center border-b border-line px-4 text-base leading-8 font-bold"
         style={{ height: 'calc(2 * var(--room-gap, 12px) + 6 * var(--spacing, 4px))' }}
       >
-        <span>{playlist === null ? 'Practice slides' : ownNames(`Practising “${playlist}”`)}</span>
+        <span className="min-w-0 truncate" title={playlist ?? undefined}>
+          {playlist === null ? 'Practice slides' : ownNames(`Practising “${playlist}”`)}
+        </span>
       </h2>
       <ol
         className="grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] content-start gap-3 overflow-y-auto p-4"

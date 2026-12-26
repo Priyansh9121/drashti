@@ -19,6 +19,9 @@ export interface Edges31 {
 /** Round the dialog, as a dialog has it from the window's own edges (p-4). */
 export const BESIDE_GAP31 = 16;
 
+/** A long read has at least this much each way, or it goes over the show: beside it at 400 % it was 2 px wide (alpha.32). */
+const READ_LEAST = 160;
+
 const HEADER = '[data-header]';
 const BAR = "[data-testid='layer-bar'], [data-testid='simple-buttons']";
 const LIVE = "[data-arrangement-slot='live'], [data-testid='live-column']";
@@ -62,7 +65,9 @@ export function keepBeside31(room: HTMLElement, paper?: HTMLElement): () => void
       paper ? { live } : { header: box(HEADER), bar: box(BAR), live },
     );
     room.style.padding = '';
-    if (paper && win.innerWidth - edges.left - edges.right < paper.offsetWidth) return;
+    const wide = win.innerWidth - edges.left - edges.right;
+    const high = win.innerHeight - edges.top - edges.bottom;
+    if (paper ? wide < paper.offsetWidth : Math.min(wide, high) < READ_LEAST) return;
     room.style.padding = [edges.top, edges.right, edges.bottom, edges.left]
       .map((px) => `${String(px)}px`)
       .join(' ');

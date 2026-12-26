@@ -156,6 +156,7 @@
 }
 .today-card-meta {
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
   line-height: var(--text-sm--line-height);
   color: var(--color-muted);
   overflow-wrap: anywhere;

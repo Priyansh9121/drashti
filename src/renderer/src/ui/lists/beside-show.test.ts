@@ -95,6 +95,12 @@ describe('a long read beside the show', () => {
     win.innerWidth = 1300;
     resized[1]();
     expect(node.style.padding).toBe('16px 416px 16px 16px');
+    // Too little left to read in (a window at 400 %): over the show, in the place of its own.
+    win.innerWidth = 1040;
+    resized[1]();
+    expect(node.style.padding).toBe('');
+    win.innerWidth = 1300;
+    resized[1]();
     over();
     expect(gone).toHaveBeenCalledOnce();
     expect(win.removeEventListener).toHaveBeenCalledWith('resize', resized[1]);
