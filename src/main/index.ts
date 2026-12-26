@@ -502,7 +502,7 @@ import { capturedPixelOrder } from './library/qr/pixel-order';
 import { PdfEditor } from './library/pdf/pdf-editor';
 import { createPdfCopyWindow } from './library/pdf/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
-import { createConsoleAppearanceService } from './appearance/appearance-service';
+import { createConsoleAppearanceService, NATIVE_AFTER_MS } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
 import { placeWindow } from './windows/place-window';
@@ -1251,6 +1251,7 @@ const appearance = createConsoleAppearanceService({
   userData: app.getPath('userData'),
   // Session 60: a live look waits for it.
   chip: chipSaid,
+  nativeAfter: NATIVE_AFTER_MS,
   startIn: sw('DRASHTI_TEST_APPEARANCE'),
   // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
   // check measures what it always has), and the e2e tests start as every start did before unless a spec asks

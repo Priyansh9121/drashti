@@ -78,7 +78,15 @@ export interface AppearanceDeps {
    * (DRASHTI_TEST_MOTION_AT_START).
    */
   newInstall?: boolean;
+  /**
+   * So long after a colour is chosen the native parts follow, in ms (NATIVE_AFTER_MS); not said, at once. Between a dark
+   * and a light colour Chromium lays every window out anew with them: in the press, that held the new colour up by half.
+   */
+  nativeAfter?: number;
 }
+
+/** Longer than the light of the sun switch takes to cross the window (renderer ui/switches/day-crossing.ts). */
+export const NATIVE_AFTER_MS = 1000;
 
 /** As Main starts (alpha.31, mainstart): the Console look, without the twenty catalogues (earlier-colours.ts). */
 export function createConsoleAppearanceService(deps: AppearanceDeps): AppearanceService {
@@ -91,6 +99,7 @@ export class AppearanceService {
   /** Each with the colour it keeps to, where it has one. */
   private readonly windows = new Map<AppearanceWindow, string | undefined>();
   private readonly listeners = new Set<(now: AppearanceNow) => void>();
+  private native: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly deps: AppearanceDeps,
@@ -354,7 +363,14 @@ export class AppearanceService {
     this.settings = { ...this.settings, choice, colourState: this.withChoice(choice) };
     // The windows first: the disk may take its time. It is kept whatever goes wrong as they are told.
     try {
-      this.setNative();
+      // Following the computer, its own light or dark is asked first.
+      if (choice === FOLLOW || this.deps.nativeAfter === undefined) this.setNative();
+      else {
+        clearTimeout(this.native);
+        this.native = setTimeout(() => {
+          this.setNative();
+        }, this.deps.nativeAfter);
+      }
       this.tell();
     } finally {
       this.keep();
@@ -405,6 +421,7 @@ export class AppearanceService {
 
   /** As Drashti quits: what could not be written is written now, if it can be. */
   stop(): void {
+    clearTimeout(this.native);
     if (this.unkept) this.keep();
   }
 
@@ -430,6 +447,7 @@ export class AppearanceService {
 
   /** Menus, dialogs, title bars and scroll bars: the computer's own setting, or the appearance's base. */
   private setNative(): void {
+    clearTimeout(this.native);
     if (!this.computer) return;
     const source = this.settings.choice === FOLLOW ? 'system' : this.shown().base;
     if (this.computer.themeSource !== source) this.computer.themeSource = source;
