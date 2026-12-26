@@ -50,6 +50,7 @@ import { ColorInput, Field, NumberInput, Select, TextInput } from '../../ui/pane
 import { Minus, Play, Plus, Square } from '../../ui/drawing/icons';
 import { motionOff } from '../../ui/movement/motion';
 import { radioKeys, radioTabIndex } from '../../ui/buttons/radio';
+import { whenFree } from '../../ui/panels/when-free';
 import { Checkbox } from '../../ui/buttons/Toggle';
 
 /*
@@ -355,6 +356,15 @@ function Preview({ timer, look, ends }: { timer: TimerState; look: AudienceTimer
   const [openedAt] = useState(() => engineNow());
   const [from, setFrom] = useState<number | null>(null);
   const [atZero, setAtZero] = useState(false);
+  // Drawn as soon as the window is there: within the press, an animation's first picture held that back (alpha.32).
+  const [drawn, setDrawn] = useState(false);
+  useEffect(
+    () =>
+      whenFree(() => {
+        setDrawn(true);
+      }),
+    [],
+  );
   useEffect(() => {
     if (from === null) return;
     const zero = setTimeout(() => {
@@ -391,7 +401,9 @@ function Preview({ timer, look, ends }: { timer: TimerState; look: AudienceTimer
         className="relative aspect-video w-full overflow-hidden rounded-md border border-line-strong bg-[#24324a]"
       >
         {/* Its end begins at once, not with the fade it goes up with. */}
-        <SmallScreen timer={shown} shownAt={from === null ? openedAt : from - 1000} fadesAt={goes} />
+        {drawn && (
+          <SmallScreen timer={shown} shownAt={from === null ? openedAt : from - 1000} fadesAt={goes} />
+        )}
       </div>
       {ends && (
         <Button
