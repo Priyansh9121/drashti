@@ -19,8 +19,14 @@ describe('a person’s own names in Drashti’s sentences', () => {
     expect(html('સંવત ૧૦૦૧, كلمات')).toBe('સંવત ૧૦૦૧, <bdi>كلمات</bdi>');
   });
 
-  it('leave a sentence without such letters, and what is no sentence, as they are', () => {
-    expect(ownNames('Delete “સભા Placeholder”?')).toBe('Delete “સભા Placeholder”?');
+  it('stand apart where a chat comes from, and each folder of a path', () => {
+    expect(html('Chat from משה: a:')).toBe('Chat from <bdi>משה: a</bdi>:');
+    expect(html('/Users/משה/a b.webm')).toBe('/<bdi>Users</bdi>/<bdi>משה</bdi>/<bdi>a b.webm</bdi>');
+    expect(html('C:\\Films\\x.mp4')).toBe('C:\\<bdi>Films</bdi>\\<bdi>x.mp4</bdi>');
+  });
+
+  it('leave a sentence without a name, and what is no sentence, as they are', () => {
+    expect(ownNames('Report a Problem')).toBe('Report a Problem');
     expect(html('The slides of “א”: not shown')).toBe('The slides of “<bdi>א</bdi>”: not shown');
     const node = <b>Placeholder</b>;
     expect(ownNames(node)).toBe(node);

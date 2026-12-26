@@ -1,6 +1,6 @@
 import type { DataAttributes } from '../drawing/cx';
 import { cx } from '../drawing/cx';
-import { ownNames } from '../own-names';
+import { fromTheRight, ownNames } from '../own-names';
 
 /**
  * Text cut off with an ellipsis when it does not fit, shown in full on hover
@@ -28,8 +28,11 @@ export function Truncate({
           <span className="min-w-0 truncate">{name}</span>
           <span className="max-w-full shrink-0 truncate whitespace-pre">{whole}</span>
         </>
-      ) : (
+      ) : // Its line is one: most of the window's lists are of these, and few hold such letters.
+      fromTheRight(text) ? (
         ownNames(text)
+      ) : (
+        text
       )}
     </span>
   );

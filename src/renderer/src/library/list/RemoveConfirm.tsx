@@ -9,6 +9,7 @@ import {
 } from '../../playlists/panel/playlist-store';
 import { ConfirmDialog } from '../../ui/dialogs/Dialog';
 import { cancelRemoval, confirmRemoval, playlistCardsLine, useImports } from '../import/import-store';
+import { ownNames } from '../../ui/own-names';
 
 /**
  * "Delete these presentations?", saying what becomes of their playlists' cards (Session 51). Cancel has the focus;
@@ -36,7 +37,8 @@ export function RemoveConfirm({ undoKey }: { undoKey: string }) {
       {/* Which playlists (Session 55, Part 14): Delete asks first only when it is in one, or up. */}
       {pending.playlists && pending.playlists.count > 0 && (
         <p data-testid="remove-in-playlists">
-          {count === 1 ? 'It is in' : 'They are in'} {pending.playlists.names.map((n) => `“${n}”`).join(', ')}
+          {count === 1 ? 'It is in' : 'They are in'}{' '}
+          {ownNames(pending.playlists.names.map((n) => `“${n}”`).join(', '))}
           {pending.playlists.count > pending.playlists.names.length
             ? ` and ${String(pending.playlists.count - pending.playlists.names.length)} more`
             : ''}
@@ -118,7 +120,7 @@ export function RemoveItemsConfirm({ undoKey }: { undoKey: string }) {
       )}
       {pending.live !== null && (
         <p className="text-warning-fg" data-testid="remove-items-live">
-          “{pending.live}” is on the screens now. It stays up until you change it.
+          “<bdi>{pending.live}</bdi>” is on the screens now. It stays up until you change it.
         </p>
       )}
       {library.length > 0 && (

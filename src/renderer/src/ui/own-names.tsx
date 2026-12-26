@@ -1,16 +1,29 @@
 import type { ReactNode } from 'react';
 
-/** A person's own words in Drashti's sentence: in “…”, after "Trim: " in a title without such marks, after a Samvat year. */
-const NAME = /(?<=“)[^”]+(?=”)|(?<=^[^“”:]+: )[^“”]+$|(?<=^(?:Samvat|સંવત) [\d૦-૯]+, ).+$/gu;
+/** A person's own words in Drashti's sentence: these ways of saying them are all there are. */
+const NAME = new RegExp(
+  [
+    '(?<=“)[^”]+(?=”)',
+    // The titles of a file's own dialogs.
+    '(?<=^(?:Edit Video|Media information|Picture|Sound and picture|Start, end and markers|Trim): ).+$',
+    '(?<=^Chat from ).+(?=:$)',
+    // A calendar's month and tithi.
+    '(?<=^(?:Samvat|સંવત) [\\d૦-૯]+, ).+$',
+    // Each folder on the way to a file, and the file.
+    '(?<=^(?:/|[A-Z]:\\\\)(?:.*[/\\\\])?)[^/\\\\]+',
+  ].join('|'),
+  'gu',
+);
 
-const FROM_THE_RIGHT = /[\p{Script=Hebrew}\p{Script=Arabic}]/u;
+/** Words in a script written from the right. */
+export const fromTheRight = (words: string): boolean => /[\p{Script=Hebrew}\p{Script=Arabic}]/u.test(words);
 
 /**
  * Drashti's sentence with each name in it written its own way: a Hebrew or Arabic one from the right, with its own
- * punctuation, and the sentence around it as it is. Words with neither, and what is no words, are given back as they came.
+ * punctuation, and the sentence around it as it is (alpha.32). What is no words is given back as it came.
  */
 export function ownNames(sentence: ReactNode): ReactNode {
-  if (typeof sentence !== 'string' || !FROM_THE_RIGHT.test(sentence)) return sentence;
+  if (typeof sentence !== 'string') return sentence;
   const parts: ReactNode[] = [];
   let from = 0;
   for (const { 0: name, index } of sentence.matchAll(NAME)) {

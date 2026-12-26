@@ -13,6 +13,7 @@ import { LiveLines, LivePreview } from '../operator/live/LivePreview';
 import { NextBack, Oops } from '../operator/keys/NextBack';
 import type { OperatorAction } from '../../../shared/controls/keymap';
 import { runPractice, stopPractice, usePractice } from './practice-store';
+import { ownNames } from '../ui/own-names';
 
 /*
  * The practice show's window (Session 26g): a banner saying nothing is on the screens, the keys to
@@ -47,8 +48,10 @@ export function PracticeShow({
           </p>
         ) : (
           <p className="min-w-0 flex-1">
-            <b>Practising “{playlist}”.</b> In this window only: nothing goes on the screens, the phones or
-            the stream, and nothing is saved.
+            <b>
+              Practising “<bdi>{playlist}</bdi>”.
+            </b>{' '}
+            In this window only: nothing goes on the screens, the phones or the stream, and nothing is saved.
           </p>
         )}
         <Button
@@ -135,7 +138,7 @@ function PracticeSlides() {
         className="flex shrink-0 items-center border-b border-line px-4 text-base leading-8 font-bold"
         style={{ height: 'calc(2 * var(--room-gap, 12px) + 6 * var(--spacing, 4px))' }}
       >
-        {playlist === null ? 'Practice slides' : `Practising “${playlist}”`}
+        <span>{playlist === null ? 'Practice slides' : ownNames(`Practising “${playlist}”`)}</span>
       </h2>
       <ol
         className="grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] content-start gap-3 overflow-y-auto p-4"

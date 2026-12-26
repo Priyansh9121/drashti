@@ -19,6 +19,7 @@ import {
   type ChatPop,
 } from './chat-pop';
 import { connectChat, useChat } from './chat-store';
+import { ownNames } from '../ui/own-names';
 
 /** Only the operator shells mount this: no audience, stage, phone or stream imports it. */
 export const useChatOpen = create<{ asked: number }>(() => ({ asked: 0 }));
@@ -82,7 +83,7 @@ export function ChatPopView({ pop, leaving, still, onOpen, onDismiss, onHold }: 
             onClick={() => close(onOpen)}
           >
             <span className="motionui-visual pointer-events-none block">
-              <span className="block truncate font-semibold">{words.from}</span>
+              <span className="block truncate font-semibold">{ownNames(words.from)}</span>
               <span
                 data-testid="chat-pop-text"
                 dir="auto"

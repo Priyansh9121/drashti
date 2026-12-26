@@ -531,7 +531,8 @@ export function ChatContentsView({
               {/* The dialog lies over the window, outside the section's box: its name is marked on its own. */}
               <p>
                 <span {...PRIVATE} className="font-medium text-fg">
-                  {removing.named ? `${removing.name}’s phone` : `${removing.name} (no name yet)`}
+                  <bdi>{removing.name}</bdi>
+                  {removing.named ? '’s phone' : ' (no name yet)'}
                 </span>{' '}
                 is cut off at once, from the chat and from anything else it does with Drashti. To come back,
                 it is paired again.

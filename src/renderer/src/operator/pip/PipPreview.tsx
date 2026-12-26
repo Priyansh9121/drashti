@@ -26,6 +26,7 @@ import {
   previewState,
   previewWords,
 } from './pip-preview';
+import { ownNames } from '../../ui/own-names';
 
 /*
  * Picture in Picture's preview (QA24-PIPPREVIEW-1, the owner, 26 Nov 2026: "in picture in picture, add a preview to see
@@ -268,7 +269,7 @@ export function PipPreviewView({
       </SmallPicture>
       {words && (
         <p data-testid={`${testId}-words`} className="text-xs text-muted">
-          {previewWords(place, source, behind)}
+          {ownNames(previewWords(place, source, behind))}
         </p>
       )}
     </div>

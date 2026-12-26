@@ -418,12 +418,16 @@
       --glass-veil: 82%;
       --glass-tile-solid: 34%;
     }
+    /* Each step a child's: a step to anything inside had the browser go through all of a long playlist, from its end, at
+       each row that came (alpha.32: 0.7 ms each time with 300 rows). */
     &
       [data-light-ground]
       [data-zone='middle']:has(
         > main
-          > :is([data-today-under]:not(.hidden), [data-testid='centre-playlist'])
-          [data-testid='playlist-items'],
+          > [data-today-under]:not(.hidden)
+          > [data-testid='centre-playlist']
+          > [data-testid='open-playlist'],
+        > main > [data-testid='centre-playlist'] > [data-testid='open-playlist'],
         > main > [data-today-under]:not(.hidden) > [data-testid='slide-grid']
       ) {
       background-color: color-mix(in srgb, var(--console-bg) var(--glass-veil), transparent);

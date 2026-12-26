@@ -17,7 +17,6 @@ import { cx } from '../ui/drawing/cx';
 import type { TabItem } from '../ui/panels/Tabs';
 import { Tabs } from '../ui/panels/Tabs';
 import { Tooltip } from '../ui/panels/Tooltip';
-import { Truncate } from '../ui/lists/Truncate';
 import { CLOSE_WHEN_SHORT } from './canvas/editor-fold';
 import type { EditorGroup } from './editor-store';
 import { requestClose, revokeSourceContent, useEditor } from './editor-store';
@@ -104,7 +103,9 @@ export function EditorTop({
       <div className={cx('flex flex-wrap items-center gap-1.5', CLOSE_WHEN_SHORT)}>
         <div className="mr-1 min-w-20 flex-[0_1_20rem]">
           <h1 id={titleId} className="font-display text-sm font-bold">
-            <Truncate text={`${whose} of “${name}”`} />
+            <span title={`${whose} of “${name}”`} className="block min-w-0 truncate leading-normal">
+              {whose} of “<bdi>{name}</bdi>”
+            </span>
           </h1>
           {ready && (
             <p role="status" data-testid="editor-saved" className="truncate text-xs text-muted">

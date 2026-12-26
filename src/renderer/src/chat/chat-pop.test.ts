@@ -216,7 +216,7 @@ describe('its markup: heard politely, never on the keyboard’s path, blanked in
 
   it('says who and what as text (never markup), and how many more', () => {
     const html = render(pop);
-    expect(html).toContain('Chat from Placeholder Sender:');
+    expect(html).toContain('Chat from <bdi>Placeholder Sender</bdi>:');
     expect(html).toContain('Placeholder &lt;b&gt;words&lt;/b&gt; &amp; 👍🏽');
     expect(html).not.toContain('<b>');
     expect(html).toContain('and 2 more');

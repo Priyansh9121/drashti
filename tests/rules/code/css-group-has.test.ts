@@ -61,5 +61,7 @@ it('draws a busy key by every rule for a disabled one, and changes nothing else'
     String.raw`.disabled\:opacity-40:is(:disabled,[data-busy]){opacity:.4}[data-variant]:not(:is(:disabled,[data-busy]),[aria-disabled=true]):active{top:1px}.group-disabled\:x:is(:where(.group):is(:disabled,[data-busy]) *){top:0}`,
   );
   const config = readFileSync(join(__dirname, '..', '..', '..', 'electron.vite.config.ts'), 'utf8');
-  expect(config).toContain('file.source = busyAsDisabled(groupHasAsSubject(file.source).css);');
+  expect(config).toContain(
+    'file.source = listsApart(busyAsDisabled(groupHasAsSubject(file.source).css)).css;',
+  );
 });

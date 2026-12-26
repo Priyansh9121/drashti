@@ -2,6 +2,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '../buttons/Button';
 import { Dialog } from './Dialog';
+import { ownNames } from '../own-names';
 
 /*
  * The one question asked when a dialog or editor with typed changes is closed (its close button,
@@ -76,7 +77,7 @@ export function KeepChangesDialog({
         <p>{lost} If you close now, that is thrown away.</p>
         {live && (
           <p className="font-medium text-warning-fg" data-testid="keep-changes-live">
-            {live}
+            {ownNames(live)}
           </p>
         )}
         {note && <p>{note}</p>}

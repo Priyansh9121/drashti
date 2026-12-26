@@ -16,6 +16,7 @@ import { Check, Copy, FolderOpen } from '../../ui/drawing/icons';
 import { Notice } from '../../ui/dialogs/Notice';
 import { Loading } from '../../ui/panels/States';
 import { addMediaInfoToMenu, closeMediaInfo, useMediaInfo } from './media-info';
+import { ownNames } from '../../ui/own-names';
 
 /*
  * Media information… (alpha.20: the owner's Q60-34 item 1, his "Yes, all A" to Q60-39): what a video's or a sound's
@@ -163,7 +164,7 @@ function Part({ section }: { section: DetailSection }) {
         {section.rows.map((row) => (
           <div key={row.label} data-label={row.label} className="flex gap-3">
             <dt className="w-28 shrink-0 text-muted">{row.label}</dt>
-            <dd className="own-name min-w-0 flex-1 break-words">{row.value}</dd>
+            <dd className="min-w-0 flex-1 break-words">{ownNames(row.value)}</dd>
           </div>
         ))}
       </dl>
