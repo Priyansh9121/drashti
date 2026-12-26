@@ -25,6 +25,7 @@ import {
   outputReady,
   type PageGlobals,
   relaunchApp,
+  savedLive,
   setUpScreen,
 } from '../../helpers/helpers';
 import { instanceLines } from '../../helpers/log-lines';
@@ -364,6 +365,9 @@ for (const [trouble, make] of Object.entries(TROUBLES))
 
       const pid = await app.evaluate(() => process.pid);
       const before = await names(win);
+      // The show is saved a quarter of a second after a change, never in the press itself (live-state.ts): the first slide
+      // of all went up less than that before the drive was pulled out, and no start could know of it.
+      await savedLive(d.dir, (saved) => saved.slide?.slideIndex === 1);
       mend = await make(d);
       const did: Did[] = [];
       let slides = 0;
