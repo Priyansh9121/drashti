@@ -217,6 +217,8 @@ const HELD_AT_MOST = 300;
  */
 function holdUnder(): () => void {
   const never = `${SHOW}, ${HOLES}`;
+  const shown = () => document.documentElement.dataset['appearance'];
+  const was = shown();
   const parts: [HTMLElement, string][] = [];
   const find = (part: Element) => {
     if (!(part instanceof HTMLElement) || part.matches(`${never}, ${NOT_COPIED}`)) return;
@@ -251,6 +253,9 @@ function holdUnder(): () => void {
     clearTimeout(late);
     removeEventListener('pointermove', leaves, true);
     for (const [{ style }] of parts) style.containIntrinsicSize = style.contentVisibility = '';
+    // Held, they missed the end the preload put to every fade: let go, they would fade from the old colours now.
+    if (shown() === was) return;
+    for (const fade of document.getAnimations()) if (fade instanceof CSSTransition) fade.cancel();
   };
   // Before the first of them is held: a window that is hidden has no next frame.
   const late = setTimeout(free, HELD_AT_MOST);
