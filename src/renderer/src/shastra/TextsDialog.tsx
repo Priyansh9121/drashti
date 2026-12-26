@@ -90,7 +90,7 @@ export function TextsDialog() {
             {texts.map((t) => (
               <tr key={t.id} data-testid="shastra-text-row" className="border-t border-line align-top">
                 <td className="py-2 pr-3">
-                  <span className="own-name block font-medium">{t.name}</span>
+                  <span className="own-name block font-medium wrap-anywhere">{t.name}</span>
                   <span className="block text-xs text-muted">
                     Type “<bdi>{t.abbreviation}</bdi>”{t.sectionCount > 0 ? ', a section' : ''} and a number ·
                     loaded <HumanDate30 value={t.loadedAt} />

@@ -114,7 +114,9 @@ export function AddVideoChoices({
                       }}
                     />
                     <Film size={14} aria-hidden="true" className="shrink-0 text-muted" />
-                    <span className="min-w-0 flex-1 truncate">{v.name}</span>
+                    <span className="min-w-0 flex-1 truncate" title={v.name}>
+                      {v.name}
+                    </span>
                     {v.note && <span className="shrink-0 text-xs text-faint">{v.note}</span>}
                   </label>
                 </li>

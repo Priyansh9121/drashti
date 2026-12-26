@@ -177,7 +177,9 @@ function PracticeSlides() {
                   )}
                 >
                   <span className="font-bold tabular-nums">{i + 1}</span>
-                  <span className="flex-1 truncate font-bold">{labels[i]}</span>
+                  <span className="flex-1 truncate font-bold" title={labels[i]}>
+                    {labels[i]}
+                  </span>
                   {on && <span className="font-bold tracking-wider">LIVE</span>}
                 </span>
               </button>

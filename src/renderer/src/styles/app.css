@@ -564,6 +564,11 @@ body.web {
     text-align: -webkit-match-parent;
   }
 
+  /* A name without a space goes on in the next line, never out of its box (alpha.32). */
+  bdi {
+    overflow-wrap: break-word;
+  }
+
   /* A row's rail is drawn in its own box (ui/movement/motion.css, the d-row hook): a row placed otherwise keeps its place. */
   .d-row {
     position: relative;

@@ -755,7 +755,7 @@ function AddSoundsDialog({ playlistId }: { playlistId: string | null }) {
           {sounds.map((m) => (
             <li key={m.id}>
               <Checkbox
-                label={<bdi>{m.name}</bdi>}
+                label={<bdi className="wrap-anywhere">{m.name}</bdi>}
                 checked={ticked.includes(m.id)}
                 disabled={m.missing || m.unplayable !== null}
                 onChange={(e) => {

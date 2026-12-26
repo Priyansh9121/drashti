@@ -810,7 +810,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
 
       {ask && (
         <KeepChangesDialog
-          name={<>the stage layout “{e?.name ?? ''}”</>}
+          name={`the stage layout “${e?.name ?? ''}”`}
           lost={
             s.saved === null
               ? 'This new layout is not saved yet.'

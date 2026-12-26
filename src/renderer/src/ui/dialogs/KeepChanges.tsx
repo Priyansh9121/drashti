@@ -27,7 +27,7 @@ export function KeepChangesDialog({
   saving = false,
 }: {
   /** What was changed, as the title names it: “Kirtan 2”, the markers of “Clip”. */
-  name: ReactNode;
+  name: string;
   /** How much would be lost: "You changed 3 lines." */
   lost: ReactNode;
   /** When saving changes the screens at once (the live presentation): said plainly, and Keep editing has the focus. */
@@ -45,7 +45,7 @@ export function KeepChangesDialog({
   const textId = useId();
   return (
     <Dialog
-      title={<>Keep your changes to {name}?</>}
+      title={`Keep your changes to ${name}?`}
       role="alertdialog"
       size="sm"
       onClose={onKeepEditing}

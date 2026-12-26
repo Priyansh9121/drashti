@@ -842,11 +842,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       )}
       {askDiscard && (
         <KeepChangesDialog
-          name={
-            <>
-              the {slideWord(doc)}s of “{name}”
-            </>
-          }
+          name={`the ${slideWord(doc)}s of “${name}”`}
           lost={
             (steps > 0 || !pickingBusy ? `You made ${plural(Math.max(1, steps), 'change')}. ` : '') +
             (pickingBusy ? 'A picture or video is still coming in.' : '')

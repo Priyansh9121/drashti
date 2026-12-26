@@ -190,7 +190,7 @@ function KirtanBundleForm() {
           {shown.map((p) => (
             <div key={p.id} className="flex min-w-0 flex-col gap-0.5 rounded-sm px-1 py-1.5">
               <Checkbox
-                label={<bdi className="break-words">{p.name}</bdi>}
+                label={<bdi className="wrap-anywhere">{p.name}</bdi>}
                 checked={selected.has(p.id)}
                 disabled={busy}
                 onChange={(e) => choose(p.id, e.target.checked)}

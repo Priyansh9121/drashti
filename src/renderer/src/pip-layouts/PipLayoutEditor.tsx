@@ -467,7 +467,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
 
       {ask && (
         <KeepChangesDialog
-          name={<>the Picture in Picture layout “{e?.name ?? ''}”</>}
+          name={`the Picture in Picture layout “${e?.name ?? ''}”`}
           lost={s.saved === null ? 'This new layout is not saved yet.' : 'You changed this layout.'}
           live="Saving changes the audience screens at once if Picture in Picture shows this layout."
           onKeepEditing={() => {

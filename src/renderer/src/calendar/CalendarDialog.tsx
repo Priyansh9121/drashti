@@ -46,7 +46,7 @@ export function TodayLines({ day }: { day: CalendarDay }) {
 function CalendarRow({ c, onRemove }: { c: CalendarInfo; onRemove: () => void }) {
   return (
     <tr data-testid="calendar-row" className="border-t border-line">
-      <td className="own-name py-1.5 pr-3 font-medium">{c.name}</td>
+      <td className="own-name py-1.5 pr-3 font-medium wrap-anywhere">{c.name}</td>
       <td className="py-1.5 pr-3 whitespace-nowrap text-muted tabular-nums">
         <HumanDate30 value={c.firstDate} /> to <HumanDate30 value={c.lastDate} />
       </td>

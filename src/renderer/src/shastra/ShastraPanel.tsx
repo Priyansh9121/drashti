@@ -308,7 +308,10 @@ export function ShastraPanel({ help }: { help?: ReactNode }) {
                       className={`${rowClass({})} px-2.5 py-1.5`}
                       onClick={() => void browse(t.id)}
                     >
-                      <span className="block truncate text-sm font-medium">
+                      <span
+                        className="block truncate text-sm font-medium"
+                        title={`${t.name} ${t.abbreviation}`}
+                      >
                         {t.name} <span className="font-normal text-muted">{t.abbreviation}</span>
                       </span>
                       <span className="block text-xs text-muted">

@@ -597,7 +597,7 @@ function MarkersForm({
       </form>
       {asking && (
         <KeepChangesDialog
-          name={<>the markers of “{media.name}”</>}
+          name={`the markers of “${media.name}”`}
           lost={`You changed ${lostParts.join(', ').replace(/, ([^,]*)$/u, ' and $1')}.`}
           live={
             playing && !trim
