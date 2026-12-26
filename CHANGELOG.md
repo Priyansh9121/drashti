@@ -18,7 +18,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - The page for the access code has the Earth turning behind it (pictures: NASA), still on a slow computer.
 - Help, then Use Another Gmail… signs this computer out and lets it in for another Gmail.
 - Pro Mode: Audio and Video are sliders with a − and a + key, and with no tool open, LIVE lists what is on the screens. Simple Mode: Picture in Picture is in the top bar.
-- Oops also takes back music or a short video started by mistake. Quitting asks first about slides, lower thirds, layouts, markers and trims you have not saved.
+- Oops also takes back music or a short video started by mistake, and passes over a timer or message that has gone by itself. Quitting asks first about slides, lower thirds, layouts, markers and trims you have not saved.
 - Safer in a sabha: on a Mac, Command+H no longer hides the hall’s picture. A weak Wi-Fi no longer unpairs a phone or a screen computer. Countdowns, videos and recordings stay right when the computer’s clock is changed.
 - On a slow computer most of the new slide changes are a plain Fade, and the big timers move less or stand still.
 - An updated computer keeps its Motion. To see every new movement in Drashti’s own window, choose Bold in View › Appearance…; Calm and Reduced quieten it.
