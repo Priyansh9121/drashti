@@ -259,8 +259,11 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
     // And at the end the show still goes on: the playlist opens, a slide goes up, Next takes it further.
     for (let i = 0; i < 6; i++) await win.keyboard.press('Escape');
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
-    const node = win.getByTestId('playlist-node').first();
-    await expect(node, 'the playlists are still there').toBeVisible();
+    // In a narrow window the list folds to the strip beside it, which has a key for each playlist.
+    const node = win.locator(
+      '[data-testid="playlist-node"]:visible, [data-testid="left-rail-playlist"]:visible',
+    );
+    await expect(node.first(), 'the playlists are still there').toBeVisible();
   } finally {
     const out = join('test-results', 'a31-random');
     mkdirSync(out, { recursive: true });

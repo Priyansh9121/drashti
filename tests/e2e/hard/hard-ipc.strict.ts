@@ -30,7 +30,11 @@ test('no channel answers a wrong sender, and none crashes, hangs or holds the sh
   test.setTimeout(20 * 60_000);
   console.log(`IPC seed ${SEED}, ${ROUNDS} rounds`);
   const elsewhere = mkdtempSync(join(tmpdir(), 'drashti-ipc-'));
-  const { app } = await launchApp({ DRASHTI_TEST_DOWNLOADS_DIR: elsewhere });
+  // Signing out for another Gmail is asked too: Drashti would start again as the test closes it, and never be closed.
+  const { app } = await launchApp({
+    DRASHTI_TEST_DOWNLOADS_DIR: elsewhere,
+    DRASHTI_TEST_NO_RELAUNCH: '1',
+  });
   const operator = await operatorPage(app);
   await operatorReady(operator);
   await setUpScreen(operator);
