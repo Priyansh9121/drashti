@@ -1,6 +1,7 @@
 import type { EngineCommandType } from '../../../shared/engine/commands';
 import { type Playing, playingNow, playingOf } from '../../../shared/engine/playing';
-import type { AudioLayer, EngineState, Layers } from '../../../shared/engine/state';
+import { type Covers, coversOf, coversPutBack, seenIn } from '../../../shared/engine/covers';
+import type { AudioLayer, EngineState, Layers, LiveCursor, RepeatRun } from '../../../shared/engine/state';
 import { playbackLeftMs } from '../../../shared/video-and-sound/media';
 import type { EngineAction } from './actions';
 import { operatorSound, playedToEnd, ranOn, withSeek } from '../videos/playing';
@@ -80,21 +81,44 @@ function stillStands(state: EngineState, step: PlayStep, now: number): boolean {
   return up.paused && (length === undefined || playbackLeftMs(up.clock, length, step.at) > 0);
 }
 
+/** A step of Oops as far as it is weighed here (show-engine.ts OopsStep). */
+interface Step {
+  translationHidden?: boolean;
+  live: LiveCursor;
+  layers: Layers;
+  repeat: RepeatRun | null;
+  covers: { before: Covers; after: Covers };
+  played?: PlayStep;
+}
+
+/** What is up, a layer never used the same as an empty one. */
+const standing = (layers: Layers) => Object.entries(layers).filter(([, layer]) => layer != null);
+
+/** Whether taking a step back would change something: what it put up may have gone by itself (a timer at its end). */
+function changes(state: EngineState, step: Step): boolean {
+  if (step.translationHidden !== undefined) return step.translationHidden !== state.translationHidden;
+  const [{ before, after }, now] = [step.covers, coversOf(state)];
+  return !(
+    sameData(step.live, state.live) &&
+    sameData(standing(step.layers), standing(state.layers)) &&
+    sameData(step.repeat, state.repeat) &&
+    sameData(coversPutBack(before, after, now, seenIn(step.layers)), now)
+  );
+}
+
 /**
- * The steps Oops still has, the one it takes next last: those of what has ended or gone since are passed over. Music
- * over by itself, an older step that left no music goes with it: it would start in a hall long silent.
+ * The steps Oops still has, the one it takes next last: those of what has ended or gone since are passed over, so a
+ * press always changes something. Music over by itself, an older step that left no music goes with it: it would start in
+ * a hall long silent.
  */
-export function oopsLeft<T extends { played?: PlayStep }>(
-  state: EngineState,
-  steps: readonly T[],
-  now: number,
-): T[] {
+export function oopsLeft<T extends Step>(state: EngineState, steps: readonly T[], now: number): T[] {
   const left: T[] = [];
   let over = false;
   for (const step of steps.toReversed()) {
     const music = step.played?.press === 'music';
     if (over && music && !step.played?.toLayers.audio?.music) continue;
-    if (left.length > 0 || !step.played || stillStands(state, step.played, now)) left.unshift(step);
+    if (left.length > 0 || (step.played ? stillStands(state, step.played, now) : changes(state, step)))
+      left.unshift(step);
     else over ||= music;
   }
   return left;

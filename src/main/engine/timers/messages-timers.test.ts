@@ -232,6 +232,26 @@ describe('a timer for the audience', () => {
     expect(engine.current.timerOff).toMatchObject({ at: start + 60_000 });
   });
 
+  // alpha.31, a child at the keyboard (seed 204): the first press of Oops after it had gone did nothing.
+  it('gone by itself, Oops passes it over and takes back the change before it, a message the same', () => {
+    const { engine, until, now } = setup();
+    engine.setTimers([{ ...countdown, look: { ...DEFAULT_TIMER_LOOK, atZero: 'gone' } }]);
+    engine.dispatch({ type: 'startTimer', timerId: 't1' });
+    engine.dispatch({ type: 'showAudienceTimer', timerId: 't1' });
+    expect(engine.current.canOops).toBe(true);
+    until(now() + 60_000);
+    expect(engine.current.canOops, 'nothing is left to take back').toBe(false);
+    expect(engine.dispatch({ type: 'oops' })).toMatchObject({ ok: false, error: 'nothing-to-put-back' });
+
+    engine.dispatch({ type: 'showMessage', message: message('m1') });
+    engine.dispatch({ type: 'showMessage', message: message('m2', { look: BOX, seconds: 10 }) });
+    until(now() + 10_000);
+    expect(engine.current.layers.messages.map((m) => m.id)).toEqual(['m1']);
+    expect(engine.dispatch({ type: 'oops' })).toMatchObject({ ok: true, changed: true });
+    expect(engine.current.layers.messages).toEqual([]);
+    expect(engine.current.canOops).toBe(false);
+  });
+
   it('stays at zero when its look says so', () => {
     const { engine, until, now } = setup();
     engine.setTimers([{ ...countdown, look: { ...DEFAULT_TIMER_LOOK, atZero: 'stay' } }]);
