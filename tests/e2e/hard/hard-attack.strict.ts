@@ -411,16 +411,22 @@ test('a broken message in one piece with its request ends nothing but its own co
     for (const full of [false, true]) {
       const from = full ? '192.168.1.60' : '192.168.1.61';
       const on = new AbortController();
-      // Let in, so that they keep their places.
-      const held = Array.from({ length: full ? 12 : 0 }, (_, i) =>
-        talk(port, upgrade(path, port), {
-          ms: 60_000,
-          secure,
-          localPort: portAt(from),
-          then: [hello(i)],
-          until: on.signal,
-        }),
-      );
+      // Let in, so that they keep their places: one after another, for a node keeps one place only, and two of one key
+      // among the first would leave a place free.
+      const held: ReturnType<typeof talk>[] = [];
+      for (let i = 0; i < (full ? 12 : 0); i++)
+        await new Promise<void>((settled) => {
+          held.push(
+            talk(port, upgrade(path, port), {
+              ms: 60_000,
+              secure,
+              localPort: portAt(from),
+              then: [hello(i)],
+              until: on.signal,
+              settled,
+            }),
+          );
+        });
       await pause(500);
       const tries = Array.from({ length: 300 }, () => ({
         request: pick([

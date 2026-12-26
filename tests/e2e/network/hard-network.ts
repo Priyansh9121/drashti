@@ -369,7 +369,15 @@ export interface Said {
 export function talk(
   port: number,
   first: string | Buffer,
-  options: { ms?: number; secure?: boolean; then?: Buffer[]; localPort?: number; until?: AbortSignal } = {},
+  options: {
+    ms?: number;
+    secure?: boolean;
+    then?: Buffer[];
+    localPort?: number;
+    until?: AbortSignal;
+    /** Once: its first hello is answered, or it is over. */
+    settled?: () => void;
+  } = {},
 ): Promise<Said> {
   const { ms = 1500, secure = false, then = [], localPort } = options;
   return new Promise((resolve) => {
@@ -380,6 +388,7 @@ export function talk(
     const end = () => {
       clearTimeout(late);
       s.destroy();
+      options.settled?.();
       resolve({ text: Buffer.concat(got).toString('latin1'), closed });
     };
     const late = setTimeout(() => {
@@ -395,6 +404,7 @@ export function talk(
     s.on('data', (part: Buffer) => {
       got.push(part);
       if (got.length === 1) for (const more of then) s.write(more);
+      else options.settled?.();
     });
     s.once(secure ? 'secureConnect' : 'connect', () => s.write(first));
   });
