@@ -284,7 +284,7 @@ export function StudioApp() {
                 gaps, the 1.75rem row, two 1rem lines of words; it is one line where there is the width for it). */}
             <section
               aria-label="Preview"
-              className="min-w-0 flex-1 [container-type:size] max-[760px]:h-64 max-[760px]:flex-none"
+              className="min-w-0 flex-1 [container-type:size] max-[760px]:flex-none max-[760px]:[container-type:normal]"
             >
               <div className="mx-auto flex w-[min(100%,calc((100cqh-4.75rem)*16/9))] flex-col gap-2">
                 <StudioPreview
