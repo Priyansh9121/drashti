@@ -366,6 +366,27 @@ describe('the GPU a Max effect draws on (B011: an Intel Mac with an AMD GPU)', (
     expect(capabilityNow()).toEqual({ profile: 'capable', why: 'apple' });
   });
 
+  it('one of Drashti’s own windows moves as the GPU that draws it can; its effects go by WebGL’s', () => {
+    const own = page({ mode: 'auto', chip: 'yes', strict: RENDERERS.uhd630, cores: 12, memory: 8 });
+    expect(markCapability()).toBe('light');
+    // Chromium names the AMD GPU after the window was made.
+    own.dataset['perfGpu'] = 'discrete';
+    expect(markCapability()).toBe('capable');
+    expect(own.dataset).toMatchObject({ perf: 'capable', perfWhy: 'discrete' });
+    expect(maxEffectsAllowed()).toBe(false);
+    // Few cores or an Intel GPU that draws the windows: light, whatever WebGL has.
+    forgetWebglReading();
+    page({ mode: 'auto', chip: 'yes', gpu: 'discrete', strict: RENDERERS.m1, cores: 2 });
+    expect(markCapability()).toBe('light');
+    forgetWebglReading();
+    page({ mode: 'auto', chip: 'yes', gpu: 'intel-integrated', strict: RENDERERS.m1, cores: 12 });
+    expect(markCapability()).toBe('light');
+    // A screen has no word of its own on it: WebGL's, as its effects.
+    forgetWebglReading();
+    page({ mode: 'auto', gpu: 'discrete', strict: RENDERERS.uhd630, cores: 12 });
+    expect(markCapability()).toBe('light');
+  });
+
   it('WebGL names none (a masked renderer): Main’s word from Chromium’s GPU info decides', () => {
     page({ mode: 'auto', chip: 'yes', gpu: 'intel-integrated', strict: '' });
     expect(capabilityNow()).toEqual({ profile: 'light', why: 'intel-graphics' });

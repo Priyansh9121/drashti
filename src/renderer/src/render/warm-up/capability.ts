@@ -26,8 +26,8 @@ import { drawsWithoutChip, subscribeDrawsWithoutChip } from '../lower-third/chip
  * Drashti's own windows: KEPT_WEBGL; released at once, asked with the Max effects' own power preference, so it is made on the GPU they draw on: on a Mac with an Intel and an AMD
  * GPU, the one Chromium draws them with, whichever drives the screens), Main's word on that GPU from Chromium's GPU
  * info (data-perf-gpu, where Main had it: it counts only where WebGL does not name its GPU), and the cores and memory
- * the page is told. The profile it draws as is on <html> too (data-perf, with data-perf-why), for the tests, and for
- * any rule that should draw lighter (none yet: the operator window has no blur or backdrop material).
+ * the page is told. The profile is on <html> too (data-perf, with data-perf-why), for the tests and for the rules that
+ * move less on a slow computer: in Drashti's own windows that of the GPU that draws them (windowCapability).
  */
 
 let probed: WebGlReading | null | undefined;
@@ -138,7 +138,7 @@ function gpuSaid(): GpuKind | undefined {
 }
 
 /** This computer as an 'auto' page reads it now. */
-export function readThisComputer(): CapabilityReading {
+export function readThisComputer(webgl = webglReading()): CapabilityReading {
   const facts = (typeof navigator === 'undefined' ? {} : navigator) as {
     hardwareConcurrency?: number;
     deviceMemory?: number;
@@ -146,7 +146,7 @@ export function readThisComputer(): CapabilityReading {
   const said = gpuSaid();
   return readCapability({
     chip: chipNow(),
-    webgl: webglReading(),
+    webgl,
     ...(said === undefined ? {} : { gpuSaid: said }),
     ...(typeof facts.hardwareConcurrency === 'number' ? { cores: facts.hardwareConcurrency } : {}),
     ...(typeof facts.deviceMemory === 'number' ? { memoryGb: facts.deviceMemory } : {}),
@@ -187,11 +187,26 @@ export function useDrawsWithoutChip(): boolean {
   return useSyncExternalStore(subscribeDrawsWithoutChip, drawsWithoutChip, drawsWithoutChip);
 }
 
+/**
+ * How one of Drashti's own windows moves (alpha.32; the owner's iMac: an AMD GPU that draws the windows beside an Intel
+ * one that is asked for WebGL). What moves in a window is put together by the GPU Chromium draws with, so its word on
+ * that one goes before WebGL's; a screen, whose effects are WebGL's, goes by WebGL's alone.
+ */
+function windowCapability(): { profile: CapabilityProfile; why: string } {
+  // WebGL is read here all the same, before the show: its first effect never waits for it.
+  const effects = capabilityNow();
+  const said = gpuSaid();
+  if (performanceMode() !== 'auto' || rootData()?.['chip'] === undefined || !said || said === 'unknown')
+    return effects;
+  const { profile, gpu, reasons } = readThisComputer(null);
+  return { profile, why: reasons.join(' ') || gpu };
+}
+
 /** Put the profile this page draws as on <html> (data-perf, data-perf-why), when Main has said anything. */
 export function markCapability(): CapabilityProfile | null {
   const root = rootData();
   if (!root || performanceMode() === null) return null;
-  const { profile, why } = capabilityNow();
+  const { profile, why } = windowCapability();
   if (root['perf'] !== profile) root['perf'] = profile;
   if (root['perfWhy'] !== why) root['perfWhy'] = why;
   return profile;
@@ -207,7 +222,7 @@ export function capabilityChipChanged(): void {
 
 /**
  * Mark this page's profile once its start is drawn (an idle moment, at most 2 s on), and again whenever Chromium's
- * word on its chip changes (data-chip, or an output's context: its page calls capabilityChipChanged). An 'auto' page
+ * word on its chip changes (data-chip, data-perf-gpu, or an output's context: its page calls capabilityChipChanged). An 'auto' page
  * reads WebGL there, before the show, so the first Max effect on air never pays for it, and its first frame never
  * waits for it. Returns how to stop following.
  */
@@ -223,7 +238,10 @@ export function followCapability(): () => void {
   // eslint-disable-next-line no-restricted-syntax -- reads how much this computer can draw, once: never decides a frame
   else setTimeout(mark, 0);
   const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(mark);
-  observer?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chip'] });
+  observer?.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-chip', 'data-perf-gpu'],
+  });
   return () => {
     stopped = true;
     observer?.disconnect();

@@ -687,6 +687,28 @@ describe('AppearanceService', () => {
     expect(sent.length).toBe(told);
   });
 
+  it('tells a window made before Chromium named its GPU which one draws it, once', () => {
+    const dir = fresh();
+    const said: { gpu?: 'discrete' } = {};
+    const service = createConsoleAppearanceService({
+      userData: dir,
+      say: () => undefined,
+      chip: () => 'yes',
+      gpu: () => said.gpu,
+    });
+    service.start(new Computer(true));
+    const { win, sent } = aWindow();
+    service.track(win as never);
+    service.chipMayHaveChanged();
+    expect((sent.at(-1) as { gpu?: string }).gpu).toBeUndefined();
+    said.gpu = 'discrete';
+    service.chipMayHaveChanged();
+    expect(sent.at(-1)).toMatchObject({ chip: 'yes', gpu: 'discrete' });
+    const told = sent.length;
+    service.chipMayHaveChanged();
+    expect(sent.length).toBe(told);
+  });
+
   it('uses Depth in Follow and named choices while retaining their palettes and native notifications', () => {
     const dir = fresh();
     const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });

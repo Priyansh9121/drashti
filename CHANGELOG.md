@@ -5,6 +5,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 ## Unreleased
 
 - A small update: it mends faults, and nothing has moved.
+- On a Mac with two graphics chips (an iMac with an AMD and an Intel one) the big movements play again: Pro and Simple turning over, the colours changing, a playlist going as dust.
 - On the owner’s computer, the Access List has Ask to sign in again…: one person, several, or everyone. Drashti asks them the next time it starts and emails a new token at once; nobody is stopped, and they can choose Not Now.
 - A new opening, The mandir’s doors: a diya is lit, the carved doors open, and Drashti is there. Choose it in File, then Opening… The doors are also a timer, which opens at zero, and a slide change under Water, glass and light. They can stand on the sign-in page too, in the Earth’s place: also in File, then Opening…
 - A new timer, Black hole: torn, glowing gas turns about the dark, seen almost from its edge, its light bent as it truly would be. In the last ten seconds you come near, and each number stands in the dark itself. It is an opening too, in File, then Opening…

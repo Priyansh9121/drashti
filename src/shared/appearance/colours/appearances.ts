@@ -2,6 +2,7 @@ import type { Zones } from './zones';
 import { plainZones } from './zones';
 import type { ArrangementId } from '../arrangements/arrangements';
 import type { SwitchStyle } from '../switches/switches';
+import type { GpuKind } from '../../screens/capability-profile';
 
 /*
  * Drashti's appearances (Sessions 39–40): the look of its own windows, chosen in the app (View › Appearance)
@@ -209,6 +210,8 @@ export interface AppearanceNow {
    * never moves before it is known (no chip: it never moves).
    */
   chip: 'unknown' | 'yes' | 'no';
+  /** Which GPU that is, where Chromium has said: it can say so only after the window was made. */
+  gpu?: GpuKind | undefined;
   /** Native own-window visibility, independent of the page API; omitted from global settings snapshots. */
   windowVisible?: boolean;
   /**

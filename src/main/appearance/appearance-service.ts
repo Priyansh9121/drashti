@@ -24,6 +24,7 @@ import {
 } from '../../shared/appearance/colours/derive';
 import { isSlow } from '../../shared/appearance/drawing/moving';
 import { AS_THE_COLOUR, isSwitchStyle, switchStyleFor } from '../../shared/appearance/switches/switches';
+import type { GpuKind } from '../../shared/screens/capability-profile';
 import { appearanceVars } from '../../shared/appearance/colours/vars';
 import { IPC } from '../../shared/bridge/ipc';
 import { cleanRenameName } from '../../shared/words/rename-name';
@@ -72,6 +73,8 @@ export interface AppearanceDeps {
   cores?: number;
   /** Whether Chromium draws with a graphics chip: unknown until its GPU process has said (Main's warm-up choices). */
   chip?: () => 'unknown' | 'yes' | 'no';
+  /** The GPU Chromium draws Drashti's windows with, once it has said (a Mac's: windows/rendering-gpu.ts). */
+  gpu?: () => GpuKind | undefined;
   /**
    * This start is a new install's first (appearance-file.ts, isNewInstall): it starts in NEW_INSTALL_MOTION and keeps
    * it. Never a self-test's (the Performance check measures what it always has), nor the e2e tests' unless a spec asks
@@ -262,6 +265,7 @@ export class AppearanceService {
       arrangement: this.settings.arrangement,
       slow: isSlow(this.deps.cores ?? availableParallelism()),
       chip: this.deps.chip?.() ?? 'unknown',
+      gpu: this.deps.gpu?.(),
       // Every appearance is drawn in the Depth look (styles/look-depth.css).
       depth: true,
       switches: this.settings.switches ?? switchStyleFor(approved),
@@ -320,14 +324,14 @@ export class AppearanceService {
     return true;
   }
 
-  private toldChip: 'unknown' | 'yes' | 'no' = 'unknown';
+  private toldChip = 'unknown ';
 
   /**
    * Chromium's GPU process may have said how it draws (Session 60): every window is told once the answer changes, so a
    * live look starts only once a graphics chip is known to be there, and never on a computer without one.
    */
   chipMayHaveChanged(): void {
-    const chip = this.deps.chip?.() ?? 'unknown';
+    const chip = `${this.deps.chip?.() ?? 'unknown'} ${this.deps.gpu?.() ?? ''}`;
     if (chip === this.toldChip) return;
     this.toldChip = chip;
     this.tell();

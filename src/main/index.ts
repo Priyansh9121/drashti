@@ -513,7 +513,7 @@ import { createConsoleAppearanceService, NATIVE_AFTER_MS } from './appearance/ap
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
 import { placeWindow } from './windows/place-window';
-import { gpuInfoUpdated } from './windows/rendering-gpu';
+import { gpuInfoUpdated, renderingGpuNow } from './windows/rendering-gpu';
 import { performanceMode, profileHere } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
 import { holdSessionEnd, StopList, stopAtSessionEnd, stopTimes } from './app/lifecycle';
@@ -1037,6 +1037,9 @@ app.on('gpu-info-update', () => {
       log: (line) => {
         log.info(line);
       },
+    })?.then(() => {
+      // The windows made before it came are told too.
+      appearance.chipMayHaveChanged();
     });
   if (gpuSaidLate) return;
   warmUps.gpuSaid();
@@ -1266,6 +1269,7 @@ const appearance = createConsoleAppearanceService({
   userData: app.getPath('userData'),
   // Session 60: a live look waits for it.
   chip: chipSaid,
+  gpu: () => renderingGpuNow()?.kind,
   nativeAfter: NATIVE_AFTER_MS,
   startIn: sw('DRASHTI_TEST_APPEARANCE'),
   // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
