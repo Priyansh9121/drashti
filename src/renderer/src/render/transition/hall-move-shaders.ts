@@ -43,6 +43,53 @@ float alike(float right) {
 }
 `;
 
+/**
+ * A pair of tall doors that the old slide turns into: they swing towards the hall and right out of it. `own`: what their
+ * face needs; `face`: that face at `u` across a leaf from its hinge and `v` down it.
+ */
+const doors = (own: string, face: string): string => `${HEAD}
+const float EYE = 1.6;
+${own}
+void main() {
+  float wide = uView.x * .5, right = step(wide, vAt.x);
+  // Both leaves are the left one, which hangs at 0 and is as wide as half the slide.
+  vec2 at = vec2(mix(vAt.x, uView.x - vAt.x, right), vAt.y);
+  float swing = clamp((uMove.x - .10) / .71, 0., 1.), turn = atan(EYE, wide) * .995 * swing;
+  float si = sin(turn), co = cos(turn), below = (at.x - wide) * si + EYE * co;
+  // Where the eye's line meets the leaf's face, and its back a finger behind.
+  float s = (EYE * co - wide * si) / below, back = s + .034 / below;
+  float u = (wide + s * (at.x - wide)) * co - EYE * (s - 1.) * si, v = .5 + s * (vAt.y - .5);
+  float behind = (wide + back * (at.x - wide)) * co - EYE * (back - 1.) * si;
+  float there = step(.0005, s) * step(behind, wide) * step(swing, .9999);
+  float px = uView.y * s, slant = px / max(.12, co);
+  float edge = wide - wide * (1. - co) * EYE / (EYE - wide * si), open = at.x - edge;
+
+  // The next slide, lit warmly through the gap as it opens, a step further off until they are open.
+  vec2 mid = vec2(wide, .5);
+  vec4 b = next(mid + (vAt - mid) / mix(.93, 1., smoothstep(0., 1., swing)), 0.);
+  float first = exp(-swing * 3.4) * (1. - smoothstep(.75, 1., swing));
+  b.rgb += (vec3(1., .86, .60) * b.a - b.rgb * vec3(1., .86, .60)) * .62 * first;
+  b = lit(b, -.50 * exp(-max(open, 0.) * 10.) * (1. - smoothstep(.72, 1., swing)));
+
+  if (there < .5) { color = b; return; }
+  float same = alike(right);
+  vec4 a = old(vec2(mix(u, uView.x - u, right), v), 0.), seen = old(vec2(mix(u, uView.x - u, right), v), mix(5.5, broad(), same));
+  float varnish = smoothstep(.18, .46, uMove.y);
+  // Polish: one long soft light that slides over the leaf as it turns, and the light of the gap along its free edge.
+  float gloss = exp(-pow((u / wide + v * .42 - .30 - swing * 1.5) * 2.4, 2.)), near = exp(-max(wide - u, 0.) * 9.) * smoothstep(0., .10, swing);
+  vec3 beyond = next(mid, 8.).rgb;
+${face}
+  a.rgb = mix(a.rgb, face * a.a, varnish);
+  // The seam between the leaves, before it opens.
+  a = lit(a, -.75 * exp(-abs(wide - u) * 260.) * varnish);
+  float rimmed = clamp((u - wide) / max(1e-4, u - behind), 0., 1.);
+  vec4 rim = vec4(mix(vec3(.98, .80, .46), vec3(.34, .17, .07), smoothstep(.0, .55, rimmed)) * (.75 + .4 * (1. - v)), 1.) * old(vec2(wide, v), 5.).a;
+  float px2 = uView.y * 1.2 / max(.25, abs(co * s) + .2);
+  float apart = smoothstep(0., .02, swing);
+  vec4 door = mix(a, rim, smoothstep(wide - px2, wide, u) * apart);
+  color = mix(door, b, smoothstep(wide - px2, wide, behind) * apart);
+}`;
+
 export const HALL_MOVE_VERTEX = `#version 300 es
 out vec2 vAt;
 uniform vec2 uView;
@@ -226,37 +273,11 @@ void main() {
   color = vec4(clamp(shone, vec3(0.), vec3(both.a)), both.a);
 }`,
 
-  /** The old slide is varnished into a tall pair of lacquered doors, which swing towards the hall and right out of it. */
-  'barn-doors-v': `${HEAD}
-const float EYE = 1.6;
-float box(vec2 at, vec2 size, float r) { vec2 q = abs(at) - size + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
-float line(float d, float w, float px) { return 1. - smoothstep(w, w + px * 1.4, abs(d)); }
-void main() {
-  float wide = uView.x * .5, right = step(wide, vAt.x);
-  // Both leaves are the left one, which hangs at 0 and is as wide as half the slide.
-  vec2 at = vec2(mix(vAt.x, uView.x - vAt.x, right), vAt.y);
-  float swing = clamp((uMove.x - .10) / .71, 0., 1.), turn = atan(EYE, wide) * .995 * swing;
-  float si = sin(turn), co = cos(turn), below = (at.x - wide) * si + EYE * co;
-  // Where the eye's line meets the leaf's face, and its back a finger behind.
-  float s = (EYE * co - wide * si) / below, back = s + .034 / below;
-  float u = (wide + s * (at.x - wide)) * co - EYE * (s - 1.) * si, v = .5 + s * (vAt.y - .5);
-  float behind = (wide + back * (at.x - wide)) * co - EYE * (back - 1.) * si;
-  float there = step(.0005, s) * step(behind, wide) * step(swing, .9999);
-  float px = uView.y * s, slant = px / max(.12, co);
-  float edge = wide - wide * (1. - co) * EYE / (EYE - wide * si), open = at.x - edge;
-
-  // The next slide, lit warmly through the gap as it opens, a step further off until they are open.
-  vec2 mid = vec2(wide, .5);
-  vec4 b = next(mid + (vAt - mid) / mix(.93, 1., smoothstep(0., 1., swing)), 0.);
-  float first = exp(-swing * 3.4) * (1. - smoothstep(.75, 1., swing));
-  b.rgb += (vec3(1., .86, .60) * b.a - b.rgb * vec3(1., .86, .60)) * .62 * first;
-  b = lit(b, -.50 * exp(-max(open, 0.) * 10.) * (1. - smoothstep(.72, 1., swing)));
-
-  if (there < .5) { color = b; return; }
-  float same = alike(right);
-  vec4 a = old(vec2(mix(u, uView.x - u, right), v), 0.), seen = old(vec2(mix(u, uView.x - u, right), v), mix(5.5, broad(), same));
-  float varnish = smoothstep(.18, .46, uMove.y);
-  // Two panels in each leaf, one tall and one low, with a double line of gold and a step cut round them.
+  /** The old slide is varnished into lacquered doors, two panels in each leaf edged with gold. */
+  'barn-doors-v': doors(
+    `float box(vec2 at, vec2 size, float r) { vec2 q = abs(at) - size + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float line(float d, float w, float px) { return 1. - smoothstep(w, w + px * 1.4, abs(d)); }`,
+    `  // Two panels in each leaf, one tall and one low, with a double line of gold and a step cut round them.
   vec2 leaf = vec2(u, v), size = vec2(wide * .5 - .085, .27);
   vec2 upper = leaf - vec2(wide * .5, .365), lower = leaf - vec2(wide * .5, .815);
   float d = min(box(upper, size, .018), box(lower, vec2(size.x, .105), .018));
@@ -266,9 +287,6 @@ void main() {
   float drawn = smoothstep(0., .22, (uMove.y - .16) * 3.6 - v * .55);
   float gold = max(max(line(d, .0040, slant), .8 * line(d + .026, .0012, slant)), max(.9 * line(rail, .0022, slant), 1. - smoothstep(0., slant * 1.4, pull)));
   float step_ = smoothstep(-.026, -.018, d) * (1. - smoothstep(-.008, 0., d));
-  // Polish: one long soft light that slides over the leaf as it turns, and the light of the gap along its free edge.
-  float gloss = exp(-pow((u / wide + v * .42 - .30 - swing * 1.5) * 2.4, 2.)), near = exp(-max(wide - u, 0.) * 9.) * smoothstep(0., .10, swing);
-  vec3 beyond = next(mid, 8.).rgb;
   vec3 coat = vec3(.088, .023, .023) * (.62 + .60 * (1. - v)) * (1. - .42 * step(d, -.026)) + vec3(.24, .09, .065) * step_ * clamp(up * 300., -.35, .8);
   coat += seen.rgb * mix(.07, mix(.72, .50, smoothstep(0., .3, swing)), same);
   coat += vec3(.30, .19, .16) * pow(gloss, 5.) * .55 + (vec3(1., .70, .38) * .30 + beyond * .16) * near;
@@ -276,17 +294,16 @@ void main() {
   // The gold stands up from the wood: lit from above, and the handle round.
   leafed *= 1. + .34 * clamp(d / .0040, -1., 1.) * clamp(up * -340., -1., 1.) * step(abs(d), .010);
   leafed *= mix(1., 1.22 - .62 * pow(abs(u - wide + .0535) / .0055, 2.), step(pull, 0.));
-  vec3 face = mix(coat, leafed, gold * drawn) * (1. - .30 * si);
-  a.rgb = mix(a.rgb, face * a.a, varnish);
-  // The seam between the leaves, before it opens.
-  a = lit(a, -.75 * exp(-abs(wide - u) * 260.) * varnish);
-  float rimmed = clamp((u - wide) / max(1e-4, u - behind), 0., 1.);
-  vec4 rim = vec4(mix(vec3(.98, .80, .46), vec3(.34, .17, .07), smoothstep(.0, .55, rimmed)) * (.75 + .4 * (1. - v)), 1.) * old(vec2(wide, v), 5.).a;
-  float px2 = uView.y * 1.2 / max(.25, abs(co * s) + .2);
-  float apart = smoothstep(0., .02, swing);
-  vec4 door = mix(a, rim, smoothstep(wide - px2, wide, u) * apart);
-  color = mix(door, b, smoothstep(wide - px2, wide, behind) * apart);
-}`,
+  vec3 face = mix(coat, leafed, gold * drawn) * (1. - .30 * si);`,
+  ),
+
+  /** Into the mandir's own carved doors, of teak and gold: a picture rendered in Blender (rendered-pictures/door-leaf.webp). */
+  'mandir-doors': doors(
+    'uniform sampler2D uLeaf;',
+    `  vec3 wood = textureLod(uLeaf, vec2(clamp(u / wide, .002, .998), v), max(0., log2(slant * 764.))).rgb;
+  vec3 face = (wood * (1.05 + 1.3 * gloss * gloss) * mix(1., .35, same) + seen.rgb * mix(0., mix(.72, .50, smoothstep(0., .3, swing)), same)
+    + (vec3(1., .70, .38) * .30 + beyond * .16) * near) * (1. - .30 * si);`,
+  ),
 
   /** Through the old slide into a passage of dark glass: thin gold frames fly past, and the next slide is its end. */
   'zoom-through': `${HEAD}

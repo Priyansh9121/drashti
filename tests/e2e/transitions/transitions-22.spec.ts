@@ -489,6 +489,7 @@ for (const proof of [
       'lens',
       'silk-curtain',
       'dawn',
+      'mandir-doors',
     ]);
     expect(GL).toHaveLength(7);
     const data = info.outputPath('retained-user-data');

@@ -18,17 +18,17 @@ import { hallClock, transitionPhase2Frame } from './transitions-phase2';
 import { WHIRLWIND_PIXELS31 } from './big-moments/whirlwind';
 
 /*
- * "Water, glass and light" (alpha.31, the owner's list of motion of 25 Dec): six changes of the whole slide, and the
+ * "Water, glass and light" (alpha.31, the owner's list of motion of 25 Dec): seven changes of the whole slide, and the
  * two under Depth that are drawn in the same way. What they look like is measured on the built app
  * (tests/e2e/transitions/hall-moves.spec.ts); here their rules, their clock and what they ask of a graphics chip.
  */
-const SIX = HALL_MOVES.map((item) => item.kind);
+const OWN = HALL_MOVES.map((item) => item.kind);
 const KINDS = [...HALL_MOVES, ...HALL_DEPTHS].map((item) => item.kind);
 const size = { width: 1920, height: 1080 };
 
 describe('the changes', () => {
   it('come after every change there was, calm, each about a second long as it is made', () => {
-    expect(PHASE2_TRANSITIONS.slice(-6).map((item) => item.kind)).toEqual(SIX);
+    expect(PHASE2_TRANSITIONS.slice(-7).map((item) => item.kind)).toEqual(OWN);
     expect(HALL_MOVES.map((item) => item.name)).toEqual([
       'Liquid',
       'Fluted glass',
@@ -36,6 +36,7 @@ describe('the changes', () => {
       'Lens',
       'Silk curtain',
       'Dawn',
+      'The mandir’s doors',
     ]);
     for (const item of HALL_MOVES) {
       expect(item).toMatchObject({ family: HALL_MOVES_NAME, tier: 'max', calmSafe: true });
@@ -177,9 +178,16 @@ function surfaces(webgl = true) {
     if (!screen) made.push(canvas);
     return canvas;
   };
-  const doc = { createElement: () => surface(false) } as unknown as Document;
+  const files: { src?: string; onload?: () => void }[] = [];
+  const file = () => {
+    files.push({});
+    return files.at(-1);
+  };
+  const doc = {
+    createElement: (tag: string) => (tag === 'img' ? file() : surface(false)),
+  } as unknown as Document;
   const canvas = Object.assign(surface(true), { ownerDocument: doc }) as unknown as HTMLCanvasElement;
-  return { canvas, doc, made, calls, drawn, lost, lose };
+  return { canvas, doc, made, files, calls, drawn, lost, lose };
 }
 const slides = () => ({
   outgoing: { name: 'old' } as unknown as CanvasImageSource,
@@ -190,7 +198,7 @@ describe('the drawing', () => {
   it('keeps one small budget: one triangle a frame, each slide sent once, one program for each change', () => {
     const x = surfaces(),
       images = slides();
-    const backend = createHallMoveBackend(x.canvas);
+    const backend = createHallMoveBackend(x.canvas, 'door-leaf.webp');
     for (const clock of [0.2, 0.5, 1, 1.5, 2])
       expect(backend.draw('liquid', { progress: clock / 2, clock, size, ...images })).toBe(true);
     // The two slides and the scatter.
@@ -210,7 +218,7 @@ describe('the drawing', () => {
     const x = surfaces(),
       images = slides(),
       large = { width: 3840, height: 2160 };
-    const backend = createHallMoveBackend(x.canvas);
+    const backend = createHallMoveBackend(x.canvas, 'door-leaf.webp');
     for (const clock of [0.1, 0.8, 2])
       backend.draw('dawn', { progress: clock / 2, clock, size: large, ...images });
     const scene = x.made[0];
@@ -231,7 +239,7 @@ describe('the drawing', () => {
       const x = surfaces(),
         images = slides(),
         frame = { progress: 0.4, clock: 0.8, size, ...images };
-      const backend = createHallMoveBackend(x.canvas);
+      const backend = createHallMoveBackend(x.canvas, 'door-leaf.webp');
       expect(backend.draw('whirlwind', frame)).toBe(false);
       expect(backend.draw('lens', { progress: 0.4, clock: 0.8, size, outgoing: images.outgoing })).toBe(
         false,
@@ -252,7 +260,7 @@ describe('the drawing', () => {
       vi.runAllTimers();
       expect(x.lose).toHaveBeenCalledTimes(1);
       expect(backend.draw('lens', frame)).toBe(false);
-      expect(() => createHallMoveBackend(surfaces(false).canvas)).toThrow('No surface');
+      expect(() => createHallMoveBackend(surfaces(false).canvas, 'door-leaf.webp')).toThrow('No surface');
     } finally {
       vi.useRealTimers();
     }
@@ -264,7 +272,10 @@ describe('the drawing', () => {
       const x = surfaces(),
         frame = { progress: 0.4, clock: 0.8, size, ...slides() };
       // A hall's warm-up draws all eight; a page that had a canvas for each lost the oldest it had.
-      const warm = KINDS.map((kind) => ({ kind, backend: createHallMoveBackend(x.canvas) }));
+      const warm = KINDS.map((kind) => ({
+        kind,
+        backend: createHallMoveBackend(x.canvas, 'door-leaf.webp'),
+      }));
       for (const { kind, backend } of warm) expect(backend.draw(kind, frame), kind).toBe(true);
       expect(x.made).toHaveLength(2);
       expect(x.calls['linkProgram']).toBe(KINDS.length);
@@ -276,11 +287,11 @@ describe('the drawing', () => {
       vi.runAllTimers();
       expect(x.lose).toHaveBeenCalledTimes(1);
       // One that the chip gave up is not taken by the next change, which has its own.
-      const first = createHallMoveBackend(x.canvas);
+      const first = createHallMoveBackend(x.canvas, 'door-leaf.webp');
       expect(x.made).toHaveLength(4);
       x.lost.gl = true;
       expect(first.draw('lens', frame)).toBe(false);
-      createHallMoveBackend(x.canvas);
+      createHallMoveBackend(x.canvas, 'door-leaf.webp');
       expect(x.made).toHaveLength(6);
     } finally {
       vi.useRealTimers();
@@ -290,7 +301,10 @@ describe('the drawing', () => {
   it('draws two at once in turn, each its own slides; the one that is left draws on', () => {
     const x = surfaces(),
       frame = { progress: 0.4, clock: 0.8, size };
-    const [one, two] = [createHallMoveBackend(x.canvas), createHallMoveBackend(x.canvas)];
+    const [one, two] = [
+      createHallMoveBackend(x.canvas, 'door-leaf.webp'),
+      createHallMoveBackend(x.canvas, 'door-leaf.webp'),
+    ];
     const sent: unknown[] = [];
     const small = x.made[1] as unknown as HTMLCanvasElement;
     const pen = small.getContext('2d');
@@ -310,11 +324,28 @@ describe('the drawing', () => {
   it('draws every change of the gallery on one canvas, sending the two slides again only at a new size', () => {
     const x = surfaces(),
       { outgoing, incoming } = slides();
-    const scene = createHallMoveScene(x.doc, 352, 198);
+    const scene = createHallMoveScene(x.doc, 352, 198, 'door-leaf.webp');
     for (const kind of KINDS) expect(scene.draw(kind, 0.6, outgoing, incoming, 352, 198)).toBe(x.made[0]);
     expect(x.calls['linkProgram']).toBe(KINDS.length);
-    expect(x.calls['texImage2D']).toBe(3);
+    // The two slides, the scatter and the plain teak of the mandir's doors.
+    expect(x.calls['texImage2D']).toBe(4);
     scene.draw('lens', 0.6, outgoing, incoming, 704, 396);
-    expect(x.calls['texImage2D']).toBe(5);
+    expect(x.calls['texImage2D']).toBe(6);
+  });
+
+  it('hangs the mandir’s doors in plain teak until their carving has come from its file, which is read once', () => {
+    const x = surfaces(),
+      { outgoing, incoming } = slides();
+    const scene = createHallMoveScene(x.doc, 352, 198, 'door-leaf.webp');
+    const draw = () => scene.draw('mandir-doors', 0.6, outgoing, incoming, 352, 198);
+    scene.draw('barn-doors-v', 0.6, outgoing, incoming, 352, 198);
+    expect(x.files).toEqual([]);
+    expect(draw()).toBe(x.made[0]);
+    expect(x.files.map(({ src }) => src)).toEqual(['door-leaf.webp']);
+    const before = x.calls['texImage2D'] ?? 0;
+    x.files[0]?.onload?.();
+    expect(x.calls['texImage2D']).toBe(before + 1);
+    expect(draw()).toBe(x.made[0]);
+    expect([x.files.length, x.calls['texImage2D']]).toEqual([1, before + 1]);
   });
 });

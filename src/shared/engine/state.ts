@@ -92,7 +92,9 @@ import type { PipLayout } from '../pip/pip-layouts';
 // light", which alpha.30 cannot draw. Its page on a phone or tablet, left open through the update, went blank at the
 // first of them; with a new number it loads itself again (web/new-version.ts). A state 32 saved is read whole (33 adds
 // only the next slide's `universes` and `chipChanges`).
-export const ENGINE_STATE_VERSION = 33;
+// 34 (alpha.32): The mandir’s doors, a seventh of "Water, glass and light", for the same reason; a state 33 saved is read
+// whole.
+export const ENGINE_STATE_VERSION = 34;
 
 /**
  * Whether a state saved by this engine version is read whole (Session 52): this version's own, 22 (Part 16's), 16 (Session 55's
@@ -104,6 +106,7 @@ export const ENGINE_STATE_VERSION = 33;
 export function readsEngineVersion(version: unknown): boolean {
   return (
     version === ENGINE_STATE_VERSION ||
+    version === 33 ||
     version === 32 ||
     version === 31 ||
     version === 30 ||

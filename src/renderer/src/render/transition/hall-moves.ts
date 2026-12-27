@@ -19,6 +19,7 @@ const COMES: Readonly<Record<HallMove, readonly [from: number, to: number]>> = {
   lens: [-0.5, 2.8],
   'silk-curtain': [-0.14, 2.86],
   dawn: [-0.12, 1.84],
+  'mandir-doors': [0, 1],
   'barn-doors-v': [0, 1],
   'zoom-through': [0, 1.25],
 };
@@ -63,8 +64,13 @@ export interface HallMoveScene {
   lost: () => boolean;
   dispose: () => void;
 }
-/** `width` and `height`: what it is drawn at first. */
-export function createHallMoveScene(doc: Document, width: number, height: number): HallMoveScene {
+/** `width` and `height`: what it is drawn at first; `doorLeaf`: the address of the mandir's carved door. */
+export function createHallMoveScene(
+  doc: Document,
+  width: number,
+  height: number,
+  doorLeaf: string,
+): HallMoveScene {
   const scene = doc.createElement('canvas'),
     small = doc.createElement('canvas'),
     pen = small.getContext('2d');
@@ -99,6 +105,33 @@ export function createHallMoveScene(doc: Document, width: number, height: number
     HallMove,
     { program: WebGLProgram; view: WebGLUniformLocation | null; move: WebGLUniformLocation | null }
   >();
+  /** The carved leaf comes from its file: plain teak until then. The hall's screens have it from their warm-up. */
+  const hangDoors = (): void => {
+    texture(3, gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR);
+    const lay = (picture: HTMLImageElement | null) => {
+      gl.activeTexture(gl.TEXTURE3);
+      if (picture) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+      else
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          1,
+          1,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          new Uint8Array([52, 28, 16, 255]),
+        );
+      gl.generateMipmap(gl.TEXTURE_2D);
+    };
+    lay(null);
+    const picture = doc.createElement('img');
+    picture.onload = () => {
+      lay(picture);
+    };
+    picture.src = doorLeaf;
+  };
   const programFor = (kind: HallMove) => {
     let made = programs.get(kind);
     if (!made) {
@@ -106,6 +139,10 @@ export function createHallMoveScene(doc: Document, width: number, height: number
       gl.useProgram(program);
       for (const [unit, name] of ['uOld', 'uNext', 'uChance'].entries())
         gl.uniform1i(gl.getUniformLocation(program, name), unit);
+      if (kind === 'mandir-doors') {
+        gl.uniform1i(gl.getUniformLocation(program, 'uLeaf'), 3);
+        hangDoors();
+      }
       made = {
         program,
         view: gl.getUniformLocation(program, 'uView'),
@@ -155,16 +192,16 @@ export function createHallMoveScene(doc: Document, width: number, height: number
 }
 
 /**
- * A page's one scene, for every change it has in at once: a hall's warm-up has all eight, twice. With a canvas each,
+ * A page's one scene, for every change it has in at once: a hall's warm-up has all nine, twice. With a canvas each,
  * the page asked for more of them than Chromium lets it keep (16), and Chromium takes the longest unused away. They
  * take turns on it at one size, the screen's: a new size at every turn would have the page wait for the chip.
  */
 const pageScenes = new WeakMap<Document, { scene: HallMoveScene; users: number }>();
-function takePageScene(doc: Document, width: number, height: number): HallMoveScene {
+function takePageScene(doc: Document, width: number, height: number, doorLeaf: string): HallMoveScene {
   let page = pageScenes.get(doc);
   // A lost one is left to those that have it: they fade.
   if (!page || page.scene.lost()) {
-    page = { scene: createHallMoveScene(doc, width, height), users: 0 };
+    page = { scene: createHallMoveScene(doc, width, height, doorLeaf), users: 0 };
     pageScenes.set(doc, page);
   }
   const mine = page;
@@ -180,11 +217,11 @@ function takePageScene(doc: Document, width: number, height: number): HallMoveSc
 }
 
 /** Made only through the existing Max admission session, as the Big moments are. */
-export function createHallMoveBackend(canvas: HTMLCanvasElement): OutputEffectBackend {
+export function createHallMoveBackend(canvas: HTMLCanvasElement, doorLeaf: string): OutputEffectBackend {
   const context = canvas.getContext('2d', { alpha: true });
   if (!context) throw new Error('No surface for this slide change');
   const first = whirlwindSize31(canvas.width, canvas.height);
-  const scene = takePageScene(canvas.ownerDocument, first.w, first.h);
+  const scene = takePageScene(canvas.ownerDocument, first.w, first.h, doorLeaf);
   let disposed = false;
   return {
     draw(

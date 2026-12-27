@@ -123,7 +123,7 @@ it('knows every change that programs of the chip draw', () => {
   const gl = PHASE2_TRANSITIONS.filter((item) => item.family === 'WebGL').map((item) => item.kind);
   expect(CHIP_CHANGES.filter((kind) => kind.startsWith('gl-'))).toEqual(gl);
   expect([...CHIP_CHANGES].sort()).toEqual([...gl, ...WATER, 'whirlwind'].sort());
-  expect(CHIP_CHANGES).toHaveLength(16);
+  expect(CHIP_CHANGES).toHaveLength(17);
 });
 
 it('draws each once, a program at a time and none before it is there, first those that the slides come on with', () => {
@@ -155,7 +155,7 @@ it('lets the lower thirds go first once those that the slides come on with are t
   while (ahead.last?.() === false) ahead.turn();
   expect(seen.drawn).toEqual(['dawn', 'page']);
   while (ahead.turn() === 'more');
-  expect(seen.drawn).toHaveLength(16);
+  expect(seen.drawn).toHaveLength(17);
 });
 
 it('gives nothing back as the show moves, which would hold its frames, but all once it is done', () => {
@@ -167,8 +167,8 @@ it('gives nothing back as the show moves, which would hold its frames, but all o
   while (ahead.turn() === 'more');
   ahead.rest?.();
   expect([seen.held, calls.let]).toEqual([0, 1]);
-  expect(new Set(seen.drawn).size).toBe(16);
-  expect(seen.drawn).toHaveLength(16);
+  expect(new Set(seen.drawn).size).toBe(17);
+  expect(seen.drawn).toHaveLength(17);
 });
 
 it('draws on air only those that the slides come on with, and the others once it is over', () => {
@@ -191,7 +191,7 @@ it('draws on air only those that the slides come on with, and the others once it
   expect(go()).toEqual(['later', 2]);
   expect(seen.drawn).toEqual(['dawn', 'page']);
   seen.onAir = false;
-  expect(go()).toEqual(['none', 16]);
+  expect(go()).toEqual(['none', 17]);
 });
 
 it('gives all back as it is cancelled part-way', () => {
@@ -276,6 +276,6 @@ it('leaves one that cannot be drawn here, and waits for none for ever', () => {
   let turns = 1;
   while (ahead.turn() === 'more' && turns < 5000) turns++;
   expect(turns).toBeLessThan(1500);
-  expect(seen.drawn).toHaveLength(15);
+  expect(seen.drawn).toHaveLength(16);
   expect(seen.drawn).not.toContain('lens');
 });

@@ -148,7 +148,7 @@ LIVE shows a plain **Fade** while the hall plays the change itself for these:
 
 Press **Next** again while one of these still plays (a Big moment apart), and the slide after it comes with a plain **Fade**, so quick presses never flicker.
 
-**Water, glass and light** are six calm changes of the whole slide, its picture too. Each takes about a second, and its words can be read well before that:
+**Water, glass and light** are seven calm changes of the whole slide, its picture too. Each takes about a second, and its words can be read well before that:
 
 - **Liquid**: the next slide rises like clear water.
 - **Fluted glass**: upright glass draws the old slide aside.
@@ -156,6 +156,7 @@ Press **Next** again while one of these still plays (a Big moment apart), and th
 - **Lens**: a clear lens passes, and the next slide is behind it.
 - **Silk curtain**: a fold of light silk is drawn across.
 - **Dawn**: light comes up from below, and the next slide stands in it.
+- **The mandir’s doors**: the old slide turns into carved doors of teak and gold, and they open on the next one.
 
 The six **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter**, **Line drawing**, **Whirlwind** and **Through the universes**. They play only on a slide you choose them for.
 

@@ -21,6 +21,7 @@ import { catalogueFrame, paintCatalogueLayers } from '../../render/transition/ca
 import { EASE } from '../../render/transition/easing';
 import { createGoldDustBackend30 } from '../../render/transition/big-moments/gold-dust';
 import { createHallMoveScene, type HallMoveScene } from '../../render/transition/hall-moves';
+import doorLeaf from '../../render/transition/rendered-pictures/door-leaf.webp';
 import { createLetterPortalBackend30 } from '../../render/transition/big-moments/letter-portal';
 import { createLineDrawingBackend30 } from '../../render/transition/big-moments/line-drawing';
 import type { OutputEffectBackend } from '../../render/transition/big-moments/output-effect-session';
@@ -251,7 +252,7 @@ function hallScene(): HallMoveScene | null {
   window.clearTimeout(rests);
   if (scene === undefined)
     try {
-      scene = effectsChip() ? createHallMoveScene(document, W, H) : null;
+      scene = effectsChip() ? createHallMoveScene(document, W, H, doorLeaf) : null;
     } catch {
       scene = null;
     }
@@ -767,6 +768,7 @@ const STILL: Partial<Record<TransitionKind, number>> = {
   lens: 0.3,
   'silk-curtain': 0.28,
   dawn: 0.26,
+  'mandir-doors': 0.2,
   'photo-tunnel': 0.3,
   'letter-portal': 0.34,
   'line-drawing': 0.3,

@@ -95,8 +95,9 @@ describe('the approved forty output transitions', () => {
       'lens',
       'silk-curtain',
       'dawn',
+      'mandir-doors',
     ]);
-    expect(new Set(TRANSITION_KINDS).size).toBe(80);
+    expect(new Set(TRANSITION_KINDS).size).toBe(81);
   });
 
   it.each(REVIEWED_PHASE2_IDS)('seeks %s without moving or clipping the picture channel', (kind) => {

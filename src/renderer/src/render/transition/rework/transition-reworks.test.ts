@@ -66,9 +66,9 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
     expect(fixture.items.map((item) => item.id).filter((kind) => !isTransitionRework(kind))).toEqual(
       HALL_DEPTHS.map((item) => item.kind),
     );
-    expect(PHASE2_TRANSITIONS).toHaveLength(53);
-    expect(TRANSITION_KINDS).toHaveLength(80);
-    expect(new Set(TRANSITION_KINDS).size).toBe(80);
+    expect(PHASE2_TRANSITIONS).toHaveLength(54);
+    expect(TRANSITION_KINDS).toHaveLength(81);
+    expect(new Set(TRANSITION_KINDS).size).toBe(81);
     expect(TRANSITION_KINDS.slice(67)).toEqual([
       'gold-dust',
       'photo-tunnel',
@@ -83,6 +83,7 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
       'lens',
       'silk-curtain',
       'dawn',
+      'mandir-doors',
     ]);
   });
   it.each(fixture.items)('publishes the approved name/tier/pace for $id', (item) => {

@@ -71,7 +71,7 @@ describe('a canvas has its size before its graphics context', () => {
 
   it.each([
     ['whirlwind', createWhirlwindBackend31],
-    ['liquid', createHallMoveBackend],
+    ['liquid', (canvas: HTMLCanvasElement) => createHallMoveBackend(canvas, 'door-leaf.webp')],
   ] as const)('draws %s without the page waiting for the chip', (kind, create) => {
     vi.useFakeTimers();
     try {

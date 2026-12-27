@@ -81,7 +81,7 @@ describe('native drawing paths through the existing element boundary', () => {
 
 describe('the native drawing engine contract', () => {
   it('advertises engine 33 to players which must draw the new path content', () => {
-    expect(ENGINE_STATE_VERSION).toBe(33);
+    expect(ENGINE_STATE_VERSION).toBe(34);
   });
 
   it('reads the preceding 23 and 24 saved states without discarding their layers', () => {

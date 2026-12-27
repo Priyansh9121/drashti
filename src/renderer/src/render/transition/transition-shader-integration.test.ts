@@ -13,8 +13,8 @@ import { transitionReworkFrame } from './rework/transition-reworks';
 
 describe('all72 production transition routes', () => {
   it('registers all18 reviewed structures in their existing slots instead of the old variant names', () => {
-    expect(TRANSITION_KINDS).toHaveLength(80);
-    expect(new Set(TRANSITION_KINDS).size).toBe(80);
+    expect(TRANSITION_KINDS).toHaveLength(81);
+    expect(new Set(TRANSITION_KINDS).size).toBe(81);
     expect(TRANSITION_KINDS.slice(67)).toEqual([
       'gold-dust',
       'photo-tunnel',
@@ -29,6 +29,7 @@ describe('all72 production transition routes', () => {
       'lens',
       'silk-curtain',
       'dawn',
+      'mandir-doors',
     ]);
     for (const item of TRANSITION_REWORKS) {
       expect(TRANSITION_NAMES[item.kind]).toBe(item.name);
