@@ -173,9 +173,11 @@ export function TimerShowPicture({
       const file = new Image();
       file.src = still;
       file.decode().then(() => {
-        if (!wanted) return;
-        put((w, h) => {
-          ctx.drawImage(file, 0, 0, w, h);
+        whenFree(() => {
+          if (!wanted) return;
+          put((w, h) => {
+            ctx.drawImage(file, 0, 0, w, h);
+          });
         });
       }, rest);
     }

@@ -4,11 +4,11 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 ## Unreleased
 
-- A small update: it mends faults, and nothing has moved.
+- New timers and openings, and faults mended. Nothing has moved.
 - On a Mac with two graphics chips (an iMac with an AMD and an Intel one) the big movements play again: Pro and Simple turning over, the colours changing, a playlist going as dust.
 - On the owner’s computer, the Access List has Ask to sign in again…: one person, several, or everyone. Drashti asks them the next time it starts and emails a new token at once; nobody is stopped, and they can choose Not Now.
-- A new opening, The mandir’s doors: a diya is lit, the carved doors open, and Drashti is there. Choose it in File, then Opening… The doors are also a timer, which opens at zero, and a slide change under Water, glass and light. They can stand on the sign-in page too, in the Earth’s place: also in File, then Opening…
-- A new timer, Black hole: torn, glowing gas turns about the dark, seen almost from its edge, its light bent as it truly would be. In the last ten seconds you come near, and each number stands in the dark itself. It is an opening too, in File, then Opening…
+- A new opening, The mandir’s doors: a diya is lit, the carved doors open, and Drashti is there. Choose it in File, then Opening… The doors are also a timer, which opens at zero, a slide change under Water, glass and light, and a picture for the sign-in page.
+- A new timer, Black hole: glowing gas turns about the dark, its light bent as it truly would be. In the last ten seconds you come near. It is an opening too.
 - The sign-in page has a new film of the Earth behind it: one day passes over India, from its lights at night to the sea in the sun (made in Blender from NASA's pictures).
 - A new timer, Two worlds: high over a sea of clouds, another Earth comes near and fills the sky; morning goes over it, and at zero the clouds light up where the two meet (pictures: NASA). It is an opening too.
 - A new timer, Space flight: low over the craters of the Moon, while the Earth rises beside the time (pictures of the Earth: NASA). It is an opening too: the Earth rises before you, and Drashti opens as you fall towards India.
@@ -20,8 +20,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - A new timer, Northern lights: they rise over a snowy clearing and a cabin with warm windows, and fill the sky at zero.
 - A new timer, Above the clouds: a slow glide over a sea of clouds, and the sun comes up over them at zero.
 - The timer Elephant’s bath is made anew, with real skin, enamel and water. The joke is the same.
-- After the token is typed, Drashti opens sooner.
-- The switch of the window’s colours answers sooner and runs more smoothly, most of all on a slower computer.
+- Faster, most of all on a slower computer: Drashti opens sooner after the token, the switch of the window’s colours answers sooner, and a timer’s Style… window opens without stuttering.
 - Update all the computers of one hall together, before a sabha, never during one.
 - On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it.
 - With the window’s zoom at 400 %, every button of a window can be reached and the manual can be read.
@@ -34,7 +33,6 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Very long names without a space stay inside their boxes.
 - On Windows, the letters of a PDF no longer have coloured edges.
 - Save Diagnostics says what Motion is set to.
-- A timer's Style… window opens without stuttering on older computers.
 
 ## 1.0.0-alpha.31 (27 Dec 2026)
 

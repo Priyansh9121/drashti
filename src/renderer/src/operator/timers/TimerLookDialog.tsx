@@ -185,13 +185,12 @@ function ShowPicture({
   const onDrawn = useCallback(() => {
     setDrawn(true);
   }, []);
-  const fades = 'absolute inset-0 transition-opacity motion-reduce:transition-none';
   return (
     <>
       <svg
         viewBox="0 0 160 90"
         data-first-look={drawn ? undefined : 'true'}
-        className={cx(fades, 'size-full', drawn && 'opacity-0')}
+        className={cx('absolute inset-0 size-full', drawn && 'invisible')}
       >
         <text
           x="80"
@@ -206,7 +205,7 @@ function ShowPicture({
           8
         </text>
       </svg>
-      <span className={cx(fades, !drawn && 'opacity-0')}>
+      <span className={cx('absolute inset-0', !drawn && 'invisible')}>
         <TimerShowPicture show={show} color={color} font={font} playing={playing} onDrawn={onDrawn} />
       </span>
     </>
