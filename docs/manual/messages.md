@@ -66,7 +66,7 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 
 ## An animated timer
 
-**What it is.** Thirty-three moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
+**What it is.** Thirty-four moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
 
 **When you would use it.** For a countdown the whole hall watches, such as the end of a break. The children's ones are for a children's sabha.
 
@@ -104,6 +104,7 @@ For everyone:
 - **Black hole**: a disc of glowing gas turns about a black hole among the stars, its light bent over and under it as it truly would be. In the last ten seconds you come near, and each number stands in the dark itself. At zero a wave of light runs out through the gas, and you are far away again.
 - **Two worlds**: two Earths, one over the other, with the time in the dark between them. While the time falls they draw near, and morning comes over the lights of India. At zero the sun comes out between them.
 - **Space flight**: you fly low over the craters of the Moon, with the time in the black sky. The Earth rises beside it as the time falls. At zero you climb towards the Earth.
+- **Saturn’s rings**: you drift over the rings, with the time in the dark sky and Saturn beside it. As the time falls you sink among the pieces of ice. At zero you rise again.
 - **Mercury**: numbers of liquid metal on black glass. Each digit flows into the next one, and drops run along the glass to the number beside it. At zero the metal draws together into one ball, which falls and spreads to a still, bright line.
 - **Crystal**: numbers cut into a block of clear crystal on dark velvet. In the last ten seconds one more of its faces lights up each second. At zero the whole block shines, then it is calm.
 - **Circle of light**: a ring of golden light runs round a disc of deep blue glass and closes as the time goes, over the first light of the morning. With the last minute the sky in the glass turns light, and the sun rises in it until it fills it at ten seconds. Then a point of light is lit on the ring each second. At zero the ring is whole round a golden sun; with a message, the sun goes up out of the ring into the morning sky.
