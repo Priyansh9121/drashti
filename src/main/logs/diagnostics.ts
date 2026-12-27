@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, release, totalmem } from 'node:os';
 import { join } from 'node:path';
+import type { InterfaceMotion } from '../../shared/appearance/colours/appearances';
 import type { AudioOutputStatus } from '../../shared/video-and-sound/audio';
 import { fileStamp, formatBytes } from '../../shared/words/format';
 import type { LinkState, NodeClock, NodeMediaStatus } from '../../shared/nodes/nodes';
@@ -55,6 +56,8 @@ export interface GraphicsInfo {
   info: unknown;
   /** Why info is null, when it is. */
   problem?: string;
+  /** Appearance's Motion, and whether the computer asks for less of it (alpha.32: a Mac without the big animations). */
+  motion: { chosen: InterfaceMotion; reduced: boolean };
 }
 
 /** The crash files kept, and whether the person saving Diagnostics ticked Include crash files. */
@@ -92,12 +95,17 @@ function videoDecodeLists(v: unknown, depth = 0): unknown[] {
   );
 }
 
-/** The Graphics section: how each feature draws, each GPU with its driver, the video decoding offered. */
+/** Motion as Appearance names it. */
+const MOTION_NAMES: Record<InterfaceMotion, string> = { calm: 'Calm', lively: 'Bold', off: 'Reduced' };
+
+/** The Graphics section: how each feature draws, how much moves, each GPU with its driver, the video decoding offered. */
 function graphicsSection(graphics: GraphicsInfo | undefined): string {
   if (!graphics) return section('Graphics', ['Not read']);
   const lines = Object.entries(graphics.featureStatus)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([feature, state]) => `${feature}: ${state}`);
+  const { chosen, reduced } = graphics.motion;
+  lines.push(`Motion: ${MOTION_NAMES[chosen]}; the computer asks for less motion: ${reduced ? 'yes' : 'no'}`);
   const info = record(graphics.info);
   if (!info) {
     lines.push(`GPU details: could not be read (${graphics.problem ?? 'nothing given'})`);

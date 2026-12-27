@@ -32,6 +32,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Joining videos: when the computer’s video chip fails on a good video, Drashti tries again without it before it calls the video damaged.
 - Very long names without a space stay inside their boxes.
 - On Windows, the letters of a PDF no longer have coloured edges.
+- Save Diagnostics says what Motion is set to.
 
 ## 1.0.0-alpha.31 (27 Dec 2026)
 

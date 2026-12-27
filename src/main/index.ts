@@ -1081,6 +1081,10 @@ async function chooseCrashFiles(): Promise<CrashFilesChoice | null> {
  */
 async function readGraphics(): Promise<GraphicsInfo> {
   const featureStatus = app.getGPUFeatureStatus() as unknown as Record<string, string>;
+  const motion = {
+    chosen: appearance.view().motion,
+    reduced: systemPreferences.getAnimationSettings().prefersReducedMotion,
+  };
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const info = await Promise.race([
@@ -1091,9 +1095,14 @@ async function readGraphics(): Promise<GraphicsInfo> {
         }, 3000);
       }),
     ]);
-    return { featureStatus, info };
+    return { featureStatus, motion, info };
   } catch (error) {
-    return { featureStatus, info: null, problem: error instanceof Error ? error.message : String(error) };
+    return {
+      featureStatus,
+      motion,
+      info: null,
+      problem: error instanceof Error ? error.message : String(error),
+    };
   } finally {
     clearTimeout(timer);
   }

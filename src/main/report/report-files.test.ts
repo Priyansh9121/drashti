@@ -79,7 +79,11 @@ function inputFor(dir: string): ReportDiagnosticsInput {
     crashFiles: { files: [], included: false },
     logFiles: [log],
     now: NOW,
-    graphics: { featureStatus: { gpu_compositing: 'enabled' }, info: { gpuDevice: [] } },
+    graphics: {
+      featureStatus: { gpu_compositing: 'enabled' },
+      motion: { chosen: 'lively', reduced: false },
+      info: { gpuDevice: [] },
+    },
     who: WHO,
   };
 }

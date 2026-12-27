@@ -253,6 +253,7 @@ describe('the graphics in diagnostics (Session 60, the owner\u2019s Q60-37)', ()
       ...input,
       graphics: {
         featureStatus: { gpu_compositing: 'enabled', video_decode: 'enabled', rasterization: 'enabled' },
+        motion: { chosen: 'calm', reduced: false },
         info: {
           gpuDevice: [
             {
@@ -274,6 +275,7 @@ describe('the graphics in diagnostics (Session 60, the owner\u2019s Q60-37)', ()
     });
     expect(text).toContain('== Graphics ==');
     expect(text).toContain('gpu_compositing: enabled');
+    expect(text).toContain('Motion: Calm; the computer asks for less motion: no');
     expect(text).toContain('video_decode: enabled');
     expect(text).toContain(
       'GPU 1 (in use): vendor 0x8086, device 0x9a49, driver Placeholder Vendor 31.0.101',
@@ -288,11 +290,13 @@ describe('the graphics in diagnostics (Session 60, the owner\u2019s Q60-37)', ()
       ...input,
       graphics: {
         featureStatus: { gpu_compositing: 'disabled_software' },
+        motion: { chosen: 'lively', reduced: true },
         info: null,
         problem: 'not answered within 3 s',
       },
     });
     expect(text).toContain('gpu_compositing: disabled_software');
+    expect(text).toContain('Motion: Bold; the computer asks for less motion: yes');
     expect(text).toContain('GPU details: could not be read (not answered within 3 s)');
     expect(text).toContain('Drashti 1.0.0; Electron 44, Chrome 152, Node 24');
   });
