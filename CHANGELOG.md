@@ -14,6 +14,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - A new timer, Himalayan sunrise: snow mountains over a sea of clouds, where the first light creeps down from the summits as the time falls and fills the valley at zero.
 - A new timer, Diyas on the river: leaf bowls with marigolds and lit diyas drift by before dawn, their light trembling in the water, and the sun rises at zero.
 - A new timer, Lotus at dawn: a bud on a still pond opens petal after petal while the time falls, and the first sun shines through it at zero.
+- A new timer, Sea at sunset: the sun sinks over a long swell while the clouds turn from gold to red, and goes down at zero.
 - The timer Elephant’s bath is made anew, with real skin, enamel and water. The joke is the same.
 - After the token is typed, Drashti opens sooner.
 - The switch of the window’s colours answers sooner and runs more smoothly, most of all on a slower computer.
