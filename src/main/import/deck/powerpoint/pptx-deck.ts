@@ -5,8 +5,7 @@ import type { XmlNode } from '../../files/xml';
 import { type NativePptxTransition, nativePptxTransition } from './pptx-native-transition';
 
 /*
- * What a PowerPoint slide does, read from its own XML (Session 54, C2, from C1's trial: assister/session-54-deck-
- * trial.md, "How to take the videos and sounds out of a .pptx"): its transition and the transition's sound, the
+ * What a PowerPoint slide does, read from its own XML (Session 54): its transition and the transition's sound, the
  * main sequence's click groups and how long each runs as PowerPoint plays it, and its videos and sounds with their
  * place, poster, trims, fades, volume, loop and when they start. ECMA-376 Part 1 §19.5 (timing) and [MS-PPTX]'s
  * p14 media. A deck's slides are shown as it was from this: the timed copy (./timed-copy.ts) chains the groups,

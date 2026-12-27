@@ -18,7 +18,7 @@ import type { MediaElement, ShapeElement, SlideElement, TextElement } from '../s
 
 /*
  * PowerPoint's Morph drawn by Drashti's own engine (alpha.28): its curves against PowerPoint's own movie of deck13
- * (deck13-timed.mp4, 11 Dec 2026; the plan and the probes: assister/s59-notes/reports/import28/morph-plan.md), and
+ * (deck13-timed.mp4, 11 Dec 2026), and
  * its pairing by PowerPoint's own rules.
  */
 
@@ -386,7 +386,7 @@ describe('a paired shape’s two copies, drawn above both slides while the Morph
 });
 
 /*
- * Run 8 (the owner's PowerPoint movie, 11 Dec 2026: assister/s59-notes/reports/import28/owner-run8.md), slides 7 and 8:
+ * Run 8 (the owner's PowerPoint movie, 11 Dec 2026), slides 7 and 8:
  * a red rectangle moved, grown and turned 30° by a 2 s Morph, then moved back, shrunk, unturned and made yellow. Each
  * frame's centre, long and short side (px) and turn (degrees), measured from its coverage
  * (reports/import28/tools/morph/moving.py), at p from the motion's own start in the movie (its timeline runs late of

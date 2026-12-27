@@ -5,7 +5,7 @@ import { renameThroughLock } from '../../files/state-file';
 /*
  * File › Decks With Their Animations on This Computer (Session 54, C review): whether a PowerPoint or Keynote deck
  * comes in with its animations here, where PowerPoint or Keynote can make them. On by default on a Mac, where they
- * were tried; off on Windows until the mandir PC has passed C1's try-list (assister/session-54-deck-trial.md), so
+ * were tried; off on Windows until the mandir PC has passed its try-list, so
  * a Windows deck comes in as pictures, as before, with its videos as real videos. It belongs to the computer, not
  * the library (a library restored elsewhere does not bring it), so it is kept in the data folder, as Run Ahead of
  * Other Programs is. Anyone may change it.

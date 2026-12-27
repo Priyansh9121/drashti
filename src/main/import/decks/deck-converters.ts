@@ -649,8 +649,7 @@ async function powerPointCopyOnWindows(
  * `Presentation.CreateVideoStatus` is read every half second until it is done (3, ppMediaTaskStatusDone) or has
  * failed (4, ppMediaTaskStatusFailed); 1 is in progress and 2 queued (Microsoft's PowerPoint VBA reference:
  * Presentation.CreateVideo, Presentation.CreateVideoStatus, PpMediaTaskStatus). Given the timed copy
- * (import/deck/powerpoint/timed-copy.ts), its own timings are used. CI has no Office: the mandir PC tries it for real
- * (assister/session-54-deck-trial.md, "What the mandir PC must try").
+ * (import/deck/powerpoint/timed-copy.ts), its own timings are used. CI has no Office: the mandir PC tries it for real.
  */
 export const POWERPOINT_WINDOWS_BAKE_SCRIPT = `param([Parameter(Mandatory)][string]$In, [string]$Pptx = '', [string]$Pdf = '', [string]$Movie = '', [Parameter(Mandatory)][string]$Started, [int]$LimitSeconds = 3600, [int]$StallSeconds = 0, [int]$WorkingMs = 500, [string]$Settings = '')
 $ErrorActionPreference = 'Stop'

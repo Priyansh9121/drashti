@@ -21,7 +21,7 @@ import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
 /*
  * A PowerPoint deck imported "with its animations" (Session 54, C2). CI has no Office: a stand-in makes the
  * deck's movie as PowerPoint makes its timed copy's (DRASHTI_TEST_DECK_BAKER=1), and Drashti cuts it for real.
- * The deck is C1's placeholder trial deck (assister/session-54-deck-trial.md), made here with FFmpeg's media:
+ * The deck is the placeholder trial deck, made here with FFmpeg's media:
  * six slides, the last hidden, a different transition on each, clicks, a chain, a spin, two videos and a sound.
  * The same deck also exercises the picture fallback while on air and native playback on a computer without
  * Office. The tests use CI's 1024 × 645 operator window.

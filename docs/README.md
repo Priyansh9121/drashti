@@ -25,8 +25,7 @@
 - [Where everything is](folder-layout.md): the folders, one sentence each.
 - [The rules for its look](design.md).
 - [The API](api.md) for phones and other programs on the local network.
-- What was measured: [speed](perf-ledger.md) and [access for everyone](accessibility-ledger.md).
-- [What was built when](history.md), and [what changed in each release](../CHANGELOG.md).
+- [What changed in each release](../CHANGELOG.md).
 
 ### How each part works
 

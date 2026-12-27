@@ -38,8 +38,7 @@ import { standInPdf } from '../../work/stand-in-converter';
 import { writeTimedCopy } from '../powerpoint/timed-copy';
 
 /*
- * A deck shown as it was, made at import (Session 54, C2, from C1's trial: assister/session-54-deck-trial.md, "Way 2:
- * Baked by export"). The deck's own app makes a movie of it, which is cut into its steps:
+ * A deck shown as it was, made at import (Session 54). The deck's own app makes a movie of it, which is cut into its steps:
  *
  * - PowerPoint (a Mac's by AppleScript, Windows' through its automation) is given the timed copy
  *   (./timed-copy.ts) and saves it as a movie; an old .ppt is saved as a .pptx first.

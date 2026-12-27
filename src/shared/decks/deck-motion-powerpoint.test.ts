@@ -12,9 +12,8 @@ import {
 } from './deck-motion';
 
 /*
- * PowerPoint's own movie of the comparison deck, measured frame by frame (Session 57, 13 Nov 2026: the lead's run 1,
- * measured by h-c3probe; assister/s57-notes/posts/lead-pptx-compare.md, "Run 1, measured"; and run 2, measured by
- * h-p3run2's probe, assister/s57-notes/logs/lead/pptx-run2/). Each effect runs 700 ms
+ * PowerPoint's own movie of the comparison deck, measured frame by frame (Session 57, 13 Nov 2026: runs 1 and
+ * 2). Each effect runs 700 ms
  * from its click on a 64 × 38 box at (94, 51) of a 320 × 180 slide. A sample is one frame of the movie: its time after
  * the click, and the box's centre, size and turn, and how much of it shows (its opacity times its area, as a share of
  * the box's own; the movie's whole box reads 0.995 of its colour, so each is divided by that), all measured from the
@@ -421,7 +420,7 @@ describe('Shape as PowerPoint’s own movie shows it (run 2)', () => {
 
 describe('Shape’s soft edge as PowerPoint’s own movie shows it at 1920 × 1080 (run 2, measured again 14 Nov 2026)', () => {
   /*
-   * Run 2's movie decoded at its full 1920 × 1080 (Session 58, C1: assister/s58-notes/logs/c1/fit/, fit5), the box
+   * Run 2's movie decoded at its full 1920 × 1080 (Session 58), the box
    * 384 × 228 at (564, 306). Each outline has its own measure of how far a point is from the box's middle (0) towards
    * its corners (1), in the box's own proportions (u and v from -1 to 1 across it): the circle, an ellipse through the
    * corners, √(u² + v²) / √2; the box, max(|u|, |v|); the diamond, (|u| + |v|) / 2; the plus, two bars, min(|u|, |v|).

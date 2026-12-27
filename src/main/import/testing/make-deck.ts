@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { makeZip } from './zip-writer';
 
 /*
- * Tests only: C1's trial decks (Session 54, C1's make-decks.mjs, assister/session-54-deck-trial.md), made by hand,
+ * Tests only: the trial decks (Session 54), made by hand,
  * with no Office: a placeholder deck whose PresentationML is written as PowerPoint 16 writes it (ECMA-376 Part 1
  * §19.5 timing, [MS-PPTX] p14 media and transitions). Every word is made up, plus the placeholder "નમૂના" and
  * "नमूना"; its pictures, videos and sounds are generated (makeDeckMedia, with FFmpeg) or placeholder bytes.

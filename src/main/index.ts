@@ -3119,8 +3119,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   const displayBlobFiles = new DisplayBlobFiles(displaySession);
   stops.add('display blob files', () => displayBlobFiles.close());
   let displayWorkerId = 0;
-  // A new picture's copy is never made during a transition on the screens (alpha.21, Q60-59 A, answered for the owner
-  // by his assister under his 1-minute rule: made during a hall dissolve, its work held up the hall's frames): it waits
+  // A new picture's copy is never made during a transition on the screens (alpha.21, Q60-59 A: made during a hall dissolve, its work held up the hall's frames): it waits
   // for the running dissolve or fade to end, then starts at once (one wake-up at that end).
   let transitionWake: ReturnType<typeof setTimeout> | null = null;
   // An import waits the same way (Q60-60 A, the owner's own "A."): until no transition runs, re-checked at each end, at

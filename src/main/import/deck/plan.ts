@@ -2,8 +2,7 @@ import type { PptxSlide } from '../pictures/pictures';
 import type { PptxGroup } from './powerpoint/pptx-deck';
 
 /*
- * When each step of a deck's movie happens (Session 54, C2, from C1's trial: assister/session-54-deck-trial.md,
- * "Way 2"). The cut (./cut.ts) finds each slide in the movie by its transition, then cuts each step at its planned
+ * When each step of a deck's movie happens (Session 54). The cut (./cut.ts) finds each slide in the movie by its transition, then cuts each step at its planned
  * moment, and checks the moments it can see against the plan.
  *
  * - PowerPoint plays the timed copy (./timed-copy.ts): each click group runs by itself, GAP_MS after the group
