@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TIMER_LOOK } from '../../../../../shared/messages-and-timers/timer-look';
 import type { ShowFrame } from '../frame';
+import { LABEL_FOOT } from '../kit';
 import { showMoment } from '../moment';
 import { spaceTime, spaceView } from './space';
 
@@ -11,10 +12,10 @@ import { spaceTime, spaceView } from './space';
 const T0 = new Date(2026, 11, 27, 18, 0).getTime();
 const TOTAL = 300_000;
 const [W, H] = [1920, 1080];
-const at = (left: number): ShowFrame =>
+const at = (left: number, label = ''): ShowFrame =>
   showMoment(
     {
-      look: { ...DEFAULT_TIMER_LOOK, digits: 'space' },
+      look: { ...DEFAULT_TIMER_LOOK, digits: 'space', label },
       timer: {
         id: 't',
         name: '',
@@ -49,6 +50,15 @@ describe('the space flight', () => {
       const time = spaceTime(at(left));
       expect(globe.x * W - globe.r * H, String(left)).toBeGreaterThan(time.x + time.w);
     }
+  });
+
+  it('has the time under the lowest line of a label, over the ground and beside the Earth', () => {
+    const f = at(74_400, 'The sabha starts in');
+    const time = spaceTime(f);
+    const { flight, globe } = spaceView(f);
+    expect(time.y).toBeGreaterThanOrEqual(LABEL_FOOT * H);
+    expect(time.y + time.h).toBeLessThan(flight.horizon * H);
+    expect(globe.x * W - globe.r * H).toBeGreaterThan(time.x + time.w);
   });
 
   it('flies on evenly, and climbs without a leap', () => {

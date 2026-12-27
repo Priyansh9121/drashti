@@ -1,6 +1,6 @@
 import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
-import { chance, mix, picture, resting, settle, smooth, unit } from '../kit';
+import { chance, labelled, mix, picture, resting, settle, smooth, unit } from '../kit';
 import { oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import earth from '../rendered-pictures/space/earth.webp';
@@ -62,7 +62,8 @@ export function spaceView(f: ShowFrame): { flight: Flight; globe: Globe } {
 /** The time stands in the black over the Moon. */
 export const spaceTime = (f: ShowFrame): Box => ({
   x: f.w * 0.23,
-  y: f.h * 0.21,
+  // Under a label's lowest line, where one stands.
+  y: f.h * (labelled(f) ? 0.27 : 0.21),
   w: f.w * 0.54,
   h: f.h * 0.25,
 });
