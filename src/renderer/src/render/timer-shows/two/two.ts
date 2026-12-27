@@ -1,120 +1,54 @@
+import { CloudSea, type Moment } from '../above/above-gl';
 import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
-import { chance, glow, mix, picture, resting, settle, smooth, unit } from '../kit';
+import { labelled, resting, smooth, unit } from '../kit';
+import { oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
-import dawn from '../rendered-pictures/two/dawn.webp';
-import morning from '../rendered-pictures/two/morning.webp';
-import night from '../rendered-pictures/two/night.webp';
+import clouds from '../rendered-pictures/two/clouds.webp';
+import earths from '../rendered-pictures/two/earths.webp';
+import still from '../rendered-pictures/two/still.webp';
+import { DAY, SKY } from './two-sky';
 
 /*
- * Two worlds (alpha.32; the owner, 25 Dec): two Earths, one hanging over the other, with the time in the dark between
- * them. Below, India by the lights of its towns; above, the sea with the sun on its clouds. While the time falls they draw
- * near and morning comes over India; at zero they touch, and the sun comes out between them.
+ * Two worlds (alpha.32; the owner, 27 Dec: "dont look real enough"): high over a sea of clouds, and another Earth fills the
+ * sky, India's lights upon it. While the time falls it comes nearer and morning goes over it; at zero its edge comes down to
+ * the clouds, which light up as the two airs touch.
  */
-const ART = art('two', { dawn, morning, night });
+const chip = oneChip('two', () => new CloudSea(DAY, SKY));
+const ART = art('two', { clouds, earths, still }, chip);
+const hush = '#07060c';
 
-/** The pictures: how wide the part a hall sees is, where a world is highest, and how round it is there. */
-const PICTURE = { wide: 2200, seen: 1920, top: 157, round: 3012 };
-/** How far each turns on its way, radians. */
-const TURN = 0.026;
-/** How far apart they are at first, and for the last numbers, in heights. */
-const FAR = 0.47;
-const NEAR = 0.37;
-
-/** The time stands small in the dark between them, for the worlds are what is seen; a number that stands alone, larger. */
-export const twoTime = (f: ShowFrame): Box => {
-  const h = f.h * 0.2;
-  return { x: f.w * 0.1, y: f.numbers.y + f.numbers.h / 2 - h / 2, w: f.w * 0.8, h };
-};
-const ALONE = 1.4;
-/** What lies behind words that come. */
-const hush = '#050810';
-
-/** How far apart the two are, in heights, how far on the morning is, and how strong the light between them, 0 to 1. */
-export function twoWorlds(f: ShowFrame): { apart: number; morning: number; light: number } {
-  const past = resting(f.past ?? 0);
-  const last = f.left === null ? 0 : smooth(unit(1 - f.left / 10_000));
-  const way = f.left === null ? 0 : 1 - f.share;
-  // They touch where no time stays between them, the sun beside them.
-  const met = f.text === '' ? 0 : NEAR * 0.92;
-  const close = f.past === null ? 0 : settle(unit((past - 60) / 1100));
-  const shine =
-    f.past === null ? 0 : smooth(unit((past - 220) / 420)) * mix(1, 0.72, smooth(unit((past - 700) / 1700)));
-  return {
-    apart: mix(mix(FAR, NEAR, Math.max(way * 0.7, last)), met, close),
-    morning: f.left === null ? 0.25 : smooth(unit(way * 1.02)),
-    light: shine,
-  };
+export function twoWorlds(f: ShowFrame): Moment {
+  const age = f.t / 1000;
+  if (f.left === null && f.past === null) return { far: 0.5, rise: 0.45, age };
+  if (f.past === null) {
+    const way = unit(1 - f.share);
+    return { far: 0.84 * way, rise: 0.86 * way, age };
+  }
+  const met = smooth(unit(resting(f.past) / 2500));
+  return { far: 0.84 + 0.16 * met, rise: 0.86 + 0.14 * met, age };
 }
 
-const sky = (): HTMLCanvasElement =>
-  picture('two worlds sky', 1920, 1080, (c, w, h) => {
-    c.fillStyle = '#000';
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 420; i++) {
-      const strong = chance(i, 3) ** 5;
-      c.globalAlpha = 0.16 + 0.8 * strong;
-      c.fillStyle = chance(i, 4) > 0.5 ? '#ffe9d2' : '#d5e4ff';
-      c.beginPath();
-      c.arc(chance(i, 1) * w, chance(i, 2) * h, 0.5 + 1.1 * strong, 0, Math.PI * 2);
-      c.fill();
-    }
-  });
+/** The time stands in the dark sky, beside the other world. */
+export const twoTime = (f: ShowFrame): Box => ({
+  x: f.w * 0.04,
+  // Under a label's lowest line, where one stands.
+  y: f.h * (labelled(f) ? 0.27 : 0.17),
+  w: f.w * 0.42,
+  h: f.h * (labelled(f) ? 0.18 : 0.21),
+});
 
 export const two: DrawShow = (ctx, f) => {
-  const { apart, morning: day, light } = twoWorlds(f);
-  const k = Math.max(f.w / PICTURE.seen, f.h / 1080);
-  const mid = f.numbers.y + f.numbers.h / 2;
-  const way = f.left === null ? 0.5 + 0.5 * Math.sin(f.t / 90_000) : 1 - f.share;
-  const turn = mix(-TURN, TURN, way) + 0.002 * Math.sin(f.t / 9000);
-  ctx.drawImage(sky(), (f.w - 1920 * k) / 2, (f.h - 1080 * k) / 2, 1920 * k, 1080 * k);
-
-  const put = (above: boolean, draw: () => void) => {
-    ctx.save();
-    ctx.translate(f.w / 2, mid + ((above ? -1 : 1) * apart * f.h) / 2);
-    ctx.scale(k, above ? -k : k);
-    ctx.translate(0, PICTURE.round);
-    ctx.rotate(turn);
-    draw();
-    ctx.restore();
-  };
-  // No star shines through a world. Then each world's own light, and where the airs of the two touch, both.
-  for (const above of [false, true])
-    put(above, () => {
-      ctx.fillStyle = '#000';
-      ctx.beginPath();
-      ctx.arc(0, 0, PICTURE.round - 6, 0, Math.PI * 2);
-      ctx.fill();
-    });
-  ctx.globalCompositeOperation = 'lighter';
-  const lay = (one: ImageBitmap, strong: number) => {
-    if (strong <= 0) return;
-    ctx.globalAlpha = strong;
-    ctx.drawImage(one, -PICTURE.wide / 2, -PICTURE.round - PICTURE.top);
-  };
-  put(false, () => {
-    lay(ART.night, 1 - day);
-    lay(ART.morning, day);
-  });
-  put(true, () => {
-    lay(ART.dawn, 1);
-  });
-  ctx.globalAlpha = 1;
-
-  // The sun comes out between them, at the side their mornings are on.
-  if (light > 0) {
-    const [x, r] = [f.w * 0.955, f.h * mix(0.3, 0.62, light)];
-    glow(ctx, '#ff9a4c', x, mid, r, 0.62 * light);
-    glow(ctx, '#ffe6c4', x, mid, r * 0.24, 0.95 * light);
-    ctx.save();
-    ctx.translate(x, mid);
-    ctx.scale(7, 1);
-    glow(ctx, '#ffcf9a', 0, 0, r * 0.055, 0.5 * light);
-    ctx.restore();
+  const own = chip.here();
+  if (own?.draw(f.w, f.h, twoWorlds(f))) ctx.drawImage(own.canvas, 0, 0);
+  else {
+    // The same sky, standing still.
+    const k = Math.max(f.w / ART.still.width, f.h / ART.still.height);
+    const [w, h] = [ART.still.width * k, ART.still.height * k];
+    ctx.drawImage(ART.still, (f.w - w) / 2, f.h - h, w, h);
   }
-  ctx.globalCompositeOperation = 'source-over';
-  if (f.message) drawQuiet(ctx, f, hush, 0.92 * smooth(unit((f.past ?? 0) / 700)));
+  if (f.message) drawQuiet(ctx, f, hush, 0.86 * smooth(unit((f.past ?? 0) / 700)));
   const time = twoTime(f);
-  const alone = { ...time, y: time.y - (time.h * (ALONE - 1)) / 2, h: time.h * ALONE };
-  drawTime(ctx, f, time, alone, { hush, quiet: 0.8, from: 0.92, to: 1.06 });
+  const alone = { ...time, y: time.y - time.h * 0.15, h: time.h * 1.3 };
+  drawTime(ctx, f, time, alone, { hush, quiet: 0, from: 0.92, to: 1.06 });
 };

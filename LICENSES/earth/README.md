@@ -11,7 +11,7 @@ The pictures below, in `src/renderer/src/render/`, are made from pictures by NAS
 | the same, its clouds                                                   | Blue Marble, 2002: the clouds                                                                        | NASA Goddard Space Flight Center |
 | `timer-shows/rendered-pictures/universes/stills.webp`, the Earth in it | the pictures above, as Drashti draws them                                                            | both                             |
 
-The timer Two worlds (alpha.32) has three more, `timer-shows/rendered-pictures/two/`, downloaded on 27 December 2026 with the same yes. Drashti's own Blender program lit them: the ground, the clouds and the lights are NASA's, the sun, the air and the shadows are worked out.
+The timer Two worlds (alpha.32) has one more, `timer-shows/rendered-pictures/two/earths.webp`: the whole Earth by night and by day, made from NASA's day of 11 February 2025 (VIIRS, NOAA-20) and its Black Marble of 2016, both through NASA's Worldview, downloaded on 27 December 2026 with the same yes. `still.webp` beside it is the timer's own picture. Drashti's own Blender program lit them: the ground, the clouds and the lights are NASA's, the sun, the air and the shadows are worked out.
 
 | In Drashti                  | Made from                                                                                                | Credit                 |
 | --------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------- |

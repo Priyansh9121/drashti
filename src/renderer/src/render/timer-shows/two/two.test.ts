@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TIMER_LOOK } from '../../../../../shared/messages-and-timers/timer-look';
-import type { ShowFrame } from '../frame';
+import { END_MS, type ShowFrame } from '../frame';
+import { LABEL_FOOT } from '../kit';
 import { showMoment } from '../moment';
 import { twoTime, twoWorlds } from './two';
 
 /*
- * Two worlds (alpha.32): they only ever draw nearer while the time falls, never onto the numbers between them; they
- * touch where no time stays; the sun is not there before zero.
+ * Two worlds (alpha.32): the other one only comes nearer while the time falls, and the morning on, without a leap; it is there
+ * a moment after zero, and then stands. The time never stands over it nor under a label's lowest line.
  */
 const T0 = new Date(2026, 11, 27, 18, 0).getTime();
 const TOTAL = 300_000;
-const at = (left: number, atZero: 'stay' | 'gone' = 'stay', w = 1920, h = 1080): ShowFrame =>
+const [W, H] = [1920, 1080];
+const at = (left: number, label = ''): ShowFrame =>
   showMoment(
     {
-      look: { ...DEFAULT_TIMER_LOOK, digits: 'two', atZero },
+      look: { ...DEFAULT_TIMER_LOOK, digits: 'two', label },
       timer: {
         id: 't',
         name: '',
@@ -32,38 +34,32 @@ const at = (left: number, atZero: 'stay' | 'gone' = 'stay', w = 1920, h = 1080):
       style: null,
     } as unknown as Parameters<typeof showMoment>[0],
     T0 + TOTAL - left,
-    w,
-    h,
+    W,
+    H,
   );
 
-describe('two worlds', () => {
-  it('draw nearer while the time falls, morning comes, and there is no sun before zero', () => {
-    let was = twoWorlds(at(TOTAL - 100));
-    for (let left = TOTAL - 1000; left > 0; left -= 500) {
+describe('Two worlds', () => {
+  it('has the other world come nearer without a leap, and stand after zero', () => {
+    let was = twoWorlds(at(TOTAL - 16));
+    expect(was.rise).toBeLessThan(0.01);
+    for (let left = TOTAL - 32; left > -4000; left -= 16) {
       const now = twoWorlds(at(left));
-      expect(now.apart, String(left)).toBeLessThanOrEqual(was.apart);
-      expect(now.morning, String(left)).toBeGreaterThanOrEqual(was.morning);
-      expect(now.light).toBe(0);
+      for (const what of ['far', 'rise'] as const) {
+        expect(now[what], String(left)).toBeGreaterThanOrEqual(was[what] - 1e-9);
+        expect(now[what] - was[what], String(left)).toBeLessThan(0.01);
+      }
       was = now;
     }
-    expect(was.morning).toBeGreaterThan(0.99);
+    expect([was.far, was.rise]).toEqual([1, 1]);
+    expect(twoWorlds(at(-END_MS - 100)).rise).toBe(twoWorlds(at(-END_MS)).rise);
   });
 
-  it('never come onto the time that stands between them, nor onto a number alone', () => {
-    for (const left of [200_000, 11_000, 9_500, 500, -900, -4000]) {
-      const f = at(left);
-      const high = twoTime(f).h * (left < 10_000 && left > 0 ? 1.4 : 1);
-      expect(twoWorlds(f).apart * f.h, String(left)).toBeGreaterThan(high);
-    }
-  });
-
-  it('come to rest without a leap', () => {
-    let was = twoWorlds(at(200));
-    for (let left = 184; left > -4000; left -= 16) {
-      const now = twoWorlds({ ...at(left), text: 'any' });
-      expect(Math.abs(now.apart - was.apart), String(left)).toBeLessThan(0.02);
-      expect(Math.abs(now.light - was.light), String(left)).toBeLessThan(0.08);
-      was = now;
+  it('has the time in the open sky: beside the other world, over the clouds, under a label', () => {
+    for (const label of ['', 'The sabha starts in']) {
+      const time = twoTime(at(74_400, label));
+      expect(time.x + time.w).toBeLessThan(0.5 * W);
+      expect(time.y + time.h).toBeLessThan(0.55 * H);
+      if (label) expect(time.y).toBeGreaterThanOrEqual(LABEL_FOOT * H);
     }
   });
 });

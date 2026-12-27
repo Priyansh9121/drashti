@@ -66,7 +66,7 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 
 ## An animated timer
 
-**What it is.** Thirty-nine moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
+**What it is.** Forty moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
 
 **When you would use it.** For a countdown the whole hall watches, such as the end of a break. The children's ones are for a children's sabha.
 
@@ -102,7 +102,7 @@ For everyone:
 - **Thousand diyas**: a thousand clay lamps stand on wide steps by still water. They are lit row by row while night comes down. In the last ten seconds their light gathers in the number. At zero every flame rises at once, and their sparks go up and stay as stars.
 - **Journey through universes**: up through the clouds and away from the Earth, then on into other worlds: land rolled up all round you, a drop of water with a galaxy in it, great planets with rings. About once a minute the hall is flung from one into the next, against a skin of light that stretches and lets go. In the last ten seconds that happens every second. At zero it is still, and the sun comes up over the edge of the Earth. The time stands calm in dark glass all the while.
 - **Black hole**: a disc of glowing gas turns about a black hole among the stars, its light bent over and under it as it truly would be. In the last ten seconds you come near, and each number stands in the dark itself. At zero a wave of light runs out through the gas, and you are far away again.
-- **Two worlds**: two Earths, one over the other, with the time in the dark between them. While the time falls they draw near, and morning comes over the lights of India. At zero the sun comes out between them.
+- **Two worlds**: high over a sea of clouds, another Earth fills the sky, the lights of India’s towns upon it. While the time falls it comes nearer and morning goes over it; at zero its edge comes down to the clouds, and they light up. The pictures of the Earth are NASA’s.
 - **Space flight**: you fly low over the craters of the Moon, with the time in the black sky. The Earth rises beside it as the time falls. At zero you climb towards the Earth.
 - **Saturn’s rings**: you drift over the rings, with the time in the dark sky and Saturn beside it. As the time falls you sink among the pieces of ice. At zero you rise again.
 - **Himalayan sunrise**: snow mountains over a sea of clouds, before dawn. As the time falls the first light comes to the highest summit and creeps down. At zero it reaches the clouds.
@@ -110,6 +110,7 @@ For everyone:
 - **Lotus at dawn**: a rose and white bud on a still pond opens petal after petal while the time falls. At zero the first sun shines through it, and a ring runs out over the water.
 - **Sea at sunset**: the sun sinks over the waves while the time falls, and the clouds turn from gold to red. At zero it touches the sea and goes down, and the evening star comes out.
 - **Northern lights**: a cabin in the snow at night. The lights rise and fold over it while the time falls, and at zero they fill the whole sky.
+- **Above the clouds**: a slow glide over a sea of clouds before dawn. They catch the light while the time falls, and at zero the sun comes up.
 - **Mercury**: numbers of liquid metal on black glass. Each digit flows into the next one, and drops run along the glass to the number beside it. At zero the metal draws together into one ball, which falls and spreads to a still, bright line.
 - **Crystal**: numbers cut into a block of clear crystal on dark velvet. In the last ten seconds one more of its faces lights up each second. At zero the whole block shines, then it is calm.
 - **Circle of light**: a ring of golden light runs round a disc of deep blue glass and closes as the time goes, over the first light of the morning. With the last minute the sky in the glass turns light, and the sun rises in it until it fills it at ten seconds. Then a point of light is lit on the ring each second. At zero the ring is whole round a golden sun; with a message, the sun goes up out of the ring into the morning sky.
