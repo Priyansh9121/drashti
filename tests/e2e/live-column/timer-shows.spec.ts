@@ -1222,8 +1222,33 @@ test('Rendered pictures that do not come leave the time, asked for now and then;
     .toBeGreaterThan(0);
 });
 
+/** In a colour of its own a timer's gallery is drawn here, each show from its own files; else it has the stills. */
+const OWN_COLOUR = { color: '#ffd166' };
+
+test('The gallery of a timer in the shows’ own colours is its stills: no show loads its files or is drawn for it', async () => {
+  await dress({});
+  await openSection(win, 'timers');
+  await watchFiles(win);
+  const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
+  await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
+  const look = win.getByTestId('timer-look');
+  await expect(look.locator('[data-first-look]')).toHaveCount(0);
+  const seen = new Set<string>();
+  for (const show of TIMER_SHOWS) seen.add(await drawn(win, `[data-show-picture="${show}"]`));
+  expect(seen).not.toContain('nothing');
+  expect(seen.size, 'each its own').toBe(TIMER_SHOWS.length);
+  expect(await files(win), 'the stills, and nothing else').toEqual({ asked: TIMER_SHOWS.length, alive: 0 });
+  // Pointed at, it plays all the same.
+  const [show = 'river'] = SHOWS;
+  const picture = `[data-show-picture="${show}"]`;
+  const still = await drawn(win, picture);
+  await look.getByTestId(`timer-digits-${show}`).hover();
+  await expect.poll(() => drawn(win, picture)).not.toBe(still);
+});
+
 test('The gallery has every rendered picture drawn, and lets go of what it does not need', async () => {
   test.skip(RENDERED.length === 0, 'no show is drawn from rendered pictures');
+  await dress(OWN_COLOUR);
   await openSection(win, 'timers');
   await watchFiles(win);
   const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
@@ -1248,6 +1273,7 @@ test('The gallery has every rendered picture drawn, and lets go of what it does 
 
 test('A gallery’s picture whose files do not come has the time until then, and is drawn by itself once they do', async () => {
   test.skip(RENDERED.length === 0, 'no show is drawn from rendered pictures');
+  await dress(OWN_COLOUR);
   await openSection(win, 'timers');
   await watchFiles(win);
   await filesCome(win, 'never');

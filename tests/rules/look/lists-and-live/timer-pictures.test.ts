@@ -64,6 +64,16 @@ function webp(file: string): { width: number; height: number } | null {
 }
 
 describe('the pictures of the animated timers', () => {
+  it('has one small still picture of each in the gallery of a timer’s Style window, and of no other', () => {
+    const stills = join(HERE, '..', '..', 'operator', 'timers', 'gallery-stills');
+    const files = readdirSync(stills).filter((file) => !file.startsWith('.'));
+    expect(files.sort()).toEqual(TIMER_SHOWS.map((show) => `${show}.webp`).sort());
+    for (const file of files) {
+      expect(webp(join(stills, file)), file).toEqual({ width: 480, height: 270 });
+      expect(readFileSync(join(stills, file)).length, file).toBeLessThan(50_000);
+    }
+  });
+
   it.each(TIMER_SHOWS)('%s is made of its own files, never of another show’s', (show) => {
     const code = [...made(show).code].map((file) => basename(file, '.ts'));
     const others = code.filter((name) => name !== show && (TIMER_SHOWS as readonly string[]).includes(name));

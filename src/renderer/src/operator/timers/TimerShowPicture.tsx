@@ -18,6 +18,21 @@ import { whenFree } from '../../ui/panels/when-free';
  * pointed at, its last ten seconds and its end over and over. Its code comes with the shows', as the dialog opens.
  */
 
+/**
+ * Each show at rest in its own colours, as this picture draws it (alpha.32): forty scenes drawn as the dialog opened kept
+ * an older computer busy for five seconds. In a timer's own colour or font it is drawn here, and also where its file
+ * does not come.
+ */
+const STILLS = import.meta.glob<string>('./gallery-stills/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+const stillOf = (show: TimerShow, { color, font }: Pick<AudienceTimerLook, 'color' | 'font'>) =>
+  color === DEFAULT_TIMER_LOOK.color && font === DEFAULT_TIMER_LOOK.font
+    ? STILLS[`./gallery-stills/${show}.webp`]
+    : undefined;
+
 /** A countdown of five minutes, by a clock of its own that starts at 0. */
 const WHOLE_MS = 300_000;
 const COUNTDOWN: TimerState = {
@@ -95,15 +110,20 @@ export function TimerShowPicture({
       const w = Math.round(canvas.clientWidth * window.devicePixelRatio);
       return [w, Math.round((w * 9) / 16)] as const;
     };
-    const draw = (left: number) => {
+    const put = (its: (w: number, h: number) => void) => {
       const [w, h] = size();
       if (w === 0) return;
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
       }
-      drawShow(ctx, show, showMoment(shown, WHOLE_MS - left, w, h));
+      its(w, h);
       onDrawn();
+    };
+    const draw = (left: number) => {
+      put((w, h) => {
+        drawShow(ctx, show, showMoment(shown, WHOLE_MS - left, w, h));
+      });
     };
     let wanted = true;
     let frame = 0;
@@ -146,8 +166,19 @@ export function TimerShowPicture({
         },
       );
     };
+    const still = stillOf(show, { color, font });
     if (playing) void ready().then(play);
-    else rest();
+    else if (still === undefined) rest();
+    else {
+      const file = new Image();
+      file.src = still;
+      file.decode().then(() => {
+        if (!wanted) return;
+        put((w, h) => {
+          ctx.drawImage(file, 0, 0, w, h);
+        });
+      }, rest);
+    }
     return () => {
       wanted = false;
       window.clearTimeout(again);

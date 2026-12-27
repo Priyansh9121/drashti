@@ -34,6 +34,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Very long names without a space stay inside their boxes.
 - On Windows, the letters of a PDF no longer have coloured edges.
 - Save Diagnostics says what Motion is set to.
+- A timer's Style… window opens without stuttering on older computers.
 
 ## 1.0.0-alpha.31 (27 Dec 2026)
 
