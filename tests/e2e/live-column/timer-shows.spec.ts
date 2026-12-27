@@ -1387,6 +1387,8 @@ test('Seven shows one after another: two minutes after the last, the hall has ba
     await dress({ digits: SHOWS.at(-1) ?? 'sand', over: 'wallpaper', label: 'Placeholder begins in' });
     await startAndShow();
     await expect.poll(() => drawn(hall)).not.toBe('nothing');
+    // On a busy computer the time stands alone at first: counted once the show has made all it needs.
+    await letTimePass(hall, 3000, 'the show plays');
     figures[when] = (await made()) - already;
     await run({ type: 'hideAudienceTimer' });
     await expect(stage()).toHaveCount(0);
