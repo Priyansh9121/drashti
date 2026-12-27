@@ -13,6 +13,7 @@ import { flight } from './flight/flight';
 import { flightTime } from './flight/flight-way';
 import type { DrawShow, ShowFrame } from './frame';
 import { garland, garlandTime } from './garland/garland';
+import { gate } from './gate/gate';
 import { fuse } from './rocket/fuse';
 import { chicksTime } from './chicks/henhouse';
 import { type Cell, cells } from './kit';
@@ -52,6 +53,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   film,
   lotus,
   mandir,
+  gate,
   flight,
   garland,
   rangoli,
