@@ -68,7 +68,7 @@ const FILM_NAMES: Record<OpeningFilm, string> = {
 };
 const FILM_STORIES: Record<OpeningFilm, string> = {
   doors: 'A diya is lit, the carved doors open, and Drashti is there.',
-  hole: 'Gas lights up about a black hole, you fall into its dark, and Drashti is there.',
+  hole: 'A black hole comes near with its glowing gas, you fall into its dark, and Drashti is there.',
   two: 'Another Earth comes near over a sea of clouds, the light opens, and Drashti is there.',
   space: 'You fly over the Moon, the Earth rises, and Drashti is there as you fall towards India.',
 };
