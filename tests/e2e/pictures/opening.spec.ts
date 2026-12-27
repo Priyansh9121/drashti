@@ -11,6 +11,7 @@ import { redSwings, redWatch, swings } from '../../../src/shared/stream/flash';
 import {
   OPENING_DEFAULT_MOTION_URL,
   openingFilmUrl,
+  type OpeningFilm,
   OPENING_DEFAULT_PHOTO_URL,
   OPENING_MS,
   OPENING_SOUND_VOLUME,
@@ -722,7 +723,7 @@ test('a push-in clip that cannot be read: today’s still photo takes over, up a
 
 /** A film chosen in File › Opening… (alpha.32). */
 const chooseFilm =
-  (film: 'doors' | 'hole') =>
+  (film: OpeningFilm) =>
   async (win: Page): Promise<void> => {
     const chosen = await win.evaluate(
       (one) => (globalThis as PageGlobals).drashti.opening.setChoice({ film: one }),
@@ -767,30 +768,34 @@ test('the mandir’s doors (alpha.32): the film fills the window out of its own 
   await app.close();
 });
 
-test('the black hole (alpha.32): its film plays out of its own dark and goes into the window from the dark, with no light laid over it', async () => {
-  test.setTimeout(120_000);
-  const userData = await startedOnce(chooseFilm('hole'));
-  const { app } = await relaunchHeld(userData, ASK);
-  const win = await operatorPage(app);
-  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
-  const player = win.getByTestId('opening');
-  await holdOpening(win);
-  await expect.poll(() => pathOf(win)).toBe('motion');
-  const film = player.locator('video[data-opening-clip]');
-  await expect(film).toHaveAttribute('src', openingFilmUrl('hole', 'film'));
-  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
-  expect(await film.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4.5, 1);
-  // Only the whole moves, as it goes into the window.
-  expect(
-    await player.evaluate((root) =>
-      root.getAnimations({ subtree: true }).map((a) => (a.effect as KeyframeEffect).target === root),
-    ),
-  ).toEqual([true]);
-  await win.keyboard.press('Escape');
-  await expect(opening(win)).toHaveCount(0);
-  await expect.poll(() => openingLog(userData)).toContain('Opening: plays (its film, hole)');
-  await app.close();
-});
+for (const [one, name] of [
+  ['hole', 'black hole'],
+  ['two', 'two worlds'],
+] as const)
+  test(`the ${name} (alpha.32): its film plays out of its own dark and goes into the window as it is, with no light laid over it`, async () => {
+    test.setTimeout(120_000);
+    const userData = await startedOnce(chooseFilm(one));
+    const { app } = await relaunchHeld(userData, ASK);
+    const win = await operatorPage(app);
+    await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+    const player = win.getByTestId('opening');
+    await holdOpening(win);
+    await expect.poll(() => pathOf(win)).toBe('motion');
+    const film = player.locator('video[data-opening-clip]');
+    await expect(film).toHaveAttribute('src', openingFilmUrl(one, 'film'));
+    await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+    expect(await film.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4.5, 1);
+    // Only the whole moves, as it goes into the window.
+    expect(
+      await player.evaluate((root) =>
+        root.getAnimations({ subtree: true }).map((a) => (a.effect as KeyframeEffect).target === root),
+      ),
+    ).toEqual([true]);
+    await win.keyboard.press('Escape');
+    await expect(opening(win)).toHaveCount(0);
+    await expect.poll(() => openingLog(userData)).toContain(`Opening: plays (its film, ${one})`);
+    await app.close();
+  });
 
 test('the mandir’s doors with Interface motion Off: one picture of them, lit, and the film is never asked for', async () => {
   test.setTimeout(120_000);
@@ -822,7 +827,7 @@ test('the mandir’s doors with Interface motion Off: one picture of them, lit, 
   await app.close();
 });
 
-test('File › Opening… plays the mandir’s doors or the black hole instead of the photo, and goes back to it', async () => {
+test('File › Opening… plays the mandir’s doors, the black hole or the two worlds instead of the photo, and goes back to it', async () => {
   test.setTimeout(120_000);
   const { app, userData } = await launchApp();
   const win = await operatorPage(app);
@@ -836,9 +841,11 @@ test('File › Opening… plays the mandir’s doors or the black hole instead o
   await doors.click();
   await expect(doors).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.locator(`img[src="${openingFilmUrl('doors', 'lit')}"]`)).toBeVisible();
-  await dialog.getByTestId('opening-film-hole').click();
-  await expect(doors).toHaveAttribute('aria-pressed', 'false');
-  await expect(dialog.locator(`img[src="${openingFilmUrl('hole', 'lit')}"]`)).toBeVisible();
+  for (const other of ['hole', 'two'] as const) {
+    await dialog.getByTestId(`opening-film-${other}`).click();
+    await expect(doors).toHaveAttribute('aria-pressed', 'false');
+    await expect(dialog.locator(`img[src="${openingFilmUrl(other, 'lit')}"]`)).toBeVisible();
+  }
   await doors.click();
   // Its photo and sound are kept, and are not spoken of while they do not play.
   for (const id of ['opening-photo', 'opening-sound']) await expect(dialog.getByTestId(id)).toHaveCount(0);

@@ -20,3 +20,7 @@ The opening **The mandir’s doors** (alpha.32) is `resources/opening/doors.webm
 ## The film of the black hole
 
 The opening **Black hole** (alpha.32) is `resources/opening/hole.webm`, with its first picture (`hole-dark.webp`) and the one that stands for it where nothing moves (`hole-lit.webp`). Drashti's own work: every ray of light in it is worked out by Drashti's own drawing code (`src/renderer/src/render/timer-shows/hole/hole-shaders.ts`, the same as its timer's), from the equations physicists have published for how light bends about a black hole. The gas and the stars are made by chance numbers. There is no photograph, no picture of any film or observatory, and no one else's code or model in it. It is under Drashti's own terms.
+
+## The film of the two worlds
+
+The opening **Two worlds** (alpha.32) is `resources/opening/two.webm`, with its first picture (`two-dark.webp`) and the one that stands for it where nothing moves (`two-lit.webp`). It is laid together from the three pictures of the timer Two worlds, which Drashti's own Blender program made from NASA's maps of the Earth: where each map comes from, and the credit NASA asks for, is in `LICENSES/earth/README.md`. The sun and the stars are Drashti's own drawing. There is no picture of any film in it, and no logo. NASA does not endorse Drashti.
