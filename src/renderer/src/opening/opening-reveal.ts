@@ -71,10 +71,10 @@ export function glowFrames(still: boolean, ease: RevealEasings): { frames: Keyfr
   };
 }
 
-/** A film's glow: it starts this long before the film goes into the window, and lasts till its end. */
+/** The doors' glow: it starts this long before the film goes into the window, and lasts till its end. */
 export const FILM_GLOW = { before: 500, length: 1100 } as const;
 
-/** The light a film's doors let out: it grows from between them over the whole window, and clears with the film. */
+/** The light the doors let out: it grows from between them over the whole window, and clears with the film. */
 export const filmGlowFrames = (ease: RevealEasings): Keyframe[] => [
   { offset: 0, transform: scale(0.35), opacity: 0, easing: ease.in },
   { offset: FILM_GLOW.before / FILM_GLOW.length, transform: scale(1.3), opacity: 0.85 },

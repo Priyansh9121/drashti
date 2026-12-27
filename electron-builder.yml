@@ -25,6 +25,10 @@ extraResources:
       - doors.webm
       - doors-dark.webp
       - doors-lit.webp
+      # The film of the black hole, and its two.
+      - hole.webm
+      - hole-dark.webp
+      - hole-lit.webp
   # The guides inside Drashti (Sessions 31–36) and the Drashti Manual's chapters (x37, Session 60, in manual/): the
   # four guides, the chapters and only the pictures they show, read by the main process (src/main/guides/guides.ts) and never
   # served to phones. src/main/guides/guides.test.ts keeps this list the same as what the guides and the chapters show.

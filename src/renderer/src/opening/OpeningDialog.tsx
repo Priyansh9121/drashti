@@ -60,7 +60,11 @@ function planOf(view: OpeningView): OpeningPlan {
   );
 }
 
-const FILM_NAMES: Record<OpeningFilm, string> = { doors: 'The mandir’s doors' };
+const FILM_NAMES: Record<OpeningFilm, string> = { doors: 'The mandir’s doors', hole: 'Black hole' };
+const FILM_STORIES: Record<OpeningFilm, string> = {
+  doors: 'A diya is lit, the carved doors open, and Drashti is there.',
+  hole: 'Gas lights up about a black hole, you fall into its dark, and Drashti is there.',
+};
 const GROUND_NAMES: Record<SignInGround, string> = { earth: 'The Earth', doors: FILM_NAMES.doors };
 
 export function OpeningForm({ view }: { view: OpeningView }) {
@@ -160,10 +164,9 @@ export function OpeningForm({ view }: { view: OpeningView }) {
                 </Button>
               ))}
             </div>
-            {filmed && (
+            {plan.film && (
               <p className="text-sm text-muted">
-                A diya is lit, the carved doors open, and Drashti is there. Four and a half seconds, with no
-                sound.
+                {FILM_STORIES[plan.film]} Four and a half seconds, with no sound.
               </p>
             )}
           </fieldset>

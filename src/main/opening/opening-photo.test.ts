@@ -106,8 +106,8 @@ describe('the default photo’s push-in clip (alpha.28)', () => {
   });
 });
 
-describe('the film of the doors as shipped', () => {
-  it('is there with its two pictures, small enough, packed beside the photo, and where an installed Drashti looks', () => {
+describe('the films as shipped', () => {
+  it('are there with their two pictures, small enough, packed beside the photo, credited, and where an installed Drashti looks', () => {
     const yml = readFileSync(join(app, 'electron-builder.yml'), 'utf8');
     const here = { packaged: false, resourcesPath: '/nowhere', appPath: app };
     for (const film of OPENING_FILMS)
@@ -119,6 +119,7 @@ describe('the film of the doors as shipped', () => {
           part === 'film' ? OPENING_FILM_MAX_BYTES : 300_000,
         );
         expect(yml).toContain(`      - ${name}\n`);
+        expect(readFileSync(join(app, 'LICENSES', 'opening', 'README.md'), 'utf8')).toContain(name);
         expect(openingFilmPlace({ ...here, packaged: true, resourcesPath: '/r' }, film, part)).toEqual({
           dir: join('/r', 'opening'),
           file: join('/r', 'opening', name),

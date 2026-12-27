@@ -720,17 +720,20 @@ test('a push-in clip that cannot be read: today’s still photo takes over, up a
   await app.close();
 });
 
-/** The mandir's doors chosen in File › Opening… (alpha.32). */
-async function chooseDoors(win: Page): Promise<void> {
-  const chosen = await win.evaluate(() =>
-    (globalThis as PageGlobals).drashti.opening.setChoice({ film: 'doors' }),
-  );
-  expect(chosen).toMatchObject({ ok: true, view: { film: 'doors' } });
-}
+/** A film chosen in File › Opening… (alpha.32). */
+const chooseFilm =
+  (film: 'doors' | 'hole') =>
+  async (win: Page): Promise<void> => {
+    const chosen = await win.evaluate(
+      (one) => (globalThis as PageGlobals).drashti.opening.setChoice({ film: one }),
+      film,
+    );
+    expect(chosen).toMatchObject({ ok: true, view: { film } });
+  };
 
 test('the mandir’s doors (alpha.32): the film fills the window out of its own dark, and the light its doors let out goes over the whole into the window; a key ends it', async () => {
   test.setTimeout(120_000);
-  const userData = await startedOnce(chooseDoors);
+  const userData = await startedOnce(chooseFilm('doors'));
   const { app } = await relaunchHeld(userData, ASK);
   const win = await operatorPage(app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
@@ -764,10 +767,35 @@ test('the mandir’s doors (alpha.32): the film fills the window out of its own 
   await app.close();
 });
 
+test('the black hole (alpha.32): its film plays out of its own dark and goes into the window from the dark, with no light laid over it', async () => {
+  test.setTimeout(120_000);
+  const userData = await startedOnce(chooseFilm('hole'));
+  const { app } = await relaunchHeld(userData, ASK);
+  const win = await operatorPage(app);
+  await expect(opening(win)).toBeVisible({ timeout: 15_000 });
+  const player = win.getByTestId('opening');
+  await holdOpening(win);
+  await expect.poll(() => pathOf(win)).toBe('motion');
+  const film = player.locator('video[data-opening-clip]');
+  await expect(film).toHaveAttribute('src', openingFilmUrl('hole', 'film'));
+  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  expect(await film.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4.5, 1);
+  // Only the whole moves, as it goes into the window.
+  expect(
+    await player.evaluate((root) =>
+      root.getAnimations({ subtree: true }).map((a) => (a.effect as KeyframeEffect).target === root),
+    ),
+  ).toEqual([true]);
+  await win.keyboard.press('Escape');
+  await expect(opening(win)).toHaveCount(0);
+  await expect.poll(() => openingLog(userData)).toContain('Opening: plays (its film, hole)');
+  await app.close();
+});
+
 test('the mandir’s doors with Interface motion Off: one picture of them, lit, and the film is never asked for', async () => {
   test.setTimeout(120_000);
   const userData = await startedOnce(async (win) => {
-    await chooseDoors(win);
+    await chooseFilm('doors')(win);
     const off = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
     expect(off.ok).toBe(true);
   });
@@ -794,7 +822,7 @@ test('the mandir’s doors with Interface motion Off: one picture of them, lit, 
   await app.close();
 });
 
-test('File › Opening… plays the mandir’s doors instead of the photo, and goes back to it', async () => {
+test('File › Opening… plays the mandir’s doors or the black hole instead of the photo, and goes back to it', async () => {
   test.setTimeout(120_000);
   const { app, userData } = await launchApp();
   const win = await operatorPage(app);
@@ -808,6 +836,10 @@ test('File › Opening… plays the mandir’s doors instead of the photo, and g
   await doors.click();
   await expect(doors).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.locator(`img[src="${openingFilmUrl('doors', 'lit')}"]`)).toBeVisible();
+  await dialog.getByTestId('opening-film-hole').click();
+  await expect(doors).toHaveAttribute('aria-pressed', 'false');
+  await expect(dialog.locator(`img[src="${openingFilmUrl('hole', 'lit')}"]`)).toBeVisible();
+  await doors.click();
   // Its photo and sound are kept, and are not spoken of while they do not play.
   for (const id of ['opening-photo', 'opening-sound']) await expect(dialog.getByTestId(id)).toHaveCount(0);
   await expectNoSeriousA11yIssues(win, 'File › Opening… with the doors chosen');

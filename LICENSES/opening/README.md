@@ -16,3 +16,7 @@ The push-in clip (`resources/opening/default-motion.webm`, alpha.28) is the same
 ## The film of the doors
 
 The opening **The mandir’s doors** (alpha.32) is `resources/opening/doors.webm`, with its first picture (`doors-dark.webp`) and the one that stands for it where nothing moves (`doors-lit.webp`). Drashti's own work: every shape, carving, stone and light in it was made for Drashti in Blender, from its own drawing code. There is no photograph, no scan and no one else's model or texture in it, and no murti and no person. The carved doors of a mandir were looked at, and none was copied. It is under Drashti's own terms.
+
+## The film of the black hole
+
+The opening **Black hole** (alpha.32) is `resources/opening/hole.webm`, with its first picture (`hole-dark.webp`) and the one that stands for it where nothing moves (`hole-lit.webp`). Drashti's own work: every ray of light in it is worked out by Drashti's own drawing code (`src/renderer/src/render/timer-shows/hole/hole-shaders.ts`, the same as its timer's), from the equations physicists have published for how light bends about a black hole. The gas and the stars are made by chance numbers. There is no photograph, no picture of any film or observatory, and no one else's code or model in it. It is under Drashti's own terms.

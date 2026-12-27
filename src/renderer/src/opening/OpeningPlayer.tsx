@@ -89,8 +89,9 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean, film: Ope
   let lit: Animation | undefined;
   const ease = { out: token('--ease-out'), inOut: token('--ease-in-out'), in: token('--ease-in') };
   if (glow && film) {
-    // A film's glow is the light its doors let out: over the whole as it goes into the window.
-    if (!still) lit = run(glow, filmGlowFrames(ease), t.fadeOut.start - FILM_GLOW.before, FILM_GLOW.length);
+    // The light the doors let out: over the whole as their film goes into the window. Out of the hole comes none.
+    if (!still && film === 'doors')
+      lit = run(glow, filmGlowFrames(ease), t.fadeOut.start - FILM_GLOW.before, FILM_GLOW.length);
   } else if (glow) {
     const g = glowFrames(still, ease);
     lit = run(glow, g.frames, 0, g.duration);

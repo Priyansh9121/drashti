@@ -62,22 +62,23 @@ export const OPENING_TIMES = {
 } as const;
 
 /**
- * The films an opening may be instead of a photo (alpha.32, the owner's words of 26 Dec 2026): the doors of a mandir in
- * the dark; a diya is lit, its light climbs their carvings, they open, and Drashti stands in the opening. Made whole in
- * Blender, no photo in it (LICENSES/opening/README.md), with no sound. Chosen in File › Opening…, never by itself.
+ * The films an opening may be instead of a photo (alpha.32, the owner's words of 26 Dec 2026), our own, with no photo in
+ * them and no sound (LICENSES/opening/README.md). `doors`: the doors of a mandir in the dark; a diya is lit, its light
+ * climbs their carvings, they open, and Drashti stands in the opening. `hole`: gas lights up about a black hole, we fall
+ * into its dark, and Drashti comes out of it. Chosen in File › Opening…, never by itself.
  */
-export const OPENING_FILMS = ['doors'] as const;
+export const OPENING_FILMS = ['doors', 'hole'] as const;
 export type OpeningFilm = (typeof OPENING_FILMS)[number];
 /** What stands behind the card where people sign in (alpha.32): the living Earth, or the same doors. */
 export const SIGN_IN_GROUNDS = ['earth', 'doors'] as const;
 export type SignInGround = (typeof SIGN_IN_GROUNDS)[number];
 export const signInGroundSchema = z.object({ ground: z.enum(SIGN_IN_GROUNDS) });
-/** A film's parts: itself, its first picture (dark) and the one that stands for it where nothing moves (lit, the doors closed). */
+/** A film's parts: itself, its first picture (dark) and the one that stands for it where nothing moves (lit). */
 export const OPENING_FILM_PARTS = ['film', 'dark', 'lit'] as const;
 export type OpeningFilmPart = (typeof OPENING_FILM_PARTS)[number];
 /** The colour a film starts from. */
 export const OPENING_FILM_FIELD = '#020204';
-/** When a film hands over to the window, once its doors are open, and its end. */
+/** When a film hands over to the window, once its doors are open or all is dark, and its end. */
 const FILM_TIMES = { fadeIn: 450, fadeOut: { start: 3900, length: 600 }, end: 4500 } as const;
 
 /** The times of what a plan plays: a film's own, else the two seconds'. */
