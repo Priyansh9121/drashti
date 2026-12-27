@@ -1,5 +1,17 @@
 import type { DrawShow, ShowFrame } from '../frame';
-import { glow, greatBox, METALS, metalFor, mix, picture, resting, settle, smooth, unit } from '../kit';
+import {
+  glow,
+  greatBox,
+  METALS,
+  metalFor,
+  mix,
+  picture,
+  resting,
+  settle,
+  smooth,
+  underLabel,
+  unit,
+} from '../kit';
 import { drawCarved, drawQuiet, layAsItGoes } from '../others/carved';
 import { DOOR, HIGH, lamp, leaves, marble, WIDE } from './gate-parts';
 
@@ -119,9 +131,18 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame): void {
   const leave = (p: number) => ({ dy: -0.03 * p, alpha: 1 - smooth(p), scale: 1 });
   if (f.past !== null && f.text !== '')
     drawQuiet(ctx, f, '#4c1a08', 0.92 * smooth(unit((f.past - 500) / 700)));
-  layAsItGoes(f, f.numbers, greatBox(f), f.message ? 240 : 420, (one, box, strength, out) => {
-    ctx.globalAlpha = strength;
-    drawCarved(ctx, one, { ...box, y: box.y - box.h * 0.05 * out }, metal, arrive, leave, 0);
-    ctx.globalAlpha = 1;
-  });
+  // The number that stands alone, clear of a label whatever its font.
+  const great = greatBox(f);
+  const { y, h } = underLabel(ctx, f, { y: great.y + great.h / 2, h: great.h }, 0.04, 1.05);
+  layAsItGoes(
+    f,
+    f.numbers,
+    { ...great, y: y - h / 2, h },
+    f.message ? 240 : 420,
+    (one, box, strength, out) => {
+      ctx.globalAlpha = strength;
+      drawCarved(ctx, one, { ...box, y: box.y - box.h * 0.05 * out }, metal, arrive, leave, 0);
+      ctx.globalAlpha = 1;
+    },
+  );
 }
