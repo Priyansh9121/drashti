@@ -16,6 +16,7 @@ import { garland, garlandTime } from './garland/garland';
 import { gate } from './gate/gate';
 import { fuse } from './rocket/fuse';
 import { hole, holeTime } from './hole/hole';
+import { fallTime, waterfall } from './waterfall/waterfall';
 import { chicksTime } from './chicks/henhouse';
 import { type Cell, cells } from './kit';
 import { lion, lionTime } from './lion/lion';
@@ -70,6 +71,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   diyas,
   universes,
   hole,
+  waterfall,
   two,
   space,
   rings,
@@ -110,6 +112,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   diyas: (f, ctx) => cells(f, diyasTime(f, ctx), 0.02),
   universes: universesTime,
   hole: (f) => cells(f, holeTime(f)),
+  waterfall: (f) => cells(f, fallTime(f)),
   two: (f) => cells(f, twoTime(f)),
   space: (f) => cells(f, spaceTime(f)),
   rings: (f) => cells(f, ringsTime(f)),

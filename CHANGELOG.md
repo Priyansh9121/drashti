@@ -9,10 +9,11 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - On the owner’s computer, the Access List has Ask to sign in again…: one person, several, or everyone. Drashti asks them the next time it starts and emails a new token at once; nobody is stopped, and they can choose Not Now.
 - A new opening, The mandir’s doors: a diya is lit, the carved doors open, and Drashti is there. Choose it in File, then Opening… The doors are also a timer, which opens at zero, a slide change under Water, glass and light, and a picture for the sign-in page.
 - A new timer, Black hole: glowing gas turns about the dark, its light bent as it truly would be. In the last ten seconds you come near. It is an opening too.
-- The sign-in page has a new film of the Earth behind it: one day passes over India, from its lights at night to the sea in the sun (made in Blender from NASA's pictures).
+- The sign-in page has a new film of the Earth behind it: one day passes over India, from its lights at night to the sea in the sun (pictures: NASA).
+- A new timer, Forest waterfall: real water falls into a pool among ferns, and the sun breaks through at zero.
 - A new timer, Two worlds: high over a sea of clouds, another Earth comes near and fills the sky; morning goes over it, and at zero the clouds light up where the two meet (pictures: NASA). It is an opening too.
 - A new timer, Space flight: low over the craters of the Moon, while the Earth rises beside the time (pictures of the Earth: NASA). It is an opening too: the Earth rises before you, and Drashti opens as you fall towards India.
-- A new timer, Saturn’s rings: you drift over them with Saturn beside the time, and sink among their pieces of ice as the time falls.
+- A new timer, Saturn’s rings: you drift over them and sink among their pieces of ice as the time falls.
 - A new timer, Himalayan sunrise: snow mountains over a sea of clouds, where the first light creeps down from the summits as the time falls and fills the valley at zero.
 - A new timer, Diyas on the river: leaf bowls with marigolds and lit diyas drift by before dawn, their light trembling in the water, and the sun rises at zero.
 - A new timer, Lotus at dawn: a bud on a still pond opens petal after petal while the time falls, and the first sun shines through it at zero.
@@ -30,7 +31,6 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - All tools no longer comes over Back for a moment as it opens.
 - A Cancel while files are brought in also holds for files an older Drashti had passed over. A followed folder with only files that cannot be read no longer keeps the computer busy.
 - Joining videos: when the computer’s video chip fails on a good video, Drashti tries again without it before it calls the video damaged.
-- Very long names without a space stay inside their boxes.
 - On Windows, the letters of a PDF no longer have coloured edges.
 - Save Diagnostics says what Motion is set to.
 
