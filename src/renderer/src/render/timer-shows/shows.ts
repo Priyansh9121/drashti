@@ -39,6 +39,7 @@ import { rings, ringsTime } from './rings/rings';
 import { padma, padmaTime } from './padma/padma';
 import { river, riverTime } from './river/river';
 import { space, spaceTime } from './space/space';
+import { aurora, auroraTime } from './aurora/aurora';
 import { sunset, sunsetTime } from './sunset/sunset';
 import { two, twoTime } from './two/two';
 import { universes, universesTime } from './universes/universes';
@@ -75,6 +76,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   river,
   padma,
   sunset,
+  aurora,
   mercury,
   crystal,
   circle,
@@ -113,6 +115,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   river: (f) => cells(f, riverTime(f)),
   padma: (f) => cells(f, padmaTime(f)),
   sunset: (f) => cells(f, sunsetTime(f)),
+  aurora: (f) => cells(f, auroraTime(f)),
   crystal: (f) => crystalRow(f),
   circle: (f) => cells(f, circleTime(f)),
   watch: (f) => cells(f, watchTime(f), GAP),
