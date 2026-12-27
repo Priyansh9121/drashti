@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TIMER_LOOK } from '../../../../../shared/messages-and-timers/timer-look';
 import type { ShowFrame } from '../frame';
-import { greatBox } from '../kit';
 import { showMoment } from '../moment';
-import { holeTime, holeView } from './hole';
+import { holeNumber, holeTime, holeView } from './hole';
+import { ROUND } from './hole-gl';
 
 /*
- * What is seen of the black hole (alpha.32): the whole of it while the time stands under it, near for the last ten
- * numbers, which stand in its dark, and the whole again after zero; no leap from one picture to the next.
+ * What is seen of the black hole (alpha.32): the whole of it while the time stands in the sky beside it, near for the
+ * last ten numbers, which stand in its dark, and the whole again after zero; no leap from one picture to the next.
  */
 const T0 = new Date(2026, 11, 27, 18, 0).getTime();
 const TOTAL = 300_000;
@@ -37,11 +37,14 @@ const at = (left: number, w = 1920, h = 1080): ShowFrame =>
     h,
   );
 
+/** How far the fine ring stands from the middle of the hole, as a part of the picture's height, where it is seen whole. */
+const RING = 0.293;
+
 describe('black hole', () => {
   it('is whole while the time stands, near for the last ten, and whole again after zero', () => {
     expect(holeView(at(60_000)).near).toBe(1);
-    expect(holeView(at(9_100)).near).toBeGreaterThan(1.85);
-    expect(holeView(at(1_000)).near).toBeGreaterThan(2.1);
+    expect(holeView(at(9_100)).near).toBeGreaterThan(1.6);
+    expect(holeView(at(1_000)).near).toBeGreaterThan(1.6);
     expect(holeView(at(-2_000)).near).toBe(1);
   });
 
@@ -49,28 +52,41 @@ describe('black hole', () => {
     let was = holeView(at(12_000));
     for (let left = 11_984; left > -4000; left -= 16) {
       const now = holeView(at(left));
-      expect(Math.abs(now.near - was.near), `near at ${String(left)}`).toBeLessThan(0.05);
-      expect(Math.abs(now.up - was.up), `height at ${String(left)}`).toBeLessThan(0.02);
-      const turned = (now.age - was.age + 1) % 1;
-      expect(turned, `gas at ${String(left)}`).toBeLessThan(0.004);
+      expect(Math.abs(now.near - was.near), `near at ${String(left)}`).toBeLessThan(0.02);
+      expect(Math.abs(now.place[0] - was.place[0]), `across at ${String(left)}`).toBeLessThan(0.01);
+      expect(Math.abs(now.place[1] - was.place[1]), `height at ${String(left)}`).toBeLessThan(0.01);
+      expect(Math.abs(now.wave[1] - was.wave[1]), `light at ${String(left)}`).toBeLessThan(0.05);
+      expect((now.age - was.age + ROUND) % ROUND, `gas at ${String(left)}`).toBeCloseTo(0.016, 3);
       was = now;
     }
   });
 
-  it('is darkest where the numbers stand: under the time, then in the middle', () => {
+  it('sends its wave of light only after zero, and once', () => {
+    expect(holeView(at(500)).wave[1]).toBe(0);
+    expect(holeView(at(-950)).wave[1]).toBeGreaterThan(1.5);
+    expect(holeView(at(-3_000)).wave[1]).toBeCloseTo(0);
+  });
+
+  it('has its numbers in the dark: beside the hole, then inside its ring', () => {
     for (const [w, h] of [
       [1920, 1080],
-      [1024, 768],
+      [1366, 768],
       [640, 360],
     ] as const) {
       const far = at(60_000, w, h);
       const time = holeTime(far);
-      expect(holeView(far).quiet[0]).toBeCloseTo(0);
-      expect(holeView(far).quiet[1]).toBeCloseTo(1 - ((time.y + time.h / 2) / h) * 2);
-      const near = at(4_500, w, h);
-      const great = greatBox(near);
-      expect(holeView(near).quiet[1]).toBeCloseTo(1 - ((great.y + great.h / 2) / h) * 2, 1);
-      expect(holeView(near).quiet[4]).toBeGreaterThan(0.75);
+      const whole = holeView(far);
+      // The corner of the time that is nearest to the hole is still outside its ring.
+      expect(
+        Math.hypot(time.x + time.w - whole.place[0] * w, time.y + time.h - (1 - whole.place[1]) * h) / h,
+      ).toBeGreaterThan(RING);
+      const last = at(4_500, w, h);
+      const { near, place } = holeView(last);
+      const box = holeNumber(last);
+      // A number is no wider than it is high, and "10" is not a third wider.
+      for (const x of [w / 2 - box.h * 0.65, w / 2 + box.h * 0.65])
+        for (const y of [box.y, box.y + box.h])
+          expect(Math.hypot(x - place[0] * w, y - (1 - place[1]) * h) / h).toBeLessThan(RING * near);
     }
   });
 });
