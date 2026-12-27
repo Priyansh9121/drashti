@@ -17,6 +17,8 @@ float noise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(chance(i), chance(i + vec2(1, 0)), f.x), mix(chance(i + vec2(0, 1)), chance(i + vec2(1, 1)), f.x), f.y);
 }
+/** How far down the light of a flame reaches, at such a distance. */
+float foot(float far) { return -0.15 - 0.12 * min(far, 5.0) - 0.03 * far; }
 /** How such a ground rises, across and away. */
 vec2 rising(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
@@ -76,7 +78,7 @@ void main() {
     c = sky(vAt, 0.0011);
     vec2 cell = floor(vAt * 300.0);
     float star = chance(cell);
-    c += vec3(0.8, 0.9, 1.0) * smoothstep(0.9965, 1.0, star) * smoothstep(0.35, 0.0, length(fract(vAt * 300.0) - 0.5)) * smoothstep(0.12, 0.3, vAt.y) * 0.45 * (1.0 - smoothstep(0.1, 0.7, uNow.x));
+    c += vec3(0.8, 0.9, 1.0) * smoothstep(0.9965, 1.0, star) * (1.0 - smoothstep(0.0, 0.35, length(fract(vAt * 300.0) - 0.5))) * smoothstep(0.12, 0.3, vAt.y) * 0.45 * (1.0 - smoothstep(0.1, 0.7, uNow.x));
   } else {
     float far = EYE / max(-vAt.y, 0.002);
     vec2 s = lean(vec2(vAt.x * far, far) + FLOW * uNow.y, far);
@@ -108,7 +110,7 @@ void main() {
   float there = smoothstep(0.0, 0.05, mix(0.30, 0.66, min(uNow.x, 1.0)) - h.z) * smoothstep(1.02, 1.3, at.y) * (1.0 - smoothstep(20.0, 25.0, at.y));
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   // Up to where its glow ends, down to where its light on the water does.
-  vPlace = vec2((corner.x - 0.5) * 0.64, mix(-0.13 - 0.10 * min(at.y, 5.0) - 0.03 * at.y, 0.30, corner.y));
+  vPlace = vec2((corner.x - 0.5) * 0.64, mix(foot(at.y), 0.30, corner.y));
   float t = uNow.y * (5.0 + 3.0 * h.w) + h.x * 90.0;
   vBowl = vec3(at, there);
   vOwn = vec4(floor(h.w * 2.0), floor(fract(h.w * 2.0) * 2.0), 1.0 + 0.07 * sin(t) + 0.05 * sin(t * 2.3 + 1.0), h.y > 0.5 ? 1.0 : -1.0);
@@ -144,7 +146,7 @@ void main() {
     vec2 off = s + half_.xy / half_.z;
     float rough = 0.0028 + 0.0006 * far;
     float glint = exp(-dot(off * vec2(1.0, 0.55), off * vec2(1.0, 0.55)) / rough);
-    lit = lit * 0.35 + vec3(1.0, 0.42, 0.11) * glint * 0.95 / (1.0 + pow(far / 3.4, 1.9)) * vOwn.z * smoothstep(0.32, 0.12, abs(vPlace.x));
+    lit = lit * 0.35 + vec3(1.0, 0.42, 0.11) * glint * 0.95 / (1.0 + pow(far / 3.4, 1.9)) * vOwn.z * (1.0 - smoothstep(0.12, 0.32, abs(vPlace.x))) * smoothstep(foot(far), foot(far) * 0.45, vPlace.y);
     vec4 under = bowl(vec2(vPlace.x + s.x * 0.35, -vPlace.y * 1.02 + s.y * 0.30 * clamp(-vPlace.y * 9.0, 0.0, 1.0)));
     c = under * 0.42;
   }
@@ -154,6 +156,6 @@ void main() {
   float close_ = 1.0 - smoothstep(6.0, 15.0, far);
   c *= mix(0.12, 1.0, close_);
   lit += vec3(1.0, 0.62, 0.26) * exp(-r * r * 9000.0 / (1.0 + far * 0.5)) * (1.0 - close_) * 0.9;
-  float edge = smoothstep(0.32, 0.22, abs(vPlace.x)) * smoothstep(0.30, 0.20, vPlace.y);
+  float edge = (1.0 - smoothstep(0.22, 0.32, abs(vPlace.x))) * (1.0 - smoothstep(0.20, 0.30, vPlace.y));
   ink = vec4(c.rgb * (0.92 + 0.12 * vOwn.z) + lit * edge * (1.0 - 0.25 * q), c.a) * vBowl.z;
 }`;

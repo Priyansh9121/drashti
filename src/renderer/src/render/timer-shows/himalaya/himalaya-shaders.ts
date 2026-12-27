@@ -48,7 +48,7 @@ void main() {
   sky += vec3(0.150, 0.052, 0.060) * belt * (1.0 - smoothstep(3.0, 9.0, sun)) * smoothstep(-2.5, 0.5, sun);
   vec2 dot_ = floor(vAt * vec2(480.0, 270.0)), in_ = fract(vAt * vec2(480.0, 270.0)) - 0.5;
   float star = chance(dot_);
-  sky += vec3(0.8, 0.9, 1.0) * smoothstep(0.9965, 1.0, star) * smoothstep(0.32, 0.0, length(in_ - 0.3 * vec2(chance(dot_ + 7.0), chance(dot_ + 13.0)) + 0.15)) * smoothstep(0.05, 0.3, up) * 0.5 * (1.0 - smoothstep(-0.8, 2.6, sun));
+  sky += vec3(0.8, 0.9, 1.0) * smoothstep(0.9965, 1.0, star) * (1.0 - smoothstep(0.0, 0.32, length(in_ - 0.3 * vec2(chance(dot_ + 7.0), chance(dot_ + 13.0)) + 0.15))) * smoothstep(0.05, 0.3, up) * 0.5 * (1.0 - smoothstep(-0.8, 2.6, sun));
 
   // The mountains, moved a little against each other as we drift.
   vec2 at = vec2(vAt.x, (vAt.y - ${FROM}) / ${1 - FROM});

@@ -93,7 +93,7 @@ vec3 star(vec3 way) {
   vec3 some = fract(sin(vec3(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.14)), dot(cell, vec2(73.16, 52.24)))) * 43758.5453);
   float here = step(.93, some.z), strong = pow(fract(some.z * 91.7), 6.) * 2.4 + .12;
   float wide = length(fract(at) - .25 - some.xy * .5);
-  return mix(vec3(1., .80, .60), vec3(.72, .84, 1.), fract(some.x * 57.)) * here * strong * smoothstep(.12, .02, wide);
+  return mix(vec3(1., .80, .60), vec3(.72, .84, 1.), fract(some.x * 57.)) * here * strong * (1. - smoothstep(.02, .12, wide));
 }
 void main() {
   vec2 at = uView.xy + vAt * uView.zw, far = (at - uFar.xy) / uFar.zw * .5 + .5, close = (at - uNear.xy) / uNear.zw;
