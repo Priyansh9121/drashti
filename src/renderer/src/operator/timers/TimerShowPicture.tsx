@@ -23,15 +23,10 @@ import { whenFree } from '../../ui/panels/when-free';
  * an older computer busy for five seconds. In a timer's own colour or font it is drawn here, and also where its file
  * does not come.
  */
-const STILLS = import.meta.glob<string>('./gallery-stills/*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-});
 const stillOf = (show: TimerShow, { color, font }: Pick<AudienceTimerLook, 'color' | 'font'>) =>
   color === DEFAULT_TIMER_LOOK.color && font === DEFAULT_TIMER_LOOK.font
-    ? STILLS[`./gallery-stills/${show}.webp`]
-    : undefined;
+    ? new URL(`./gallery-stills/${show}.webp`, import.meta.url).href
+    : null;
 
 /** A countdown of five minutes, by a clock of its own that starts at 0. */
 const WHOLE_MS = 300_000;
@@ -168,7 +163,7 @@ export function TimerShowPicture({
     };
     const still = stillOf(show, { color, font });
     if (playing) void ready().then(play);
-    else if (still === undefined) rest();
+    else if (still === null) rest();
     else {
       const file = new Image();
       file.src = still;
