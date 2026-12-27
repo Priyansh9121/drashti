@@ -23,7 +23,7 @@ The opening **Black hole** (alpha.32) is `resources/opening/hole.webm`, with its
 
 ## The film of the two worlds
 
-The opening **Two worlds** (alpha.32) is `resources/opening/two.webm`, with its first picture (`two-dark.webp`) and the one that stands for it where nothing moves (`two-lit.webp`). It is laid together from the three pictures of the timer Two worlds, which Drashti's own Blender program made from NASA's maps of the Earth: where each map comes from, and the credit NASA asks for, is in `LICENSES/earth/README.md`. The sun and the stars are Drashti's own drawing. There is no picture of any film in it, and no logo. NASA does not endorse Drashti.
+The opening **Two worlds** (alpha.32) is `resources/opening/two.webm`, with its first picture (`two-dark.webp`) and the one that stands for it where nothing moves (`two-lit.webp`). It is drawn by the timer Two worlds itself, over clouds and an Earth that Drashti's own Blender programs rendered, the Earth from NASA's maps: where each map comes from, and the credit NASA asks for, is in `LICENSES/earth/README.md`. The clouds, the sky, the light and the stars are Drashti's own. There is no picture of any film in it, and no logo. NASA does not endorse Drashti.
 
 ## The film of the space flight
 

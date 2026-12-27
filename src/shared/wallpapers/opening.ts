@@ -65,7 +65,7 @@ export const OPENING_TIMES = {
  * The films an opening may be instead of a photo (alpha.32, the owner's words of 26 Dec 2026), our own, with no photo in
  * them and no sound (LICENSES/opening/README.md). `doors`: the doors of a mandir in the dark; a diya is lit, its light
  * climbs their carvings, they open, and Drashti stands in the opening. `hole`: gas lights up about a black hole, we fall
- * into its dark, and Drashti comes out of it. `two`: two Earths draw near, the sun comes out between them, and
+ * into its dark, and Drashti comes out of it. `two`: another Earth comes near over a sea of clouds, the light opens, and
  * Drashti comes out of its light. `space`: low over the Moon, the Earth rises, and Drashti opens as we fall towards India. Chosen in File › Opening…, never by itself.
  */
 export const OPENING_FILMS = ['doors', 'hole', 'two', 'space'] as const;

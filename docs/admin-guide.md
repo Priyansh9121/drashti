@@ -725,7 +725,7 @@ The tick belongs to this computer, not the library: it is kept in Drashti's data
 
 **Black hole.** The second film under **What plays**: gas lights up about a black hole among the stars, you fall into its dark, and Drashti's window comes out of it. It is as long as the doors', has no sound either, and ends at any key, click or tap. With reduced motion it is one still picture of the hole.
 
-**Two worlds.** The third film under **What plays**: two Earths draw near, one over the other, morning comes over India, the sun comes out between them, and Drashti’s window comes out of its light. It too is four and a half seconds with no sound, and ends at any key, click or tap. With reduced motion it is one still picture.
+**Two worlds.** The third film under **What plays**: you fly low over a sea of clouds, another Earth comes near and fills the sky, and where the two meet the light opens on Drashti’s window. It too is four and a half seconds with no sound, and ends at any key, click or tap. With reduced motion it is one still picture.
 
 **Space flight.** The fourth film under **What plays**: you fly low over the Moon, the Earth rises, and Drashti’s window opens as you fall towards India. As long as the others, with no sound; any key, click or tap ends it. With reduced motion it is one still picture.
 
