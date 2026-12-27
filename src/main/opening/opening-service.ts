@@ -241,7 +241,14 @@ export class OpeningService {
     const choice = openingChoiceSchema.safeParse(raw);
     if (!choice.success) return { ok: false, message: 'That photo cannot be the opening’s.' };
     if ('ground' in choice.data) {
-      this.deps.ground.keep(choice.data.ground);
+      try {
+        this.deps.ground.keep(choice.data.ground);
+      } catch {
+        return {
+          ok: false,
+          message: 'That could not be saved. Check that the disk has room, then choose it again.',
+        };
+      }
       return { ok: true, view: this.view() };
     }
     const { on, photo: before, sound } = this.kept();

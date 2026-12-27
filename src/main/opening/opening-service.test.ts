@@ -82,6 +82,8 @@ function service(
     defaultMotion?: boolean;
     /** Whether the films' files are there (they are not, unless a test says so). */
     films?: boolean;
+    /** Nothing more can be written. */
+    diskFull?: boolean;
   } = {},
 ) {
   const store = new Map<string, unknown>();
@@ -120,6 +122,7 @@ function service(
     ground: {
       read: () => ground,
       keep: (to) => {
+        if (o.diskFull) throw new Error('ENOSPC');
         ground = to;
       },
     },
@@ -264,6 +267,9 @@ describe('as Drashti starts', () => {
     });
     expect(s.opening.setChoice({ ground: '../doors' }).ok).toBe(false);
     expect(s.opening.view().ground).toBe('doors');
+    const full = service({ diskFull: true }).opening;
+    expect(full.setChoice({ ground: 'doors' })).toMatchObject({ ok: false });
+    expect(full.view().ground).toBe('earth');
     expect(s.opening.view().film).toBe('doors');
     const back = s.opening.setChoice({ photo: 'photo-2' });
     expect(back.ok && back.view.film).toBe(undefined);

@@ -796,7 +796,7 @@ test('the mandir’s doors with Interface motion Off: one picture of them, lit, 
 
 test('File › Opening… plays the mandir’s doors instead of the photo, and goes back to it', async () => {
   test.setTimeout(120_000);
-  const { app } = await launchApp();
+  const { app, userData } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
@@ -817,6 +817,15 @@ test('File › Opening… plays the mandir’s doors instead of the photo, and g
   await expect(photo).toHaveAttribute('aria-pressed', 'true');
   expect(await kept()).not.toHaveProperty('film');
   await expect(dialog.getByTestId('opening-photo')).toBeVisible();
+  // What stands behind the sign-in card is a choice of its own, kept where that page can read it before the library opens.
+  const behind = (which: 'earth' | 'doors') => dialog.getByTestId(`sign-in-ground-${which}`);
+  await expect(behind('earth')).toHaveAttribute('aria-pressed', 'true');
+  await behind('doors').click();
+  await expect(behind('doors')).toHaveAttribute('aria-pressed', 'true');
+  expect(await kept()).toMatchObject({ ground: 'doors', photo: null });
+  expect(JSON.parse(readFileSync(join(userData, 'drashti-sign-in.json'), 'utf8'))).toEqual({
+    ground: 'doors',
+  });
   await app.close();
 });
 
