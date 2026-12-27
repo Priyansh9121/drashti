@@ -104,7 +104,8 @@ vec2 fine(vec2 uv, vec4 was, vec4 will, float part) {
   const vec3 GREY = vec3(0.3, 0.55, 0.15);
   return vec2(
     dot(seen(from, 0.0), GREY) / max(dot(seen(from, LIGHT), GREY), 0.02) - 1.0,
-    smoothstep(0.0, 0.15, (part > 0.0 ? run.x : run.y) - t)
+    // Nor from the last of its way, where stones look through it.
+    part > 0.0 ? smoothstep(0.0, 0.15, run.x - t) : smoothstep(0.1, 0.4, run.y - t)
   );
 }
 /** Waves on the pool: how the water leans, from the place where the fall lands and from a light wind. */
@@ -119,7 +120,8 @@ vec2 lean(vec2 p) {
 }
 void main() {
   vec2 uv = uFrom.xy + vUv * uFrom.zw;
-  float runs = water(uv);
+  // Where it lands it goes over into its foam, which stands.
+  float runs = water(uv) * smoothstep(0.0, 0.3, textureLod(uRuns, uv, 0.0).y);
   vec3 kind = textureLod(uMap, vec2(clamp(uv.x, 0.002, 0.998) * 0.5 + 0.5, 1.0 - uv.y), 0.0).rgb;
   float s = uNow.x * TURN;
   // Leaves sway, each bough in its own time.
