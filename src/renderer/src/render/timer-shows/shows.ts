@@ -15,6 +15,7 @@ import type { DrawShow, ShowFrame } from './frame';
 import { garland, garlandTime } from './garland/garland';
 import { gate } from './gate/gate';
 import { fuse } from './rocket/fuse';
+import { hole, holeTime } from './hole/hole';
 import { chicksTime } from './chicks/henhouse';
 import { type Cell, cells } from './kit';
 import { lion, lionTime } from './lion/lion';
@@ -59,6 +60,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   rangoli,
   diyas,
   universes,
+  hole,
   mercury,
   crystal,
   circle,
@@ -89,6 +91,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   rangoli: (f) => cells(f, rangoliTime(f), 0.02),
   diyas: (f, ctx) => cells(f, diyasTime(f, ctx), 0.02),
   universes: universesTime,
+  hole: (f) => cells(f, holeTime(f)),
   crystal: (f) => crystalRow(f),
   circle: (f) => cells(f, circleTime(f)),
   watch: (f) => cells(f, watchTime(f), GAP),
