@@ -8,7 +8,7 @@ import { makeZip } from './zip-writer';
 
 /*
  * Tests only (h-pptx3, Session 58): PF-12's stills, for a real PowerPoint run that makes their movie (the comparison
- * harness, s58-notes/logs/h-pptx3/harness: export ... stills). What Drashti's reader assumes about spacing and tables
+ * harness). What Drashti's reader assumes about spacing and tables
  * and nobody has seen real PowerPoint draw (the review of C15's 12c35e3d, LOW-1, and of 0b15c784):
  * - spcPct's base: Drashti takes the text size (ECMA-376's words, as LibreOffice); if PowerPoint takes the line, a
  *   percentage is about 1/6 short. 40 pt words, so the two differ by about 6 pt (12 pixels of a 1080-line movie);

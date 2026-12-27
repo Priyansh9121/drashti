@@ -9,8 +9,7 @@ import { pictureLine } from '../../media/playing/ffmpeg-words';
 import { parseFfmpegInfo } from '../../convert/plan/plan';
 
 /*
- * Cutting a deck's movie into its steps (Session 54, C2, from C1's cut-clips.mjs and its findings: assister/
- * session-54-deck-trial.md, "How exact the cut points are"). FFmpeg (vendor/) reads how much each frame differs
+ * Cutting a deck's movie into its steps (Session 54). FFmpeg (vendor/) reads how much each frame differs
  * from the one before; each slide is found by its transition near where the plan puts it, and each step is cut at
  * its moment, just before its motion starts, measured where it can be seen. A step whose measured start is more than
  * 0.2 s from its plan means the movie did not play as planned: the deck comes in as pictures instead, and the

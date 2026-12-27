@@ -3,7 +3,7 @@
 // path (key to main, main to frame, frame to the next, and key to frame in all) it gives the head's median
 // and p95 against the base's, with a 95% bootstrap interval for the difference: changes resampled with
 // replacement, a fixed seed, so the same files always give the same answer. An interval that holds 0 says
-// no change; one wholly above, slower; wholly below, faster. docs/perf-ledger.md keeps the rounds.
+// no change; one wholly above, slower; wholly below, faster.
 //
 //   node scripts/perf-compare.mjs --base base-1.json base-2.json --head head-1.json head-2.json
 import { readFileSync } from 'node:fs';

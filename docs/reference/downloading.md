@@ -63,4 +63,3 @@ Drashti is in alpha: each release is `1.0.0-alpha.` and a number. Phase 0 (found
 
 - The newest release, its installers and its notes: https://github.com/Priyansh9121/drashti/releases/latest.
 - What each release changed, newest first: [CHANGELOG.md](../../CHANGELOG.md).
-- What is built, part by part, with the session or release that built it: [docs/history.md](../history.md). Until 26 Nov 2026 this list was here; it moved there whole.

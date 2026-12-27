@@ -18,7 +18,7 @@ import { stepOfGroup, stepsOf } from './pptx-deck';
 import { usingTimings, writeTimedCopy } from './timed-copy';
 
 /*
- * A deck shown as it was (Session 54, C2): C1's trial deck (assister/session-54-deck-trial.md) read from its own
+ * A deck shown as it was (Session 54, C2): the trial deck read from its own
  * XML, against what the trial wrote down of it (its trial.steps.json and the timed copy's schedule, which
  * PowerPoint 16.97 played to within 1–2 frames), and its timed copy: the click groups as one chain, the advance
  * times, the media and transition sounds out, everything else as it was.

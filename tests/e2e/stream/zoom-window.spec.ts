@@ -14,8 +14,7 @@ import {
 /*
  * Window for Zoom… (Session 48): the stream's picture, exactly, in a normal window of its own titled
  * "Drashti for Zoom", for Zoom's Share Screen. Tests never open Zoom: they look at the window itself. Only a
- * person can check sharing it in a real Zoom meeting, and how it keeps 16:9 when dragged by its edge
- * (assister/session-48-final-report.md).
+ * person can check sharing it in a real Zoom meeting, and how it keeps 16:9 when dragged by its edge.
  */
 
 const FAKE = { DRASHTI_TEST_FAKE_DEVICES: '1' };

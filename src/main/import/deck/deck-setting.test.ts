@@ -6,7 +6,7 @@ import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './deck-sett
 
 /*
  * Decks With Their Animations on This Computer (Session 54, C review): on by default on a Mac, off on Windows until
- * the mandir PC has passed its try-list (assister/session-54-deck-trial.md), kept for this computer (a library
+ * the mandir PC has passed its try-list, kept for this computer (a library
  * restored elsewhere does not bring it), anyone's to change in File.
  */
 

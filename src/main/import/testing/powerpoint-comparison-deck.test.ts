@@ -42,7 +42,7 @@ const slideOf = (name: string): ComparisonSlide => {
 };
 
 const DIRECTIONS = ['left', 'right', 'up', 'down'];
-/** Run 1's slides (12 Nov 2026), in order: PowerPoint's own movie of them was measured (s57-notes, 13 Nov). */
+/** Run 1's slides (12 Nov 2026), in order: PowerPoint's own movie of them was measured (13 Nov). */
 const RUN1 = [
   'Float In Up',
   'Float In Down',

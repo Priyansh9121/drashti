@@ -261,7 +261,7 @@ test('single-letter keys (B, . and ?) are on to begin with, and can be turned of
 
 /*
  * The window shows nothing until it knows whether the single-letter keys act (Session 37), so that request is
- * always answered (Session 38, found by the assister reading Session 37): when the setting cannot be read (a
+ * always answered (Session 38): when the setting cannot be read (a
  * refused read of the library), the window shows with them on, as they are by default, and the log says why,
  * once. Before, the request failed and the operator window stayed blank.
  */

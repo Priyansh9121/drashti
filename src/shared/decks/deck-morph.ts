@@ -3,8 +3,7 @@ import type { Outline, Rect, SlideElement, TextRun } from '../slides/model';
 import { lerp, lerpRect } from '../lerp';
 
 /*
- * PowerPoint's Morph (p159:morph), drawn by Drashti's own engine (alpha.28; the plan: assister/s59-notes/reports/
- * import28/morph-plan.md). Each shape of the slide going is paired with one of the slide coming, by PowerPoint's own
+ * PowerPoint's Morph (p159:morph), drawn by Drashti's own engine (alpha.28). Each shape of the slide going is paired with one of the slide coming, by PowerPoint's own
  * rules (morphPairs); a pair moves, grows, turns and changes colour from one to the other (morphElement); what is not
  * paired fades, the going slide's shapes out and the coming slide's in, while the two backgrounds blend (morphCurves).
  * The curves are PowerPoint's own, measured frame by frame on its movie of deck13 (11 Dec 2026: 750 and 800 ms Morphs).
@@ -274,7 +273,7 @@ export function morphCopyPlace(
 
 /**
  * How far a Morph's paired shapes have gone at each hundredth of the transition: PowerPoint's own curve, measured from
- * run 8's movie (11 Dec 2026, slide 7: assister/s59-notes/reports/import28/tools/morph/moving.py; slide 8, a different
+ * run 8's movie (11 Dec 2026, slide 7; slide 8, a different
  * move, is its check: within 0.33 px). Its speed rises from nothing to its height a quarter of the way in, then falls
  * back to nothing at the end; place, size, turn and colour all follow it. No ramp Drashti knows is it (its half-cosine
  * ramps miss by 13 px, the best cubic Bezier by 3 px), so it is kept as measured.

@@ -17,7 +17,7 @@ import {
 /*
  * PowerPoint on Windows making a deck's movie (Session 54, C2), from Microsoft's documentation: CI has no Office,
  * so the script is read here, and what Drashti does with it is tried with a stand-in for PowerShell that answers
- * as PowerPoint would (the mandir PC tries it for real: assister/session-54-deck-trial.md).
+ * as PowerPoint would (the mandir PC tries it for real).
  */
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-windows-deck-'));

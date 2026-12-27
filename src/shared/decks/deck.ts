@@ -3,7 +3,7 @@ import type { PlaybackClip } from '../video-and-sound/media';
 import type { Transition } from '../slides/model';
 
 /*
- * A PowerPoint or Keynote deck shown as it was (Session 54, C2, from C1's trial: assister/session-54-deck-trial.md).
+ * A PowerPoint or Keynote deck shown as it was (Session 54).
  * At import, where this computer has PowerPoint or Keynote, the deck's own app makes a movie of it, which Drashti
  * cuts into one clip per click and keeps each clip's last frame; the deck's videos and sounds come out of the file
  * as real media. A slide made so carries a `DeckSlide` beside its picture (the picture is its last frame, so every

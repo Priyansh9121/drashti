@@ -6,7 +6,7 @@ name: Re-run jobs GitHub never started
 # started, when they are the run's only jobs that did not pass (scripts/rerun-unstarted.mjs): never a job that ran
 # and failed (a flaky test fails CI too), nor one cancelled by a newer push or by hand; never a run that is not its
 # branch's newest of its kind; never past the run's third attempt. Covered: a CI run of a push to main or phase1 (the
-# runs the release gate counts), a CI quick check (s59-notes/bin/ci-dispatch's manual run of a scratch branch
+# runs the release gate counts), a CI quick check (a manual run of a scratch branch
 # s59-qc-...), and a Release dry run (a push to, or a manual run of, release-dry-run; never main's, which may publish)
 # (review 9, alpha.27). The script checks the same again (its `covered`).
 #

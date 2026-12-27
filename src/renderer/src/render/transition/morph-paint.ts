@@ -3,8 +3,7 @@ import type { morphLayers } from '../../../../shared/decks/deck-morph';
 import type { Rect, SlideElement } from '../../../../shared/slides/model';
 
 /*
- * A deck's own Morph on the two slide layers (alpha.28; shared/decks/deck-morph.ts, the plan in assister/s59-notes/reports/
- * import28/morph-plan.md §4): each frame, the upper layer's background fades and its shapes fade, the lower layer's
+ * A deck's own Morph on the two slide layers (alpha.28; shared/decks/deck-morph.ts): each frame, the upper layer's background fades and its shapes fade, the lower layer's
  * background stays whole and its shapes are hidden, so every pixel is PowerPoint's own: a shape over the two backgrounds
  * blended. Written as a filter on each part (opacity() after the part's own filter) and the slide's own colour mixed
  * with transparent, never its opacity, which a deck's own effects write (render/deck/deck-target-paint.ts). Each part it

@@ -266,7 +266,7 @@ describe('re-running the jobs GitHub never started (Session 58, rerun-unstarted.
     expect(plan(gate, {}, gate.run.id + 5).rerun).toBe(false);
   });
 
-  it('re-runs a quick check (s59-notes/bin/ci-dispatch’s manual CI run of an s59-qc- branch) and a Release dry run, by the same rule', () => {
+  it('re-runs a quick check (a manual CI run of an s59-qc- branch) and a Release dry run, by the same rule', () => {
     const gate = gateWithoutMac();
     const quick = { event: 'workflow_dispatch', head_branch: 's59-qc-lead-1209-0930-12345' };
     expect(plan(gate, quick)).toMatchObject({ rerun: true });

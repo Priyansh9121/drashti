@@ -3,7 +3,7 @@
 // Nov 2026): no step ran and nothing was tested, yet its run reads as failed. When a covered run ends without passing,
 // .github/workflows/rerun-unstarted.yml asks this what to do: re-run the jobs GitHub never started when they are the
 // run's only jobs that did not pass. Covered (`covered`): a CI run of a push to main or phase1 (the runs the release
-// gate counts), a CI quick check (s59-notes/bin/ci-dispatch's manual run of a scratch branch s59-qc-…), and a Release
+// gate counts), a CI quick check (a manual run of a scratch branch s59-qc-…), and a Release
 // dry run (a push to, or a manual run of, release-dry-run; never main's, which may publish) (review 9, alpha.27).
 // Never a job that ran and failed (a flaky test fails CI too), nor one cancelled by a newer push or by hand; never a
 // run that is not its branch's newest of its kind (its re-run could cancel the newer run: ci.yml's concurrency);
@@ -22,7 +22,7 @@ import { jobState, ranNothing } from './release-gate.mjs';
 export const MAX_ATTEMPTS = 3;
 /** The branches whose pushes run every app job, the runs the release gate counts (ci.yml's app jobs' `if`). */
 export const GATE_BRANCHES = ['main', 'phase1'];
-/** The scratch branches s59-notes/bin/ci-dispatch pushes for a quick check, each run by hand (workflow_dispatch). */
+/** The scratch branches pushed for a quick check, each run by hand (workflow_dispatch). */
 export const QUICK_CHECK_PREFIX = 's59-qc-';
 /** The branch the Release workflow's dry runs come from (release.yml: a push to it, or a manual run of it). */
 export const DRY_RUN_BRANCH = 'release-dry-run';

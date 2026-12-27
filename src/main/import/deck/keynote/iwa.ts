@@ -5,7 +5,7 @@
  * uncompressed bytes are objects one after another: a varint length, a TSP.ArchiveInfo naming the object's identifier
  * and its messages' types and lengths, then those messages (protocol buffers). The message layouts come from the
  * descriptors Keynote's own binaries carry (KNArchives.proto, TSPArchiveMessages.proto, TSDArchives.proto ...), read
- * once from Keynote 14.5 on the dev Mac (assister/s59-notes/reports/import28/HANDOVER-key.md). Nothing here is
+ * once from Keynote 14.5 on the dev Mac. Nothing here is
  * trusted: every length is checked against what is left and against the limits below, and a broken part throws.
  *
  * The Snappy and protocol buffer readers are Drashti's own, small and only what these parts need (no new library).
