@@ -118,12 +118,12 @@ describe('page security policies', () => {
   });
 
   // The lock screen (Session 54, access by Gmail), before this computer is let in: nothing of the library.
-  it('lock.html (the lock screen): app scripts only, no fetching, no media at all', () => {
+  it('lock.html (the lock screen): app scripts only, no fetching, no media but the film among its own files', () => {
     const policy = policyOf(readFileSync(join(RENDERER, 'lock.html'), 'utf8'));
     expect(policy.get('default-src')).toEqual(["'self'"]);
     expect(policy.get('script-src')).toEqual(["'self'"]);
     expect(policy.get('connect-src')).toEqual(["'self'"]);
-    expect(policy.get('media-src')).toEqual(["'none'"]);
+    expect(policy.get('media-src')).toEqual(["'self'"]);
     expect(policy.get('object-src')).toEqual(["'none'"]);
     expect(policy.get('base-uri')).toEqual(["'none'"]);
     expect(policy.get('form-action')).toEqual(["'none'"]);

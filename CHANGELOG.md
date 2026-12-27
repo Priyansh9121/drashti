@@ -8,6 +8,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - On the owner’s computer, the Access List has Ask to sign in again…: one person, several, or everyone. Drashti asks them the next time it starts and emails a new token at once; nobody is stopped, and they can choose Not Now.
 - A new opening, The mandir’s doors: a diya is lit, the carved doors open, and Drashti is there. Choose it in File, then Opening… The doors are also a timer, which opens at zero, and a slide change under Water, glass and light. They can stand on the sign-in page too, in the Earth’s place: also in File, then Opening…
 - A new timer, Black hole: glowing gas turns about the dark, its light bent as it truly would be. In the last ten seconds you come near, and each number stands in the dark itself. It is an opening too, in File, then Opening…
+- The sign-in page has a new film of the Earth behind it: one day passes over India, from its lights at night to the sea in the sun (made in Blender from NASA's pictures).
 - A new timer, Two worlds: two Earths draw near with the time between them, morning comes over India, and at zero the sun comes out (pictures: NASA). It is an opening too.
 - A new timer, Space flight: low over the craters of the Moon, while the Earth rises beside the time (pictures of the Earth: NASA). It is an opening too: the Earth rises before you, and Drashti opens as you fall towards India.
 - A new timer, Saturn’s rings: you drift over them with Saturn beside the time, and sink among their pieces of ice as the time falls.

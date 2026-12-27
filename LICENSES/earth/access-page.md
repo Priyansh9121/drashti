@@ -1,14 +1,15 @@
 # The Earth behind the access page
 
-The pictures in `src/renderer/src/access/world/pictures/` are made from pictures by NASA, downloaded from assets.science.nasa.gov on 25 December 2026 with the owner's yes:
+The film `src/renderer/src/access/world/pictures/day.mp4` and its first picture, `still.webp`, show one day over India (alpha.32). Drashti's own Blender program lit them, picture by picture, from pictures by NASA, downloaded on 27 December 2026 with the owner's yes:
 
-| In Drashti    | Made from                                                                          | Credit                           |
-| ------------- | ---------------------------------------------------------------------------------- | -------------------------------- |
-| `land.webp`   | Blue Marble: Next Generation, November 2004, with topography and the sea's floor   | NASA Earth Observatory           |
-| `clouds.webp` | Blue Marble, 2002: the clouds                                                      | NASA Goddard Space Flight Center |
-| `lights.webp` | Black Marble, 2016: the lights of the cities, without the ground's own faint light | NASA Earth Observatory           |
-| `still.webp`  | the three together, as Drashti draws them                                          | both                             |
+| In the film         | Made from                                                                                                | Credit                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------- |
+| The land and sea    | Blue Marble: Next Generation, July 2004, with topography and the sea's floor                             | NASA Earth Observatory |
+| The clouds          | One day's clouds, 11 February 2025, seen by VIIRS on NOAA-20, from NASA's Global Imagery Browse Services | NASA GIBS / ESDIS      |
+| The lights by night | Black Marble, 2016, from NASA's Global Imagery Browse Services                                           | NASA GIBS / ESDIS      |
 
-They are laid round the path the page follows and made smaller. The stars, the air, the sun and the night are worked out by Drashti, from no picture.
+The sun, the air, the shadows and the stars are worked out by Drashti, from no picture.
 
-Pictures of the Earth: NASA Earth Observatory, NASA Goddard Space Flight Center. NASA does not endorse Drashti. NASA's own pictures are generally not under copyright in the United States and may be used with their source named (https://www.nasa.gov/nasa-brand-center/images-and-media/). No logo of NASA is in Drashti.
+We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
+
+Pictures of the Earth: NASA Earth Observatory, NASA GIBS / ESDIS. NASA does not endorse Drashti. NASA's own pictures are generally not under copyright in the United States and may be used with their source named (https://www.nasa.gov/nasa-brand-center/images-and-media/). No logo of NASA is in Drashti.

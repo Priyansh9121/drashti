@@ -2029,7 +2029,7 @@ async function startMain(selfTest: boolean): Promise<void> {
       still: () =>
         appearance.view().motion === 'off' ||
         systemPreferences.getAnimationSettings().prefersReducedMotion ||
-        // Its page has no light on a slow computer (access/world/world-play.ts).
+        // A slow computer needs all it has for Drashti's own window: it does not wait for the light.
         profileHere(chipSaid()) !== 'capable',
       showWaits: () => toRestore(liveStateFiles(app.getPath('userData'))) !== null,
       open: () => {

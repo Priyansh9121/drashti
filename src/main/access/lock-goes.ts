@@ -10,7 +10,7 @@ import type { BrowserWindow } from 'electron';
 /** An operator window that never shows does not keep the lock's longer than this, nor does a page that hangs. */
 export const LOCK_GOES_AFTER_MS = 4000;
 
-/** From the yes until the light behind the lock's card has come up: its page's own times (access/world/world-shot.ts). */
+/** From the yes until the light behind the lock's card has come up: its page's own times (access/access-world.css, access-doors.css). */
 export const LIGHT_COMES_MS = 750;
 /**
  * From a press until it shows: the second of a double click still lands on the lock's page. Only for a press in the first

@@ -23,7 +23,7 @@ The timer Space flight (alpha.32) has one more, `timer-shows/rendered-pictures/s
 
 We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
 
-The first pictures are the Earth in the slide change Through the universes and in the timer Journey through universes. The Earth behind the access page has four pictures of its own: `access-page.md`, beside this file. No other picture in Drashti is NASA's: its moons, stars and suns are drawn by Drashti.
+The first pictures are the Earth in the slide change Through the universes and in the timer Journey through universes. The Earth behind the access page has a film of its own: `access-page.md`, beside this file. No other picture in Drashti is NASA's: its moons, stars and suns are drawn by Drashti.
 
 The first pictures were made smaller, their colours deepened a little, and the lights taken out of the ground they stand on.
 
