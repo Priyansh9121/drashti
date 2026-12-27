@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TIMER_LOOK } from '../../../../../shared/messages-and-timers/timer-look';
 import type { ShowFrame } from '../frame';
 import { showMoment } from '../moment';
-import { holeNumber, holeTime, holeView } from './hole';
+import { holeFrom, holeNumber, holeTime, holeView } from './hole';
 import { ROUND } from './hole-gl';
+import { WAY } from './hole-shaders';
 
 /*
  * What is seen of the black hole (alpha.32): the whole of it while the time stands in the sky beside it, near for the
@@ -88,5 +89,27 @@ describe('black hole', () => {
         for (const y of [box.y, box.y + box.h])
           expect(Math.hypot(x - place[0] * w, y - (1 - place[1]) * h) / h).toBeLessThan(RING * near);
     }
+  });
+
+  it('never looks past its picture, on a screen of any shape', () => {
+    for (const [w, h] of [
+      [1920, 1080],
+      [1920, 1200],
+      [1024, 768],
+      [2560, 1080],
+      [3840, 1080],
+      [1080, 1920],
+    ] as const)
+      for (let left = 11_000; left > -2000; left -= 100) {
+        const [x, y, across, up] = holeFrom(w, h, 4416 / 2408, holeView(at(left, w, h)));
+        expect(Math.min(x, y), `${String(w)} by ${String(h)} at ${String(left)}`).toBeGreaterThan(-0.001);
+        expect(Math.max(x + across, y + up), `${String(w)} by ${String(h)} at ${String(left)}`).toBeLessThan(
+          1.001,
+        );
+      }
+  });
+
+  it('comes round to itself: its round is a whole number of its ways', () => {
+    expect(ROUND % WAY).toBe(0);
   });
 });

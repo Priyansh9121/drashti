@@ -1,39 +1,30 @@
-import { type ChipDrawing, giveBack, programsOf, turn } from '../one-chip';
-import { ALL_NET, FILM_INK, GAS_INK, GLOW_INK, NOISE_INK, WAY_INK } from './hole-shaders';
+import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { ALL_NET, FILM_INK, FLOW_INK, MAP_INK, PATH_INK, smoothInk } from './hole-shaders';
 
 /** How the hole is seen at one moment. */
-export interface HoleView {
-  /** 1 as a whole, more when near. */
-  near: number;
-  /** Where it stands, from the left and from below, in the picture. */
-  place: readonly [x: number, y: number];
+export interface HoleSeen {
+  /** The part of the picture that is seen: its corner from the left and from below, and its size. */
+  from: readonly [x: number, y: number, w: number, h: number];
   /** Seconds in the gas's round, which is ROUND long. */
   age: number;
-  bright: number;
   /** A wave of light through the gas: how far out it is, and how strong. */
   wave: readonly [far: number, strong: number];
 }
 
-/** The gas comes round to itself in this many seconds. */
+/** The gas comes round to itself in this many seconds: a whole number of its ways (WAY). */
 export const ROUND = 24;
-const NOISE = 64;
-/** The gas is drawn with at most so many lines; the lens and the film make the whole picture of them. */
-const LINES = 480;
-const WAYS = ['uIn1', 'uOut1', 'uIn2', 'uOut2', 'uBehind'] as const;
+/** The ways of the gas are smooth: this many points across tell them. */
+const POINTS = 1024;
+const NAMES = ['uMap', 'uFlow', 'uBefore', 'uAfter', 'uStill', 'uRough', 'uOnce'] as const;
 
-/** Draws the hole with the graphics chip. */
+/** Draws the hole with the graphics chip: our render of it, whose gas flows (hole-shaders.ts). */
 export class Hole implements ChipDrawing {
   readonly canvas = document.createElement('canvas');
   lost = false;
   private readonly gl: WebGL2RenderingContext;
-  private programs: Record<'way' | 'gas' | 'glow' | 'film', WebGLProgram> | null = null;
-  private frames: Record<'ways' | 'even' | 'odd' | 'glow', WebGLFramebuffer> | null = null;
-  private textures: WebGLTexture[] = [];
-  private size = '';
-  private seen = '';
-  /** When each half of the lines was drawn, and which is next. */
-  private last = Number.NaN;
-  private next: 'even' | 'odd' = 'even';
+  private film: WebGLProgram | null = null;
+  /** How many points of the picture lie across it. */
+  private across = 1;
 
   constructor() {
     const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
@@ -44,141 +35,85 @@ export class Hole implements ChipDrawing {
     });
   }
 
-  async ready(): Promise<void> {
+  async ready([still]: readonly ImageBitmap[]): Promise<void> {
     const { gl } = this;
-    // The light is stored as half floats, five pictures at once.
-    if (!gl.getExtension('EXT_color_buffer_float') || Number(gl.getParameter(gl.MAX_DRAW_BUFFERS)) < 5)
-      throw new Error('the chip stores no light');
-    const { noise, ...programs } = await programsOf(gl, {
-      noise: [ALL_NET, NOISE_INK],
-      way: [ALL_NET, WAY_INK],
-      gas: [ALL_NET, GAS_INK],
-      glow: [ALL_NET, GLOW_INK],
+    if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('the chip stores no ways');
+    const { map, flow, once, twice, path, film } = await programsOf(gl, {
+      map: [ALL_NET, MAP_INK],
+      flow: [ALL_NET, FLOW_INK],
+      once: [ALL_NET, smoothInk('uRough')],
+      twice: [ALL_NET, smoothInk('uOnce')],
+      path: [ALL_NET, PATH_INK],
       film: [ALL_NET, FILM_INK],
     });
-    gl.activeTexture(gl.TEXTURE5);
-    const grain = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_3D, grain);
-    gl.texStorage3D(gl.TEXTURE_3D, 3, gl.RGBA8, NOISE, NOISE, NOISE);
-    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
-    const into = gl.createFramebuffer();
-    gl.useProgram(noise);
-    for (let layer = 0; layer < NOISE; layer++) {
-      if (layer % 16 === 15) await turn();
+    if (!still || gl.isContextLost()) throw new Error('the graphics chip was taken away');
+    const [w, h] = [POINTS, Math.round((POINTS * still.height) / still.width)];
+    gl.viewport(0, 0, w, h);
+    const made: WebGLFramebuffer[] = [];
+    /** Draws one or two of the pictures the film is moved by, each into its own place (NAMES). */
+    const draw = (program: WebGLProgram, first: number, count: number, kind: number) => {
+      const into = gl.createFramebuffer();
+      made.push(into);
       gl.bindFramebuffer(gl.FRAMEBUFFER, into);
-      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, grain, 0, layer);
-      gl.viewport(0, 0, NOISE, NOISE);
-      gl.uniform1f(gl.getUniformLocation(noise, 'uLayer'), (layer + 0.5) / NOISE);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-    gl.generateMipmap(gl.TEXTURE_3D);
-    gl.deleteFramebuffer(into);
-    gl.deleteProgram(noise);
-    gl.useProgram(programs.gas);
-    for (const [i, name] of WAYS.entries()) gl.uniform1i(gl.getUniformLocation(programs.gas, name), i);
-    gl.uniform1i(gl.getUniformLocation(programs.gas, 'uNoise'), 5);
-    for (const program of [programs.glow, programs.film]) {
-      gl.useProgram(program);
-      for (const [name, unit] of Object.entries({ uEven: 6, uOdd: 7, uLight: 8 }))
-        gl.uniform1i(gl.getUniformLocation(program, name), unit);
-    }
-    this.programs = programs;
-  }
-
-  /** The pictures the light goes through on its way, for a size: its ways, the two halves of its lines, and its glow. */
-  private room(w: number, h: number): NonNullable<Hole['frames']> {
-    const { gl } = this;
-    if (this.frames && this.size === `${String(w)} ${String(h)}`) return this.frames;
-    this.letRoomGo();
-    const into = (first: number, count: number, wide: number, high: number, soft: boolean, small = false) => {
-      const made = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, made);
       const all = Array.from({ length: count }, (_, i) => gl.COLOR_ATTACHMENT0 + i);
       for (const [i, to] of all.entries()) {
-        const one = gl.createTexture();
-        this.textures.push(one);
-        gl.activeTexture(gl.TEXTURE0 + first + i);
-        gl.bindTexture(gl.TEXTURE_2D, one);
-        gl.texStorage2D(
-          gl.TEXTURE_2D,
-          small ? 1 + Math.floor(Math.log2(Math.max(wide, high))) : 1,
-          gl.RGBA16F,
-          wide,
-          high,
-        );
-        gl.texParameteri(
-          gl.TEXTURE_2D,
-          gl.TEXTURE_MIN_FILTER,
-          small ? gl.LINEAR_MIPMAP_LINEAR : soft ? gl.LINEAR : gl.NEAREST,
-        );
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, soft ? gl.LINEAR : gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const one = this.texture(first + i, kind === gl.RGBA32F ? gl.NEAREST : gl.LINEAR);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, kind, w, h);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, to, gl.TEXTURE_2D, one, 0);
       }
       gl.drawBuffers(all);
-      return made;
-    };
-    this.frames = {
-      ways: into(0, WAYS.length, w, h, false),
-      even: into(6, 1, w, h / 2, true),
-      odd: into(7, 1, w, h / 2, true),
-      glow: into(8, 1, Math.ceil(w / 2), h / 2, true, true),
-    };
-    this.size = `${String(w)} ${String(h)}`;
-    this.seen = '';
-    return this.frames;
-  }
-
-  private letRoomGo(): void {
-    const { gl, frames } = this;
-    if (frames) for (const one of Object.values(frames)) gl.deleteFramebuffer(one);
-    for (const one of this.textures) gl.deleteTexture(one);
-    this.textures = [];
-    this.frames = null;
-  }
-
-  draw(w: number, h: number, view: HoleView): boolean {
-    const { gl, canvas, programs } = this;
-    if (this.lost || gl.isContextLost() || !programs) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
-    const lines = 2 * Math.max(1, Math.round(Math.min(LINES, h) / 2));
-    const wide = Math.max(1, Math.round((w * lines) / h));
-    const frames = this.room(wide, lines);
-    const pass = (
-      program: WebGLProgram,
-      into: WebGLFramebuffer | null,
-      size: readonly [number, number],
-      values: Record<string, readonly number[]>,
-    ) => {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, into);
-      gl.viewport(0, 0, ...size);
-      gl.useProgram(program);
-      for (const [name, value] of Object.entries(values)) {
-        const at = gl.getUniformLocation(program, name);
-        if (value.length === 4) gl.uniform4fv(at, value);
-        else gl.uniform1fv(at, value);
-      }
+      this.use(program);
+      gl.uniform1f(gl.getUniformLocation(program, 'uWide'), still.width / still.height);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.deleteProgram(program);
     };
-    // The way of the light is worked out again only when the hole is seen from elsewhere.
-    const uView = [...view.place, 0.3504 / view.near, w / h];
-    const moved = this.seen !== uView.join(' ');
-    if (moved) pass(programs.way, frames.ways, [wide, lines], { uView });
-    this.seen = uView.join(' ');
-    // The gas moves less than a line from one picture to the next, so each draws every other line of it, turn about; both
-    // where the last picture was another moment.
-    const fresh = moved || !(Math.abs(view.age - this.last) < 0.1);
-    this.last = view.age;
-    this.next = this.next === 'even' ? 'odd' : 'even';
-    const uNow = [view.age, view.bright, ...view.wave];
-    for (const half of ['even', 'odd'] as const)
-      if (fresh || half === this.next)
-        pass(programs.gas, frames[half], [wide, lines / 2], { uNow, uHalf: [half === 'even' ? 0 : 1] });
-    pass(programs.glow, frames.glow, [Math.ceil(wide / 2), lines / 2], {});
-    gl.activeTexture(gl.TEXTURE8);
+    draw(map, 0, 1, gl.RGBA32F);
+    draw(flow, 5, 1, gl.RGBA16F);
+    draw(once, 6, 1, gl.RGBA16F);
+    draw(twice, 1, 1, gl.RGBA16F);
+    draw(path, 2, 2, gl.RGBA16F);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (const one of made) gl.deleteFramebuffer(one);
+    this.texture(4, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, still);
     gl.generateMipmap(gl.TEXTURE_2D);
-    pass(programs.film, null, [w, h], { uView, uTall: [lines] });
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    this.across = still.width;
+    this.film = film;
+    this.use(film);
+  }
+
+  private texture(place: number, filter: number): WebGLTexture {
+    const { gl } = this;
+    const one = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + place);
+    gl.bindTexture(gl.TEXTURE_2D, one);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return one;
+  }
+
+  private use(program: WebGLProgram): void {
+    const { gl } = this;
+    gl.useProgram(program);
+    for (const [i, name] of NAMES.entries()) gl.uniform1i(gl.getUniformLocation(program, name), i);
+  }
+
+  draw(w: number, h: number, { from, age, wave }: HoleSeen): boolean {
+    const { gl, canvas, film } = this;
+    if (this.lost || gl.isContextLost() || !film) return false;
+    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    gl.viewport(0, 0, w, h);
+    gl.uniform4f(gl.getUniformLocation(film, 'uFrom'), ...from);
+    gl.uniform4f(
+      gl.getUniformLocation(film, 'uNow'),
+      age,
+      ...wave,
+      Math.max(0, Math.log2((from[2] * this.across) / w)),
+    );
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }
 

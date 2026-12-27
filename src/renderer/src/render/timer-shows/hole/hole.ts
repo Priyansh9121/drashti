@@ -4,7 +4,8 @@ import { labelled, mix, resting, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
 import still from '../rendered-pictures/hole/still.webp';
 import { oneChip } from '../one-chip';
-import { Hole, type HoleView, ROUND } from './hole-gl';
+import { Hole, type HoleSeen, ROUND } from './hole-gl';
+import { HOLE_AT, TALL } from './hole-shaders';
 
 /*
  * Black hole (alpha.32; the owner, 27 Dec: "exactly like that", of a Blender film): seen almost level with its disc of torn,
@@ -25,6 +26,12 @@ const WHOLE = [0.713, 0.335] as const;
 const CLOSE = [0.5, 0.36] as const;
 const NEAREST = 1.62;
 
+/** How the hole is seen: the moment, how near it is (1 as a whole), and where it stands, from the left and from below. */
+interface HoleView extends Omit<HoleSeen, 'from'> {
+  near: number;
+  place: readonly [x: number, y: number];
+}
+
 /** What is seen at a moment: the whole, or near for the last ten numbers, and the whole again once zero is past. */
 export function holeView(f: ShowFrame): HoleView {
   const past = resting(f.past ?? 0);
@@ -35,31 +42,40 @@ export function holeView(f: ShowFrame): HoleView {
     near: mix(1, NEAREST, near),
     place: [mix(WHOLE[0], CLOSE[0], near), mix(WHOLE[1], CLOSE[1], near)],
     age: (f.t / 1000) % ROUND,
-    bright: 1,
     wave: [mix(2, 13, wave), Math.sin(Math.PI * wave) * 1.6],
   };
 }
 
+/** The part of the picture that is seen, in parts of it: a screen's height or a 16:9 screen's width of it, more when near. */
+export function holeFrom(w: number, h: number, wide: number, { near, place }: HoleView): HoleSeen['from'] {
+  const high = Math.max(h, (w * 9) / 16) * near * TALL;
+  const [across, up] = [w / (high * wide), h / high];
+  return [HOLE_AT[0] - place[0] * across, HOLE_AT[1] - place[1] * up, across, up];
+}
+
 export const hole: DrawShow = (ctx, f) => {
   const view = holeView(f);
+  const { still } = ART;
+  const from = holeFrom(f.w, f.h, still.width / still.height, view);
   const own = chip.here();
-  if (own?.draw(f.w, f.h, view)) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, { ...view, from })) ctx.drawImage(own.canvas, 0, 0);
   else {
-    // The same moment from its still, as near and in the same place.
-    const k = Math.max(f.w / ART.still.width, f.h / ART.still.height) * view.near;
-    const [w, h] = [ART.still.width * k, ART.still.height * k];
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, f.w, f.h);
+    // The same moment, at rest.
+    const [x, y, w, h] = from;
     ctx.drawImage(
-      ART.still,
-      f.w * view.place[0] - w * WHOLE[0],
-      f.h * (1 - view.place[1]) - h * (1 - WHOLE[1]),
-      w,
-      h,
+      still,
+      x * still.width,
+      (1 - y - h) * still.height,
+      w * still.width,
+      h * still.height,
+      0,
+      0,
+      f.w,
+      f.h,
     );
   }
   if (f.message) drawQuiet(ctx, f, hush, 0.9 * smooth(unit((f.past ?? 0) / 700)));
-  drawTime(ctx, f, holeTime(f), holeNumber(f), { hush, quiet: 0.35, from: 1.12, to: 0.72 });
+  drawTime(ctx, f, holeTime(f), holeNumber(f), { hush, quiet: 0, from: 1.12, to: 0.72 });
 };
 
 /** The time stands in the dark sky, beside the hole. */
