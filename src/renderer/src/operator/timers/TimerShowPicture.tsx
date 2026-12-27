@@ -11,6 +11,7 @@ import { END_MS } from '../../render/timer-shows/frame';
 import { showMoment } from '../../render/timer-shows/moment';
 import { artHere } from '../../render/timer-shows/art';
 import { drawShow, madeAhead, showReady } from '../../render/timer-shows/paint';
+import { watching31 } from '../../ui/lists/in-sight';
 import { whenFree } from '../../ui/panels/when-free';
 
 /*
@@ -37,33 +38,78 @@ const AFTER_MS = 700;
 /** Its rendered pictures did not come (a file another program holds): it is drawn again after this long, until they do. */
 const AGAIN_MS = 6000;
 
+/** One picture that waits to be drawn. */
+interface Turn {
+  /** Not when it is gone, or drawn otherwise, by the time it is its turn. */
+  wanted: () => boolean;
+  ready: () => Promise<void>;
+  /** All it is drawn from, a little at a time; true once it is there. */
+  made: () => boolean;
+  draw: () => void;
+  /** Whether it is in sight; null until the window has said. */
+  seen: boolean | null;
+}
 /**
  * The gallery's pictures rest one after another: one's files are loaded, and it is drawn before the next one's are asked
- * for, as only a few shows keep theirs (render/timer-shows/art.ts).
+ * for, as only a few shows keep theirs (render/timer-shows/art.ts). Those in sight go first (alpha.32: all forty were
+ * drawn as the window opened, and for five seconds nothing in it moved smoothly on an older computer); the others follow
+ * while the hand rests.
  */
-let before = Promise.resolve();
-/**
- * `wanted`: not when it is gone, or drawn otherwise, by the time it is its turn. `made`: all it is drawn from, a little at
- * a time as the window is free, so that no press waits for the gallery.
- */
-function inTurn(
-  wanted: () => boolean,
-  ready: () => Promise<void>,
-  made: () => boolean,
-  draw: () => void,
-): void {
-  before = before.then(async () => {
-    if (!wanted()) return;
-    await ready();
-    for (let drawn = false as boolean; !drawn && wanted();)
-      await new Promise<void>((next) => {
-        whenFree(() => {
-          drawn = !wanted() || made();
-          if (drawn && wanted()) draw();
-          next();
-        });
-      });
+const turns = new Set<Turn>();
+const inSight = watching31(null, 90);
+/** How long after its last movement, key or turn of the wheel a hand rests. */
+const HAND_RESTS_MS = 400;
+let handAt = -Infinity;
+const hand = (): void => {
+  handAt = performance.now();
+};
+const HAND = ['pointermove', 'pointerdown', 'wheel', 'keydown'] as const;
+/** The next one; null while the others wait for the hand, or for the window's word on what is in sight. */
+function nextTurn(): Turn | null {
+  let other: Turn | null = null;
+  for (const turn of turns) {
+    if (turn.seen) return turn;
+    if (turn.seen === null) return null;
+    other ??= turn;
+  }
+  return performance.now() - handAt > HAND_RESTS_MS ? other : null;
+}
+/** A piece of work a frame, as the window is free: a graphics chip that has yet to draw the last one is waited for. */
+const free = (): Promise<void> =>
+  new Promise((next) => {
+    requestAnimationFrame(() => {
+      whenFree(next);
+    });
   });
+let drawing = false;
+async function drawTurns(): Promise<void> {
+  if (drawing) return;
+  drawing = true;
+  for (const what of HAND) addEventListener(what, hand, { capture: true, passive: true });
+  while (turns.size > 0) {
+    await free();
+    const turn = nextTurn();
+    if (!turn) continue;
+    await turn.ready();
+    while (turn.wanted() && !turn.made()) await free();
+    if (turn.wanted()) turn.draw();
+    turns.delete(turn);
+  }
+  for (const what of HAND) removeEventListener(what, hand, { capture: true });
+  drawing = false;
+}
+/** `canvas` is drawn as its turn comes. What comes back takes it off the list. */
+function inTurn(canvas: Element, asked: Omit<Turn, 'seen'>): () => void {
+  const turn: Turn = { ...asked, seen: null };
+  turns.add(turn);
+  const leave = inSight(canvas, (seen) => {
+    turn.seen = seen;
+  });
+  void drawTurns();
+  return () => {
+    leave();
+    turns.delete(turn);
+  };
 }
 /** The sheet they are made on, which nobody sees. */
 let aside: CanvasRenderingContext2D | null = null;
@@ -108,6 +154,7 @@ export function TimerShowPicture({
     let wanted = true;
     let frame = 0;
     let again = 0;
+    let leave = (): void => undefined;
     const ready = () => showReady(show, showMoment(shown, 0, 2, 2).font);
     const play = () => {
       if (!wanted) return;
@@ -132,24 +179,26 @@ export function TimerShowPicture({
       });
     };
     const rest = () => {
-      inTurn(
-        () => wanted,
+      leave();
+      leave = inTurn(canvas, {
+        wanted: () => wanted,
         ready,
-        () => {
+        made: () => {
           const [w, h] = size();
           aside ??= document.createElement('canvas').getContext('2d');
           return w === 0 || !aside || madeAhead(aside, show, showMoment(shown, WHOLE_MS - STILL_MS, w, h));
         },
-        () => {
+        draw: () => {
           draw(STILL_MS);
           if (!artHere(show)) again = window.setTimeout(rest, AGAIN_MS);
         },
-      );
+      });
     };
     if (playing) void ready().then(play);
     else rest();
     return () => {
       wanted = false;
+      leave();
       window.clearTimeout(again);
       cancelAnimationFrame(frame);
     };
