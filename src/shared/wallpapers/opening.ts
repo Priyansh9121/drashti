@@ -66,9 +66,9 @@ export const OPENING_TIMES = {
  * them and no sound (LICENSES/opening/README.md). `doors`: the doors of a mandir in the dark; a diya is lit, its light
  * climbs their carvings, they open, and Drashti stands in the opening. `hole`: gas lights up about a black hole, we fall
  * into its dark, and Drashti comes out of it. `two`: two Earths draw near, the sun comes out between them, and
- * Drashti comes out of its light. Chosen in File › Opening…, never by itself.
+ * Drashti comes out of its light. `space`: low over the Moon, the Earth rises, and Drashti opens as we fall towards India. Chosen in File › Opening…, never by itself.
  */
-export const OPENING_FILMS = ['doors', 'hole', 'two'] as const;
+export const OPENING_FILMS = ['doors', 'hole', 'two', 'space'] as const;
 export type OpeningFilm = (typeof OPENING_FILMS)[number];
 /** What stands behind the card where people sign in (alpha.32): the living Earth, or the same doors. */
 export const SIGN_IN_GROUNDS = ['earth', 'doors'] as const;

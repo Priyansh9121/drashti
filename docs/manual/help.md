@@ -16,7 +16,7 @@
 
 ![The Drashti Manual open at Start here](../screenshots/manual-window.png)
 
-**The pictures of the Earth** in Drashti (behind the access page, in **Through the universes**, in **Journey through universes** and in **Two worlds**) are made from pictures by NASA Earth Observatory, NASA Goddard Space Flight Center and NASA’s Global Imagery Browse Services (GIBS), part of its Earth Science Data and Information System (ESDIS). NASA does not endorse Drashti.
+**The pictures of the Earth** in Drashti (behind the access page, in **Through the universes**, in **Journey through universes**, in **Two worlds** and in **Space flight**) are made from pictures by NASA Earth Observatory, NASA Goddard Space Flight Center and NASA’s Global Imagery Browse Services (GIBS), part of its Earth Science Data and Information System (ESDIS). NASA does not endorse Drashti.
 
 ## What is this?
 

@@ -64,11 +64,13 @@ const FILM_NAMES: Record<OpeningFilm, string> = {
   doors: 'The mandir’s doors',
   hole: 'Black hole',
   two: 'Two worlds',
+  space: 'Space flight',
 };
 const FILM_STORIES: Record<OpeningFilm, string> = {
   doors: 'A diya is lit, the carved doors open, and Drashti is there.',
   hole: 'Gas lights up about a black hole, you fall into its dark, and Drashti is there.',
   two: 'Two Earths draw near, the sun comes out between them, and Drashti is there.',
+  space: 'You fly over the Moon, the Earth rises, and Drashti is there as you fall towards India.',
 };
 const GROUND_NAMES: Record<SignInGround, string> = { earth: 'The Earth', doors: FILM_NAMES.doors };
 

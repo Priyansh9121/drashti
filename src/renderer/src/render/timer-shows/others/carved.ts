@@ -7,10 +7,15 @@ import {
   lastSecond,
   type Metal,
   metalFill,
+  metalFor,
+  METALS,
+  mix,
   put,
   remembered,
+  settle,
   smooth,
   tone,
+  underLabel,
   unit,
 } from '../kit';
 
@@ -203,4 +208,31 @@ export function digitsSoon(
   if (next < 10) return;
   for (const text of f.text.length > 4 ? [f.text, f.text.slice(1)] : [f.text])
     all(text, boxOf({ ...f, text }), '0123456789');
+}
+
+/**
+ * The time carved in gold over a picture (alpha.32): the whole time in its place, a number of the last ten alone in
+ * another, on ground that goes quiet once 0:00 stays. `from` and `to`: how large it comes and goes.
+ */
+export function drawTime(
+  ctx: CanvasRenderingContext2D,
+  f: ShowFrame,
+  time: Box,
+  alone: Box,
+  { hush, quiet, from, to }: { hush: string; quiet: number; from: number; to: number },
+): void {
+  const metal = metalFor(f, METALS.gold);
+  const arrive = (come: number) => ({
+    dy: 0,
+    alpha: smooth(unit(come * 3.2 - 0.3)),
+    scale: mix(from, 1, settle(come)),
+  });
+  const leave = (p: number) => ({ dy: 0, alpha: 1 - smooth(p), scale: mix(1, to, p) });
+  if (f.past !== null && f.text !== '') drawQuiet(ctx, f, hush, quiet * smooth(unit((f.past - 480) / 600)));
+  const { y, h } = underLabel(ctx, f, { y: alone.y + alone.h / 2, h: alone.h }, 0.04, 1.05);
+  layAsItGoes(f, time, { ...alone, y: y - h / 2, h }, f.message ? 240 : 420, (one, box, strength) => {
+    ctx.globalAlpha = strength;
+    drawCarved(ctx, one, box, metal, arrive, leave, 0);
+    ctx.globalAlpha = 1;
+  });
 }

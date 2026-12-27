@@ -19,6 +19,8 @@ The timer Two worlds (alpha.32) has three more, `timer-shows/rendered-pictures/t
 | `morning.webp`, `dawn.webp` | The ground: Blue Marble: Next Generation, July 2004, with topography and the sea's floor                 | NASA Earth Observatory |
 | all three, their clouds     | One day's clouds, 11 February 2025, seen by VIIRS on NOAA-20, from NASA's Global Imagery Browse Services | NASA GIBS / ESDIS      |
 
+The timer Space flight (alpha.32) has one more, `timer-shows/rendered-pictures/space/earth.webp`: the whole Earth, lit by the same Blender program, from Blue Marble: Next Generation, November 2004, and Black Marble, 2016 (NASA Earth Observatory), and from Blue Marble's clouds, 2002, turned about the Earth so that India is clear (NASA Goddard Space Flight Center). The Moon's ground in that timer is no picture of NASA's: Drashti makes its craters from chance numbers and lights them in Blender.
+
 We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
 
 The first pictures are the Earth in the slide change Through the universes and in the timer Journey through universes. The Earth behind the access page has four pictures of its own: `access-page.md`, beside this file. No other picture in Drashti is NASA's: its moons, stars and suns are drawn by Drashti.

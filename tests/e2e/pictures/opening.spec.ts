@@ -771,6 +771,7 @@ test('the mandir’s doors (alpha.32): the film fills the window out of its own 
 for (const [one, name] of [
   ['hole', 'black hole'],
   ['two', 'two worlds'],
+  ['space', 'space flight'],
 ] as const)
   test(`the ${name} (alpha.32): its film plays out of its own dark and goes into the window as it is, with no light laid over it`, async () => {
     test.setTimeout(120_000);
@@ -827,7 +828,7 @@ test('the mandir’s doors with Interface motion Off: one picture of them, lit, 
   await app.close();
 });
 
-test('File › Opening… plays the mandir’s doors, the black hole or the two worlds instead of the photo, and goes back to it', async () => {
+test('File › Opening… plays the mandir’s doors or another film instead of the photo, and goes back to it', async () => {
   test.setTimeout(120_000);
   const { app, userData } = await launchApp();
   const win = await operatorPage(app);
@@ -841,7 +842,7 @@ test('File › Opening… plays the mandir’s doors, the black hole or the two 
   await doors.click();
   await expect(doors).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.locator(`img[src="${openingFilmUrl('doors', 'lit')}"]`)).toBeVisible();
-  for (const other of ['hole', 'two'] as const) {
+  for (const other of ['hole', 'two', 'space'] as const) {
     await dialog.getByTestId(`opening-film-${other}`).click();
     await expect(doors).toHaveAttribute('aria-pressed', 'false');
     await expect(dialog.locator(`img[src="${openingFilmUrl(other, 'lit')}"]`)).toBeVisible();

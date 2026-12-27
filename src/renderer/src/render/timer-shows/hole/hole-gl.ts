@@ -1,7 +1,5 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../../shared/screens/capability-profile';
-import { reportAnimation } from '../../../ui/panels/render-errors';
-import { leaveThenRelease } from '../../lower-third/max/gpu-release';
-import { askProgram } from '../../transition/big-moments/whirlwind';
+import { type ChipDrawing, giveBack, programsOf, turn } from '../one-chip';
 import { CLOUDS, HOLE_NET, PATHS, SEEN, SHOWN } from './hole-shaders';
 
 /*
@@ -46,18 +44,12 @@ const BANDS = 10;
 const GAS_PIXELS = 1600 * 900;
 const CLOUD_SIZE = [1024, 512] as const;
 
-/** The next turn of the page: what is long is done in parts, so that a press is never kept waiting. */
-const turn = (): Promise<void> =>
-  new Promise((done) => {
-    // eslint-disable-next-line no-restricted-syntax -- between two parts of what is made ahead: it decides no frame
-    setTimeout(done, 4);
-  });
-
-class Hole {
+/** Draws it, for one page. */
+export class Hole implements ChipDrawing {
   readonly canvas = document.createElement('canvas');
   lost = false;
   private readonly gl: WebGL2RenderingContext;
-  private readonly programs = new Map<string, WebGLProgram>();
+  private programs: Readonly<Record<'PATHS' | 'CLOUDS' | 'SEEN' | 'SHOWN', WebGLProgram>> | null = null;
   private clouds: WebGLTexture | null = null;
   private readonly shapes: Laid[] = [];
   private seen: { w: number; h: number; frame: WebGLFramebuffer | null; texture: WebGLTexture } | null = null;
@@ -79,15 +71,12 @@ class Hole {
   /** Its programs, made beside the page; the gas's pattern; and the light's paths for a hall's usual shape. */
   async ready(): Promise<void> {
     const { gl } = this;
-    const together = gl.getExtension('KHR_parallel_shader_compile');
-    for (const [name, ink] of Object.entries({ PATHS, CLOUDS, SEEN, SHOWN }))
-      this.programs.set(name, askProgram(gl, HOLE_NET, ink));
-    for (const [name, program] of this.programs) {
-      while (together && !this.lost && !gl.getProgramParameter(program, together.COMPLETION_STATUS_KHR))
-        await turn();
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-        throw new Error(`${name} ${gl.getProgramInfoLog(program) ?? ''}`);
-    }
+    this.programs = await programsOf(gl, {
+      PATHS: [HOLE_NET, PATHS],
+      CLOUDS: [HOLE_NET, CLOUDS],
+      SEEN: [HOLE_NET, SEEN],
+      SHOWN: [HOLE_NET, SHOWN],
+    });
     this.clouds = this.texture(...CLOUD_SIZE, gl.RGBA8, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     const frame = this.frame([this.clouds]);
@@ -126,8 +115,8 @@ class Hole {
     gl.drawBuffers(on.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
     return made;
   }
-  private use(name: string): (uniform: string) => WebGLUniformLocation | null {
-    const program = this.programs.get(name);
+  private use(name: 'PATHS' | 'CLOUDS' | 'SEEN' | 'SHOWN'): (uniform: string) => WebGLUniformLocation | null {
+    const program = this.programs?.[name];
     if (!program) throw new Error(`no program ${name}`);
     this.gl.useProgram(program);
     return (uniform) => this.gl.getUniformLocation(program, uniform);
@@ -226,45 +215,6 @@ class Hole {
 
   dispose(): void {
     this.lost = true;
-    leaveThenRelease(null, () => {
-      this.gl.getExtension('WEBGL_lose_context')?.loseContext();
-      this.canvas.width = this.canvas.height = 0;
-    });
+    giveBack(this.gl, this.canvas);
   }
 }
-
-let hole: Hole | null = null;
-let holders = 0;
-/** Keeps this one, if somebody still holds and none is there. */
-function kept(made: Hole): boolean {
-  if (holders === 0 || hole) return false;
-  hole = made;
-  return true;
-}
-/** Makes it ready for a hall's shape, a band a frame. Every call is ended with `letGoHole`. */
-export async function holdHole(): Promise<void> {
-  holders++;
-  // One whose chip was taken away is made anew.
-  if (hole?.lost) hole = null;
-  // Where there is none at all, nothing has failed: the still is what is shown there.
-  if (hole !== null || typeof WebGL2RenderingContext === 'undefined') return;
-  let made: Hole | null = null;
-  try {
-    made = new Hole();
-    await made.ready();
-    // Let go meanwhile, or made twice: the one that is not used is given back at once.
-    if (!kept(made)) made.dispose();
-  } catch (error) {
-    // Its still is shown instead, and the log says why.
-    reportAnimation('hole', error);
-    made?.dispose();
-  }
-}
-export function letGoHole(): void {
-  if (--holders > 0) return;
-  hole?.dispose();
-  hole = null;
-}
-/** Draws a moment and gives the canvas it is on; null where only the still can be shown. */
-export const drawHole = (w: number, h: number, view: HoleView): HTMLCanvasElement | null =>
-  hole?.draw(w, h, view) ? hole.canvas : null;

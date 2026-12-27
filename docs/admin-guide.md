@@ -727,6 +727,8 @@ The tick belongs to this computer, not the library: it is kept in Drashti's data
 
 **Two worlds.** The third film under **What plays**: two Earths draw near, one over the other, morning comes over India, the sun comes out between them, and Drashti’s window comes out of its light. It too is four and a half seconds with no sound, and ends at any key, click or tap. With reduced motion it is one still picture.
 
+**Space flight.** The fourth film under **What plays**: you fly low over the Moon, the Earth rises, and Drashti’s window opens as you fall towards India. As long as the others, with no sound; any key, click or tap ends it. With reduced motion it is one still picture.
+
 **The sign-in page.** Also in **File › Opening…**, **The sign-in page** says what stands behind the card where people sign in: **The Earth**, as before, or **The mandir’s doors**. The doors stand ajar while the list is asked, and open with light once the person is let in. It is kept on this computer (`drashti-sign-in.json` in Drashti's data folder), not with the library, because that page opens before the library does.
 
 **The sound.** It comes only from an opening pack. **Sound** in **File › Opening…** gives its name when one is loaded, and **Take the sound out** takes it out. It plays with the mandir's photo (the pack's, or another chosen from **Media**), never with Drashti's default photo. Drashti reads its own copy of the sound whole and plays it from there, so it never waits on the computer's video and sound players.

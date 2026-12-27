@@ -9,6 +9,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - A new opening, The mandir’s doors: a diya is lit, the carved doors open, and Drashti is there. Choose it in File, then Opening… The doors are also a timer, which opens at zero, and a slide change under Water, glass and light. They can stand on the sign-in page too, in the Earth’s place: also in File, then Opening…
 - A new timer, Black hole: glowing gas turns about the dark, its light bent as it truly would be. In the last ten seconds you come near, and each number stands in the dark itself. It is an opening too, in File, then Opening…
 - A new timer, Two worlds: two Earths draw near with the time between them, morning comes over India, and at zero the sun comes out (pictures: NASA). It is an opening too.
+- A new timer, Space flight: low over the craters of the Moon, while the Earth rises beside the time (pictures of the Earth: NASA). It is an opening too: the Earth rises before you, and Drashti opens as you fall towards India.
 - The timer Elephant’s bath is made anew, with real skin, enamel and water. The joke is the same.
 - After the token is typed, Drashti opens sooner.
 - The switch of the window’s colours answers sooner and runs more smoothly, most of all on a slower computer.

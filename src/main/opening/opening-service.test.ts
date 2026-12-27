@@ -254,7 +254,7 @@ describe('as Drashti starts', () => {
 
   it('a film is chosen and left again in File › Opening…: the photo and the sound are kept meanwhile', () => {
     const s = service({ kept: { photo: 'photo-2', sound: keptSound() }, films: true });
-    expect(s.opening.view().films).toEqual(['doors', 'hole', 'two']);
+    expect(s.opening.view().films).toEqual(['doors', 'hole', 'two', 'space']);
     expect(s.opening.setChoice({ film: 'doors' })).toMatchObject({
       ok: true,
       view: { film: 'doors', photo: { mediaId: 'photo-2' }, sound: { name: 'sound.wav' } },

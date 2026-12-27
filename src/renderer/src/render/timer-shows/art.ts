@@ -15,9 +15,9 @@ interface Art {
   readonly up: Set<() => void>;
   readonly also: Also | undefined;
 }
-/** What else a show is drawn with and that takes time to make ready: done once its pictures are here, let go with them. */
+/** What else a show is drawn with and that takes time to make ready: given its pictures once they are here, in the order of their names; let go with them. */
 interface Also {
-  ready: () => Promise<void>;
+  ready: (pictures: readonly ImageBitmap[]) => Promise<void>;
   letGo: () => void;
 }
 /** Every show that has pictures, the last one used last. */
@@ -115,7 +115,7 @@ async function load(own: Art): Promise<void> {
   const files = await Promise.allSettled(own.files.map(decoded));
   const made = files.flatMap((file) => (file.status === 'fulfilled' ? [file.value] : []));
   if (made.length === files.length) {
-    await own.also?.ready();
+    await own.also?.ready(made);
     own.made = made;
     letGoOldest();
     for (const tell of own.up) tell();

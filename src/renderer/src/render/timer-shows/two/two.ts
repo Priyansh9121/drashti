@@ -1,19 +1,7 @@
 import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
-import {
-  chance,
-  glow,
-  METALS,
-  metalFor,
-  mix,
-  picture,
-  resting,
-  settle,
-  smooth,
-  underLabel,
-  unit,
-} from '../kit';
-import { drawCarved, drawQuiet, layAsItGoes } from '../others/carved';
+import { chance, glow, mix, picture, resting, settle, smooth, unit } from '../kit';
+import { drawQuiet, drawTime } from '../others/carved';
 import dawn from '../rendered-pictures/two/dawn.webp';
 import morning from '../rendered-pictures/two/morning.webp';
 import night from '../rendered-pictures/two/night.webp';
@@ -39,6 +27,8 @@ export const twoTime = (f: ShowFrame): Box => {
   return { x: f.w * 0.1, y: f.numbers.y + f.numbers.h / 2 - h / 2, w: f.w * 0.8, h };
 };
 const ALONE = 1.4;
+/** What lies behind words that come. */
+const hush = '#050810';
 
 /** How far apart the two are, in heights, how far on the morning is, and how strong the light between them, 0 to 1. */
 export function twoWorlds(f: ShowFrame): { apart: number; morning: number; light: number } {
@@ -123,25 +113,8 @@ export const two: DrawShow = (ctx, f) => {
     ctx.restore();
   }
   ctx.globalCompositeOperation = 'source-over';
-  if (f.message) drawQuiet(ctx, f, '#050810', 0.92 * smooth(unit((f.past ?? 0) / 700)));
-  numbers(ctx, f);
-};
-
-function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame): void {
-  const metal = metalFor(f, METALS.gold);
-  const arrive = (come: number) => ({
-    dy: 0,
-    alpha: smooth(unit(come * 3.2 - 0.3)),
-    scale: mix(0.92, 1, settle(come)),
-  });
-  const leave = (p: number) => ({ dy: 0, alpha: 1 - smooth(p), scale: mix(1, 1.06, p) });
-  if (f.past !== null && f.text !== '')
-    drawQuiet(ctx, f, '#050810', 0.8 * smooth(unit((f.past - 450) / 500)));
+  if (f.message) drawQuiet(ctx, f, hush, 0.92 * smooth(unit((f.past ?? 0) / 700)));
   const time = twoTime(f);
-  const { y, h } = underLabel(ctx, f, { y: time.y + time.h / 2, h: time.h * ALONE }, 0.04, 1.05);
-  layAsItGoes(f, time, { ...time, y: y - h / 2, h }, f.message ? 240 : 420, (one, box, strength) => {
-    ctx.globalAlpha = strength;
-    drawCarved(ctx, one, box, metal, arrive, leave, 0);
-    ctx.globalAlpha = 1;
-  });
-}
+  const alone = { ...time, y: time.y - (time.h * (ALONE - 1)) / 2, h: time.h * ALONE };
+  drawTime(ctx, f, time, alone, { hush, quiet: 0.8, from: 0.92, to: 1.06 });
+};
