@@ -11,6 +11,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - A new timer, Two worlds: two Earths draw near with the time between them, morning comes over India, and at zero the sun comes out (pictures: NASA). It is an opening too.
 - A new timer, Space flight: low over the craters of the Moon, while the Earth rises beside the time (pictures of the Earth: NASA). It is an opening too: the Earth rises before you, and Drashti opens as you fall towards India.
 - A new timer, Saturn’s rings: you drift over them with Saturn beside the time, and sink among their pieces of ice as the time falls.
+- A new timer, Himalayan sunrise: snow mountains over a sea of clouds, where the first light creeps down from the summits as the time falls and fills the valley at zero.
 - The timer Elephant’s bath is made anew, with real skin, enamel and water. The joke is the same.
 - After the token is typed, Drashti opens sooner.
 - The switch of the window’s colours answers sooner and runs more smoothly, most of all on a slower computer.
