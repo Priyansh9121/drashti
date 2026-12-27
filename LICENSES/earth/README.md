@@ -11,8 +11,18 @@ The pictures below, in `src/renderer/src/render/`, are made from pictures by NAS
 | the same, its clouds                                                   | Blue Marble, 2002: the clouds                                                                        | NASA Goddard Space Flight Center |
 | `timer-shows/rendered-pictures/universes/stills.webp`, the Earth in it | the pictures above, as Drashti draws them                                                            | both                             |
 
-They are the Earth in the slide change Through the universes and in the timer Journey through universes. The Earth behind the access page has four pictures of its own: `access-page.md`, beside this file. No other picture in Drashti is NASA's: its moons, stars and suns are drawn by Drashti.
+The timer Two worlds (alpha.32) has three more, `timer-shows/rendered-pictures/two/`, downloaded on 27 December 2026 with the same yes. Drashti's own Blender program lit them: the ground, the clouds and the lights are NASA's, the sun, the air and the shadows are worked out.
 
-They were made smaller, their colours deepened a little, and the lights taken out of the ground they stand on.
+| In Drashti                  | Made from                                                                                                | Credit                 |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `night.webp`                | The lights of the towns: Black Marble, 2016, from NASA's Global Imagery Browse Services                  | NASA GIBS / ESDIS      |
+| `morning.webp`, `dawn.webp` | The ground: Blue Marble: Next Generation, July 2004, with topography and the sea's floor                 | NASA Earth Observatory |
+| all three, their clouds     | One day's clouds, 11 February 2025, seen by VIIRS on NOAA-20, from NASA's Global Imagery Browse Services | NASA GIBS / ESDIS      |
+
+We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
+
+The first pictures are the Earth in the slide change Through the universes and in the timer Journey through universes. The Earth behind the access page has four pictures of its own: `access-page.md`, beside this file. No other picture in Drashti is NASA's: its moons, stars and suns are drawn by Drashti.
+
+The first pictures were made smaller, their colours deepened a little, and the lights taken out of the ground they stand on.
 
 Pictures of the Earth: NASA Earth Observatory, NASA Goddard Space Flight Center. NASA does not endorse Drashti. NASA's own pictures are generally not under copyright in the United States and may be used with NASA acknowledged as their source; for Blue Marble: Next Generation it asks for the words "NASA Earth Observatory" (https://www.nasa.gov/nasa-brand-center/images-and-media/). No logo of NASA is in Drashti.

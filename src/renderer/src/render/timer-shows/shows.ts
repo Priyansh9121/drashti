@@ -34,6 +34,7 @@ import { ring, ringTime } from './others/ring';
 import { rocket, rocketTime } from './rocket/rocket';
 import { sand, sandTime } from './sand/sand';
 import { sparks } from './others/sparks';
+import { two, twoTime } from './two/two';
 import { universes, universesTime } from './universes/universes';
 import { volcano, volcanoTime } from './volcano/volcano';
 import { GAP, watch, watchTime } from './watch/watch';
@@ -61,6 +62,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   diyas,
   universes,
   hole,
+  two,
   mercury,
   crystal,
   circle,
@@ -92,6 +94,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   diyas: (f, ctx) => cells(f, diyasTime(f, ctx), 0.02),
   universes: universesTime,
   hole: (f) => cells(f, holeTime(f)),
+  two: (f) => cells(f, twoTime(f)),
   crystal: (f) => crystalRow(f),
   circle: (f) => cells(f, circleTime(f)),
   watch: (f) => cells(f, watchTime(f), GAP),

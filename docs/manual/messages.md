@@ -66,7 +66,7 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 
 ## An animated timer
 
-**What it is.** Thirty-one moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
+**What it is.** Thirty-two moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
 
 **When you would use it.** For a countdown the whole hall watches, such as the end of a break. The children's ones are for a children's sabha.
 
@@ -102,6 +102,7 @@ For everyone:
 - **Thousand diyas**: a thousand clay lamps stand on wide steps by still water. They are lit row by row while night comes down. In the last ten seconds their light gathers in the number. At zero every flame rises at once, and their sparks go up and stay as stars.
 - **Journey through universes**: up through the clouds and away from the Earth, then on into other worlds: land rolled up all round you, a drop of water with a galaxy in it, great planets with rings. About once a minute the hall is flung from one into the next, against a skin of light that stretches and lets go. In the last ten seconds that happens every second. At zero it is still, and the sun comes up over the edge of the Earth. The time stands calm in dark glass all the while.
 - **Black hole**: a disc of glowing gas turns about a black hole among the stars, its light bent over and under it as it truly would be. In the last ten seconds you come near, and each number stands in the dark itself. At zero a wave of light runs out through the gas, and you are far away again.
+- **Two worlds**: two Earths, one over the other, with the time in the dark between them. While the time falls they draw near, and morning comes over the lights of India. At zero the sun comes out between them.
 - **Mercury**: numbers of liquid metal on black glass. Each digit flows into the next one, and drops run along the glass to the number beside it. At zero the metal draws together into one ball, which falls and spreads to a still, bright line.
 - **Crystal**: numbers cut into a block of clear crystal on dark velvet. In the last ten seconds one more of its faces lights up each second. At zero the whole block shines, then it is calm.
 - **Circle of light**: a ring of golden light runs round a disc of deep blue glass and closes as the time goes, over the first light of the morning. With the last minute the sky in the glass turns light, and the sun rises in it until it fills it at ten seconds. Then a point of light is lit on the ring each second. At zero the ring is whole round a golden sun; with a message, the sun goes up out of the ring into the morning sky.
