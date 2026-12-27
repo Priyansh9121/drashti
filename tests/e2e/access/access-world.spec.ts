@@ -118,6 +118,8 @@ test('while a start only waits for its list the still stands alone; the film com
     await expect(lock.getByTestId('access-retry')).toBeVisible();
     await filmPlays(lock);
     expect((await filmNow(lock)).pace).toBe(1);
+    // It takes its time over the next one, and that has no signature: still not let in.
+    list.mode = 'unsigned';
     hold();
     await lock.getByTestId('access-retry').click();
     await expect(world(lock)).toHaveAttribute('data-mood', 'asking');
