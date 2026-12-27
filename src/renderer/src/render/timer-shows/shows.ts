@@ -36,6 +36,7 @@ import { sand, sandTime } from './sand/sand';
 import { sparks } from './others/sparks';
 import { himalaya, himalayaTime } from './himalaya/himalaya';
 import { rings, ringsTime } from './rings/rings';
+import { river, riverTime } from './river/river';
 import { space, spaceTime } from './space/space';
 import { two, twoTime } from './two/two';
 import { universes, universesTime } from './universes/universes';
@@ -69,6 +70,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   space,
   rings,
   himalaya,
+  river,
   mercury,
   crystal,
   circle,
@@ -104,6 +106,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   space: (f) => cells(f, spaceTime(f)),
   rings: (f) => cells(f, ringsTime(f)),
   himalaya: (f) => cells(f, himalayaTime(f)),
+  river: (f) => cells(f, riverTime(f)),
   crystal: (f) => crystalRow(f),
   circle: (f) => cells(f, circleTime(f)),
   watch: (f) => cells(f, watchTime(f), GAP),
