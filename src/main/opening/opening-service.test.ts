@@ -9,6 +9,7 @@ import {
   OPENING_DEFAULT_PHOTO_URL,
   openingPhotoUrl,
   openingSoundUrl,
+  type SignInGround,
 } from '../../shared/wallpapers/opening';
 import { openingCopyPath, openingSoundPath } from './opening-files';
 import { type OpeningServiceDeps, OpeningService } from './opening-service';
@@ -95,6 +96,7 @@ function service(
   );
   const copies = new Set([SHA(2)]);
   let welcome = false;
+  let ground: SignInGround = 'earth';
   const opening = new OpeningService({
     settings: { get: (name) => store.get(name), set: (name, value) => store.set(name, value) },
     later: (name, value) => later.push([name, value]),
@@ -115,6 +117,12 @@ function service(
     defaultPhoto: () => o.defaultPhoto ?? true,
     defaultMotion: () => o.defaultMotion ?? false,
     film: () => o.films ?? false,
+    ground: {
+      read: () => ground,
+      keep: (to) => {
+        ground = to;
+      },
+    },
     mediaDir: dir,
     welcome: () => welcome,
     importPhotos: (paths) => {
@@ -249,6 +257,13 @@ describe('as Drashti starts', () => {
       view: { film: 'doors', photo: { mediaId: 'photo-2' }, sound: { name: 'sound.wav' } },
     });
     expect(s.opening.setChoice({ film: '../default' }).ok).toBe(false);
+    // The sign-in page's ground is a choice of its own: what plays stays.
+    expect(s.opening.setChoice({ ground: 'doors' })).toMatchObject({
+      ok: true,
+      view: { ground: 'doors', film: 'doors', photo: { mediaId: 'photo-2' } },
+    });
+    expect(s.opening.setChoice({ ground: '../doors' }).ok).toBe(false);
+    expect(s.opening.view().ground).toBe('doors');
     expect(s.opening.view().film).toBe('doors');
     const back = s.opening.setChoice({ photo: 'photo-2' });
     expect(back.ok && back.view.film).toBe(undefined);
@@ -350,6 +365,7 @@ describe('File › Opening…', () => {
       sound: { name: 'sound.wav', url: openingSoundUrl(sound.sha256) },
       defaultPhoto: true,
       films: [],
+      ground: 'earth',
     });
     expect(service({ kept: { photo: 'photo-2' } }).opening.view()).toMatchObject({
       photo: { mediaId: 'photo-2', ready: true, gone: false },
@@ -365,6 +381,7 @@ describe('File › Opening…', () => {
       sound: null,
       defaultPhoto: true,
       films: [],
+      ground: 'earth',
     });
     expect(service({ defaultPhoto: false }).opening.view()).toMatchObject({ defaultPhoto: false });
     // A sound whose copy is gone is not loaded.

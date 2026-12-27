@@ -1,0 +1,148 @@
+/*
+ * The mandir's doors behind the access card (AccessDoors.tsx). `--h`: the picture's height; it is 2.4 times as wide, with
+ * the doors' middle at 0.37 of it, and stands so that they are in the middle of the room that the card leaves.
+ */
+.access-doors {
+  --h: max(100vh, 42.2vw);
+  --middle: calc((100vw - var(--lock-card, 0px) - var(--lock-beside, 0px)) / 2);
+}
+.access-doors img {
+  position: absolute;
+  max-width: none;
+}
+[data-doors='gate'] {
+  position: absolute;
+  top: calc((100vh - var(--h)) / 2);
+  left: calc(var(--middle) - var(--h) * 0.888);
+  width: calc(var(--h) * 2.4);
+  height: var(--h);
+}
+[data-doors='gate'] > img:first-child {
+  width: 100%;
+  height: 100%;
+}
+/* What is behind the doors is light; each leaf hangs on its own side, and the right one is the left one mirrored. */
+[data-doors='within'] {
+  position: absolute;
+  overflow: hidden;
+  top: 16.85%;
+  left: 23.98%;
+  width: 26.04%;
+  height: 71.95%;
+  background: radial-gradient(90% 80% at 50% 62%, #fff4dc, #f8cf8e 62%, #c88842);
+}
+[data-doors='left'],
+[data-doors='right'] {
+  position: absolute;
+  inset: 0;
+  perspective-origin: 50% 67.3%;
+  perspective: calc(var(--h) * 2.023);
+}
+[data-doors='right'] {
+  scale: -1 1;
+}
+[data-doors='within'] img {
+  left: 0;
+  width: 50.1%;
+  height: 100%;
+  transform-origin: 0 50%;
+}
+/* The diya stands where it was rendered, before the doors. */
+[data-doors='diya'] {
+  top: 71.3%;
+  left: calc(37% - 454 / 2592 * 50%);
+  width: calc(454 / 2592 * 100%);
+}
+[data-doors='flame'] {
+  top: 60.93%;
+  left: calc(37% - 48 / 2592 * 50%);
+  width: calc(48 / 2592 * 100%);
+  transform-origin: 50% 96%;
+}
+[data-doors='glow'] {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 37% 67%, rgb(255 188 104 / 34%), transparent 24%);
+}
+/* The wall grows dark towards the card; at the yes the light fills the window, once, and stays until it goes. */
+[data-doors='light'],
+.access-doors::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.access-doors::after {
+  background: linear-gradient(90deg, transparent 46%, rgb(5 5 9 / 62%) 92%);
+}
+[data-doors='light'] {
+  z-index: 1;
+  opacity: 0;
+  background: radial-gradient(circle at var(--middle) 54%, #fff6e3, #ffe3b2 42%, #f3c284);
+}
+.access-doors[data-mood='still'] [data-doors='gate'] {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root[data-interface-motion]:not([data-interface-motion='off']) .access-doors [data-doors='gate'] {
+    transition: opacity 600ms ease-out;
+  }
+  :root[data-interface-motion]:not([data-interface-motion='off']) .access-doors [data-doors='within'] img {
+    transition: rotate 900ms cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  :root[data-interface-motion]:not([data-interface-motion='off'])
+    .access-doors[data-mood='asking']
+    [data-doors='within']
+    img {
+    rotate: y 9deg;
+  }
+  :root[data-interface-motion]:not([data-interface-motion='off'])
+    .access-doors[data-mood='right']
+    [data-doors='within']
+    img {
+    rotate: y 84deg;
+    transition: rotate 640ms cubic-bezier(0.45, 0, 0.3, 1);
+  }
+  :root[data-interface-motion]:not([data-interface-motion='off'])
+    .access-doors[data-mood='right']
+    [data-doors='light'] {
+    opacity: 1;
+    transition: opacity 480ms ease-in 120ms;
+  }
+  :root[data-interface-motion]:not([data-interface-motion='off'])
+    .access-doors[data-mood='wrong']
+    [data-doors='gate'] {
+    animation: access-doors-no 1400ms ease-in-out;
+  }
+  :root[data-interface-motion]:not([data-interface-motion='off'])
+    .access-doors:not([data-mood='still'], [data-mood='right'])
+    [data-doors='flame'] {
+    animation: access-doors-flame 1300ms ease-in-out infinite alternate;
+  }
+  :root[data-interface-motion]:not([data-interface-motion='off'])
+    .access-doors:not([data-mood='still'], [data-mood='right'])
+    [data-doors='glow'] {
+    animation: access-doors-glow 2900ms ease-in-out infinite alternate;
+  }
+}
+@keyframes access-doors-flame {
+  35% {
+    transform: skewX(1.6deg) scale(0.98, 1.05);
+  }
+  70% {
+    transform: skewX(-1.2deg) scale(1.02, 0.97);
+  }
+  to {
+    transform: skewX(-0.4deg) scale(0.97, 1.08);
+  }
+}
+@keyframes access-doors-glow {
+  from {
+    opacity: 0.72;
+  }
+}
+@keyframes access-doors-no {
+  25% {
+    opacity: 0.55;
+  }
+}

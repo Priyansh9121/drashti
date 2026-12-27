@@ -230,3 +230,79 @@ test('with Motion off the still stands to the end, under the card', async () => 
     await app.close();
   }
 });
+
+test('the mandir’s doors stand there where they are chosen: ajar as the list is asked, open with light at the yes', async () => {
+  const chosen = () => {
+    const userData = mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
+    writeFileSync(join(userData, 'drashti-sign-in.json'), JSON.stringify({ ground: 'doors' }));
+    return userData;
+  };
+  const doors = (lock: Page) =>
+    lock.evaluate(() => {
+      const leaf = document.querySelector('[data-doors="left"] img');
+      const shines = document.querySelector('[data-doors="light"]');
+      if (!leaf || !shines) return null;
+      const turned = getComputedStyle(leaf).rotate;
+      return {
+        turned: turned === 'none' ? 0 : parseFloat(turned.slice(2)),
+        light: getComputedStyle(shines).opacity,
+      };
+    });
+  const stand = (lock: Page) =>
+    expect
+      .poll(() =>
+        world(lock)
+          .locator('img')
+          .evaluateAll((all) =>
+            all.map((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth),
+          ),
+      )
+      .toEqual([2592, 338, 338, 454, 48]);
+  const { app, access: list } = await launchApp({ ...CHIP, ...HELD }, chosen(), { as: 'locked' });
+  try {
+    const lock = await lockPage(app);
+    await countFromStart(lock);
+    await expect(world(lock)).toHaveAttribute('data-ground', 'doors');
+    await stand(lock);
+    expect(await doors(lock)).toEqual({ turned: 0, light: '0' });
+    // The doors have the middle of the room beside the card, and never lie under it.
+    const [gate, card] = [lock.locator('[data-doors="within"]'), lock.locator('[data-lock-card]')];
+    for (const [width, height] of [
+      [960, 640],
+      [1280, 800],
+      [1920, 1080],
+    ] as const) {
+      await lock.setViewportSize({ width, height });
+      const [at, from] = [await gate.boundingBox(), await card.boundingBox()];
+      expect(at && from && at.x >= 0 && at.x + at.width <= from.x, `${String(width)} wide`).toBe(true);
+    }
+    const mood = (to: string) => world(lock).evaluate((at, is) => at.setAttribute('data-mood', is), to);
+    await mood('asking');
+    await expect.poll(() => doors(lock)).toEqual({ turned: 9, light: '0' });
+    await mood('waiting');
+    await expect.poll(() => doors(lock)).toEqual({ turned: 0, light: '0' });
+    await letIn(lock, approvedToken(list, PLACEHOLDER_PERSON));
+    await expect(world(lock)).toHaveAttribute('data-mood', 'right');
+    await expect.poll(() => doors(lock), { timeout: 2_800 }).toEqual({ turned: 84, light: '1' });
+    await expect(card).toBeVisible();
+    expect(await lock.evaluate(() => (globalThis as Counted).earth)).toMatchObject({ drawn: 0, refused: [] });
+  } finally {
+    await app.close();
+  }
+
+  // With less movement they stay closed to the end.
+  const still = await launchApp({ ...CHIP, ...HELD }, chosen(), { as: 'locked' });
+  try {
+    const lock = await lockPage(still.app);
+    await lock.emulateMedia({ reducedMotion: 'reduce' });
+    await stand(lock);
+    await letIn(lock, approvedToken(still.access, PLACEHOLDER_PERSON));
+    await expect(world(lock)).toHaveAttribute('data-mood', 'right');
+    expect(await doors(lock)).toEqual({ turned: 0, light: '0' });
+    expect(
+      await lock.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length),
+    ).toBe(0);
+  } finally {
+    await still.app.close();
+  }
+});

@@ -20,6 +20,7 @@ import {
   OPENING_FILM_FIELD,
   OPENING_FILMS,
   type OpeningFilm,
+  type SignInGround,
 } from '../../shared/wallpapers/opening';
 import { openingLightFor } from '../../shared/wallpapers/opening-light';
 import { dropSoundCopy, keepSoundCopy, openingSoundPath, readPack, saveOpeningCopy } from './opening-files';
@@ -69,6 +70,8 @@ export interface OpeningServiceDeps {
   importPhotos(paths: string[]): Promise<{ ok: true; ids: string[] } | { ok: false; message: string }>;
   /** Whether a film's files are all there. */
   film(film: OpeningFilm): boolean;
+  /** The sign-in page's ground, kept beside the library (sign-in-ground.ts). */
+  ground: { read(): SignInGround; keep(ground: SignInGround): void };
   log(line: string): void;
 }
 
@@ -220,6 +223,7 @@ export class OpeningService {
       ...(this.deps.defaultMotion() ? { defaultMotion: true } : {}),
       ...(kept.film ? { film: kept.film } : {}),
       films: OPENING_FILMS.filter((film) => this.deps.film(film)),
+      ground: this.deps.ground.read(),
     };
   }
 
@@ -236,6 +240,10 @@ export class OpeningService {
   setChoice(raw: unknown): OpeningResult {
     const choice = openingChoiceSchema.safeParse(raw);
     if (!choice.success) return { ok: false, message: 'That photo cannot be the opening’s.' };
+    if ('ground' in choice.data) {
+      this.deps.ground.keep(choice.data.ground);
+      return { ok: true, view: this.view() };
+    }
     const { on, photo: before, sound } = this.kept();
     if ('film' in choice.data) this.keep({ on, photo: before, sound, film: choice.data.film });
     else {

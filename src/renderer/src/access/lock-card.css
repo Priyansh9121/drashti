@@ -28,12 +28,16 @@
 }
 /* With room beside it, the card stands right of the middle: the sky has the rest. */
 @media (width >= 700px) {
+  [data-lock-ground] {
+    --lock-card: clamp(372px, 188px + 26.25vw, 440px);
+    --lock-beside: clamp(24px, 24px + (100vw - 760px) * 0.265, 8vw);
+  }
   [data-lock-room] {
     justify-content: flex-end;
-    padding-right: clamp(24px, 24px + (100vw - 760px) * 0.265, 8vw);
+    padding-right: var(--lock-beside);
   }
   [data-lock-card] {
-    width: clamp(372px, 188px + 26.25vw, 440px);
+    width: var(--lock-card);
   }
 }
 /* The least window with everything twice as large: the words have the room, the edges give it. */

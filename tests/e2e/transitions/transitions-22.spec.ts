@@ -459,13 +459,13 @@ async function expectSettled(page: Page, logo: string, label: string) {
   return expectClear(page, 'settled', logo, label);
 }
 
-// The original22 with Curved reveal, the five Big moments, and the six of "Water, glass and light" with the doors and the
+// The original22 with Curved reveal, the five Big moments, and the seven of "Water, glass and light" with the doors and the
 // passage under Depth: each a proof of its own, so one can be run while its drawing is worked on.
 for (const proof of [
   { name: '23 non-rework transitions', rows: chosenOf(NEW22.filter((item) => !('nativeEffect' in item))) },
   { name: 'six native big moments', rows: chosenOf(NEW22.filter((item) => isBigMoment30(item.kind))) },
   {
-    name: 'six of Water, glass and light and two under Depth',
+    name: 'seven of Water, glass and light and two under Depth',
     rows: chosenOf(NEW22.filter((item) => isHallMove(item.kind))),
   },
 ])
@@ -473,7 +473,7 @@ for (const proof of [
     browserName: _browserName,
   }, info) => {
     test.setTimeout(420_000);
-    expect(NEW22).toHaveLength(37);
+    expect(NEW22).toHaveLength(38);
     expect(NEW22.filter((item) => 'nativeEffect' in item).map((item) => item.kind)).toEqual([
       'barn-doors-v',
       'zoom-through',

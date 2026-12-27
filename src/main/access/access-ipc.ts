@@ -1,3 +1,4 @@
+import type { SignInGround } from '../../shared/wallpapers/opening';
 import { BrowserWindow, type BrowserWindowConstructorOptions, screen } from 'electron';
 import type { OpeningWork } from '../../shared/access/access';
 import { IPC } from '../../shared/bridge/ipc';
@@ -48,14 +49,18 @@ export function registerAccessIpc(o: {
  * middle of the screen, with room beside its card, and never larger than the desktop; it fits CI's 1024 × 645 work area
  * with its title bar. Shown once its page has drawn, on the window colour of the access page's own (main/index.ts).
  */
-export function createLockWindow(background: string): BrowserWindow {
+export function createLockWindow(background: string, ground: SignInGround): BrowserWindow {
   const area = screen.getPrimaryDisplay().workArea;
-  return beforeDrashti(background, {
-    width: Math.min(960, area.width),
-    height: Math.min(640, area.height),
-    minWidth: 480,
-    minHeight: 420,
-  });
+  return beforeDrashti(
+    background,
+    {
+      width: Math.min(960, area.width),
+      height: Math.min(640, area.height),
+      minWidth: 480,
+      minHeight: 420,
+    },
+    ground === 'earth' ? {} : { ground },
+  );
 }
 
 /** The same page, small, with one line: what is done to the library before Drashti opens (library/backup/in-order.ts). */

@@ -354,6 +354,7 @@ import {
 } from './opening/opening-photo';
 import { OPENING_FILM_PARTS, openingTimesOf } from '../shared/wallpapers/opening';
 import { OpeningService } from './opening/opening-service';
+import { keepSignInGround, readSignInGround } from './opening/sign-in-ground';
 import { OpeningSoundSeen, type SoundAsksRead } from './opening/opening-sound-seen';
 import { OpeningKeys, openingKeysLimitMs, openingWaitsToBeSeen } from './opening/opening-start';
 import { MediaDetailsService } from './media/playing/media-details';
@@ -2022,6 +2023,7 @@ async function startMain(selfTest: boolean): Promise<void> {
       selfTest,
       ...(testComputerName === undefined ? {} : { computerName: testComputerName }),
       background: () => appearance.background(ACCESS_PAGE_COLOUR),
+      ground: () => readSignInGround(app.getPath('userData')),
       fromOperator,
       operatorWindow: () => operatorWindow,
       still: () =>
@@ -10837,6 +10839,12 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     defaultMotion: () => openingPhotoThere(openingMotion),
     film: (film) =>
       OPENING_FILM_PARTS.every((part) => openingPhotoThere(openingFilmPlace(openingFrom, film, part))),
+    ground: {
+      read: () => readSignInGround(app.getPath('userData')),
+      keep: (ground) => {
+        keepSignInGround(app.getPath('userData'), ground);
+      },
+    },
     mediaDir,
     welcome: () => welcomeNow() || simpleStepsNow(),
     importPhotos: async (paths) => {

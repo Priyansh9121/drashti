@@ -22,9 +22,13 @@ import './lock-card.css';
  * self-test's locked window (LockedHere.tsx) stand on it. As a step changes what it holds, its frame glides to the new
  * height and the new part rises in: paint alone, for the mouse; what is typed or pressed is in its place at once.
  */
+/** What stands behind it, as this page's address says (main/access/access-ipc.ts): the Earth, or the mandir's doors. */
 const AccessWorld = lazy<ComponentType<{ mood: WorldMood }>>(() =>
-  import('./AccessWorld').then(
-    (m) => ({ default: m.AccessWorld }),
+  (new URLSearchParams(window.location.search).get('ground') === 'doors'
+    ? import('./AccessDoors').then((m) => m.AccessDoors)
+    : import('./AccessWorld').then((m) => m.AccessWorld)
+  ).then(
+    (ground) => ({ default: ground }),
     // Its file cannot be read: the sky stays plain. It never takes the card with it.
     () => ({ default: () => null }),
   ),

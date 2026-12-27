@@ -151,6 +151,7 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 3. Press **Choose a photo from Media…** and choose a picture you imported.
 4. Or, under **What plays**, press **The mandir’s doors**: a diya is lit, the carved doors open, and Drashti is there.
 5. Press **Play the preview** to see it.
+6. Under **The sign-in page**, choose what stands behind the card where people sign in: **The Earth** or **The mandir’s doors**.
 
 ![File › Opening…: the photo, its preview and whether it plays](../screenshots/manual-opening.png)
 

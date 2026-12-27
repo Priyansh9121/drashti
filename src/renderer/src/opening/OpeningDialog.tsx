@@ -8,6 +8,8 @@ import {
   type OpeningPlan,
   openingPlanOf,
   type OpeningView,
+  SIGN_IN_GROUNDS,
+  type SignInGround,
 } from '../../../shared/wallpapers/opening';
 import { MediaPicker } from '../editor/tools/MediaPicker';
 import { ImportFilesButton } from '../library/list/MediaList';
@@ -59,6 +61,7 @@ function planOf(view: OpeningView): OpeningPlan {
 }
 
 const FILM_NAMES: Record<OpeningFilm, string> = { doors: 'The mandir’s doors' };
+const GROUND_NAMES: Record<SignInGround, string> = { earth: 'The Earth', doors: FILM_NAMES.doors };
 
 export function OpeningForm({ view }: { view: OpeningView }) {
   const problem = useOpening((s) => s.problem);
@@ -243,6 +246,25 @@ export function OpeningForm({ view }: { view: OpeningView }) {
             </section>
           </>
         )}
+        <fieldset className="space-y-2">
+          <legend className="mb-2 font-medium">The sign-in page</legend>
+          <div className="flex flex-wrap gap-2">
+            {SIGN_IN_GROUNDS.map((ground) => (
+              <Button
+                key={ground}
+                variant={view.ground === ground ? 'primary' : 'secondary'}
+                aria-pressed={view.ground === ground}
+                data-testid={`sign-in-ground-${ground}`}
+                onClick={() => {
+                  void window.drashti.opening.setChoice({ ground }).then(take);
+                }}
+              >
+                {GROUND_NAMES[ground]}
+              </Button>
+            ))}
+          </div>
+          <p className="text-sm text-muted">What stands behind the card where people sign in.</p>
+        </fieldset>
         <section aria-labelledby="opening-pack-title" className="space-y-2">
           <SectionTitle id="opening-pack-title">The opening pack</SectionTitle>
           <p className="text-sm text-muted">

@@ -1,3 +1,4 @@
+import type { SignInGround } from '../../shared/wallpapers/opening';
 import { app, type BrowserWindow, type IpcMainInvokeEvent, net, powerMonitor } from 'electron';
 import { ClockSetInAll } from '../engine/timers/clock-step';
 import { gateChannels } from '../ipc/handle';
@@ -67,6 +68,8 @@ export async function prepareTheLock(o: {
   computerName?: string;
   /** The appearance's window colour, for the lock window. */
   background: () => string;
+  /** What stands behind the card where people sign in. */
+  ground: () => SignInGround;
   /** Whether a request comes from the operator window: a self-test keeps its controls locked. */
   fromOperator: (event: IpcMainInvokeEvent) => boolean;
   /** The operator window, once Drashti has opened: it shows the stop and the countdown. */
@@ -257,7 +260,7 @@ export async function prepareTheLock(o: {
   const beginLocked = () => {
     const showLock = () => {
       if (opened || lockWindow) return;
-      lockWindow = createLockWindow(o.background());
+      lockWindow = createLockWindow(o.background(), o.ground());
       lockWindow.on('closed', () => {
         lockWindow = null;
         // Closed before Drashti opened: Drashti quits, as it does when its window closes.

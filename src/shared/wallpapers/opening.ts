@@ -68,6 +68,10 @@ export const OPENING_TIMES = {
  */
 export const OPENING_FILMS = ['doors'] as const;
 export type OpeningFilm = (typeof OPENING_FILMS)[number];
+/** What stands behind the card where people sign in (alpha.32): the living Earth, or the same doors. */
+export const SIGN_IN_GROUNDS = ['earth', 'doors'] as const;
+export type SignInGround = (typeof SIGN_IN_GROUNDS)[number];
+export const signInGroundSchema = z.object({ ground: z.enum(SIGN_IN_GROUNDS) });
 /** A film's parts: itself, its first picture (dark) and the one that stands for it where nothing moves (lit, the doors closed). */
 export const OPENING_FILM_PARTS = ['film', 'dark', 'lit'] as const;
 export type OpeningFilmPart = (typeof OPENING_FILM_PARTS)[number];
@@ -167,10 +171,11 @@ export const openingPhotoUrl = (mediaId: string): string => `${MEDIA_SCHEME}://o
 /** The pack's sound's copy, by its sha256 (so a new sound is never an old one remembered). */
 export const openingSoundUrl = (sha256: string): string => `${MEDIA_SCHEME}://opening-sound/${sha256}`;
 
-/** A change from the window, checked whole: the photo, a media id, or null for Drashti's default photo; or a film. */
+/** A change from the window, checked whole: the photo, a media id, or null for Drashti's default photo; or a film; or the sign-in page's ground. */
 export const openingChoiceSchema = z.union([
   z.object({ photo: mediaIdSchema.nullable() }),
   z.object({ film: z.enum(OPENING_FILMS) }),
+  signInGroundSchema,
 ]);
 
 export type OpeningChoice = z.infer<typeof openingChoiceSchema>;
@@ -295,6 +300,8 @@ export interface OpeningView {
   /** The film chosen, if one is, and the ones whose files are there. */
   film?: OpeningFilm;
   films: readonly OpeningFilm[];
+  /** What stands behind the card where people sign in. */
+  ground: SignInGround;
 }
 
 export type OpeningResult = { ok: true; view: OpeningView } | { ok: false; message: string };

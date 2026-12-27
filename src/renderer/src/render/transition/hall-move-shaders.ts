@@ -74,7 +74,8 @@ void main() {
   if (there < .5) { color = b; return; }
   float same = alike(right);
   vec4 a = old(vec2(mix(u, uView.x - u, right), v), 0.), seen = old(vec2(mix(u, uView.x - u, right), v), mix(5.5, broad(), same));
-  float varnish = smoothstep(.18, .46, uMove.y);
+  // Where a slide has no ground (over a camera) there is no door to varnish: its words swing aside in their own colours.
+  float varnish = smoothstep(.18, .46, uMove.y) * smoothstep(.5, .95, old(mid, 9.).a);
   // Polish: one long soft light that slides over the leaf as it turns, and the light of the gap along its free edge.
   float gloss = exp(-pow((u / wide + v * .42 - .30 - swing * 1.5) * 2.4, 2.)), near = exp(-max(wide - u, 0.) * 9.) * smoothstep(0., .10, swing);
   vec3 beyond = next(mid, 8.).rgb;
