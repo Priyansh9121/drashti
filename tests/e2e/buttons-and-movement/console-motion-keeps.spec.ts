@@ -171,6 +171,13 @@ async function watchMotion(
         const target = effect.target;
         // The start's own unseen warm-ups have nothing to do with a press.
         if (target.closest(UNSEEN)) return;
+        // Nor have the two keys the owner asked to move while there is nothing to go on with (ui/buttons/floating.css).
+        if (
+          animation instanceof CSSAnimation &&
+          /^floating-(lift|shadow|import|new)$/u.test(animation.animationName) &&
+          target.closest('[data-floating]')
+        )
+          return;
         const frames = effect.getKeyframes();
         const properties = (
           animation instanceof CSSTransition
