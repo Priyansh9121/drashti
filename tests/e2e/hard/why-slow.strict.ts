@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import {
   launchApp,
   letTimePass,
+  openLibrary,
+  closeLibrary,
   operatorPage,
   operatorReady,
   outputPage,
@@ -12,18 +12,60 @@ import {
 } from '../helpers/helpers';
 
 /*
- * Why Pro/Simple and the colours hold the window (alpha.32): each change on this Mac as it is, with the page's own
- * processor profile and Chromium's trace of its styles, layout and paint, in the folder of A31_OUT, `why/`.
+ * What still moves after a press, and until when (alpha.32): each movement with an end, from when to when after the press,
+ * on which part and of which properties, as on a computer whose larger movements are shortened.
  */
-const dir = join(dirname(process.env['A31_OUT'] ?? 'test-results/why.jsonl'), 'why');
+type Moves = typeof globalThis & {
+  moves32?: { pressed: number; seen: Map<string, [number, number]>; on: boolean };
+};
 
-test('why the whole window’s changes are slow', async () => {
+const watch = (win: Page) =>
+  win.evaluate(() => {
+    const own = { pressed: 0, seen: new Map<string, [number, number]>(), on: true };
+    (globalThis as Moves).moves32 = own;
+    addEventListener('pointerdown', () => (own.pressed ||= performance.now()), { capture: true, once: true });
+    const named = (node: Element | null): string => {
+      const said: string[] = [];
+      for (let at = node; at && said.length < 3; at = at.parentElement) {
+        const marks = [...at.attributes].filter((a) => a.name.startsWith('data-')).slice(0, 3);
+        if (marks.length > 0) said.push(marks.map((a) => `${a.name}=${a.value.slice(0, 18)}`).join(' '));
+      }
+      return `${node?.tagName ?? '?'} ${said.join(' < ')}`;
+    };
+    const step = () => {
+      if (!own.on) return;
+      const now = performance.now() - own.pressed;
+      if (own.pressed > 0) {
+        for (const a of document.getAnimations()) {
+          const { endTime } = a.effect?.getComputedTiming() ?? {};
+          if (a.playState !== 'running' || !Number.isFinite(Number(endTime))) continue;
+          const effect = a.effect as KeyframeEffect;
+          const what = `${a.constructor.name} ${
+            (a as CSSAnimation).animationName ??
+            (a as CSSTransition).transitionProperty ??
+            Object.keys(effect.getKeyframes()[0] ?? {})
+              .slice(4)
+              .join('+')
+          } of ${String(Math.round(Number(endTime)))} | ${named(effect.target)}${effect.pseudoElement ?? ''}`;
+          own.seen.set(what, [own.seen.get(what)?.[0] ?? now, now]);
+        }
+        for (const piece of document.querySelectorAll<HTMLElement>('[data-showpiece]')) {
+          const what = `showpiece ${piece.dataset['showpiece'] ?? ''}`;
+          own.seen.set(what, [own.seen.get(what)?.[0] ?? now, now]);
+        }
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+
+test('what moves after each press', async () => {
   test.setTimeout(240_000);
-  mkdirSync(dir, { recursive: true });
   const { app } = await launchApp({
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_MOTION_AT_START: 'lively',
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    DRASHTI_TEST_BRISK: '1',
   });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -31,52 +73,38 @@ test('why the whole window’s changes are slow', async () => {
   await setUpScreen(win, 'Main Hall', 0);
   await outputReady(await outputPage(app));
   await letTimePass(win, 10_000, 'the start is over');
-  const cdp = await app.context().newCDPSession(win);
-  await cdp.send('Profiler.enable');
-  await cdp.send('Profiler.setSamplingInterval', { interval: 100 });
-  const build = process.env['A31_BUILD'] ?? 'this';
-  const parts = (page: Page) => page.evaluate(() => document.querySelectorAll('*').length);
+  console.log(await win.evaluate(() => JSON.stringify(document.documentElement.dataset)));
   const act = async (what: string, go: () => Promise<unknown>) => {
-    await app.evaluate(async ({ contentTracing }) => {
-      await contentTracing.startRecording({
-        included_categories: [
-          'devtools.timeline',
-          'disabled-by-default-devtools.timeline',
-          'blink.user_timing',
-          'disabled-by-default-blink.debug',
-        ],
-        excluded_categories: ['*'],
-      });
-    });
-    await cdp.send('Profiler.start');
+    await watch(win);
     await go();
-    await letTimePass(win, 1800, 'what it began');
-    const { profile } = await cdp.send('Profiler.stop');
-    const base = join(dir, `${build}-${what}`);
-    writeFileSync(`${base}.cpuprofile`, JSON.stringify(profile));
-    await app.evaluate(
-      ({ contentTracing }, file) => contentTracing.stopRecording(file),
-      `${base}.trace.json`,
-    );
-    console.log(`${what}: ${String(await parts(win))} parts`);
-    await letTimePass(win, 1200, 'the trace is written');
+    await letTimePass(win, 2500, 'what it began');
+    const lines = await win.evaluate(() => {
+      const own = (globalThis as Moves).moves32;
+      if (!own) return [];
+      own.on = false;
+      return [...own.seen]
+        .sort((a, b) => b[1][1] - a[1][1])
+        .slice(0, 14)
+        .map(([name, [from, to]]) => `${String(Math.round(from))}-${String(Math.round(to))} ${name}`);
+    });
+    console.log(`## ${what}\n   ${lines.join('\n   ')}`);
   };
-  const turn = () => win.locator('.console-mode-group').getByRole('button').first().dblclick();
-  for (const round of [1, 2]) {
-    await act(`simple-${String(round)}`, turn);
-    await expect(win.getByTestId('simple-mode')).toBeVisible();
-    await act(`pro-${String(round)}`, turn);
-    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
-    for (const stop of ['Sunrise', 'Night']) {
-      const at = win.getByTestId('day-switch').first().getByRole('radio', { name: stop, exact: true });
-      await win.getByTestId('day-key').first().click();
-      await at.hover();
-      await letTimePass(win, 1200, 'the switch is open, the hand on it');
-      await act(`${stop.toLowerCase()}-${String(round)}`, () => at.click({ timeout: 10_000 }));
-      await win.mouse.move(700, 420);
-      await expect(win.getByTestId('day-switch')).toHaveCount(0);
-      await letTimePass(win, 700, 'the switch is closed');
-    }
+  for (const tool of ['timers', 'messages', 'lower-thirds', 'audio', 'timers']) {
+    await act(tool, () => win.getByTestId(`tool-rail-${tool}`).first().click());
+    await win.mouse.move(700, 420);
   }
+  await act('Library', () => openLibrary(win));
+  await closeLibrary(win);
+  await letTimePass(win, 1000, 'the Library is gone');
+  const turn = () => win.locator('.console-mode-group').getByRole('button').first().dblclick();
+  await act('to Simple', turn);
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await act('to Pro', turn);
+  await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+  const at = win.getByTestId('day-switch').first().getByRole('radio', { name: 'Sunrise', exact: true });
+  await win.getByTestId('day-key').first().click();
+  await at.hover();
+  await letTimePass(win, 1200, 'the switch is open, the hand on it');
+  await act('colour', () => at.click({ timeout: 10_000 }));
   await app.close();
 });
