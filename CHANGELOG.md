@@ -32,6 +32,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Save Diagnostics says what Motion is set to.
 - On a new computer the switches start as Ink.
 - A timer can stand anywhere: in **Style…**, drag it, pull its corner, use the arrow keys or type numbers.
+- Settings that are on or off are switches now, drawn as you chose them in Appearance.
 
 ## 1.0.0-alpha.31 (27 Dec 2026)
 

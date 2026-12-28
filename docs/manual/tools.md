@@ -207,7 +207,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 1. Press **QR code**, then **QR code…**
 2. Paste a link or type words under **Link or words** (300 letters at most).
 3. For a logo in the middle, press **Choose a Picture…** and choose it: a PNG or JPEG, such as the mandir's logo from the setup kit. Drashti remembers it. **Logo in the middle** turns it on or off.
-4. Check the code. For a slide with the code alone, untick **Words under the code**.
+4. Check the code. For a slide with the code alone, switch off **Words under the code**.
 5. Press **Make the slide**. It comes into the library, ready to put up.
 6. Or press **Download…** and choose where to save it. Drashti saves the code as a PNG picture and an SVG picture, with no words.
 7. Scan it with a phone before the sabha.

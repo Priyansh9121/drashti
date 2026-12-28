@@ -108,7 +108,7 @@ After an audience screen is turned on or reloaded mid-show, the picture already 
 **How:**
 
 1. In **Screens**, press **Adjust the picture…** on the screen's row.
-2. Tick **Show a grid on this screen**, so the grid shows over the show there.
+2. Switch on **Show a grid on this screen**, so the grid shows over the show there.
 3. Drag the corners, or use **Zoom** and **Move**, until the grid lines up with the wall.
 4. Each change is kept at once. **Undo**, **Start again** and **Reset** take changes back.
 
@@ -166,7 +166,7 @@ After an audience screen is turned on or reloaded mid-show, the picture already 
 
 **How:**
 
-1. On Main, open **Screens** and tick **Shared show view** beside the paired node.
+1. On Main, open **Screens** and switch on **Shared show view** beside the paired node.
 2. Tick **Show controls** and, if wanted, **Media playback** under it.
 3. On the node, a press says **Applied on Main**, **No change on Main**, or why not.
 

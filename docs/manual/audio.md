@@ -61,7 +61,7 @@ In Pro Mode, **Start, end and markers…** in Media or Audio also offers **Save 
 **How:**
 
 1. Right-click the video or sound (in **Media**, a playlist or **Audio**), then choose **Sound and picture…**
-2. Move **Bass** or **Treble**, or tick **Voice boost**; it is heard at once, in the hall and on the stream.
+2. Move **Bass** or **Treble**, or switch on **Voice boost**; it is heard at once, in the hall and on the stream.
 3. Move **Sound delay** or **Caption delay** until they match the picture; **Reset** puts everything back.
 4. For a video drawn the wrong shape, choose its **Shape**: **16:9 (wide)**, **4:3**, **1:1 (square)** or **21:9 (cinema)**. **As the file says** restores its original shape.
 5. Changes are kept at once. Press **Done** when finished.

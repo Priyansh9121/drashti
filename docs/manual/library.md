@@ -190,7 +190,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 1. Right-click the picture, then choose **Picture editor…**
 2. Turn, flip or crop it as needed.
-3. Untick **Blurred fill behind** if you want black bars instead.
+3. Switch off **Blurred fill behind** if you want black bars instead.
 4. Press **Save**. **As it was taken** puts it all back.
 
 ![The Picture editor with a placeholder picture](../screenshots/picture-editor.png)
