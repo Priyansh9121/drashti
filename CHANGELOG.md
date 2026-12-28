@@ -12,6 +12,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - The sign-in page has a new film of the Earth behind it: one day passes over India (pictures: NASA).
 - A new timer, Forest waterfall: real water falls into a pool among ferns, and the sun breaks through at zero.
 - A new timer, Rain on leaves: drops strike the leaves and run down them, and one falls with each of the last ten numbers.
+- A new timer, Bell and diya: a mandir's bell swings with each of the last ten numbers, and lamps light up at zero.
 - A new timer, Two worlds: high over a sea of clouds, another Earth comes near and fills the sky; morning goes over it, and at zero the clouds light up where the two meet (pictures: NASA). It is an opening too.
 - A new timer, Space flight: low over the craters of the Moon, while the Earth rises beside the time (pictures of the Earth: NASA). It is an opening too: the Earth rises before you, and Drashti opens as you fall towards India.
 - A new timer, Saturn’s rings: you drift over them and sink among their pieces of ice as the time falls.
@@ -25,11 +26,10 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Faster, most of all on a slower computer: Drashti opens sooner after the token, the switch of the window’s colours answers sooner, and a timer’s Style… window opens without stuttering.
 - Update all the computers of one hall together, before a sabha, never during one.
 - On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it.
-- In a very large library, bringing back 100 deleted playlist rows takes a second or two, not up to ten. Long lists open sooner.
+- Long lists open sooner.
 - A Cancel while files are brought in also holds for files an older Drashti had passed over. A followed folder with only files that cannot be read no longer keeps the computer busy.
 - Joining videos: when the computer’s video chip fails on a good video, Drashti tries again without it before it calls the video damaged.
 - On Windows, the letters of a PDF no longer have coloured edges.
-- Save Diagnostics says what Motion is set to.
 - On a new computer the switches start as Ink.
 - A timer can stand anywhere: in **Style…**, drag it, pull its corner, use the arrow keys or type numbers.
 - Settings that are on or off are switches now, drawn as you chose them in Appearance.

@@ -51,7 +51,8 @@ void main() {
   if (min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) {
     // Warm, and with a body: what burns far behind is not seen through it.
     vec3 f = textureLod(uFlame, q, 0.0).rgb * vec3(1.12, 0.98, 0.80) * strong;
-    c = c * (1.0 - 0.96 * smoothstep(0.25, 0.75, f.g)) + (1.0 - 0.6 * c) * f;
+    c *= 1.0 - 0.96 * smoothstep(0.2, 0.6, f.g);
+    c += (1.0 - 0.6 * c) * f;
   }
   ink = vec4(c, 1);
 }`;

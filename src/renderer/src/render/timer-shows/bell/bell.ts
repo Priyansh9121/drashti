@@ -19,6 +19,8 @@ const chip = oneChip('bell', () => new Bell());
 const ART = art('bell', { room, more, flame, brass }, chip);
 
 const LAST = 10_000;
+/** The time past zero as `resting` counts it, at its end: by then the bell hangs still. */
+const END = resting(Infinity);
 /** The picture's width for its height, as the render has it. */
 const WIDE = 16 / 9;
 const DEGREE = Math.PI / 180;
@@ -34,7 +36,7 @@ export function bellView(f: ShowFrame): Omit<BellSeen, 'from'> & { near: number 
   const last = f.left === null ? 0 : smooth(unit((LAST + 700 - f.left) / 2600));
   // Hardly moving until then; it goes through its middle as each number comes, once to each side.
   const wide = after
-    ? mix(3.4, 7.2, smooth(unit(past / 700))) * (1 - smooth(unit((past - 700) / 3400)))
+    ? mix(3.4, 7.2, smooth(unit(past / 600))) * (1 - smooth(unit((past - 600) / (END - 600))))
     : 3.4 * last;
   const beat = Math.sin((Math.PI * (after ? -past : (f.left ?? 0))) / 1000);
   const rest = 0.35 * Math.sin((2 * Math.PI * age) / 6);

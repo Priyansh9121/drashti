@@ -69,7 +69,7 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 
 ## An animated timer
 
-**What it is.** Forty-two moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
+**What it is.** Forty-three moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
 
 **When you would use it.** For a countdown the whole hall watches, such as the end of a break. The children's ones are for a children's sabha.
 
@@ -107,6 +107,7 @@ For everyone:
 - **Black hole**: a disc of torn, glowing gas, seen almost from its edge, turns about a black hole; its light is bent over and under it as it truly would be. The time stands in the dark sky beside it. In the last ten seconds you come near, and each number stands in the dark itself. At zero a wave of light runs out through the gas, and you are far away again.
 - **Forest waterfall**: water falls over a mossy shelf into a pool, in the cool shade of a green forest; ferns sway and spray drifts. The time stands on the wall of leaves beside it. At zero the sun breaks through the trees, with a rainbow in the spray.
 - **Rain on leaves**: large wet leaves close by, in the rain. Drops strike them and they tremble; water runs down their veins and falls from the point. The time stands in the dark beside them. In the last ten seconds a drop falls with each number, and at zero the rain ends and the sun shines through the leaves.
+- **Bell and diya**: a mandir's brass bell on its chain, close up, lit by the flame of one diya. The time stands in the dark beside them. In the last ten seconds the bell swings with every number; at zero it swings wide, and all the lamps behind light up.
 - **Two worlds**: high over a sea of clouds, another Earth fills the sky, the lights of India’s towns upon it. While the time falls it comes nearer and morning goes over it; at zero its edge comes down to the clouds, and they light up. The pictures of the Earth are NASA’s.
 - **Space flight**: you fly low over the craters of the Moon, with the time in the black sky. The Earth rises beside it as the time falls. At zero you climb towards the Earth.
 - **Saturn’s rings**: you drift over the rings, with the time in the dark sky and Saturn beside it. As the time falls you sink among the pieces of ice. At zero you rise again.
