@@ -8,19 +8,11 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - On a Mac with two graphics chips (an iMac with an AMD and an Intel one) the big movements play again: Pro and Simple turning over, the colours changing, a playlist going as dust.
 - On the owner’s computer, the Access List has Ask to sign in again…: one person, several, or everyone. Drashti asks them the next time it starts and emails a new token at once; nobody is stopped, and they can choose Not Now.
 - A new opening, The mandir’s doors: a diya is lit, the carved doors open, and Drashti is there. Choose it in File, then Opening… The doors are also a timer, which opens at zero, a slide change under Water, glass and light, and a picture for the sign-in page.
-- A new timer, Black hole: glowing gas turns about the dark, its light bent as it truly would be. In the last ten seconds you come near. It is an opening too.
+- Twenty-two new timers, each a real scene that changes as the time falls, does something with each of the last ten numbers, and has its own end: Black hole, Two worlds, Space flight, Saturn’s rings, Himalayan sunrise, Diyas on the river, Lotus at dawn, Sea at sunset, Northern lights, Above the clouds, Forest waterfall, Rain on leaves, Bell and diya, Golden hourglass, Marble gateway, Fireflies, Desert dunes, Peacock feather, Snow on a quiet valley and Coral reef, beside The mandir’s doors (pictures of the Earth: NASA).
+- Black hole, Two worlds and Space flight are openings too.
+- Made anew, their stories the same: Elephant’s bath, Mandir rises, Rangoli, Thousand diyas and Circle of light.
+- Drashti holds about a third less memory where the library has animated timers.
 - The sign-in page has a new film of the Earth behind it: one day passes over India (pictures: NASA).
-- A new timer, Forest waterfall: real water falls into a pool among ferns, and the sun breaks through at zero.
-- A new timer, Rain on leaves: drops strike the leaves and run down them, and one falls with each of the last ten numbers.
-- A new timer, Bell and diya: a mandir's bell swings with each of the last ten numbers, and lamps light up at zero.
-- A new timer, Golden hourglass: golden sand runs down with the time that is left, and the last grain falls at zero.
-- A new timer, Marble gateway: a carved gateway is built round the time, stone by stone, and the sun lights it at zero.
-- A new timer, Fireflies: over a brook in a night forest they wake as the time goes, and at zero they rise to the moon.
-- A new timer, Two worlds: high over a sea of clouds, another Earth comes near and fills the sky; morning goes over it, and at zero the clouds light up where the two meet (pictures: NASA). It is an opening too.
-- A new timer, Space flight: low over the craters of the Moon, while the Earth rises beside the time (pictures of the Earth: NASA). It is an opening too: the Earth rises before you, and Drashti opens as you fall towards India.
-- A new timer, Saturn’s rings: you drift over them and sink among their pieces of ice as the time falls.
-- Six new timers of the sky and the water: Himalayan sunrise, Diyas on the river, Lotus at dawn, Sea at sunset, Northern lights and Above the clouds. Their light comes or goes with the time, and is at its fullest at zero.
-- The timer Elephant’s bath is made anew, with real skin, enamel and water. The joke is the same.
 - Faster, most of all on a slower computer: Drashti opens sooner after the token, the switch of the window’s colours answers sooner, and a timer’s Style… window opens without stuttering.
 - Update all the computers of one hall together, before a sabha, never during one.
 - On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it.

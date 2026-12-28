@@ -157,7 +157,7 @@ test('the Opening preview waits for its photo and starts all tracks on one two-s
     // the whole's fade.
     expect(timing.starts).toEqual([start, start, start]);
     expect(start).toBeGreaterThanOrEqual(timing.readyAt);
-    expect(Math.max(...timing.ends)).toBe(2000);
+    expect(Math.max(...timing.ends)).toBe(OPENING_MS);
   } finally {
     await app.close();
   }

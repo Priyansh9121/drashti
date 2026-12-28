@@ -2,8 +2,12 @@ import type { TimerShow } from '../../../../shared/messages-and-timers/timer-loo
 import { chicks } from './chicks/chicks';
 import { hourglass, hourglassTime } from './hourglass/hourglass';
 import { fireflies, flyTime } from './fireflies/fireflies';
+import { valley, valleyTime } from './valley/valley';
+import { dunes, dunesTime } from './dunes/dunes';
+import { feather, featherTime } from './feather/feather';
+import { reef, reefTime } from './reef/reef';
 import { marble, marbleTime } from './marble/marble';
-import { circle, circleTime } from './others/circle';
+import { circle, circleTime } from './circle/circle';
 import { crystal } from './crystal/crystal';
 import { crystalRow } from './crystal/crystal-plain';
 import { cubes, cubesTime } from './others/cubes';
@@ -82,6 +86,10 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   hourglass,
   marble,
   fireflies,
+  valley,
+  dunes,
+  feather,
+  reef,
   two,
   space,
   rings,
@@ -118,8 +126,8 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   mandir: (f) => cells(f, mandirTime(f), 0.02),
   flight: (f, ctx) => cells(f, flightTime(f, ctx)),
   garland: (f, ctx) => cells(f, garlandTime(f, ctx)),
-  rangoli: (f) => cells(f, rangoliTime(f), 0.02),
-  diyas: (f, ctx) => cells(f, diyasTime(f, ctx), 0.02),
+  rangoli: (f) => cells(f, rangoliTime(f)),
+  diyas: (f) => cells(f, diyasTime(f)),
   universes: universesTime,
   hole: (f) => cells(f, holeTime(f)),
   waterfall: (f) => cells(f, fallTime(f)),
@@ -128,6 +136,10 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   hourglass: (f) => cells(f, hourglassTime(f)),
   marble: (f) => cells(f, marbleTime(f)),
   fireflies: (f) => cells(f, flyTime(f)),
+  valley: (f) => cells(f, valleyTime(f)),
+  dunes: (f) => cells(f, dunesTime(f)),
+  feather: (f) => cells(f, featherTime(f)),
+  reef: (f) => cells(f, reefTime(f)),
   two: (f) => cells(f, twoTime(f)),
   space: (f) => cells(f, spaceTime(f)),
   rings: (f) => cells(f, ringsTime(f)),

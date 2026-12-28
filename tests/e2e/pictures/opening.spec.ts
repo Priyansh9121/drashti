@@ -76,8 +76,10 @@ const ASK = { DRASHTI_TEST_OPENING: '1' } as const;
  * before.
  */
 const WINDOWED = { DRASHTI_WINDOWED_OUTPUTS: '1' } as const;
-/** The whole opening: two seconds. */
+/** The whole opening: two seconds until alpha.32, one since. */
 const TWO_SECONDS = OPENING_MS;
+/** Its sound was heard well into its file by then, and no farther than this (s). */
+const [WELL_IN, STOPPED] = [OPENING_MS / 2000, OPENING_MS / 1000 + 0.6];
 /** The most its sound plays at. */
 const GENTLY = OPENING_SOUND_VOLUME;
 /** makeTestTone's placeholder tone at full gain, as the meter reads it (dBFS): about -24. */
@@ -1625,7 +1627,7 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
     ).toBe(true);
     // About two seconds, never the six of its file.
     expect((heard.at(-1)?.t ?? 0) - (heard[0]?.t ?? 0)).toBeLessThanOrEqual(TWO_SECONDS + 300);
-    expect(Math.max(...noted.filter((n) => n.there).map((n) => n.at))).toBeLessThan(2.6);
+    expect(Math.max(...noted.filter((n) => n.there).map((n) => n.at))).toBeLessThan(STOPPED);
     // P_EVIDENCE_V1 (P10, macp9): the same windows after the preview's sound played, to set beside the start's below.
     await pWindowsLine('P10', app, 'preview');
     await app.close();
@@ -1651,38 +1653,43 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
           p10
             ? win
                 .locator('[data-opening-sound]')
-                .evaluate((el: HTMLElement) => ({
-                  done: el.dataset['state'] === 'done' && Number(el.dataset['at']) > 1,
-                  paused: el.dataset['state'] !== 'playing',
-                  t: Number(el.dataset['at'] ?? '0'),
-                  // alpha.28: no element plays it (Web Audio from its bytes); its mark says what an element's fields said:
-                  // decoded (4) or not yet (0), failed (4, as a media error), its file's seconds as buffered, its source.
-                  readyState: Number(el.dataset['decoded'] ?? '0') > 0 ? 4 : 0,
-                  error: el.dataset['state'] === 'failed' ? 4 : null,
-                  ended: el.dataset['state'] === 'done',
-                  level: el.dataset['level'] ?? null,
-                  count: document.querySelectorAll('[data-opening-sound]').length,
-                  // The opening's own player, inside the start cover (OpeningAtStart.tsx): its photo shown or the lamp
-                  // instead (READY_WAIT, OpeningPlayer.tsx), held. The cover itself carries neither (full native #1).
-                  photos:
-                    document
-                      .querySelector('[data-testid="opening-start"] [data-opening-held]')
-                      ?.getAttribute('data-photos') ?? null,
-                  held:
-                    document
-                      .querySelector('[data-testid="opening-start"] [data-opening-held]')
-                      ?.getAttribute('data-opening-held') ?? null,
-                  // rc1's full native #1 read readyState 0 and no error throughout (Mac p2): whether its file was being
-                  // fetched (networkState 2), any of it arrived (buffered to, s), and the scheme it was asked from.
-                  net: el.dataset['state'] === 'loading' ? 2 : 1,
-                  buffered: Number(el.dataset['decoded'] ?? '0'),
-                  scheme: el.dataset['from'] ?? null,
-                }))
+                .evaluate(
+                  (el: HTMLElement, wellIn) => ({
+                    done: el.dataset['state'] === 'done' && Number(el.dataset['at']) > wellIn,
+                    paused: el.dataset['state'] !== 'playing',
+                    t: Number(el.dataset['at'] ?? '0'),
+                    // alpha.28: no element plays it (Web Audio from its bytes); its mark says what an element's fields said:
+                    // decoded (4) or not yet (0), failed (4, as a media error), its file's seconds as buffered, its source.
+                    readyState: Number(el.dataset['decoded'] ?? '0') > 0 ? 4 : 0,
+                    error: el.dataset['state'] === 'failed' ? 4 : null,
+                    ended: el.dataset['state'] === 'done',
+                    level: el.dataset['level'] ?? null,
+                    count: document.querySelectorAll('[data-opening-sound]').length,
+                    // The opening's own player, inside the start cover (OpeningAtStart.tsx): its photo shown or the lamp
+                    // instead (READY_WAIT, OpeningPlayer.tsx), held. The cover itself carries neither (full native #1).
+                    photos:
+                      document
+                        .querySelector('[data-testid="opening-start"] [data-opening-held]')
+                        ?.getAttribute('data-photos') ?? null,
+                    held:
+                      document
+                        .querySelector('[data-testid="opening-start"] [data-opening-held]')
+                        ?.getAttribute('data-opening-held') ?? null,
+                    // rc1's full native #1 read readyState 0 and no error throughout (Mac p2): whether its file was being
+                    // fetched (networkState 2), any of it arrived (buffered to, s), and the scheme it was asked from.
+                    net: el.dataset['state'] === 'loading' ? 2 : 1,
+                    buffered: Number(el.dataset['decoded'] ?? '0'),
+                    scheme: el.dataset['from'] ?? null,
+                  }),
+                  WELL_IN,
+                )
                 .then((read) => p10.read(read))
             : win
                 .locator('[data-opening-sound]')
                 .evaluate(
-                  (el: HTMLElement) => el.dataset['state'] === 'done' && Number(el.dataset['at']) > 1,
+                  (el: HTMLElement, wellIn) =>
+                    el.dataset['state'] === 'done' && Number(el.dataset['at']) > wellIn,
+                  WELL_IN,
                 ),
         { timeout: 10_000 },
       )
@@ -1699,7 +1706,7 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
   const stopped = await win
     .locator('[data-opening-sound]')
     .evaluate((el: HTMLElement) => ({ at: Number(el.dataset['at']), level: el.dataset['level'] }));
-  expect(stopped.at).toBeLessThan(2.6);
+  expect(stopped.at).toBeLessThan(STOPPED);
   expect(stopped.level).toBe('-100');
   // Never the hall's screens or the show's own sound.
   const output = await outputPage(first.app);
@@ -1918,8 +1925,8 @@ test('on a Mac with one display, a show screen restored over the whole operator 
   // Its sound (the pack test's checks, as it ends by itself here): heard gently, well into its file, and stopped with
   // the two seconds, its file not played on.
   const { heard } = heardGently(await notes());
-  expect(Math.max(...heard.map((n) => n.at)), 'played well into its file').toBeGreaterThan(1);
-  expect(Math.max(...heard.map((n) => n.at)), 'stopped as the two seconds ended').toBeLessThan(2.6);
+  expect(Math.max(...heard.map((n) => n.at)), 'played well into its file').toBeGreaterThan(WELL_IN);
+  expect(Math.max(...heard.map((n) => n.at)), 'stopped as the two seconds ended').toBeLessThan(STOPPED);
   await app.close();
 });
 

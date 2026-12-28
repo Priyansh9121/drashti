@@ -1,7 +1,7 @@
 import { mix, unit } from '../kit';
 
 /*
- * What the rangoli is made of (alpha.31): rings about an empty middle, each with its own fold, in the way of Gujarat's
+ * What the rangoli is made of (alpha.31; our Blender scene, rangoli.py, lays the same): rings about an empty middle, each with its own fold, in the way of Gujarat's
  * floors: dotted borders, a lotus, mango leaves in pairs with a bud between them, a chain, and the petals of the rim. Every
  * part is said once, as a distance from the middle (1: the rim) and an angle within its sector, and laid as many times as
  * its ring is folded. In the order they are strewn: what lies uppermost first, then the ground round it.
@@ -15,15 +15,6 @@ export const INKS: Record<Ink, string> = {
   vermilion: '#d92f17',
   indigo: '#2b43a8',
 };
-/** The same powders lit from within: each keeps its own colour, where one light over all would make lemon and violet. */
-export const ALIGHT: Record<Ink, string> = {
-  white: '#fffdf4',
-  yellow: '#ffcd42',
-  saffron: '#ffa038',
-  vermilion: '#ff5530',
-  indigo: '#2f55cc',
-};
-
 /** From the middle, and about it from the sector's own middle. */
 export type Polar = readonly [r: number, a: number];
 interface Part {

@@ -209,7 +209,7 @@ describe('a timer drawn in dots (alpha.31)', () => {
       null,
     ]);
     expect(TIMER_SHOWS.map((digits) => showOf({ digits }))).toEqual([...TIMER_SHOWS]);
-    expect(TIMER_SHOWS).toHaveLength(46);
+    expect(TIMER_SHOWS).toHaveLength(50);
     expect(new Set(Object.values(DIGITS_NAMES)).size).toBe(TIMER_DIGITS.length);
     for (const digits of TIMER_SHOWS) expect(readTimerLook(look({ digits }))).toEqual(look({ digits }));
   });
