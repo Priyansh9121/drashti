@@ -127,7 +127,7 @@ for (const name of wanted) {
   const computer = COMPUTERS[name];
   if (!computer) throw new Error(`A31_COMPUTERS: no “${name}”`);
   test(`an evening’s presses on ${name}`, async () => {
-    test.setTimeout(600_000);
+    test.setTimeout(240_000);
     const old = oldComputer(computer.pc);
     let app: ElectronApplication | null = null;
     const late: string[] = [];
@@ -220,12 +220,19 @@ for (const name of wanted) {
           2500,
         );
         await expect(win.getByTestId('simple-mode')).toHaveCount(0);
-        for (const stop of ['Night', 'Sunrise']) {
-          await press('day-key');
+        // The tests start in Night: Sunrise first, or the first press would only close the switch.
+        for (const stop of ['Sunrise', 'Night']) {
           const at = win.getByTestId('day-switch').first().getByRole('radio', { name: stop, exact: true });
-          await expect(at).toBeVisible();
-          await letTimePass(win, 700, 'the switch is open');
-          await act(`colour ${stop}, ${round}`, () => at.click(), 200, 2000);
+          // On a slowed computer it may close again as it opens: then it is pressed again, as a hand would.
+          await expect(async () => {
+            if ((await win.getByTestId('day-switch').count()) === 0) await press('day-key');
+            await at.hover({ timeout: 3000 });
+            await letTimePass(win, 1200, 'the switch is open, the hand on it');
+            await expect(at).toBeVisible({ timeout: 100 });
+          }).toPass({ timeout: 30_000 });
+          await expect(at).not.toBeChecked();
+          await act(`colour ${stop}, ${round}`, () => at.click({ timeout: 10_000 }), 200, 2000);
+          await expect(at).toBeChecked();
           await away();
           // It closes once the hand has left it.
           await expect(win.getByTestId('day-switch')).toHaveCount(0);
