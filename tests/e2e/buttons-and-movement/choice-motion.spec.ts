@@ -52,6 +52,10 @@ for (const id of ['s58', 's37'])
       expect(
         await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), id),
       ).toEqual({ ok: true });
+      // The plain switches: a new install starts with the drawn ones (alpha.32), which move in their own ways.
+      expect(
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setSwitches('plain')),
+      ).toEqual({ ok: true });
       const fixture = await win.evaluate(async () => {
         const d = (globalThis as PageGlobals).drashti;
         const deck = await d.library.newFromWords('Choice motion proof', 'જય સ્વામિનારાયણ\n\nઅગામી સ્લાઇડ');
