@@ -14,7 +14,7 @@ import {
   setUpScreen,
 } from '../helpers/helpers';
 import { oldComputer } from '../helpers/old-computer';
-import { makeSlides } from '../helpers/shows/placeholder-slides';
+import { engineState, goLive, makeSlides } from '../helpers/shows/placeholder-slides';
 
 /*
  * What a volunteer does all evening, on the computers a mandir has (alpha.32; the owner, 29 Dec 2026: "build tests that
@@ -34,12 +34,13 @@ import { makeSlides } from '../helpers/shows/placeholder-slides';
  * One line each in A31_OUT (a .jsonl), with A31_BUILD's name, so that builds can be held side by side. It judges the
  * answers alone, and only with A31_JUDGE=1: 200 ms nothing live, 120 ms for Next.
  */
+const CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
 const COMPUTERS: Readonly<Record<string, { pc: string; env?: Record<string, string> }>> = {
-  imac2019: { pc: 'cdp4', env: { DRASHTI_TEST_BRISK: '1' } },
-  mac2015: { pc: 'cdp6', env: { DRASHTI_TEST_BRISK: '1', DRASHTI_TEST_PERFORMANCE: 'light' } },
+  imac2019: { pc: 'cdp4', env: { ...CHIP, DRASHTI_TEST_BRISK: '1' } },
+  mac2015: { pc: 'cdp6', env: { ...CHIP, DRASHTI_TEST_BRISK: '1', DRASHTI_TEST_PERFORMANCE: 'light' } },
   officepc: { pc: 'cdp4,nochip,auto' },
   weakpc: { pc: 'cdp6,nochip,auto,disk10' },
-  this: { pc: '' },
+  this: { pc: '', env: CHIP },
 };
 const wanted = (process.env['A31_COMPUTERS'] ?? Object.keys(COMPUTERS).join(',')).split(',');
 const OUT = process.env['A31_OUT'];
@@ -158,7 +159,7 @@ for (const name of wanted) {
               targetTime: null,
               allowsOverrun: false,
               look,
-            } as never);
+            });
         },
         TIMER_SHOWS.slice(0, 3).map((digits) => ({ ...DEFAULT_TIMER_LOOK, digits })),
       );
@@ -166,8 +167,15 @@ for (const name of wanted) {
         win,
         'Placeholder slides',
         Array.from({ length: 12 }, () => ({})),
-        { kind: 'fade', durationMs: 300 } as never,
+        { kind: 'dissolve', durationMs: 300 },
       );
+      // Chosen in the library, as an operator's is: Next is that one's.
+      const chosen = (await openLibrary(win))
+        .getByTestId('presentation-row')
+        .filter({ hasText: 'Placeholder slides' });
+      await chosen.click();
+      await expect(chosen).toHaveAttribute('aria-current', 'true');
+      await closeLibrary(win);
       // What is made ready while the window rests is over.
       await letTimePass(win, 10_000, 'the start is over');
       await old.slow(app);
@@ -219,20 +227,16 @@ for (const name of wanted) {
           await letTimePass(win, 700, 'the switch is open');
           await act(`colour ${stop}, ${round}`, () => at.click(), 200, 2000);
           await away();
+          // It closes once the hand has left it.
+          await expect(win.getByTestId('day-switch')).toHaveCount(0);
+          await letTimePass(win, 700, 'the switch is closed');
         }
       }
-      await win.evaluate(
-        (id) =>
-          (globalThis as PageGlobals).drashti.engine.dispatch({
-            type: 'goLive',
-            presentationId: id,
-            slideIndex: 0,
-          } as never),
-        deck,
-      );
+      await goLive(win, deck, 0);
       await letTimePass(win, 1500, 'the first slide is up');
       for (let n = 1; n <= 8; n++)
         await act(`Next ${String(n)}`, () => win.keyboard.press('Space'), 120, 500);
+      expect((await engineState(win)).layers.slide?.slideIndex, 'eight presses, eight slides').toBe(8);
       if (JUDGED) expect(late, `pressed on ${name}`).toEqual([]);
     } finally {
       await app?.close();
