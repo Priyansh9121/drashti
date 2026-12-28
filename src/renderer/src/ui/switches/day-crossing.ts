@@ -117,7 +117,7 @@ export const goStraight = (faces: readonly Element[], from: Stand, to: Stand, ms
 function slide(pressed: Element, stop: number): Promise<void> {
   const to = standAt(stop);
   const from = now(pressed) ?? to;
-  const ms = LONG[Math.min(3, Math.round(Math.abs(to.at - from.at)))] ?? 900;
+  const ms = paced31(LONG[Math.min(3, Math.round(Math.abs(to.at - from.at)))] ?? 900);
   return go(every(), knobWay(from, to, Math.round(ms / STEP)), ms, CONSOLE_LINEAR30);
 }
 /** The knob alone, while the window takes its new colours at once: an answer to the press, no showpiece. */

@@ -9,7 +9,12 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-console-motion='on'] .word31 > span {
-    animation: word-reveal 500ms var(--a30-out) calc(var(--words-at, 0ms) + var(--word) * 100ms) backwards;
+    animation: word-reveal 320ms var(--a30-out) calc(var(--words-at, 0ms) + var(--word) * 50ms) backwards;
+  }
+  /* On an older computer, as the larger movements (brisk.ts). */
+  html[data-console-motion='on'][data-brisk='true'] .word31 > span {
+    animation-duration: 160ms;
+    animation-delay: calc((var(--words-at, 0ms) + var(--word) * 50ms) / 2);
   }
 }
 @keyframes word-reveal {
