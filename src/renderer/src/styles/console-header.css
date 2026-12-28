@@ -83,7 +83,7 @@
     .console-mode-label-short {
     display: inline;
   }
-  /* The chosen switch between the two words (alpha.32): they stand closer to it than to the groove's ends. */
+  /* The chosen switch between the two words (alpha.32). */
   html[data-arrangement='console'][data-window-look='depth'][data-appearance] .console-mode-switch {
     display: grid;
     flex: none;
@@ -91,10 +91,14 @@
     height: 32px;
     padding-inline: 1px;
   }
-  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
-    [data-drawn]
-    :is(.console-mode-current, [data-console-mode-action]) {
-    min-width: 40px;
+  /* Pro's bar holds the most: in a narrow window its switch says by itself that Simple is off, and what is live keeps its
+     room (tests/e2e/stage/audience-stage.spec.ts). */
+  @media (width < 1280px) {
+    html[data-arrangement='console'][data-window-look='depth'][data-appearance]
+      [data-console-mode='pro'][data-drawn]
+      .console-mode-current {
+      display: none;
+    }
   }
 }
 

@@ -80,6 +80,13 @@ test('Pro / Simple has the chosen switch between its words, which moves as the m
             );
         }
       });
+    // In a narrow window Pro's top bar has the switch and Simple alone, in the room the knob had: what is live needs it.
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setSwitches('ink'));
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    await expect(group.locator('.console-mode-current')).toBeHidden();
+    await expect(group.locator('[data-switch-face]')).toBeVisible();
+    await expect(group.getByText('Simple', { exact: true })).toBeVisible();
+    expect((await group.boundingBox())?.width).toBeLessThanOrEqual(120);
   } finally {
     await app.close();
   }
