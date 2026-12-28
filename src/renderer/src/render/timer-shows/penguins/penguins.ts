@@ -1,221 +1,116 @@
-import type { Casting } from '../others/cast';
-import type { DrawShow, ShowFrame } from '../frame';
-import {
-  between,
-  type Cell,
-  cells,
-  lastSecond,
-  metalFor,
-  RICH_GOLD,
-  settle,
-  smooth,
-  tone,
-  unit,
-} from '../kit';
-import { type Bird, type Ctx, drawBird } from './penguins-bird';
-import { type Actor, CHICK, type Depth, type Scene } from './penguins-crew';
-import { finale, goes, pool, splashes, waiting } from './penguins-go';
-import {
-  drawBrink,
-  drawHill,
-  drawNight,
-  drawWater,
-  fade,
-  flakes,
-  glitter,
-  lamps,
-  layNumber,
-  type Place,
-  placeOf,
-  powder,
-  snowed,
-  veil,
-} from './penguins-snow';
-import { builder, chick, climber, queue } from './penguins-wait';
+import { art } from '../art';
+import type { Box, DrawShow, ShowFrame } from '../frame';
+import { between, cells, lastSecond, quietLabel, resting, smooth, unit } from '../kit';
+import { oneChip } from '../one-chip';
+import { drawQuiet, drawTime } from '../others/carved';
+import crew from '../rendered-pictures/penguins/crew.webp';
+import map from '../rendered-pictures/penguins/map.webp';
+import place from '../rendered-pictures/penguins/place.webp';
+import sits from '../rendered-pictures/penguins/sits.webp';
+import still from '../rendered-pictures/penguins/still.webp';
+import wide from '../rendered-pictures/penguins/wide.webp';
+import { colonOf, newSeen, type Scene, sized } from './penguins-crew';
+import { Penguins, type Seen } from './penguins-gl';
+import { finale, goes, pool, snowGlasses, splashes } from './penguins-go';
+import { FAR, HIGH, type Place, placeOf, WIDE } from './penguins-snow';
+import { builder, chick, climber, queue, seated, waiting } from './penguins-wait';
 
 /*
- * Penguin slide (alpha.31): ten penguins queue at the top of an ice slide, and nobody dares. Each who comes to the front
- * looks over the edge and goes back to the end; one climbs up the slide the wrong way; one builds a penguin of snow; the
- * smallest sits on the time's colon. In the last ten seconds they go, one a second, each in its own way, and the hall
- * counts them into the pool. At zero the smallest gives a tiny hop: the greatest splash of all, and ten pairs of golden
- * sunglasses.
- *
- * All is worked out from `c`, the seconds that are left (below nought after zero), in the hill's own pixels
- * (1920 x 1080).
+ * Penguin slide (alpha.31, from a Blender render since alpha.32): ten penguins queue at the top of a slide of ice, and nobody
+ * dares. Each who comes to the front looks over the edge and goes back to the end; one climbs up the slide the wrong way; one
+ * builds a penguin of snow; the smallest sits on the time's colon. In the last ten seconds they go, one a second, each in its
+ * own way. At zero the smallest gives a tiny hop: the greatest splash of all, and ten pairs of golden sunglasses.
  */
+const chip = oneChip('penguins', () => new Penguins());
+const ART = art('penguins', { place, wide, map, crew, still, sits }, chip, ['still', 'wide', 'sits']);
 
-// ---- the time -------------------------------------------------------------------------------------
+const hush = '#070c1e';
+const seen: Seen = newSeen();
+const scene: Scene = { c: 0, t: 0, seen };
 
-const CAST = (f: ShowFrame): Casting => {
-  const metal = metalFor(f, RICH_GOLD);
-  return {
-    metal,
-    round: 0.034,
-    deep: 0.05,
-    sides:
-      f.warn === null && f.color === null
-        ? ['#2b5cc9', '#0b1748']
-        : [tone(metal[4], 0.05), tone(metal[4], -0.5)],
-    under: '#9cc4ff',
-    edge: '#24427e',
-    hot: '#ffffff',
-    poured: 0.12,
-  };
-};
-/** The new number drops into the snow and gives a little; the old one has sunk in it. */
-function numbers(ctx: Ctx, s: Scene): void {
-  const { f, p, time } = s;
-  const cast = CAST(f);
-  const age = f.since;
-  const down = between(age, 0, 130);
-  // Never from above the numbers' own place, where a label may stand.
-  const fall = (cell: Cell): { a: number; up: number; flat: number } => ({
-    a: smooth(unit(age / 60)),
-    up: (1 - down ** 1.6) * Math.max(0, Math.min(0.2 * cell.h, cell.y - p.lid)),
-    flat: age > 120 ? 0.075 * Math.exp(-(age - 120) / 70) * Math.cos((age - 120) / 42) : 0,
-  });
-  const sink = {
-    a: 1 - smooth(between(age, 10, 90)),
-    up: -0.1 * settle(age / 150),
-    flat: 0.2 * unit(age / 110),
-  };
-  const alone = lastSecond(f);
-  const old: readonly Cell[] =
-    !Number.isFinite(age) || age > 150
-      ? []
-      : f.past !== null
-        ? standing(f, p, '1', true)
-        : alone !== null
-          ? alone < 10
-            ? standing(f, p, String(alone + 1), true)
-            : standing(f, p, f.was, false)
-          : time.filter((cell) => cell.changed).map((cell) => ({ ...cell, ch: cell.was }));
-  const land = age < 450 && Number.isFinite(age);
-  if (f.past !== null) {
-    for (const cell of old)
-      layNumber(ctx, snowed(ctx, f, cell, cell.ch, cast), cell, { ...sink, up: sink.up * cell.h });
-    // 0:00, for one that stays, drops in at once and whole.
-    for (const cell of time)
-      layNumber(ctx, snowed(ctx, f, cell, cell.ch, cast), cell, land ? fall(cell) : {});
-    return;
+/** What is seen at a moment; told into the same object each time. */
+export function penguinsView(f: ShowFrame, p: Place = placeOf(f)): Seen {
+  const past = resting(f.past ?? 0) / 1000;
+  // A clock and a count up have no end: a queue that never dares.
+  const c = f.left === null ? 3600 - ((f.t / 1000) % 3500) : f.past === null ? f.left / 1000 : -past;
+  const t = f.t - (f.past ?? 0) + past * 1000;
+  const s = scene;
+  [s.c, s.t] = [c, t];
+  seen.many = seen.row = seen.thrown = 0;
+  seen.seconds = (t / 1000) % 3600;
+  const last = f.left === null ? 0 : 1;
+  seen.dusk =
+    f.left === null
+      ? 0.2
+      : c > 0
+        ? 0.1 + 0.9 * smooth(1 - f.share)
+        : mixed(1, 0.25, smooth(unit((past - 0.4) / 1.6)));
+  // The sea comes up before the ice as the first of them goes in, and heaves at zero.
+  seen.water = 1108 - 62 * last * smooth(between(-c, -12.5, -9));
+  seen.heave = 14 * smooth(unit((past - 0.3) / 0.25)) * (1 - smooth(unit((past - 0.6) / 1.6)));
+  seen.snow = 0.7 + 0.3 * last * smooth(between(-c, -60, -10));
+  // At zero what flies stays under the time that stays, and calm behind words.
+  const calm = f.message ? 0.62 : 1;
+  const room = p.high || f.text === '';
+  if (c > 0) {
+    queue(s);
+    waiting(s);
+    climber(s);
   }
-  for (const cell of old)
-    if (cell.ch.trim() !== '')
-      layNumber(ctx, snowed(ctx, f, cell, cell.ch, cast), cell, { ...sink, up: sink.up * cell.h });
-  for (const cell of time) {
-    const moves = land && (alone !== null || cell.changed);
-    layNumber(ctx, snowed(ctx, f, cell, cell.ch, cast), cell, moves ? fall(cell) : {});
+  builder(s, f.share, f.left);
+  if (c <= 0) snowGlasses(s, 100, 857, sized(5.6));
+  if (c > 0) {
+    chick(s, c > 10 ? null : seatOf(f, p), p);
+    goes(s);
   }
-  if (!land) return;
-  for (const cell of time)
-    if (alone !== null || cell.changed)
-      powder(
-        ctx,
-        { ...p, x: (v) => v, y: (v) => v, k: 1 },
-        cell.x + cell.w / 2,
-        cell.y + cell.h * 0.9,
-        age - 110,
-        cell.w * 0.75,
-        7,
-      );
+  splashes(s, calm, room, false);
+  seen.row = seen.many;
+  if (c > 0) pool(s);
+  else finale(s, calm, room);
+  splashes(s, calm, room, true);
+  return seen;
 }
-const standing = (f: ShowFrame, p: Place, text: string, alone: boolean): Cell[] =>
-  cells({ ...f, text, was: text }, alone ? p.great : p.time);
-
-/** A bird in the water up to `level`: the water goes round it, darkens what is just under, and ripples at its front. */
-function wade(ctx: Ctx, f: ShowFrame, bird: Bird, level: number): void {
-  const [rx, ry] = [0.36 * bird.size * (bird.wide ?? 1), 0.075 * bird.size];
-  const y = level - ry * 0.4;
-  if (bird.y < level - ry) {
-    drawBird(ctx, bird);
-    return;
-  }
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, f.w, y);
-  ctx.ellipse(bird.x, y, rx, ry, 0, 0, Math.PI);
-  ctx.clip();
-  drawBird(ctx, bird);
-  ctx.restore();
-  if (bird.y - bird.size > level) return;
-  ctx.lineWidth = 0.022 * bird.size;
-  ctx.strokeStyle = 'rgba(232, 243, 255, 0.85)';
-  ctx.beginPath();
-  ctx.ellipse(bird.x, y, rx, ry, 0, 0.06, Math.PI - 0.06);
-  ctx.stroke();
-  ctx.lineWidth = 0.012 * bird.size;
-  ctx.strokeStyle = 'rgba(150, 195, 255, 0.5)';
-  ctx.beginPath();
-  ctx.ellipse(bird.x, y + ry * 0.35, rx * 1.22, ry * 1.35, 0, 0.35, Math.PI - 0.35);
-  ctx.stroke();
-}
-
-function draw(ctx: Ctx, s: Scene, actors: readonly Actor[], depth: Depth): void {
-  const { p, f } = s;
-  for (const { depth: own, bird, wet, behind, before } of actors) {
-    if (own !== depth) continue;
-    behind?.(ctx);
-    if (bird.size > 0) {
-      if (wet !== undefined) wade(ctx, f, bird, p.y(wet));
-      else drawBird(ctx, bird);
-    }
-    before?.(ctx);
-  }
-}
+const mixed = (a: number, b: number, p: number): number => a + (b - a) * p;
+/** The colon that the smallest sits on; as it leaves, the one that was there. */
+const seatOf = (f: ShowFrame, p: Place) =>
+  lastSecond(f) === null
+    ? colonOf(cells(f, p.time))
+    : f.since < 900 && f.was.includes(':')
+      ? colonOf(cells({ ...f, text: f.was }, p.time))
+      : null;
 
 export const penguins: DrawShow = (ctx, f) => {
   const p = placeOf(f);
-  // A clock and a count up have no end: a queue that never dares.
-  const c = f.left === null ? 3600 - ((f.t / 1000) % 3500) : f.past === null ? f.left / 1000 : -f.past / 1000;
-  const alone = lastSecond(f);
-  const time =
-    f.text === ''
-      ? []
-      : alone === null
-        ? cells(f, p.time)
-        : cells({ ...f, text: String(alone), was: '' }, p.great);
-  const s: Scene = { f, p, c, t: f.t, time };
-  const actors: Actor[] = [];
-  if (c > 0) {
-    actors.push(...queue(s), ...waiting(s));
-    const one = climber(s);
-    if (one) actors.push(one);
-    for (let i = 0; i < CHICK; i++) {
-      const run = goes(s, i);
-      if (run) actors.push(run);
+  const own = chip.here();
+  const drawn = own?.draw(f.w, f.h, penguinsView(f, p), p) ?? false;
+  if (drawn && own) ctx.drawImage(own.canvas, 0, 0);
+  else {
+    // At rest they stand and wait. Over the picture its sky goes on, and beside it its sky and its sea.
+    const [x, y, w, h] = [-p.left * p.k, -p.top * p.k, WIDE * p.k, HIGH * p.k];
+    ctx.fillStyle = '#20375f';
+    ctx.fillRect(0, 0, f.w, f.h);
+    if (p.across > WIDE + 1) ctx.drawImage(ART.wide, x + FAR.left * p.k, y, FAR.wide * p.k, h);
+    ctx.drawImage(ART.still, x, y, w, h);
+    if (y > 0) {
+      const g = ctx.createLinearGradient(0, 0, 0, y + h * 0.1);
+      for (const [at, a] of [
+        [0, 1],
+        [y / (y + h * 0.1), 1],
+        [1, 0],
+      ] as const)
+        g.addColorStop(at, `rgba(32, 55, 95, ${String(a)})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, f.w, y + h * 0.1);
     }
-    const small = chick(s);
-    if (small) actors.push(small);
-    actors.push(...pool(s));
-  } else actors.push(...finale(s));
-  actors.push(...builder(s));
-
-  drawNight(ctx, f, p);
-  draw(ctx, s, actors, 'back');
-  drawHill(ctx, f, p);
-  // The last minute lights the lamps along the slide, one every five seconds; whoever slides by makes them flare.
-  const passing = actors.filter((a) => a.depth === 'slide').map((a) => a.bird.x / p.x(1));
-  lamps(ctx, p, f.left === null ? 0 : c <= 0 ? 10 : (62 - c) / 5, f.t, passing);
-  draw(ctx, s, actors, 'time');
-  draw(ctx, s, actors, 'queue');
-  // Whoever is on the upper run is behind its rim; whoever is on the lower one, before that and behind the lower rim.
-  const high = (a: Actor): boolean => a.bird.y < p.y(740);
-  const low = (a: Actor): boolean => !high(a);
-  draw(ctx, s, actors.filter(high), 'slide');
-  drawBrink(ctx, f, p, 'upper');
-  draw(ctx, s, actors.filter(low), 'slide');
-  drawBrink(ctx, f, p, 'lower');
-  drawWater(ctx, f, p);
-  if (f.message && f.past !== null) veil(ctx, f, smooth(between(f.past, 100, 500)));
-  splashes(ctx, s, false);
-  draw(ctx, s, actors, 'front');
-  draw(ctx, s, actors, 'pool');
-  draw(ctx, s, actors, 'air');
-  splashes(ctx, s, true);
-  // Before them all, always: nobody and no water hides a digit.
-  numbers(ctx, s);
-  const minute = f.left === null ? 0 : f.past === null ? smooth(between(-c, -60, -10)) : 1;
-  flakes(ctx, f, Math.round(16 + 34 * minute), 1.5, 95, f.t);
-  fade(ctx, f);
-  if (f.past !== null) glitter(ctx, f, smooth(between(f.past, 500, 1100)), f.message ? 1 : 0.3);
+  }
+  quietLabel(ctx, f, 0.8);
+  if (f.message) drawQuiet(ctx, f, hush, 0.9 * smooth(unit((f.past ?? 0) / 700)));
+  drawTime(ctx, f, p.time, p.great, { hush, quiet: 0, from: 1.14, to: 0.74 });
+  // On the still it stands beside the slide.
+  const leaves = lastSecond(f) === null ? 0 : unit((10_000 - (f.left ?? 0)) / 130);
+  const colon = drawn && f.past === null && leaves < 1 ? seatOf(f, p) : null;
+  if (colon) seated(ctx, ART.sits, colon, f.t, f.since, 1 - leaves);
 };
+
+/** Where the time stands. */
+export const penguinsTime = (f: ShowFrame): Box => placeOf(f).time;

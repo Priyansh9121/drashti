@@ -136,8 +136,8 @@ For everyone:
 - **Sleepy lion**: a lion cub sleeps with the time lying on him, and a butterfly teases him. At zero he roars out leaves and confetti, and then comes a tiny hiccup. He hides behind a paw, then waves, the butterfly on his head.
 - **Popcorn**: corn kernels take a bath in a hot copper pot, in a kitchen at evening. In the last ten seconds one pops and flies out each second. At zero the lid goes and the rest pop. One sleeps through it all, and pops last.
 - **Elephant’s bath**: a little elephant hangs out over the side of a bath that is far too small, a duck on his head. The bath has a steamed-up window, and the water in it rises as the time goes. In the last ten seconds he drinks it all. At zero he blows it out again, over everything.
-- **Tortoise and hare**: the tortoise walks on and never stops. The hare plays about, then falls asleep. At zero the tortoise stretches his neck and wins by a nose. The cup is far too large for him, and the hare lifts him onto his head.
-- **Penguin slide**: ten penguins wait at the top of an ice slide, and nobody dares. In the last ten seconds they go, one by one. At zero the smallest hops in with the greatest splash, and all ten wear golden sunglasses.
+- **Tortoise and hare**: on a country path in the early morning the tortoise walks on and never stops. The hare plays about, then falls asleep. At zero the tortoise stretches his neck and wins by a nose. The cup is far too large for him, and the hare lifts him over his head.
+- **Penguin slide**: ten penguins wait at the top of an ice slide over an evening sea, and nobody dares. One climbs up the wrong way, one builds a penguin of snow, and the smallest sits on the time. In the last ten seconds they go, one by one. At zero the smallest hops in with the greatest splash, and all ten wear golden sunglasses.
 
 Good to know:
 
