@@ -993,13 +993,18 @@ async function quiet(win: Page): Promise<void> {
   await letTimePass(win, 900, 'nothing has changed for longer than the layer waits after a show change');
 }
 
-/** Every animation running in the window now that is not a leaving copy's: its target and length. */
+/**
+ * Every animation running in the window now that is not a leaving copy's: its target and length. The keys the owner asked
+ * to move while there is nothing to go on with (alpha.32, ui/buttons/floating.css) have their own four movements.
+ */
 const running = (win: Page) =>
   win.evaluate(() =>
     document.getAnimations().flatMap((a) => {
       const effect = a.effect as KeyframeEffect | null;
       const target = effect?.target;
       if (!target || target.closest('[data-leaving-host]')) return [];
+      const name = (a as CSSAnimation).animationName;
+      if (/^floating-(lift|shadow|import|new)$/u.test(name) && target.closest('[data-floating]')) return [];
       const what = `${target.getAttribute('data-testid') ?? target.tagName}${effect.pseudoElement ?? ''}`;
       return [{ what, ms: Number(effect.getComputedTiming().duration ?? 0) }];
     }),
