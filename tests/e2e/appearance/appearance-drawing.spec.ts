@@ -110,16 +110,11 @@ for (const { family, list } of FAMILY_IDS) {
         await chooseMenuItem(app, `appearance-${a.id}`);
         await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
         await plainHeader(win.getByTestId('app-header'), 'Drashti', a);
-        // Empty places: no lamp since 11 Dec 2026 (the owner: "Both of those"), their own icon, with no light behind
-        // it.
-        const playlists = win.getByText('No playlists yet');
-        await expect(playlists).toBeVisible();
-        const empty = win.locator('.lamp-empty').filter({ has: playlists });
+        // The empty playlist list: New playlist alone (alpha.32), no lamp since 11 Dec 2026, and no light behind it.
+        const empty = win.getByRole('group', { name: 'No playlists yet' });
+        await expect(empty).toHaveText('New playlist');
         await expect(empty.locator(PICTURES)).toHaveCount(0);
-        // Re-pinned 12 Dec 2026 (alpha.28 UI P2, was one svg in all): its icon on the empty places' tile, and its way
-        // on's, New playlist's.
-        await expect(empty.locator('[data-empty-tile] svg')).toHaveCount(1);
-        await expect(empty.locator('svg')).toHaveCount(2);
+        await expect(empty.locator('svg')).toHaveCount(1);
         expect(await style(empty, 'content', '::before')).toBe('none');
         // Drashti's Blender picture where it stays, About (alpha.28, ui29 P13): this appearance's light or dark.
         await chooseMenuItem(app, 'about');

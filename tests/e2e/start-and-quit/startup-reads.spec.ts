@@ -105,7 +105,7 @@ async function opened(
   return { app, win };
 }
 
-test('Pro Mode: playlists that could not be read say so with Try again, never “No playlists yet”', async () => {
+test('Pro Mode: playlists that could not be read say so with Try again, never as if there were none', async () => {
   const userData = await libraryWithPlaylist();
   const { app, win } = await opened({ DRASHTI_TEST_UNREADABLE: 'playlists' }, userData);
   const panel = win.getByTestId('playlists');
@@ -113,12 +113,12 @@ test('Pro Mode: playlists that could not be read say so with Try again, never �
   await expect(unread).toBeVisible();
   await expect(unread).toHaveAttribute('role', 'alert');
   await expect(unread).toContainText('Drashti couldn’t read the playlists');
-  await expect(panel.getByText('No playlists yet')).toHaveCount(0);
+  await expect(panel.getByTestId('empty-new-playlist')).toHaveCount(0);
   await expectNoSeriousA11yIssues(win, 'playlists that could not be read, Pro Mode');
   // Try again while it still fails: still said.
   await panel.getByTestId('playlists-try-again').click();
   await expect(unread).toBeVisible();
-  await expect(panel.getByText('No playlists yet')).toHaveCount(0);
+  await expect(panel.getByTestId('empty-new-playlist')).toHaveCount(0);
   // That try has answered (the button waits while it reads).
   await expect(panel.getByTestId('playlists-try-again')).toBeEnabled();
   // It answers: Try again, from the keyboard, brings the playlist and the message goes.

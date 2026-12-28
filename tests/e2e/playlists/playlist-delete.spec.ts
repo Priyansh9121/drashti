@@ -24,14 +24,14 @@ async function deleteFromList(win: Page, name: string): Promise<void> {
   await expect(node(win, name)).toHaveCount(0);
 }
 
-/** What the middle shows: the open playlist's name, a presentation's slides, the steps to start, or nothing. */
+/** What the middle shows: the open playlist's name, a presentation's slides, the greeting with Import, or nothing. */
 async function middleShows(win: Page): Promise<string> {
   const middle = win.getByTestId('column-middle');
   if ((await middle.getByTestId('open-playlist').count()) > 0)
     return `playlist ${(await middle.getByTestId('playlist-title').textContent()) ?? ''}`;
   if ((await middle.getByTestId('slide-grid').count()) > 0)
     return `slides of ${(await middle.getByTestId('slide-grid').getAttribute('data-presentation-id')) ?? ''}`;
-  if ((await middle.getByTestId('start-here').count()) > 0) return 'the steps to start';
+  if ((await middle.getByTestId('start-here').count()) > 0) return 'the greeting with Import';
   if ((await middle.getByTestId('no-playlist-open').count()) > 0) return 'no playlist open';
   return 'nothing';
 }
@@ -71,7 +71,7 @@ test('Pro Mode: the open playlist deleted closes in the middle, never its kirtan
 
   // Deleted while open: the middle closes it, and shows nothing of it (never the kirtan's slides on their own).
   await deleteFromList(win, PLAYLIST);
-  await expect.poll(() => middleShows(win)).toBe('the steps to start');
+  await expect.poll(() => middleShows(win)).toBe('the greeting with Import');
   expect(await middleShows(win)).not.toContain(kirtanId);
   // What was up stays up: deleting a playlist never touches the screens.
   await expect(win.getByTestId('live-text')).toContainText('slide 2 of 5');
@@ -85,7 +85,7 @@ test('Pro Mode: the open playlist deleted closes in the middle, never its kirtan
   await node(win, 'Placeholder youth evening').click();
   await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder youth evening');
   await deleteFromList(win, 'Placeholder youth evening');
-  await expect.poll(() => middleShows(win)).toBe('the steps to start');
+  await expect.poll(() => middleShows(win)).toBe('the greeting with Import');
 
   // A folder holding the open playlist: deleted, the middle closes it.
   const folder = await makePlaylist(win, 'Placeholder week', null, true);
@@ -93,7 +93,7 @@ test('Pro Mode: the open playlist deleted closes in the middle, never its kirtan
   await node(win, 'Placeholder inside').click();
   await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder inside');
   await deleteFromList(win, 'Placeholder week');
-  await expect.poll(() => middleShows(win)).toBe('the steps to start');
+  await expect.poll(() => middleShows(win)).toBe('the greeting with Import');
 
   // The last one, open, with its kirtan chosen: deleted, the middle is empty, never a stale one.
   await node(win, PLAYLIST).click();
@@ -104,11 +104,11 @@ test('Pro Mode: the open playlist deleted closes in the middle, never its kirtan
     .click();
   await deleteFromList(win, PLAYLIST);
   await expect(win.getByTestId('playlist-node')).toHaveCount(0);
-  await expect.poll(() => middleShows(win)).toBe('the steps to start');
+  await expect.poll(() => middleShows(win)).toBe('the greeting with Import');
   await app.close();
 });
 
-test('Simple Mode: the open playlist, the last one, deleted leaves the middle empty, saying none is open, and the list says what each kind is; Undo opens it again', async () => {
+test('Simple Mode: the open playlist, the last one, deleted leaves the middle empty, saying none is open, and the list has New playlist alone; Undo opens it again', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -121,9 +121,7 @@ test('Simple Mode: the open playlist, the last one, deleted leaves the middle em
   const day = (await simple.getByTestId('playlist-title').textContent()) ?? '';
   await deleteFromList(win, day);
   await expect.poll(() => middleShows(win)).toBe('no playlist open');
-  await expect(simple.getByTestId('playlist-tree').getByTestId('what-each-is')).toContainText(
-    'A playlist is the running order: Next puts its rows up one after another.',
-  );
+  await expect(simple.getByTestId('playlist-tree')).toHaveText('New playlist');
   // The main process heard it closed: Simple Mode has no playlist open now (a phone none either).
   expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.simplePlaylist())).toBeNull();
   await win.getByTestId('undo-removal').getByRole('button', { name: 'Undo' }).click();

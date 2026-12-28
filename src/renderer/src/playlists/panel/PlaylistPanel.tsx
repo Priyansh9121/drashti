@@ -29,7 +29,6 @@ import { glideHighlight } from '../../ui/movement/motion';
 import { LineFigure } from '../../ui/drawing/LineFigure';
 import { EmptyState } from '../../ui/panels/States';
 import { useRowsDrawn } from '../../ui/lists/rows-drawn';
-import { useScrolls } from '../../ui/lists/scrolls';
 import { Tooltip } from '../../ui/panels/Tooltip';
 import { TabPanel, Tabs } from '../../ui/panels/Tabs';
 import { Truncate } from '../../ui/lists/Truncate';
@@ -125,7 +124,6 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   // alpha.27 (ui-top11), so the held room is never a gap at the column's edge.
   const help = useWhatIsThis('playlists', { keepRoom: true });
   // The empty list's words scroll in a short window (1024 × 645): the keyboard can scroll them then (ui/lists/scrolls.ts).
-  const [emptyBox, emptyScrolls] = useScrolls();
   // Lively (Session 40): the chosen row's highlight glides from the row chosen before.
   const listRef = useRef<HTMLUListElement>(null);
   const boxBase = useRef<string[]>([]);
@@ -223,17 +221,10 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             column, while the Library's, Media's and the Sabha flow's centre theirs). */}
         {tree.length === 0 && !unread && (
           <div
-            ref={emptyBox}
             data-testid="playlist-tree"
             role="group"
             aria-label="No playlists yet"
-            tabIndex={emptyScrolls ? 0 : undefined}
-            // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2): the window's ring 2 px out lost 4 px
-            // to the column round it where the note scrolls (1024 × 645, Help off), as the Wallpapers' does.
-            className={cx(
-              'playlist-empty flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2',
-              listOver && DROP_AREA,
-            )}
+            className={cx('playlist-empty flex min-h-0 flex-1 flex-col px-2 pb-2', listOver && DROP_AREA)}
             // The library's rows dropped here with no playlist open: a new playlist or folder (Session 60, x36).
             {...listDrop}
           >

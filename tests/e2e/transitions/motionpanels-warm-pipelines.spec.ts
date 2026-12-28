@@ -503,6 +503,19 @@ test('the native empty-playlist border and column corners reuse warmed drawings'
   }
 });
 
+/**
+ * The empty place of the playlist open in the middle, copied, as the window draws it since 11 Dec 2026 (the owner, of its
+ * diya: "Both of those"): its own drawing and words, no picture to wait for. (The empty playlist list's until alpha.32,
+ * which has New playlist alone.)
+ */
+async function emptyPlaylist(win: Page) {
+  const real = win.getByTestId('open-playlist').locator('.lamp-empty');
+  await expect(real).toBeVisible();
+  await expect(real.locator('[data-art], img, [data-testid="unlit-lamp"]')).toHaveCount(0);
+  await expect(real.locator('[data-empty-tile] svg')).toHaveCount(1);
+  return real.evaluateHandle((source) => source.cloneNode(true) as HTMLElement);
+}
+
 for (const cold of [false, true]) {
   test(`native structural paint ${cold ? 'finds no nested empty-state opacity pipeline without startup warming, the lamp gone (the owner, 11 Dec 2026: “Both of those”)' : 'reuses warmed pipelines at ordinary display density'}`, async () => {
     // CI's ordinary-density native raster differs from this Mac's Retina raster.
@@ -524,20 +537,6 @@ for (const cold of [false, true]) {
       await expect
         .poll(() => win.locator('[data-testid="live-preview"] [data-warm-up]').count(), { timeout: 60_000 })
         .toBe(0);
-      // The empty state as the window draws it since 11 Dec 2026 (the owner, of its diya: "Both of those"): its own
-      // icon and words, no picture to wait for (alpha.28's Blender lamp, copied once its cross-fade had ended).
-      const real = win.locator('.lamp-empty').first();
-      await expect(real).toBeVisible();
-      await expect(real.locator('[data-art], img, [data-testid="unlit-lamp"]')).toHaveCount(0);
-      // Its icon on the empty places' tile, and its way on's (New playlist's): re-pinned 12 Dec 2026 (alpha.28 UI P2,
-      // was one svg in all).
-      await expect(real.locator('[data-empty-tile] svg')).toHaveCount(1);
-      await expect(real.locator('svg')).toHaveCount(2);
-      const empty = await win.evaluateHandle(() => {
-        const source = document.querySelector<HTMLElement>('.lamp-empty');
-        if (!source) throw new Error('No native empty state to isolate');
-        return source.cloneNode(true) as HTMLElement;
-      });
       await win.evaluate(async () => {
         const made = await (globalThis as PageGlobals).drashti.playlists.create(
           'Placeholder native border',
@@ -577,18 +576,20 @@ for (const cold of [false, true]) {
         document.body.append(border);
         return border;
       });
+      let empty: Awaited<ReturnType<typeof emptyPlaylist>> | null = null;
       for (const operation of [
         'background',
+        'real-playlist',
         'native-empty',
         'whole-border',
         'repaint-border',
         'half-border',
         'fractional-border',
         'promoted-border',
-        'real-playlist',
         'real-library',
       ]) {
         const file = join(test.info().outputDir, `${operation}.json`);
+        if (operation === 'native-empty') empty = await emptyPlaylist(win);
         await startTrace(app);
         tracing = true;
         await border.evaluate((element, operation) => {
@@ -609,7 +610,7 @@ for (const cold of [false, true]) {
           if (operation === 'promoted-border') element.style.willChange = 'transform';
         }, operation);
         if (operation === 'native-empty')
-          await empty.evaluate((element) => {
+          await empty?.evaluate((element) => {
             element.inert = true;
             element.setAttribute('aria-hidden', 'true');
             element.dataset['motion'] = 'empty';
@@ -641,8 +642,8 @@ for (const cold of [false, true]) {
       await firstKindsHeld?.(win);
       await border.evaluate((element) => element.remove());
       await border.dispose();
-      await empty.evaluate((element) => element.remove());
-      await empty.dispose();
+      await empty?.evaluate((element) => element.remove());
+      await empty?.dispose();
       await test.info().attach('native-structural-paint', {
         body: JSON.stringify(paints, null, 2),
         contentType: 'application/json',
@@ -661,7 +662,9 @@ for (const cold of [false, true]) {
         // the arriving place (alpha.28 P13's c394e369b measured it). With no lamp in the empty places (the owner: "Both
         // of those") the arrival is one translucent surface, and creates none of it.
         expect(
-          paints.find((paint) => paint.operation === 'native-empty')?.pipelines,
+          paints
+            .filter(({ operation }) => operation === 'native-empty' || operation === 'real-playlist')
+            .flatMap((paint) => paint.pipelines),
           'the isolated complete native empty-state arrival, with no lamp, creates no nested alpha kind',
         ).not.toContain(
           'RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ',

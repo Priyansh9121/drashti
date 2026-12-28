@@ -90,26 +90,7 @@ const drawnIn = (win: Page, placeId: string) =>
     };
   }, placeId);
 
-/** Each Start here step: its title on one line, and its button beside its words or wholly under them. */
-const stepsLaidOut = (win: Page) =>
-  win.getByTestId('start-step').evaluateAll((steps) =>
-    steps.map((step) => {
-      const title = step.querySelector('span.block.font-medium');
-      const button = step.querySelector('button')?.getBoundingClientRect();
-      const words = title?.parentElement?.getBoundingClientRect();
-      if (!title || !button || !words) throw new Error('a step without its title, words or button');
-      const range = document.createRange();
-      range.selectNodeContents(title);
-      const lines = new Set(
-        [...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)),
-      ).size;
-      const beside = Math.abs(button.top + button.height / 2 - (words.top + words.height / 2)) <= 0.5;
-      const under = button.top >= words.bottom - 0.5;
-      return { title: title.textContent, titleLines: lines, placed: beside || under };
-    }),
-  );
-
-test('Start here: what is drawn is centred in the middle where it fits, from its top where it does not; its steps’ titles on one line, their buttons beside or under their words', async () => {
+test('Start here: the greeting and Import, and nothing else, centred in the middle where they fit, from their top where they do not', async () => {
   const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -118,7 +99,7 @@ test('Start here: what is drawn is centred in the middle where it fits, from its
   for (const size of SIZES) {
     await sizeOperatorWindow(app, win, size);
     await laidOut(win);
-    // Since the alpha.28 UI pass (P8) the steps stand in Today, the place centred in the middle.
+    // Since the alpha.28 UI pass (P8) it stands in Today, the place centred in the middle.
     const drawn = await drawnIn(win, 'today');
     if (drawn.scrolls) expect.soft(drawn.topInSight, `${at(size)}: its top in sight`).toBe(true);
     else {
@@ -128,11 +109,10 @@ test('Start here: what is drawn is centred in the middle where it fits, from its
         .toBeLessThanOrEqual(1);
       expect.soft(Math.abs(drawn.across), `${at(size)}: centred across`).toBeLessThanOrEqual(1);
     }
-    // Rc6 at 1024 × 645: "Make this week’s / playlist" and "The screens set / themselves" on two lines.
-    for (const step of await stepsLaidOut(win)) {
-      expect.soft(step.titleLines, `${at(size)}: “${step.title}” on one line`).toBe(1);
-      expect.soft(step.placed, `${at(size)}: “${step.title}”'s button beside or under its words`).toBe(true);
-    }
+    // The owner, 28 Dec 2026: "keep nothing in middle, just jai swaminarayan, and just an import button".
+    expect
+      .soft(await win.getByTestId('today').innerText(), `${at(size)}: all its words`)
+      .toMatch(/^જય સ્વામિનારાયણ\s+Import…$/u);
   }
   // The Sabha flow with no PDF chosen: its empty place centred in the panel's body, as the Library's is in its own
   // (rc6: 175 px above the middle, at the body's top). By its box: its icon's strokes sit 1.4 px down their own box.
@@ -228,7 +208,7 @@ test('an empty place’s icon (its unlit lamp until 11 Dec 2026): what is drawn 
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
-  await expect(win.getByText('No playlists yet')).toBeVisible();
+  await expect(win.getByTestId('empty-new-playlist')).toBeVisible();
   const sheet = await openLibrary(win);
   await expect(sheet.getByText('The library is empty')).toBeVisible();
   let figures = 0;
@@ -238,8 +218,7 @@ test('an empty place’s icon (its unlit lamp until 11 Dec 2026): what is drawn 
     const places = await lampPlaces(win);
     expect(places.map((p) => p.title)).toContain('The library is empty');
     for (const place of places) {
-      // Rc6: 17.1 px more above (the 44 px lamp drawn 212/544 of its size down its box). Its box fits it ("No
-      // playlists yet") or is the sheet's height and centres it ("The library is empty").
+      // Rc6: 17.1 px more above (the 44 px lamp drawn 212/544 of its size down its box). Its box fits it or is the sheet's height and centres it ("The library is empty").
       expect
         .soft(
           Math.abs(place.uneven),

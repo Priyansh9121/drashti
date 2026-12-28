@@ -1,5 +1,5 @@
 import { CONSOLE_LINEAR30 } from '../console/console-motion';
-import { holedCut31 } from '../cards/stage';
+import { holedCut31 } from '../cards/holed-cut';
 import { showpiece31 } from './showpiece';
 import './window-change.css';
 

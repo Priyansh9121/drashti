@@ -89,9 +89,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :root[data-opened][data-chip='yes'][data-window-visible='yes']:is(
-      [data-interface-motion='calm'],
-      [data-interface-motion='lively']
+  :root[data-opened][data-chip='yes'][data-window-visible='yes'][data-interface-motion]:not(
+      [data-interface-motion='off']
     )
     [data-floating] {
     & > .floating-key {
@@ -116,8 +115,10 @@
     & svg > path {
       animation-delay: var(--floating-turn, 0s);
     }
-    &:is(:hover, :focus-within, :has([aria-expanded='true'])) :is(.floating-key, path),
-    &:is(:hover, :focus-within, :has([aria-expanded='true']))::after {
+    &:is(:hover, :focus-within, :has(> .floating-key > [aria-expanded='true'])) > .floating-key,
+    &:is(:hover, :focus-within, :has(> .floating-key > [aria-expanded='true']))::after,
+    &:is(:hover, :focus-within) path,
+    & [aria-expanded='true'] path {
       animation-play-state: paused;
     }
   }

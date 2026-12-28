@@ -18,10 +18,13 @@ test('an empty place’s figure answers the mouse, rests, and gives its room to 
     await operatorReady(win);
     await livelyOnAChip(win);
     await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
-    const words = win.getByText('No playlists yet');
+    // The playlists' own place has no figure since alpha.32: a new playlist's, open in the middle.
+    await win.getByTestId('empty-new-playlist').click();
+    await win.keyboard.press('Enter');
+    const words = win.getByTestId('open-playlist').getByText('This playlist is empty');
     const empty = win.locator('.lamp-empty').filter({ has: words });
     const figure = empty.locator('[data-line-figure="shelf"]');
-    const wayOn = empty.getByTestId('empty-new-playlist');
+    const wayOn = empty.getByRole('button', { name: 'Add files…' });
     await expect(figure).toBeVisible();
     await expect(wayOn).toBeInViewport({ ratio: 1 });
     /** Its whole drawing, as text. */

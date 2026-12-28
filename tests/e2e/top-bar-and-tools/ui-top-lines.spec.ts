@@ -609,29 +609,20 @@ test('the left column’s focus rings are whole: the empty playlists note, which
   });
   expect(least.height, 'the window keeps a least height').toBeGreaterThan(400);
   const note = win.locator('[data-left-column] [data-testid="playlist-tree"][aria-label="No playlists yet"]');
-  const more = note.getByTestId('what-each-is-more');
   for (const help of [false, true]) {
     if (help) await helpOn(win);
     for (const size of [CI_WINDOW, least])
-      for (const layout of ACTIVE_LAYOUTS)
-        for (const unfolded of [false, true]) {
-          await sizeOperatorWindow(app, win, size);
-          await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
-          await expect(note).toBeVisible();
-          if ((await more.evaluate((el) => (el as HTMLDetailsElement).open)) !== unfolded)
-            await more.locator('summary').click();
-          await expect.poll(() => more.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(unfolded);
-          const where = `${layout} at ${String(size.width)} × ${String(size.height)}, Help ${help ? 'on' : 'off'}${unfolded ? ', what each kind is unfolded' : ''}`;
-          // Read once laid out (a frame for the note's own resize observer, ui/lists/scrolls.ts).
-          await win.evaluate(
-            () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-          );
-          expect(
-            await note.evaluate((el) => el.scrollHeight - el.clientHeight),
-            `${where}: the note does not scroll`,
-          ).toBeLessThanOrEqual(1);
-          await expect(note, `${where}: so it is no tab stop`).not.toHaveAttribute('tabindex');
-        }
+      for (const layout of ACTIVE_LAYOUTS) {
+        await sizeOperatorWindow(app, win, size);
+        await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
+        await expect(note).toHaveText('New playlist');
+        const where = `${layout} at ${String(size.width)} × ${String(size.height)}, Help ${help ? 'on' : 'off'}`;
+        expect(
+          await note.evaluate((el) => el.scrollHeight - el.clientHeight),
+          `${where}: the note does not scroll`,
+        ).toBeLessThanOrEqual(1);
+        await expect(note, `${where}: so it is no tab stop`).not.toHaveAttribute('tabindex');
+      }
   }
   await win.getByTestId('help-toggle').dispatchEvent('click');
   await expect(win.getByTestId('help-toggle')).toHaveAttribute('aria-pressed', 'false');

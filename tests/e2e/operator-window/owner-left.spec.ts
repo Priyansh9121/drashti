@@ -204,20 +204,18 @@ test('no picture in “Drashti” itself in the top bar nor in the empty places,
     expect((b?.x ?? 0) - ((a?.x ?? 0) + (a?.width ?? 0))).toBeCloseTo(6, 0);
     await win.emulateMedia({ contrast: 'no-preference' });
     await expect(gujarati).toBeHidden();
-    // The empty places: the playlists' (no playlist yet) and the middle's, Today's first steps (alpha.28 UI pass, P8).
-    const playlists = win.locator('.lamp-empty').filter({ has: win.getByText('No playlists yet') });
-    await expect(playlists).toBeVisible();
+    // The empty places since alpha.32 (the owner, 28 Dec 2026): the playlists' has New playlist and nothing else, its one
+    // drawing the key's own; the middle's has the greeting and Import.
+    const playlists = win.getByRole('group', { name: 'No playlists yet' });
+    await expect(playlists).toHaveText('New playlist');
     await expect(playlists.locator(PICTURES)).toHaveCount(0);
-    // Its own icon, as every other empty place has (the Wallpapers' beside it), on the empty places' tile; re-pinned
-    // 12 Dec 2026 (alpha.28 UI P2, was one svg in all): the second is its way on, New playlist's icon.
-    await expect(playlists.locator('[data-empty-tile] svg')).toHaveCount(1);
-    await expect(playlists.locator('svg')).toHaveCount(2);
+    await expect(playlists.locator('svg')).toHaveCount(1);
     const start = win.getByTestId('start-here');
-    await expect(start.getByRole('heading', { name: 'Start here · 3 steps' })).toBeVisible();
     await expect(start.locator(PICTURES)).toHaveCount(0);
-    // Its heading is the first thing drawn in it, and the steps follow.
-    expect(await start.evaluate((el) => el.querySelector('h2, h3, svg, [data-art]')?.tagName)).toBe('H3');
-    await expect(start.getByTestId('start-step')).toHaveCount(3);
+    expect((await start.innerText()).split('\n').filter((line) => line.trim() !== '')).toEqual([
+      'જય સ્વામિનારાયણ',
+      'Import…',
+    ]);
     // Simple Mode's top bar and its empty open playlist.
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     const simple = win.getByTestId('simple-mode');

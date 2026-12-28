@@ -55,7 +55,7 @@ test('a new library starts without the placeholder presentations, with the examp
     presentations: [],
     templates: EXAMPLE_TEMPLATES.map((t) => t.name),
   });
-  // Nothing to open: the middle shows nothing chosen, with its steps.
+  // Nothing to open: the middle shows nothing chosen, with its greeting and Import.
   await expect(win.getByTestId('start-here')).toBeVisible();
   await expect(win.getByTestId('slide-grid')).toHaveCount(0);
   await app.close();

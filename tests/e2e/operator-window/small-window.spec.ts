@@ -467,7 +467,7 @@ const proBar = (first: string, lit: string[], wallpaper: string, blackout: strin
   blackout,
 ];
 
-test('Start here at 1024 × 645 and 1024 × 768 in an empty library: centred or scrolling from its top, never under the bars, every step’s button clickable', async () => {
+test('Start here at 1024 × 645 and 1024 × 768 in an empty library: centred or scrolling from its top, never under the bars, its Import clickable', async () => {
   test.setTimeout(90_000);
   const { app } = await launchApp(FIRST_START);
   const win = await operatorPage(app);
@@ -476,18 +476,13 @@ test('Start here at 1024 × 645 and 1024 × 768 in an empty library: centred or 
   await win.getByTestId('welcome-skip').click();
   await helpOn(win);
   const startHere = win.getByTestId('start-here');
-  await expect(startHere.getByTestId('start-step')).toHaveCount(3);
-  // Step 3 says the screens set themselves (Session 55), with Set Up Screens… (the case CI could not click).
-  await expect(startHere.getByTestId('start-step').nth(2)).toContainText('The screens set themselves');
-  await expect(startHere.getByTestId('start-step').nth(2).getByRole('button')).toHaveText([
-    'Set Up Screens…',
-  ]);
+  await expect(startHere.getByRole('button')).toHaveText(['Import…']);
   for (const size of [CI_WINDOW, { width: 1024, height: 768 }]) {
     const where = `${String(size.width)} × ${String(size.height)}`;
     await sizeOperatorWindow(app, win, size);
-    // Since the alpha.28 UI pass (P8) the steps stand in Today, the place that scrolls in the middle.
+    // Since the alpha.28 UI pass (P8) it stands in Today, the place that scrolls in the middle.
     await expect.poll(() => placeNow(win, 'today'), { message: `Start here at ${where}` }).toEqual([]);
-    await expectClickable(startHere.getByRole('button'), `Start here’s buttons at ${where}`);
+    await expectClickable(startHere.getByRole('button'), `Start here’s Import at ${where}`);
     await expect
       .poll(async () => (await barNow(win, 'layer-bar')).problems, { message: `the layer bar at ${where}` })
       .toEqual([]);

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { holedCut31, keepClear31 } from './stage';
+import { holedCut31 } from './holed-cut';
+import { keepClear31 } from './stage';
 
 afterEach(() => vi.unstubAllGlobals());
 

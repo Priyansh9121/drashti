@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseMenuItem } from '../helpers/helpers';
 import { launchMotionApp } from '../helpers/operator-motion-native';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 import { recordMomentHall } from '../transitions/big-moment-recording';
@@ -11,7 +12,9 @@ test('private disclosures flow open200/close150; keyboard and Reduced stay still
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
     await sizeOperatorWindow(app, win, { width: 1440, height: 810 });
-    const details = win.getByTestId('what-each-is-more'),
+    // The Opening window's "How it works" (the empty playlist list's "What's the difference?" until alpha.32).
+    await chooseMenuItem(app, 'opening');
+    const details = win.getByTestId('opening-dialog').locator('details').first(),
       summary = details.locator('summary');
     await expect(summary).toBeVisible();
     await summary.hover();

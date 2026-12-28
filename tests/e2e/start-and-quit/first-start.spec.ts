@@ -222,20 +222,14 @@ test('Skip for now: the empty places lead, step 1’s Import… the one primary;
   await expect(win.getByTestId('setup-wizard')).toHaveCount(0);
   const start = win.getByTestId('start-here');
   await expect(start).toBeVisible();
-  await expect(start.getByTestId('start-step')).toHaveCount(3);
-  // No lamp above the first steps since 11 Dec 2026 (the owner, of that diya and the empty places': "Both of
-  // those"): no Blender picture, no drawing, its heading first. Since the alpha.28 UI pass (P8) the steps stand in
-  // Today, under its Gujarati greeting. The welcome keeps its lamp (above).
+  // Since alpha.32 (the owner, 28 Dec 2026) the greeting and Import alone: no steps, no picture, no lamp (none since 11 Dec
+  // 2026). The welcome keeps its lamp (above).
   await expect(start.locator('[data-art], img, [data-testid="unlit-lamp"]')).toHaveCount(0);
-  expect(await start.evaluate((el) => el.querySelector('h2, h3, svg, [data-art]')?.tagName)).toBe('H3');
-  await expect(start.getByRole('heading', { name: 'Start here · 3 steps' })).toBeVisible();
-  await expect(win.getByTestId('today').getByRole('heading', { level: 2 })).toHaveText('જય સ્વામિનારાયણ');
-  // Step 1's Import… the one primary, whatever displays this computer has (Session 55: no Show on); step 3 says
-  // the screens set themselves.
+  await expect(start.getByRole('heading')).toHaveText(['જય સ્વામિનારાયણ']);
+  // Import… is the one button there and the one primary, whatever displays this computer has.
+  await expect(start.getByRole('button')).toHaveText(['Import…']);
+  await expect(start.getByRole('button')).toHaveAccessibleName('Import…');
   expect(await primaries(win)).toEqual(['Import…']);
-  await expect(start.getByRole('button', { name: 'Import…', exact: true })).toHaveAccessibleName('Import…');
-  await expect(start.getByTestId('start-step').nth(2)).toContainText('The screens set themselves');
-  await expect(start.getByTestId('show-on')).toHaveCount(0);
   await expectNoSeriousA11yIssues(win, 'the window after Skip for now');
   await app.close();
   const again = await launchApp(FIRST, userData);

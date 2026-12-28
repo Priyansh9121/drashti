@@ -115,10 +115,9 @@ test('the window opens settled with what its first data shows; what comes later 
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
-  const empty = win.locator('.lamp-empty').filter({ has: win.getByText('No playlists yet') });
-  await expect(empty).toBeVisible();
-  await expect(empty).not.toHaveAttribute('data-motion');
-  await expect(empty.locator('.lamp-wisp')).toHaveCount(0);
+  const empty = win.getByRole('group', { name: 'No playlists yet' });
+  await expect(empty).toHaveText('New playlist');
+  await expect(empty.locator('[data-motion]')).toHaveCount(0);
   // Nothing in it moves: no animation, nothing running, and no transition but its buttons' colours, which move
   // nothing. alpha.29's operator motion layer (847a5be00) holds a button's translate at none and lets only its colours
   // change, over at most --dur-hover (operator-motion.css:18-21), from the window's first frame; alpha.28 gave its
@@ -126,7 +125,7 @@ test('the window opens settled with what its first data shows; what comes later 
   const readyToMove = () =>
     win.evaluate(() => {
       const found: string[] = [];
-      for (const root of document.querySelectorAll('.lamp-empty'))
+      for (const root of document.querySelectorAll('.playlist-empty, [data-today]'))
         for (const el of [root, ...root.querySelectorAll('*')])
           for (const pseudo of [null, '::before', '::after']) {
             const st = getComputedStyle(el, pseudo);
@@ -153,7 +152,7 @@ test('the window opens settled with what its first data shows; what comes later 
           }
       for (const a of document.getAnimations()) {
         const target = (a.effect as KeyframeEffect | null)?.target;
-        if (target?.closest('.lamp-empty')) found.push(`${target.tagName}: running`);
+        if (target?.closest('.playlist-empty, [data-today]')) found.push(`${target.tagName}: running`);
       }
       return found;
     });

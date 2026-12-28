@@ -1,5 +1,5 @@
 import { showpiece31 } from '../../motion/showpieces/showpiece';
-import { holedCut31 } from '../../motion/cards/stage';
+import { holedCut31 } from '../../motion/cards/holed-cut';
 import { seenOf } from '../panels/fold';
 import { copyCanvases } from '../movement/motion';
 import { wordsOf } from '../movement/sheet-words';

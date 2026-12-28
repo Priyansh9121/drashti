@@ -86,6 +86,8 @@ for (const colour of ['s58', 's37'])
         const d = (globalThis as PageGlobals).drashti;
         await d.app.setMode('pro');
         await d.appearance.choose(colour);
+        // With no playlist the middle has its greeting and Import alone (alpha.32).
+        await d.playlists.create('Placeholder sabha', null, false);
       }, colour);
       await win.getByTestId('drashti-home').click();
       const heading = win.locator('[data-today-date]');

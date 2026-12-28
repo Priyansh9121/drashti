@@ -54,9 +54,6 @@ describe("a warning's, a danger's and a success's words outside the left column"
     expect(flat(source('wallpapers/wallpaper-row.css'))).toMatch(
       /\.arrangement-wallpaper-missing \{[^}]*background: var\(--color-warning-bg\); color: var\(--window-warning-fg, var\(--color-warning-fg\)\);/u,
     );
-    expect(flat(source('operator/today/layout-today.css'))).toMatch(
-      /\.today-step\[data-done\] \.today-step-n \{[^}]*background: var\(--color-success-bg\); color: var\(--window-success-fg, var\(--color-success-fg\)\);/u,
-    );
     // The middle's placeholder row with a hint: its name in the warning's words on the whole wash, not 60% of it.
     const playlist = source('playlists/panel/OpenPlaylist.tsx');
     expect(playlist).toContain("'border-dashed border-warning/70! bg-warning-bg'");

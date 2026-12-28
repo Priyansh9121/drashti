@@ -15,7 +15,8 @@ import {
 } from './pour';
 import { rememberPress31 } from '../answers/press';
 import { leave } from '../../ui/movement/motion';
-import { holedCut31, STAGE31 } from '../cards/stage';
+import { holedCut31 } from '../cards/holed-cut';
+import { STAGE31 } from '../cards/stage';
 
 vi.mock('./showpiece', () => ({ showpiece31: () => true }));
 vi.mock('../../ui/movement/motion', async (own) => ({ ...(await own<object>()), leave: vi.fn() }));

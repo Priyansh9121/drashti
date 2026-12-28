@@ -27,7 +27,7 @@ test('a new library starts with no presentations: the example sabha templates on
     presentations: [],
     templates: EXAMPLE_TEMPLATES.map((t) => t.name).sort(),
   });
-  // Nothing open in the middle: its three steps lead. The library's sheet says it is empty.
+  // Nothing open in the middle: its greeting and Import. The library's sheet says it is empty.
   await expect(win.getByTestId('start-here')).toBeVisible();
   const sheet = await openLibrary(win);
   await expect(sheet.getByText('The library is empty')).toBeVisible();

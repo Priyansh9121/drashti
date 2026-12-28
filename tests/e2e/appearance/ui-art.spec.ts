@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from '../helpers/a11y';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from '../helpers/helpers';
@@ -78,35 +78,32 @@ test('Help › About Drashti: its Blender picture, name and version, in Pro Mode
 
 /*
  * The empty places have no lamp since 11 Dec 2026 (the owner, of the diya there and before "Drashti" in the top bar:
- * "Both of those"): an empty playlist list shows what belongs there, a shelf of playlists in lines since alpha.31 (its
- * icon before; the owner, 25 Dec 2026: "add all this"), and its words, as the Wallpapers' beside it does, with no Blender
- * picture, no lamp and no room pulled up for one. Its picture stays only in About (above), the Welcome and
+ * "Both of those"): the Wallpapers' shows what belongs there in lines (alpha.31; the owner, 25 Dec 2026: "add all this")
+ * and its words, and an empty playlist list has New playlist alone (alpha.32), with no Blender picture, no lamp and no room
+ * pulled up for one. Its picture stays only in About (above), the Welcome and
  * the opening.
  */
-test('an empty playlist list: no lamp, its own line figure and words, as the Wallpapers’ (the owner, 11 Dec 2026: “Both of those”)', async () => {
+test('an empty playlist list: New playlist alone, no lamp and no picture; the Wallpapers’ empty place has its line figure', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     // Tall enough for the figure's own size, whatever this computer's display is (line-figure.css).
     await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
-    const playlists = win.getByText('No playlists yet');
-    await expect(playlists).toBeVisible();
-    const empty = win.locator('.lamp-empty').filter({ has: playlists });
-    await expect(empty.locator('[data-art], img, picture, [data-testid="unlit-lamp"]')).toHaveCount(0);
-    // Its figure as an empty place draws one: 132 × 112, first, with no margin of its own (its icon until 25 Dec 2026, 20
-    // px on its tile), and the one other svg is its way on's, New playlist's. Its size is asked of the sheet: in a short
+    // Since alpha.32 (the owner, 28 Dec 2026) New playlist alone, its one drawing the key's own.
+    const empty = win.getByRole('group', { name: 'No playlists yet' });
+    await expect(empty).toHaveText('New playlist');
+    await expect(
+      empty.locator('[data-art], img, picture, [data-testid="unlit-lamp"], [data-empty-tile]'),
+    ).toHaveCount(0);
+    await expect(empty.locator('svg')).toHaveCount(1);
+    // An empty place's figure is 132 × 112, first, with no margin of its own. Its size is asked of the sheet: in a short
     // window it is not drawn at all (line-figures.spec.ts).
-    const figure = empty.locator('[data-empty-tile][data-line-figure="shelf"]');
-    await expect(figure.locator('svg')).toHaveCount(1);
-    await expect(empty.locator('svg')).toHaveCount(2);
-    const drawnAt = (tile: typeof figure) =>
+    const drawnAt = (tile: Locator) =>
       tile.evaluate((el) => {
         const { width, height, marginTop } = getComputedStyle(el);
         return [width, height, marginTop];
       });
-    expect(await drawnAt(figure)).toEqual(['132px', '112px', '0px']);
-    expect(await empty.evaluate((el) => el.firstElementChild?.hasAttribute('data-empty-tile'))).toBe(true);
     // alpha.29 (781956238 and 36ee821ea; ui29 design-zones/BUILD-SPEC.md §1b): the Wallpapers are chosen in a picker
     // opened from the Wallpaper row's ▾, which keeps alpha.28's empty place ("No wallpapers yet"), and has its own figure.
     await win.getByTestId('wallpaper-choose').click();
