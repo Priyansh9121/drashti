@@ -84,15 +84,18 @@ test('the knob of Pro and Simple and its groove are round at both ends, in both 
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    // How far each is from a half circle at its ends, in px: 0 or less is round.
-    const flat = () =>
-      win.locator('.console-mode-group').evaluate((group) =>
-        [group, group.querySelector('[data-console-choice-pill]')].map((el) => {
-          if (!el) throw new Error('Pro and Simple have no knob');
-          const { height } = el.getBoundingClientRect();
-          if (height === 0) throw new Error('Pro or Simple’s knob is not drawn');
-          return Math.max(0, height / 2 - parseFloat(getComputedStyle(el).borderTopLeftRadius));
-        }),
+    // How far each is from a half circle at its ends, in px: 0 or less is round. Plain has the knob; any other choice of
+    // switches is drawn between the two words instead (alpha.32), in the same groove.
+    const flat = (parts: string[]) =>
+      win.locator('.console-mode-group').evaluate(
+        (group, parts) =>
+          [group, ...parts.map((part) => group.querySelector(part))].map((el) => {
+            if (!el) throw new Error('Pro and Simple have no knob');
+            const { height } = el.getBoundingClientRect();
+            if (height === 0) throw new Error('Pro or Simple’s knob is not drawn');
+            return Math.max(0, height / 2 - parseFloat(getComputedStyle(el).borderTopLeftRadius));
+          }),
+        parts,
       );
     for (const [width, height] of [
       [1024, 645],
@@ -102,7 +105,13 @@ test('the knob of Pro and Simple and its groove are round at both ends, in both 
       for (const mode of ['simple', 'pro'] as const) {
         await win.evaluate((to) => (globalThis as PageGlobals).drashti.app.setMode(to), mode);
         await expect(win.locator(`.console-mode-group[data-console-mode="${mode}"]`)).toBeVisible();
-        expect(await flat(), `${mode} at ${String(width)} x ${String(height)}`).toEqual([0, 0]);
+        const where = `${mode} at ${String(width)} x ${String(height)}`;
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setSwitches('plain'));
+        await expect(win.locator('.console-mode-group [data-switch-face]')).toHaveCount(0);
+        expect(await flat(['[data-console-choice-pill]']), where).toEqual([0, 0]);
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setSwitches('ink'));
+        await expect(win.locator('.console-mode-group [data-switch-face]')).toBeVisible();
+        expect(await flat([]), `${where}, drawn`).toEqual([0]);
       }
     }
   } finally {
