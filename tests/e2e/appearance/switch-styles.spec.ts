@@ -109,11 +109,17 @@ test('the switches: chosen where they are tried, the same in every window, moved
     await section.scrollIntoViewIfNeeded();
     await test.info().attach('all thirteen', { body: await dialog.screenshot(), contentType: 'image/png' });
 
-    // Never chosen, they are as the colour has them (this computer's is of glass), and the first card says so. A key held
-    // down is one step, and the way back takes the word out of the file.
+    // A new install starts with Ink (alpha.32), and keeps it.
     const kept = () => JSON.parse(readFileSync(join(userData, 'drashti-appearance.json'), 'utf8')) as object;
     const asTheColour = section.locator('[data-switches-choice="colour"]');
+    await expect(section.locator('[data-switches-choice="ink"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(win.locator('html')).toHaveAttribute('data-switches', 'ink');
+    expect(kept()).toMatchObject({ switches: 'ink' });
+    // As the colour has them (this computer's is of glass), the first card says so. A key held down is one step, and the
+    // way back takes the word out of the file.
+    await asTheColour.click();
     await expect(asTheColour).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(kept).not.toHaveProperty('switches');
     await expect(asTheColour).toContainText('As the colour (Glass)');
     await expect(win.locator('html')).toHaveAttribute('data-switches', 'glass');
     await asTheColour.focus();
