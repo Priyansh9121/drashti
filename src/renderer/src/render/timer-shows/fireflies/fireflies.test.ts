@@ -95,8 +95,11 @@ describe('fireflies', () => {
       expect(bright, `at ${String(left)}`).toBeLessThan(0.16);
       was = now;
     }
-    expect(told(at(-4600)).flies).toEqual(told(at(-4400)).flies);
-    expect(forestView(at(-4600))).toEqual(forestView(at(-4400)));
+    // Nothing but the forest's own small movements goes on there.
+    const end = at(-4400);
+    const later = { ...at(-4600), t: end.t };
+    expect(told(later).flies).toEqual(told(end).flies);
+    expect(forestView(later)).toEqual(forestView(end));
   });
 
   it('come round to where they were, and a clock has all of them, with no ring', () => {
