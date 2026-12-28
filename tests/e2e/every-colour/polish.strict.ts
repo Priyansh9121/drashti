@@ -238,7 +238,6 @@ test('the window, three tools, a dialog, a drawer and the slide editor', async (
       await win.getByRole('menuitem', { name: /^Sound and picture/u }).click();
       await win.getByTestId('sound-picture').waitFor();
       await shoot(win, '3-dialog', operator);
-      await filmTick(win);
       await win.keyboard.press('Escape');
       await win.getByTestId('sound-picture').waitFor({ state: 'detached' });
     }
