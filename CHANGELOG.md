@@ -15,6 +15,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - A new timer, Bell and diya: a mandir's bell swings with each of the last ten numbers, and lamps light up at zero.
 - A new timer, Golden hourglass: golden sand runs down with the time that is left, and the last grain falls at zero.
 - A new timer, Marble gateway: a carved gateway is built round the time, stone by stone, and the sun lights it at zero.
+- A new timer, Fireflies: over a brook in a night forest they wake as the time goes, and at zero they rise to the moon.
 - A new timer, Two worlds: high over a sea of clouds, another Earth comes near and fills the sky; morning goes over it, and at zero the clouds light up where the two meet (pictures: NASA). It is an opening too.
 - A new timer, Space flight: low over the craters of the Moon, while the Earth rises beside the time (pictures of the Earth: NASA). It is an opening too: the Earth rises before you, and Drashti opens as you fall towards India.
 - A new timer, Saturn’s rings: you drift over them and sink among their pieces of ice as the time falls.
