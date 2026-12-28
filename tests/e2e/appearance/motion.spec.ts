@@ -122,15 +122,21 @@ test('the window opens settled with what its first data shows; what comes later 
   // nothing. alpha.29's operator motion layer (847a5be00) holds a button's translate at none and lets only its colours
   // change, over at most --dur-hover (operator-motion.css:18-21), from the window's first frame; alpha.28 gave its
   // buttons no transition until the window had opened (ui/movement/motion.css). The lead's C041 ruling, 16 Dec 2026.
+  // alpha.32 (the owner, 28 Dec 2026: "just an import button which is moving, and new playlist … also moving"): once the
+  // window has opened, those two keys' own movement (ui/buttons/floating.css), and nothing else; before, not even that.
   const readyToMove = () =>
     win.evaluate(() => {
       const found: string[] = [];
+      const opened = document.documentElement.hasAttribute('data-opened');
+      const floats = (el: Element | null | undefined, animation: string) =>
+        opened && /^floating-(lift|shadow|import|new)$/u.test(animation) && !!el?.closest('[data-floating]');
       for (const root of document.querySelectorAll('.playlist-empty, [data-today]'))
         for (const el of [root, ...root.querySelectorAll('*')])
           for (const pseudo of [null, '::before', '::after']) {
             const st = getComputedStyle(el, pseudo);
             const name = `${el.getAttribute('data-testid') ?? (el.textContent.trim().slice(0, 30) || el.tagName)}${pseudo ?? ''}`;
-            if (st.animationName !== 'none') found.push(`${name}: animation ${st.animationName}`);
+            if (st.animationName !== 'none' && !floats(el, st.animationName))
+              found.push(`${name}: animation ${st.animationName}`);
             const times = st.transitionDuration.split(',').map((d) => Number.parseFloat(d));
             if (st.transitionProperty === 'none' || !times.some((t) => t > 0)) continue;
             const colours =
@@ -152,7 +158,11 @@ test('the window opens settled with what its first data shows; what comes later 
           }
       for (const a of document.getAnimations()) {
         const target = (a.effect as KeyframeEffect | null)?.target;
-        if (target?.closest('.playlist-empty, [data-today]')) found.push(`${target.tagName}: running`);
+        if (
+          target?.closest('.playlist-empty, [data-today]') &&
+          !floats(target, (a as CSSAnimation).animationName)
+        )
+          found.push(`${target.tagName}: running`);
       }
       return found;
     });

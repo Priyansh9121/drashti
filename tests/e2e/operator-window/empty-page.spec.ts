@@ -93,6 +93,8 @@ test('an empty window has its greeting and a moving Import in the middle and a m
 
     // New playlist makes one, and its key is gone with the empty list; the middle has the playlist itself.
     await newKey.click();
+    // Its name first, as every new playlist's.
+    await win.keyboard.press('Enter');
     await expect(win.getByTestId('playlist-node')).toHaveCount(1);
     await expect(left).toHaveCount(0);
   } finally {
