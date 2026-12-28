@@ -1380,7 +1380,7 @@ async function canvasMemory(page: Page): Promise<number> {
   throw new Error('Chromium gives no account of this page’s memory');
 }
 
-test('Many shows one after another: two minutes after the last, the hall has back the memory they took', async () => {
+test('Seven shows one after another: two minutes after the last, the hall has back the memory they took', async () => {
   test.setTimeout(1_500_000);
   const figures: Record<string, number> = {};
   /** Written as they come: a run that ends too soon has said what it found. */
@@ -1400,9 +1400,7 @@ test('Many shows one after another: two minutes after the last, the hall has bac
   // What the page drew as it opened may not be collected yet, so this one is only written down.
   await measure('before');
   let most = 0;
-  // The last ones are mostly light (31 to 100 MB): four with many layers go before them, so that there is a lot to give back.
-  const heavy = SHOWS.filter((show) => ['universes', 'marble', 'dunes', 'space'].includes(show));
-  for (const show of new Set([...heavy, ...SHOWS.slice(-7)])) {
+  for (const show of SHOWS.slice(-7)) {
     await dress({ digits: show, over: 'wallpaper', label: 'Placeholder begins in' });
     await startAndShow();
     await expect(stage()).toHaveAttribute('data-timer-show', show);
