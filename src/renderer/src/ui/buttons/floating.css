@@ -114,7 +114,7 @@
           var(--floating-play, running);
       }
     }
-    &:is(:hover, :focus-within, :has([aria-expanded='true'])) {
+    &:is(:hover, :has([aria-expanded='true'])) {
       --floating-play: paused;
     }
   }
