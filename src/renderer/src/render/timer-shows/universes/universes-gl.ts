@@ -2,13 +2,13 @@ import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../../shared/screens/capab
 import { EARTH } from '../../earth/earth';
 import { leaveThenRelease } from '../../lower-third/max/gpu-release';
 import { reportAnimation } from '../../../ui/panels/render-errors';
-import clouds from '../rendered-pictures/universes/clouds.webp';
-import galaxy from '../rendered-pictures/universes/galaxy.webp';
-import giant from '../rendered-pictures/universes/giant.webp';
-import land from '../rendered-pictures/universes/land.webp';
-import mountains from '../rendered-pictures/universes/mountains.webp';
-import rest from '../rendered-pictures/universes/rest.webp';
-import under from '../rendered-pictures/universes/under.webp';
+import clouds from '../../transition/rendered-pictures/universes/clouds.webp';
+import galaxy from '../../transition/rendered-pictures/universes/galaxy.webp';
+import giant from '../../transition/rendered-pictures/universes/giant.webp';
+import land from '../../transition/rendered-pictures/universes/land.webp';
+import mountains from '../../transition/rendered-pictures/universes/mountains.webp';
+import rest from '../../transition/rendered-pictures/universes/rest.webp';
+import under from '../../transition/rendered-pictures/universes/under.webp';
 import {
   CLOUD_CARDS,
   CLOUD_INK,

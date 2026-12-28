@@ -8,9 +8,8 @@ import { labelled, LABEL_FOOT, unit } from '../kit';
 export const [WIDE, HIGH] = [1920, 1080];
 /** What `wide.webp` shows: more sea at the right, for a wide screen. */
 export const FAR = { left: -64, wide: 3456 } as const;
-/** So many points is one unit, one unit away from us; and where our eye's own height is. */
+/** So many points is one unit, one unit away from us. */
 export const NEAR = 1493;
-export const HORIZON = 500;
 
 export interface Place {
   /** The part that is seen, in points: its corner and how many points across and down. */

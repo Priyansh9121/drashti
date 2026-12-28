@@ -1,5 +1,5 @@
 import { art } from '../art';
-import type { Box, DrawShow, ShowFrame } from '../frame';
+import type { DrawShow, ShowFrame } from '../frame';
 import { between, cells, lastSecond, quietLabel, resting, smooth, unit } from '../kit';
 import { oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
@@ -111,6 +111,3 @@ export const penguins: DrawShow = (ctx, f) => {
   const colon = drawn && f.past === null && leaves < 1 ? seatOf(f, p) : null;
   if (colon) seated(ctx, ART.sits, colon, f.t, f.since, 1 - leaves);
 };
-
-/** Where the time stands. */
-export const penguinsTime = (f: ShowFrame): Box => placeOf(f).time;
