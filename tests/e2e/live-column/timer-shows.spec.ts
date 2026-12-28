@@ -1153,7 +1153,7 @@ const drawing = (page: Page, where: string): Promise<Drawing> =>
   );
 const ON_HALL = '[data-layer="timer"] canvas[data-timer-show]';
 
-test('A show whose rendered pictures come late has its time until then, on the same canvas; only the last four used keep theirs', async () => {
+test('A show whose rendered pictures come late has its time until then, on the same canvas; only the last two used keep theirs', async () => {
   test.skip(RENDERED.length === 0, 'no show is drawn from rendered pictures');
   await hall.reload();
   await outputReady(hall);
