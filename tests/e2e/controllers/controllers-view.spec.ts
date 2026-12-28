@@ -43,7 +43,7 @@ test('an explicitly enabled second computer shares Main’s live and next view; 
     // There is exactly one paired computer; scope the permission control to its card.
     const permission = main.win
       .locator(`[data-testid="node-card"][data-node="${nodeId}"]`)
-      .getByRole('checkbox', { name: 'Shared show view' });
+      .getByRole('switch', { name: 'Shared show view' });
     await expect(permission).not.toBeChecked();
     await permission.check();
     const view = node.page.getByTestId('controller-view');

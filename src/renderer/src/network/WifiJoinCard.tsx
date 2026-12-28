@@ -12,7 +12,7 @@ import { Button } from '../ui/buttons/Button';
 import { Field, Select, TextInput } from '../ui/panels/Field';
 import { Notice } from '../ui/dialogs/Notice';
 import { SectionTitle } from '../ui/panels/Panel';
-import { Checkbox } from '../ui/buttons/Toggle';
+import { Checkbox, Toggle } from '../ui/buttons/Toggle';
 import { WaitWords } from '../ui/numbers/Waiting';
 import { QrCode } from './QrCode';
 
@@ -128,10 +128,10 @@ export function WifiJoinForm({
                 {...PRIVATE}
               />
             </Field>
-            <Checkbox
+            <Toggle
               label="Show Wi-Fi password"
               checked={showPassword}
-              onChange={(e) => setShowPassword(e.target.checked)}
+              onChange={(on) => setShowPassword(on)}
               disabled={busy}
               {...PRIVATE}
             />

@@ -38,7 +38,7 @@ import { Progress } from '../ui/numbers/Progress';
 import { Splitter } from '../ui/panels/Splitter';
 import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/panels/States';
 import { TabPanel, Tabs } from '../ui/panels/Tabs';
-import { Checkbox, Toggle } from '../ui/buttons/Toggle';
+import { Toggle } from '../ui/buttons/Toggle';
 import { Tooltip } from '../ui/panels/Tooltip';
 import { Truncate } from '../ui/lists/Truncate';
 import type { WaitingKind } from '../ui/numbers/Waiting';
@@ -190,11 +190,7 @@ function ChoicesSection() {
         <Toggle checked={off} onChange={setOff} label="Loop the video" />
         <Toggle checked={on} onChange={setOn} label="Large toggle" size="lg" />
         <Toggle checked={false} onChange={() => undefined} label="Disabled" disabled />
-        <Checkbox
-          label="Keep counting below zero"
-          checked={tick}
-          onChange={(e) => setTick(e.target.checked)}
-        />
+        <Toggle label="Keep counting below zero" checked={tick} onChange={(on) => setTick(on)} />
       </Row>
       <div className="max-w-md space-y-2 rounded-lg border border-line bg-panel p-3">
         <Tabs

@@ -9,7 +9,7 @@ import {
 import { Button } from '../../ui/buttons/Button';
 import { Field, Select, TextInput } from '../../ui/panels/Field';
 import { TimeInput } from '../../ui/numbers/TimeInput';
-import { Checkbox } from '../../ui/buttons/Toggle';
+import { Toggle } from '../../ui/buttons/Toggle';
 
 /**
  * A timer made or changed: inline in the stage screen's layouts and the slide editor, or (windowed) as the whole of
@@ -85,11 +85,11 @@ export function TimerForm({
   const timeInput = <TimeInput aria-label="Time of day" value={at} onChange={setAt} />;
   const counts = kind === 'countdown' || kind === 'countdown_to_time';
   const overrunBox = (
-    <Checkbox
+    <Toggle
       label="Keep counting below zero"
       className="text-xs"
       checked={overrun}
-      onChange={(e) => setOverrun(e.target.checked)}
+      onChange={(on) => setOverrun(on)}
     />
   );
   const problemLine = problem && (

@@ -24,7 +24,7 @@ import { CopyPlus, FilePlus, Undo2 } from '../ui/drawing/icons';
 import { KeepChangesDialog } from '../ui/dialogs/KeepChanges';
 import { useQuitAsks } from '../ui/dialogs/quit-asks';
 import { Notice } from '../ui/dialogs/Notice';
-import { Checkbox } from '../ui/buttons/Toggle';
+import { Toggle } from '../ui/buttons/Toggle';
 import { Truncate } from '../ui/lists/Truncate';
 import { TypedNumberField } from '../stage/TypedNumberField';
 import { PIP_MINI_COLOURS, PipLayoutMini } from './PipLayoutMini';
@@ -137,24 +137,24 @@ function BoxFields({ layout, box }: { layout: PipLayout; box: PipLayoutBox }) {
         ))}
       </div>
       <div className="flex flex-col gap-2">
-        <Checkbox
+        <Toggle
           label="White border"
           checked={box.border}
           data-testid="pip-layout-box-border"
-          onChange={(e) => {
-            const border = e.currentTarget.checked;
+          onChange={(on) => {
+            const border = on;
             changePipLayout(
               (l) => pipLayoutWithLook(l, box.kind, { border }),
               `Changed the ${name} box’s border`,
             );
           }}
         />
-        <Checkbox
+        <Toggle
           label="Rounded corners"
           checked={box.rounded}
           data-testid="pip-layout-box-rounded"
-          onChange={(e) => {
-            const rounded = e.currentTarget.checked;
+          onChange={(on) => {
+            const rounded = on;
             changePipLayout(
               (l) => pipLayoutWithLook(l, box.kind, { rounded }),
               `Changed the ${name} box’s corners`,

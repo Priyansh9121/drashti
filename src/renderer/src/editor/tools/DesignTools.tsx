@@ -6,7 +6,7 @@ import { resizePresentation } from '../../../../shared/slides/slide-size';
 import { Button, IconButton } from '../../ui/buttons/Button';
 import { Dialog } from '../../ui/dialogs/Dialog';
 import { Field, NumberInput, Select } from '../../ui/panels/Field';
-import { Checkbox } from '../../ui/buttons/Toggle';
+import { Checkbox, Toggle } from '../../ui/buttons/Toggle';
 import {
   Ban,
   ImagePlus,
@@ -307,18 +307,16 @@ export function DesignTools() {
             />
           </div>
           {master && !isMaster && (
-            <Checkbox
+            <Toggle
               label="Show it on this slide"
               checked={!slide?.design?.skipMaster}
               disabled={locked}
-              onChange={(e) => {
+              onChange={(on) => {
                 finishTextEditing();
                 const s = useEditor.getState();
                 const at = s.doc ? findSlide(s.doc, s.slideId) : undefined;
                 if (s.doc && at)
-                  commit(
-                    changeSlide(s.doc, at.id, { design: { ...at.design, skipMaster: !e.target.checked } }),
-                  );
+                  commit(changeSlide(s.doc, at.id, { design: { ...at.design, skipMaster: !on } }));
               }}
             />
           )}

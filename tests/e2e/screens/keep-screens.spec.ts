@@ -254,7 +254,7 @@ test('in Screens: the controls’ display marked; Use this display asks, Enter k
   );
 
   // Turned off: no question.
-  const on = win.getByLabel('On', { exact: true });
+  const on = win.getByRole('switch', { name: 'On', exact: true });
   await on.click();
   await expect(state).toHaveText('Off');
   expect(await pending(win)).toBeNull();

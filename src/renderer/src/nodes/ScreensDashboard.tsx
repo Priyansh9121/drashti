@@ -27,7 +27,7 @@ import { TextInput } from '../ui/panels/Field';
 import { Monitor, RotateCw, ScanEye, Settings, Trash2 } from '../ui/drawing/icons';
 import { Notice } from '../ui/dialogs/Notice';
 import { SectionTitle } from '../ui/panels/Panel';
-import { Checkbox } from '../ui/buttons/Toggle';
+import { Toggle } from '../ui/buttons/Toggle';
 import { closeDashboard, connectNodes, forgetThumbs, nodesAction, useNodes } from './nodes-store';
 import { boxThisComputerOnly, thisComputerOnly } from './this-computer-only';
 
@@ -364,10 +364,10 @@ function NodeSection({ node, simple }: { node: NodeInfo; simple: boolean }) {
         </p>
       )}
       {!simple && (
-        <Checkbox
+        <Toggle
           label="Get everything ready: copy every picture and video in the library, not only this week’s"
           checked={node.everything}
-          onChange={(e) => void nodesAction(() => window.drashti.nodes.everything(node.id, e.target.checked))}
+          onChange={(on) => void nodesAction(() => window.drashti.nodes.everything(node.id, on))}
         />
       )}
       <DisplayGrid

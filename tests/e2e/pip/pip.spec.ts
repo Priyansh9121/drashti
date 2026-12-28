@@ -327,7 +327,7 @@ test('the slides in the box from Picture in Picture’s window in Simple Mode: t
   await expectWindowPreviewAt(pip, small);
   const edge = () =>
     pip.getByTestId('pip-window-preview-box').evaluate((el) => getComputedStyle(el).outlineStyle);
-  const border = look.getByRole('checkbox', { name: 'Border', exact: true });
+  const border = look.getByRole('switch', { name: 'Border', exact: true });
   await border.click();
   await expect.poll(edge).toBe('none');
   await border.click();

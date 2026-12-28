@@ -82,7 +82,7 @@ test('the stage message: its size and flash, on every stage screen whatever the 
   // Typed, a size of its own and a flash, then Show.
   await panel.getByRole('textbox', { name: 'Message for the stage' }).fill(WORDS);
   await panel.getByRole('combobox', { name: 'Size of the stage message' }).selectOption({ label: 'Large' });
-  await panel.getByRole('checkbox', { name: 'Flash as it comes up' }).check();
+  await panel.getByRole('switch', { name: 'Flash as it comes up' }).check();
   await panel.getByRole('button', { name: 'Show', exact: true }).click();
   // The Standard stage screen's own place, larger, flashing as it came up.
   const onStage = stage.getByTestId('stage-message');
@@ -169,7 +169,7 @@ test('a phone is refused the stage message, its Hide and the last few, in words;
     await panel
       .getByRole('combobox', { name: 'Size of the stage message' })
       .selectOption({ label: 'Very large' });
-    await panel.getByRole('checkbox', { name: 'Flash as it comes up' }).check();
+    await panel.getByRole('switch', { name: 'Flash as it comes up' }).check();
     await panel.getByRole('button', { name: 'Show', exact: true }).click();
     await expect(stage.getByTestId('stage-message')).toHaveText(WORDS);
     await expect(stage.getByTestId('stage-message')).toHaveAttribute('data-size', 'huge');

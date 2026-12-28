@@ -116,8 +116,8 @@ test('a timer for the audience in its own look: a corner over what is up, its la
   await look.getByRole('combobox', { name: 'Time left' }).selectOption({ label: 'A ring' });
   await look.getByRole('combobox', { name: 'At zero' }).selectOption({ label: 'It shows a message' });
   await look.getByRole('textbox', { name: 'Message at zero' }).fill('Placeholder: time is up');
-  await look.getByRole('checkbox', { name: 'Flash near the end' }).check();
-  await look.getByRole('checkbox', { name: 'On the stage screens too' }).check();
+  await look.getByRole('switch', { name: 'Flash near the end' }).check();
+  await look.getByRole('switch', { name: 'On the stage screens too' }).check();
   await expect(look.getByTestId('timer-look-preview').locator('[data-layer="timer"]')).toHaveAttribute(
     'data-place',
     'top-right',

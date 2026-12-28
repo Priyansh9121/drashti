@@ -138,7 +138,7 @@ for (const { perf, leaves, ...context } of COMPUTERS.flatMap((computer) =>
       ).toBe(PAYLOAD);
       if (context.form) {
         await card.getByRole('button', { name: 'Edit Wi-Fi details' }).click();
-        await card.getByRole('checkbox', { name: 'Show Wi-Fi password' }).check();
+        await card.getByRole('switch', { name: 'Show Wi-Fi password' }).check();
         await expect(card.getByLabel('Wi-Fi password', { exact: true })).toHaveAttribute('type', 'text');
         await expect(card.getByLabel('Wi-Fi password', { exact: true })).toHaveValue(PASSWORD);
       }
@@ -528,7 +528,7 @@ test('remember/relaunch/forget and report picture masks cover the form, visible 
     await expect(card.getByTestId('qr-code')).toBeVisible();
     await expectPrivatePicture(app, win, card);
     await card.getByRole('button', { name: 'Edit Wi-Fi details' }).click();
-    await card.getByRole('checkbox', { name: 'Show Wi-Fi password' }).check();
+    await card.getByRole('switch', { name: 'Show Wi-Fi password' }).check();
     await expect(card.getByLabel('Wi-Fi password', { exact: true })).toHaveAttribute('type', 'text');
     await expectPrivatePicture(app, win, card);
     await card.getByRole('button', { name: 'Forget Wi-Fi details' }).click();

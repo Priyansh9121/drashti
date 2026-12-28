@@ -47,6 +47,7 @@ import { ColorInput, Field, NumberInput, Select, Slider } from '../../ui/panels/
 import { Choices } from './Choices';
 import { FindBox } from './FindBox';
 import { change, changeLook, leaveOut, playAgain, useStudio } from './studio-store';
+import { Toggle } from '../../ui/buttons/Toggle';
 
 /*
  * The studio's tabs after Words (Session 55, Part 16): the style the words sit in, their colours, font, size and place;
@@ -76,14 +77,11 @@ export function StyleTab() {
         }}
       />
       {isLowerThirdStyle30(look.style) && (
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={look.designColours !== false}
-            onChange={(e) => changeLook({ designColours: e.target.checked })}
-          />
-          Use design colours
-        </label>
+        <Toggle
+          label="Use design colours"
+          checked={look.designColours !== false}
+          onChange={(on) => changeLook({ designColours: on })}
+        />
       )}
       <div className="flex flex-wrap gap-3">
         <Field label="Words">
@@ -127,14 +125,11 @@ export function StyleTab() {
         />
       </Field>
       {isLowerThirdStyle30(look.style) && (
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={look.designTypography !== false}
-            onChange={(e) => changeLook({ designTypography: e.target.checked })}
-          />
-          Use design font and weight
-        </label>
+        <Toggle
+          label="Use design font and weight"
+          checked={look.designTypography !== false}
+          onChange={(on) => changeLook({ designTypography: on })}
+        />
       )}
       {/* The Font a row of its own, the Weight under it (alpha.27 A, ui-editor12: beside the Weight, every font's
           languages were cut, "Noto Sans (English, ગુજરાતી, …" at every size of the window). */}

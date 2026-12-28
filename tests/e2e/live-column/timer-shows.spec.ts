@@ -347,7 +347,7 @@ test('An animation is found in two presses, plays while it is pointed at, and is
   await look.getByTestId('timer-digits-liquid').press('ArrowRight');
   // What an animation has no use for is away, and back with letters.
   await expect(look.getByLabel('Time left')).toHaveCount(0);
-  await expect(look.getByLabel('Flash near the end')).toHaveCount(0);
+  await expect(look.getByRole('switch', { name: 'Flash near the end' })).toHaveCount(0);
 
   // Its end once in the large picture, and back to the timer as it is.
   const preview = look.getByTestId('timer-look-preview');

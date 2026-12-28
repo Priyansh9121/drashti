@@ -23,7 +23,7 @@ import { ownUndo } from '../ui/panels/edit-undo';
 import { Select, TextInput } from '../ui/panels/Field';
 import { Redo2, RotateCcw, Undo2 } from '../ui/drawing/icons';
 import { Notice } from '../ui/dialogs/Notice';
-import { Checkbox } from '../ui/buttons/Toggle';
+import { Toggle } from '../ui/buttons/Toggle';
 import { screensAction, useScreens } from './screens-store';
 import './adjust-picture-forced-colors.css';
 import { stillHeld } from '../ui/lists/still-held';
@@ -510,12 +510,12 @@ export function AdjustPicture({
             }}
           />
           <div className="min-w-56 flex-1 space-y-3">
-            <Checkbox
+            <Toggle
               label="Show a grid on this screen"
               data-testid="adjust-grid"
               checked={grid}
-              onChange={(e) => {
-                setGrid(e.target.checked);
+              onChange={(on) => {
+                setGrid(on);
               }}
             />
             <p className="text-xs text-muted">

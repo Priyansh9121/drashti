@@ -106,7 +106,7 @@ const CONTROLS: [string, (dialog: Locator) => Promise<unknown>][] = [
     'a square frame, blurred fill',
     async (d) => {
       await frame(d, '1:1');
-      await d.getByLabel('Blurred fill behind the video').check();
+      await d.getByRole('switch', { name: 'Blurred fill behind the video' }).check();
     },
   ],
   [
@@ -116,7 +116,7 @@ const CONTROLS: [string, (dialog: Locator) => Promise<unknown>][] = [
       await press(d, 'Rotate 90°');
       await press(d, 'Flip across');
       await frame(d, '16:9');
-      await d.getByLabel('Blurred fill behind the video').check();
+      await d.getByRole('switch', { name: 'Blurred fill behind the video' }).check();
       await type(d, { [level('Zoom')]: 120, [level('Brightness')]: 20, [level('Colour')]: -40 });
     },
   ],

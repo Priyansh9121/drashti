@@ -30,7 +30,7 @@ import { LayoutTemplate } from '../ui/drawing/icons';
 import { Notice } from '../ui/dialogs/Notice';
 import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 import { TimeInput } from '../ui/numbers/TimeInput';
-import { Checkbox } from '../ui/buttons/Toggle';
+import { Toggle } from '../ui/buttons/Toggle';
 import { useHallPicture } from './hall-picture';
 import { save, startLayout, templateMade, useStageLayouts } from './stage-layouts-store';
 
@@ -330,12 +330,12 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                     “{ownChosen.name}” stops at 0:00, so the stage never shows the time past it in the
                     overtime colour.
                   </p>
-                  <Checkbox
+                  <Toggle
                     label="Let it run on past 0:00 (in Timers too)"
                     checked={runOn}
                     data-testid="stage-template-run-on"
-                    onChange={(e) => {
-                      setRunOn(e.target.checked);
+                    onChange={(on) => {
+                      setRunOn(on);
                     }}
                   />
                 </div>

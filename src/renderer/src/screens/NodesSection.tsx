@@ -10,7 +10,7 @@ import { Button } from '../ui/buttons/Button';
 import { ConfirmDialog } from '../ui/dialogs/Dialog';
 import { Plus, Trash2 } from '../ui/drawing/icons';
 import { Notice } from '../ui/dialogs/Notice';
-import { Checkbox } from '../ui/buttons/Toggle';
+import { Checkbox, Toggle } from '../ui/buttons/Toggle';
 import { Faces } from '../ui/drawing/Faces';
 import { SectionTitle } from '../ui/panels/Panel';
 import { DisplayRow } from './DisplayRow';
@@ -126,11 +126,10 @@ function NodeCard({
         </Button>
       </div>
       <div className="space-y-1 border-t border-line pt-2">
-        <Checkbox
+        <Toggle
           label="Shared show view"
           checked={node.controller ?? false}
-          onChange={(event) => {
-            const on = event.target.checked;
+          onChange={(on) => {
             void nodesAction(() => window.drashti.nodes.setController(node.id, on));
           }}
         />

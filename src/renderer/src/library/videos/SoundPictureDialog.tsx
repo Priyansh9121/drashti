@@ -13,6 +13,7 @@ import { cx } from '../../ui/drawing/cx';
 import { Field, levelClass, levelStyle, Select } from '../../ui/panels/Field';
 import { RotateCcw } from '../../ui/drawing/icons';
 import { addSoundPictureToMenu, closeSoundPicture, playbackKeeper, useSoundPicture } from './sound-picture';
+import { Toggle } from '../../ui/buttons/Toggle';
 
 /*
  * Sound and picture… (alpha.20: the owner's Q60-34 and his "Yes, all A" to Q60-39 P2 A and P6 (a) A): a video's or a
@@ -120,17 +121,14 @@ export function SoundPictureWindow({ id, name, video }: { id: string; name: stri
         </p>
         {slider('bassDb', 'Bass', { ...TONE_DB, step: 1 }, dbWords(s.bassDb))}
         {slider('trebleDb', 'Treble', { ...TONE_DB, step: 1 }, dbWords(s.trebleDb))}
-        <label className="flex items-center gap-2 text-sm text-fg">
-          <input
-            type="checkbox"
-            checked={s.voice}
-            disabled={settings === null}
-            onChange={(e) => {
-              change({ ...s, voice: e.currentTarget.checked });
-            }}
-          />
-          Voice boost (clearer speech: less rumble, a lift where voices are)
-        </label>
+        <Toggle
+          label="Voice boost (clearer speech: less rumble, a lift where voices are)"
+          checked={s.voice}
+          disabled={settings === null}
+          onChange={(on) => {
+            change({ ...s, voice: on });
+          }}
+        />
         {slider('soundDelayMs', 'Sound delay', DELAY_MS, delayWords(s.soundDelayMs, 'sound'))}
         {video &&
           slider('captionDelayMs', 'Caption delay', DELAY_MS, delayWords(s.captionDelayMs, 'captions'))}

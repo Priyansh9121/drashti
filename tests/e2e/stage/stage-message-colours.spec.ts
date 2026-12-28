@@ -140,7 +140,7 @@ test('the stage message in the colours chosen, a preset or its own, on every sta
   await panel.getByLabel('Box colour of the stage message').fill('#ffffff');
   await panel.getByLabel('Words colour of the stage message').fill('#ffff00');
   await expect(panel.getByTestId('stage-colours-contrast')).toContainText('Hard to read');
-  await panel.getByRole('checkbox', { name: 'Flash as it comes up' }).check();
+  await panel.getByRole('switch', { name: 'Flash as it comes up' }).check();
   await show();
   await expect.poll(() => colours(onStage)).toEqual({ box: WHITE, words: YELLOW });
   expect(await stageCall(win)).toMatchObject({ boxColor: '#ffffff', textColor: '#ffff00', flash: true });

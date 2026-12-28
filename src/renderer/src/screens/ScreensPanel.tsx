@@ -29,7 +29,7 @@ import { Notice } from '../ui/dialogs/Notice';
 import { SectionTitle } from '../ui/panels/Panel';
 import { LineFigure } from '../ui/drawing/LineFigure';
 import { EmptyState, Loading } from '../ui/panels/States';
-import { Checkbox } from '../ui/buttons/Toggle';
+import { Toggle } from '../ui/buttons/Toggle';
 import { nodesAction } from '../nodes/nodes-store';
 import { useScreenLight31 } from './screen-light';
 import { cancelCover, connectScreens, screensAction, useScreens } from './screens-store';
@@ -227,11 +227,11 @@ function ScreenRow({
             </Select>
           </label>
         )}
-        <Checkbox
+        <Toggle
           label="On"
           checked={screen.enabled}
-          onChange={(e) => {
-            update({ enabled: e.target.checked });
+          onChange={(on) => {
+            update({ enabled: on });
           }}
         />
         <RemoveScreen id={screen.id} name={label} testId="screen-remove-confirm" />

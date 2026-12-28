@@ -64,7 +64,7 @@ test("an output on the operator's display needs consent, and Uncover gets the co
 
   // Switching it back on asks again.
   // The box stays unticked until the operator agrees.
-  await op.getByLabel('On', { exact: true }).click();
+  await op.getByRole('switch', { name: 'On', exact: true }).click();
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Cover the controls' }).click();
   await expect(op.getByTestId('screen-state')).toContainText('Showing');

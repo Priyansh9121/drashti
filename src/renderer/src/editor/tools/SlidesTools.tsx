@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from '../../ui/buttons/Button';
 import { Dialog } from '../../ui/dialogs/Dialog';
 import { Textarea } from '../../ui/panels/Field';
-import { Checkbox } from '../../ui/buttons/Toggle';
+import { Toggle } from '../../ui/buttons/Toggle';
 import { FileText } from '../../ui/drawing/icons';
 import { commit, useEditor } from '../editor-store';
 import { changeSlide, findSlide } from '../ops';
@@ -21,13 +21,13 @@ export function SlidesTools() {
       <Divider />
       <Cluster name="Strip and notes">
         <div className="flex flex-col gap-1">
-          <Checkbox
+          <Toggle
             label="Slides across"
             data-testid="slides-strip"
             checked={strip}
-            onChange={(e) => {
+            onChange={(on) => {
               finishTextEditing();
-              useEditor.setState({ strip: e.target.checked });
+              useEditor.setState({ strip: on });
             }}
           />
           <Button

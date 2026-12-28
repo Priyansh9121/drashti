@@ -762,7 +762,7 @@ test('a hall screen switched off, turned off and on again in Screens, asks nothi
   await win.keyboard.press(`${MOD}+Shift+S`);
   const state = win.getByTestId('screen-state');
   await expect(state).toHaveText('Switched off');
-  const on = win.getByTestId('screen-row').getByLabel('On', { exact: true });
+  const on = win.getByTestId('screen-row').getByRole('switch', { name: 'On', exact: true });
   await on.click();
   await expect(state).toHaveText('Off');
   await on.click();

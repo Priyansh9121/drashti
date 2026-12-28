@@ -166,7 +166,7 @@ afterEach(() => {
 });
 
 describe('D-01 at the actual Inspector settings switches', () => {
-  it('covers all eight actual native Toggle controls and no invented label', () => {
+  it('covers all eleven actual native Toggle controls and no invented label', () => {
     expect(switches.map((s) => s.id)).toEqual([
       'field-shrink',
       'field-every-screen',
@@ -176,6 +176,9 @@ describe('D-01 at the actual Inspector settings switches', () => {
       'field-play-bar',
       'field-sound',
       'field-timer-outline',
+      'field-timer-warn',
+      'field-timer-over',
+      'field-timer-flash',
     ]);
     expect(switches.every((s) => s.label.length > 0)).toBe(true);
   });

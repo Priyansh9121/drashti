@@ -44,7 +44,7 @@ import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../..
 import { AlignCenter, AlignLeft, AlignRight, CopyPlus, Trash2 } from '../../ui/drawing/icons';
 import type { Icon } from '../../ui/drawing/icons';
 import { TimeInput } from '../../ui/numbers/TimeInput';
-import { Checkbox, Toggle } from '../../ui/buttons/Toggle';
+import { Toggle } from '../../ui/buttons/Toggle';
 import { LOWER_THIRD_FONTS } from '../../../../shared/lower-thirds/templates/lower-third-fonts';
 import { commit, noteOutside, startEditing, useEditor } from '../editor-store';
 import { MissingFontNote } from '../tools/FontOptions';
@@ -1113,13 +1113,12 @@ function TimerSection({ el, change }: { el: TimerElement; change: Change }) {
             : 'For a countdown (this timer does not count down, so these change nothing):'}
         </p>
         {/* A warning colour from a time left (Session 55; an older slide's last minute is one from a minute left). */}
-        <Checkbox
+        <Toggle
           label="A warning colour near the end"
           className="text-xs"
           checked={warn !== null}
           data-testid="field-timer-warn"
-          onChange={(e) => {
-            const on = e.target.checked;
+          onChange={(on) => {
             set((t) => {
               const { lastMinute: _old, warn: _was, ...rest } = t;
               return on ? { ...rest, warn: { fromMs: 60_000, color: LAST_MINUTE_COLOR } } : rest;
@@ -1155,13 +1154,12 @@ function TimerSection({ el, change }: { el: TimerElement; change: Change }) {
             />
           </div>
         )}
-        <Checkbox
+        <Toggle
           label="Another colour at zero"
           className="text-xs"
           checked={el.overColor !== undefined}
           data-testid="field-timer-over"
-          onChange={(e) => {
-            const on = e.target.checked;
+          onChange={(on) => {
             set((t) => {
               const { overColor: _was, ...rest } = t;
               return on ? { ...rest, overColor: '#ff6b6b' } : rest;
@@ -1180,13 +1178,12 @@ function TimerSection({ el, change }: { el: TimerElement; change: Change }) {
             />
           </Field>
         )}
-        <Checkbox
+        <Toggle
           label="Flash for ten seconds at zero"
           className="text-xs"
           checked={el.flash === true}
           data-testid="field-timer-flash"
-          onChange={(e) => {
-            const on = e.target.checked;
+          onChange={(on) => {
             set((t) => {
               const { flash: _was, ...rest } = t;
               return on ? { ...rest, flash: true } : rest;

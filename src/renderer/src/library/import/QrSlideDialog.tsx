@@ -6,7 +6,7 @@ import { Button } from '../../ui/buttons/Button';
 import { Dialog } from '../../ui/dialogs/Dialog';
 import { Field, Textarea } from '../../ui/panels/Field';
 import { Download, ImagePlus } from '../../ui/drawing/icons';
-import { Checkbox, Toggle } from '../../ui/buttons/Toggle';
+import { Toggle } from '../../ui/buttons/Toggle';
 import { clickPresentation, loadLibrary } from '../list/library-store';
 import { logoCopy } from './qr-logo-copy';
 
@@ -220,11 +220,11 @@ function QrSlideForm() {
               </p>
             )}
           </div>
-          <Checkbox
+          <Toggle
             label="Words under the code (on the slide)"
             checked={wordsUnder}
             disabled={choices === null}
-            onChange={(e) => void change({ wordsUnder: e.target.checked })}
+            onChange={(on) => void change({ wordsUnder: on })}
           />
           <p className="text-xs text-faint">
             Download… saves the code{useLogo ? ' and the logo' : ''} as a PNG and an SVG picture, without

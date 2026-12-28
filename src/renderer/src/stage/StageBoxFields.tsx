@@ -12,7 +12,7 @@ import { parseDuration, timerDuration } from '../../../shared/messages-and-timer
 import { IconButton } from '../ui/buttons/Button';
 import { ColorInput, Field, Select, Slider, TextInput } from '../ui/panels/Field';
 import { ArrowDown, ArrowUp, BringToFront, SendToBack } from '../ui/drawing/icons';
-import { Checkbox, Toggle } from '../ui/buttons/Toggle';
+import { Toggle } from '../ui/buttons/Toggle';
 import { change } from './stage-layouts-store';
 import { TypedNumberField } from './TypedNumberField';
 
@@ -117,12 +117,11 @@ export function BoxLookFields({ box }: { box: StageBox }) {
       </Field>
       {/* A line of its own: the switch after it would otherwise sit on the same line, as if Bold's. */}
       <div>
-        <Checkbox
+        <Toggle
           label="Bold"
           checked={box.bold === true}
           data-testid="stage-box-bold"
-          onChange={(e) => {
-            const on = e.target.checked;
+          onChange={(on) => {
             changeBox(box.id, (b) => (on ? { ...b, bold: true } : without(b, 'bold')));
           }}
         />
@@ -206,12 +205,11 @@ export function BoxLookFields({ box }: { box: StageBox }) {
           />
         </div>
       )}
-      <Checkbox
+      <Toggle
         label="A soft shadow under the words"
         checked={box.shadow === true}
         data-testid="stage-box-shadow"
-        onChange={(e) => {
-          const on = e.target.checked;
+        onChange={(on) => {
           changeBox(box.id, (b) => (on ? { ...b, shadow: true } : without(b, 'shadow')));
         }}
       />
@@ -373,12 +371,11 @@ export function ClockBoxFields({ box }: { box: StageBox }) {
           <option value="24">24 hours (19:30)</option>
         </Select>
       </Field>
-      <Checkbox
+      <Toggle
         label="Seconds"
         checked={box.seconds === true}
         data-testid="stage-box-seconds"
-        onChange={(e) => {
-          const on = e.target.checked;
+        onChange={(on) => {
           changeBox(box.id, (b) => (on ? { ...b, seconds: true } : without(b, 'seconds')));
         }}
       />

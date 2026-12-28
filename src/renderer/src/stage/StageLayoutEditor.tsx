@@ -35,7 +35,7 @@ import { ColorInput, Field, Select, Textarea, TextInput } from '../ui/panels/Fie
 import { CopyPlus, FilePlus, LayoutTemplate, Pencil, Plus, Trash2, Undo2 } from '../ui/drawing/icons';
 import { Notice } from '../ui/dialogs/Notice';
 import { SectionTitle } from '../ui/panels/Panel';
-import { Checkbox } from '../ui/buttons/Toggle';
+import { Toggle } from '../ui/buttons/Toggle';
 import { Truncate } from '../ui/lists/Truncate';
 import { useHallPicture } from './hall-picture';
 import { BoxLookFields, BoxOrderButtons, ClockBoxFields, TimerBoxFields } from './StageBoxFields';
@@ -220,13 +220,13 @@ function BoxSettings({ box }: { box: StageBox }) {
           node’s screen and a stage tablet show its name instead.
         </p>
       ) : (
-        <Checkbox
+        <Toggle
           label="Words as large as fit"
           checked={box.size === 'fit'}
           data-testid="stage-box-fit"
-          onChange={(e) => {
+          onChange={(on) => {
             // Fitted, as large as the box holds (Session 54: a box saved before keeps to 400 px until then).
-            set(e.target.checked ? { size: 'fit', fitWhole: true } : { size: 56 });
+            set(on ? { size: 'fit', fitWhole: true } : { size: 56 });
           }}
         />
       )}
@@ -344,12 +344,12 @@ function BoxSettings({ box }: { box: StageBox }) {
       )}
       {box.kind === 'clock' && <ClockBoxFields box={box} />}
       {box.kind === 'clock' && (
-        <Checkbox
+        <Toggle
           label="Today’s Samvat date under the time"
           checked={box.calendar ?? false}
           data-testid="stage-box-calendar"
-          onChange={(e) => {
-            set({ calendar: e.target.checked, lang: box.lang ?? 'gu' });
+          onChange={(on) => {
+            set({ calendar: on, lang: box.lang ?? 'gu' });
           }}
         />
       )}

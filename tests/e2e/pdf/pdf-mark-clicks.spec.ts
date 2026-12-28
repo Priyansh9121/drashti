@@ -38,7 +38,7 @@ test('PDF marks have an undoable click order that survives saving and drives Nex
       await s.ed.getByRole('tab', { name: 'Motion', exact: true }).click();
       const timedMotion = s.ed.getByTestId('motion-element-in');
       await expect(timedMotion).toBeEnabled();
-      const onClick = s.ed.getByRole('checkbox', { name: 'Comes in on click', exact: true });
+      const onClick = s.ed.getByRole('switch', { name: 'Comes in on click', exact: true });
       await expect(onClick).not.toBeChecked();
       await onClick.check();
       await expect(onClick).toBeChecked();

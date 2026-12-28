@@ -58,7 +58,7 @@ import { EditedPicture } from './EditedPicture';
 import { openSoundPicture } from './sound-picture';
 import { whileHeld } from '../../ui/buttons/while-held';
 import { MoreAbout } from '../../ui/panels/MoreAbout';
-import { Checkbox } from '../../ui/buttons/Toggle';
+import { Toggle } from '../../ui/buttons/Toggle';
 import { WaitWords } from '../../ui/numbers/Waiting';
 import { TypedNumber, TypedNumberField } from '../../stage/TypedNumberField';
 
@@ -805,11 +805,11 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                         <option value="9:16">Vertical (9:16)</option>
                       </Select>
                     </Field>
-                    <Checkbox
+                    <Toggle
                       label="Blurred fill behind the video"
                       checked={draft.picture.fill}
-                      onChange={(e) => {
-                        const fill = e.currentTarget.checked;
+                      onChange={(on) => {
+                        const fill = on;
                         setDraft((r) => ({ ...r, picture: { ...r.picture, fill } }));
                       }}
                     />
@@ -879,11 +879,11 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       ))}
                     </Select>
                   </Field>
-                  <Checkbox
+                  <Toggle
                     label="Reduce steady background noise in a talk"
                     checked={draft.noiseReduction}
-                    onChange={(e) => {
-                      const noiseReduction = e.currentTarget.checked;
+                    onChange={(on) => {
+                      const noiseReduction = on;
                       setDraft((r) => ({ ...r, noiseReduction }));
                     }}
                   />

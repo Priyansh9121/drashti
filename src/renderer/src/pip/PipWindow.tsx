@@ -33,6 +33,7 @@ import {
 } from './pip-window';
 import { choosePipLayout, editPipLayouts, sendPip, usePipWindow } from './pip-window-store';
 import { chosenShape, showsPlace } from './pip-layouts-seam';
+import { Toggle } from '../ui/buttons/Toggle';
 
 /*
  * Picture in Picture's own window (alpha.28 P8; the owner, 10 Dec 2026: "i click and a new window opens, simple way to
@@ -536,28 +537,20 @@ export function PipWindow() {
             className="space-y-2 rounded-md border border-line bg-panel-2 px-3 py-2"
           >
             <div className="flex flex-wrap gap-x-6 gap-y-1">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={place.border}
-                  onChange={(e) => {
-                    change({ border: e.target.checked });
-                  }}
-                  className="h-4 w-4 accent-accent"
-                />
-                Border
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={place.rounded}
-                  onChange={(e) => {
-                    change({ rounded: e.target.checked });
-                  }}
-                  className="h-4 w-4 accent-accent"
-                />
-                Rounded corners
-              </label>
+              <Toggle
+                label="Border"
+                checked={place.border}
+                onChange={(on) => {
+                  change({ border: on });
+                }}
+              />
+              <Toggle
+                label="Rounded corners"
+                checked={place.rounded}
+                onChange={(on) => {
+                  change({ rounded: on });
+                }}
+              />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span id={motionId} className="text-xs text-muted">

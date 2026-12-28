@@ -4,7 +4,7 @@ import type { EditorGuides } from '../../../../shared/help/editor-guides';
 import { Button, IconButton } from '../../ui/buttons/Button';
 import { Dialog } from '../../ui/dialogs/Dialog';
 import { Field, NumberInput } from '../../ui/panels/Field';
-import { Checkbox } from '../../ui/buttons/Toggle';
+import { Toggle } from '../../ui/buttons/Toggle';
 import { FlipAcross, FlipDown, Group, RotateCcw, RotateCw, Trash2, Ungroup } from '../../ui/drawing/icons';
 import { commit, useEditor } from '../editor-store';
 import { changeSlide, findSlide } from '../ops';
@@ -101,14 +101,14 @@ export function ArrangeTools() {
       <Divider />
       <Cluster name="Help placing">
         {(['snap', 'guides', 'rulers', 'grid'] as const).map((key) => (
-          <Checkbox
+          <Toggle
             key={key}
             label={
               { snap: 'Line up by itself', guides: 'Guide lines', rulers: 'Rulers', grid: 'Squares' }[key]
             }
             data-testid={`arrange-${key}`}
             checked={aids[key]}
-            onChange={(e) => aid(key, e.target.checked)}
+            onChange={(on) => aid(key, on)}
           />
         ))}
         <Button

@@ -37,7 +37,7 @@ test('Main chooses controller actions; presses apply once, stale ones are refuse
     const nodeId = await pairNode(main, node);
     await main.win.getByRole('button', { name: 'Screens', exact: true }).click();
     const card = main.win.locator(`[data-testid="node-card"][data-node="${nodeId}"]`);
-    await card.getByRole('checkbox', { name: 'Shared show view', exact: true }).check();
+    await card.getByRole('switch', { name: 'Shared show view', exact: true }).check();
     const view = node.page.getByTestId('controller-view');
     await expect(view.getByTestId('controller-status')).toHaveText('Connected to Main');
     await expect(view.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);

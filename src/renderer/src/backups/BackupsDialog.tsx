@@ -14,7 +14,7 @@ import { Notice } from '../ui/dialogs/Notice';
 import { Progress } from '../ui/numbers/Progress';
 import { TimeLeft } from '../ui/numbers/TimeLeft';
 import { Waiting } from '../ui/numbers/Waiting';
-import { Checkbox, Toggle } from '../ui/buttons/Toggle';
+import { Toggle } from '../ui/buttons/Toggle';
 import { closeBackups } from './backups-store';
 import { MoreAbout } from '../ui/panels/MoreAbout';
 import { TimeInput } from '../ui/numbers/TimeInput';
@@ -195,10 +195,10 @@ export function BackupsForm({ view }: { view: ScheduledBackupsView }) {
             />
           </Field>
         </div>
-        <Checkbox
+        <Toggle
           label="Pictures, videos and sounds too (each is copied once, then only what is new)"
           checked={f.media}
-          onChange={(e) => set({ media: e.target.checked })}
+          onChange={(on) => set({ media: on })}
         />
         <Status view={view} now={now} />
         <MoreAbout label="When it runs, and how to bring one back">

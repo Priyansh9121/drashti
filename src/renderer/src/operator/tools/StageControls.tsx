@@ -34,7 +34,7 @@ import { dispatch } from '../actions';
 import { StageTimerControls } from '../timers/StageTimerControls';
 import { layoutTimerIds } from '../../../../shared/stage/stage-timer';
 import { AudienceTimerControls } from '../timers/AudienceTimerControls';
-import { Checkbox } from '../../ui/buttons/Toggle';
+import { Toggle } from '../../ui/buttons/Toggle';
 import {
   STAGE_COLOR_PRESETS,
   STAGE_MESSAGE_SIZES,
@@ -417,12 +417,12 @@ export function StageMessageControl() {
               ))}
             </Select>
           </Field>
-          <Checkbox
+          <Toggle
             label="Flash as it comes up"
             className="text-xs"
             checked={flash}
-            onChange={(e) => {
-              setFlash(e.target.checked);
+            onChange={(on) => {
+              setFlash(on);
             }}
           />
           {/* Its colours (the owner, 24 Nov 2026). Simple Mode (alpha.22) never shows the choice: its messages take the

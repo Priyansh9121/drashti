@@ -5,6 +5,7 @@ import { findSlide } from '../ops';
 import { setPdfMarkClick } from './pdf-mark-order';
 import { finishTextEditing } from '../words/TextBoxEditor';
 import { Cluster, Divider } from '../tools/RibbonParts';
+import { Toggle } from '../../ui/buttons/Toggle';
 
 export function PdfMarkMotion() {
   const doc = useEditor((state) => state.doc);
@@ -23,22 +24,18 @@ export function PdfMarkMotion() {
     <>
       <Divider />
       <Cluster name="PDF marks">
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-accent"
-            aria-label="Comes in on click"
-            disabled={busy || selected.length === 0}
-            checked={selected.length > 0 && selected.every((mark) => mark.pdfMark?.clickOrder !== undefined)}
-            onChange={(event) => {
-              finishTextEditing();
-              const state = useEditor.getState();
-              if (state.doc && state.slideId)
-                commit(setPdfMarkClick(state.doc, state.slideId, state.selection, event.target.checked));
-            }}
-          />
-          Comes in on click
-        </label>
+        <Toggle
+          label="Comes in on click"
+          className="text-xs"
+          disabled={busy || selected.length === 0}
+          checked={selected.length > 0 && selected.every((mark) => mark.pdfMark?.clickOrder !== undefined)}
+          onChange={(on) => {
+            finishTextEditing();
+            const state = useEditor.getState();
+            if (state.doc && state.slideId)
+              commit(setPdfMarkClick(state.doc, state.slideId, state.selection, on));
+          }}
+        />
         <p className="max-w-52 text-2xs text-muted">
           Next shows one mark at a time; Back hides it. Turn this off for timed motion.
         </p>

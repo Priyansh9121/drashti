@@ -39,6 +39,7 @@ import { SlideTransition } from '../SlideTransition';
 import { SlidesTools } from './SlidesTools';
 import { alignSelected, orderSelected, spaceSelected } from '../canvas/object-actions';
 import { actOnSlides, hideChosenSlides } from '../slide-actions';
+import { Toggle } from '../../ui/buttons/Toggle';
 
 /*
  * The slide editor's groups along its top besides Words (Session 55, Part 17a, run 1), each a row of tools in clusters,
@@ -186,16 +187,15 @@ export function DesignGroup() {
   return (
     <div className={GROUP_ROW} data-testid="design-group">
       <Cluster name="A colour behind it">
-        <input
-          type="checkbox"
-          aria-label="A colour behind the slide"
+        <Toggle
+          label="A colour behind the slide"
+          hideLabel
           data-testid="design-color-on"
           disabled={off}
           checked={slide?.background != null}
-          onChange={(e) => {
-            set({ background: e.target.checked ? '#000000' : null });
+          onChange={(on) => {
+            set({ background: on ? '#000000' : null });
           }}
-          className="h-4 w-4 accent-accent"
         />
         <input
           type="color"
@@ -327,16 +327,15 @@ export function MotionGroup() {
       </Cluster>
       <Divider />
       <Cluster name="Moves on by itself">
-        <input
-          type="checkbox"
-          aria-label="Moves on by itself"
+        <Toggle
+          label="Moves on by itself"
+          hideLabel
           data-testid="motion-auto"
           disabled={!slide || master}
           checked={slide?.autoAdvanceMs != null}
-          onChange={(e) => {
-            set({ autoAdvanceMs: e.target.checked ? 5000 : null });
+          onChange={(on) => {
+            set({ autoAdvanceMs: on ? 5000 : null });
           }}
-          className="h-4 w-4 accent-accent"
         />
         <NumberInput
           aria-label="Moves on after (seconds)"

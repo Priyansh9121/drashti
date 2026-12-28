@@ -117,7 +117,7 @@ test('a level, the time bar, a tick and a list clicked: a clicker’s Next is th
 
   // A tick box and a list.
   await openSection(win, 'stage');
-  const tick = win.getByRole('checkbox', { name: 'Flash as it comes up' });
+  const tick = win.getByRole('switch', { name: 'Flash as it comes up' });
   const was = await tick.isChecked();
   await tick.click();
   await expect(tick).toBeChecked({ checked: !was });

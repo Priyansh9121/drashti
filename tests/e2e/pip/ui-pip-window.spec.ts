@@ -211,7 +211,7 @@ test('the top bar opens Picture in Picture’s own window; Go live in Picture in
     await expect(p.more).toHaveAttribute('aria-expanded', 'false');
     await p.more.click();
     await expect(p.more).toHaveAttribute('aria-expanded', 'true');
-    const border = p.look.getByRole('checkbox', { name: 'Border', exact: true });
+    const border = p.look.getByRole('switch', { name: 'Border', exact: true });
     await expect(border).toBeChecked();
     await border.click();
     await expect.poll(async () => (await pipNow(win))?.place.border).toBe(false);

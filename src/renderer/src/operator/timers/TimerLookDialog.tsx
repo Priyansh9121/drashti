@@ -54,7 +54,7 @@ import { Minus, Play, Plus, Square } from '../../ui/drawing/icons';
 import { motionOff } from '../../ui/movement/motion';
 import { radioKeys, radioTabIndex } from '../../ui/buttons/radio';
 import { whenFree } from '../../ui/panels/when-free';
-import { Checkbox } from '../../ui/buttons/Toggle';
+import { Toggle } from '../../ui/buttons/Toggle';
 
 /*
  * A timer's look for the audience (Session 55, Part 15, shared/messages-and-timers/timer-look.ts), beside a small picture of it as the
@@ -659,11 +659,11 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
                 : 'A count up or a clock has no end: no ring or bar, warning, flash or zero.'}
             </p>
           )}
-          <Checkbox
+          <Toggle
             label="A warning colour near the end"
             checked={look.warn !== null}
-            onChange={(e) => {
-              set({ warn: e.target.checked ? { fromMs: 60_000, color: '#f5a524' } : null });
+            onChange={(on) => {
+              set({ warn: on ? { fromMs: 60_000, color: '#f5a524' } : null });
             }}
           />
           {look.warn && (
@@ -694,11 +694,11 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
             <p className="pl-6 text-xs text-faint">This amber leaves the animation its own colours.</p>
           )}
           {!animated && (
-            <Checkbox
+            <Toggle
               label="Flash near the end"
               checked={look.flash}
-              onChange={(e) => {
-                set({ flash: e.target.checked });
+              onChange={(on) => {
+                set({ flash: on });
               }}
             />
           )}
@@ -730,11 +730,11 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
               />
             </Field>
           )}
-          <Checkbox
+          <Toggle
             label="On the stage screens too"
             checked={look.stage}
-            onChange={(e) => {
-              set({ stage: e.target.checked });
+            onChange={(on) => {
+              set({ stage: on });
             }}
           />
           {problem && (

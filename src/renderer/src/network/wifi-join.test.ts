@@ -36,7 +36,7 @@ describe('operator Wi-Fi display privacy', () => {
         onCancel: () => undefined,
       }),
     );
-    const controls = markup.match(/<(?:input|select)\b[^>]*>/gu) ?? [];
+    const controls = markup.match(/<(?:input|select)\b[^>]*>|<button\b[^>]*role="switch"[^>]*>/gu) ?? [];
     expect(controls.length).toBeGreaterThanOrEqual(5);
     for (const control of controls) expect(control).toContain(`${REPORT_PRIVATE_ATTR}=""`);
     expect(markup).toContain('type="password"');
