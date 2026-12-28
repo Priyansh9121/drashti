@@ -37,7 +37,7 @@ import { mercury } from './mercury/mercury';
 import { neon, neonTime } from './others/neon';
 import { penguins } from './penguins/penguins';
 import { placeOf } from './penguins/penguins-snow';
-import { popcorn, popcornTime } from './others/popcorn';
+import { popcorn, popcornTime } from './popcorn/popcorn';
 import { race } from './race/race';
 import { groundOf, numbersOn } from './race/race-toys';
 import { rangoli, rangoliTime } from './rangoli/rangoli';
