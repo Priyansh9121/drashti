@@ -45,21 +45,13 @@ export function dayWords(at: string, now: Date): string {
   return humanDate30(at, now).label;
 }
 
-/** A first step: done (✓), and whether it is the one to do now (the only primary). */
-export interface FirstStep {
-  done: boolean;
-  now: boolean;
-}
-
 /**
- * The three first steps (the welcome audit's S1): step 1 is done once the library has something, step 2 once a
- * playlist exists; step 3 (the screens) is never marked done, as they set themselves. Only the first step not done
- * leads, so a returning operator is never told to import every day.
+ * Nothing to go on with yet (alpha.32): no playlist, or nothing brought in, neither in the library nor in a playlist.
+ * The middle then has the greeting and Import, and nothing else.
  */
-export function firstSteps(have: { presentations: number; playlists: number }): FirstStep[] {
-  const done = [have.presentations > 0, have.playlists > 0, false];
-  const first = done.indexOf(false);
-  return done.map((d, i) => ({ done: d, now: i === first }));
+export function nothingYet(presentations: number, tree: readonly PlaylistNode[]): boolean {
+  const playlists = tree.filter((n) => !n.isFolder);
+  return playlists.length === 0 || (presentations === 0 && playlists.every((n) => n.itemCount === 0));
 }
 
 /** Where to continue, when that playlist is still there (never a folder). */

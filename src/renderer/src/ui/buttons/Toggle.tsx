@@ -57,6 +57,37 @@ export function Track({
   );
 }
 
+/** A switch as the style chosen in the Appearance window draws it, where that is not Plain. */
+export function ChosenSwitch({
+  checked,
+  disabled,
+  h,
+  className,
+}: {
+  checked: boolean;
+  disabled?: boolean | undefined;
+  h: number;
+  className?: string;
+}) {
+  const { style, ready, drawn, dark, dpr } = useSwitchesShown();
+  if (style === 'glass' && ready)
+    return <GlassTrack checked={checked} disabled={disabled} h={h} {...(className && { className })} />;
+  if (drawn)
+    return (
+      <drawn.Face
+        name={style}
+        drawing={drawn.drawing}
+        on={checked}
+        dark={dark}
+        dpr={dpr}
+        h={h}
+        {...(className && { className })}
+      />
+    );
+  // Its drawing is on its way, a moment after it was chosen: its room is kept.
+  return <span className={cx('shrink-0', className)} style={{ width: (h * 44) / 24, height: h }} />;
+}
+
 /** An on/off switch with its label beside it (role "switch"). */
 export function Toggle({
   checked,
@@ -82,7 +113,7 @@ export function Toggle({
   ref?: Ref<HTMLButtonElement>;
 } & DataAttributes) {
   // How it is drawn is chosen in the Appearance window (switches/); what it is and does is the same in every one.
-  const { style, ready, drawn, dark, dpr } = useSwitchesShown();
+  const { style } = useSwitchesShown();
   const height = size === 'lg' ? 28 : style === 'plain' ? 20 : 24;
   // The track on the middle of the words' first line, the words from its left (alpha.27, ui-dialogs11, as the tick box
   // below): words that wrap kept it between their lines, centred like a button's. The shorter of the two (the track,
@@ -118,21 +149,8 @@ export function Toggle({
     >
       {style === 'plain' ? (
         <Track checked={checked} disabled={disabled} size={size} className={trackDown} />
-      ) : style === 'glass' && ready ? (
-        <GlassTrack checked={checked} disabled={disabled} h={height} className={cx(trackDown, answers)} />
-      ) : drawn ? (
-        <drawn.Face
-          name={style}
-          drawing={drawn.drawing}
-          on={checked}
-          dark={dark}
-          dpr={dpr}
-          h={height}
-          className={cx(trackDown, answers)}
-        />
       ) : (
-        // Its drawing is on its way, a moment after it was chosen: its room is kept.
-        <span className={cx('shrink-0', trackDown)} style={{ width: (height * 44) / 24, height }} />
+        <ChosenSwitch checked={checked} disabled={disabled} h={height} className={cx(trackDown, answers)} />
       )}
       {!hideLabel && <span className={wordsDown}>{label}</span>}
     </button>

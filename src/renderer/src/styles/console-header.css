@@ -1,6 +1,7 @@
 /* The old/custom and forced-colour interfaces keep their native mode action and name. */
 .console-brand-tile,
 .console-mode-current,
+.console-mode-switch,
 .console-mode-label-short {
   display: none;
 }
@@ -81,6 +82,19 @@
     [data-console-mode]
     .console-mode-label-short {
     display: inline;
+  }
+  /* The chosen switch between the two words (alpha.32): they stand closer to it than to the groove's ends. */
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance] .console-mode-switch {
+    display: grid;
+    flex: none;
+    place-items: center;
+    height: 32px;
+    padding-inline: 1px;
+  }
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
+    [data-drawn]
+    :is(.console-mode-current, [data-console-mode-action]) {
+    min-width: 40px;
   }
 }
 

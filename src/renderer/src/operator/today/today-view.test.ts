@@ -1,5 +1,3 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SlideElement } from '../../../../shared/slides/model';
 import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists/playlists';
@@ -9,19 +7,18 @@ import {
   continueCard,
   dateLine,
   dayWords,
-  firstSteps,
   greeting,
   nextPictures31,
+  nothingYet,
   plainGround31,
   recentCards,
   RECENT_SHOWN,
   todayAtStart,
 } from './today-view';
-import { FirstSteps } from './Today';
 
 /*
  * What Today shows (alpha.28 UI pass, P8), worked out from what the window already holds and Today's one read: its
- * greeting and date, where the operator left off, the recent playlists, and the first steps for a new library. View
+ * greeting and date, where the operator left off, the recent playlists, and whether there is anything to go on with yet. View
  * state only: nothing here is saved or sent. Placeholder names.
  */
 
@@ -67,23 +64,21 @@ describe('Today’s greeting and date', () => {
   });
 });
 
-describe('Today’s first steps (the audit’s S1: a returning operator is never told to import every day)', () => {
-  it('marks step 1 done once the library has something, step 2 once a playlist exists; the first undone step leads', () => {
-    expect(firstSteps({ presentations: 0, playlists: 0 })).toEqual([
-      { done: false, now: true },
-      { done: false, now: false },
-      { done: false, now: false },
-    ]);
-    expect(firstSteps({ presentations: 12, playlists: 0 })).toEqual([
-      { done: true, now: false },
-      { done: false, now: true },
-      { done: false, now: false },
-    ]);
-    expect(firstSteps({ presentations: 12, playlists: 2 })).toEqual([
-      { done: true, now: false },
-      { done: true, now: false },
-      { done: false, now: true },
-    ]);
+/* The owner, 28 Dec 2026: "when no playlists or folders in, or no content in, keep nothing in middle, just jai swaminarayan". */
+describe('whether there is anything to go on with yet', () => {
+  it('has nothing without a playlist, whatever was brought in, and a folder alone is none', () => {
+    expect(nothingYet(0, [])).toBe(true);
+    expect(nothingYet(12, [])).toBe(true);
+    expect(nothingYet(12, [node('folder', { isFolder: true, itemCount: 0 })])).toBe(true);
+  });
+
+  it('has nothing with only empty playlists and an empty library', () => {
+    expect(nothingYet(0, [node('a', { itemCount: 0 }), node('b', { itemCount: 0 })])).toBe(true);
+  });
+
+  it('has something with a playlist and a library, or a playlist of videos alone', () => {
+    expect(nothingYet(1, [node('a', { itemCount: 0 })])).toBe(false);
+    expect(nothingYet(0, [node('a', { itemCount: 0 }), node('b', { itemCount: 20 })])).toBe(false);
   });
 });
 
@@ -233,33 +228,5 @@ describe('Today’s card pictures (the playlist’s own: never one of their own)
       mediaId: 'm-clip',
       media: 'video',
     });
-  });
-});
-
-/*
- * Step 3 in a whole sentence, carried over from Start here's own test (alpha.27 A, the owner's screenshot map, 9 Dec):
- * it read "A display plugged in shows the audience picture, the next the stage", a sentence with its verb left out.
- * Its card at 1024 × 645 is small-window.spec's and first-start.spec's.
- */
-describe('Today’s first steps (Start here’s, carried over)', () => {
-  it('says in step 1 that words can be typed as well as brought in', () => {
-    const html = renderToStaticMarkup(
-      createElement(FirstSteps, { steps: firstSteps({ presentations: 0, playlists: 0 }) }),
-    );
-    expect(html.split('data-testid="start-step"')[1]).toContain('or type the words yourself');
-  });
-
-  it('says step 3 in a whole sentence: the first extra screen shows the audience picture; the next shows the stage', () => {
-    const html = renderToStaticMarkup(
-      createElement(FirstSteps, { steps: firstSteps({ presentations: 0, playlists: 0 }) }),
-    );
-    const steps = html.split('data-testid="start-step"').slice(1);
-    expect(steps).toHaveLength(3);
-    expect(steps[2]).toContain('The screens set themselves');
-    // Like steps 1 and 2, no full stop (the lead, 9 Dec).
-    expect(steps[2]).toContain(
-      '>The first extra screen shows the audience picture; the next shows the stage</span>',
-    );
-    expect(html).not.toContain('the next the stage');
   });
 });

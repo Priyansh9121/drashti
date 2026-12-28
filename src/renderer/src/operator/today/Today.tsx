@@ -20,12 +20,11 @@ import { MediaStill } from '../../render/video/MediaStill';
 import { PlacedInParent } from '../../render/slide/Placed';
 import { SlideView } from '../../render/slide/SlideView';
 import { setFlowPanelOpen } from '../../sabha-flow/flow-store';
-import { openSetup } from '../../setup/setup-store';
 import { Button } from '../../ui/buttons/Button';
+import { Floating } from '../../ui/buttons/Floating';
 import { cx } from '../../ui/drawing/cx';
 import {
   BookOpen,
-  Check,
   FileText,
   FolderOpen,
   Import,
@@ -33,7 +32,6 @@ import {
   ListMusic,
   ListOrdered,
   ListPlus,
-  Monitor,
   Type,
   type Icon,
 } from '../../ui/drawing/icons';
@@ -47,9 +45,8 @@ import {
   continueCard,
   dateLine,
   dayWords,
-  firstSteps,
-  type FirstStep,
   greeting,
+  nothingYet,
   plainGround31,
   recentCards,
   type TodayPicture,
@@ -61,8 +58,8 @@ import './layout-today.css';
  * Today (alpha.28 UI pass, P8; build-plan A1, the welcome audit's S1–S5): the middle with nothing chosen, as the window
  * opens for an operator with somewhere to continue, and from "Drashti" in the top bar (today-store.ts says when). In
  * place of Start here, which greeted everyone as a beginner: a Gujarati greeting with the date (and the Samvat date
- * when a calendar is loaded), the hall's screens and phones, Continue where you left off, Recent playlists, then
- * either the three first steps (a new library: done steps ticked, only the first undone one leads) or quick starts.
+ * when a calendar is loaded), the hall's screens and phones, Continue where you left off, Recent playlists, then quick
+ * starts. With no playlist or nothing brought in yet, the greeting and Import alone (alpha.32).
  *
  * Its words unfold and its cards are laid on it one after another (alpha.31: motion/showpieces/WordReveal.tsx, cascade.ts's
  * layToday31) as "Drashti" is pressed by the mouse, and once as the window builds itself after the opening
@@ -83,8 +80,6 @@ export function Today() {
   }, []);
   const card = continueCard(facts?.continueAt ?? null, tree);
   const recent = recentCards(facts?.recent ?? [], tree, card?.node.id ?? null);
-  const steps = firstSteps({ presentations, playlists: tree.filter((n) => !n.isFolder).length });
-  const newHere = !(steps[0]?.done === true && steps[1]?.done === true);
   // The cards' pictures, read again only when the cards shown change.
   const pictures = useCardPictures(
     JSON.stringify([
@@ -92,6 +87,7 @@ export function Today() {
       ...recent.map(({ node }) => [node.id, null]),
     ]),
   );
+  if (nothingYet(presentations, tree)) return <Beginning />;
   return (
     <CentredPlace data-testid="today" data-today-place="">
       <section aria-label="Today" data-today="" className="today">
@@ -127,12 +123,7 @@ export function Today() {
             </ul>
           </Part>
         )}
-        {/* One gold button in a place: with a playlist to continue, its own leads and no step does (alpha.31). */}
-        {newHere ? (
-          <FirstSteps steps={card ? steps.map((step) => ({ ...step, now: false })) : steps} />
-        ) : (
-          <QuickStarts />
-        )}
+        <QuickStarts />
         {shown && (
           <p data-today-foot="" className="today-foot">
             Show keys work at once · Esc or any pick opens your work · “Drashti” (top left) comes back here
@@ -142,6 +133,41 @@ export function Today() {
     </CentredPlace>
   );
 }
+
+/**
+ * With nothing to go on with yet (alpha.32; the owner, 28 Dec 2026: "keep nothing in middle, just jai swaminarayan, and
+ * just an import button which is moving"). The left column has New playlist.
+ */
+function Beginning() {
+  const work = useWorkProps30('today-import');
+  return (
+    <CentredPlace data-testid="today" data-today-place="">
+      <section aria-label="Today" data-testid="start-here" data-today="beginning" className="today">
+        <header data-headline-light="">
+          <JaiSwaminarayan />
+        </header>
+        <Floating as="import">
+          <MenuButton
+            label="Import"
+            icon={Import}
+            variant="primary"
+            size="lg"
+            {...work}
+            entries={IMPORT_ENTRIES}
+          >
+            Import…
+          </MenuButton>
+        </Floating>
+      </section>
+    </CentredPlace>
+  );
+}
+
+const JaiSwaminarayan = () => (
+  <h2 lang="gu" data-today-greeting="" className="today-greeting font-display">
+    <WordReveal31 text="જય સ્વામિનારાયણ" />
+  </h2>
+);
 
 /** Jai Swaminarayan, the date, and the hall's screens and phones at a glance. */
 function Greeting({ now }: { now: Date }) {
@@ -155,9 +181,7 @@ function Greeting({ now }: { now: Date }) {
         <HumanDate30 value={now} now={now} />
         {calendar && <span className="today-samvat">{ownNames(samvatLine(calendar, 'en'))}</span>}
       </p>
-      <h2 lang="gu" data-today-greeting="" className="today-greeting font-display">
-        <WordReveal31 text="જય સ્વામિનારાયણ" />
-      </h2>
+      <JaiSwaminarayan />
       <p className="today-line">
         <WordReveal31 text={`${greeting(now)}.`} after={2} />
       </p>
@@ -385,107 +409,6 @@ const IMPORT_ENTRIES = [
   { label: 'From a Link…', icon: Link2, onSelect: openLinkDialog },
   { label: 'Type the Words…', icon: Type, onSelect: newFromWords },
 ];
-
-/**
- * The three first steps, for a new library (the audit's S1–S5): a step done is ticked and its button no longer
- * primary; only the first step not done leads. Each card's button is its only target. Exported for its words' test.
- */
-export function FirstSteps({ steps }: { steps: FirstStep[] }) {
-  const work = useWorkProps30('today-import');
-  const [one, two, three] = steps;
-  const id = useId();
-  return (
-    <section aria-labelledby={id} data-testid="start-here" data-today-part="start" className="today-part">
-      <h3 id={id} data-section-title="" className="today-title">
-        Start here · 3 steps
-      </h3>
-      <ol className="today-steps" aria-label="Three steps to a sabha">
-        <Step
-          n={1}
-          step={one}
-          title="Bring in what you show"
-          text="Presentations, kirtans, pictures and videos, or type the words yourself"
-        >
-          <MenuButton
-            label="Import"
-            icon={Import}
-            variant={one?.now ? 'primary' : 'secondary'}
-            size="sm"
-            {...work}
-            entries={IMPORT_ENTRIES}
-          >
-            Import…
-          </MenuButton>
-        </Step>
-        <Step n={2} step={two} title="Make this week’s playlist" text="The running order for the sabha">
-          <Button
-            size="sm"
-            variant={two?.now ? 'primary' : 'secondary'}
-            icon={ListPlus}
-            onClick={() => void createNode(false)}
-          >
-            New playlist
-          </Button>
-        </Step>
-        {/* Session 55: a display plugged in is used at once; Set Up Screens… changes what each shows. */}
-        <Step
-          n={3}
-          step={three}
-          title="The screens set themselves"
-          text="The first extra screen shows the audience picture; the next shows the stage"
-        >
-          <Button
-            size="sm"
-            variant={three?.now ? 'primary' : 'secondary'}
-            icon={Monitor}
-            onClick={() => void openSetup(1)}
-          >
-            Set Up Screens…
-          </Button>
-        </Step>
-      </ol>
-    </section>
-  );
-}
-
-function Step({
-  n,
-  step,
-  title,
-  text,
-  children,
-}: {
-  n: number;
-  step: FirstStep | undefined;
-  title: string;
-  text: string;
-  children: ReactNode;
-}) {
-  const done = step?.done === true;
-  return (
-    <li
-      data-testid="start-step"
-      data-now={step?.now ? 'true' : undefined}
-      data-done={done ? 'true' : undefined}
-      className="today-step"
-    >
-      <span aria-hidden="true" className="today-step-n">
-        {done ? <Check size={14} strokeWidth={2} /> : n}
-      </span>
-      {/* Its buttons beside its words, or under them where there is no room for both (Session 51, alpha.27). */}
-      <span className="today-step-body">
-        <span className="today-step-words">
-          <span className="today-step-title block font-medium">
-            {title}
-            {done && <span className="sr-only"> (done)</span>}
-          </span>
-          <span className="today-step-text">{text}</span>
-        </span>
-        <span className="today-step-action">{children}</span>
-      </span>
-    </li>
-  );
-}
 
 /** For a library that is set up: the usual ways in, each an existing action. */
 function QuickStarts() {

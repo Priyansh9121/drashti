@@ -2,8 +2,8 @@
  * The switches (alpha.31, the owner's 25 Dec film of toggles: "i want to flex all in drashti which i can"): how every
  * ordinary on/off switch in Drashti's own windows is drawn. Chosen in the Appearance window, kept with the appearance
  * on this computer, and said on <html data-switches> (draw.ts). It is paint alone: the switch itself, its words, its
- * keys and what it does are ui/buttons/Toggle.tsx's in every one. The show's controls, Black-out, LIVE and Pro / Simple are not
- * switches of this kind, and never change with it.
+ * keys and what it does are ui/buttons/Toggle.tsx's in every one. Pro / Simple is drawn so too (alpha.32, the owner). The
+ * show's controls, Black-out and LIVE are not switches of this kind, and never change with it.
  */
 
 export const SWITCH_STYLES = [

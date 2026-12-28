@@ -139,7 +139,7 @@ export function cascadeRows31(
  * below: drawn lower than its place, the last would give Today a scrollbar for a moment.
  */
 export const BENTO31 = { cards: 6, step: 45, ms: 260, over: 16, turn: 0.9, near: 1.025 } as const;
-const CARDS31 = '.today-card, .today-recent > li, .today-quick > li, .today-steps > li';
+const CARDS31 = '.today-card, .today-recent > li, .today-quick > li';
 /** When a card starts: six one after another, the rest with the sixth. */
 export const bentoDelay31 = (card: number): number => Math.min(card, BENTO31.cards - 1) * BENTO31.step;
 export function layToday31(after = 0): boolean {

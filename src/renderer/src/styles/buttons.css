@@ -667,6 +667,9 @@
         border-radius: 999px;
         color: var(--console-knob-words);
       }
+      &[data-drawn] .console-mode-current {
+        color: #ffffff;
+      }
       & [data-console-choice-pill] {
         border-radius: 999px;
         /* The colour's metal under thick glass: the light stands along its top and gathers along its foot, in sharp lines

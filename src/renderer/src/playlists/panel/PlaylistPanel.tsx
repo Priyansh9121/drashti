@@ -1,11 +1,11 @@
 import { RollNumber30 } from '../../ui/numbers/RollNumber';
-import { GlideDetails30 } from '../../ui/movement/GlideDetails';
-import { importPlaylistFile, M3uReport } from '../add/m3u-actions';
+import { M3uReport } from '../add/m3u-actions';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, MouseEvent } from 'react';
 import type { PlaylistNode } from '../../../../shared/playlists/playlists';
 import { Badge } from '../../ui/drawing/Badge';
 import { Button, IconButton } from '../../ui/buttons/Button';
+import { Floating } from '../../ui/buttons/Floating';
 import { cx } from '../../ui/drawing/cx';
 import { DROP_AREA } from '../../ui/lists/drop-area';
 import { FolderIcon } from '../../ui/lists/FolderIcon';
@@ -237,54 +237,18 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             // The library's rows dropped here with no playlist open: a new playlist or folder (Session 60, x36).
             {...listDrop}
           >
-            <div className="playlist-empty-note my-auto">
-              {/* Three beats (welcome audit E1, left audit E2): what is empty, what a playlist is, and New playlist,
-                  New's own first entry, here; what each kind is, behind "What’s the difference?". */}
-              <EmptyState
-                figure={<LineFigure name="shelf" />}
-                title="No playlists yet"
-                compact
-                lamp
-                action={
-                  <>
-                    <Button
-                      size="sm"
-                      icon={ListPlus}
-                      data-testid="empty-new-playlist"
-                      onClick={() => void createNode(false)}
-                    >
-                      New playlist
-                    </Button>
-                    {!simple && (
-                      <Button size="sm" variant="ghost" onClick={() => void importPlaylistFile()}>
-                        Import a playlist file…
-                      </Button>
-                    )}
-                  </>
-                }
-              >
-                {simple
-                  ? 'A playlist is the sabha’s running order. Make one, or drop a folder here.'
-                  : 'A playlist is the sabha’s running order.'}
-                {/* Closed, its lines take no box at all, as unseen as a closed details keeps them anyway, so nothing
-                    measures them as lying over New playlist and Import (operator-fit at 1024 × 645). */}
-                <GlideDetails30
-                  className="mt-2 text-left [&:not([open])>:not(summary)]:hidden"
-                  data-testid="what-each-is-more"
+            <div className="playlist-empty-note my-auto grid justify-items-center">
+              {/* Nothing but New playlist, moving (alpha.32, the owner): what each kind is, and a playlist file, are in
+                  New's menu over it. */}
+              <Floating as="new">
+                <Button
+                  icon={ListPlus}
+                  data-testid="empty-new-playlist"
+                  onClick={() => void createNode(false)}
                 >
-                  <summary
-                    data-help-text-link=""
-                    className="mx-auto w-max cursor-pointer rounded-sm text-center font-medium text-fg"
-                  >
-                    <span data-help-link-words="">What’s the difference?</span>
-                  </summary>
-                  <span className="mt-1.5 block space-y-1" data-testid="what-each-is">
-                    <span className="block">{WHAT_EACH_IS.playlist.line}</span>
-                    <span className="block">{WHAT_EACH_IS.folder.line}</span>
-                    <span className="block">{WHAT_EACH_IS.smart.line}</span>
-                  </span>
-                </GlideDetails30>
-              </EmptyState>
+                  New playlist
+                </Button>
+              </Floating>
             </div>
           </div>
         )}

@@ -1,0 +1,128 @@
+/*
+ * An empty place's one key, moving (alpha.32: Floating.tsx). It rests a while on its place in each round: the eye gets a
+ * pause too. The two that can stand in one window go in turns.
+ */
+.floating {
+  --floating-up: -9px;
+  --floating-round: 4s;
+  position: relative;
+  display: inline-grid;
+  isolation: isolate;
+}
+.floating-key {
+  display: grid;
+}
+/* Its shadow on the ground: wide and faint while it is up. */
+.floating::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 6% -10px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.42), transparent);
+  opacity: 0;
+}
+
+@keyframes floating-lift {
+  0%,
+  8%,
+  78%,
+  100% {
+    transform: none;
+  }
+  34% {
+    transform: translateY(var(--floating-up));
+  }
+  44% {
+    transform: translateY(calc(var(--floating-up) * 0.78));
+  }
+  54% {
+    transform: translateY(var(--floating-up));
+  }
+  71% {
+    transform: translateY(1.5px);
+  }
+}
+@keyframes floating-shadow {
+  0%,
+  8%,
+  71%,
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+  34%,
+  54% {
+    opacity: 0.8;
+    transform: scaleX(0.82);
+  }
+}
+/* What is brought in falls into its tray, twice. */
+@keyframes floating-import {
+  0%,
+  26%,
+  62%,
+  100% {
+    transform: none;
+  }
+  32%,
+  48% {
+    transform: translateY(-4px);
+  }
+  40%,
+  56% {
+    transform: translateY(1.5px);
+  }
+}
+/* The plus of a new one turns and swells. */
+@keyframes floating-new {
+  0%,
+  26%,
+  62%,
+  100% {
+    transform: none;
+  }
+  44% {
+    transform: rotate(180deg) scale(1.3);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root[data-opened][data-chip='yes'][data-window-visible='yes']:is(
+      [data-interface-motion='calm'],
+      [data-interface-motion='lively']
+    )
+    [data-floating] {
+    & > .floating-key {
+      animation: floating-lift var(--floating-round) ease-in-out infinite;
+    }
+    &::after {
+      animation: floating-shadow var(--floating-round) ease-in-out infinite;
+    }
+    &[data-floating='import'] svg > path:nth-child(-n + 2) {
+      animation: floating-import var(--floating-round) ease-in-out infinite;
+    }
+    &[data-floating='new'] {
+      --floating-turn: calc(var(--floating-round) / -2);
+      & svg > path:nth-child(n + 4) {
+        transform-box: view-box;
+        transform-origin: 18px 12px;
+        animation: floating-new var(--floating-round) ease-in-out infinite;
+      }
+    }
+    & > .floating-key,
+    &::after,
+    & svg > path {
+      animation-delay: var(--floating-turn, 0s);
+    }
+    &:is(:hover, :focus-within, :has([aria-expanded='true'])) :is(.floating-key, path),
+    &:is(:hover, :focus-within, :has([aria-expanded='true']))::after {
+      animation-play-state: paused;
+    }
+  }
+  :root[data-interface-motion='calm'] [data-floating] {
+    --floating-up: -5px;
+    --floating-round: 6s;
+  }
+}

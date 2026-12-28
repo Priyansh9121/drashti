@@ -544,7 +544,7 @@
     & .today {
       gap: clamp(14px, 3.2vh, 30px);
     }
-    & :is(.today-card, .today-tile, .today-step, .today-chip, .today-quick-menu[data-variant]) {
+    & :is(.today-card, .today-tile, .today-chip, .today-quick-menu[data-variant]) {
       border-color: var(--console-ln);
       background-color: var(--console-s1);
       box-shadow: none;

@@ -291,83 +291,10 @@
   min-height: 3.25rem;
 }
 
-/* ---------- the first steps (the welcome audit's S1–S5) ---------- */
-.today-steps {
-  display: grid;
-  gap: 0.5rem;
-}
-.today-step {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  /* One height for the three, so no card is half as tall again as the others (S3). */
-  min-height: 3.75rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-panel);
-}
-.today-step[data-now] {
-  border-color: var(--color-primary-edge);
-  box-shadow: inset 3px 0 0 var(--color-primary);
-}
-.today-step-n {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid var(--color-field);
-  border-radius: 999px;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--color-muted);
-}
-.today-step[data-now] .today-step-n {
-  border-color: var(--color-primary-hi);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-.today-step[data-done] .today-step-n {
-  border-color: var(--color-success);
-  background: var(--color-success-bg);
-  /* On the success's wash, in any column: the window's success words, the ones made for it (styles/app.css). */
-  color: var(--window-success-fg, var(--color-success-fg));
-}
-.today-step-body {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  min-width: 0;
-}
-/* Its words keep 12rem before its button goes under them (Session 51, alpha.27 ui-centre11). */
-.today-step-words {
-  flex: 1;
-  min-width: 12rem;
-}
-.today-step-title {
-  display: block;
-  font-weight: 500;
-}
-.today-step-text {
-  display: block;
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  color: var(--color-muted);
-}
-/* The buttons' column one width, so their edges line up down the list (S4). */
-.today-step-action {
-  display: flex;
-  justify-content: flex-end;
-  min-width: 9.5rem;
-}
-/* Under its words, where both do not stand beside each other, it begins where they begin. */
-@container today (width < 26.4rem) {
-  .today-step-action {
-    justify-content: flex-start;
-  }
+/* ---------- nothing to go on with yet: the greeting and Import, alone in the middle of the middle ---------- */
+.today[data-today='beginning'] {
+  justify-items: center;
+  gap: clamp(1.75rem, 6vh, 3.5rem);
 }
 
 .today-foot {
@@ -408,14 +335,9 @@
 
 /* ---------- forced colours: the system's own, with every edge kept ---------- */
 @media (forced-colors: active) {
-  .today-card,
-  .today-step[data-now] {
+  .today-card {
     box-shadow: none;
     border-color: CanvasText;
-  }
-  /* The step to do now is told from the others by the theme's own highlight. */
-  .today-step[data-now] {
-    border-color: Highlight;
   }
   .today-chip[data-on='true'] .today-dot {
     background: CanvasText;

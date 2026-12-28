@@ -1,4 +1,5 @@
 import { CONSOLE_LINEAR30 } from '../console/console-motion';
+import { holedCut31 } from '../cards/stage';
 import { showpiece31 } from './showpiece';
 import './window-change.css';
 
@@ -141,6 +142,7 @@ export const cube31 = (turned: number): string => `translateZ(-50vw) rotateY(${S
 /**
  * Pro and Simple are two sides of one cube: Simple is on its right, and Pro comes back from the left. The side that
  * goes is the colour's polished metal; the one that comes is only light and shade over the new mode, which stands there.
+ * The switch that was pressed stays in sight in the new mode's top bar, so that its own movement is seen (alpha.32).
  */
 export const turnWindow31 = (to: 'pro' | 'simple', change: Change31): Promise<void> =>
   changed31(change, () => {
@@ -148,6 +150,17 @@ export const turnWindow31 = (to: 'pro' | 'simple', change: Change31): Promise<vo
     lay31('turn', ['cube', 'side-goes', 'side-comes'], ([cube, goes, comes]) => {
       if (!cube || !goes || !comes) return [];
       cube.dataset['way'] = to;
+      // Once the new mode is drawn, before it is seen.
+      requestAnimationFrame(() => {
+        const pressed = document.querySelector(`[data-console-mode="${to}"]`)?.getBoundingClientRect();
+        if (pressed && cube.parentElement)
+          cube.parentElement.style.clipPath = holedCut31(
+            innerWidth,
+            innerHeight,
+            [pressed],
+            pressed.height / 2,
+          );
+      });
       // On a pale window the shade is thin and gone before the turn is: what comes is a side turning into the light.
       const pale = getComputedStyle(document.documentElement).colorScheme === 'light';
       if (pale) cube.dataset['pale'] = '';
