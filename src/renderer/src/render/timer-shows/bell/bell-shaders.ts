@@ -49,8 +49,8 @@ void main() {
   q.x -= (lean + 0.5 * uNow.y * 0.4) * free + wave;
   q.y = 0.80 - (0.80 - q.y) / (1.0 + step(q.y, 0.80) * (0.07 * chance(54.0, 7.0) + 0.05 * chance(130.0, 1.0)));
   if (min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) {
-    // Warm, and with a body: what burns far behind is not seen through it.
-    vec3 f = textureLod(uFlame, q, 0.0).rgb * vec3(1.12, 0.98, 0.80) * strong;
+    // It has a body: what burns far behind is not seen through it.
+    vec3 f = textureLod(uFlame, q, 0.0).rgb * strong;
     c *= 1.0 - 0.96 * smoothstep(0.2, 0.6, f.g);
     c += (1.0 - 0.6 * c) * f;
   }
