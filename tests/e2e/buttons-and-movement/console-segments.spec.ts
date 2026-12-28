@@ -97,21 +97,27 @@ test('the knob of Pro and Simple and its groove are round at both ends, in both 
           }),
         parts,
       );
-    for (const [width, height] of [
-      [1024, 645],
-      [1440, 830],
-    ] as const) {
-      await sizeOperatorWindow(app, win, { width, height });
-      for (const mode of ['simple', 'pro'] as const) {
-        await win.evaluate((to) => (globalThis as PageGlobals).drashti.app.setMode(to), mode);
-        await expect(win.locator(`.console-mode-group[data-console-mode="${mode}"]`)).toBeVisible();
-        const where = `${mode} at ${String(width)} x ${String(height)}`;
-        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setSwitches('plain'));
-        await expect(win.locator('.console-mode-group [data-switch-face]')).toHaveCount(0);
-        expect(await flat(['[data-console-choice-pill]']), where).toEqual([0, 0]);
-        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setSwitches('ink'));
-        await expect(win.locator('.console-mode-group [data-switch-face]')).toBeVisible();
-        expect(await flat([]), `${where}, drawn`).toEqual([0]);
+    const setMode = (mode: 'simple' | 'pro') =>
+      win.evaluate((to) => (globalThis as PageGlobals).drashti.app.setMode(to), mode);
+    for (const style of ['plain', 'ink'] as const) {
+      // Chosen in Pro Mode only.
+      await setMode('pro');
+      await win.evaluate((to) => (globalThis as PageGlobals).drashti.appearance.setSwitches(to), style);
+      await expect(win.locator('.console-mode-group [data-switch-face]')).toHaveCount(
+        style === 'plain' ? 0 : 1,
+      );
+      for (const [width, height] of [
+        [1024, 645],
+        [1440, 830],
+      ] as const) {
+        await sizeOperatorWindow(app, win, { width, height });
+        for (const mode of ['simple', 'pro'] as const) {
+          await setMode(mode);
+          await expect(win.locator(`.console-mode-group[data-console-mode="${mode}"]`)).toBeVisible();
+          const where = `${style}, ${mode} at ${String(width)} x ${String(height)}`;
+          if (style === 'plain') expect(await flat(['[data-console-choice-pill]']), where).toEqual([0, 0]);
+          else expect(await flat([]), where).toEqual([0]);
+        }
       }
     }
   } finally {
