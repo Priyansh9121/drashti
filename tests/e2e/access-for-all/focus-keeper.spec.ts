@@ -307,7 +307,7 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
     { key: 'stage-message-text', selector: 'input[aria-label="Message for the stage"]' },
     { key: 'stage-message-show', selector: worded('Show'), disabled: true },
     { key: 'stage-message-size', selector: 'select[aria-label="Size of the stage message"]' },
-    { key: 'stage-message-flash', selector: 'input[type="checkbox"]' },
+    { key: 'stage-message-flash', selector: 'button[role="switch"]' },
     { key: 'stage-message-colours', selector: 'select[aria-label="Colours of the stage message"]' },
     { key: 'stage-audience-choice', selector: 'select[aria-label="Timer for the audience"]' },
     {

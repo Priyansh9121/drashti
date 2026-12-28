@@ -32,10 +32,9 @@ const sizes = [
 const out = process.env['A31_OUT'] ?? join('test-results', 'a31-polish');
 
 /** A tick box pressed with the mouse, frame by frame: how far its fill has opened, and how far along its tick is. */
-async function filmTick(win: Page): Promise<void> {
+async function filmTick(win: Page, tick: Locator): Promise<void> {
   await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively'));
   await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
-  const tick = win.getByTestId('sound-picture').locator('input[type=checkbox]');
   const frames = tick.evaluate(
     (el) =>
       new Promise<{ ms: number; fill: string; line: string }[]>((done) => {
@@ -113,8 +112,8 @@ async function takeControls(win: Page): Promise<void> {
   await win.getByRole('menuitem', { name: /^Sound and picture/u }).click();
   const dialog = win.getByTestId('sound-picture');
   await dialog.waitFor();
-  await filmTick(win);
-  const tick = dialog.locator('input[type=checkbox]');
+  // A switch since alpha.32, drawn as those chosen in the Appearance window; the tick boxes are the languages'.
+  const even = dialog.getByRole('switch').first();
   const steps = [0, 60, 120, 168, 200, 240, 280];
   const bass = dialog.locator('input[type=range]').first();
   const rail = await bass.boundingBox();
@@ -125,11 +124,12 @@ async function takeControls(win: Page): Promise<void> {
   await win.mouse.up();
   for (const id of colours) {
     await colour(id);
-    if (await tick.isChecked()) await tick.click();
-    await letTimePass(win, 400, 'the tick is wiped back');
+    if (await even.isChecked()) await even.click();
+    await letTimePass(win, 400, 'the switch has gone back');
     await take(`dialog-off-${id}`);
-    await heldPress(win, tick, tick.locator('xpath=..'), `tick-${id}`, steps);
-    await expect(tick).toBeChecked();
+    await even.click();
+    await expect(even).toBeChecked();
+    await letTimePass(win, 400, 'the switch has gone over');
     await take(`dialog-on-${id}`);
   }
   await win.keyboard.press('Escape');
@@ -145,6 +145,12 @@ async function takeControls(win: Page): Promise<void> {
     await heldPress(win, some, some.locator('xpath=..'), `round-${id}`, steps);
     await expect(some).toBeChecked();
     await take(`screens-${id}`);
+    const tick = picker.getByRole('checkbox').first();
+    if (id === colours[0]) await filmTick(win, tick);
+    if (await tick.isChecked()) await tick.click();
+    await letTimePass(win, 400, 'the tick is wiped back');
+    await heldPress(win, tick, tick.locator('xpath=..'), `tick-${id}`, steps);
+    await expect(tick).toBeChecked();
   }
   await win.keyboard.press('Escape');
   await picker.waitFor({ state: 'detached' });
