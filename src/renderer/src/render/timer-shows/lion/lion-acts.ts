@@ -1,5 +1,5 @@
 import { END_MS, type ShowFrame } from '../frame';
-import { between, chance, lastSecond, mix, resting, smooth, unit } from '../kit';
+import { between, lastSecond, mix, resting, smooth, unit } from '../kit';
 
 /*
  * What the sleepy lion does, and when: his pose for any moment, in units of his model (one is about half his face; the
@@ -13,26 +13,22 @@ interface Paw {
   turn: number;
   lift: number;
 }
-type Face =
-  | 'beam'
-  | 'cross'
-  | 'hic'
-  | 'over'
-  | 'peep'
-  | 'puff'
-  | 'roar'
-  | 'scrunch'
-  | 'shy'
-  | 'sleep'
-  | 'snore'
-  | 'stare'
-  | 'startled'
-  | 'yawn'
-  | 'yawning';
+/** What is laid over his sleeping face, each 0 to 1: eyes as they open or are pressed shut, and his mouth. */
+interface Face {
+  openLeft: number;
+  openRight: number;
+  cross: number;
+  tight: number;
+  small: number;
+  wide: number;
+  puffed: number;
+  smile: number;
+}
 export interface LionPose {
   face: Face;
-  /** He lies on his back. */
-  over: boolean;
+  /** How far he is over on his back, 0 to 1, and how long ago he raised the dust with it, ms. */
+  over: number;
+  dust: number;
   headX: number;
   headY: number;
   turn: number;
@@ -46,8 +42,6 @@ export interface LionPose {
   pawLeft: Paw;
   pawRight: Paw;
   breath: number;
-  swell: number;
-  roll: number;
   tail: number;
   bubble: { r: number; x: number; z: number; wobble: number };
   /** The bubble's end, 0 to 1, where it was and how large. */
@@ -55,7 +49,8 @@ export interface LionPose {
   popX: number;
   popZ: number;
   popR: number;
-  moth: { x: number; z: number; open: number; turn: number; size: number };
+  /** `on`: how far it sits on something, 0 to 1. */
+  moth: { x: number; z: number; open: number; turn: number; size: number; on: number };
   zeds: number;
   loud: number;
   /** The time on him: how far he lifts it, how far it springs up by itself, how it shivers, leans and is squeezed. */
@@ -67,8 +62,10 @@ export interface LionPose {
   squeak: number;
   /** How far the picture goes up with him where the time can go no higher. */
   follow: number;
-  /** His great breath, on what hangs beside him. */
+  /** His great breath on the grass beside him: less than 0 as it goes out. */
   blow: number;
+  /** The warm light over the plain after zero. */
+  glory: number;
 }
 
 /** A value by its moments: [when, what], eased from each to the next. */
@@ -81,17 +78,15 @@ function track(at: number, ...keys: readonly (readonly [number, number])[]): num
   }
   return value;
 }
-/** What it is since the last of its moments. */
-function since<T>(at: number, first: T, ...keys: readonly (readonly [number, T])[]): T {
-  let now = first;
-  for (const [when, next] of keys) if (at >= when) now = next;
-  return now;
-}
+/** 1 from `on` to `off`, coming and going in `long` ms. */
+const from = (at: number, on: number, off = 1e9, long = 90): number =>
+  smooth(between(at, on - long / 2, on + long / 2)) *
+  (1 - smooth(between(at, off - long / 2, off + long / 2)));
 /** What something soft does when it is struck: down, up, and still. */
 const thud = (ms: number): number =>
   ms <= 0 ? 0 : smooth(between(ms, 0, 50)) * Math.exp(-ms / 130) * Math.cos(ms / 62);
 
-/** Every number of two poses mixed; the face and what is true or false are the second's from its half. */
+/** Every number of two poses mixed. */
 export function between2<T extends object>(a: T, b: T, p: number): T {
   if (p <= 0) return a;
   if (p >= 1) return b;
@@ -101,7 +96,7 @@ export function between2<T extends object>(a: T, b: T, p: number): T {
     if (typeof to === 'number' && typeof from === 'number') out[key] = mix(from, to, p);
     else if (typeof to === 'object' && typeof from === 'object' && from !== null)
       out[key] = between2(from, to as object, p);
-    else out[key] = p < 0.5 ? from : to;
+    else out[key] = to;
   }
   return out as T;
 }
@@ -123,6 +118,7 @@ function flight(t: number, wide = 2.35): LionPose['moth'] {
     open: 0.25 + 0.75 * Math.abs(Math.cos(way * 14)),
     turn: 0.35 * Math.cos(way * 0.62) + 0.12 * Math.sin(way * 4.4),
     size: MOTH,
+    on: 0,
   };
 }
 /** Sitting: its wings open and close slowly. */
@@ -132,6 +128,7 @@ const sitting = (t: number, x: number, z: number, turn = 0): LionPose['moth'] =>
   open: 0.55 + 0.4 * Math.sin(t / 260),
   turn,
   size: MOTH,
+  on: 1,
 });
 
 /** Asleep, `loud` 0 to 1: what every other pose starts from. */
@@ -142,8 +139,18 @@ function asleep(t: number, loud: number): LionPose {
   // Now and then an ear flicks.
   const flick = Math.exp(-(((t % 7300) - 5200) ** 2) / 9000) * Math.sin(t / 28);
   return {
-    face: pull > 0.25 && loud > 0.2 ? 'snore' : 'sleep',
-    over: false,
+    face: {
+      openLeft: 0,
+      openRight: 0,
+      cross: 0,
+      tight: 0,
+      small: smooth(between(pull, 0.15, 0.55)) * between(loud, 0.12, 0.35),
+      wide: 0,
+      puffed: 0,
+      smile: 0,
+    },
+    over: 0,
+    dust: Infinity,
     headX: 0,
     headY: (0.05 + 0.07 * loud) * b,
     turn: -0.06 + 0.012 * b,
@@ -156,8 +163,6 @@ function asleep(t: number, loud: number): LionPose {
     pawLeft: { up: 0, turn: 0.4, lift: 0 },
     pawRight: { up: 0, turn: 0.4, lift: 0 },
     breath: b * (1 + 0.9 * loud),
-    swell: 0,
-    roll: 0,
     tail: 0.75 * Math.sin(t / 1500),
     bubble: { r: mix(0.14, 0.5 + 0.22 * loud, 1 - b), x: 0, z: 0, wobble: 0.03 * Math.sin(t / 130) },
     pop: 0,
@@ -175,6 +180,7 @@ function asleep(t: number, loud: number): LionPose {
     squeak: 0,
     follow: 0,
     blow: 0,
+    glory: 0,
   };
 }
 
@@ -198,7 +204,7 @@ function tickled(p: LionPose, t: number, ms: number, side: -1 | 1): void {
   burst(p, ms - 980, 4400);
   const itch =
     between(ms, 1500, 1650) - between(ms, 2300, 2500) + between(ms, 2850, 3000) - between(ms, 3650, 3800);
-  if (itch > 0.5) p.face = 'scrunch';
+  p.face.tight = Math.max(smooth(itch), from(ms, 4080, 4560));
   p.zeds = 1 - smooth(between(ms, 700, 1300)) + smooth(between(ms, 6400, 7400));
   p.turn +=
     0.05 * itch * Math.sin(ms / 45) -
@@ -211,7 +217,6 @@ function tickled(p: LionPose, t: number, ms: number, side: -1 | 1): void {
   paw.turn = track(ms, [3800, 0.7], [3930, 0.35], [4080, -0.98], [5900, -0.94], [6500, -0.5], [7000, 0.75]);
   const struck = thud(ms - 4080);
   p.squash += 0.13 * struck;
-  if (ms > 4080 && ms < 4550) p.face = 'scrunch';
   p.lift += 0.09 * Math.max(0, -struck);
   const ear = side > 0 ? p.earRight : p.earLeft;
   const heard = between(ms, 1600, 1750) * (1 - between(ms, 6000, 6300));
@@ -227,35 +232,23 @@ function tickled(p: LionPose, t: number, ms: number, side: -1 | 1): void {
     };
 }
 
-/** Over on his back, all paws in the air, and back again: `long` ms in all. */
+/** Over on his back, all paws in the air, and back again: `long` ms in all. The straw flies, and hides how it is done. */
 function overOnHisBack(p: LionPose, t: number, ms: number, long: number): void {
   const away = 700;
-  const there = between(ms, 350, 350 + away) - between(ms, long - away - 250, long - 250);
-  const turned = smooth(there);
-  p.over = there >= 0.5;
-  p.turn = mix(p.turn, 0, unit(there * 4)) + (p.over ? turned - 1 : turned) * Math.PI;
+  const back = long - away - 250;
+  const there = between(ms, 350, 350 + away) - between(ms, back, back + away);
+  const mid = Math.sin(Math.PI * there);
+  p.over = there;
+  p.dust = ms < back ? ms - 420 : ms - back - 70;
   // He gathers himself, goes over, and lands soft.
-  p.turn -= 0.16 * Math.sin(Math.PI * between(ms, 0, 420));
   p.squash +=
     0.1 * Math.sin(Math.PI * between(ms, 0, 420)) + 0.1 * thud(ms - 350 - away) + 0.1 * thud(ms - long + 250);
-  p.headY += 0.42 * Math.sin(Math.PI * there) - 0.08 * turned;
-  p.roll = Math.sin(Math.PI * there);
-  p.lift += 0.2 * Math.sin(Math.PI * there) + 0.05 * thud(ms - 350 - away);
-  if (p.over) p.face = 'over';
-  p.zeds *= 1 - Math.sin(Math.PI * there);
-  p.bubble.r *= 1 - unit(3 * Math.sin(Math.PI * there));
-  p.bubble.x = 0.1 * turned;
-  const up = smooth(between(there, 0.45, 1));
-  for (const [paw, off] of [
-    [p.pawLeft, 0],
-    [p.pawRight, 1.3],
-  ] as const) {
-    paw.up = 0.86 * up;
-    paw.turn = 0.22 + 0.07 * Math.sin(t / 700 + off) + 0.12 * p.loud * p.breath + 0.3 * thud(ms - 400 - away);
-  }
+  p.lift += 0.2 * mid + 0.05 * thud(ms - 350 - away);
+  p.zeds *= 1 - mid;
+  p.bubble.r *= 1 - unit(3 * mid);
   p.moth = between2(
     p.moth,
-    sitting(t, 1.45 + 0.1 * Math.sin(t / 700 + 1.3), 2.32, 0.3),
+    sitting(t, 1.43 + 0.03 * Math.sin(t / 700), 2.36, 0.2),
     smooth(between(ms, 1900, 2900)) * (1 - smooth(between(ms, long - 1500, long - 700))),
   );
 }
@@ -298,6 +291,7 @@ function lastMinute(f: ShowFrame, left: number): LionPose {
         open: 0.25 + 0.75 * Math.abs(Math.cos(f.t / 42)),
         turn: mix(0.5, -0.5, b),
         size: MOTH,
+        on: 0.4 * b,
       },
       on,
     );
@@ -311,21 +305,22 @@ function lastTen(f: ShowFrame, at: number): LionPose {
   const ms = at % 1000;
   // Every number lands on his head.
   const hit = 1.25 * thud(ms - 115);
-  p.face = since<Face>(
-    at,
-    'sleep',
-    [1230, 'peep'],
-    [2220, 'stare'],
-    [2640, 'sleep'],
-    [2730, 'stare'],
-    [3400, 'sleep'],
-    [4150, 'snore'],
-    [4480, 'sleep'],
-    [6070, 'startled'],
-    [7230, 'cross'],
-    [8180, 'yawn'],
-    [8850, 'yawning'],
-  );
+  // Awake: both eyes; a doze between 8 and 7; and then the burst.
+  const awake = from(at, 2240, 2650, 70) + from(at, 2770, 3380, 80) + from(at, 6080, 7240, 60);
+  p.face = {
+    openLeft: awake * (1 - 0.35 * between(at, 2950, 3330) * (1 - between(at, 5000, 5100))),
+    // One eye first, a little.
+    openRight: Math.max(
+      awake * (1 - 0.35 * between(at, 2950, 3330) * (1 - between(at, 5000, 5100))),
+      0.52 * from(at, 1240, 2250, 130),
+    ),
+    cross: from(at, 7220, 8180),
+    tight: from(at, 8180),
+    small: from(at, 4150, 4540, 130) + from(at, 6080, 7240, 60) + from(at, 8230, 8930, 170),
+    wide: from(at, 8890, 1e9, 220),
+    puffed: 0,
+    smile: 0,
+  };
   p.headY = track(
     at,
     ...([
@@ -532,20 +527,22 @@ function lastTen(f: ShowFrame, at: number): LionPose {
 }
 
 /** Zero: the deepest breath, the mane blown back, and then “hic”. */
-function atZero(past: number): LionPose {
+function afterZero(past: number): LionPose {
   const at = past;
   const p = asleep(0, 0);
   p.zeds = p.loud = p.shiver = 0;
   p.bubble.r = 0;
-  p.face = since<Face>(
-    at,
-    'puff',
-    [900, 'roar'],
-    [1480, 'hic'],
-    [1960, 'shy'],
-    [2540, 'sleep'],
-    [2620, 'beam'],
-  );
+  const awake = from(at, 1480, 2580, 60) * (1 - 0.4 * smooth(between(at, 1930, 2030)));
+  p.face = {
+    openLeft: awake,
+    openRight: awake,
+    cross: from(at, 890, 1480, 60),
+    tight: Math.max(1 - smooth(between(at, 860, 920)), from(at, 2600)),
+    small: from(at, 1480, 1960, 60),
+    wide: Math.max(1 - smooth(between(at, 40, 200)), from(at, 925, 1480, 70)),
+    puffed: from(at, 130, 905, 130),
+    smile: from(at, 2640, 1e9, 110),
+  };
   const strain =
     between(at, 550, 860) * (1 - between(at, 890, 900)) * 0.6 +
     between(at, 900, 1000) * (1 - between(at, 1440, 1480));
@@ -604,8 +601,8 @@ function atZero(past: number): LionPose {
     [0, 0.3],
     [250, 0.2],
     [850, 0.24],
-    [960, 0.5],
-    [1480, 0.48],
+    [960, 0.38],
+    [1480, 0.36],
     [1570, 0],
     [1660, 0.17],
     [1780, 0],
@@ -639,9 +636,9 @@ function atZero(past: number): LionPose {
   p.pawLeft = { up: track(at, [0, 1], [260, 0]), turn: track(at, [0, 0.36], [260, 1.1]), lift: 0 };
   const calm = resting(past);
   p.pawRight = {
-    up: track(at, [0, 1], [260, 0], [1980, 0], [2090, 1]),
+    up: track(at, [0, 1], [260, 0], [1950, 0], [2100, 1]),
     turn:
-      track(at, [0, 0.36], [260, 1.1], [1980, 0.2], [2130, -1.2], [2540, -1.2], [2720, 0.36]) +
+      track(at, [0, 0.36], [260, 1.1], [1950, 0.2], [2170, -1.2], [2520, -1.2], [2740, 0.36]) +
       0.2 * Math.sin((calm - 2740) / 105) * between(at, 2740, 2820) * (1 - between(at, 3000, END_MS)),
     lift: 0,
   };
@@ -657,9 +654,11 @@ function atZero(past: number): LionPose {
     { ...sitting(calm, 0.1, 2.42, 0.08), open: 0.9 },
     smooth(between(at, 2100, 2860)),
   );
-  p.lift = 0.8 * p.headY - p.squash;
+  p.lift = 0.6 * p.headY - 0.4 * p.squash;
+  p.follow = track(at, [500, 0], [850, 1], [1600, 1], [2000, 0]);
   p.lean = 0.012 * shake;
   p.shiver = 0;
+  p.glory = smooth(between(at, 900, 1500)) * mix(1, 0.75, smooth(between(at, 1700, 2900)));
   p.squeak = between(at, 1500, 2050);
   p.blow = track(
     at,
@@ -677,7 +676,9 @@ function atZero(past: number): LionPose {
 
 /** His pose at a moment. */
 export function lionPose(f: ShowFrame): LionPose {
-  if (f.past !== null) return atZero(f.past);
+  // What the last second left, runs into what comes.
+  if (f.past !== null)
+    return between2(lastTen(f, 10_000), afterZero(f.past), smooth(between(f.past, 0, 180)));
   const { left } = f;
   const one = lastSecond(f);
   if (left === null || (one === null && left > 60_000)) return minutes(f);
@@ -685,5 +686,3 @@ export function lionPose(f: ShowFrame): LionPose {
   const at = 10_000 - left;
   return between2(lastMinute(f, 10_001), lastTen(f, at), smooth(between(at, 0, 300)));
 }
-/** For the drops of a bubble, the same on every screen. */
-export const dropSize = (i: number): number => 0.7 + 0.6 * chance(i, 5);

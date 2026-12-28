@@ -10,7 +10,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - A new opening, The mandir’s doors: a diya is lit, the carved doors open, and Drashti is there. Choose it in File, then Opening… The doors are also a timer, which opens at zero, a slide change under Water, glass and light, and a picture for the sign-in page.
 - Twenty-one new timers, each a real scene that changes as the time falls and has its own end: Black hole, Two worlds, Space flight, Saturn’s rings, Himalayan sunrise, Diyas on the river, Lotus at dawn, Sea at sunset, Northern lights, Above the clouds, Forest waterfall, Rain on leaves, Bell and diya, Golden hourglass, Marble gateway, Fireflies, Desert dunes, Peacock feather, Garden of marigolds, Snow on a quiet valley and Coral reef, beside The mandir’s doors (pictures of the Earth: NASA).
 - Black hole, Two worlds and Space flight are openings too.
-- Made anew, their stories the same: Elephant’s bath, Ten little chicks, Popcorn, Tortoise and hare, Penguin slide, Mandir rises, Flight to sunrise, Garland, Rangoli, Thousand diyas, Circle of light, Grand watch and Journey through universes.
+- Made anew, their stories the same: Elephant’s bath, Ten little chicks, Sleepy lion, Popcorn, Tortoise and hare, Penguin slide, Mandir rises, Flight to sunrise, Garland, Rangoli, Thousand diyas, Circle of light, Grand watch and Journey through universes.
 - Drashti needs less memory where the library has animated timers.
 - The sign-in page has a new film of the Earth behind it: one day passes over India (pictures: NASA).
 - Faster, most of all on a slower computer: Drashti opens sooner after the token, the switch of the window’s colours answers sooner, and a timer’s Style… window opens without stuttering.

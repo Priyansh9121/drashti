@@ -880,7 +880,7 @@ const EDGES = {
   sparks: edgeIn(1.16),
   // A tall one stands whole on its glass.
   cubes: () => Math.max(0.07, edgeIn(1.12 / 1.17)()),
-  lion: edgeIn(1.24),
+  lion: edgeIn(2),
   flight: edgeIn(2),
   garland: edgeIn(2),
   // Carved (others/carved.ts): a picture twice as high as the digit's place.
