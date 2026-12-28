@@ -34,7 +34,7 @@ function ModeSwitch({ mode }: { mode: Mode }) {
       cancelAnimationFrame(next);
     };
   }, [mode]);
-  return <ChosenSwitch checked={shown === 'simple'} h={20} />;
+  return <ChosenSwitch checked={shown === 'simple'} h={24} />;
 }
 
 /**

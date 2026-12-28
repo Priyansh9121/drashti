@@ -344,6 +344,10 @@
           }
         }
       }
+      /* With a drawn switch the mode's word stands in the well itself. */
+      &[data-drawn] .console-mode-current {
+        color: oklch(from var(--console-hdt) clamp(0, (l - 0.5) * 99, 1) 0 0);
+      }
     }
     /* A middle blue: as deep as its word still reads at 7:1. */
     &:is([data-appearance='s96'] *) {

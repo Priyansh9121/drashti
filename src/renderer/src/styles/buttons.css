@@ -878,6 +878,9 @@
         & [data-console-mode-action] {
           color: var(--console-knob-words) !important;
         }
+        &[data-drawn] [data-console-mode-action] {
+          color: #ffffff !important;
+        }
       }
     }
 
