@@ -1,5 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
-import { NO_PLACEHOLDERS, operatorReady, type PageGlobals } from '../helpers/helpers';
+import {
+  closeLibrary,
+  NO_PLACEHOLDERS,
+  openLibrary,
+  operatorReady,
+  type PageGlobals,
+} from '../helpers/helpers';
 import { applyRun, launchMotionApp, MOTION_RUNS } from '../helpers/operator-motion-native';
 import { livelyOnAChip } from '../helpers/seeing/watch-movement';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
@@ -77,6 +83,13 @@ test('an empty window has its greeting and a moving Import in the middle and a m
     await importKey.click();
     await expect(win.getByRole('menuitem', { name: 'Files…' })).toBeVisible();
     await win.keyboard.press('Escape');
+
+    // Covered by the Library, the left one rests.
+    await win.mouse.move(720, 700);
+    await openLibrary(win);
+    await expect.poll(() => moving(win)).toEqual(['floating-import', 'floating-lift', 'floating-shadow']);
+    await closeLibrary(win);
+    await expect.poll(() => moving(win)).toEqual(ALL);
 
     // While anything is live, nothing here moves.
     const dispatch = (action: Parameters<PageGlobals['drashti']['engine']['dispatch']>[0]) =>

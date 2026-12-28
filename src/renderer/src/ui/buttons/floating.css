@@ -114,7 +114,8 @@
           var(--floating-play, running);
       }
     }
-    &:is(:hover, :has([aria-expanded='true'])) {
+    /* Nor with its list covered by the Library (Layout.tsx). */
+    &:is(:hover, :has([aria-expanded='true']), [inert] *) {
       --floating-play: paused;
     }
   }
