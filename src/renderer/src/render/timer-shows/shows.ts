@@ -2,6 +2,7 @@ import type { TimerShow } from '../../../../shared/messages-and-timers/timer-loo
 import { chicks } from './chicks/chicks';
 import { hourglass, hourglassTime } from './hourglass/hourglass';
 import { fireflies, flyTime } from './fireflies/fireflies';
+import { marigolds, marigoldsTime } from './marigolds/marigolds';
 import { valley, valleyTime } from './valley/valley';
 import { dunes, dunesTime } from './dunes/dunes';
 import { feather, featherTime } from './feather/feather';
@@ -86,6 +87,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   hourglass,
   marble,
   fireflies,
+  marigolds,
   valley,
   dunes,
   feather,
@@ -123,7 +125,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   sand: (f) => cells(f, sandTime(f)),
   film: (f) => cells(f, filmTime(f)),
   lotus: (f) => cells(f, lotusTime(f), 0.02),
-  mandir: (f) => cells(f, mandirTime(f), 0.02),
+  mandir: (f) => cells(f, mandirTime(f)),
   flight: (f, ctx) => cells(f, flightTime(f, ctx)),
   garland: (f, ctx) => cells(f, garlandTime(f, ctx)),
   rangoli: (f) => cells(f, rangoliTime(f)),
@@ -136,6 +138,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   hourglass: (f) => cells(f, hourglassTime(f)),
   marble: (f) => cells(f, marbleTime(f)),
   fireflies: (f) => cells(f, flyTime(f)),
+  marigolds: (f) => cells(f, marigoldsTime(f)),
   valley: (f) => cells(f, valleyTime(f)),
   dunes: (f) => cells(f, dunesTime(f)),
   feather: (f) => cells(f, featherTime(f)),

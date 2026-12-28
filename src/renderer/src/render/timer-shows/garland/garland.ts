@@ -1,362 +1,418 @@
-import { belowLabel, type Casting, castTime } from '../others/cast';
+import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
-import { cloth, type Flower, lay, pool, shade, type Sheet } from './garland-cloth';
-import {
-  clearAlone,
-  clearOf,
-  COMES_MS,
-  EACH,
-  lies,
-  LOTUSES,
-  lotusShare,
-  MANY,
-  type Plan,
-  planOf,
-  type Rope,
-  ropeOf,
-  sheetsFor,
-} from './garland-string';
 import {
   between,
   chance,
   labelled,
   lastSecond,
-  metalFor,
-  METALS,
   mix,
-  quiet,
-  rays,
+  quietLabel,
   resting,
-  RICH_GOLD,
-  settle,
   smooth,
-  sparkle,
-  tone,
   underLabel,
   unit,
 } from '../kit';
-import { spark } from '../others/matter';
+import { oneChip } from '../one-chip';
+import { drawQuiet, drawTime } from '../others/carved';
+import hall from '../rendered-pictures/garland/hall.webp';
+import shade from '../rendered-pictures/garland/shade.webp';
+import still from '../rendered-pictures/garland/still.webp';
+import things from '../rendered-pictures/garland/things.webp';
+import zero from '../rendered-pictures/garland/zero.webp';
+import { Garland, type HallSeen } from './garland-gl';
+import { DARK, GLINT, GLOW } from './garland-shaders';
+import {
+  along,
+  free,
+  given,
+  LOTUS_FLIES,
+  LOTUSES,
+  lotusShare,
+  MANY,
+  planOf,
+  shadeOf,
+  type Sway,
+  swayed,
+} from './garland-string';
+import { Things } from './garland-things';
+import {
+  BEHIND,
+  CLOSING,
+  FLOWERS,
+  KNOTS,
+  LEAVES,
+  LYING,
+  PAINTED,
+  PETALS,
+  SHAFTS,
+  STAGE,
+  THREAD,
+  WAITING,
+} from './places';
 
 /*
- * Garland (alpha.31): fresh flowers are threaded as the time runs, from both ends toward the middle: half of the time,
- * half of the garland. Each comes down turning in the light and joins the string, which gives a little under it. In the
- * last ten seconds ten great lotuses, white and gold, close it one by one; at zero it swings once, and petals come down
- * through a warm light. The numbers are gold leaf, on deep silk with a woven border.
+ * Garland (alpha.31, made again in alpha.32 from our own render of it): in a stone hall at sunrise fresh flowers are
+ * threaded as the time runs, from both columns toward the middle: half of the time, half of the garland. In the last ten
+ * seconds the ten lotuses that wait on a brass tray under it rise and close it one by one; at zero it swings once, the sun
+ * comes into the hall and petals fall.
  */
+const MOST = 360;
+const chip = oneChip('garland', () => new Garland(MOST));
+const ART = art('garland', { hall, zero, things, shade, still }, chip, ['still']);
+const all = new Things(MOST);
 
-/** What every part of it is drawn with. */
-interface Hall {
-  ctx: CanvasRenderingContext2D;
-  f: ShowFrame;
-  plan: Plan;
-  rope: Rope;
-  sheets: Readonly<Record<Flower, Sheet>>;
-  dark: HTMLCanvasElement;
+/** The render, and the height of the first picture in its lower middle. */
+const [WIDE, HIGH, SEEN] = [2560, 1440, 1080];
+/** Both columns are seen on a screen of any shape: so much of the render's width at the least. */
+const ACROSS = 1810;
+/** What lies behind words that come. */
+const hush = '#0c0705';
+
+/** How large a point of the render is on the screen; its foot is the screen's. */
+export const scaleOf = (w: number, h: number): number => Math.min(h / SEEN, w / ACROSS);
+
+/** The hall fills the screen, whatever its shape: it is as large as the rest, or larger. */
+const hallScale = (w: number, h: number): number => Math.max(scaleOf(w, h), w / WIDE, h / HIGH);
+export function hallFrom(w: number, h: number): HallSeen['from'] {
+  const large = hallScale(w, h);
+  const across = Math.min(1, w / (WIDE * large));
+  return [(1 - across) / 2, 0, across, Math.min(1, h / (HIGH * large))];
 }
 
-/** Where the time stands: over the curve. */
+/** A place on the screen: its middle over the render's own, `y` its middle down, all in the render's points. */
+const placed = (f: ShowFrame, y: number, wide: number, high: number): Box => {
+  const s = scaleOf(f.w, f.h);
+  return { x: f.w / 2 - (wide * s) / 2, y: f.h - (HIGH - y + high / 2) * s, w: wide * s, h: high * s };
+};
+/** How much more is over the first picture's top, 0 to 1: there the time stands higher, and is larger. */
+const above = (f: ShowFrame): number => unit((f.h / scaleOf(f.w, f.h) - SEEN) / 900);
+
+/** The time stands in the arch, within the curve. */
 export function garlandTime(f: ShowFrame, ctx: CanvasRenderingContext2D): Box {
-  const { x, w, h: most } = f.numbers;
-  const own = Math.min(most, f.h * (labelled(f) ? 0.42 : 0.58));
-  const { y, h } = underLabel(ctx, f, { y: f.h * (labelled(f) ? 0.445 : 0.325), h: own });
-  return clearOf(f, { x, w, y: y - h / 2, h });
+  const more = above(f);
+  const box = placed(f, mix(labelled(f) ? 755 : 690, -60, more), mix(780, 1160, more), mix(270, 480, more));
+  const { y, h } = underLabel(ctx, f, { y: box.y + box.h / 2, h: box.h }, 0.02);
+  // Lower down there is less room between the flowers.
+  const w = labelled(f) ? box.w * mix(0.82, 1, more) : box.w;
+  return { x: (f.w - w) / 2, y: y - h / 2, w, h };
 }
+/** Each of the last numbers stands there too, large. */
+export const garlandNumber = (f: ShowFrame): Box => {
+  const more = above(f);
+  return placed(
+    f,
+    mix(labelled(f) ? 775 : 712, -60, more),
+    mix(700, 1000, more),
+    mix(labelled(f) ? 330 : 370, 720, more),
+  );
+};
 
 export const garland: DrawShow = (ctx, f) => {
   const { w, h, t } = f;
   const past = f.past === null ? null : resting(f.past);
-  const last = lastSecond(f);
-  // It sways all the time, and swings once at zero.
-  const swings = past === null ? 0 : 0.1 * smooth(unit(past / 160)) * Math.exp(-((past / 1150) ** 2));
-  const swing =
-    0.011 * Math.sin(t / 2100) + 0.006 * Math.sin(t / 3400) + swings * Math.sin((past ?? 0) / 330 + 0.2);
   const plan = planOf(f);
-  const rope = ropeOf(f, plan, swing);
-  const hall: Hall = { ctx, f, plan, rope, sheets: sheetsFor(rope.size), dark: pool('#02040c') };
-
-  ctx.drawImage(cloth(w, h, rope.ends), 0, 0);
-  const warm =
-    past === null ? (last === null ? 0 : 0.025 * (10 - last)) : 0.25 + 0.75 * smooth(between(past, 0, 900));
-  lights(hall, warm);
-  string(hall);
-  rosettes(hall);
-  for (let i = 0; i < MANY; i++) if (plan.landed(i) >= 0) threaded(hall, i);
-  for (let i = 0; i < MANY; i++) {
-    const p = 1 + plan.landed(i) / plan.flies;
-    if (p > 0 && p < 1) flying(hall, i, p);
+  const own = chip.here();
+  const scale = scaleOf(w, h);
+  if (own) {
+    // It sways all the time, and swings once at zero.
+    const swings =
+      past === null
+        ? 0
+        : 0.085 * smooth(unit(past / 260)) * Math.exp(-((past / 1150) ** 2)) * Math.sin(past / 330);
+    const swing = 0.007 * Math.sin(t / 2100) + 0.004 * Math.sin(t / 3400) + swings;
+    tell({ t, swing, plan }, f, past);
   }
-  for (let k = 0; k < LOTUSES; k++) if (plan.closed(k) > -COMES_MS) great(hall, k, plan.closed(k));
-  dew(hall);
-  motes(hall, warm);
-  drifting(hall);
-  if (past !== null) falling(hall, past);
-
-  if (f.message) quiet(ctx, f, 0.75 * smooth(between(past ?? 0, 0, 700)));
-  const metal = metalFor(f, RICH_GOLD);
-  const cast: Casting = {
-    metal,
-    round: 0.024,
-    deep: 0.035,
-    sides: [tone(metal[4], 0.18), tone(metal[4], -0.6)],
-    under: '#ffbe62',
-    edge: '#8a4c12',
-    hot: '#fff6d8',
-    // Leaf laid on by hand: it lies in small creases.
-    poured: 0.52,
-    lit: 0.15,
+  const last = lastSecond(f);
+  // A little warmer with each of the last numbers.
+  const soon = last === null || f.left === null ? 0 : 0.016 * (10 - f.left / 1000);
+  const warm = f.past === null || past === null ? soon : mix(0.16, 1, smooth(between(past, 0, 1500)));
+  const dawn = f.left === null || f.past !== null ? 1 : 1 - f.share;
+  const [time, alone] = [garlandTime(f, ctx), garlandNumber(f)];
+  // The dusk behind the time goes over to its numbers', and back after zero.
+  const large =
+    last === 10
+      ? smooth(unit(f.since / 300))
+      : last !== null
+        ? 1
+        : past === null
+          ? 0
+          : 1 - smooth(unit(past / 500));
+  const middle = mix(time.y + time.h / 2, alone.y + alone.h / 2, large);
+  const far = hallScale(w, h);
+  const seen: HallSeen = {
+    scale,
+    from: hallFrom(w, h),
+    warm,
+    dawn,
+    t,
+    time: [
+      WIDE / 2,
+      HIGH - (h - middle) / far,
+      (0.6 * mix(time.w, alone.w, large)) / far,
+      (0.78 * mix(time.h, alone.h, large)) / far,
+    ],
   };
-  const usual = garlandTime(f, ctx);
-  // Over the lotuses, not on them.
-  const reach = belowLabel(ctx, f, h * (labelled(f) ? 0.275 : 0.11), h * 0.61);
-  castTime(ctx, f, cast, 0, {
-    usual,
-    large: last === null && past === null ? [usual, ...reach] : clearAlone(f, ...reach),
-    back: 1500,
-  });
+  if (own?.draw(w, h, seen, all)) ctx.drawImage(own.canvas, 0, 0);
+  else {
+    // At rest it hangs there whole.
+    const size = Math.max(w / ART.still.width, h / ART.still.height);
+    const [sw, sh] = [ART.still.width * size, ART.still.height * size];
+    ctx.drawImage(ART.still, (w - sw) / 2, h - sh, sw, sh);
+  }
+  quietLabel(ctx, f, 0.8);
+  if (f.message) {
+    // Twice, for the words may stand on the lotuses.
+    const calm = 0.85 * smooth(unit((f.past ?? 0) / 700));
+    drawQuiet(ctx, f, hush, calm);
+    drawQuiet(ctx, f, hush, calm);
+  }
+  drawTime(ctx, f, time, alone, { hush, quiet: 0, from: 1.12, to: 0.72 });
 };
 
-/** A light that goes over the silk, slowly; and the warm one from above that comes at the end, with its beams. */
-function lights({ ctx, f: { w, h, t } }: Hall, warm: number): void {
-  const [wide, deep] = [0.75 * w, 1.15 * h];
-  if (warm > 0) {
-    // Blue silk in warm light is bronze, not mauve: its own blue goes before the light is there.
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.86 * unit(2.2 * warm);
-    ctx.drawImage(pool('#8a4c10'), w / 2 - 1.35 * wide, -1.45 * deep, 2.7 * wide, 2.9 * deep);
+const NONE: readonly number[] = [];
+
+/** Everything before the hall, the farthest first. */
+function tell(sway: Sway, f: ShowFrame, past: number | null): void {
+  const { plan, t } = sway;
+  all.clear();
+  motes(t, f.w / scaleOf(f.w, f.h) / 2);
+  stage(f);
+  loose(t);
+  // Shade under the lotuses that still lie there.
+  let gone = 0;
+  for (let k = 0; k < LOTUSES; k++) {
+    const up = smooth(unit((1 + plan.closed(k) / LOTUS_FLIES) / 0.45));
+    const box = WAITING[k] ?? NONE;
+    gone += up;
+    if (up < 1) all.soft(DARK, box[4] ?? 0, (box[5] ?? 0) + 34, 125 + 40 * up, 62, 0.62 * (1 - up));
   }
-  ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = 0.5 * (1 - warm);
-  const [x, y] = [w * (0.5 + 0.4 * Math.sin(t / 9000 + 1)), h * (0.42 + 0.08 * Math.sin(t / 7000))];
-  ctx.drawImage(pool('#22357f'), x - 0.42 * w, y - 0.6 * h, 0.84 * w, 1.2 * h);
-  if (warm > 0) {
-    ctx.globalAlpha = 0.72 * warm;
-    ctx.drawImage(pool('#c4620e'), w / 2 - wide, -deep, 2 * wide, 2 * deep);
-    ctx.globalAlpha = 0.42 * warm;
-    ctx.drawImage(pool('#ffb848'), w / 2 - 0.4 * wide, -0.5 * deep, 0.8 * wide, deep);
-    ctx.globalAlpha = 0.55 * warm ** 2;
-    ctx.translate(w / 2, -0.08 * h);
-    ctx.rotate(0.05 * Math.sin(t / 6000));
-    ctx.drawImage(rays(METALS.gold), -0.8 * w, -0.8 * w, 1.6 * w, 1.6 * w);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const k of LYING) if (1 + plan.closed(k) / LOTUS_FLIES < RISEN) lotus(k, sway, gone);
+  for (let n = 0; n < BEHIND; n++) hang(PAINTED[n] ?? 0, sway);
+  thread(sway);
+  for (let n = BEHIND; n < PAINTED.length; n++) hang(PAINTED[n] ?? 0, sway);
+  for (const box of KNOTS) all.picture(box, box[4] ?? 0, box[5] ?? 0, 1, 0, 1);
+  for (let k = 0; k < LOTUSES; k++) if (1 + plan.closed(k) / LOTUS_FLIES >= RISEN) lotus(k, sway, gone);
+  for (let k = 0; k < LOTUSES; k++) dust(k, sway);
+  dew(sway);
+  if (past !== null && f.left !== null) falling(past);
+}
+
+/** The columns, whose shafts go on above the picture, and the ledge; beside them, where a wide screen shows more, all of it as in a mirror. */
+function stage(f: ShowFrame): void {
+  const [across, top] = [f.w / scaleOf(f.w, f.h), HIGH - f.h / scaleOf(f.w, f.h)];
+  if (across > WIDE)
+    for (const over of [0, 2 * WIDE]) {
+      ledge(over, -1);
+      column(0, over, -1, top);
+      column(1, over, -1, top);
+      for (const [cx = 0, cy = 0, hw = 0, hh = 0, x = 0, y = 0] of KNOTS)
+        all.part(cx, cy, -hw, hh, over - x, y, hw, hh);
+    }
+  ledge(0, 1);
+  column(0, 0, 1, top);
+  column(1, 0, 1, top);
+}
+/** Where a thing is across: `hand` -1 is its place in the mirror. */
+function ledge(over: number, hand: number): void {
+  const [cx = 0, cy = 0, hw = 0, hh = 0, x = 0, y = 0] = STAGE[2] ?? NONE;
+  all.part(cx, cy, hand * hw, hh, over + hand * x, y, hw, hh);
+}
+function column(n: number, over: number, hand: number, top: number): void {
+  const [cx = 0, cy = 0, hw = 0, hh = 0, x = 0, y = 0] = STAGE[n] ?? NONE;
+  const [sx = 0, sy = 0, sw = 0, sh = 0, on = 0] = SHAFTS[n] ?? NONE;
+  // Piece upon piece, every other one upside down, so that none shows where the next begins.
+  for (let i = 0, foot = y - hh; foot > top; i++, foot -= 4 * sh)
+    all.part(
+      sx,
+      sy,
+      hand * sw,
+      (i % 2 === 0 ? 1 : -1) * (sh - 4),
+      over + hand * on,
+      foot - 2 * sh,
+      2 * sw,
+      2 * sh + 0.5,
+    );
+  all.part(cx, cy, hand * hw, hh, over + hand * x, y, hw, hh);
+}
+
+/** The thread, in as many straight pieces as its line has. */
+function thread(sway: Sway): void {
+  const [left, top, long, high] = THREAD;
+  const pieces = 40;
+  let [x, y] = [along(0, 0), along(0, 1)];
+  for (let n = 1; n <= pieces; n++) {
+    const share = n / pieces;
+    const [toX, toY] = [along(share, 0) + swayed(share, sway), along(share, 1) + given(share, sway)];
+    const turn = Math.atan2(toY - y, toX - x);
+    const half = long / pieces / 2;
+    const own = Math.hypot(toX - x, toY - y) / 2;
+    // The line is not in the middle of its strip: drops hang under it.
+    all.part(
+      left + (2 * n - 1) * half,
+      top + high / 2,
+      half + 0.5,
+      high / 2,
+      (x + toX) / 2 - 5 * Math.sin(turn),
+      (y + toY) / 2 + 5 * Math.cos(turn),
+      own + 0.5,
+      high / 2,
+      turn,
+    );
+    [x, y] = [toX, toY];
   }
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 1;
 }
 
-/** The gold string itself. */
-function string({ ctx, rope: { now, size } }: Hall): void {
-  ctx.lineCap = ctx.lineJoin = 'round';
-  const line = Array.from({ length: 49 }, (_, i) => now(i / 48));
-  for (const [ink, wide, by] of [
-    ['rgba(1, 2, 10, 0.5)', 0.12, 0.07],
-    [RICH_GOLD[4], 0.085, 0],
-    [RICH_GOLD[1], 0.05, -0.01],
-    [RICH_GOLD[0], 0.016, -0.022],
-  ] as const) {
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = Math.max(0.6, wide * size);
-    ctx.beginPath();
-    for (const { x, y } of line) ctx.lineTo(x, y + by * size);
-    ctx.stroke();
+/** A small flower or a leaf (`n` as in PAINTED): on the thread, or on its way there. */
+function hang(n: number, sway: Sway): void {
+  const leaf = n >= MANY ? LEAVES[n - MANY] : undefined;
+  const i = leaf ? (leaf[6] ?? 0) : n;
+  const { plan } = sway;
+  const since = plan.landed(i);
+  const p = unit(1 + since / plan.flies);
+  if (p <= 0) return;
+  const own = FLOWERS[i] ?? NONE;
+  const box = leaf ?? own;
+  const share = (own[6] ?? 0) / 1000;
+  const hand = share < 0.5 ? 1 : -1;
+  // It rises from us to the bare thread, and slides along it to its place.
+  const loose = (1 - unit(p / 0.86)) ** 1.9;
+  const inward = 0.075 * hand * (1 - smooth(between(p, 0.5, 1)));
+  const on = share + inward;
+  const x =
+    (box[4] ?? 0) +
+    along(on, 0) -
+    along(share, 0) +
+    swayed(on, sway) +
+    46 * Math.sin(p * 5 + i) * loose * hand;
+  const y = (box[5] ?? 0) + along(on, 1) - along(share, 1) + given(on, sway);
+  const turn = -0.8 * sway.swing * free(on) + hand * (1.1 * loose + 3.2 * inward);
+  all.picture(box, x, mix(y, 1570, loose), 1 + 0.5 * loose, turn, shadeOf(since, plan));
+}
+
+/** So far on its way a lotus is before all others, no longer among those on the tray. */
+const RISEN = 0.42;
+/** One of the ten: on the tray, on its way up, or on the thread. */
+function lotus(k: number, sway: Sway, gone: number): void {
+  const since = sway.plan.closed(k);
+  const p = unit(1 + since / LOTUS_FLIES);
+  const [first, second] = [WAITING[k] ?? NONE, CLOSING[k] ?? NONE];
+  const share = lotusShare(k);
+  const lies = 1 - 0.08 * gone;
+  if (p <= 0) {
+    all.picture(first, first[4] ?? 0, first[5] ?? 0, 1, 0, lies);
+    return;
   }
-}
-
-/** A flower with its leaves at each end, from the first moment: what the string is tied to. */
-function rosettes({ ctx, rope: { ends, size }, sheets, dark }: Hall): void {
-  for (const [i, [x, y]] of ends.entries()) {
-    for (const turn of [-2.5, 2.5, -1.2, 1.2])
-      lay(ctx, sheets.leaf, {
-        x: x + 0.6 * size * Math.sin(turn),
-        y: y - 0.6 * size * Math.cos(turn),
-        size: 1.5 * size,
-        turn,
-        side: 0,
-        flip: i === 1,
-      });
-    shade(ctx, dark, x, y + 0.12 * size, 0.95 * size, 0.7);
-    lay(ctx, sheets.yellow, { x, y, size: 1.5 * size, turn: i * 0.6 - 0.3, side: 0.06, flip: i === 1 });
+  const q = smooth(p);
+  const [x, y] = [(second[4] ?? 0) + swayed(share, sway), (second[5] ?? 0) + given(share, sway)];
+  const turn = -0.8 * sway.swing * free(share);
+  if (p >= 1) {
+    all.picture(second, x, y, 1, turn, since === Infinity ? 1 : 0.2 + 0.8 * smooth(unit(since / 1400)));
+    return;
   }
-}
-
-/** One that is on the string; behind every sixth a pair of leaves. */
-function threaded({ ctx, rope, sheets, dark, plan }: Hall, i: number): void {
-  const { size } = rope;
-  const one = lies(i, rope);
-  if (Math.floor(i / 2) % 6 === 5)
-    for (const by of [-1, 1])
-      lay(ctx, sheets.leaf, {
-        x: one.x + by * 0.1 * size,
-        y: one.y + by * 0.62 * size,
-        size: 1.05 * size * settle(plan.landed(i) / 700),
-        turn: one.turn + (by < 0 ? 0.4 : Math.PI - 0.4),
-        side: i % 2,
-      });
-  shade(ctx, dark, one.x + 0.03 * size, one.y + 0.13 * size, 0.8 * one.size, 0.75);
-  lay(ctx, sheets[one.name], one);
-}
-
-/** One on its way: down beside the numbers, then in along the string to its place, turning in the light. */
-function flying({ ctx, f, rope, sheets, dark, plan }: Hall, i: number, p: number): void {
-  const { size } = rope;
-  const one = lies(i, rope);
-  const hand = i % 2 === 0 ? -1 : 1;
-  // It is slow as it comes to rest.
-  const q = 1 - (1 - p) ** 1.7;
-  const loose = (1 - q) ** 1.2;
-  const fromX = f.w / 2 + hand * f.w * (0.33 + 0.12 * chance(i, 511));
-  const curve = (a: number, b: number, c: number): number =>
-    (1 - q) ** 2 * a + 2 * q * (1 - q) * b + q * q * c;
-  const x = curve(fromX, mix(fromX, one.x, 0.45), one.x) + 0.35 * size * Math.sin(p * 5 + i) * loose;
-  const y = curve(-0.9 * size, one.y - 0.24 * f.h, one.y);
-  const large = one.size * (1 + 0.55 * loose);
-  const turns = 1 + Math.min(2, plan.flies / 4500);
-  // The nearer it is to us, the farther its shade falls, and the softer.
-  shade(
-    ctx,
-    dark,
-    x + (0.03 + 0.4 * loose) * size,
-    y + (0.13 + 1.5 * loose) * size,
-    large * (0.8 + 0.4 * loose),
-    0.75 - 0.45 * loose,
-  );
-  lay(ctx, sheets[one.name], {
-    x,
-    y,
-    size: large,
-    turn: one.turn + loose * hand * 2.2,
-    side: mix(one.side, 0.94 * Math.abs(Math.sin(Math.PI * turns * loose)), smooth(unit(loose * 6))),
-    flip: one.flip,
-  });
-}
-
-/** One of the ten great lotuses, `since` ms on the string: before that it comes, in its own second. */
-function great({ ctx, f, rope, sheets, dark }: Hall, k: number, since: number): void {
-  const { size } = rope;
-  const deep = k === LOTUSES - 1;
-  const at = rope.now(lotusShare(k));
-  const own = size * (deep ? 2.7 : 1.86);
-  const loose = since >= 0 ? 0 : 1 - settle(1 + since / COMES_MS);
+  // First up, then over.
+  const [up, over] = [1 - (1 - q) ** 1.5, q ** 1.35];
   const hand = k % 2 === 0 ? -1 : 1;
-  const x = at.x + loose * hand * 0.3 * f.w;
-  const by = deep ? 1.0 : Math.floor(k / 2) % 2 === 0 ? 0.26 : -0.2;
-  const y = at.y + by * size - Math.sin((loose * Math.PI) / 2) * 0.42 * f.h;
-  const large = own * (1 + 1.1 * loose);
-  ctx.globalAlpha = smooth(unit((since + COMES_MS) / 110));
-  shade(ctx, dark, x + size * loose, y + (0.16 + 1.7 * loose) * size, large * 0.66, 0.85 - 0.5 * loose);
-  lay(ctx, sheets.lotus, {
-    x,
-    y,
-    size: large,
-    turn: at.slope * 0.4 + hand * loose * 1.6 + 0.24 * (chance(k, 521) - 0.5),
-    // It comes with its heart to us, and closes looking up. At rest it is one of its pictures, never two half seen.
-    side: (deep ? 5 / 9 : (k % 3 === 1 ? 7 : 6) / 9) * (1 - loose),
-  });
-  ctx.globalAlpha = 1;
-  if (since < 0 || since > 900) return;
-  // Gold dust as it closes.
-  ctx.globalCompositeOperation = 'lighter';
-  const e = settle(since / 900);
-  const dust = spark('#ffcf74');
-  ctx.globalAlpha = (1 - since / 900) ** 1.5;
-  for (let i = 20 * k; i < 20 * k + 12; i++) {
-    const a = (i / 12) * 2 * Math.PI + chance(i, 523);
-    const far = own * (0.4 + (0.35 + 0.5 * chance(i, 524)) * e);
-    const r = size * (0.05 + 0.07 * chance(i, 525));
-    ctx.drawImage(
-      dust,
-      x + Math.cos(a) * far - r,
-      y + Math.sin(a) * far * 0.8 + 0.25 * size * e * e - r,
-      2 * r,
-      2 * r,
-    );
-  }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
+  all.between(
+    first,
+    second,
+    q,
+    smooth(between(p, 0.32, 0.56)),
+    mix(first[4] ?? 0, x, over),
+    mix(first[5] ?? 0, y, up) - 46 * Math.sin(Math.PI * q),
+    1 + 0.17 * Math.sin(Math.PI * q),
+    turn + 0.22 * hand * Math.sin(Math.PI * q),
+    mix(lies, 0.2, smooth(unit(p / 0.5))),
+  );
 }
 
-/** Light in the drops on it, now here, now there. */
-function dew({ ctx, f: { t }, rope: { now, size }, plan }: Hall): void {
-  ctx.globalCompositeOperation = 'lighter';
-  const star = sparkle();
-  for (let n = 0; n < 22; n++) {
-    const share = 0.01 + 0.98 * chance(n, 531);
-    const from = Math.min(share, 1 - share);
+/** Gold dust as a lotus joins the thread. */
+function dust(k: number, sway: Sway): void {
+  const since = sway.plan.closed(k);
+  if (since <= 0 || since >= 1000) return;
+  const box = CLOSING[k] ?? NONE;
+  const e = 1 - (1 - since / 1000) ** 3;
+  const strong = unit(since / 60) * (1 - since / 1000) ** 1.5;
+  for (let i = 0; i < 9; i++) {
+    const n = 20 * k + i;
+    const a = (i / 9) * 2 * Math.PI + chance(n, 523);
+    const far = 70 + (30 + 60 * chance(n, 524)) * e;
+    const r = 7 + 8 * chance(n, 525);
+    const [x, y] = [(box[4] ?? 0) + Math.cos(a) * far, (box[5] ?? 0) + Math.sin(a) * far * 0.8 + 30 * e * e];
+    all.soft(GLOW, x, y, r, r, strong, 1, 0.72, 0.34);
+  }
+}
+
+/** Light in the drops on the flowers, now here, now there. */
+function dew(sway: Sway): void {
+  for (let n = 0; n < 18; n++) {
+    const strong = Math.max(0, Math.sin(sway.t / (1100 + 800 * chance(n, 532)) + n * 2.4)) ** 10;
+    const i = Math.floor(chance(n, 531) * MANY);
     // Only on what hangs there already.
-    if (from < EACH ? plan.landed(Math.ceil((from / EACH) * MANY)) < 0 : plan.closed(LOTUSES - 1) < 0)
-      continue;
-    const strong = Math.max(0, Math.sin(t / (900 + 700 * chance(n, 532)) + n * 2.4)) ** 8;
-    if (strong < 0.03) continue;
-    const { x, y } = now(share);
-    const r = size * (0.16 + 0.14 * chance(n, 533));
-    ctx.globalAlpha = 0.85 * strong;
-    ctx.drawImage(
-      star,
-      x + 0.7 * size * (chance(n, 534) - 0.5) - r,
-      y + 0.7 * size * (chance(n, 535) - 0.6) - r,
-      2 * r,
-      2 * r,
-    );
+    const there = unit(sway.plan.landed(i) / 1500);
+    if (strong * there < 0.02) continue;
+    const box = FLOWERS[i] ?? NONE;
+    const share = (box[6] ?? 0) / 1000;
+    const x = (box[4] ?? 0) + swayed(share, sway) + 60 * (chance(n, 534) - 0.5);
+    const y = (box[5] ?? 0) + given(share, sway) + 50 * (chance(n, 535) - 0.6);
+    const r = 15 + 12 * chance(n, 533);
+    all.soft(GLINT, x, y, r, r, 0.8 * strong * there, 1, 0.9, 0.72);
   }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
 }
 
-/** Dust in the light. */
-function motes({ ctx, f: { w, h, t } }: Hall, warm: number): void {
-  ctx.globalCompositeOperation = 'lighter';
-  const mote = spark('#ffd38c');
+/** Dust in the hall's light; `half` of what is seen across. */
+function motes(t: number, half: number): void {
   for (let n = 0; n < 34; n++) {
-    const p = (chance(n, 541) + t / (26_000 + 22_000 * chance(n, 542))) % 1;
-    const r = h * (0.0022 + 0.0042 * chance(n, 543) ** 2);
-    const x = w * chance(n, 544) + 0.03 * w * Math.sin(t / 5200 + n);
-    ctx.globalAlpha =
-      Math.sin(Math.PI * p) * (0.2 + 0.45 * warm) * (0.6 + 0.4 * Math.sin(t / 1300 + n * 1.7));
-    ctx.drawImage(mote, x - r, h * (0.08 + 0.84 * p) - r, 2 * r, 2 * r);
+    const p = (chance(n, 541) + t / (30_000 + 26_000 * chance(n, 542))) % 1;
+    const r = 3 + 7 * chance(n, 543) ** 2;
+    const x = WIDE / 2 + half * (2 * chance(n, 544) - 1) + 40 * Math.sin(t / 5200 + n);
+    // None behind the time.
+    if (Math.abs(x - WIDE / 2) < 420) continue;
+    const strong = Math.sin(Math.PI * p) * (0.3 + 0.16 * Math.sin(t / 1300 + n * 1.7));
+    all.soft(GLOW, x, 1230 - 900 * p, r, r, strong, 1, 0.76, 0.46);
   }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
 }
 
-/** A loose petal, `above` the silk: 1 as far as it can be, 0 lying on it. */
-function petal(
-  { ctx, sheets, dark }: Hall,
-  n: number,
-  at: { x: number; y: number; size: number; turn: number; above: number },
-): void {
-  const { x, y, size, turn, above } = at;
-  shade(ctx, dark, x + 0.3 * above * size, y + (0.08 + 0.7 * above) * size, 0.55 * size, 0.6 - 0.25 * above);
-  lay(ctx, sheets.petals, { x, y, size, turn, side: (n % 8) / 7, flip: chance(n, 551) < 0.5 });
+/** A loose petal that turns in the air as it falls: `size` of its picture, `p` its way. */
+function petal(n: number, x: number, y: number, size: number, turns: number, strong: number, lies = 0): void {
+  const box = PETALS[n % PETALS.length] ?? NONE;
+  const turned = mix(0.45 + 0.55 * Math.abs(Math.sin(turns * 1.7 + n)), 1, lies);
+  all.picture(box, x, y, size, turns + n, 0, strong, turned);
 }
-/** Now and then one that came off, beside the numbers: so that a long time too is never without a movement. */
-function drifting(hall: Hall): void {
-  const { w, h, t } = hall.f;
+/** Now and then one falls behind the garland, beside the numbers: so that a long time too is never without a movement. */
+function loose(t: number): void {
   const every = 6500;
-  for (const late of [0, 1]) {
+  for (let late = 0; late < 2; late++) {
     const n = Math.floor(t / every) - late;
-    const p = (t - n * every) / 9000;
+    const p = (t - n * every) / 9500;
     if (n < 0 || p >= 1) continue;
     const hand = n % 2 === 0 ? -1 : 1;
-    const x = w / 2 + hand * w * (0.36 + 0.1 * chance(n, 561)) + 0.03 * w * Math.sin(p * 9 + n);
-    const y = mix(-0.05 * h, 1.05 * h, p);
-    petal(hall, n, { x, y, size: 0.52 * hall.rope.size, turn: p * 5 * hand + (n % 100), above: 1 });
+    const x = WIDE / 2 + hand * (500 + 110 * chance(n, 561)) + 34 * Math.sin(p * 9 + n);
+    petal(n, x, mix(300, 1500, p), 0.95, p * 5 * hand, unit(p / 0.05));
   }
 }
-/** At zero: petals come down through the light, and some lie on the border's edge in the end. */
-function falling(hall: Hall, past: number): void {
-  const { w, h } = hall.f;
-  for (let n = 0; n < 84; n++) {
-    const p = (past - 1150 * chance(n, 571) ** 1.3) / (1250 + 800 * chance(n, 572));
+/** At zero they are shaken from the garland, and fall beside it: some lie on the ledge in the end. */
+function falling(past: number): void {
+  for (let n = 0; n < 66; n++) {
+    const p = unit((past - 60 - 850 * chance(n, 571) ** 1.3) / (1150 + 430 * chance(n, 572)));
     if (p <= 0) continue;
-    const stays = n % 4 === 0;
+    const stays = n % 3 === 0;
     if (p >= 1 && !stays) continue;
-    const q = unit(p);
-    const x = w * (0.02 + 0.96 * chance(n, 574)) + 0.045 * w * Math.sin(q * 6 + n) * (1 - q * q);
-    petal(hall, n, {
-      x,
-      y: mix(-0.08 * h, stays ? h * (0.925 + 0.025 * chance(n, 573)) : 1.08 * h, q ** 0.9),
-      size: hall.rope.size * (0.5 + 0.38 * chance(n, 575)),
-      turn: n + q * 12 * (chance(n, 576) - 0.5),
-      above: 1 - q,
-    });
+    const share = 0.03 + 0.94 * chance(n, 574);
+    // One in four comes from above, outside the numbers.
+    const high = n % 4 === 1;
+    const from = high ? 300 : along(share, 1) + 40 * (chance(n, 577) - 0.3);
+    const x = high
+      ? WIDE / 2 + (n % 8 === 1 ? -1 : 1) * (520 + 420 * chance(n, 574))
+      : along(share, 0) + 90 * (chance(n, 578) - 0.5);
+    const foot = stays ? 1322 + 100 * chance(n, 573) : 1500;
+    petal(
+      n,
+      x + 52 * Math.sin(p * 6 + n) * (1 - p * p),
+      mix(from, foot, p ** 1.25),
+      0.6 + 0.34 * chance(n, 575),
+      p * 9 * (chance(n, 576) - 0.5),
+      unit(p / 0.09),
+      stays ? smooth(between(p, 0.85, 1)) : 0,
+    );
   }
 }

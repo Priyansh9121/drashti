@@ -882,15 +882,13 @@ const EDGES = {
   cubes: () => Math.max(0.07, edgeIn(1.12 / 1.17)()),
   lion: edgeIn(1.24),
   flight: edgeIn(1.48),
-  garland: edgeIn(1.48),
-  rangoli: edgeIn(1.24),
-  diyas: edgeIn(1.32),
-  circle: edgeIn(1.3),
+  garland: edgeIn(2),
+  // Carved (others/carved.ts): a picture twice as high as the digit's place.
+  rangoli: edgeIn(2),
+  diyas: edgeIn(2),
+  circle: edgeIn(2),
   watch: edgeIn(1.3),
 } as const;
-/** Whose digits throw a light on the air, made small and laid larger than this: it has no edge of its own. */
-const SOFT: Partial<Record<keyof typeof EDGES, number>> = { diyas: 4 };
-
 /** The highest a digit's upper edge has come in the frame being drawn (px). */
 let top = Infinity;
 /** How high the digits of a frame come, as a share of its height: of all that is drawn whole on a canvas its size. */
@@ -1000,7 +998,7 @@ it.each(Object.entries(EDGES))(
               );
               const seen = [frame, ...(since === 500 ? [standing(frame)] : [])];
               for (const f of seen) {
-                const high = highest(show, f, edge(), SOFT[name as keyof typeof EDGES]);
+                const high = highest(show, f, edge());
                 // A label of two lines ends at 0.24, and its shade, soft, at 0.26.
                 if (!(high > 0.25 && high < 0.85))
                   over.push(

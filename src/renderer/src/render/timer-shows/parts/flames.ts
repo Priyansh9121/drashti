@@ -1,4 +1,4 @@
-import { light, mix, picture, smooth, unit } from '../kit';
+import { mix, picture, smooth, unit } from '../kit';
 import { shadeInto, tint } from '../others/matter';
 
 /*
@@ -75,6 +75,3 @@ export function flame(
   const high = tall * (1 + 0.07 * Math.sin(t / 97 + n * 5) * Math.sin(t / 233 + n));
   flameOf(ctx, flameAt(n, t), x, y, high, broad, all);
 }
-
-/** The light about a flame, `r` to its edge. */
-export const flameLight = (): HTMLCanvasElement => light('#ff9630');

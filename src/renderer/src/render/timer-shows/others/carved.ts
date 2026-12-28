@@ -188,29 +188,6 @@ export function layAsItGoes(f: ShowFrame, time: Box, alone: Box, away: number, l
 }
 
 /**
- * The digits that are still to come, made before their second (`make`: one, so high): the ten of the time as `boxOf` lays
- * it, with one character fewer too, and near the end the next of the numbers that stand alone.
- */
-export function digitsSoon(
-  f: ShowFrame,
-  boxOf: (f: ShowFrame) => Box,
-  alone: Box,
-  make: (ch: string, h: number) => unknown,
-  gap = 0.02,
-): void {
-  if (f.left === null || f.past !== null || f.text === '') return;
-  const next = Math.ceil(f.left / 1000) - 1;
-  const all = (text: string, box: Box, chars = text): void => {
-    const [cell] = cells({ ...f, text }, box, gap);
-    if (cell) for (const ch of chars) make(ch, Math.max(8, Math.round(cell.h)));
-  };
-  if (next < 13 && next > 0) all(String(Math.min(10, next)), alone);
-  if (next < 10) return;
-  for (const text of f.text.length > 4 ? [f.text, f.text.slice(1)] : [f.text])
-    all(text, boxOf({ ...f, text }), '0123456789');
-}
-
-/**
  * The time carved in gold over a picture (alpha.32): the whole time in its place, a number of the last ten alone in
  * another, on ground that goes quiet once 0:00 stays. `from` and `to`: how large it comes and goes.
  */
