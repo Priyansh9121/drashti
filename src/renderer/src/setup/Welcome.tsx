@@ -44,7 +44,7 @@ export function setUpTheScreens(): void {
 
 export function skipForNow(): void {
   answer();
-  // The middle's empty place leads, with its three steps (step 1's Import… the one primary).
+  // The middle's empty place leads, with its Import… (the one primary).
   chooseNothing();
 }
 

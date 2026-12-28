@@ -98,7 +98,7 @@ In every one, off has the knob at the left, in the shade, and on has it at the r
 **How:**
 
 1. Choose **View**, **Appearance**, then **Appearance…**
-2. Under **Switches**, press one to try it. It is now every switch in Drashti's own windows.
+2. Under **Switches**, press one to try it. It is now every switch in Drashti's own windows, **Pro / Simple** too.
 3. Press it again, as often as you like, to see it go off and on.
 4. Press **All 13 switches** to see the others.
 5. Choose **Plain** to have the simple ones, or **As the colour**, the first, to have the colour's own again.

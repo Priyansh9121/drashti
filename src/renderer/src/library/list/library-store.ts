@@ -31,7 +31,7 @@ interface LibraryView {
   focusSlideId: string | null;
   /**
    * Nothing is chosen on purpose (Session 26g: Skip for now on the first start; Session 50: the presentation
-   * open in the middle deleted there): the middle shows its three steps, and the first presentation is not
+   * open in the middle deleted there): the middle shows its greeting, and the first presentation is not
    * chosen by itself until the operator picks one.
    */
   nothingChosen: boolean;

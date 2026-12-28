@@ -39,7 +39,7 @@ import { startToday, useToday } from '../today/today-store';
  * The middle of the operator window (Session 55, Part 4: the playlist is where things go live). The bottom slides area
  * went: the open playlist has the whole middle, its presentations' slides as rows under their names. With no playlist
  * open, the library's chosen presentation shows as rows the same way, under its name, with its order, Edit slides and
- * its menu; with nothing chosen, Today (alpha.28 UI pass, P8: the welcome, with the three steps for a new library).
+ * its menu; with nothing chosen, Today (alpha.28 UI pass, P8: the welcome).
  */
 
 export function Middle({ platform }: { platform: string }) {

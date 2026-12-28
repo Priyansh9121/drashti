@@ -31,8 +31,9 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Joining videos: when the computer’s video chip fails on a good video, Drashti tries again without it before it calls the video damaged.
 - On Windows, the letters of a PDF no longer have coloured edges.
 - On a new computer the switches start as Ink.
-- A timer can stand anywhere: in **Style…**, drag it, pull its corner, use the arrow keys or type numbers.
-- Settings that are on or off are switches now, drawn as you chose them in Appearance.
+- A timer can stand anywhere: in **Style…**, drag it, pull its corner or use the arrow keys.
+- With nothing in it yet, the window has only Import and New playlist.
+- Settings that are on or off are switches now, drawn as you chose them in Appearance. So is Pro / Simple.
 
 ## 1.0.0-alpha.31 (27 Dec 2026)
 

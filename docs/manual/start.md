@@ -28,7 +28,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 1. Press **Try a practice show first**.
 2. Try **Next**, **Back**, **B** (Black-out), **F12** (the Wallpaper) and **F1** (Clear all). Nothing goes to the hall.
 3. Press **Leave the practice show**, then **Skip for now**.
-4. Follow the three steps in the middle, in **Today**: import what you show, make this week's playlist, check the screens.
+4. Press **Import…** in the middle to bring in what you show, and **New playlist** on the left to make this week's playlist.
 
 ![The first start: the lamp lit, and three choices](../screenshots/first-start-welcome.png)
 
