@@ -50,15 +50,18 @@
 
 ## A timer for the audience
 
-**What it is.** A timer on the hall's screens, in its own look: full screen or a corner, over the wallpaper or over what is up, with a label, a ring or a bar, and a warning colour near the end. It can also be animated: see the next part.
+**What it is.** A timer on the hall's screens, in its own look: full screen, in a corner or anywhere you put it, over the wallpaper or over what is up, with a label, a ring or a bar, and a warning colour near the end. It can also be animated: see the next part.
 
 **When you would use it.** For a break, or an activity the whole hall times together.
 
 **How:**
 
 1. Press **Style…** under the timer. Choose a picture: **Letters**, **Dots** (like a board of lamps) or an animation. Set the rest, then press **Save**.
-2. Press **Start**, then **Show**.
-3. Press **Hide** to take it off. **Clear all** takes it off too.
+2. To put it anywhere, choose a corner under **Where**, then drag it in the picture. Pull a corner to make it larger.
+3. Press **Start**, then **Show**.
+4. Press **Hide** to take it off. **Clear all** takes it off too.
+
+The arrow keys move it by a pixel, with **Shift** by ten; **+** and **-** make it larger and smaller. **From the left**, **From the top** and **Size** take exact numbers, for a picture of 1920 by 1080.
 
 With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. A timer lies over the slides as long as it is up. Press **Hide** when you want the hall to see a slide again.
 

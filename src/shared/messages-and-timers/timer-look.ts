@@ -9,13 +9,14 @@ import { STAGE_TIMER_FORMATS, type StageTimerFormat } from '../stage/stage-layou
  * screens show it too. How it draws is shared/messages-and-timers/audience-timer.ts's.
  */
 
-export type AudienceTimerPlace = 'full' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+export type AudienceTimerPlace = 'full' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'free';
 export const AUDIENCE_TIMER_PLACES = [
   'full',
   'top-left',
   'top-right',
   'bottom-left',
   'bottom-right',
+  'free',
 ] as const satisfies readonly AudienceTimerPlace[];
 export const PLACE_NAMES: Record<AudienceTimerPlace, string> = {
   full: 'Full screen',
@@ -23,7 +24,33 @@ export const PLACE_NAMES: Record<AudienceTimerPlace, string> = {
   'top-right': 'Top right corner',
   'bottom-left': 'Bottom left corner',
   'bottom-right': 'Bottom right corner',
+  free: 'Where you put it',
 };
+
+/**
+ * Where a timer stands that was put there by hand (alpha.32, the owner, 28 Dec: "navigate timer via pixel/drag"): its
+ * middle, in parts of the picture from the left and from the top, and how large it is beside one in a corner (1).
+ */
+export interface TimerSpot {
+  x: number;
+  y: number;
+  scale: number;
+}
+/** A fraction of a corner's, to an animation as wide as the picture. */
+export const TIMER_SCALE = { min: 0.4, max: 3.8 } as const;
+/** Kept on the picture, and told as finely as a pixel of a 4K screen. */
+export function timerSpot(x: number, y: number, scale: number): TimerSpot {
+  const keep = (v: number, min: number, max: number, by: number) =>
+    Math.round(Math.min(max, Math.max(min, v)) * by) / by;
+  return {
+    x: keep(x, 0, 1, 1e4),
+    y: keep(y, 0, 1, 1e4),
+    scale: keep(scale, TIMER_SCALE.min, TIMER_SCALE.max, 1e3),
+  };
+}
+/** Until it is moved: the middle, somewhat larger than in a corner. */
+export const spotOf = (look: Pick<AudienceTimerLook, 'at'>): TimerSpot =>
+  look.at ?? { x: 0.5, y: 0.5, scale: 1.6 };
 
 /** What is behind it: the chosen wallpaper (black until one is chosen), or whatever is up. */
 export type AudienceTimerOver = 'wallpaper' | 'content';
@@ -158,6 +185,8 @@ export const DIGITS_NAMES: Record<TimerDigits, string> = {
 
 export interface AudienceTimerLook {
   place: AudienceTimerPlace;
+  /** Where it was put by hand, when its place is that. */
+  at?: TimerSpot | undefined;
   over: AudienceTimerOver;
   /** Steps from its standard size (0): each a fifth bigger or smaller, -3 to 4. */
   size: number;
@@ -266,6 +295,15 @@ export const audienceTimerLookSchema: z.ZodType<AudienceTimerLook> = z
     stage: z.boolean(),
     // alpha.31: left out, letters, so a look kept before reads as it was.
     digits: z.enum(TIMER_DIGITS).optional(),
+    // alpha.32: only where it was put by hand.
+    at: z
+      .object({
+        x: z.number().min(0).max(1),
+        y: z.number().min(0).max(1),
+        scale: z.number().min(TIMER_SCALE.min).max(TIMER_SCALE.max),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

@@ -4,6 +4,7 @@ import {
   DEFAULT_TIMER_LOOK,
   digitsOf,
   showOf,
+  spotOf,
   START_COUNTDOWN_LOOK,
   START_COUNTDOWN_NAME,
 } from './timer-look';
@@ -57,8 +58,9 @@ export const startTimeGone = (time: string, now: number): boolean => (timeAt(tim
 export const lookOf = (t: Pick<TimerDefinition, 'look'> | undefined): AudienceTimerLook =>
   t?.look ?? DEFAULT_TIMER_LOOK;
 
-/** The time's size as a share of the picture's height: a quarter full screen, a tenth in a corner, stepped. */
-export function timeSize(look: Pick<AudienceTimerLook, 'place' | 'size'>, height: number): number {
+/** The time's size as a share of the picture's height: a quarter full screen, a tenth in a corner, stepped; as large as it was made where it was put by hand. */
+export function timeSize(look: Pick<AudienceTimerLook, 'place' | 'size' | 'at'>, height: number): number {
+  if (look.place === 'free') return Math.round(height * 0.1 * spotOf(look).scale);
   const base = look.place === 'full' ? 0.24 : 0.1;
   const step = Math.min(AUDIENCE_TIMER_SIZE.max, Math.max(AUDIENCE_TIMER_SIZE.min, Math.round(look.size)));
   return Math.round(height * base * 1.2 ** step);
@@ -80,9 +82,12 @@ export function calmStrength(color: string): number {
 /** An animation in a corner: this much of the picture's width at its standard size, as wide as 16 by 9. */
 const SHOW_CORNER = 0.26;
 /** An animation's place in the picture: the whole of it full screen, else a panel for its corner. */
-export function showSize(look: Pick<AudienceTimerLook, 'place' | 'size'>, canvas: Size): Size {
+export function showSize(look: Pick<AudienceTimerLook, 'place' | 'size' | 'at'>, canvas: Size): Size {
   if (look.place === 'full') return canvas;
-  const times = timeSize(look, canvas.height) / timeSize({ ...look, size: 0 }, canvas.height);
+  const times =
+    look.place === 'free'
+      ? spotOf(look).scale
+      : timeSize(look, canvas.height) / timeSize({ ...look, size: 0 }, canvas.height);
   const width = Math.round(canvas.width * SHOW_CORNER * times);
   return { width, height: Math.round((width * 9) / 16) };
 }

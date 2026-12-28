@@ -31,6 +31,8 @@ import {
   TIMER_DIGITS,
   TIMER_SHOWS,
   withDigits,
+  spotOf,
+  timerSpot,
 } from './timer-look';
 import { type TimerState, timerFieldsSchema } from './timers';
 
@@ -210,6 +212,29 @@ describe('a timer drawn in dots (alpha.31)', () => {
     expect(TIMER_SHOWS).toHaveLength(42);
     expect(new Set(Object.values(DIGITS_NAMES)).size).toBe(TIMER_DIGITS.length);
     for (const digits of TIMER_SHOWS) expect(readTimerLook(look({ digits }))).toEqual(look({ digits }));
+  });
+
+  it('stands where it was put by hand, as large as it was made, and is kept so', () => {
+    const at = timerSpot(0.25, 0.8, 2);
+    expect(timeSize({ place: 'free', size: 4, at }, 1080)).toBe(216);
+    expect(showSize({ place: 'free', size: 4, at }, { width: 1920, height: 1080 })).toEqual({
+      width: 998,
+      height: 561,
+    });
+    // An animation is never wider than the picture.
+    const widest = { place: 'free', size: 0, at: timerSpot(0.5, 0.5, 99) } as const;
+    expect(showSize(widest, { width: 1920, height: 1080 }).width).toBeLessThanOrEqual(1920);
+    expect(timerSpot(-1, 7, 0)).toEqual({ x: 0, y: 1, scale: 0.4 });
+    const put = look({ place: 'free', at });
+    expect(readTimerLook(JSON.parse(JSON.stringify(put)))).toEqual(put);
+    // Not moved yet, it stands in the middle; what is no place is no look.
+    expect(spotOf({})).toMatchObject({ x: 0.5, y: 0.5 });
+    for (const bad of [
+      { x: 2, y: 0, scale: 1 },
+      { x: 0, y: 0 },
+      { x: 0, y: 0, scale: 40 },
+    ])
+      expect(readTimerLook({ ...put, at: bad })).toBeUndefined();
   });
 
   it('an animation is the whole picture full screen, or a panel as wide as 16 by 9 in a corner', () => {

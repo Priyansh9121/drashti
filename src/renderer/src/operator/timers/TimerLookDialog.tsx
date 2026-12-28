@@ -23,11 +23,13 @@ import {
   PLACE_NAMES,
   SHAPE_NAMES,
   showOf,
+  spotOf,
   TIME_LEFT_SHAPES,
   type TimeLeftShape,
   TIMER_DIGITS,
   type TimerDigits,
   type TimerShow,
+  type TimerSpot,
   withDigits,
   ZERO_TEXT_MAX,
 } from '../../../../shared/messages-and-timers/timer-look';
@@ -43,6 +45,7 @@ import { fontFamilyFor } from '../../render/letters/fonts';
 import { PlacedInParent } from '../../render/slide/Placed';
 import { Button, IconButton } from '../../ui/buttons/Button';
 import { choiceCard, ChosenMark } from '../../ui/buttons/choice';
+import { TimerHand, TimerSpotFields } from './TimerHand';
 import { chunk31 } from '../../ui/chunk';
 import { cx } from '../../ui/drawing/cx';
 import { Dialog } from '../../ui/dialogs/Dialog';
@@ -350,7 +353,19 @@ function DigitsChoice({
 }
 
 /** The timer as the hall has it now, in this look, and, once at a press, its last ten seconds and what comes at zero. */
-function Preview({ timer, look, ends }: { timer: TimerState; look: AudienceTimerLook; ends: boolean }) {
+function Preview({
+  timer,
+  look,
+  ends,
+  onMove,
+}: {
+  timer: TimerState;
+  look: AudienceTimerLook;
+  ends: boolean;
+  /** Put somewhere by hand. */
+  onMove: (spot: TimerSpot) => void;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
   // Up from when the dialog opened.
   const [openedAt] = useState(() => engineNow());
   const [from, setFrom] = useState<number | null>(null);
@@ -392,17 +407,21 @@ function Preview({ timer, look, ends }: { timer: TimerState; look: AudienceTimer
       : from + LAST_MS + (showOf(look) === null ? 0 : SHOW_END_MS - AUDIENCE_TIMER_FADE_MS);
   return (
     <>
-      <div
-        data-testid="timer-look-preview"
-        data-a11y-picture
-        data-ending={from === null ? undefined : 'true'}
-        aria-hidden="true"
-        className="relative aspect-video w-full overflow-hidden rounded-md border border-line-strong bg-[#24324a]"
-      >
-        {/* Its end begins at once, not with the fade it goes up with. */}
-        {drawn && (
-          <SmallScreen timer={shown} shownAt={from === null ? openedAt : from - 1000} fadesAt={goes} />
-        )}
+      <div className="relative">
+        <div
+          ref={frame}
+          data-testid="timer-look-preview"
+          data-a11y-picture
+          data-ending={from === null ? undefined : 'true'}
+          aria-hidden="true"
+          className="relative aspect-video w-full overflow-hidden rounded-md border border-line-strong bg-[#24324a]"
+        >
+          {/* Its end begins at once, not with the fade it goes up with. */}
+          {drawn && (
+            <SmallScreen timer={shown} shownAt={from === null ? openedAt : from - 1000} fadesAt={goes} />
+          )}
+        </div>
+        <TimerHand frame={frame} look={look} onMove={onMove} />
       </div>
       {ends && (
         <Button
@@ -440,6 +459,9 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
     if (result.ok) onClose();
     else setProblem(result.message);
   };
+  const put = (at: TimerSpot) => {
+    set({ place: 'free', at });
+  };
   const ends = countsDown(timer);
   const animated = showOf(look) !== null;
   return (
@@ -462,11 +484,16 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
       {/* Its picture always in sight, what can be set scrolling under it, and the gallery beside them. */}
       <div className="flex min-h-0 shrink-0 flex-col gap-3 md:w-[26rem] md:pt-4 2xl:w-[32rem]">
         <div className="shrink-0 space-y-2 md:px-5">
-          <Preview timer={timer} look={look} ends={ends} />
+          <Preview timer={timer} look={look} ends={ends} onMove={put} />
           {/* An animation full screen is dark behind its numbers: no blue is seen. */}
           {!(animated && look.place === 'full') && (
             <p className="text-xs text-faint">Blue stands for what is on the screens.</p>
           )}
+          <p id="timer-hand-hint" className="text-xs text-faint">
+            {look.place === 'full'
+              ? 'To drag it anywhere, choose Where you put it under Where.'
+              : 'Drag it anywhere, or pull a corner to make it larger. The arrow keys move it by a pixel, with Shift by ten.'}
+          </p>
         </div>
         <div className="min-h-0 flex-1 space-y-3 md:overflow-y-auto md:overscroll-contain md:px-5 md:pb-4">
           <Field label="Label above it" hint="For example, “Sabha starts in”.">
@@ -486,7 +513,8 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
                 aria-label="Where"
                 value={look.place}
                 onChange={(e) => {
-                  set({ place: e.target.value as AudienceTimerPlace });
+                  const place = e.target.value as AudienceTimerPlace;
+                  set({ place, at: place === 'free' ? spotOf(look) : undefined });
                 }}
               >
                 {AUDIENCE_TIMER_PLACES.map((p) => (
@@ -542,32 +570,36 @@ export function TimerLookDialog({ timer, onClose }: { timer: TimerState; onClose
               </Select>
             </Field>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="d-label">Size</span>
-            <IconButton
-              size="sm"
-              variant="secondary"
-              icon={Minus}
-              label="Smaller"
-              disabled={look.size <= AUDIENCE_TIMER_SIZE.min}
-              onClick={() => {
-                set({ size: Math.max(AUDIENCE_TIMER_SIZE.min, look.size - 1) });
-              }}
-            />
-            <span aria-live="polite" className="min-w-24 text-center text-xs text-fg">
-              {sizeWords(look.size)}
-            </span>
-            <IconButton
-              size="sm"
-              variant="secondary"
-              icon={Plus}
-              label="Bigger"
-              disabled={look.size >= AUDIENCE_TIMER_SIZE.max}
-              onClick={() => {
-                set({ size: Math.min(AUDIENCE_TIMER_SIZE.max, look.size + 1) });
-              }}
-            />
-          </div>
+          {look.place === 'free' ? (
+            <TimerSpotFields spot={spotOf(look)} onMove={put} />
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="d-label">Size</span>
+              <IconButton
+                size="sm"
+                variant="secondary"
+                icon={Minus}
+                label="Smaller"
+                disabled={look.size <= AUDIENCE_TIMER_SIZE.min}
+                onClick={() => {
+                  set({ size: Math.max(AUDIENCE_TIMER_SIZE.min, look.size - 1) });
+                }}
+              />
+              <span aria-live="polite" className="min-w-24 text-center text-xs text-fg">
+                {sizeWords(look.size)}
+              </span>
+              <IconButton
+                size="sm"
+                variant="secondary"
+                icon={Plus}
+                label="Bigger"
+                disabled={look.size >= AUDIENCE_TIMER_SIZE.max}
+                onClick={() => {
+                  set({ size: Math.min(AUDIENCE_TIMER_SIZE.max, look.size + 1) });
+                }}
+              />
+            </div>
+          )}
           <div className="flex flex-wrap gap-3">
             <Field label="Time colour" layout="inline">
               <ColorInput

@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from '../helpers/a11y';
 import { editorClosed, openEditor } from '../helpers/seeing/tool-window';
@@ -70,6 +70,11 @@ function sabhaTime(now: number): string | null {
 }
 
 /** A countdown in Timers, through its form in its own small window (alpha.28, P11): its id. */
+async function boxOf(what: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await what.boundingBox();
+  if (!box) throw new Error('it is not drawn');
+  return box;
+}
 async function newCountdown(
   app: ElectronApplication,
   win: Page,
@@ -165,6 +170,77 @@ test('a timer for the audience in its own look: a corner over what is up, its la
   await expect(onHall).toHaveCount(0);
   await openSection(win, 'timers');
   await expect(row.getByRole('button', { name: 'Show for the audience' })).toBeVisible();
+  await app.close();
+});
+
+test('a timer is put anywhere by hand: dragged, pulled larger at a corner, moved a pixel by its arrow keys, or by numbers, and the hall has it there', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(SCREENS);
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const hallId = await setUpScreen(win, 'Main Hall', 0);
+  const hall = await outputFor(app, hallId);
+  const id = await newCountdown(app, win, 'Placeholder activity', '5:00');
+  const row = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: 'Placeholder activity' });
+  await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
+  const look = win.getByTestId('timer-look');
+  const hand = look.getByTestId('timer-hand');
+  const where = look.getByRole('combobox', { name: 'Where' });
+  // Full screen there is nothing to drag.
+  await expect(hand).toHaveCount(0);
+  await where.selectOption({ label: 'Top right corner' });
+  await expect(hand).toBeVisible();
+
+  // Dragged from its corner: it goes with the hand, and is where it was let go.
+  const picture = await boxOf(look.getByTestId('timer-look-preview'));
+  const from = await boxOf(hand);
+  const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+  await win.mouse.move(x, y);
+  await win.mouse.down();
+  await win.mouse.move(x - picture.width * 0.3, y + picture.height * 0.3, { steps: 6 });
+  await win.mouse.up();
+  await expect(where).toHaveValue('free');
+  const to = await boxOf(hand);
+  expect(to.x + to.width / 2).toBeCloseTo(x - picture.width * 0.3, -0.5);
+  expect(to.y + to.height / 2).toBeCloseTo(y + picture.height * 0.3, -0.5);
+
+  // Its numbers say so; a pixel by a key, ten with Shift.
+  const spot = look.getByTestId('timer-spot');
+  const left = spot.getByRole('spinbutton', { name: 'From the left' });
+  const top = spot.getByRole('spinbutton', { name: 'From the top' });
+  const size = spot.getByRole('spinbutton', { name: 'Size' });
+  const was = [Number(await left.inputValue()), Number(await top.inputValue())];
+  await hand.press('ArrowRight');
+  await hand.press('Shift+ArrowUp');
+  await expect(left).toHaveValue(String((was[0] ?? 0) + 1));
+  await expect(top).toHaveValue(String((was[1] ?? 0) - 10));
+
+  // Pulled at its corner it grows about its middle.
+  const small = await boxOf(hand);
+  const corner = await boxOf(look.getByTestId('timer-hand-corner').last());
+  await win.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
+  await win.mouse.down();
+  await win.mouse.move(corner.x + corner.width / 2 + 30, corner.y + corner.height / 2 + 20, { steps: 5 });
+  await win.mouse.up();
+  await expect.poll(async () => (await boxOf(hand)).width).toBeGreaterThan(small.width * 1.2);
+  await expectNoSeriousA11yIssues(win, 'a timer put by hand', '[data-testid="timer-look"]');
+
+  // By numbers, and the hall has it there.
+  await left.fill('480');
+  await top.fill('810');
+  await size.fill('150');
+  await look.getByRole('button', { name: 'Save' }).click();
+  await expect(look).toHaveCount(0);
+  expect((await state(win)).timers.find((t) => t.id === id)?.look).toMatchObject({
+    place: 'free',
+    at: { x: 0.25, y: 0.75, scale: 1.5 },
+  });
+  await row.getByRole('button', { name: 'Show for the audience' }).click();
+  const onHall = hall.locator('[data-layer="timer"]');
+  await expect(onHall).toHaveAttribute('data-place', 'free');
+  const [screen, timer] = [await boxOf(onHall), await boxOf(onHall.locator('[data-timer-box]'))];
+  expect((timer.x + timer.width / 2 - screen.x) / screen.width).toBeCloseTo(0.25, 2);
+  expect((timer.y + timer.height / 2 - screen.y) / screen.height).toBeCloseTo(0.75, 2);
   await app.close();
 });
 

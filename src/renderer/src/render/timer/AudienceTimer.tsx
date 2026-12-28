@@ -22,6 +22,7 @@ import {
   type AudienceTimerLook,
   digitsOf,
   showOf,
+  spotOf,
   type TimerShow,
 } from '../../../../shared/messages-and-timers/timer-look';
 import { changedAt, type TimerState, zeroAt } from '../../../../shared/messages-and-timers/timers';
@@ -358,7 +359,7 @@ function TimeBlock({
       </div>
     );
   } else {
-    const width = look.place === 'full' ? canvas.width * 0.9 : canvas.width * 0.4;
+    const width = canvas.width * widest(look);
     time = (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: size * 0.1 }}>
         {board ? (
@@ -751,7 +752,8 @@ function ShowBlock({
   );
 }
 
-const CORNER: Record<Exclude<AudienceTimerLook['place'], 'full'>, CSSProperties> = {
+type CornerPlace = Exclude<AudienceTimerLook['place'], 'full' | 'free'>;
+const CORNER: Record<CornerPlace, CSSProperties> = {
   'top-left': { top: '5%', left: '5%' },
   'top-right': { top: '5%', right: '5%' },
   'bottom-left': { bottom: '5%', left: '5%' },
@@ -763,16 +765,21 @@ const CORNER: Record<Exclude<AudienceTimerLook['place'], 'full'>, CSSProperties>
  * (`lift` at the bottom, `drop` at the top, canvas pixels as drawn): alpha.27 (ui-output12), the band was drawn over
  * the lower half of a timer in a bottom corner.
  */
-export function timerCorner(
-  place: Exclude<AudienceTimerLook['place'], 'full'>,
-  lift: number,
-  drop: number,
-): CSSProperties {
+export function timerCorner(place: CornerPlace, lift: number, drop: number): CSSProperties {
   const corner = CORNER[place];
   if (place.startsWith('bottom') && lift > 0) return { ...corner, bottom: `calc(5% + ${String(lift)}px)` };
   if (place.startsWith('top') && drop > 0) return { ...corner, top: `calc(5% + ${String(drop)}px)` };
   return corner;
 }
+
+/** A timer that was put somewhere by hand: its middle there, whatever its time is. */
+export function putByHand(look: Pick<AudienceTimerLook, 'at'>): CSSProperties {
+  const { x, y } = spotOf(look);
+  return { left: `${String(x * 100)}%`, top: `${String(y * 100)}%`, translate: '-50% -50%' };
+}
+/** The widest its words may be, in parts of the picture's width. */
+const widest = (look: AudienceTimerLook): number =>
+  look.place === 'full' ? 0.9 : look.place === 'free' ? Math.min(0.9, 0.4 * spotOf(look).scale) : 0.4;
 
 /** A box in canvas pixels: left and right across, bottom and top up from the canvas's bottom edge. */
 export interface CanvasSpan {
@@ -828,7 +835,7 @@ function useClearOfLowerThird(
 ): void {
   useLayoutEffect(() => {
     const corner = ref.current;
-    if (!corner || !drawn || place === 'full' || !place.startsWith('bottom')) return;
+    if (!corner || !drawn || (place !== 'bottom-left' && place !== 'bottom-right')) return;
     const scene = corner.closest<HTMLElement>('[data-testid="scene"]');
     if (!scene) return;
     const own = String(timerCorner(place, lift, drop).bottom);
@@ -992,7 +999,7 @@ function TimerUp({
           fontSize: Math.round(size * (full ? 0.45 : 0.5)),
           fontWeight: 700,
           textAlign: 'center',
-          maxWidth: full ? canvas.width * 0.9 : canvas.width * 0.4,
+          maxWidth: canvas.width * widest(look),
           overflowWrap: 'anywhere',
           textShadow: look.over === 'content' ? '0 0.03em 0.15em rgba(0, 0, 0, 0.8)' : undefined,
         }}
@@ -1035,9 +1042,11 @@ function TimerUp({
           ref={cornerRef}
           style={{
             position: 'absolute',
-            ...(full
+            ...(look.place === 'full'
               ? { inset: 0, display: 'grid', placeItems: 'center' }
-              : timerCorner(look.place as keyof typeof CORNER, lift, drop)),
+              : look.place === 'free'
+                ? putByHand(look)
+                : timerCorner(look.place, lift, drop)),
             ...(!full && look.over === 'content' && show === null
               ? {
                   background: dots ? PLATE : 'rgba(0, 0, 0, 0.55)',
@@ -1047,6 +1056,7 @@ function TimerUp({
               : {}),
             opacity: dim ? FLASH_DIM : undefined,
           }}
+          data-timer-box=""
         >
           {body}
         </div>
