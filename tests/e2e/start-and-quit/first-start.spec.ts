@@ -227,7 +227,7 @@ test('Skip for now: the empty places lead, step 1’s Import… the one primary;
   await expect(start.locator('[data-art], img, [data-testid="unlit-lamp"]')).toHaveCount(0);
   await expect(start.getByRole('heading')).toHaveText(['જય સ્વામિનારાયણ']);
   // Import… is the one button there and the one primary, whatever displays this computer has.
-  await expect(start.getByRole('button')).toHaveText(['Import…']);
+  await expect(start.getByRole('button')).toHaveText(['Import…'], { useInnerText: true });
   await expect(start.getByRole('button')).toHaveAccessibleName('Import…');
   expect(await primaries(win)).toEqual(['Import…']);
   await expectNoSeriousA11yIssues(win, 'the window after Skip for now');

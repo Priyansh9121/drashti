@@ -21,8 +21,8 @@ test('an empty place’s figure answers the mouse, rests, and gives its room to 
     // The playlists' own place has no figure since alpha.32: a new playlist's, open in the middle.
     await win.getByTestId('empty-new-playlist').click();
     await win.keyboard.press('Enter');
-    const words = win.getByTestId('open-playlist').getByText('This playlist is empty');
-    const empty = win.locator('.lamp-empty').filter({ has: words });
+    const empty = win.getByTestId('open-playlist').locator('.lamp-empty');
+    const words = empty.getByText('This playlist is empty');
     const figure = empty.locator('[data-line-figure="shelf"]');
     const wayOn = empty.getByRole('button', { name: 'Add files…' });
     await expect(figure).toBeVisible();

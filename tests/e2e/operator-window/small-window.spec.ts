@@ -476,7 +476,7 @@ test('Start here at 1024 × 645 and 1024 × 768 in an empty library: centred or 
   await win.getByTestId('welcome-skip').click();
   await helpOn(win);
   const startHere = win.getByTestId('start-here');
-  await expect(startHere.getByRole('button')).toHaveText(['Import…']);
+  await expect(startHere.getByRole('button')).toHaveText(['Import…'], { useInnerText: true });
   for (const size of [CI_WINDOW, { width: 1024, height: 768 }]) {
     const where = `${String(size.width)} × ${String(size.height)}`;
     await sizeOperatorWindow(app, win, size);

@@ -94,32 +94,28 @@
     )
     [data-floating] {
     & > .floating-key {
-      animation: floating-lift var(--floating-round) ease-in-out infinite;
+      animation: floating-lift var(--floating-round) ease-in-out var(--floating-turn, 0s) infinite
+        var(--floating-play, running);
     }
     &::after {
-      animation: floating-shadow var(--floating-round) ease-in-out infinite;
+      animation: floating-shadow var(--floating-round) ease-in-out var(--floating-turn, 0s) infinite
+        var(--floating-play, running);
     }
     &[data-floating='import'] svg > path:nth-child(-n + 2) {
-      animation: floating-import var(--floating-round) ease-in-out infinite;
+      animation: floating-import var(--floating-round) ease-in-out var(--floating-turn, 0s) infinite
+        var(--floating-play, running);
     }
     &[data-floating='new'] {
       --floating-turn: calc(var(--floating-round) / -2);
       & svg > path:nth-child(n + 4) {
         transform-box: view-box;
         transform-origin: 18px 12px;
-        animation: floating-new var(--floating-round) ease-in-out infinite;
+        animation: floating-new var(--floating-round) ease-in-out var(--floating-turn, 0s) infinite
+          var(--floating-play, running);
       }
     }
-    & > .floating-key,
-    &::after,
-    & svg > path {
-      animation-delay: var(--floating-turn, 0s);
-    }
-    &:is(:hover, :focus-within, :has(> .floating-key > [aria-expanded='true'])) > .floating-key,
-    &:is(:hover, :focus-within, :has(> .floating-key > [aria-expanded='true']))::after,
-    &:is(:hover, :focus-within) path,
-    & [aria-expanded='true'] path {
-      animation-play-state: paused;
+    &:is(:hover, :focus-within, :has([aria-expanded='true'])) {
+      --floating-play: paused;
     }
   }
   :root[data-interface-motion='calm'] [data-floating] {

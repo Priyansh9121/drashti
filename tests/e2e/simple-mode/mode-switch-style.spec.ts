@@ -20,7 +20,6 @@ test('Pro / Simple has the chosen switch between its words, which moves as the m
     if (!bold) throw new Error('no Bold');
     await applyRun(win, bold);
     const group = win.locator('.console-mode-group');
-    let to: 'simple' | 'pro' = 'simple';
     for (const id of SWITCH_STYLES)
       await test.step(id, async () => {
         await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.setSwitches(id), id);
@@ -44,38 +43,42 @@ test('Pro / Simple has the chosen switch between its words, which moves as the m
           expect(drawn.y).toBeGreaterThanOrEqual(groove.y);
           expect(drawn.y + drawn.height).toBeLessThanOrEqual(groove.y + groove.height);
         }
-        // The window keeps still for 0.8 s after anything changes on the screens.
-        await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
-        await win.evaluate(() => {
-          const faces: string[] = [];
-          (globalThis as Seen).faces31 = faces;
-          const look = () => {
-            const turn = document.querySelector<HTMLElement>('[data-showpiece="turn"]');
-            const drawn = document.querySelector('.console-mode-group [data-switch-face]');
-            const at = drawn?.getBoundingClientRect();
-            // What lies over the middle of the switch: a hole is cut for it.
-            const over = at && turn?.style.clipPath ? 'seen' : 'covered';
-            const face =
-              drawn instanceof HTMLCanvasElement
-                ? drawn.toDataURL()
-                : (drawn?.firstElementChild?.getBoundingClientRect().left.toFixed(1) ?? '');
-            if (turn && face && faces.at(-1) !== `${over} ${face}`) faces.push(`${over} ${face}`);
-            if ((globalThis as Seen).faces31 === faces) requestAnimationFrame(look);
-          };
-          look();
-        });
-        await group.getByRole('button').first().dblclick();
-        await expect(group).toHaveAttribute('data-console-mode', to);
-        await expect(win.locator('[data-showpiece]')).toHaveCount(0);
-        const seen = await win.evaluate(() => {
-          const faces = (globalThis as Seen).faces31 ?? [];
-          delete (globalThis as Seen).faces31;
-          return faces.filter((face) => face.startsWith('seen')).length;
-        });
-        // Its steps on the way: a jump would be one.
-        if (id !== 'plain')
-          expect(seen, `${id}: pictures of its movement seen as the window turns`).toBeGreaterThan(4);
-        to = to === 'simple' ? 'pro' : 'simple';
+        // There and back: a style is chosen in Pro Mode alone.
+        for (const to of ['simple', 'pro'] as const) {
+          // The window keeps still for 0.8 s after anything changes on the screens.
+          await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
+          await win.evaluate(() => {
+            const faces: string[] = [];
+            (globalThis as Seen).faces31 = faces;
+            const look = () => {
+              const turn = document.querySelector<HTMLElement>('[data-showpiece="turn"]');
+              const drawn = document.querySelector('.console-mode-group [data-switch-face]');
+              const at = drawn?.getBoundingClientRect();
+              // What lies over the middle of the switch: a hole is cut for it.
+              const over = at && turn?.style.clipPath ? 'seen' : 'covered';
+              const face =
+                drawn instanceof HTMLCanvasElement
+                  ? drawn.toDataURL()
+                  : (drawn?.firstElementChild?.getBoundingClientRect().left.toFixed(1) ?? '');
+              if (turn && face && faces.at(-1) !== `${over} ${face}`) faces.push(`${over} ${face}`);
+              if ((globalThis as Seen).faces31 === faces) requestAnimationFrame(look);
+            };
+            look();
+          });
+          await group.getByRole('button').first().dblclick();
+          await expect(group).toHaveAttribute('data-console-mode', to);
+          await expect(win.locator('[data-showpiece]')).toHaveCount(0);
+          const seen = await win.evaluate(() => {
+            const faces = (globalThis as Seen).faces31 ?? [];
+            delete (globalThis as Seen).faces31;
+            return faces.filter((face) => face.startsWith('seen')).length;
+          });
+          // Its steps on the way: a jump would be one.
+          if (id !== 'plain')
+            expect(seen, `${id} to ${to}: pictures of its movement seen as the window turns`).toBeGreaterThan(
+              4,
+            );
+        }
       });
   } finally {
     await app.close();

@@ -49,8 +49,8 @@ test('an empty window has its greeting and a moving Import in the middle and a m
     const left = win.getByRole('group', { name: 'No playlists yet' });
     const importKey = middle.getByRole('button');
     const newKey = left.getByRole('button');
-    await expect(importKey).toHaveText(['Import…']);
-    await expect(newKey).toHaveText(['New playlist']);
+    await expect(importKey).toHaveText(['Import…'], { useInnerText: true });
+    await expect(newKey).toHaveText(['New playlist'], { useInnerText: true });
     expect((await middle.innerText()).split('\n').filter((line) => line.trim() !== '')).toEqual([
       'જય સ્વામિનારાયણ',
       'Import…',
