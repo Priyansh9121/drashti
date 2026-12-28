@@ -221,14 +221,17 @@ const noBand = (win: Page) => expect(win.locator('[data-band]')).toHaveCount(0);
  * before); the word Screens has the count of them close before it, so it gave up 6 px of its own room at its start (1041
  * and 68 wide before). The keys from Stream to Stage lie in one tray (operator/top-bar/top-cards.css), 3 px past them on every
  * side. And the left column has a key at its edge that folds it (operator/layout/ArrangementGrid.tsx), 24 px round its divider.
+ * alpha.32 (28 Dec 2026, the owner: "whichever animation is selected shows there as well"): Pro and Simple have the
+ * switch chosen in Appearance between them, not a knob under one of them, and a new install's is drawn (Ink): 46 px more,
+ * so the tray, Stream, Screens and the four colours' key stand 46 px further left (822, 897, 1047 and 1118 before).
  */
 const PLACES = {
   header: [0, 0, 1280, 56],
   name: [50, 14, 60, 26],
-  stream: [897, 11, 32, 32],
-  screens: [1047, 11, 62, 32],
-  tray: [822, 8, 290, 38],
-  four: [1118, 11, 32, 32],
+  stream: [851, 11, 32, 32],
+  screens: [1001, 11, 62, 32],
+  tray: [776, 8, 290, 38],
+  four: [1072, 11, 32, 32],
   live: [215, 13, 28],
   liveEnd: 8,
   under: [0, 56, 280, 562],
