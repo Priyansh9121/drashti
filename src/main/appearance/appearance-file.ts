@@ -170,11 +170,14 @@ export function readAppearance(userData: string, say: (line: string) => void): A
 }
 
 /**
- * How a new install's windows move (alpha.24; the owner's QA24-UI-3 "more interactive and more animated", lead 2's
- * recommendation, answered as recommended): Lively, kept in its file at that first start. A computer that had Drashti
- * before keeps what it has: Calm (DEFAULT_APPEARANCE) until someone chooses.
+ * How a new install starts, kept in its file at that first start: its windows move Lively (alpha.24; the owner's QA24-UI-3
+ * "more interactive and more animated"), and its switches are Ink (alpha.32, the owner, 28 Dec). A computer that had
+ * Drashti before keeps what it has: Calm, and the colour's own switches, until someone chooses.
  */
-export const NEW_INSTALL_MOTION: InterfaceMotion = 'lively';
+export const NEW_INSTALL = {
+  motion: 'lively',
+  switches: 'ink',
+} as const satisfies Partial<AppearanceSettings>;
 
 /**
  * A data folder Drashti has never started in: no role kept (every start writes it, since Session 13), no library (a

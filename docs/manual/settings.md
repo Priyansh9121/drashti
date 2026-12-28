@@ -93,7 +93,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 
 In every one, off has the knob at the left, in the shade, and on has it at the right, lit. With **Motion** set to **Bold**, a drawn one moves once when you press it with the mouse, then stands still. By key, and while anything is live, it changes at once. **Black-out**, **LIVE**, **Pro** and **Simple** and the show's other controls never change with them.
 
-**When you would use it.** For the pleasure of it. Until you choose, it is **As the colour**: Drashti uses the ones that suit the colour shown, **Glass** or **Plain**, and changes them with it.
+**When you would use it.** For the pleasure of it. A new install starts with **Ink**. On a computer that had Drashti before it is **As the colour** until you choose: the ones that suit the colour shown, **Glass** or **Plain**.
 
 **How:**
 

@@ -35,7 +35,7 @@ import { EARLIER_COLOURS, type EarlierColours } from './earlier-colours';
 import { sendToPage } from '../windows/send';
 import {
   FAVOURITES_MAX,
-  NEW_INSTALL_MOTION,
+  NEW_INSTALL,
   readAppearance,
   writeAppearance,
   type AppearanceSettings,
@@ -76,7 +76,7 @@ export interface AppearanceDeps {
   /** The GPU Chromium draws Drashti's windows with, once it has said (a Mac's: windows/rendering-gpu.ts). */
   gpu?: () => GpuKind | undefined;
   /**
-   * This start is a new install's first (appearance-file.ts, isNewInstall): it starts in NEW_INSTALL_MOTION and keeps
+   * This start is a new install's first (appearance-file.ts, isNewInstall): it starts as NEW_INSTALL says and keeps
    * it. Never a self-test's (the Performance check measures what it always has), nor the e2e tests' unless a spec asks
    * (DRASHTI_TEST_MOTION_AT_START).
    */
@@ -130,10 +130,12 @@ export class AppearanceService {
     };
     if (this.settings.choice !== FOLLOW && !this.list().some((entry) => entry.id === this.settings.choice))
       this.settings = { ...this.settings, choice: FOLLOW, colourState: this.withChoice(FOLLOW) };
-    if (deps.newInstall === true && this.settings.motion !== NEW_INSTALL_MOTION) {
-      this.settings = { ...this.settings, motion: NEW_INSTALL_MOTION };
+    if (deps.newInstall === true) {
+      this.settings = { ...this.settings, ...NEW_INSTALL };
       this.keep();
-      deps.say(`Appearance: a new install, so interface motion ${NEW_INSTALL_MOTION}`);
+      deps.say(
+        `Appearance: a new install, so interface motion ${NEW_INSTALL.motion}, switches ${NEW_INSTALL.switches}`,
+      );
     }
     if (deps.startIn && (deps.startIn === FOLLOW || this.list().some((a) => a.id === deps.startIn)))
       this.settings = { ...this.settings, choice: deps.startIn, colourState: this.withChoice(deps.startIn) };

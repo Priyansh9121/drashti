@@ -464,7 +464,7 @@ describe('AppearanceService', () => {
     expect(said.join('\n')).not.toContain('could not be read');
   });
 
-  it('a new install starts in Lively and keeps it; a computer that had Drashti before stays as it was, Calm until chosen (alpha.24)', () => {
+  it('a new install starts in Lively with the Ink switches and keeps them; a computer that had Drashti before stays as it was until chosen (alpha.24, alpha.32)', () => {
     // The owner's QA24-UI-3 ("more interactive and more animated"), lead 2's recommendation answered as recommended.
     const dir = fresh();
     const said: string[] = [];
@@ -477,8 +477,16 @@ describe('AppearanceService', () => {
     expect(first.now().motion).toBe('lively');
     expect(first.view().motion).toBe('lively');
     expect(first.choice).toBe('follow');
-    expect(kept(dir)).toMatchObject({ version: 1, choice: 'follow', motion: 'lively', own: [] });
-    expect(said.join('\n')).toContain('interface motion lively');
+    expect(first.now()).toMatchObject({ switches: 'ink', moving: true });
+    expect(kept(dir)).toMatchObject({
+      version: 1,
+      choice: 'follow',
+      motion: 'lively',
+      moving: true,
+      switches: 'ink',
+      own: [],
+    });
+    expect(said.join('\n')).toContain('interface motion lively, switches ink');
     // Its next start is no new install: what was kept stands.
     expect(isNewInstall(dir)).toBe(false);
     const again = createConsoleAppearanceService({ userData: dir, say: () => undefined, newInstall: false });
@@ -486,10 +494,15 @@ describe('AppearanceService', () => {
     // Chosen Calm, it stays Calm.
     expect(again.setMotion('calm')).toBe(true);
     expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).now().motion).toBe('calm');
+    // Chosen as the colour has them, they are never Ink again by themselves.
+    expect(again.setSwitches('colour')).toBe(true);
+    expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).now().switches).toBe(
+      'glass',
+    );
     // A computer that had Drashti before, with nothing chosen: Calm, and nothing written.
     const old = fresh();
     const before = createConsoleAppearanceService({ userData: old, say: () => undefined, newInstall: false });
-    expect(before.now().motion).toBe('calm');
+    expect(before.now()).toMatchObject({ motion: 'calm', switches: 'glass' });
     expect(existsSync(join(old, APPEARANCE_FILE))).toBe(false);
   });
 
