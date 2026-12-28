@@ -24,6 +24,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Faster, most of all on a slower computer: Drashti opens sooner after the token, the switch of the window’s colours answers sooner, and a timer’s Style… window opens without stuttering.
 - Update all the computers of one hall together, before a sabha, never during one.
 - On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it.
+- Lighter on older computers: videos are prepared gently while you work, and the big movements take half their time there. The opening photo is one second.
 - Long lists open sooner.
 - A Cancel while files are brought in also holds for files an older Drashti had passed over. A followed folder with only files that cannot be read no longer keeps the computer busy.
 - Joining videos: when the computer’s video chip fails on a good video, Drashti tries again without it before it calls the video damaged.

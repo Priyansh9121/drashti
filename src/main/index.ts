@@ -588,7 +588,7 @@ import { endStream } from './stream/end-stream';
 import { onFat } from './stream/recording/recording-drive';
 import { Leftovers, leftoversFile } from './system/leftovers';
 import { runPowerShell } from './system/powershell';
-import { type Strain, type StrainSignals, watchStrain } from './system/strain';
+import { type Strain, watchStrain } from './system/strain';
 import { type ReadyDeps, readyReport } from './ready/ready-facts';
 import type { ReadyOutput } from '../shared/help/ready';
 import {
@@ -9799,7 +9799,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
   // The power source and the processor's limits in the log, at start and as they change (alpha.27 powerlog).
   stops.add('power log', logPower(powerMonitor, log.info, process.platform));
-  const watched = watchStrain(powerMonitor as StrainSignals, () => {
+  const watched = watchStrain(powerMonitor, () => {
     log.info(
       watched.held()
         ? 'This computer is held back: lighter work and shorter movements'
@@ -9809,7 +9809,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     conversions.activityChanged();
   });
   strain = watched;
-  stops.add('strain', watched.stop);
+  stops.add('strain', () => watched.stop());
   const notDropOperator = {
     ok: false as const,
     message: 'Only the operator window can change the drop folder.',
