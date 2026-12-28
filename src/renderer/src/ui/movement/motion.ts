@@ -541,6 +541,7 @@ export const FRAME_DROPS: readonly string[] = [
   'data-motion',
   'data-lively',
   'data-fold',
+  'data-floating',
   'data-lighting',
   'data-console-motion',
   'data-console-pointer',
