@@ -36,8 +36,9 @@ function fallen(f: ShowFrame): readonly [since: number, every: number] {
   return [Math.ceil(left / every) * every - left, every];
 }
 
-/** A leaf that was struck springs back, less each time. */
-const springs = (since: number): number => Math.exp(-5.5 * since) * Math.sin(since * 21);
+/** A leaf that was struck gives way, softly for its size, and springs back, less each time. */
+const springs = (since: number): number =>
+  Math.exp(-4.2 * since) * Math.sin(since * 15) * smooth(unit(since / 0.14));
 
 /** Where water that runs is, a part of its way from 0 to 1: held up now and then, as a drop is. */
 function along(run: readonly (readonly [number, number])[], part: number): readonly [number, number] {
@@ -63,7 +64,7 @@ export function rainView(f: ShowFrame): Omit<RainSeen, 'from'> & { near: number 
     const [times, begins] = struck(i);
     const every = ROUND / times;
     const since = ((age / every + begins) % 1) * every;
-    give[leaf === 0 ? 0 : 1] += springs(since) * 0.0064 * rains;
+    give[leaf === 0 ? 0 : 1] += springs(since) * 0.0052 * rains;
     if (leaf === 0 && since < 0.42 && rounds.length < ROUNDS)
       rounds.push({
         at: [x, y, 0.02 + since * 0.62, (1 - since / 0.42) ** 1.5 * unit(since / 0.03) * rains],

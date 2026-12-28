@@ -51,8 +51,8 @@ describe('rain on leaves', () => {
   });
 
   it('moves from one picture to the next without a leap, before zero and past it', () => {
-    let was = rainView(at(13_000));
-    for (let left = 12_984; left > -4000; left -= 16) {
+    let was = rainView(at(30_000));
+    for (let left = 29_984; left > -4000; left -= 16) {
       const now = rainView(at(left));
       const said = `at ${String(left)}`;
       expect(Math.abs(now.near - was.near), said).toBeLessThan(0.002);
