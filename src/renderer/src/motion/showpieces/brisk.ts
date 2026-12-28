@@ -31,8 +31,12 @@ export function movementSeen31(frames: readonly number[]): void {
   if (last.filter(Boolean).length >= OFTEN) felt = true;
 }
 
+/** The page, where there is one: a test's may have no root. */
+interface Root {
+  documentElement?: { dataset?: DOMStringMap };
+}
 const brisk31 = (): boolean =>
-  felt || (typeof document !== 'undefined' && document.documentElement.dataset['brisk'] === 'true');
+  felt || (globalThis as { document?: Root }).document?.documentElement?.dataset?.['brisk'] === 'true';
 
 /** How long a movement of `ms` takes on this computer now. */
 export const paced31 = (ms: number): number => (brisk31() ? ms * PART : ms);
