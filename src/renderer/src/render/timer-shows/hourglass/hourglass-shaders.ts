@@ -48,7 +48,8 @@ void main() {
   // The clouds go by, a little: only the sky moves.
   float sky = smoothstep(1450.0, 1150.0, p.x) * smoothstep(760.0, 520.0, p.y);
   vec3 room = textureLod(uRoom, vec2(p.x + 14.0 * sky * sin(TURN * t / ${ROUND.toFixed(1)}), p.y) / vec2(2560, 1440), uNow.z).rgb, c = room;
-  float dx = p.x - MID;
+  // How much of what is seen here takes light: sand and the two plates all of it, glass a little.
+  float dx = p.x - MID, plate = smoothstep(296.0, 226.0, p.y) + smoothstep(1130.0, 1165.0, p.y), gold = plate;
   if (abs(dx) < 256.0 && p.y > 320.0 && p.y < 1152.0) {
     vec4 s = vec4(0);
     if (p.y < 752.0 && uTop.y > 1.0) {
@@ -70,6 +71,7 @@ void main() {
       s.rgb += vec3(1, 0.86, 0.5) * mix(glint(q1, t), glint(p, t), under) * s.a;
     }
     c = c * (1.0 - s.a) + s.rgb;
+    gold = max(gold, s.a);
     // The stream: it draws out as it falls, for it falls faster and faster.
     float deep = p.y - NECK + 6.0, floor_ = uFoot[0].x + 5.0;
     if (deep > 0.0 && p.y < floor_ && abs(dx) < 46.0) {
@@ -97,10 +99,14 @@ void main() {
       c += vec3(1.0, 0.62, 0.22) * (0.55 * exp(-d / 7.0) + 0.16 * exp(-d / 26.0));
     }
   }
-  // Glass and brass take the light that goes down with each of the last numbers.
+  // Glass, wood and brass take the light that goes down with each of the last numbers, and the sky beside them does not.
   float band = (p.y - uNow.w) / 90.0, body = smoothstep(350.0, 210.0, abs(dx)) * smoothstep(1330.0, 1270.0, p.y);
-  c += c * body * 0.55 * exp(-band * band);
-  if (abs(dx) < 256.0 && p.y > 320.0 && p.y < 1152.0) c = mix(c, room * (1.0 + body * 0.55 * exp(-band * band)), textureLod(uPost, (p - vec2(${String(PART.left)}, 320)) / vec2(512, 832), 0.0).r);
+  float off = abs(p.y - NECK), late = max(0.0, off - 300.0) / 111.0;
+  float edge = off > 250.0 ? 240.0 - 100.0 * late * late : 240.0 * sin(1.5707963 * off / 250.0) - 25.0 * (1.0 - off / 250.0);
+  edge = mix(max(edge, 0.0), 310.0, plate);
+  float shape = 0.65 * exp(-band * band) * smoothstep(edge + 2.0, edge - 24.0, abs(dx)) * smoothstep(1300.0, 1260.0, p.y) * smoothstep(155.0, 200.0, p.y);
+  c += c * shape * mix(0.3, 1.0, gold);
+  if (abs(dx) < 256.0 && p.y > 320.0 && p.y < 1152.0) c = mix(c, room * (1.0 + shape), textureLod(uPost, (p - vec2(${String(PART.left)}, 320)) / vec2(512, 832), 0.0).r);
   // Dusk is deeper where the time stands, and on from there to the left: its colours are richer, not only darker.
   vec2 dusk = vec2(max(p.x - uEnd.w, 0.0) / (760.0 * uFrom.z), (p.y - 560.0) / 520.0);
   float deeper = exp(-pow(dot(dusk, dusk), 1.4));
