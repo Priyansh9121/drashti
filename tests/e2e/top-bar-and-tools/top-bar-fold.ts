@@ -173,7 +173,9 @@ export function readTopBar(): TopBar {
     short: Math.max(0, ...[words, ...words.children].map((part) => part.scrollWidth - part.clientWidth)),
     shown: words.getBoundingClientRect().width,
     floor,
-    spare: place.getBoundingClientRect().right - right,
+    // The line stands in a pill: the room inside its end is taken too, as the bar itself reckons it.
+    spare:
+      place.getBoundingClientRect().right - right - Number.parseFloat(getComputedStyle(status).paddingRight),
     chip,
     words: words.textContent,
     title: words.getAttribute('title'),

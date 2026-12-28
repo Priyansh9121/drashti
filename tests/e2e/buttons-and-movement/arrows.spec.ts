@@ -39,7 +39,17 @@ const atRest = (win: Page) =>
     .poll(() =>
       win.evaluate(() => [
         document.querySelectorAll('[data-arrow], [data-next]').length,
-        [...document.querySelectorAll('svg')].flatMap((svg) => svg.getAnimations({ subtree: true })).length,
+        // The two keys of an empty window move for as long as nothing is there (the owner, 28 Dec 2026): theirs alone.
+        [...document.querySelectorAll('svg')]
+          .flatMap((svg) => svg.getAnimations({ subtree: true }))
+          .filter(
+            (one) =>
+              !(
+                one instanceof CSSAnimation &&
+                one.animationName.startsWith('floating-') &&
+                (one.effect as KeyframeEffect | null)?.target?.closest('[data-floating]')
+              ),
+          ).length,
       ]),
     )
     .toEqual([0, 0]);
