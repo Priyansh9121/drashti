@@ -775,7 +775,13 @@ export function timerCorner(place: CornerPlace, lift: number, drop: number): CSS
 /** A timer that was put somewhere by hand: its middle there, whatever its time is. */
 export function putByHand(look: Pick<AudienceTimerLook, 'at'>): CSSProperties {
   const { x, y } = spotOf(look);
-  return { left: `${String(x * 100)}%`, top: `${String(y * 100)}%`, translate: '-50% -50%' };
+  // As wide as its words ask for: near an edge, what is left of the picture beside it would squeeze them.
+  return {
+    left: `${String(x * 100)}%`,
+    top: `${String(y * 100)}%`,
+    width: 'max-content',
+    translate: '-50% -50%',
+  };
 }
 /** The widest its words may be, in parts of the picture's width. */
 const widest = (look: AudienceTimerLook): number =>

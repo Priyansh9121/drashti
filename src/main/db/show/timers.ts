@@ -3,10 +3,13 @@ import {
   type AudienceTimerLook,
   digitsOf,
   readTimerLook,
+  spotOf,
   START_COUNTDOWN_LOOK,
   TIMER_DIGITS,
   type TimerDigits,
   withDigits,
+  withoutSpot,
+  withSpot,
 } from '../../../shared/messages-and-timers/timer-look';
 import type { TimerDefinition, TimerFields, TimerKind } from '../../../shared/messages-and-timers/timers';
 import type { Db } from '../base/database';
@@ -28,6 +31,8 @@ const LOOKS = 'timer-looks';
  * look is kept as it reads it.
  */
 const DIGITS = 'timer-digits';
+/** Where the timers stand that were put somewhere by hand (alpha.32), by id: apart from their looks for the same reason. */
+const SPOTS = 'timer-spots';
 
 interface TimerRow {
   id: string;
@@ -91,7 +96,10 @@ export class TimerRepo {
   /** One timer's look kept (or let go, with null). */
   private keepLook(id: string, look: AudienceTimerLook | null): void {
     const { [id]: _look, ...looks } = this.stored(LOOKS);
-    this.settings.set(LOOKS, look ? { ...looks, [id]: withDigits(look, 'letters') } : looks);
+    this.settings.set(LOOKS, look ? { ...looks, [id]: withoutSpot(withDigits(look, 'letters')) } : looks);
+    const { [id]: stood, ...spots } = this.stored(SPOTS);
+    if (look?.place === 'free') this.settings.set(SPOTS, { ...spots, [id]: spotOf(look) });
+    else if (stood !== undefined) this.settings.set(SPOTS, spots);
     const { [id]: was, ...drawn } = this.stored(DIGITS);
     const digits = look ? digitsOf(look) : 'letters';
     if (digits === (was ?? 'letters')) return;
@@ -101,9 +109,10 @@ export class TimerRepo {
   list(): TimerDefinition[] {
     const looks = this.kept();
     const drawn = this.digits();
+    const spots = new Map(Object.entries(this.stored(SPOTS)));
     const lookOf = (id: string): AudienceTimerLook | undefined => {
       const look = Object.hasOwn(looks, id) ? looks[id] : undefined;
-      return look && withDigits(look, drawn.get(id) ?? 'letters');
+      return look && withDigits(withSpot(look, spots.get(id)), drawn.get(id) ?? 'letters');
     };
     return (
       this.db
@@ -173,7 +182,7 @@ export class TimerRepo {
   remove(id: string): boolean {
     return this.db.transaction(() => {
       const removed = this.places.remove(id);
-      if (removed && [LOOKS, DIGITS].some((key) => Object.hasOwn(this.stored(key), id)))
+      if (removed && [LOOKS, DIGITS, SPOTS].some((key) => Object.hasOwn(this.stored(key), id)))
         this.keepLook(id, null);
       return removed;
     })();

@@ -191,6 +191,56 @@ describe('timers in the library', () => {
     expect(repo.list()[0]?.look).toEqual(plain);
   });
 
+  it('keeps where a timer was put by hand apart from its look, which an older Drashti reads whole: in the corner nearest (alpha.32)', () => {
+    const db = openDatabase(':memory:');
+    const repo = new TimerRepo(db);
+    const fields = {
+      name: 'Placeholder activity',
+      kind: 'countdown' as const,
+      durationMs: 300_000,
+      targetTime: null,
+      allowsOverrun: false,
+    };
+    const get = (key: string) =>
+      JSON.parse(
+        db
+          .prepare<[string], string>('SELECT value FROM app_meta WHERE key = ?')
+          .pluck()
+          .get(`setting.${key}`) ?? '{}',
+      ) as Record<string, object>;
+    const look = {
+      ...DEFAULT_TIMER_LOOK,
+      place: 'free' as const,
+      at: { x: 0.7, y: 0.2, scale: 1.45 },
+      // About as large in a corner.
+      size: 2,
+      label: 'Placeholder ends in',
+      color: '#ff0000',
+    };
+    const id = repo.create({ ...fields, look });
+    expect(repo.list()[0]?.look).toEqual(look);
+    const { at: _at, ...older } = look;
+    expect(get('timer-looks')[id]).toEqual({ ...older, place: 'top-right' });
+    expect(get('timer-spots')).toEqual({ [id]: look.at });
+    // Moved there by an older Drashti: that is where it stands now.
+    db.prepare("UPDATE app_meta SET value = ? WHERE key = 'setting.timer-looks'").run(
+      JSON.stringify({ [id]: { ...older, place: 'bottom-left', size: 0 } }),
+    );
+    expect(repo.list()[0]?.look).toMatchObject({ place: 'bottom-left', size: 0 });
+    // What is no place is left alone, and a timer that is deleted, or goes back to a corner, takes its place with it.
+    repo.update(id, { ...fields, look });
+    db.prepare("UPDATE app_meta SET value = ? WHERE key = 'setting.timer-spots'").run(
+      JSON.stringify({ [id]: { x: 9, y: 'Placeholder' } }),
+    );
+    expect(repo.list()[0]?.look).toMatchObject({ place: 'top-right', color: '#ff0000' });
+    repo.update(id, { ...fields, look });
+    repo.update(id, { ...fields, look: { ...older, place: 'full' } });
+    expect(get('timer-spots')).toEqual({});
+    repo.update(id, { ...fields, look });
+    repo.remove(id);
+    expect([get('timer-spots'), get('timer-looks')]).toEqual([{}, {}]);
+  });
+
   it('keeps every way a timer is drawn by its own name (alpha.31), and one it does not know is letters', () => {
     const db = openDatabase(':memory:');
     const repo = new TimerRepo(db);

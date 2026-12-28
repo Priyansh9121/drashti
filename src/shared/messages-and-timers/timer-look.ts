@@ -266,6 +266,14 @@ export const START_COUNTDOWN_LOOK: AudienceTimerLook = {
 
 const hex = z.string().regex(/^#[0-9a-f]{6}$/iu, 'a colour as #rrggbb');
 
+const timerSpotSchema = z
+  .object({
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+    scale: z.number().min(TIMER_SCALE.min).max(TIMER_SCALE.max),
+  })
+  .strict();
+
 export const audienceTimerLookSchema: z.ZodType<AudienceTimerLook> = z
   .object({
     place: z.enum(AUDIENCE_TIMER_PLACES),
@@ -296,16 +304,32 @@ export const audienceTimerLookSchema: z.ZodType<AudienceTimerLook> = z
     // alpha.31: left out, letters, so a look kept before reads as it was.
     digits: z.enum(TIMER_DIGITS).optional(),
     // alpha.32: only where it was put by hand.
-    at: z
-      .object({
-        x: z.number().min(0).max(1),
-        y: z.number().min(0).max(1),
-        scale: z.number().min(TIMER_SCALE.min).max(TIMER_SCALE.max),
-      })
-      .strict()
-      .optional(),
+    at: timerSpotSchema.optional(),
   })
   .strict();
+
+/**
+ * A look without its place by hand, as a Drashti before alpha.32 can read it: in the corner nearest to it, about as large.
+ */
+export function withoutSpot(look: AudienceTimerLook): AudienceTimerLook {
+  const { at: _at, ...rest } = look;
+  if (look.place !== 'free') return rest;
+  const { x, y, scale } = spotOf(look);
+  const size = Math.round(Math.log(scale) / Math.log(1.2));
+  return {
+    ...rest,
+    place: `${y < 0.5 ? 'top' : 'bottom'}-${x < 0.5 ? 'left' : 'right'}`,
+    size: Math.min(AUDIENCE_TIMER_SIZE.max, Math.max(AUDIENCE_TIMER_SIZE.min, size)),
+  };
+}
+/** A look with the place it was put at, unless it has been moved since by a Drashti that knows no such place. */
+export function withSpot(look: AudienceTimerLook, spot: unknown): AudienceTimerLook {
+  const at = timerSpotSchema.safeParse(spot).data;
+  if (!at) return look;
+  const put: AudienceTimerLook = { ...look, place: 'free', at };
+  const was = withoutSpot(put);
+  return was.place === look.place && was.size === look.size ? put : look;
+}
 
 /** A look read from the library: whole and valid, else none (the default). */
 export function readTimerLook(value: unknown): AudienceTimerLook | undefined {

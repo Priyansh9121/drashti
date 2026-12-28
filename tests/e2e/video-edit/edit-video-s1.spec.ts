@@ -115,7 +115,7 @@ test('Edit Video…: one private draft window, source-time jump, chosen library 
     await dialog.getByRole('button', { name: 'Sound', exact: true }).click();
     await dialog.getByRole('button', { name: 'Sound and picture…' }).click();
     const tones = win.getByTestId('sound-picture');
-    await expect(tones.getByLabel('Voice boost')).toBeVisible();
+    await expect(tones.getByRole('switch', { name: 'Voice boost' })).toBeVisible();
     await tones.getByRole('button', { name: 'Done' }).click();
     await expect(tones).toHaveCount(0);
     await expect(dialog).toBeVisible();

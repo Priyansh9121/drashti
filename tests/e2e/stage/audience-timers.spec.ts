@@ -241,6 +241,27 @@ test('a timer is put anywhere by hand: dragged, pulled larger at a corner, moved
   const [screen, timer] = [await boxOf(onHall), await boxOf(onHall.locator('[data-timer-box]'))];
   expect((timer.x + timer.width / 2 - screen.x) / screen.width).toBeCloseTo(0.25, 2);
   expect((timer.y + timer.height / 2 - screen.y) / screen.height).toBeCloseTo(0.75, 2);
+
+  // Close to an edge its label stays as wide as its words ask for, never squeezed into what is left beside it.
+  await win.evaluate(async (id) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const now = (await d.engine.snapshot()).state.timers.find((t) => t.id === id);
+    if (!now?.look) throw new Error('no such timer');
+    const { name, kind, durationMs, targetTime, allowsOverrun, look } = now;
+    const saved = await d.timers.update(id, {
+      name,
+      kind,
+      durationMs,
+      targetTime,
+      allowsOverrun,
+      look: { ...look, label: 'Placeholder activity ends in', at: { x: 0.95, y: 0.5, scale: 1 } },
+    });
+    if (!saved.ok) throw new Error(saved.message);
+  }, id);
+  const label = onHall.getByTestId('audience-timer-label');
+  await expect(label).toHaveText('Placeholder activity ends in');
+  const words = await boxOf(label);
+  expect(words.width, 'wider than it is high').toBeGreaterThan(words.height * 3);
   await app.close();
 });
 

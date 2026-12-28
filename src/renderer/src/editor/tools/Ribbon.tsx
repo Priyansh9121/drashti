@@ -327,15 +327,17 @@ export function MotionGroup() {
       </Cluster>
       <Divider />
       <Cluster name="Moves on by itself">
-        <Toggle
-          label="Moves on by itself"
-          hideLabel
+        {/* A tick box: this row has no room for a switch at 1024 (ui-editor-studio.spec.ts). */}
+        <input
+          type="checkbox"
+          aria-label="Moves on by itself"
           data-testid="motion-auto"
           disabled={!slide || master}
           checked={slide?.autoAdvanceMs != null}
-          onChange={(on) => {
-            set({ autoAdvanceMs: on ? 5000 : null });
+          onChange={(e) => {
+            set({ autoAdvanceMs: e.target.checked ? 5000 : null });
           }}
+          className="h-4 w-4 accent-accent"
         />
         <NumberInput
           aria-label="Moves on after (seconds)"
