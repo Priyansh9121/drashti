@@ -246,6 +246,10 @@ svg[data-fold-chevron] {
       transition: transform 120ms var(--ease-out);
     }
   }
+  /* A key ends it: one already running goes on to its end until this says none. */
+  body[data-by-key] svg[data-fold-chevron][data-turning] {
+    transition: none;
+  }
   html[data-console-motion='on'],
   body.web {
     &
