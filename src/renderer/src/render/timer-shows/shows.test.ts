@@ -881,13 +881,13 @@ const EDGES = {
   // A tall one stands whole on its glass.
   cubes: () => Math.max(0.07, edgeIn(1.12 / 1.17)()),
   lion: edgeIn(1.24),
-  flight: edgeIn(1.48),
+  flight: edgeIn(2),
   garland: edgeIn(2),
   // Carved (others/carved.ts): a picture twice as high as the digit's place.
   rangoli: edgeIn(2),
   diyas: edgeIn(2),
   circle: edgeIn(2),
-  watch: edgeIn(1.3),
+  watch: edgeIn(2),
 } as const;
 /** The highest a digit's upper edge has come in the frame being drawn (px). */
 let top = Infinity;

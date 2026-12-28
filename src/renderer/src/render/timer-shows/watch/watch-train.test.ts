@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ShowFrame } from '../frame';
-import { MODULE, shown, TRAINS, turnOf, WHEELS } from './watch-train';
+import { ESCAPE, escapeOf, MODULE, shown, TRAINS, turnOf, WHEELS } from './watch-train';
 
 /* The movement of Grand watch is a true one: its wheels touch, turn at the ratios of their teeth, and mesh all day. */
 
@@ -52,8 +52,15 @@ describe('the movement of Grand watch', () => {
       }
   });
 
-  it('has pictures of its wheels over one spoke, and whole teeth in each', () => {
+  it('has whole teeth to each spoke, so that a wheel looks the same after every one', () => {
+    expect(ESCAPE.teeth % ESCAPE.spokes).toBe(0);
     for (const { teeth, spokes } of Object.values(WHEELS)) expect(teeth % spokes).toBe(0);
+  });
+});
+
+describe('the escape wheel', () => {
+  it('lets half a tooth go with each tick', () => {
+    expect((escapeOf(10) - escapeOf(11)) / TURN).toBeCloseTo((6 * 0.5) / ESCAPE.teeth, 9);
   });
 });
 
@@ -94,7 +101,8 @@ describe('the hand of the seconds', () => {
   it('goes round once a minute for a clock, and with the count for a count up', () => {
     const clock = (t: number) => shown(frame(1, { left: null, past: null, t }));
     expect(clock(15_000)).toBeCloseTo(45, 6);
-    expect(clock(75_000)).toBeCloseTo(45, 6);
+    // It is not set back: the wheels would leap with it.
+    expect(clock(75_000)).toBeCloseTo(-15, 6);
     expect(shown(frame(1, { left: null, past: null, counted: 30_000, t: 5 }))).toBeCloseTo(30, 6);
   });
 });

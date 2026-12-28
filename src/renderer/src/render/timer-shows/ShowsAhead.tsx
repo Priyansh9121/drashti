@@ -24,7 +24,7 @@ import { canvasSize, madeAhead, showReady } from './paint';
 const chosenTimer = (): string | null => pointedNow().timerId;
 
 /**
- * The one whose row the operator comes to, else the newest of the library: one alone, as each page holds some 150 MB for
+ * The one whose row the operator comes to, else the one made or changed last: one alone, as each page holds some 150 MB for
  * it (alpha.32: three of them were half of all that Drashti had in memory, with nothing up). Another one goes up as soon:
  * its time stands at once, and its picture comes in behind it (TimerShowStage.tsx).
  */
@@ -65,11 +65,13 @@ export function ShowsAhead({
   }, []);
   // What its pictures are made from; not where it stands: started, paused or reset it has the same ones.
   const newest = timers.filter((t) => showOf(lookOf(t)) !== null).reverse();
-  const wanted = JSON.stringify(
-    [...newest.filter((t) => t.id === chosen), ...newest.filter((t) => t.id !== chosen)]
-      .slice(0, MOST_TIMERS)
-      .map((t) => [t.id, t.kind, t.durationMs, t.targetTime, lookOf(t)]),
-  );
+  const all = newest.map((t) => JSON.stringify([t.id, t.kind, t.durationMs, t.targetTime, lookOf(t)]));
+  // As they were made or changed, the last one first.
+  const [lately, setLately] = useState(all);
+  if (all.length !== lately.length || all.some((t) => !lately.includes(t)))
+    setLately([...all.filter((t) => !lately.includes(t)), ...lately.filter((t) => all.includes(t))]);
+  const first = lately.find((t) => (JSON.parse(t) as [string])[0] === chosen);
+  const wanted = `[${[...(first ? [first] : []), ...lately.filter((t) => t !== first)].slice(0, MOST_TIMERS).join()}]`;
   useEffect(() => {
     const looks = (JSON.parse(wanted) as unknown[][]).map((t) => t.at(-1) as AudienceTimerLook);
     return keepAhead(looks.flatMap((look) => showOf(look) ?? []));

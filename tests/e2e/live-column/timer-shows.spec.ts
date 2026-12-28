@@ -67,6 +67,11 @@ const WORLDS = [join(SHOWS_AT, 'universes/universes-gl.ts'), join(SHOWS_AT, '..'
 const FILES = webps(CODE) - webps(readFileSync(join(SHOWS_AT, 'universes/universes-gl.ts'), 'utf8'));
 /** As many shows keep theirs on a page. */
 const KEPT = 2;
+/** How many files of a show's the page itself keeps: those only its graphics chip draws from are let go at once (art.ts). */
+const keptOf = (show: string, asked: number): number => {
+  const drawn = new RegExp(`\\bart\\(\\s*'${show}'[^;]*?chip,\\s*\\[([^\\]]*)\\]`, 'u').exec(CODE)?.[1];
+  return drawn === undefined ? asked : drawn.split(',').filter((name) => name.trim() !== '').length;
+};
 /** Where a picture or the figures go: A31_OUT keeps them when the tests pass too. */
 function keptAt(name: string): string {
   const out = process.env['A31_OUT'];
@@ -1192,8 +1197,9 @@ test('A show whose rendered pictures come late has its time until then, on the s
   // Journey through universes asks for its worlds' files too, once its stills are here and where there is a chip.
   const first = all(eachAsked);
   expect(SHOWS.includes('universes') ? [first, first + WORLDS] : [first]).toContain(asked);
-  expect(alive).toBeLessThanOrEqual(all(eachAsked.slice(-KEPT)));
-  expect(alive).toBeGreaterThanOrEqual(eachAsked.at(-1) ?? 0);
+  const eachKept = eachAsked.map((asked, i) => keptOf(RENDERED[i] ?? '', asked));
+  expect(alive).toBeLessThanOrEqual(all(eachKept.slice(-KEPT)));
+  expect(alive).toBeGreaterThanOrEqual(eachKept.at(-1) ?? 0);
 });
 
 test('Rendered pictures that do not come leave the time, asked for now and then; once they come, a paused timer has them too', async () => {

@@ -56,7 +56,7 @@ import { sunset, sunsetTime } from './sunset/sunset';
 import { two, twoTime } from './two/two';
 import { universes, universesTime } from './universes/universes';
 import { volcano, volcanoTime } from './volcano/volcano';
-import { GAP, watch, watchTime } from './watch/watch';
+import { watch, watchTime } from './watch/watch';
 
 /** Every animated timer (alpha.31), by its name in shared/messages-and-timers/timer-look.ts. */
 export const SHOWS: Record<TimerShow, DrawShow> = {
@@ -154,7 +154,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   above: (f) => cells(f, aboveTime(f)),
   crystal: (f) => crystalRow(f),
   circle: (f) => cells(f, circleTime(f)),
-  watch: (f) => cells(f, watchTime(f), GAP),
+  watch: (f) => cells(f, watchTime(f)),
   chicks: (f) => cells(f, chicksTime(f)),
   lion: lionTime,
   popcorn: (f) => cells(f, popcornTime(f)),

@@ -105,7 +105,9 @@ export function layNext(on: CanvasRenderingContext2D, show: TimerShow): boolean 
 
 function close(own: Art): void {
   if (own.made !== null) own.also?.letGo();
-  for (const picture of own.made ?? []) picture.close();
+  own.made?.forEach((picture, i) => {
+    if (!own.chips.includes(i)) picture.close();
+  });
   own.made = own.coming = null;
 }
 /** Lets go of the pictures over the number kept, those not used for longest first; none of a show that is up. */

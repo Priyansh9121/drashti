@@ -85,9 +85,12 @@ describe('the rendered pictures of an animated timer', () => {
     await art.loadArt(a);
     expect(closed).toEqual(['clouds.webp']);
     expect(own.still).toMatchObject({ src: 'still.webp' });
+    art.letGoArt(() => false);
+    expect(closed, 'each once').toEqual(['clouds.webp', 'still.webp']);
+    closed.length = 0;
     // One that does not say so keeps all of its own.
     await art.loadArt(b);
-    expect(closed).toEqual(['clouds.webp']);
+    expect(closed).toEqual([]);
   });
 
   it('a show without any can always be drawn', async () => {
