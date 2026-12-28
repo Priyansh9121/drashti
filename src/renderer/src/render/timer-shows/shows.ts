@@ -1,5 +1,6 @@
 import type { TimerShow } from '../../../../shared/messages-and-timers/timer-look';
 import { chicks } from './chicks/chicks';
+import { hourglass, hourglassTime } from './hourglass/hourglass';
 import { circle, circleTime } from './others/circle';
 import { crystal } from './crystal/crystal';
 import { crystalRow } from './crystal/crystal-plain';
@@ -76,6 +77,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   waterfall,
   rain,
   bell,
+  hourglass,
   two,
   space,
   rings,
@@ -119,6 +121,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   waterfall: (f) => cells(f, fallTime(f)),
   rain: (f) => cells(f, rainTime(f)),
   bell: (f) => cells(f, bellTime(f)),
+  hourglass: (f) => cells(f, hourglassTime(f)),
   two: (f) => cells(f, twoTime(f)),
   space: (f) => cells(f, spaceTime(f)),
   rings: (f) => cells(f, ringsTime(f)),

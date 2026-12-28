@@ -13,15 +13,11 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - A new timer, Forest waterfall: real water falls into a pool among ferns, and the sun breaks through at zero.
 - A new timer, Rain on leaves: drops strike the leaves and run down them, and one falls with each of the last ten numbers.
 - A new timer, Bell and diya: a mandir's bell swings with each of the last ten numbers, and lamps light up at zero.
+- A new timer, Golden hourglass: golden sand runs down with the time that is left, and the last grain falls at zero.
 - A new timer, Two worlds: high over a sea of clouds, another Earth comes near and fills the sky; morning goes over it, and at zero the clouds light up where the two meet (pictures: NASA). It is an opening too.
 - A new timer, Space flight: low over the craters of the Moon, while the Earth rises beside the time (pictures of the Earth: NASA). It is an opening too: the Earth rises before you, and Drashti opens as you fall towards India.
 - A new timer, Saturn’s rings: you drift over them and sink among their pieces of ice as the time falls.
-- A new timer, Himalayan sunrise: snow mountains over a sea of clouds, where the first light creeps down from the summits as the time falls and fills the valley at zero.
-- A new timer, Diyas on the river: leaf bowls with marigolds and lit diyas drift by before dawn, their light trembling in the water, and the sun rises at zero.
-- A new timer, Lotus at dawn: a bud on a still pond opens petal after petal while the time falls, and the first sun shines through it at zero.
-- A new timer, Sea at sunset: the sun sinks over a long swell while the clouds turn from gold to red, and goes down at zero.
-- A new timer, Northern lights: they rise over a snowy clearing and a cabin with warm windows, and fill the sky at zero.
-- A new timer, Above the clouds: a slow glide over a sea of clouds, and the sun comes up over them at zero.
+- Six new timers of the sky and the water: Himalayan sunrise, Diyas on the river, Lotus at dawn, Sea at sunset, Northern lights and Above the clouds. Their light comes or goes with the time, and is at its fullest at zero.
 - The timer Elephant’s bath is made anew, with real skin, enamel and water. The joke is the same.
 - Faster, most of all on a slower computer: Drashti opens sooner after the token, the switch of the window’s colours answers sooner, and a timer’s Style… window opens without stuttering.
 - Update all the computers of one hall together, before a sabha, never during one.
