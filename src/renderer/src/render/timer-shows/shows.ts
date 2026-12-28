@@ -18,6 +18,7 @@ import { fuse } from './rocket/fuse';
 import { hole, holeTime } from './hole/hole';
 import { fallTime, waterfall } from './waterfall/waterfall';
 import { rain, rainTime } from './rain/rain';
+import { bell, bellTime } from './bell/bell';
 import { chicksTime } from './chicks/henhouse';
 import { type Cell, cells } from './kit';
 import { lion, lionTime } from './lion/lion';
@@ -74,6 +75,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   hole,
   waterfall,
   rain,
+  bell,
   two,
   space,
   rings,
@@ -116,6 +118,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   hole: (f) => cells(f, holeTime(f)),
   waterfall: (f) => cells(f, fallTime(f)),
   rain: (f) => cells(f, rainTime(f)),
+  bell: (f) => cells(f, bellTime(f)),
   two: (f) => cells(f, twoTime(f)),
   space: (f) => cells(f, spaceTime(f)),
   rings: (f) => cells(f, ringsTime(f)),
