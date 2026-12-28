@@ -12,6 +12,7 @@ import {
   picture,
   resting,
   smooth,
+  underLabel,
   unit,
 } from '../kit';
 import { oneChip } from '../one-chip';
@@ -233,7 +234,11 @@ export const lion: DrawShow = (ctx, f) => {
   const up = moving ? seen.up : 0;
   // Every number of the last ten comes down on his head.
   const falls = lastSecond(f) === null || f.since >= 150 ? 0 : (1 - (f.since / 150) ** 2) * dropOf(f);
-  drawTime(ctx, f, lionBox(f, up + shake), lionNumber(f, up + falls), {
+  // In a font of tall digits the time is smaller under a label, and stays where it is.
+  const box = lionBox(f);
+  const { y, h } = underLabel(ctx, f, { y: box.y + box.h / 2, h: box.h });
+  const time = h < box.h ? { ...box, y: y - h / 2, h } : lionBox(f, up + shake);
+  drawTime(ctx, f, time, lionNumber(f, up + falls), {
     hush,
     quiet: 0,
     from: 1.06,
