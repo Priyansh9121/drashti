@@ -74,7 +74,7 @@ transitions.phase2 = ids=["dip-white","dip-colour","light-first","soft-cut","ove
 transitions.phase2-paces = ["quick","steady","slow"]
 timers.default-look = {"atZero":"stay","color":"#ffffff","flash":false,"font":"Noto Sans","format":"auto","label":"","labelColor":"#d6dae3","over":"content","place":"full","size":0,"stage":false,"timeLeft":"none","timeLeftColor":"#f5a524","warn":{"color":"#f5a524","fromMs":60000},"zeroText":"Time is up"}
 timers.start-countdown-look = {"atZero":"gone","color":"#ffffff","flash":false,"font":"Noto Sans","format":"auto","label":"The sabha starts in","labelColor":"#d6dae3","over":"wallpaper","place":"full","size":0,"stage":true,"timeLeft":"ring","timeLeftColor":"#f5a524","warn":{"color":"#f5a524","fromMs":60000},"zeroText":"Time is up"}
-timers.words = keys=["atZero","over","places","shapes"] size=417 sha=d8c0a18acca435a5
+timers.words = keys=["atZero","over","places","shapes"] size=443 sha=ddc09c73b421368d
 messages.default-look = {"animation":"fade-steady","behind":"band","behindColor":"#000000","behindOpacity":0.72,"color":"#ffffff","font":"Noto Sans","place":{"column":"centre","row":"bottom"},"size":0,"weight":500}
 messages.words = {"behind":{"band":"A band across","box":"A box round the words","none":"Nothing"},"columns":{"centre":"Centre","left":"Left","right":"Right"},"rows":{"bottom":"Bottom","middle":"Middle","top":"Top"},"weights":{"400":"Regular","500":"Medium","700":"Bold"}}
 messages.first-animations = ["fade-steady","across-left-steady","across-right-steady","across-up-steady","across-down-steady"]
