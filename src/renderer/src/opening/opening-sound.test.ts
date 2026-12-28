@@ -200,7 +200,7 @@ describe('the opening’s sound, played from its own bytes through Web Audio (al
     expect(context().sources).toHaveLength(1);
   });
 
-  it('decoded only after start(): starts where its two seconds have got to, with the photo, never from the file’s start', async () => {
+  it('decoded only after start(): starts where its second has got to, with the photo, never from the file’s start', async () => {
     let decoded: (v: { duration: number }) => void = () => undefined;
     const player = openingSound(openingSoundUrl(SHA));
     context().decode = () =>
@@ -216,10 +216,10 @@ describe('the opening’s sound, played from its own bytes through Web Audio (al
     await settle();
     const [source] = context().sources;
     expect(source?.starts).toEqual([{ when: 10.5, offset: 0.5 }]);
-    expect(source?.stops).toEqual([12]);
+    expect(source?.stops).toEqual([11]);
   });
 
-  it('decoded only once its two seconds are over: it never sounds', async () => {
+  it('decoded only once its second is over: it never sounds', async () => {
     let decoded: (v: { duration: number }) => void = () => undefined;
     const player = openingSound(openingSoundUrl(SHA));
     context().decode = () =>

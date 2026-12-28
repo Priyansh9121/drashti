@@ -31,6 +31,7 @@ export function drawAppearance(root: AppearanceRoot, now: AppearanceNow): void {
   root.dataset['moving'] = now.moving ? 'on' : 'off';
   root.dataset['lookMotion'] = now.look.join(' ');
   root.dataset['slow'] = now.slow ? 'true' : 'false';
+  root.dataset['brisk'] = now.brisk ? 'true' : 'false';
   root.dataset['chip'] = now.chip;
   if (now.gpu) root.dataset['perfGpu'] = now.gpu;
   root.dataset['windowVisible'] = now.windowVisible === false ? 'no' : 'yes';

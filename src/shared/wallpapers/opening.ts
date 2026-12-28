@@ -24,8 +24,8 @@ import { cutText } from '../words/text';
  * (shared/stream/flash.ts).
  */
 
-/** The whole opening, in ms (two seconds since alpha.16; five before). */
-export const OPENING_MS = 2000;
+/** The whole opening, in ms (one second since alpha.32, the owner's word of 29 Dec 2026; two since alpha.16; five before). */
+export const OPENING_MS = 1000;
 /**
  * The longest it waits for the hall's screens to draw their first frame before it plays (still, then): it never moves
  * while they are still getting ready, so it never slows them (their warm-up waits for frames that come on time).
@@ -55,9 +55,9 @@ export const OPENING_COPY_MAX_BYTES = 4 * 1024 * 1024;
 /** When the photo has come in, and when the whole goes into the window (ms from the opening's start). */
 export const OPENING_TIMES = {
   /** The photo comes in from the dark over this long. */
-  fadeIn: 450,
-  /** The whole fades into the window over the last of the two seconds. */
-  fadeOut: { start: OPENING_MS - 450, length: 450 },
+  fadeIn: 250,
+  /** The whole fades into the window over the last of the second. */
+  fadeOut: { start: OPENING_MS - 300, length: 300 },
   end: OPENING_MS,
 } as const;
 
@@ -109,8 +109,8 @@ export const OPENING_SOUND_MAX_BYTES = 10 * 1024 * 1024;
 /** The loudest it plays (a gain, 0 to 1): gently, well under the file's own loudness. */
 export const OPENING_SOUND_VOLUME = 0.25;
 /** It fades in over this long from silence, and out over this long to silence (ms). */
-const SOUND_IN = 400;
-const SOUND_OUT = 600;
+const SOUND_IN = 300;
+const SOUND_OUT = 450;
 
 /** What is kept with the library's settings ("opening"): the photo (from Media, by id) and the pack's sound. */
 export interface OpeningSetting {

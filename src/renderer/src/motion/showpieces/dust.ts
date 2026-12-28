@@ -1,6 +1,7 @@
 import { CONSOLE_GLIDE30 } from '../console/console-motion';
 import { trackConsoleAnimation30 } from '../console/console-transition';
 import { besideLive31 } from './beside-live';
+import { paced31 } from './brisk';
 import { showpiece31 } from './showpiece';
 import { gapOf31, slideFrames31, slides31, type SlidingRow31 } from '../cards/slide-beside';
 
@@ -276,7 +277,7 @@ function play(rows: readonly Drawn[], back: boolean, done?: () => void): (() => 
   const out = pen.createImageData(canvas.width, canvas.height);
   const pale = getComputedStyle(document.documentElement).colorScheme === 'light';
   const [metal, light] = GOLD[pale ? 'light' : 'dark'];
-  const length = back ? GATHER_MS31 : DUST_MS31;
+  const length = paced31(back ? GATHER_MS31 : DUST_MS31);
   let start = 0;
   let next = 0;
   const end = (): void => {
@@ -403,7 +404,7 @@ export function closeUp31(
   dust: readonly { readonly top: number }[],
   since: number,
 ): Animation | undefined {
-  const timing = { duration: GLIDE_MS31, easing: CONSOLE_GLIDE30, fill: 'backwards' } as const;
+  const timing = { duration: paced31(GLIDE_MS31), easing: CONSOLE_GLIDE30, fill: 'backwards' } as const;
   let line: Animation | undefined;
   for (const slide of slides31(rows)) {
     const { id, el, by, foot, start, height } = slide;
@@ -411,10 +412,10 @@ export function closeUp31(
       const delay = Math.max(0, 240 - since);
       glides.set(id, trackConsoleAnimation30(el.animate(slideFrames31(slide), { ...timing, delay })));
     } else if (dust.some(({ top }) => top > start && top < start + height - 1)) {
-      const delay = Math.max(0, DUST_MS31 * (1 - LIFE) - since);
+      const delay = Math.max(0, paced31(DUST_MS31) * (1 - LIFE) - since);
       line = el
         .querySelector('[data-testid="add-to-playlist"]')
-        ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, duration: GLIDE_MS31 / 2, delay });
+        ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, duration: paced31(GLIDE_MS31) / 2, delay });
       if (line) trackConsoleAnimation30(line);
     }
   }
@@ -545,7 +546,7 @@ function gather(ids: readonly string[]): void {
     const formed = new Set(pictures.map(({ box }) => box));
     const waits = rows
       .filter(({ box }) => formed.has(box))
-      .map(({ line }) => line.animate({ opacity: [0, 0] }, { duration: GATHER_MS31 + 400 }));
+      .map(({ line }) => line.animate({ opacity: [0, 0] }, { duration: paced31(GATHER_MS31) + 400 }));
     endGathering = play(pictures, true, () => {
       endGathering = null;
       for (const wait of waits) wait.cancel();

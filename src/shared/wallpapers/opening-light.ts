@@ -31,15 +31,15 @@ export const OPENING_REVEAL = {
   /** Its ember, as it holds before it moves: small and soft at the centre. */
   ember: { scale: 0.4, opacity: 0.75 },
   /** Bloomed to the whole window by here. */
-  bloom: { at: 650, scale: 2.6 },
+  bloom: { at: 300, scale: 2.6 },
   /** The photo comes up through the glow: from here, over this long. */
-  through: { start: 250, length: 750 },
+  through: { start: 100, length: 350 },
   /** The glow has receded to this, leaving the photo, by here. */
-  receded: { at: 1150, opacity: 0.1, scale: 3 },
+  receded: { at: 560, opacity: 0.1, scale: 3 },
   /** Still faint as the settle begins (OPENING_TIMES.fadeOut), a little wider. */
   settle: { scale: 3.6 },
   /** As it settles, the lamp's light washes out over the whole: at its brightest here, this bright, this wide. */
-  wash: { at: 1780, opacity: 0.55, scale: 4.2 },
+  wash: { at: 860, opacity: 0.55, scale: 4.2 },
   /** And gone past the window's edges at the end. */
   gone: { scale: 5 },
 } as const;

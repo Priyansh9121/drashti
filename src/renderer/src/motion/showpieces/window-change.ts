@@ -1,5 +1,6 @@
 import { CONSOLE_LINEAR30 } from '../console/console-motion';
 import { holedCut31 } from '../cards/holed-cut';
+import { movementSeen31, paced31 } from './brisk';
 import { showpiece31 } from './showpiece';
 import './window-change.css';
 
@@ -48,12 +49,17 @@ export function lay31(
     made.push(node);
   }
   let next = 0;
+  let drawn = performance.now();
+  const frames: number[] = [];
   const stop = (): void => {
     if (end === stop) end = null;
     cancelAnimationFrame(next);
     over.remove();
+    movementSeen31(frames.splice(0));
   };
-  const watch = (): void => {
+  const watch = (at: number): void => {
+    frames.push(at - drawn);
+    drawn = at;
     if (showpiece31()) next = requestAnimationFrame(watch);
     else stop();
   };
@@ -130,7 +136,7 @@ export const revealColours31 = (choice: string, change: Change31): Promise<void>
             { opacity: 1, offset: 0.72 },
             { transform: `scale(${String(whole)}) rotate(38deg)`, opacity: 0 },
           ],
-          { duration: POUR_MS31, easing: POUR, fill: 'both' },
+          { duration: paced31(POUR_MS31), easing: POUR, fill: 'both' },
         ),
       ];
     });
@@ -164,7 +170,7 @@ export const turnWindow31 = (to: 'pro' | 'simple', change: Change31): Promise<vo
       // On a pale window the shade is thin and gone before the turn is: what comes is a side turning into the light.
       const pale = getComputedStyle(document.documentElement).colorScheme === 'light';
       if (pale) cube.dataset['pale'] = '';
-      const timing = { duration: TURN_MS31, easing: TURN, fill: 'both' } as const;
+      const timing = { duration: paced31(TURN_MS31), easing: TURN, fill: 'both' } as const;
       return [
         cube.animate({ transform: [cube31(-10 * way), cube31(-90 * way)] }, timing),
         goes.animate({ opacity: [1, 1, 0] }, { ...timing, easing: CONSOLE_LINEAR30 }),

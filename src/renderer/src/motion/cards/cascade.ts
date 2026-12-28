@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { MORPH31 } from '../answers/answers';
 import { trackConsoleAnimation30 } from '../console/console-transition';
 import { followShow31 } from '../showpieces/show-asked';
+import { paced31 } from '../showpieces/brisk';
 import { flourish31 } from '../showpieces/showpiece';
 import './cascade.css';
 
@@ -43,7 +44,7 @@ export function comeIn31(
   node: Element,
   from: Keyframe,
   delay: number,
-  ms: number = CASCADE31.ms,
+  ms: number = paced31(CASCADE31.ms),
   easing: string = MORPH31,
 ): void {
   // To however it is drawn at rest: a row may be dim, or a part of it set aside by its own style.
@@ -118,7 +119,7 @@ export function cascadeRows31(
       })),
   }));
   plan.forEach(({ row, shows, parts }, i) => {
-    const delay = after + cascadeDelay31(i);
+    const delay = after + paced31(cascadeDelay31(i));
     // A row of the show keeps its own ground and edge as they are: only what is drawn on it comes in.
     const from = new Map<Element, Keyframe>(shows ? [] : [[row, { opacity: 0 }]]);
     for (const { part, stays } of parts)

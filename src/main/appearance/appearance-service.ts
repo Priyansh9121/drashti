@@ -75,6 +75,8 @@ export interface AppearanceDeps {
   chip?: () => 'unknown' | 'yes' | 'no';
   /** The GPU Chromium draws Drashti's windows with, once it has said (a Mac's: windows/rendering-gpu.ts). */
   gpu?: () => GpuKind | undefined;
+  /** An older computer, or one held back now (../system/strain.ts): the window's larger movements are short. */
+  brisk?: () => boolean;
   /**
    * This start is a new install's first (appearance-file.ts, isNewInstall): it starts as NEW_INSTALL says and keeps
    * it. Never a self-test's (the Performance check measures what it always has), nor the e2e tests' unless a spec asks
@@ -266,6 +268,7 @@ export class AppearanceService {
       layout: this.settings.layout,
       arrangement: this.settings.arrangement,
       slow: isSlow(this.deps.cores ?? availableParallelism()),
+      brisk: this.deps.brisk?.() ?? false,
       chip: this.deps.chip?.() ?? 'unknown',
       gpu: this.deps.gpu?.(),
       // Every appearance is drawn in the Depth look (styles/look-depth.css).
@@ -326,14 +329,15 @@ export class AppearanceService {
     return true;
   }
 
-  private toldChip = 'unknown ';
+  private toldChip = 'unknown  false';
 
   /**
    * Chromium's GPU process may have said how it draws (Session 60): every window is told once the answer changes, so a
-   * live look starts only once a graphics chip is known to be there, and never on a computer without one.
+   * live look starts only once a graphics chip is known to be there, and never on a computer without one. So are they
+   * when the computer begins to be held back, and when that is over (`brisk`).
    */
   chipMayHaveChanged(): void {
-    const chip = `${this.deps.chip?.() ?? 'unknown'} ${this.deps.gpu?.() ?? ''}`;
+    const chip = `${this.deps.chip?.() ?? 'unknown'} ${this.deps.gpu?.() ?? ''} ${String(this.deps.brisk?.() ?? false)}`;
     if (chip === this.toldChip) return;
     this.toldChip = chip;
     this.tell();

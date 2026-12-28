@@ -149,11 +149,11 @@ describe('whether it waits for the operator window to be on screen', () => {
     expect(openingWaitsToBeSeen({ ...covered, mac: false })).toBe(false);
   });
 
-  it('Main takes the opening’s keys 20 s at most, as before, or 60 s more while it waits to be on screen', () => {
+  it('Main takes the opening’s keys 19 s at most, or 60 s more while it waits to be on screen', () => {
     // Before a-openshown: OPENING_MS + OPENING_START_HOLD_MS + 3000. Waiting, the opening plays at most 60 s later.
-    expect(openingKeysLimitMs(false, OPENING_MS)).toBe(20_000);
-    expect(openingKeysLimitMs(true, OPENING_MS)).toBe(80_000);
-    // A film's own length, not two seconds (the security look of 27 Dec 2026).
+    expect(openingKeysLimitMs(false, OPENING_MS)).toBe(19_000);
+    expect(openingKeysLimitMs(true, OPENING_MS)).toBe(79_000);
+    // A film's own length, not the photo's second (the security look of 27 Dec 2026).
     expect(openingKeysLimitMs(false, openingTimesOf({ film: 'doors' }).end)).toBe(22_500);
   });
 });

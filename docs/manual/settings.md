@@ -140,7 +140,7 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 
 ## The opening
 
-**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. With **Motion** set to **Bold**, the window puts itself together as the photo clears; you can use it at once. The computer's setting to reduce motion, or **Motion** set to **Reduced**, keeps the photo still. Any key, click or tap ends it at once.
+**What it is.** One second of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. With **Motion** set to **Bold**, the window puts itself together as the photo clears; you can use it at once. The computer's setting to reduce motion, or **Motion** set to **Reduced**, keeps the photo still. Any key, click or tap ends it at once.
 
 **When you would use it.** To open with the mandir's own photo.
 

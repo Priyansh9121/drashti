@@ -588,6 +588,7 @@ import { endStream } from './stream/end-stream';
 import { onFat } from './stream/recording/recording-drive';
 import { Leftovers, leftoversFile } from './system/leftovers';
 import { runPowerShell } from './system/powershell';
+import { type Strain, type StrainSignals, watchStrain } from './system/strain';
 import { type ReadyDeps, readyReport } from './ready/ready-facts';
 import type { ReadyOutput } from '../shared/help/ready';
 import {
@@ -1265,11 +1266,19 @@ const ownFieldsSchema = ownSchema.omit({ id: true }).extend({
 const chipSaid = () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown');
 // alpha.31: Console with its approved colours; one saved from alpha.29's twenty arrangements opens on the nearest of
 // them (appearance/earlier-colours.ts), and their catalogues are no longer read at any start.
+/** So long without a key or the mouse (seconds) and nobody is at the computer: work nobody asked for may take all of it. */
+const HAND_AWAY_S = 60;
+/** An Intel Mac: the newest is of 2020. An Apple one that runs the Intel Drashti is none. */
+const intelMac =
+  packaged() && process.platform === 'darwin' && process.arch === 'x64' && !app.runningUnderARM64Translation;
+/** Whether this computer is held back now, once Drashti listens for it (boot). */
+let strain: Strain | null = null;
 const appearance = createConsoleAppearanceService({
   userData: app.getPath('userData'),
   // Session 60: a live look waits for it.
   chip: chipSaid,
   gpu: () => renderingGpuNow()?.kind,
+  brisk: () => intelMac || (strain?.held() ?? false) || sw('DRASHTI_TEST_BRISK') === '1',
   nativeAfter: NATIVE_AFTER_MS,
   startIn: sw('DRASHTI_TEST_APPEARANCE'),
   // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
@@ -6252,6 +6261,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     showBusy: (butMusic = false) =>
       !(butMusic ? nothingUpButMusic : nothingUp)(engine.current.layers) || stageMediaHolds(engine.current),
     saveBusy: saveWaits,
+    gently: () => (strain?.held() ?? false) || powerMonitor.getSystemIdleTime() < HAND_AWAY_S,
     freeBytes: diskFreeBytes,
     changed: (jobs) => {
       sendToOperator(IPC.media.conversionsChanged, jobs);
@@ -9789,6 +9799,17 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
   // The power source and the processor's limits in the log, at start and as they change (alpha.27 powerlog).
   stops.add('power log', logPower(powerMonitor, log.info, process.platform));
+  const watched = watchStrain(powerMonitor as StrainSignals, () => {
+    log.info(
+      watched.held()
+        ? 'This computer is held back: lighter work and shorter movements'
+        : 'This computer is no longer held back',
+    );
+    appearance.chipMayHaveChanged();
+    conversions.activityChanged();
+  });
+  strain = watched;
+  stops.add('strain', watched.stop);
   const notDropOperator = {
     ok: false as const,
     message: 'Only the operator window can change the drop folder.',

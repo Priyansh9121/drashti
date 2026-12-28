@@ -126,19 +126,19 @@ describe('what plays', () => {
   });
 });
 
-describe('the two seconds', () => {
-  it('lasts two seconds', () => {
-    expect(OPENING_MS).toBe(2000);
+describe('the one second', () => {
+  it('lasts one second', () => {
+    expect(OPENING_MS).toBe(1000);
     expect(OPENING_TIMES.end).toBe(OPENING_MS);
   });
 
   it('the photo comes in from the dark, and the whole goes smoothly into the window at the end', () => {
     const t = OPENING_TIMES;
-    expect(t.fadeIn).toBeGreaterThanOrEqual(300);
+    expect(t.fadeIn).toBeGreaterThanOrEqual(250);
     expect(t.fadeOut.start + t.fadeOut.length).toBe(OPENING_MS);
     expect(t.fadeOut.length).toBeGreaterThanOrEqual(300);
     // Seen whole, still, for a while between the two.
-    expect(t.fadeOut.start - t.fadeIn).toBeGreaterThanOrEqual(800);
+    expect(t.fadeOut.start - t.fadeIn).toBeGreaterThanOrEqual(400);
   });
 
   it('zooms gently, as before, settling on the whole photo', () => {
@@ -146,12 +146,12 @@ describe('the two seconds', () => {
     expect(OPENING_ZOOM).toBeLessThanOrEqual(1.08);
   });
 
-  it('one rise and one fall of light in two seconds: well under three swings a second', () => {
+  it('one rise and one fall of light in its second: well under three swings a second', () => {
     const t = OPENING_TIMES;
     const at = (ms: number) =>
       Math.min(1, ms / t.fadeIn) *
       (ms <= t.fadeOut.start ? 1 : 1 - (ms - t.fadeOut.start) / t.fadeOut.length);
-    const series = Array.from({ length: 121 }, (_, i) => at((i * 1000) / 60));
+    const series = Array.from({ length: 61 }, (_, i) => at((i * 1000) / 60));
     expect(swings(series, 60).worst).toBeLessThanOrEqual(2);
   });
 });

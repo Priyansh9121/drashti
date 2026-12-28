@@ -620,6 +620,63 @@ it('never lets a file somebody asked for wait behind the songs’ shapes, the on
   }
 }, 15_000);
 
+it('makes what nobody asked for on one core while somebody is there, and begins it again so as they come back', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-gently-'));
+  const db = openDatabase(join(dir, 'library.sqlite'));
+  const source = join(dir, 'source.mp4');
+  writeFileSync(source, 'Placeholder source bytes');
+  let gently = false;
+  const children = fakeEncoders();
+  const service = new ConvertService({
+    db,
+    mediaDir: dir,
+    ffmpegPath: () => 'placeholder-ffmpeg',
+    busy: () => null,
+    showBusy: () => false,
+    gently: () => gently,
+    freeBytes: () => 100 * 1024 ** 3,
+    changed: () => undefined,
+    libraryChanged: () => undefined,
+    log: () => undefined,
+  });
+  const info = { durationMs: 1000, video: null, audio: null };
+  const save = (name: string, options: { waitForShow?: boolean; waitForPlaying?: boolean }) =>
+    service.saveCopy(source, join(dir, name), info, {
+      args: (tmp: string) => ['-threads', '1', tmp],
+      lengthMs: 1000,
+      ...options,
+    });
+  const begun = async (count: number) => {
+    await vi.waitFor(() => expect(children).toHaveLength(count), { timeout: 2500 });
+    return children[count - 1];
+  };
+  try {
+    const shape = save('Placeholder shape.jpg', { waitForShow: true });
+    const alone = await begun(1);
+    // Somebody comes back: what ran on every core stops, and begins again on one.
+    gently = true;
+    service.activityChanged();
+    expect(alone?.kill).toHaveBeenCalledOnce();
+    alone?.child.emit('close', null);
+    const beside = await begun(2);
+    service.activityChanged();
+    expect(beside?.kill).not.toHaveBeenCalled();
+    beside?.child.emit('close', 0);
+    await expect(shape.done).resolves.toMatchObject({ ok: true });
+    // A save somebody waits for goes as fast as it can.
+    const asked = save('Placeholder trim.mp4', { waitForPlaying: true });
+    const trim = await begun(3);
+    service.activityChanged();
+    expect(trim?.kill).not.toHaveBeenCalled();
+    trim?.child.emit('close', 0);
+    await expect(asked.done).resolves.toMatchObject({ ok: true });
+  } finally {
+    service.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}, 15_000);
+
 it('takes the songs’ shapes last of all: a lighter copy and a conversion go before forty of them', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-songs-last-'));
   const db = openDatabase(join(dir, 'library.sqlite'));

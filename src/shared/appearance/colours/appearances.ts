@@ -205,6 +205,8 @@ export interface AppearanceNow {
   look: readonly MotionKind[];
   /** This computer has four logical cores or fewer (Session 60, the owner's Q60-45): motion pauses while it streams or records. */
   slow: boolean;
+  /** This computer is an older one, or held back now (main/system/strain.ts): the larger movements take half their time. */
+  brisk?: boolean;
   /**
    * Whether Chromium draws with a graphics chip (Session 60): unknown until its GPU process has said, so a live look
    * never moves before it is known (no chip: it never moves).

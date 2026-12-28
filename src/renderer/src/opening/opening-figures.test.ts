@@ -18,32 +18,32 @@ function frames(from: number, to: number, step: number, started: number): Openin
 const AT = { askedAt: 100, releasedAt: 1300, releasedBy: 'ready' as const, end: OPENING_MS };
 
 describe('the opening’s figures', () => {
-  it('on time: it held, moved at the next frame, ran its two seconds, every frame even', () => {
-    expect(openingFigures(frames(1300, 3400, 16, 1300), AT)).toEqual({
+  it('on time: it held, moved at the next frame, ran its second, every frame even', () => {
+    expect(openingFigures(frames(1300, 2400, 16, 1300), AT)).toEqual({
       heldMs: 1200,
       releasedBy: 'ready',
       movedAfterMs: 16,
       firstAtMs: 16,
-      ranMs: 2000,
+      ranMs: 1008,
       longestFrameMs: 16,
     });
   });
 
   it('late: its first frame came long after it might move, its start unseen', () => {
-    const late = [{ at: 1300, progress: null }, { at: 1316, progress: 0 }, ...frames(1616, 3400, 16, 1316)];
+    const late = [{ at: 1300, progress: null }, { at: 1316, progress: 0 }, ...frames(1616, 2400, 16, 1316)];
     expect(openingFigures(late, { ...AT, releasedBy: 'limit' })).toEqual({
       heldMs: 1200,
       releasedBy: 'limit',
       movedAfterMs: 316,
       firstAtMs: 300,
-      ranMs: 1728,
+      ranMs: 720,
       longestFrameMs: 16,
     });
   });
 
   it('a long frame while it ran is its longest frame', () => {
-    const run = frames(1300, 3400, 16, 1300).filter((f) => f.at < 2000 || f.at > 2500);
-    expect(openingFigures(run, AT).longestFrameMs).toBe(528);
+    const run = frames(1300, 2400, 16, 1300).filter((f) => f.at < 1500 || f.at > 2000);
+    expect(openingFigures(run, AT).longestFrameMs).toBe(512);
   });
 
   it('ended by a key before it moved: only how long it held', () => {

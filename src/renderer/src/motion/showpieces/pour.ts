@@ -12,6 +12,7 @@ import {
   whatOpened31,
   type Look31,
 } from '../answers/press';
+import { paced31 } from './brisk';
 import { showpiece31 } from './showpiece';
 import { backgroundOf, clipInside, seenOf } from '../../ui/panels/fold';
 import { leave } from '../../ui/movement/motion';
@@ -192,7 +193,7 @@ export function wipeIn31(page: HTMLElement, from: number): boolean {
   if (!showpiece31()) return false;
   pouring.get(page)?.();
   const gone = from > 0 ? 'inset(0px 100% 0px 0px)' : 'inset(0px 0px 0px 100%)';
-  clearOver31(page, [{ clipPath: 'inset(0px 0px 0px 0px)' }, { clipPath: gone }], POUR31.open);
+  clearOver31(page, [{ clipPath: 'inset(0px 0px 0px 0px)' }, { clipPath: gone }], paced31(POUR31.open));
   return true;
 }
 /** The parts of a list, at its own commas. */
@@ -372,10 +373,10 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
   const to = node.getBoundingClientRect();
   if (to.width === 0 || to.height === 0) return false;
   if (heldIn31(node)) {
-    if (press) clearOver31(node, clearFrames31(press.box, to), POUR31.open);
+    if (press) clearOver31(node, clearFrames31(press.box, to), paced31(POUR31.open));
     return press !== null;
   }
-  const ms = POUR31.open;
+  const ms = paced31(POUR31.open);
   const corner = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0;
   const frames = press
     ? pourFrames31(press.box, to, { from: press.look.round, to: corner })
@@ -578,7 +579,7 @@ export function openCard31(open: () => Promise<void>): Promise<void> {
   const box = card.getBoundingClientRect();
   const to = page.getBoundingClientRect();
   const clip = clipInside(to, { width: innerWidth, height: innerHeight });
-  const plan = { duration: POUR31.page, fill: 'forwards' as const };
+  const plan = { duration: paced31(POUR31.page), fill: 'forwards' as const };
   leave(card, 'sheet', { clip, background: lookOf31(card).ground }, undefined, (copy, gone) => {
     asWide31(copy, today);
     asItWas31(copy, card);

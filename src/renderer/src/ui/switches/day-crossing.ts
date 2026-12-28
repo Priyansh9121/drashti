@@ -1,5 +1,6 @@
 import { MORPH31 } from '../../motion/answers/answers';
 import { CONSOLE_LINEAR30 } from '../../motion/console/console-motion';
+import { paced31 } from '../../motion/showpieces/brisk';
 import { lay31 } from '../../motion/showpieces/window-change';
 import {
   between,
@@ -213,7 +214,7 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
       while (over?.isConnected) {
         const at = await frame();
         // A long frame, as the new colours are drawn, holds the light up; it never jumps.
-        part += (own.way * Math.min(34, Math.max(0, at - last))) / SPREADS;
+        part += (own.way * Math.min(34, Math.max(0, at - last))) / paced31(SPREADS);
         last = at;
         if (part >= 1) return;
         if (part <= 0 && own.way < 0) break;

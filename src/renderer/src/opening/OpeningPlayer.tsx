@@ -139,6 +139,7 @@ function animate(root: HTMLElement, path: OpeningPath, still: boolean, film: Ope
     token('--ease-in-out'),
   );
   // Played from its first frame with the fades; should the window refuse to play it, it stays on that frame, the photo.
+  if (clip && !film && clip.duration > 0) clip.playbackRate = Math.max(1, (clip.duration * 1000) / t.end);
   if (clip)
     void clip.play().catch(() => {
       clip.pause();

@@ -134,6 +134,11 @@ export interface ConvertDeps {
    * holds it as well. Left out (tests): such a save waits as waitForShow does.
    */
   saveBusy?(): string | null;
+  /**
+   * Work nobody asked for goes on one core now: somebody is at the computer, or it is held back (alpha.32: an iMac's
+   * preparing of videos had its processor held at 76 %, and the whole window lagged). A save that was asked for does not.
+   */
+  gently?(): boolean;
   freeBytes(dir: string): number;
   /** The jobs changed: the operator window is told. */
   changed(jobs: ConversionJob[]): void;
@@ -852,8 +857,15 @@ export class ConvertService {
   activityChanged(): void {
     if (this.running) this.pauseForActivity(this.running, true);
     const file = this.runningFile;
-    if (file && this.pauseForActivity(file, file.job.waitForShow) === null && this.deps.showBusy?.())
+    if (file && this.pauseForActivity(file, file.job.waitForShow) === null && this.onOne(file.job))
       file.showUp?.();
+  }
+
+  /** Whether a file is made on one thread: something is up, or it is work nobody waits for and `gently` says so. */
+  private onOne(job: FileJob): boolean {
+    return (
+      this.deps.showBusy?.() === true || (job.waitForShow !== 'playing' && this.deps.gently?.() === true)
+    );
   }
 
   /** The library's next conversion: one an import found waits its moment after the import (Session 50). */
@@ -1539,7 +1551,7 @@ export class ConvertService {
 
   /**
    * A file made by one FFmpeg: on all the threads it has use for while nothing is up, on one (as its command is
-   * written) beside a slide or a picture. One going up while it runs begins it again on one, so the show never shares
+   * written) beside a slide or a picture, or where it is to go gently (onOne). One going up while it runs begins it again on one, so the show never shares
    * the processor with more; what is given up is short, made so many times as fast.
    */
   private async wholeFor(
@@ -1550,7 +1562,7 @@ export class ConvertService {
     takes?: (chunk: Buffer) => void,
   ): Promise<FfmpegEnd> {
     const { tmp, limitMs } = running;
-    if (this.deps.showBusy?.() !== true) {
+    if (!this.onOne(running.job)) {
       const { stop, ended } = this.ffmpegFor(running, ffmpeg, manyThreads(args()), tmp, limitMs, told, takes);
       const show = { up: false };
       running.showUp = () => {

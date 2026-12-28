@@ -173,7 +173,7 @@ describe('as Drashti starts', () => {
       releasedBy: 'ready',
       movedAfterMs: 17,
       firstAtMs: 16.6,
-      ranMs: 1999.6,
+      ranMs: 999.6,
       longestFrameMs: 33.4,
     });
     s.opening.ended('key', 2600, {
@@ -196,7 +196,7 @@ describe('as Drashti starts', () => {
     });
     s.opening.ended('itself', 4100);
     expect(s.lines).toEqual([
-      'Opening: ended by itself after 3456 ms; held 1234 ms (all ready); first moved 17 ms after, at 17 ms of its 2000; ran 2000 ms; longest frame 33 ms',
+      'Opening: ended by itself after 3456 ms; held 1234 ms (all ready); first moved 17 ms after, at 17 ms of its 1000; ran 1000 ms; longest frame 33 ms',
       'Opening: ended by a key after 2600 ms; held 2001 ms (its limit); never moved',
       'Opening: ended by a click after 2500 ms',
       'Opening: ended by itself after 4000 ms',
