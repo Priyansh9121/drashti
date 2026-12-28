@@ -14,7 +14,7 @@ import { type Drift, Rings, WIDE } from './rings-gl';
  * again. The sun is behind us, never behind Saturn.
  */
 const chip = oneChip('rings', () => new Rings());
-const ART = art('rings', { ice, saturn, still }, chip);
+const ART = art('rings', { ice, saturn, still }, chip, ['saturn', 'still']);
 
 /** Saturn in its picture: its middle, and its half width, in points. */
 const GLOBE = { x: 800, y: 800, r: 754.7 };

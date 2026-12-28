@@ -66,7 +66,7 @@ const WORLDS = [join(SHOWS_AT, 'universes/universes-gl.ts'), join(SHOWS_AT, '..'
 /** Every other file a show is drawn from. */
 const FILES = webps(CODE) - webps(readFileSync(join(SHOWS_AT, 'universes/universes-gl.ts'), 'utf8'));
 /** As many shows keep theirs on a page. */
-const KEPT = 4;
+const KEPT = 2;
 /** Where a picture or the figures go: A31_OUT keeps them when the tests pass too. */
 function keptAt(name: string): string {
   const out = process.env['A31_OUT'];
@@ -1185,7 +1185,7 @@ test('A show whose rendered pictures come late has its time until then, on the s
     await expect(stage()).toHaveAttribute('data-first', 'true');
     await still(`rendered-${show}`);
   }
-  // Every file was asked for once, and what is not used any more is let go: at once past the last four, and those a
+  // Every file was asked for once, and what is not used any more is let go: at once past the last two, and those a
   // minute after they were drawn, but for the one that is up.
   const all = (list: readonly number[]) => list.reduce((sum, n) => sum + n, 0);
   const { asked, alive } = await files(hall);

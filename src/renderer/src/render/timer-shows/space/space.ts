@@ -15,7 +15,7 @@ import { type Flight, Ground } from './space-gl';
  * Moon towards it. Ours alone: no ship, no name and no letters of any film.
  */
 const chip = oneChip('space', () => new Ground());
-const ART = art('space', { ground, height, earth, still }, chip);
+const ART = art('space', { ground, height, earth, still }, chip, ['earth', 'still']);
 
 /** The Earth: its middle, in shares of the picture, and its half width in heights of it. */
 interface Globe {

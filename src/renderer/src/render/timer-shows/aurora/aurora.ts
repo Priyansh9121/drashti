@@ -13,7 +13,7 @@ import { Aurora, type Night } from './aurora-gl';
  * zero they stand over the whole sky, with a rose hem.
  */
 const chip = oneChip('aurora', () => new Aurora());
-const ART = art('aurora', { land, still }, chip);
+const ART = art('aurora', { land, still }, chip, ['still']);
 const hush = '#040a14';
 
 export function night(f: ShowFrame): Night {

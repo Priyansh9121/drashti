@@ -13,7 +13,7 @@ import { type Evening, Sunset } from './sunset-gl';
  * the waves to our feet; at zero it touches the sea and goes down, and the evening star comes out.
  */
 const chip = oneChip('sunset', () => new Sunset());
-const ART = art('sunset', { clouds, slopes, still }, chip);
+const ART = art('sunset', { clouds, slopes, still }, chip, ['still']);
 const hush = '#0c0a18';
 /** How high the sun stands at the start, at zero (its edge on the sea) and at last. */
 const [HIGH, ZERO, GONE] = [0.125, 0.0165, -0.03];

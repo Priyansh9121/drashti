@@ -9,6 +9,8 @@ import type { TimerShow } from '../../../../shared/messages-and-timers/timer-loo
 
 interface Art {
   files: readonly string[];
+  /** Those that only the chip draws from: let go once it has them. */
+  readonly chips: readonly number[];
   made: readonly ImageBitmap[] | null;
   coming: Promise<void> | null;
   /** Told as the pictures come: every place where the show is up. */
@@ -22,21 +24,32 @@ interface Also {
 }
 /** Every show that has pictures, the last one used last. */
 const arts = new Map<TimerShow, Art>();
-/** As many shows keep theirs: the one that is up, and those made ready for the next (ShowsAhead.tsx). */
-const KEPT = 4;
+/** As many shows keep theirs: the one that is up, and the one made ready for the next (ShowsAhead.tsx). */
+const KEPT = 2;
 /** How long after files that did not come (a phone out of reach, a broken file) they are asked for again. */
 const AGAIN_MS = 5000;
 /** What stands for a picture that is not there: nobody ever sees it. */
 const NOTHING = { width: 1, height: 1 } as ImageBitmap;
 
-/** The pictures of a show by name, from the addresses of its files (`import body from './pictures/lion/body.webp'`). */
+/**
+ * The pictures of a show by name, from the addresses of its files (`import body from './pictures/lion/body.webp'`).
+ * `drawn`: the page itself draws these alone, its still and the like; the others are only given to the chip.
+ */
 export function art<K extends string>(
   show: TimerShow,
   files: Readonly<Record<K, string>>,
   also?: Also,
+  drawn?: readonly NoInfer<K>[],
 ): Readonly<Record<K, ImageBitmap>> {
   const names = Object.keys(files) as K[];
-  const own: Art = { files: names.map((name) => files[name]), made: null, coming: null, up: new Set(), also };
+  const own: Art = {
+    files: names.map((name) => files[name]),
+    chips: drawn ? names.flatMap((name, i) => (drawn.includes(name) ? [] : [i])) : [],
+    made: null,
+    coming: null,
+    up: new Set(),
+    also,
+  };
   arts.set(show, own);
   const pictures = {} as Record<K, ImageBitmap>;
   names.forEach((name, i) =>
@@ -116,6 +129,8 @@ async function load(own: Art): Promise<void> {
   const made = files.flatMap((file) => (file.status === 'fulfilled' ? [file.value] : []));
   if (made.length === files.length) {
     await own.also?.ready(made);
+    // The chip has them now: 20 to 40 MB for each show on every page, and once more on the chip as they were laid ahead.
+    for (const i of own.chips) made[i]?.close();
     own.made = made;
     letGoOldest();
     for (const tell of own.up) tell();

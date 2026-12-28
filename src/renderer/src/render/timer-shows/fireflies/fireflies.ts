@@ -15,7 +15,7 @@ import { fliesNow, type Ring, ROUND } from './flies';
  * round them, and all glow together with each; at zero they rise up the glade to the moon.
  */
 const chip = oneChip('fireflies', () => new Forest());
-const ART = art('fireflies', { night, lit, map }, chip);
+const ART = art('fireflies', { night, lit, map }, chip, ['night', 'lit']);
 
 /** The picture, in the points everything here is told in, and its width for its height. */
 const [WIDE, HIGH] = [1920, 1080];

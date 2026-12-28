@@ -13,7 +13,7 @@ import { DAY, SKY } from './above-sky';
  * while the time falls; at zero the sun's edge comes over the far clouds, and gold runs over all their tops.
  */
 const chip = oneChip('above', () => new CloudSea(DAY, SKY));
-const ART = art('above', { clouds, still }, chip);
+const ART = art('above', { clouds, still }, chip, ['still']);
 const hush = '#0a0c1c';
 /** How high the sun stands: under the far clouds until zero, over them at last. */
 const [UNDER, OVER] = [-0.022, 0.034];

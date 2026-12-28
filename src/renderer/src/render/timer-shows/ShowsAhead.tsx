@@ -23,8 +23,12 @@ import { canvasSize, madeAhead, showReady } from './paint';
 
 const chosenTimer = (): string | null => pointedNow().timerId;
 
-/** The newest ones of the library, at the most: the shows keep about as many pictures. */
-const MOST_TIMERS = 3;
+/**
+ * The one whose row the operator comes to, else the newest of the library: one alone, as each page holds some 150 MB for
+ * it (alpha.32: three of them were half of all that Drashti had in memory, with nothing up). Another one goes up as soon:
+ * its time stands at once, and its picture comes in behind it (TimerShowStage.tsx).
+ */
+const MOST_TIMERS = 1;
 
 export function ShowsAhead({
   show,

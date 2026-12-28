@@ -17,7 +17,7 @@ import { STONES } from './stones';
  * gone. With each of the last ten numbers comes a stone of the arch; at zero its keystone closes it, and then the sun comes.
  */
 const chip = oneChip('marble', () => new Marble());
-const ART = art('marble', { whole, fresh, site, map }, chip);
+const ART = art('marble', { whole, fresh, site, map }, chip, ['whole']);
 
 /** The picture, in the points everything here is told in, and its width for its height. */
 const [WIDE, HIGH] = [2560, 1440];

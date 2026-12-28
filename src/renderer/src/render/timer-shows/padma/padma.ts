@@ -17,7 +17,7 @@ import { type Bloom, Padma } from './padma-gl';
  * through its petals and a ring runs out over the pond.
  */
 const chip = oneChip('padma', () => new Padma());
-const ART = art('padma', { petalsSky, petalsSun, waterSky, waterSun, pads, heart, still }, chip);
+const ART = art('padma', { petalsSky, petalsSun, waterSky, waterSun, pads, heart, still }, chip, ['still']);
 const hush = '#070b16';
 /** How far it is open when the time runs out; the last of it opens with the sun. */
 const NEARLY = 0.95;

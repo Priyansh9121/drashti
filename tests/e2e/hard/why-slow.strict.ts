@@ -40,13 +40,11 @@ const watch = (win: Page) =>
           const { endTime } = a.effect?.getComputedTiming() ?? {};
           if (a.playState !== 'running' || !Number.isFinite(Number(endTime))) continue;
           const effect = a.effect as KeyframeEffect;
-          const what = `${a.constructor.name} ${
-            (a as CSSAnimation).animationName ??
-            (a as CSSTransition).transitionProperty ??
-            Object.keys(effect.getKeyframes()[0] ?? {})
-              .slice(4)
-              .join('+')
-          } of ${String(Math.round(Number(endTime)))} | ${named(effect.target)}${effect.pseudoElement ?? ''}`;
+          const { animationName, transitionProperty } = a as Partial<CSSAnimation & CSSTransition>;
+          const props = Object.keys(effect.getKeyframes()[0] ?? {}).filter(
+            (k) => !/offset|easing|composite/iu.test(k),
+          );
+          const what = `${animationName ?? transitionProperty ?? props.join('+')} of ${String(Math.round(Number(endTime)))} | ${named(effect.target)}${effect.pseudoElement ?? ''}`;
           own.seen.set(what, [own.seen.get(what)?.[0] ?? now, now]);
         }
         for (const piece of document.querySelectorAll<HTMLElement>('[data-showpiece]')) {

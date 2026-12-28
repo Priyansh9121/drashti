@@ -14,7 +14,7 @@ import { Himalaya, type Morning } from './himalaya-gl';
  * comes to the highest summit and creeps down the faces; at zero it reaches the clouds. The sun is behind us.
  */
 const chip = oneChip('himalaya', () => new Himalaya());
-const ART = art('himalaya', { light, way, clouds, still }, chip);
+const ART = art('himalaya', { light, way, clouds, still }, chip, ['still']);
 
 /** How high the sun stands, in degrees: at first, ten seconds before the end, at zero, and at rest. */
 const [FIRST, LATE, ZERO, REST] = [-1.6, 3.1, 4.6, 8.8];

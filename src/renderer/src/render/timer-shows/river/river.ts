@@ -12,7 +12,7 @@ import { type Dawn, River } from './river-gl';
  * While the time falls the east grows warm and more of them come; at zero the sun rises over the far bank.
  */
 const chip = oneChip('river', () => new River());
-const ART = art('river', { bowls, still }, chip);
+const ART = art('river', { bowls, still }, chip, ['still']);
 const hush = '#060812';
 
 export function dawn(f: ShowFrame): Dawn {

@@ -15,7 +15,7 @@ import { DAY, SKY } from './two-sky';
  * the clouds, which light up as the two airs touch.
  */
 const chip = oneChip('two', () => new CloudSea(DAY, SKY));
-const ART = art('two', { clouds, earths, still }, chip);
+const ART = art('two', { clouds, earths, still }, chip, ['still']);
 const hush = '#07060c';
 
 export function twoWorlds(f: ShowFrame): Moment {

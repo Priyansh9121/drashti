@@ -36,7 +36,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const [a, b, c, d, e, f] = TIMER_SHOWS;
+const [a, b, c, d] = TIMER_SHOWS;
 
 describe('the rendered pictures of an animated timer', () => {
   it('are here once all are decoded, asked for once however many wait', async () => {
@@ -74,6 +74,20 @@ describe('the rendered pictures of an animated timer', () => {
     art.letGoArt(() => false);
     expect(letGo).toHaveBeenCalledOnce();
     expect(closed).toEqual(['body.webp']);
+  });
+
+  it('those that only the chip draws from are let go once it has them', async () => {
+    const ready = vi.fn(() => Promise.resolve());
+    const own = art.art(a, { clouds: 'clouds.webp', still: 'still.webp' }, { ready, letGo: vi.fn() }, [
+      'still',
+    ]);
+    art.art(b, { whole: 'whole.webp', map: 'map.webp' }, { ready, letGo: vi.fn() });
+    await art.loadArt(a);
+    expect(closed).toEqual(['clouds.webp']);
+    expect(own.still).toMatchObject({ src: 'still.webp' });
+    // One that does not say so keeps all of its own.
+    await art.loadArt(b);
+    expect(closed).toEqual(['clouds.webp']);
   });
 
   it('a show without any can always be drawn', async () => {
@@ -178,11 +192,11 @@ describe('the rendered pictures of an animated timer', () => {
   });
 
   it('one that is up keeps its own, though it is drawn no more: paused, under a Black-out, with less movement', async () => {
-    for (const show of [a, b, c, d, e, f]) art.art(show, { body: `${show}.webp` });
+    for (const show of [a, b, c, d]) art.art(show, { body: `${show}.webp` });
     const down = art.holdArt(a, vi.fn());
     // On a second screen of the same page as well.
     const second = art.holdArt(a, vi.fn());
-    for (const show of [a, b, c, d, e, f]) await art.loadArt(show);
+    for (const show of [a, b, c, d]) await art.loadArt(show);
     expect(closed).toEqual([`${b}.webp`, `${c}.webp`]);
     down();
     await art.loadArt(b);
@@ -192,14 +206,14 @@ describe('the rendered pictures of an animated timer', () => {
     expect(closed).toEqual([`${b}.webp`, `${c}.webp`, `${d}.webp`, `${a}.webp`]);
   });
 
-  it('those of the four last used stay: the one that is up is never let go for the ones made ready', async () => {
-    for (const show of [a, b, c, d, e]) art.art(show, { body: `${show}.webp` });
-    for (const show of [a, b, c, d]) await art.loadArt(show);
+  it('those of the two last used stay: the one that is up is never let go for the one made ready', async () => {
+    for (const show of [a, b, c]) art.art(show, { body: `${show}.webp` });
+    for (const show of [a, b]) await art.loadArt(show);
     // It is up: drawn in every frame.
     expect(art.artHere(a)).toBe(true);
-    await art.loadArt(e);
+    await art.loadArt(c);
     expect(closed).toEqual([`${b}.webp`]);
-    expect([a, b, c, d, e].filter((show) => art.artHere(show))).toEqual([a, c, d, e]);
+    expect([a, b, c].filter((show) => art.artHere(show))).toEqual([a, c]);
     await art.loadArt(b);
     expect(art.artHere(b)).toBe(true);
   });
