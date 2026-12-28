@@ -102,7 +102,7 @@ void main() {
   c += c * body * 0.55 * exp(-band * band);
   if (abs(dx) < 256.0 && p.y > 320.0 && p.y < 1152.0) c = mix(c, room * (1.0 + body * 0.55 * exp(-band * band)), textureLod(uPost, (p - vec2(${String(PART.left)}, 320)) / vec2(512, 832), 0.0).r);
   // Dusk is deeper where the time stands, and on from there to the left: its colours are richer, not only darker.
-  vec2 dusk = vec2(max(p.x - uEnd.w, 0.0) / 760.0, (p.y - 560.0) / 520.0);
+  vec2 dusk = vec2(max(p.x - uEnd.w, 0.0) / (760.0 * uFrom.z), (p.y - 560.0) / 520.0);
   float deeper = exp(-pow(dot(dusk, dusk), 1.4));
   c = pow(c, 1.0 + vec3(0.95, 1.30, 1.10) * deeper) * (1.0 - 0.22 * deeper);
   // At zero the low sun comes through once more, and all the gold with it.
