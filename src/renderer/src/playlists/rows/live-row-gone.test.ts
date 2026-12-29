@@ -217,5 +217,28 @@ describe('as the window opens on a show that is going, what is live is what is c
     await selectPresentation('p-first');
     await live(null, null);
     expect(useLibrary.getState().selectedId).toBe('p-first');
+    expect(await next(), 'Next starts what is open, as ever').toMatchObject({
+      type: 'goLive',
+      presentationId: 'p-first',
+      slideIndex: 0,
+    });
+  });
+
+  it('only a video up from the library, no slide: what the library opened stays open', async () => {
+    useEngine.setState({ state: null });
+    useLibrary.setState({ item: null });
+    await selectPresentation('p-first');
+    const state = initialEngineState();
+    const background = { mediaId: 'm-film' } as unknown as typeof state.layers.background;
+    useEngine.setState({ state: { ...state, layers: { ...state.layers, background } } });
+    await settled();
+    expect(useLibrary.getState().selectedId).toBe('p-first');
+  });
+
+  it('what is live not known yet: Next starts nothing over it', async () => {
+    useEngine.setState({ state: null });
+    useLibrary.setState({ item: null });
+    await selectPresentation('p-first');
+    expect(await next()).toBeUndefined();
   });
 });

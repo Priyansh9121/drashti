@@ -217,6 +217,8 @@ async function perform(action: OperatorAction, ui: OperatorUi): Promise<void> {
   const selectedIsLive = item === null && live?.presentationId != null && live.presentationId === selectedId;
   switch (action) {
     case 'next': {
+      // What is live is not known yet (the window just opened, or its state unread): nothing is started over it (a33).
+      if (!live) return;
       const starts = nextOpens(live, { selectedId, doc, item });
       if (starts === 'item' && item) return playItem(item.playlistId, item.id);
       if (starts === 'presentation' && doc)
