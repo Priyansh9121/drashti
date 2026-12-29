@@ -406,6 +406,15 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
     );
     await expect(rows).toHaveCount(ROWS, { timeout: 60_000 });
     expect(wrong).toEqual([]);
+  } catch (error) {
+    // What the window showed then, with the test's own output.
+    if (OUT) {
+      const win = await operatorPage(app);
+      await win.screenshot({ path: join(OUT, 'failed.png') });
+      const rows = win.getByTestId('open-playlist').getByTestId('playlist-item');
+      console.log(JSON.stringify((await rows.allTextContents()).slice(0, 8)));
+    }
+    throw error;
   } finally {
     await app.close();
     await old?.end();

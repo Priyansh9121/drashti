@@ -44,7 +44,7 @@ export interface AtOnce<T> {
    */
   change: <R extends Answer>(
     edit: Edit<T>,
-    ask: () => Promise<R>,
+    ask: (truth: T) => Promise<R>,
     then?: { read?: () => Promise<unknown>; refused?: (message: string) => void; undo?: Removal },
   ) => Change<R>;
 }
@@ -74,7 +74,7 @@ export function atOnce<T>(now: () => T, show: (list: T) => void): AtOnce<T> {
     },
     change: <R extends Answer>(
       given: Edit<T>,
-      ask: () => Promise<R>,
+      ask: (truth: T) => Promise<R>,
       {
         read,
         refused,
@@ -83,7 +83,6 @@ export function atOnce<T>(now: () => T, show: (list: T) => void): AtOnce<T> {
     ) => {
       // One of its own, for the same change made twice.
       const edit: Edit<T> = (list) => given(list);
-      const asked = inTurn(ask).catch((): Refused => ({ ok: false, message: NO_ANSWER }));
       if (over.length === 0) truth = now();
       over.push(edit);
       show(edit(now()));
@@ -105,7 +104,14 @@ export function atOnce<T>(now: () => T, show: (list: T) => void): AtOnce<T> {
         last = null;
         back(NO_ANSWER);
       }, ANSWER_MS);
-      const answer = asked.then((said) => {
+      // All in its turn: the next change is asked for once what became of this one is known here.
+      const answer = inTurn(async (): Promise<R | Refused> => {
+        let said: R | Refused;
+        try {
+          said = await ask(truth);
+        } catch {
+          said = { ok: false, message: NO_ANSWER };
+        }
         clearTimeout(late);
         const inTime = over.includes(edit);
         if (!said.ok) {

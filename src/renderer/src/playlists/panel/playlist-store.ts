@@ -254,7 +254,7 @@ type Then = Omit<Parameters<typeof rows.change>[2] & object, 'refused'> & { refu
 function change<T>(
   list: AtOnce<T>,
   edit: (now: T) => T,
-  ask: () => Promise<PlaylistResult>,
+  ask: (truth: T) => Promise<PlaylistResult>,
   { refused, ...then }: Then,
 ) {
   const made = list.change(edit, ask, {
@@ -1303,7 +1303,16 @@ function moveRows(openId: string, ids: string[], to: number, text: string) {
     .items.flatMap((i, at) => (ids.includes(i.id) ? [{ id: i.id, at }] : []));
   const from = places.map((p) => p.at);
   const moved = places.map((p) => p.id);
-  const move = change(rows, inPlaylist(openId, placed(ids, to)), () => api().moveItems(openId, ids, to), {
+  // Under the row it was put under, should a change made before this one be refused and its rows be back above.
+  const chosen = new Set(ids);
+  const under = usePlaylists.getState().items.filter((i) => !chosen.has(i.id))[to - 1]?.id;
+  const place = (now: readonly PlaylistItemInfo[]): number => {
+    const at = to === 0 ? 0 : now.filter((i) => !chosen.has(i.id)).findIndex((i) => i.id === under) + 1;
+    return at === 0 ? to : at;
+  };
+  const edit = inPlaylist(openId, (now) => placed(ids, place(now))(now));
+  const ask = (truth: Rows) => api().moveItems(openId, ids, truth.of === openId ? place(truth.items) : to);
+  const move = change(rows, edit, ask, {
     read: readAfterChange(),
     undo: {
       text,
