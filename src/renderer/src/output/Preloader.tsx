@@ -8,6 +8,7 @@ import type { Size } from '../../../shared/screens/scaling';
 import { useBigMomentsAhead } from '../render/transition/big-moments/big-moment-ahead';
 import { deckClip, pointedBeside, usePointedClip } from '../render/video/start/clips-ahead';
 import { DeckClipAhead } from '../render/deck/DeckStep';
+import { letGoWhenGone } from '../render/lower-third/max/gpu-release';
 import { useMediaAttempt } from '../render/video/media-attempts';
 import { useSharpCopy } from '../render/slide/picture-looks';
 import { decodeSlideImage } from '../render/slide/slide-image-decoding';
@@ -77,6 +78,7 @@ function PreloadVideo({ mediaId, attempt }: { mediaId: string; attempt: number }
   const [state, setState] = useState<LoadState>('loading');
   return (
     <video
+      ref={letGoWhenGone}
       src={mediaUrl(mediaId, attempt)}
       muted
       playsInline

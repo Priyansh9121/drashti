@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { sizeCanvas } from '../lower-third/max/gpu-release';
+import { GPU_RELEASE_AFTER_MS, letGoWhenGone, sizeCanvas } from '../lower-third/max/gpu-release';
 import { createHallMoveBackend } from '../transition/hall-moves';
 import { createWhirlwindBackend31 } from '../transition/big-moments/whirlwind';
 import three from '../transition/big-moments/output-effect-three.ts?raw';
@@ -104,5 +104,55 @@ describe('a canvas has its size before its graphics context', () => {
 
   it('leaves the pixel ratio of the three.js drawing as it is: setting it sets the size again', () => {
     expect(three).not.toMatch(/setPixelRatio\(/u);
+  });
+});
+
+describe('what has left the page', () => {
+  const video = () => {
+    const told: string[] = [];
+    const el = {
+      isConnected: false,
+      pause: () => told.push('pause'),
+      removeAttribute: (name: string) => told.push(name),
+      load: () => told.push('load'),
+    };
+    return { told, el: el as unknown as HTMLVideoElement & { isConnected: boolean } };
+  };
+  const canvas = (isConnected: boolean) =>
+    ({ isConnected, width: 1920, height: 1080, getContext: () => null }) as unknown as HTMLCanvasElement;
+
+  it('lets go of a video’s file and a canvas’s picture, once frames without them are on the screen', () => {
+    vi.useFakeTimers();
+    try {
+      const { told, el } = video();
+      const drawn = canvas(false);
+      letGoWhenGone(el)?.();
+      letGoWhenGone(drawn)?.();
+      vi.advanceTimersByTime(GPU_RELEASE_AFTER_MS - 1);
+      expect(told).toEqual([]);
+      expect(drawn.width).toBe(1920);
+      vi.advanceTimersByTime(1);
+      expect(told).toEqual(['pause', 'src', 'load']);
+      expect([drawn.width, drawn.height]).toEqual([0, 0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves alone what is on the page, or on it again', () => {
+    vi.useFakeTimers();
+    try {
+      const { told, el } = video();
+      Object.assign(el, { isConnected: true });
+      const drawn = canvas(true);
+      letGoWhenGone(el)?.();
+      letGoWhenGone(drawn)?.();
+      vi.advanceTimersByTime(GPU_RELEASE_AFTER_MS);
+      expect(told).toEqual([]);
+      expect(drawn.width).toBe(1920);
+      expect(letGoWhenGone(null)).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -19,6 +19,27 @@ export function leaveThenRelease(element: { remove(): void } | null, release: ()
 }
 
 /**
+ * For a video or a canvas that the page draws (a `ref`): once it has left, its file and decoder, or its picture, are let
+ * go. Only taken off, it keeps them until the page is next cleared up, and a hall's page, which makes next to nothing,
+ * is not for many minutes: one more was held after every Next, lower third and timer (alpha.33). One that is on the page
+ * again by then keeps all of its own.
+ */
+export function letGoWhenGone(el: HTMLVideoElement | HTMLCanvasElement | null): (() => void) | undefined {
+  if (!el) return undefined;
+  return () => {
+    leaveThenRelease(null, () => {
+      if (el.isConnected) return;
+      if ('getContext' in el) el.width = el.height = 0;
+      else {
+        el.pause();
+        el.removeAttribute('src');
+        el.load();
+      }
+    });
+  };
+}
+
+/**
  * A canvas's size, set only where it differs. Every canvas has its size before its graphics context: a size set after
  * it, even the one it has, makes the page wait for the graphics chip (10 to 27 ms, and more on a busy one).
  */
