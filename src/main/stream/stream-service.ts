@@ -1272,7 +1272,7 @@ export class StreamService {
       const places = this.placesOf(profile);
       if (places.ok) worker.send({ type: 'live', url: profile.url, key: places.key, more: places.more });
     }
-    if (this.recordWanted && this.recording.file) worker.send(this.recordMessage());
+    if (this.recordWanted) worker.send(this.recordMessage());
   }
 
   /**
@@ -1615,12 +1615,15 @@ export class StreamService {
     return { ok: true, status: this.status() };
   }
 
+  /** Names given to a worker: one still coming up has not made its file yet. */
+  private readonly namesGiven = new Set<string>();
+
   /** A new recording file's name: Drashti and the local date and time. */
   private nextFile(): string {
-    const folder = this.recording.folder ?? '';
-    let file = join(folder, `Drashti ${fileStamp(new Date(this.deps.now()))}.mkv`);
-    for (let n = 2; existsSync(file); n++)
-      file = join(folder, `Drashti ${fileStamp(new Date(this.deps.now()))} (${n}).mkv`);
+    const first = join(this.recording.folder ?? '', `Drashti ${fileStamp(new Date(this.deps.now()))}`);
+    let file = `${first}.mkv`;
+    for (let n = 2; existsSync(file) || this.namesGiven.has(file); n++) file = `${first} (${String(n)}).mkv`;
+    this.namesGiven.add(file);
     return file;
   }
 
