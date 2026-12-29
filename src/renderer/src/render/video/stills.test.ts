@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as Stills from './stills';
 
 const show = vi.hoisted(() => ({ up: false, changed: [] as (() => void)[] }));
 vi.mock('../../engine/show-up', () => ({ showUpNow31: () => show.up }));
@@ -35,15 +36,15 @@ class Video extends EventTarget {
     looked.push(to);
     this.say('seeked');
   }
-  pause() {}
-  load() {}
-  removeAttribute() {}
+  pause = vi.fn();
+  load = vi.fn();
+  removeAttribute = vi.fn();
 }
 
 const drawnAt = (at: number) => ({ at, data: new Uint8ClampedArray(3200).fill(at >= litFrom ? 200 : 0) });
 let kept: number[] = [];
 const saveStill = vi.fn(() => Promise.resolve({ ok: true }));
-let stills: typeof import('./stills');
+let stills: typeof Stills;
 
 const settled = async () => {
   for (let i = 0; i < 200; i++) await Promise.resolve();

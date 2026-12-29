@@ -3,6 +3,7 @@ import { mediaUrl, STILL_WIDTH, stillUrl } from '../../../../shared/video-and-so
 import { useEngine } from '../../engine/engine-store';
 import { showUpNow31 } from '../../engine/show-up';
 import { readPersisted, writePersisted } from '../../ui/panels/persist';
+import { engineNow } from '../timer/clock';
 import { mediaReadyVersion, subscribeMediaReady } from './media-attempts';
 
 /*
@@ -181,8 +182,7 @@ async function drawStill(mediaId: string, signal: AbortSignal, attempt: number):
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('no canvas');
-    // eslint-disable-next-line no-restricted-properties -- how long the looking has taken: not a frame of the show
-    const started = performance.now();
+    const started = engineNow();
     ctx.drawImage(v, 0, 0, width, height);
     let best = litShare(ctx, width, height);
     if (best < LIT_ENOUGH && Number.isFinite(v.duration)) {
@@ -190,8 +190,7 @@ async function drawStill(mediaId: string, signal: AbortSignal, attempt: number):
       for (const share of FURTHER_IN) {
         const place = v.duration * share;
         if (place <= at) continue;
-        // eslint-disable-next-line no-restricted-properties -- as above
-        if (performance.now() - started > LOOKING_MS) break;
+        if (engineNow() - started > LOOKING_MS) break;
         const there = once(v, 'seeked', signal);
         v.currentTime = place;
         await there;
