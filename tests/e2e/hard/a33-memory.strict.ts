@@ -15,6 +15,7 @@ import {
   outputPage,
   outputReady,
   type PageGlobals,
+  relaunchApp,
   setUpScreen,
 } from '../helpers/helpers';
 
@@ -229,6 +230,28 @@ test('an animated timer that has gone leaves no picture of the whole screen behi
   const { canvases } = await held(hall);
   await app.close();
   expect(canvases, 'canvases off the page that still hold their picture').toEqual([]);
+});
+
+test('the opening’s film is let go once the opening has gone', async () => {
+  test.setTimeout(180_000);
+  const first = await launchApp();
+  const before = await operatorPage(first.app);
+  await operatorReady(before);
+  await before.evaluate(() => (globalThis as PageGlobals).drashti.opening.setChoice({ film: 'doors' }));
+  await first.app.close();
+  const { app } = await relaunchApp(first.userData, {
+    DRASHTI_TEST_OPENING: '1',
+    DRASHTI_TEST_MOTION_AT_START: 'lively',
+  });
+  const win = await operatorPage(app);
+  await know(win);
+  await win.locator('video[data-opening-clip]').waitFor({ state: 'attached', timeout: 20_000 });
+  await expect(win.getByTestId('opening')).toHaveCount(0, { timeout: 30_000 });
+  await letTimePass(win, 1500, 'the window is there');
+  await said(app, 'after the opening', { win });
+  const { videos: left } = await held(win);
+  await app.close();
+  expect(left, 'films off the page that are still held').toEqual([]);
 });
 
 /* By hand: A33_REST=1. What stands in memory with a hall open and nothing up, by what holds it; what a clearing-up takes. */

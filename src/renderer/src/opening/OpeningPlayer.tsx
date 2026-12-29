@@ -5,6 +5,7 @@ import {
   type OpeningPlan,
   openingTimesOf,
 } from '../../../shared/wallpapers/opening';
+import { letGoWhenGone } from '../render/lower-third/max/gpu-release';
 import { cx } from '../ui/drawing/cx';
 import { Art } from '../ui/drawing/Art';
 import { LitLamp } from '../ui/drawing/Mark';
@@ -473,6 +474,7 @@ export function OpeningPlayer({
         // The push-in clip over the photo (alpha.28): the photo's own box (both are 3:2, shown whole), silent.
         <video
           key={clipUrl}
+          ref={letGoWhenGone}
           data-opening-clip=""
           src={clipUrl}
           muted
