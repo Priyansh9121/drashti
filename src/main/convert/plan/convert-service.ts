@@ -911,10 +911,10 @@ export class ConvertService {
     return this.jobs.find((j) => j.state === 'waiting' && (this.heldUntil.get(j.id) ?? 0) <= now);
   }
 
-  /** Whether a save somebody asked for (Trim on a row, Edit Video's Save, Export clip…, Combine videos…) may go now. */
+  /** Whether a save somebody asked for (Trim on a row, Save as MP4…, Edit Video's Save, Export clip…) may go now. */
   private saveReady(): boolean {
-    return (
-      this.files.some(({ waitForShow }) => waitForShow === 'playing') && this.waitFor('playing') === null
+    return this.files.some(
+      ({ waitForShow: waits }) => (waits === 'playing' || !waits) && this.waitFor(waits) === null,
     );
   }
 
