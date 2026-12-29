@@ -19,6 +19,9 @@ function devInlineScripts(): Plugin {
   };
 }
 
+/** Left out: what runs a PDF's own scripts, which Drashti never does, and the decoders for a browser without WebAssembly. */
+const PDFJS_UNUSED = /^quickjs-eval\.|_nowasm_fallback\.js$/u;
+
 /**
  * pdf.js's own data for the pictures window (Session 15): the fonts a PDF can name without embedding
  * them (with their licences) and its image decoders, copied into the build as they are. The window
@@ -31,7 +34,7 @@ function pdfjsData(): Plugin {
     generateBundle() {
       for (const folder of ['standard_fonts', 'wasm', 'cmaps']) {
         const dir = resolve('node_modules/pdfjs-dist', folder);
-        for (const name of readdirSync(dir))
+        for (const name of readdirSync(dir).filter((n) => !PDFJS_UNUSED.test(n)))
           this.emitFile({
             type: 'asset',
             fileName: `pdfjs/${folder}/${name}`,
