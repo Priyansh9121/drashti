@@ -19,6 +19,7 @@ import {
 } from '../helpers/helpers';
 import { PLAIN_COLOURS } from '../helpers/seeing/pixels';
 import { engineState, holdClock } from '../helpers/shows/placeholder-slides';
+import { NO_GEOMETRY } from '../../../src/shared/screens/screen-geometry';
 import { holdContexts, loseContexts } from '../stream/webgl-reading';
 
 /*
@@ -172,6 +173,28 @@ async function comesBack(show: TimerShow, moment: number, before: readonly numbe
   return far;
 }
 
+/** The process that draws for Drashti stops, and Chromium starts another (as in screens/gpu-crash.spec.ts). */
+const stopGraphics = () =>
+  app.evaluate(
+    ({ app: electronApp, BrowserWindow }) =>
+      new Promise<void>((resolve) => {
+        // On Main's own turn: no Node timer made inside the call (tests/rules/e2e-tools/e2e-main-evaluate.test.ts).
+        setImmediate(() => {
+          const gone = (_e: unknown, details: { type: string }) => {
+            if (details.type !== 'GPU') return;
+            electronApp.removeListener('child-process-gone', gone);
+            resolve();
+          };
+          electronApp.on('child-process-gone', gone);
+          const w = new BrowserWindow({ show: false });
+          void w.webContents.loadURL('chrome://gpucrash').catch(() => undefined);
+          setTimeout(() => {
+            if (!w.isDestroyed()) w.destroy();
+          }, 5000);
+        });
+      }),
+  );
+
 /** A31_COST=1 measures what each show costs, and does nothing else. */
 const COST = process.env['A31_COST'] === '1';
 
@@ -218,24 +241,7 @@ for (const show of some(EACH_WAY))
     });
     const moment = await up(show);
     const before = await settled(moment);
-    await app.evaluate(
-      ({ app: electronApp, BrowserWindow }) =>
-        new Promise<void>((resolve) => {
-          setImmediate(() => {
-            const gone = (_e: unknown, details: { type: string }) => {
-              if (details.type !== 'GPU') return;
-              electronApp.removeListener('child-process-gone', gone);
-              resolve();
-            };
-            electronApp.on('child-process-gone', gone);
-            const w = new BrowserWindow({ show: false });
-            void w.webContents.loadURL('chrome://gpucrash').catch(() => undefined);
-            setTimeout(() => {
-              if (!w.isDestroyed()) w.destroy();
-            }, 5000);
-          });
-        }),
-    );
+    await stopGraphics();
     const far = await comesBack(show, moment, before);
     note({ show, said: await hall.evaluate(() => (globalThis as { a33Lost?: unknown }).a33Lost) });
     // Other digits too: those made before the stop and not drawn since.
@@ -243,6 +249,36 @@ for (const show of some(EACH_WAY))
     note({ show, otherDigits: Number(apart(before, other).toFixed(4)) });
     expect(far.at(-1), `${show}: how much of it is not as it was, ${far.join(' ')}`).toBeLessThan(0.005);
   });
+
+test('The graphics process stops: the edge that two projectors share is as dark as before', async () => {
+  test.skip(COST, 'only the cost is asked for');
+  await win.evaluate(async () => {
+    const { screens } = (globalThis as PageGlobals).drashti;
+    const [screen] = (await screens.get()).groups.flatMap((g) => g.screens);
+    const set = await screens.updateScreen(screen?.id ?? '', {
+      geometry: { ...NO_GEOMETRY, blend: { left: 0, right: 288, gamma: 2.2, curve: 2 } },
+    });
+    if (!set.ok) throw new Error(set.message);
+  });
+  const ramp = hall.getByTestId('blend-ramp');
+  await expect(ramp).toHaveCount(1);
+  /** How dark it is from its inner side to the screen's edge. */
+  const dark = () =>
+    ramp.evaluate((canvas: HTMLCanvasElement) => {
+      const copy = document.createElement('canvas');
+      [copy.width, copy.height] = [8, 1];
+      const ctx = copy.getContext('2d', { willReadFrequently: true });
+      ctx?.drawImage(canvas, 0, 0, 8, 1);
+      return Array.from(ctx?.getImageData(0, 0, 8, 1).data ?? []).filter((_, i) => i % 4 === 3);
+    });
+  const before = await dark();
+  expect(Math.max(...before)).toBeGreaterThan(200);
+  await stopGraphics();
+  await letTimePass(hall, 3000, 'another graphics process starts, and gives the canvases back');
+  const after = await dark();
+  note({ ramp: { before, after } });
+  expect(after).toEqual(before);
+});
 
 test('What a frame of each show costs', async () => {
   test.skip(!COST, 'asked for by A31_COST=1');
