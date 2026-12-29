@@ -713,6 +713,42 @@ describe('a slide whose Timer ticks while a change runs', () => {
     expect(legacy?.paint(0.4, 0.4, size)).toBe('pending');
     legacy?.dispose();
   });
+  it.each([
+    ['its digits', undefined],
+    ['a hall of another size', { width: 960, height: 540 }],
+  ] as const)(
+    'never leaves the last picture over the words that fade meanwhile: %s',
+    async (_why, resized) => {
+      const tick = ticking(),
+        x = fixture();
+      const binding = bindTransitionShader(x.options, x.capture, x.factory);
+      const layers = {
+        in: null,
+        out: null,
+        wordsIn: x.incoming[0] ?? null,
+        wordsOut: x.outgoing[0] ?? null,
+        effects: x.options.host,
+      };
+      const words = () => [layers.wordsIn, layers.wordsOut].map((part) => Number(part?.style.opacity));
+      const at = (progress: number, to: typeof size = size) => {
+        paintCatalogueLayers(layers, 'gl-ripple', progress, to, 1000);
+      };
+      at(0.2);
+      await decoded();
+      at(0.25);
+      expect(x.canvas.style.display).toBe('');
+      expect(words()).toEqual([0, 0]);
+      if (!resized) tick();
+      at(0.3, resized);
+      // The words are drawn by the page itself until the new pictures come: the canvas's would be seen twice.
+      expect(words().every((opacity) => opacity > 0)).toBe(true);
+      expect(x.canvas.style.display).toBe('none');
+      await decoded();
+      expect(x.canvas.style.display).toBe('');
+      expect(words()).toEqual([0, 0]);
+      binding?.dispose();
+    },
+  );
 });
 
 describe.each([

@@ -262,7 +262,12 @@ export function bindTransitionShader(
       else fadesFrom ??= wordProgress;
       const stays =
         !options.unseen && isHallMove(options.shader) && fadesFrom !== null && wordProgress > fadesFrom + 0.1;
-      if (!images) return 'pending';
+      if (!images) {
+        // Taken again part-way (a Timer's next second, another size): the slides fade meanwhile, and what was drawn of
+        // them before must not stand over that.
+        options.canvas.style.display = 'none';
+        return 'pending';
+      }
       const make =
         factory ??
         (drawsWholeSlides(options.shader)
