@@ -32,7 +32,7 @@ export function connectSound(): void {
     useSound.setState({ view });
   });
   // Simple Mode's menu has them too (Session 56: the owner's Trim, as in Pro Mode).
-  addFileMenuItems(soundMenuItems, { simple: true });
+  addFileMenuItems(soundMenuItems, { simple: true, at: 'more' });
 }
 
 /** Audio's Music steps aside switch (K). */

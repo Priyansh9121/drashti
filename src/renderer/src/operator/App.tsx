@@ -375,7 +375,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
   // A message changed in its own small window (alpha.28, P11): its Undo is here.
   useEffect(() => connectToolWindowChanges(), []);
   // Pin to the quick bar (Session 55, Part 8) in the one right-click menu, while Pro Mode's window is up.
-  useEffect(() => addFileMenuItems(quickMenuItems), []);
+  useEffect(() => addFileMenuItems(quickMenuItems, { at: 'more' }), []);
   // Print words… and Save words as PDF… (a singers' sheet, alpha.22) on a library presentation, Pro Mode's only.
   useEffect(() => addWordsPrintToMenu(), []);
   // Files dropped anywhere on the window are imported, as on the presentation list (which takes

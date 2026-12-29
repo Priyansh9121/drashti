@@ -12,24 +12,25 @@ import { Scissors } from '../ui/drawing/icons';
 /** A loudness said plainly: "−23.4 LUFS". */
 const lufsWords = (lufs: number) => `${lufs < 0 ? '−' : ''}${Math.abs(lufs).toFixed(1)} LUFS`;
 
-/** What a file's Even loudness does now, in a sentence (the notice after its tick is changed). */
+/** What a file's Same volume as the others does now, in a sentence (the notice after its tick is changed). */
 export function evenWords(name: string, r: FileSoundView): string {
   if (!r.even) return `“${name}” plays as it is in its file, at its own loudness.`;
-  if (!r.measured) return `“${name}” plays at the even loudness once Drashti has measured it, in a moment.`;
-  if (r.lufs === null) return `“${name}” has no sound to even out.`;
+  if (!r.measured)
+    return `“${name}” plays at the same volume as the others once Drashti has measured it, in a moment.`;
+  if (r.lufs === null) return `“${name}” has no sound to make louder or quieter.`;
   const by = Math.abs(r.gainDb);
   const change =
     by < 0.1
-      ? 'already at the even level'
+      ? 'already as loud as the others'
       : `played ${by.toFixed(1)} dB ${r.gainDb > 0 ? 'louder' : 'quieter'}`;
-  return `“${name}” plays at the even loudness (${lufsWords(EVEN_LOUDNESS_LUFS)}): it measured ${lufsWords(r.lufs)}, so it is ${change}.`;
+  return `“${name}” plays at the same volume as the others (${lufsWords(EVEN_LOUDNESS_LUFS)}): it measured ${lufsWords(r.lufs)}, so it is ${change}.`;
 }
 
 /** A point said as the Trim dialog says it ("1:05.5"), or the file's own start or end. */
 const pointWords = (ms: number | null, end: boolean) =>
   ms === null || (!end && ms === 0) ? (end ? 'its end' : 'its start') : markerTime(ms);
 
-/** Where a video plays now, past its black and silence (Trim black and silence's notice). */
+/** Where a video plays now, past its black and silence (Cut the silent start and end's notice). */
 export function trimmedWords(
   name: string,
   points: { startMs: number; endMs: number | null },
@@ -42,8 +43,8 @@ export function trimmedWords(
 }
 
 /**
- * The one menu's items for a video or a sound (files/file-menu.ts: added after Trim): Trim black and silence for a
- * video, and Even loudness, ticked while it plays at the even level. Only where Trim is offered (a file there to play).
+ * The one menu's items for a video or a sound (files/file-menu.ts: added after Trim): Cut the silent start and
+ * end for a video, and Same volume as the others, ticked while it plays at the even level. Only where Trim is offered (a file there to play).
  */
 export function soundMenuEntries(
   target: FileTarget,
@@ -60,7 +61,8 @@ export function soundMenuEntries(
     ...(target.kind === 'video'
       ? [
           {
-            label: 'Trim black and silence',
+            label: 'Cut the silent start and end',
+            note: 'It begins with its first picture or sound and stops after the last. The file stays whole.',
             icon: Scissors,
             onSelect: () => {
               act.trim(mediaId, target.name);
@@ -69,7 +71,8 @@ export function soundMenuEntries(
         ]
       : []),
     {
-      label: 'Even loudness',
+      label: 'Same volume as the others',
+      note: 'Every video and sound plays about as loud as the next. Untick it to play this one as it is.',
       checked: !off,
       onSelect: () => {
         act.even(mediaId, target.name, off);

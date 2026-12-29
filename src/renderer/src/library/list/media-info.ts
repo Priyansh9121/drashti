@@ -47,5 +47,5 @@ let added = false;
 export function addMediaInfoToMenu(): void {
   if (added) return;
   added = true;
-  addFileMenuItems((target) => mediaInfoItems(target), { simple: true });
+  addFileMenuItems((target) => mediaInfoItems(target), { simple: true, at: 'more' });
 }

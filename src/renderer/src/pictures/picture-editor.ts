@@ -30,8 +30,10 @@ async function savePictureOf(mediaId: string, name: string, onSlide?: OnSlide): 
 
 /** Save picture… in the one right-click menu, while the operator window is open (Session 55, Part 5). */
 export const addSavePictureToMenu = () =>
-  addFileMenuItems((target) =>
-    savePictureItems(target, (mediaId, name, onSlide) => {
-      void savePictureOf(mediaId, name, onSlide);
-    }),
+  addFileMenuItems(
+    (target) =>
+      savePictureItems(target, (mediaId, name, onSlide) => {
+        void savePictureOf(mediaId, name, onSlide);
+      }),
+    { at: 'more' },
   );

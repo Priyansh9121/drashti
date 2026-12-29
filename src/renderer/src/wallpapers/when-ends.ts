@@ -16,7 +16,8 @@ import { pushRemoval } from '../library/undo/undo';
 import { useNotice } from '../operator/actions';
 import { usePlaylists } from '../playlists/panel/playlist-store';
 import { engineNow } from '../render/timer/clock';
-import type { MenuEntry } from '../ui/dialogs/Menu';
+import { type MenuEntry, menuGroup } from '../ui/dialogs/menu-group';
+import { Repeat } from '../ui/drawing/icons';
 
 /*
  * When a video ends (Session 55, Part 6, A): in each video's row's menu (the one right-click menu, Part 14), Wallpaper
@@ -45,18 +46,19 @@ export async function setWhenEnds(itemId: string, name: string, to: WhenEnds): P
   });
 }
 
-/** The menu's choices for a video's row in a playlist: the four, the row's ticked. None for anything else. */
+/** The menu's When it ends for a video's row in a playlist, the four choices behind it. None for anything else. */
 export function whenEndsEntries(target: FileTarget): MenuEntry[] {
   if (target.kind !== 'video' || target.place !== 'playlist' || target.itemId === undefined) return [];
   const itemId = target.itemId;
   const now = whenEndsOf(itemId);
   if (now === null) return [];
-  return WHEN_ENDS.map((w) => ({
-    label: `When it ends: ${WHEN_ENDS_NAMES[w]}`,
+  const choices = WHEN_ENDS.map((w) => ({
+    label: WHEN_ENDS_NAMES[w],
     checked: w === now,
-    radio: true,
+    radio: true as const,
     onSelect: () => void setWhenEnds(itemId, target.name, w),
   }));
+  return [menuGroup('When it ends', Repeat, choices, WHEN_ENDS_NAMES[now])];
 }
 
 let added = false;

@@ -53,7 +53,7 @@ let added = false;
 export function addSoundPictureToMenu(): void {
   if (added) return;
   added = true;
-  addFileMenuItems((target) => soundPictureItems(target));
+  addFileMenuItems((target) => soundPictureItems(target), { at: 'more' });
 }
 
 /** How long after the last change a file's settings are kept (a slider dragged sends one keep, not a hundred). */

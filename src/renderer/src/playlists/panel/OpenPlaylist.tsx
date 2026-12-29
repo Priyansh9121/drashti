@@ -1180,6 +1180,7 @@ const PlaylistRow = memo(function PlaylistRow({
         data-testid="playlist-item"
         // One click puts it up (Session 55): a show control, which never fades.
         data-show-control
+        data-puts-up={group || item.kind === 'header' || item.kind === 'placeholder' ? undefined : ''}
         data-kind={item.kind}
         data-item-id={item.id}
         data-marked={marked ? 'true' : undefined}

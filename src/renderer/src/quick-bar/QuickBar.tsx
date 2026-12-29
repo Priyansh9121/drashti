@@ -74,6 +74,7 @@ export function QuickBar({
             key={pinKey(pin)}
             type="button"
             data-show-control
+            data-puts-up
             data-testid="quick-pin"
             data-quick-kind={pin.kind}
             title={`${pin.label} (${key})`}

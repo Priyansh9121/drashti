@@ -72,7 +72,7 @@ function CuedFrame({ id, ready, preparing }: { id: string; ready: boolean; prepa
 }
 
 export function VideoCueStrip() {
-  useEffect(() => addFileMenuItems(cueMenu), []);
+  useEffect(() => addFileMenuItems(cueMenu, { at: 'more' }), []);
   const cue = useEngine((s) => s.state?.videoCue);
   const mode = useMode((s) => s.mode);
   if (!cue || mode !== 'pro') return null;

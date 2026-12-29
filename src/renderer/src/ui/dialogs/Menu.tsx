@@ -17,7 +17,7 @@ import type { ButtonProps, ButtonSize, ButtonVariant } from '../buttons/Button';
 import { Button, IconButton } from '../buttons/Button';
 import { cx } from '../drawing/cx';
 import type { Icon } from '../drawing/icons';
-import { Check } from '../drawing/icons';
+import { Check, ChevronLeft, ChevronRight } from '../drawing/icons';
 import { Kbd } from '../drawing/Kbd';
 import { budMenu31 } from '../buttons/goo-menu';
 import { leave, useArrival } from '../movement/motion';
@@ -25,6 +25,7 @@ import { onPagePress } from '../buttons/page-press';
 import { ownNames } from '../own-names';
 import { leaveTransient } from '../movement/transient-motion';
 import { Tooltip } from '../panels/Tooltip';
+import type { MenuEntry } from './menu-group';
 
 /*
  * Small menus: one under a button, or one at the pointer (right-click).
@@ -33,31 +34,12 @@ import { Tooltip } from '../panels/Tooltip';
  * focus ring. Closing gives the focus back to what opened the menu (unless
  * a choice or a click put it somewhere else), and Esc closes only the menu,
  * never the dialog or editor under it (Session 25).
+ * An entry with choices behind it (menu-group.ts) shows them in the menu's
+ * own place, so a finger and a small window have them as a mouse does; the
+ * first entry there goes back, as the left arrow key does.
  */
 
-export interface MenuEntry {
-  label: string;
-  onSelect: () => void;
-  danger?: boolean;
-  icon?: Icon;
-  disabled?: boolean;
-  kbd?: string;
-  /** A line above this entry, starting a new group. */
-  separatorBefore?: boolean;
-  /**
-   * Ticked or not (Session 55): a switch, said as a checkbox, which choosing turns the other way (Part 7: a file's
-   * Even loudness); or, with `radio`, one of a few choices, ticked when it is the one in use, said as a radio choice
-   * (Part 6: a video's When it ends). A tick shows in the icon's place. Left out: an ordinary entry.
-   */
-  checked?: boolean;
-  /** With `checked`: one of a few choices (a radio choice to a screen reader), not a switch. */
-  radio?: true;
-  /**
-   * A short line under its words, saying what it is (Session 56: New's playlist, folder and smart playlist); a screen
-   * reader hears it as the entry's description, its name staying its words.
-   */
-  note?: string;
-}
+export type { MenuEntry };
 
 export interface MenuPlace {
   x: number;
@@ -93,7 +75,7 @@ function keyOf31(button: Element | null): Key31 | null {
 export function Menu({
   at,
   label,
-  entries,
+  entries: all,
   onClose,
   goo = false,
 }: {
@@ -121,6 +103,13 @@ export function Menu({
   const [placed, setPlaced] = useState(false);
   // The entries' notes, for a screen reader (Session 56).
   const notesId = useId();
+  // Whose choices show: an entry's by its label, or the menu's own.
+  const [inside, setInside] = useState<string | null>(null);
+  const opened = inside === null ? undefined : all.find((entry) => entry.entries && entry.label === inside);
+  const entries: readonly MenuEntry[] = opened?.entries ?? all;
+  const shown = useRef<string | null>(null);
+  // Gone into by this press: the second half of a double-click is no choice in what has just come under the pointer.
+  const wentIn = useRef(false);
   const [place, setPlace] = useState(at);
   // Taller than the window (the text at 200%, a short window), as placed: only then it scrolls inside itself (bh-opui,
   // 16 Dec). A scroller around a menu that fits showed classic scrollbars (Windows) at its entrance's first frame (O38).
@@ -165,18 +154,34 @@ export function Menu({
     // operator window): one that fits never sets it, so it draws as in alpha.28.
     if ((ref.current?.offsetHeight ?? 0) > window.innerHeight - 8) setTall(true);
     setPlaced(true);
-    setPlace({
-      x: Math.max(4, Math.min(at.x, window.innerWidth - box.width - 4)),
-      y: Math.max(4, Math.min(at.y, window.innerHeight - box.height - 4)),
+    const was = shown.current;
+    shown.current = inside;
+    // Into an entry's choices and back, it stays where it stands.
+    setPlace((now) => {
+      const from = was === inside ? at : now;
+      return {
+        x: Math.max(4, Math.min(from.x, window.innerWidth - box.width - 4)),
+        y: Math.max(4, Math.min(from.y, window.innerHeight - box.height - 4)),
+      };
     });
     // The first choice, or (when none can be chosen) the menu itself: the keyboard is always in the
     // menu while it is open, never left on the row where the arrows would move the show.
-    if (!ref.current?.contains(document.activeElement))
-      (ref.current?.querySelector<HTMLButtonElement>('button:not([disabled])') ?? ref.current)?.focus();
+    // Gone into an entry's choices: on the one in use, or the first after the way back; and back, on that entry.
+    const menu = ref.current;
+    if (was !== inside) {
+      const buttons = [...(menu?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? [])];
+      const on =
+        inside === null
+          ? buttons.find((b) => b.dataset['group'] === was)
+          : (buttons.find((b) => b.getAttribute('aria-checked') === 'true' && b.role === 'menuitemradio') ??
+            buttons[1]);
+      (on ?? buttons[0] ?? menu)?.focus();
+    } else if (!menu?.contains(document.activeElement))
+      (menu?.querySelector<HTMLButtonElement>('button:not([disabled])') ?? menu)?.focus();
     // Again once `tall` is set, before it is painted: placed with its scroller, a classic scrollbar's width in it
     // (sc-review-2); `tall` is never set back. And again as a choice comes in late (a film's Reset to original): low in
     // the window the last one was pushed out of it. The keyboard stays on the choice it is on.
-  }, [at, tall, entries.length]);
+  }, [at, tall, entries.length, inside]);
 
   useLayoutEffect(() => {
     const node = ref.current;
@@ -226,10 +231,13 @@ export function Menu({
     };
     window.addEventListener('keydown', keys, true);
     window.addEventListener('blur', blur);
+    // The window made larger or smaller (its own buttons, never a press on the page): it is no longer beside its thing.
+    window.addEventListener('resize', blur);
     return () => {
       stopHearing();
       window.removeEventListener('keydown', keys, true);
       window.removeEventListener('blur', blur);
+      window.removeEventListener('resize', blur);
     };
   }, [button]);
 
@@ -249,6 +257,15 @@ export function Menu({
       return;
     }
     if (MENU_KEYS.has(e.key) && !(onChoice && e.key === 'Enter')) e.preventDefault();
+    if (e.key === 'ArrowLeft' && opened) {
+      setInside(null);
+      return;
+    }
+    const door = (e.target as HTMLElement).dataset['group'];
+    if (e.key === 'ArrowRight' && door !== undefined) {
+      setInside(door);
+      return;
+    }
     const buttons = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? [])];
     if (buttons.length === 0) return;
     const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -262,16 +279,21 @@ export function Menu({
   };
 
   const choices = entries.map((entry, index) => {
+    const door = entry.entries !== undefined;
     // A switch shows its tick where an icon goes.
     const IconShape = entry.checked === undefined ? entry.icon : entry.checked ? Check : undefined;
     const noteId = entry.note === undefined ? undefined : `${notesId}-${String(index)}`;
     return (
       <Fragment key={entry.label}>
-        {entry.separatorBefore && <div role="separator" className={MENU_SEPARATOR} />}
+        {entry.separatorBefore && (index > 0 || opened) && (
+          <div role="separator" className={MENU_SEPARATOR} />
+        )}
         <button
           type="button"
           role={entry.checked === undefined ? 'menuitem' : entry.radio ? 'menuitemradio' : 'menuitemcheckbox'}
           aria-checked={entry.checked}
+          aria-haspopup={door ? 'menu' : undefined}
+          data-group={door ? entry.label : undefined}
           aria-label={noteId === undefined ? undefined : entry.label}
           aria-describedby={noteId}
           disabled={entry.disabled}
@@ -283,7 +305,13 @@ export function Menu({
             'flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-40',
             entry.danger ? MENU_DANGER : MENU_ENTRY,
           )}
-          onClick={() => {
+          onClick={(e) => {
+            if (e.detail > 1 && wentIn.current) return;
+            wentIn.current = door;
+            if (door) {
+              setInside(entry.label);
+              return;
+            }
             onClose();
             entry.onSelect();
           }}
@@ -306,10 +334,47 @@ export function Menu({
             </span>
           )}
           {entry.kbd && <Kbd className="motionui-visual pointer-events-none text-muted">{entry.kbd}</Kbd>}
+          {entry.now !== undefined && (
+            <span className="motionui-visual pointer-events-none text-muted">{entry.now}</span>
+          )}
+          {door && (
+            <ChevronRight
+              size={15}
+              aria-hidden="true"
+              className="motionui-visual pointer-events-none shrink-0 text-muted"
+            />
+          )}
         </button>
       </Fragment>
     );
   });
+
+  if (opened)
+    choices.unshift(
+      <button
+        key="back"
+        type="button"
+        role="menuitem"
+        aria-label={`Back from ${opened.label}`}
+        data-testid="menu-back"
+        className={cx(
+          'flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold focus-visible:outline-offset-[-2px]',
+          MENU_ENTRY,
+        )}
+        onClick={(e) => {
+          if (e.detail > 1 && wentIn.current) return;
+          wentIn.current = true;
+          setInside(null);
+        }}
+      >
+        <span className="motionui-visual pointer-events-none flex w-4 shrink-0 justify-center">
+          <ChevronLeft size={15} aria-hidden="true" />
+        </span>
+        <span className="motionui-visual pointer-events-none min-w-0 flex-1 break-words">
+          {ownNames(opened.label)}
+        </span>
+      </button>,
+    );
 
   return createPortal(
     <div
@@ -365,8 +430,10 @@ if (typeof window !== 'undefined')
     window.addEventListener(type, noteMenuButton, { capture: true, passive: true });
 
 /**
- * A press outside closes an open menu as it goes down. On the button that opened it (`opener`, or one that says its menu
- * is open), that is all the press does: its click is taken, or it would open the menu again.
+ * A press outside closes an open menu as it goes down, and does what it pressed: the window's buttons, a tab, a tool,
+ * Next. On the button that opened it (`opener`, or one that says its menu is open), closing is all it does: its click is
+ * taken, or it would open the menu again. So it is on a row or a pin whose one click puts it up (`data-puts-up`,
+ * alpha.33): a click that only meant to shut a menu never changes what the hall sees.
  */
 export function onlyCloses(
   target: EventTarget | null,
@@ -374,8 +441,9 @@ export function onlyCloses(
   opener: Element | null = null,
 ): void {
   const pressed = target instanceof Element ? target.closest("[aria-haspopup='menu']") : null;
+  const row = target instanceof Element ? target.closest('[data-puts-up]') : null;
   const button =
-    pressed && (pressed === opener || pressed.matches("[aria-expanded='true']")) ? pressed : null;
+    row ?? (pressed && (pressed === opener || pressed.matches("[aria-expanded='true']")) ? pressed : null);
   if (!button) return;
   const take = (click: MouseEvent) => {
     if (click.detail > 0 && button.contains(click.target as Node)) click.stopPropagation();

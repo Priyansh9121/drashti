@@ -48,5 +48,5 @@ export function wordsPrintItems(
 
 /** Put the two in Pro Mode's menu, while its window is up: returns how to take them out. */
 export function addWordsPrintToMenu(): () => void {
-  return addFileMenuItems((target) => wordsPrintItems(target));
+  return addFileMenuItems((target) => wordsPrintItems(target), { at: 'more' });
 }

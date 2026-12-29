@@ -161,7 +161,8 @@ export function playlistRow(item: PlaylistItemInfo, playlistId: string, extra: M
         kind: MEDIA_KIND[item.media],
         name: item.label,
         mediaId: item.mediaId,
-        first: [...timers, ...extra],
+        first: extra,
+        more: timers,
         edit: mediaEdit(item.mediaId, item.label, item.media, can),
         ...(item.media !== 'image' && can ? { trim: () => openMarkers(markersMedia(item)) } : {}),
         rename: () => {
@@ -172,9 +173,9 @@ export function playlistRow(item: PlaylistItemInfo, playlistId: string, extra: M
       };
     }
     case 'input':
-      return { ...base, kind: 'input', name: item.label, first: [...timers, ...extra] };
+      return { ...base, kind: 'input', name: item.label, first: extra, more: timers };
     case 'shastra':
-      return { ...base, kind: 'passage', name: item.label, first: [...timers, ...extra] };
+      return { ...base, kind: 'passage', name: item.label, first: extra, more: timers };
     case 'presentation': {
       const name = item.presentationName ?? item.label;
       const here = item.presentationName !== null;
@@ -183,7 +184,8 @@ export function playlistRow(item: PlaylistItemInfo, playlistId: string, extra: M
         kind: item.deck === true ? 'deck' : 'presentation',
         name,
         presentationId: item.presentationId,
-        first: [
+        first: extra,
+        more: [
           ...(here
             ? [
                 {
@@ -199,7 +201,6 @@ export function playlistRow(item: PlaylistItemInfo, playlistId: string, extra: M
               ]
             : []),
           ...timers,
-          ...extra,
         ],
         ...(here
           ? {
@@ -256,7 +257,8 @@ export function slideRowTarget(
     ...(picture?.kind === 'image' ? { mediaId: picture.mediaId } : {}),
     ...(onSlide ? { onSlide } : {}),
     ...(playlistId !== null && row.item ? { playlistId, itemId: row.item.id } : {}),
-    first: [...pictureEntry, ...extra],
+    first: pictureEntry,
+    more: extra,
     ...(editable
       ? {
           edit: {

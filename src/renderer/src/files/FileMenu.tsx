@@ -10,8 +10,9 @@ import { Button } from '../ui/buttons/Button';
 import { Dialog } from '../ui/dialogs/Dialog';
 import { Field, TextInput } from '../ui/panels/Field';
 import type { MenuPlace } from '../ui/dialogs/Menu';
+import type { MenuEntry } from '../ui/dialogs/menu-group';
 import { isMenuKey, Menu, menuBelow, menuPlace } from '../ui/dialogs/Menu';
-import { Captions } from '../ui/drawing/icons';
+import { Captions, RotateCcw } from '../ui/drawing/icons';
 import type { FileTarget } from './file-menu';
 import { fileMenuEntries } from './file-menu';
 import { VideoCaptionMenu } from '../video-captions/VideoCaptionControl';
@@ -209,33 +210,25 @@ export function FileMenu({ platform }: { platform: string }) {
     itemId && (target?.trim || trim?.canReset)
       ? () => void openPlaylistTrim(itemId, trim?.kind ?? (target?.kind === 'sound' ? 'audio' : 'video'))
       : undefined;
-  const entries = target
-    ? fileMenuEntries(openTrim ? { ...target, trim: openTrim } : target, platform, { simple })
-    : [];
-  if (target?.kind === 'video' && target.mediaId && open) {
-    const mediaId = target.mediaId;
-    const at = open.at;
-    const afterTrim = Math.max(
-      0,
-      entries.findIndex((entry) => entry.onSelect === openTrim || entry.onSelect === target.trim) + 1,
-    );
-    entries.splice(afterTrim, 0, {
-      label: 'Captions…',
-      icon: Captions,
-      onSelect: () => setCaptionMenu({ mediaId, at }),
-    });
-  }
-  if (trim?.canReset && trim.mediaId === target?.mediaId) {
-    const afterTrim = entries.findIndex((entry) => entry.onSelect === openTrim) + 1;
-    entries.splice(afterTrim, 0, {
+  const withTrim: MenuEntry[] = [];
+  if (trim?.canReset && trim.mediaId === target?.mediaId)
+    withTrim.push({
       label: 'Reset to original',
+      icon: RotateCcw,
       onSelect: () => {
         void window.drashti.media.resetRowTrim(trim.itemId, trim.mediaId).then((result) => {
           if (!result.ok) useNotice.setState({ text: result.message });
         });
       },
     });
+  if (target?.kind === 'video' && target.mediaId && open) {
+    const mediaId = target.mediaId;
+    const at = open.at;
+    withTrim.push({ label: 'Captions…', icon: Captions, onSelect: () => setCaptionMenu({ mediaId, at }) });
   }
+  const entries = target
+    ? fileMenuEntries(openTrim ? { ...target, trim: openTrim } : target, platform, { simple, withTrim })
+    : [];
   return (
     <>
       {open && entries.length > 0 && (

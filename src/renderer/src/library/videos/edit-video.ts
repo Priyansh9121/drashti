@@ -18,11 +18,13 @@ export function editVideoItems(
 ): MenuEntry[] {
   const id = target.mediaId;
   if (target.kind !== 'video' || !id || !ready(id)) return [];
-  return [{ label: 'Edit Video…', icon: Film, onSelect: () => open({ id, name: target.name }) }];
+  return [{ label: 'Edit video…', icon: Film, onSelect: () => open({ id, name: target.name }) }];
 }
 
 export function addEditVideoToMenu(): () => void {
   // The existing target factories offer Trim only for a ready local video/sound.
   // Reuse that decision instead of loading or polling the entire Media list.
-  return addFileMenuItems((target) => editVideoItems(target, () => target.trim !== undefined));
+  return addFileMenuItems((target) => editVideoItems(target, () => target.trim !== undefined), {
+    at: 'edit',
+  });
 }

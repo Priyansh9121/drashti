@@ -342,6 +342,7 @@ function useRowBody({
         onDragStart={drags ? handlers.onDragStart : undefined}
         data-testid="slide-thumb"
         data-show-control
+        data-puts-up
         data-index={at.position}
         data-slide-id={info.id}
         data-found={found ? 'true' : undefined}
