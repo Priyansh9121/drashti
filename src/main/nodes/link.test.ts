@@ -2,7 +2,7 @@ import type { RateLimiter } from '../network/server/limits';
 import { createHash } from 'node:crypto';
 import { createReadStream, mkdtempSync, type ReadStream, rmSync, writeFileSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
-import { request, type Server } from 'node:https';
+import { createServer, request, type Server } from 'node:https';
 import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -153,6 +153,53 @@ describe('the node link', () => {
     // The code works once.
     expect((await pair(port, '482913')).ok).toBe(false);
   });
+
+  it.each([
+    ['never ends', true],
+    ['breaks off', false],
+  ])(
+    'at an address whose answer %s, pairing says so at once and keeps none of it (alpha.33)',
+    async (_how, endless) => {
+      let sent = 0;
+      const other = createServer({ key: main.keyPem, cert: main.certPem }, (_req, res) => {
+        const piece = Buffer.alloc(256 * 1024, ' ');
+        res.on('error', () => undefined);
+        const more = () => {
+          if (res.destroyed || sent >= 64 * 1024 * 1024) return;
+          sent += piece.length;
+          if (res.write(piece)) setImmediate(more);
+          else res.once('drain', more);
+        };
+        if (endless) more();
+        else {
+          res.writeHead(200, { 'Content-Length': 1000 });
+          res.write('{"ok":true', () => setTimeout(() => res.destroy(), 50));
+        }
+      });
+      await new Promise<void>((resolve) => {
+        other.listen(0, '127.0.0.1', resolve);
+      });
+      const address = other.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      try {
+        const said = await Promise.race([
+          pair(port, '482913'),
+          new Promise((resolve) => {
+            setTimeout(() => resolve('still pairing'), 4000);
+          }),
+        ]);
+        expect(said).toEqual({
+          ok: false,
+          message: `Main could not be reached at 127.0.0.1:${String(port)}.`,
+        });
+        // What the sockets hold on their way, and no more.
+        expect(sent).toBeLessThan(16 * 1024 * 1024);
+      } finally {
+        other.closeAllConnections();
+        other.close();
+      }
+    },
+  );
 
   it('refuses an address after five wrong codes in a minute, the right code too', async () => {
     const { port, host, server: s } = await start();

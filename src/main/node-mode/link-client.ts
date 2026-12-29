@@ -149,6 +149,9 @@ function readCertificate(host: string, port: number): Promise<{ pem: string; fin
   });
 }
 
+/** The most of an answer to pairing that is read (bytes): whoever answers at that address has proved nothing yet. */
+const PAIR_ANSWER_MAX = 64 * 1024;
+
 function postJson(
   host: string,
   port: number,
@@ -171,7 +174,14 @@ function postJson(
       },
       (res) => {
         const chunks: Buffer[] = [];
-        res.on('data', (c: Buffer) => chunks.push(c));
+        let size = 0;
+        res.on('data', (c: Buffer) => {
+          size += c.length;
+          if (size > PAIR_ANSWER_MAX) res.destroy();
+          else chunks.push(c);
+        });
+        // Cut off, by this or by the other end: no 'end' comes then, and pairing would wait for ever.
+        res.on('close', () => reject(new Error('Main’s answer broke off.')));
         res.on('end', () => {
           try {
             resolve({
