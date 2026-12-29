@@ -3,6 +3,8 @@ import { summariesOf } from '../../../shared/library/library';
 import type { SlideElement, TextElement } from '../../../shared/slides/model';
 import { readContent, writeContent } from './content';
 import { type Db, openDatabase } from '../base/database';
+import { PlaylistRepo } from '../playlists/playlists';
+import { workNow } from '../../testing/processes/work-time';
 import { cueFromRow, DbSlideSource, elementFromRow, PresentationRepo } from './presentations';
 
 let db: Db;
@@ -282,6 +284,37 @@ describe('elementFromRow', () => {
     expect(repo.purgeRemoved('9999-01-01T00:00:00Z')).toBe(1);
     expect(repo.restore([b])).toEqual([]);
     expect(db.prepare('SELECT name FROM presentations').all()).toEqual([{ name: 'A' }]);
+  });
+
+  it('deletes many for good without reading every playlist’s rows for each (alpha.33: the start stood still)', () => {
+    const ids = Array.from({ length: 400 }, (_, n) =>
+      repo.insert({ libraryId, name: `Placeholder ${String(n)}`, groups: [] }),
+    );
+    const lists = new PlaylistRepo(db);
+    const list = lists.create('Placeholder Sabha', null, false) ?? '';
+    const rows = ids.map((presentationId) => ({ kind: 'presentation' as const, presentationId }));
+    for (let n = 0; n < 50; n++) lists.addItems(list, null, rows);
+    const looks = () =>
+      (
+        db
+          .prepare('EXPLAIN QUERY PLAN DELETE FROM playlist_items WHERE presentation_id = ?')
+          .get('nowhere') as {
+          detail: string;
+        }
+      ).detail;
+    expect(repo.purgeRemoved('9999-01-01T00:00:00Z')).toBe(0);
+    expect(looks()).toMatch(/^SCAN/u);
+    const one = () => {
+      const started = workNow();
+      const purged = repo.purgeRemoved('9999-01-01T00:00:00Z');
+      return { purged, ms: workNow() - started };
+    };
+    repo.remove(ids.slice(0, 399));
+    const { purged, ms } = one();
+    expect(purged).toBe(399);
+    expect(looks()).toMatch(/^SEARCH .*playlist_items_by_presentation/u);
+    expect(lists.itemsOf(list)).toHaveLength(50);
+    console.log(`399 presentations in 20,000 rows deleted for good in ${ms.toFixed(0)} ms of work`);
   });
 
   it('gives the first presentation with those bytes that is not passed over (phonecopy)', () => {

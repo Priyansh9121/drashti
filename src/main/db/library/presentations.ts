@@ -1117,6 +1117,21 @@ export class PresentationRepo {
 
   /** Delete for good what was removed before `before` (an ISO time). Returns how many. */
   purgeRemoved(before: string): number {
+    if (
+      !this.db
+        .prepare('SELECT 1 FROM presentations WHERE deleted_at IS NOT NULL AND deleted_at < ? LIMIT 1')
+        .get(before)
+    )
+      return 0;
+    // Each one deleted is looked for among every playlist's rows: without an index of theirs, 500 deleted held the start
+    // up for seconds, before the window came (alpha.33). No migration, as slides_preparing (clearPreparing).
+    try {
+      this.db.exec(
+        'CREATE INDEX IF NOT EXISTS playlist_items_by_presentation ON playlist_items(presentation_id) WHERE presentation_id IS NOT NULL',
+      );
+    } catch {
+      // No room for it: slower, as before.
+    }
     return this.db
       .prepare('DELETE FROM presentations WHERE deleted_at IS NOT NULL AND deleted_at < ?')
       .run(before).changes;
