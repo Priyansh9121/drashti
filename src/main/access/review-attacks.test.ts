@@ -3,11 +3,21 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { core, linkParams, PEOPLE, placeholderComputer, TestList } from '../../../tests/access-core';
+import {
+  callBody,
+  COMPUTERS,
+  core,
+  linkParams,
+  PEOPLE,
+  PLACEHOLDER_APPROVER,
+  placeholderComputer,
+  readAnswer,
+  TestList,
+} from '../../../tests/access-core';
 import { ACCESS_CHECK_EVERY_MS } from '../../shared/access/access-protocol';
 import { flushesLeftOut } from '../testing/processes/unit-no-flush';
 import { AccessClient, bodyText, type AccessReply, type AccessTransport } from './client';
-import { accessState, setAccessState } from './gate';
+import { accessState, isLetIn, setAccessState } from './gate';
 import { type AccessAsked, AccessService, AskedFile, keptAt } from './service';
 import { AccessStore } from './store';
 
@@ -111,6 +121,8 @@ const reply = (status: number, location: string | null, text = ''): AccessReply 
 /** "Google": the list's rules behind its HTTPS address, with Apps Script's one redirect, in this process. */
 class Google {
   offline = false;
+  /** The next call reaches the list, and its answer never comes back. */
+  loseNext = false;
   /** How long each answer takes (on the monotonic clock); given up, it ends at once. */
   delayMs = 0;
   posts = 0;
@@ -122,6 +134,10 @@ class Google {
       this.posts += 1;
       if (this.delayMs > 0) await takes(this.delayMs, signal);
       this.answer = JSON.stringify(this.handle(bodyText(body)));
+      if (this.loseNext) {
+        this.loseNext = false;
+        throw new Error('net::ERR_CONNECTION_RESET');
+      }
       return reply(302, 'https://script.googleusercontent.com/macros/echo?user_content_key=placeholder');
     }
     return reply(200, null, this.answer);
@@ -649,4 +665,140 @@ describe('alpha.31: signed out for another Gmail', () => {
     await passBoth(2 * MINUTE);
     expect(existsSync(file())).toBe(false);
   });
+});
+
+/*
+ * alpha.33: Ask to sign in again, in any order anyone could do it. Four hundred steps by chance for each seed: the owner asks,
+ * revokes and gives access again, the person starts, asks, types a token, presses Not Now, answers get lost on the way, the
+ * internet goes, days go by. What must hold after every step is said once, below.
+ */
+describe('asked to sign in again: whatever the order, revoked is out, let in is never locked out, and a token is for one computer', () => {
+  const MODEL = placeholderComputer('placeholder-again-owner');
+  const THIEF = placeholderComputer('placeholder-again-thief');
+
+  /** The same row of numbers for the same seed (mulberry32). */
+  const chance = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const call = (op: string, computer: typeof COMPUTER, fields: Record<string, unknown>, grant?: never) =>
+    readAnswer(list.handle(JSON.stringify(callBody(op, computer, fields, grant).body)), list.keys.publicKey);
+
+  it.each([22, 47, 74, 133, 167, 171])(
+    'seed %i',
+    async (seed) => {
+      const next = chance(seed);
+      list.mailQuota = 100_000;
+      core.letOwnerIn(list.env);
+      const mine = call('redeem', MODEL, {
+        gmail: PLACEHOLDER_APPROVER,
+        token: list.tokenFor(PLACEHOLDER_APPROVER) ?? '',
+      });
+      const me = {
+        gmail: PLACEHOLDER_APPROVER,
+        grantId: String(mine['grantId']),
+        secret: String(mine['secret']),
+      };
+      const owner = (op: string, fields: Record<string, unknown>) => {
+        list.inTouch([PERSON]);
+        expect(call(op, MODEL, { at: list.t, ...fields }, me as never), op).toMatchObject({ ok: true });
+      };
+      const asked = new MemoryAsked();
+      let s = await letIn(PERSON, { asked });
+      let revoked = false;
+      /** The newest token lets in any one computer (the owner sent it), not one alone (this computer asked for it). */
+      let anyones = false;
+      const done: string[] = [];
+      const said = () => `seed ${String(seed)}: ${done.slice(-12).join(', ')}`;
+      const kept = () => (JSON.parse(readFileSync(file(), 'utf8')) as { grantId: string }).grantId;
+      const rowOf = (grant: string) => list.sheet.find(COMPUTERS, 'Grant', grant);
+      const again = () => accessState().reason === 'again';
+
+      const steps: Record<string, () => Promise<void> | void> = {
+        asks: () => {
+          if (!revoked) owner('again', { targets: [PERSON] });
+        },
+        starts: async () => {
+          quit(s);
+          passOff(Math.floor(next() * 2 * DAY));
+          s = start({ asked });
+          await clock.move(0);
+        },
+        requests: async () => {
+          if (!again()) return;
+          const before = list.mailTo(PERSON).length;
+          await s.requestAccess(PERSON, '');
+          if (list.mailTo(PERSON).length > before) anyones = false;
+        },
+        types: async () => {
+          if (accessState().phase === 'locked') await s.redeemToken(PERSON, list.tokenFor(PERSON) ?? '');
+          await clock.move(0);
+        },
+        typesAndItsAnswerIsLost: async () => {
+          if (accessState().phase !== 'locked') return;
+          google.loseNext = true;
+          await s.redeemToken(PERSON, list.tokenFor(PERSON) ?? '');
+          google.loseNext = false;
+        },
+        notNow: async () => {
+          const wasAgain = again();
+          s.notNow();
+          await clock.move(0);
+          if (wasAgain && !rowOf(kept())?.['Ended']) expect(isLetIn(), said()).toBe(true);
+        },
+        theft: () => {
+          const stolen = list.tokenFor(PERSON) ?? '';
+          if (!anyones)
+            expect(call('redeem', THIEF, { gmail: PERSON, token: stolen }), said()).toMatchObject({
+              ok: false,
+              error: 'bad-token',
+            });
+        },
+        offline: () => {
+          google.offline = true;
+        },
+        online: () => {
+          google.offline = false;
+        },
+        waits: () => passBoth(ACCESS_CHECK_EVERY_MS + Math.floor(next() * MINUTE)),
+        revokes: () => {
+          if (next() > 0.3 || list.sheet.find(PEOPLE, 'Gmail', PERSON)?.['Status'] !== 'approved') return;
+          owner('revoke', { target: PERSON });
+          revoked = true;
+        },
+        givesAgain: () => {
+          if (!revoked) return;
+          owner('regrant', { target: PERSON });
+          revoked = false;
+          anyones = true;
+        },
+      };
+      const names = Object.keys(steps);
+      /** What a person does who is asked: most of the time, so that signing in again is what is tried most. */
+      const whenAsked = ['requests', 'types', 'types', 'typesAndItsAnswerIsLost', 'theft', 'online'];
+      let signedIn = 0;
+      for (let i = 0; i < 400; i++) {
+        const from = again() && next() < 0.7 ? whenAsked : [...names, 'asks', 'starts', 'starts'];
+        const name = from[Math.floor(next() * from.length)] ?? '';
+        const was = kept();
+        done.push(name);
+        await steps[name]?.();
+        if (kept() !== was) signedIn += 1;
+        // The hour's limits are tried elsewhere: here each step has its own few minutes.
+        passOff(7 * MINUTE);
+        const row = rowOf(kept());
+        if (row?.['Why ended'] === 'replaced')
+          throw new Error(`${said()}: the way in kept here was taken away`);
+        if (google.offline) continue;
+        // Heard from the list since: a revoked Gmail has nothing open, and one let in is never turned away.
+        await passBoth(ACCESS_CHECK_EVERY_MS);
+        if (row?.['Ended']) expect(isLetIn(), said()).toBe(false);
+        else expect(isLetIn() || again(), `${said()}: ${JSON.stringify(accessState())}`).toBe(true);
+      }
+      expect(signedIn, 'signed in again at least this often').toBeGreaterThan(5);
+    },
+    120_000,
+  );
 });
