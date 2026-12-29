@@ -43,7 +43,9 @@ import {
   connectMusic,
   deleteManyMusic,
   deleteMusic,
+  moveTrack,
   musicAction,
+  renameMusic,
   shownMusic,
   takeOutTrack,
   takeOutTracks,
@@ -401,8 +403,7 @@ function AudioPlaylists({
                   onBlur={(e) => {
                     useMusic.setState({ renamingId: null });
                     const name = e.target.value.trim();
-                    if (name !== '' && name !== p.name)
-                      void musicAction(() => window.drashti.music.rename(p.id, name));
+                    if (name !== '' && name !== p.name) void renameMusic(p.id, name);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') e.currentTarget.blur();
@@ -675,14 +676,14 @@ function Tracks({
                 label="Up"
                 size="sm"
                 disabled={i === 0}
-                onClick={() => void musicAction(() => window.drashti.music.moveTrack(t.id, i - 1))}
+                onClick={() => void moveTrack(t.id, i - 1)}
               />
               <IconButton
                 icon={ArrowDown}
                 label="Down"
                 size="sm"
                 disabled={i === playlist.tracks.length - 1}
-                onClick={() => void musicAction(() => window.drashti.music.moveTrack(t.id, i + 1))}
+                onClick={() => void moveTrack(t.id, i + 1)}
               />
               <TrackDelete
                 name={t.name}

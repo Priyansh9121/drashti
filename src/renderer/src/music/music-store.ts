@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { MusicPlaylist, MusicResult, MusicView } from '../../../shared/video-and-sound/music';
-import { describeSome, inParts, pushRemoval } from '../library/undo/undo';
+import { atOnce, backIn } from '../library/undo/at-once';
+import { describeSome, inParts, pushRemoval, type Removal, type UndoAnswer } from '../library/undo/undo';
 import { useNotice } from '../operator/actions';
 import { dustAway31, gatherBack31 } from '../motion/showpieces/dust';
 
@@ -64,40 +65,115 @@ export function shownMusic(
   );
 }
 
+/** The view as Main has it, and laid over it what is on its way there (library/undo/at-once.ts). */
+const views = atOnce<MusicView | null>(
+  () => useMusic.getState().view,
+  (view) => {
+    useMusic.setState({ view });
+  },
+);
+type EditLists = (lists: MusicPlaylist[]) => MusicPlaylist[];
+/** A change of the audio playlists, shown at once: never what plays, which is the engine's to say. */
+const changeLists = <R extends UndoAnswer>(edit: EditLists, ask: () => Promise<R>, undo?: Removal) =>
+  views.change((view) => view && { ...view, playlists: edit(view.playlists) }, ask, {
+    refused: (text) => {
+      useNotice.setState({ text });
+    },
+    ...(undo ? { undo } : {}),
+  }).answer;
+/** The same for one of them's sounds. */
+const inTracks =
+  (edit: (tracks: MusicPlaylist['tracks']) => MusicPlaylist['tracks']): EditLists =>
+  (lists) =>
+    lists.map((list) => {
+      const tracks = edit(list.tracks);
+      return tracks.length === list.tracks.length && tracks.every((t, i) => t === list.tracks[i])
+        ? list
+        : { ...list, tracks };
+    });
+const heard = (result: MusicResult): MusicResult => {
+  if (result.ok) {
+    views.told(result.view);
+    if (result.id) useMusic.setState({ shownId: result.id });
+  }
+  return result;
+};
+
+/** An audio playlist's new name. */
+export async function renameMusic(id: string, name: string): Promise<void> {
+  await changeLists(
+    (lists) => lists.map((list) => (list.id === id ? { ...list, name } : list)),
+    async () => heard(await window.drashti.music.rename(id, name)),
+  );
+}
+
+/** A sound of an audio playlist to place `to` in it. */
+export async function moveTrack(id: string, to: number): Promise<void> {
+  await changeLists(
+    inTracks((tracks) => {
+      const track = tracks.find((t) => t.id === id);
+      if (!track) return tracks;
+      const rest = tracks.filter((t) => t !== track);
+      return [...rest.slice(0, to), track, ...rest.slice(to)];
+    }),
+    async () => heard(await window.drashti.music.moveTrack(id, to)),
+  );
+}
+
 let connected = false;
 
 export function connectMusic(): void {
   if (connected) return;
   connected = true;
-  window.drashti.music.onChanged((view) => {
-    useMusic.setState({ view });
-  });
-  void window.drashti.music.view().then((view) => {
-    useMusic.setState({ view });
-  });
+  window.drashti.music.onChanged(views.told);
+  void window.drashti.music.view().then(views.told);
 }
 
 /** Run a change; what went wrong goes in the notice area. Returns the result. */
 export async function musicAction(run: () => Promise<MusicResult>): Promise<MusicResult> {
-  const result = await run();
-  if (result.ok) useMusic.setState({ view: result.view, ...(result.id ? { shownId: result.id } : {}) });
-  else useNotice.setState({ text: result.message });
+  const result = heard(await run());
+  if (!result.ok) useNotice.setState({ text: result.message });
   return result;
 }
 
-/** Delete an audio playlist (its trash button, after asking); Undo brings it back (Session 26a). */
-export async function deleteMusic(id: string, name: string): Promise<void> {
-  const asked = musicAction(() => window.drashti.music.remove(id));
+/** Taken out at once, with an Undo that is there at once and puts it back as quickly. */
+async function takeAway(
+  id: string,
+  text: string,
+  [out, back]: readonly [EditLists, EditLists],
+  [ask, askBack]: readonly [() => Promise<MusicResult>, () => Promise<MusicResult>],
+): Promise<void> {
+  let gone = false;
   dustAway31([id]);
-  const result = await asked;
-  if (!result.ok) return;
-  pushRemoval({
-    text: `Deleted the audio playlist “${name}”`,
-    restore: () => {
-      gatherBack31([id]);
-      return musicAction(() => window.drashti.music.restore(id));
+  await changeLists(
+    out,
+    async () => {
+      const result = heard(await ask());
+      gone = result.ok;
+      return result;
     },
-  });
+    {
+      text,
+      restore: () => {
+        gatherBack31([id]);
+        // In its turn: by then Main has said whether it took it away.
+        return changeLists(back, async (): Promise<UndoAnswer> =>
+          gone ? heard(await askBack()) : { ok: true },
+        );
+      },
+    },
+  );
+}
+
+/** Delete an audio playlist (its trash button, after asking); Undo brings it back (Session 26a). */
+export function deleteMusic(id: string, name: string): Promise<void> {
+  const all = useMusic.getState().view?.playlists ?? [];
+  return takeAway(
+    id,
+    `Deleted the audio playlist “${name}”`,
+    [(lists) => lists.filter((list) => list.id !== id), backIn(all, new Set([id]))],
+    [() => window.drashti.music.remove(id), () => window.drashti.music.restore(id)],
+  );
 }
 
 /** Delete several audio playlists at once (after asking); one Undo brings them all back (Session 44). */
@@ -149,16 +225,16 @@ export async function takeOutTracks(
 }
 
 /** Take a sound out of an audio playlist (the library keeps it); Undo puts it back at its place. */
-export async function takeOutTrack(trackId: string, at: number, name: string, list: string): Promise<void> {
-  const asked = musicAction(() => window.drashti.music.removeTrack(trackId));
-  dustAway31([trackId]);
-  const result = await asked;
-  if (!result.ok) return;
-  pushRemoval({
-    text: `Removed “${name}” from “${list}”`,
-    restore: () => {
-      gatherBack31([trackId]);
-      return musicAction(() => window.drashti.music.restoreTrack(trackId, at));
-    },
-  });
+export function takeOutTrack(trackId: string, at: number, name: string, list: string): Promise<void> {
+  const from = useMusic.getState().view?.playlists.find((p) => p.tracks.some((t) => t.id === trackId));
+  const back = backIn(from?.tracks ?? [], new Set([trackId]));
+  return takeAway(
+    trackId,
+    `Removed “${name}” from “${list}”`,
+    [
+      inTracks((tracks) => tracks.filter((t) => t.id !== trackId)),
+      (lists) => lists.map((p) => (p.id === from?.id ? { ...p, tracks: back(p.tracks) } : p)),
+    ],
+    [() => window.drashti.music.removeTrack(trackId), () => window.drashti.music.restoreTrack(trackId, at)],
+  );
 }
