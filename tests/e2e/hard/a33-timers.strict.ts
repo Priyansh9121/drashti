@@ -174,24 +174,21 @@ async function comesBack(show: TimerShow, moment: number, before: readonly numbe
 
 /** A31_COST=1 measures what each show costs, and does nothing else. */
 const COST = process.env['A31_COST'] === '1';
-const lossTest = COST ? test.skip : test;
 
-lossTest(
-  'A show whose WebGL is taken away is drawn with it again by itself, not left at its still',
-  async () => {
-    await holdContexts(hall);
-    const stay: Record<string, number> = {};
-    for (const show of some(EACH_WAY)) {
-      const moment = await up(show);
-      const before = await settled(moment);
-      const lost = await loseContexts(hall);
-      const far = await comesBack(show, moment, before);
-      note({ show, lost });
-      if ((far.at(-1) ?? 1) >= 0.005) stay[show] = far.at(-1) ?? 1;
-    }
-    expect(stay, 'shows that never came back').toEqual({});
-  },
-);
+test('A show whose WebGL is taken away is drawn with it again by itself, not left at its still', async () => {
+  test.skip(COST, 'only the cost is asked for');
+  await holdContexts(hall);
+  const stay: Record<string, number> = {};
+  for (const show of some(EACH_WAY)) {
+    const moment = await up(show);
+    const before = await settled(moment);
+    const lost = await loseContexts(hall);
+    const far = await comesBack(show, moment, before);
+    note({ show, lost });
+    if ((far.at(-1) ?? 1) >= 0.005) stay[show] = far.at(-1) ?? 1;
+  }
+  expect(stay, 'shows that never came back').toEqual({});
+});
 
 for (const show of some(EACH_WAY))
   test(`The graphics process stops under ${show}: its time and its picture are there again`, async () => {
