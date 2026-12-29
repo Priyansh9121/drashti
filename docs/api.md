@@ -41,7 +41,7 @@ Everything here is **local only**: requests are refused from addresses outside t
   | 411      | A file's piece without its length (Session 54).                                                                                                                          |
   | 413, 415 | The body is too large (16 KB at most; a playlists' restore, 48 KB, for a folder's 1,000 ids; a file a phone adds, 2 GB, and a piece of it, 8 MB), or is not JSON.        |
   | 421      | The Host header is not this computer's address.                                                                                                                          |
-  | 429      | Too many requests (about 20 a second per device), too many wrong pairing codes, or too many files from this device waiting.                                              |
+  | 429      | Too many requests (about 20 a second per device; its pictures as many again), too many wrong pairing codes, or too many files from this device waiting.                  |
   | 503      | Drashti is busy (a picture not made yet); try again. And every request while Drashti is not let in (Session 54, above).                                                  |
   | 507      | Not enough free space on Drashti's computer for a file a phone adds (Session 54).                                                                                        |
 

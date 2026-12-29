@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawnWidth } from '../render/slide/previews';
-import { devicePictures, type PictureFetch } from './previews';
+import { devicePictures, networkPreviews, type PictureFetch } from './previews';
 
 /*
  * A phone's pictures at the width it draws them (Session 54, D1): the step asked for, the sharpest kept and given
@@ -138,6 +138,31 @@ describe('a phone’s pictures at the width it draws them (Session 54, D1)', () 
     expect(loader.cached('m2')).toBeUndefined();
     expect(loader.cached('m3')).toBe(third);
     release();
+  });
+});
+
+describe('a finger run down a long PDF (alpha.33)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('every page it passes has its picture within seconds, though Drashti sends only so many a second', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:placeholder');
+    // As Drashti's own limit: 40 at once, then 20 a second.
+    let left = 40;
+    setInterval(() => (left = Math.min(40, left + 1)), 50);
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(left > 0 ? (left--, new Response('picture')) : new Response('{}', { status: 429 })),
+    );
+    const pictures = networkPreviews();
+    let had = 0;
+    for (let i = 0; i < 100; i++) void pictures.load(`page-${String(i)}`, 320).then((url) => url && had++);
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(had).toBe(100);
   });
 });
 

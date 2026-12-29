@@ -485,6 +485,8 @@ export class NetworkServer {
   private readonly clockAnswers = new ClockAnswers();
   private allowed: { names: Set<string>; at: number } | null = null;
   private readonly perDevice = new RateLimiter(20, 40);
+  /** Its pictures, apart (alpha.33): a finger run down a long PDF asks for them all, and its own Next waited or was refused. */
+  private readonly perDevicePictures = new RateLimiter(20, 40);
   private readonly perAddress = new RateLimiter(50, 200);
   /**
    * The pages' own files, apart (alpha.31): a page asks for over a hundred as it opens, and one refused leaves it blank.
@@ -1192,7 +1194,9 @@ export class NetworkServer {
         req.resume();
         throw new HttpError(403, never);
       }
-      if (!this.perDevice.take(device.id)) throw new HttpError(429, 'Too many requests: slow down a little.');
+      const picture = found.found && (found.route.op === 'preview' || found.route.op === 'media.picture');
+      if (!(picture ? this.perDevicePictures : this.perDevice).take(device.id))
+        throw new HttpError(429, 'Too many requests: slow down a little.');
       this.host.seen(device.id);
       if (!found.found)
         throw found.method

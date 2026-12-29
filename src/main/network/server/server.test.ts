@@ -1544,6 +1544,25 @@ describe('full quality for phones and tablets (Session 54, D1 and D2)', () => {
   });
 });
 
+it('answers a phone’s Next at once though it looked through a hundred pages of a PDF just before (alpha.33)', async () => {
+  const { port, host } = await start();
+  const picture = join(dir, 'placeholder-page.jpg');
+  writeFileSync(picture, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  host.mediaSource = () => Promise.resolve({ path: picture, kind: 'image' as const });
+  const pages: number[] = [];
+  for (let i = 0; i < 100; i += 1)
+    pages.push(
+      (
+        await call(port, `/api/v1/media/page-${String(i)}/picture?width=320`, {
+          headers: bearer(REMOTE_TOKEN),
+        })
+      ).status,
+    );
+  expect(pages.filter((status) => status === 429).length, 'pictures have a limit too').toBeGreaterThan(0);
+  const next = await call(port, '/api/v1/trigger/next', { method: 'POST', headers: bearer(REMOTE_TOKEN) });
+  expect(next.status).toBe(200);
+});
+
 describe('while Drashti is not let in (Session 54, access by Gmail)', () => {
   it('refuses a feed while not let in, and closes every open feed the moment it stops', async () => {
     const { port, server: s } = await start();

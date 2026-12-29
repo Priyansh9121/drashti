@@ -15,6 +15,8 @@ import { current } from './device';
 
 const AT_ONCE = 3;
 const RETRY_MS = 15_000;
+/** One refused for coming too fast (Drashti's limit) waits this long, and those after it. */
+const TOO_FAST_MS = 1000;
 /** Most kept in the page at once, all the pictures' files together (more than any one screen draws). */
 export const KEEP_BYTES = 80 * 1024 * 1024;
 /** A smaller copy goes this long after a sharper one came, once every place has moved on to it. */
@@ -157,13 +159,19 @@ export function networkPreviews(): PreviewLoader {
   return devicePictures({
     fetchPicture: async (mediaId, step) => {
       const token = current()?.token;
-      try {
-        const r = await readAcrossBreaks((signal) =>
+      const ask = () =>
+        readAcrossBreaks((signal) =>
           fetch(`/api/v1/media/${encodeURIComponent(mediaId)}/picture?width=${String(step)}`, {
             headers: token ? { Authorization: `Bearer ${token}` } : {},
             signal,
           }),
         );
+      try {
+        let r = await ask();
+        if (r.status === 429) {
+          await new Promise((resolve) => setTimeout(resolve, TOO_FAST_MS));
+          r = await ask();
+        }
         return r.ok ? { blob: await r.blob() } : null;
       } catch {
         return null;
