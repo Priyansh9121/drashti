@@ -97,12 +97,13 @@ const LAST = { stream: 'Last on air for', video: 'Last recording', sound: 'Last 
 function StreamCard() {
   const status = useStream((s) => s.status);
   const live = status?.live;
-  const recording = status?.recording;
+  // A recording that has stopped keeps when it began: only one that runs is timed.
+  const since = status?.recording.state === 'recording' ? status.recording.since : null;
   const last = status?.lastCompletion;
   const on = live !== undefined && live.state !== 'off';
   return (
     <Card name="Stream" state={on ? 'On air' : 'Off air'} on={on}>
-      {(on || recording?.since != null || last) && (
+      {(on || since !== null || last) && (
         <ul className="space-y-1">
           {on && live.since !== null && (
             <Line what="On air for">
@@ -123,12 +124,12 @@ function StreamCard() {
                 {place.state === 'live' ? 'on air' : place.state}
               </Line>
             ))}
-          {recording?.since && (
+          {since !== null && (
             <Line what="Recording for">
-              <For since={recording.since} />
+              <For since={since} />
             </Line>
           )}
-          {!on && !recording?.since && last && (
+          {!on && since === null && last && (
             <Line what={LAST[last.kind]}>{formatDuration(last.elapsedMs)}</Line>
           )}
         </ul>
