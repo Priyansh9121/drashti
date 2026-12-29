@@ -169,16 +169,22 @@ test('a frame of the video in LIVE has its own rectangle drawn, and nothing of t
         traceEvents: {
           name: string;
           ph: string;
+          ts: number;
           args: { snapshot?: { frame?: { render_passes?: Pass[] } } };
         }[];
       };
       const count = (name: string) => traceEvents.filter((e) => e.name === name && e.ph === 'X').length;
       const area = (r: number[] = []) => (r[2] ?? 0) * (r[3] ?? 0);
-      // The window's own frames, by its size; the first is asked for whole by the recording itself.
-      const own = traceEvents
-        .map((e) => e.args.snapshot?.frame?.render_passes?.at(-1))
-        .filter((p): p is Pass => p?.output_rect[2] === 4096)
-        .slice(1);
+      // The window's own frames, by its size. As the recording begins it asks for each window whole, once.
+      const from = Math.min(...traceEvents.filter((e) => e.ts > 0).map((e) => e.ts));
+      const all = traceEvents.flatMap((e) => {
+        const pass = e.args.snapshot?.frame?.render_passes?.at(-1);
+        return pass?.output_rect[2] === 4096
+          ? [{ at: (e.ts - from) / 1000, area: area(pass.damage_rect) }]
+          : [];
+      });
+      const own = all.filter((f) => f.at > 500);
+      const whole = all.filter((f) => f.area > 4_000_000).map((f) => f.at.toFixed(0));
       const live = await win.evaluate((video) => {
         const box = document.querySelector(`[data-testid="live-preview"] ${video}`)?.getBoundingClientRect();
         return (box?.width ?? 0) * (box?.height ?? 0) * 4;
@@ -186,10 +192,10 @@ test('a frame of the video in LIVE has its own rectangle drawn, and nothing of t
       const seen = {
         shown: count('SkiaOutputSurfaceImplOnGpu::SwapBuffers'),
         passes: count('SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass'),
-        painted: own.reduce((sum, p) => sum + area(p.damage_rect), 0) / 120,
+        painted: own.reduce((sum, f) => sum + f.area, 0) / 105,
       };
       console.log(
-        `${what}: ${String(seen.shown)} frames of window and hall in 4 s, ${String(seen.passes)} pictures put together first, the window drew ${String(own.length)} times, ${(seen.painted / 1000).toFixed(1)} thousand px for each frame of the video (LIVE is ${(live / 1000).toFixed(0)})`,
+        `${what}: ${String(seen.shown)} frames of window and hall in 4 s, ${String(seen.passes)} pictures put together first, the window drew ${String(own.length)} times, ${(seen.painted / 1000).toFixed(1)} thousand px for each frame of the video (LIVE is ${(live / 1000).toFixed(0)}); whole at ${whole.join(' ')} ms`,
       );
       expect(seen.shown, `${what}: it plays`).toBeGreaterThan(100);
       expect.soft(seen.passes / seen.shown, `${what}: pictures put together`).toBeLessThan(0.1);
@@ -212,6 +218,9 @@ test('a frame of the video in LIVE has its own rectangle drawn, and nothing of t
 test('a video that begins a little late plays on into step: it never stands still again', async () => {
   test.setTimeout(240_000);
   await withVideos(async ({ win, hall, up }) => {
+    // The first of an evening comes later still, on any computer.
+    await up();
+    await letTimePass(win, 3000, 'it plays');
     // As on an older computer: each video plays only 0.18 s after it is asked to.
     for (const page of [hall, win])
       await page.evaluate(() => {
@@ -241,7 +250,7 @@ test('a video that begins a little late plays on into step: it never stands stil
         const late = frames.map((f) => ({ after: f.at - begun, by: (f.at - begun) / 1000 - f.media }));
         const settled = late.filter((f) => f.after > 1700).map((f) => Math.abs(f.by));
         console.log(
-          `late ${String(n)}, ${name}: ${String(jumps)} jumps, longest still ${stillest(frames).toFixed(0)} ms, late by ${(late.find((f) => f.after > 450)?.by ?? NaN).toFixed(2)} s at 0.45 s, ${Math.max(...settled).toFixed(2)} at most from 1.7 s on`,
+          `late ${String(n)}, ${name}: ${String(jumps)} jumps, longest still from 0.45 s on ${stillest(frames.filter((f) => f.at - begun > 450)).toFixed(0)} ms, late by ${(late.find((f) => f.after > 450)?.by ?? NaN).toFixed(2)} s at 0.45 s, ${Math.max(...settled).toFixed(2)} at most from 1.7 s on`,
         );
         expect(frames.length, `${name} shows it`).toBeGreaterThan(60);
         expect.soft(jumps, `${name}: jumps once it plays`).toBe(0);
