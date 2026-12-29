@@ -4,28 +4,25 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 ## Unreleased
 
-- Faster on older Macs and small Windows laptops, and faults mended. Nothing has moved, and no key has changed. The speed was tried on a quick Mac made slow, not yet on an older iMac.
-- Menus and dialogs come and go with far less to draw. A computer that shows the big movements in jumps leaves them out: what you asked for simply stands there. It tries them again after a week at the latest.
-- On an Intel Mac the window takes a new size at once. On every computer it fills the display again at the start if it filled it as you quit.
-- While a video plays on a slow computer, the cards in Screens hold a still picture of it. LIVE goes on moving. An animated timer costs less wherever it shows.
-- Next no longer waits: not for the check of the access list every 15 seconds, not while a large folder joins its playlist or a long playlist opens, and not for a scheduled backup’s sleeping drive or a slow stick.
-- Pairing a phone no longer holds up the show while the Mac’s keychain is slow or asks for a password. Only the code waits.
-- A video that Drashti converts by itself leaves the computer free while somebody works at it, and a Trim, a Combine or a Save as MP4 goes first.
-- Next right after Drashti has started again goes on with the presentation that is live. A Next from a phone or a controller is no longer lost just as a message, a timer or a lower third goes by itself.
-- A video you cue while a background fades in stays private until Go.
-- Next pressed just as a video fails brings the next one.
-- When the graphics chip starts again in the middle of a show, animated timers keep their numbers, lower thirds keep a plate behind their words, and a slide change becomes a Fade.
-- Two projectors of one model that come back one after the other each get their own picture again.
-- When the laptop’s own display gets smaller, as when a projector is plugged in, the controls stay whole on it, Black-out and Clear all too.
-- After a crash, a part repeated from A to B goes on from where it was, and on a Mac no conversion is left running for nobody.
+- Faster on older Macs and small Windows laptops, and many faults mended. No key has changed. The speed was tried on a quick Mac made slow, not yet on an older iMac.
+- Menus and dialogs come and go with far less to draw. A computer that shows the big movements in jumps leaves them out and tries them again after a week at the latest.
+- On an older Mac the sun switch changes the colours with a short fade. An Intel Mac’s window takes a new size at once. A window that filled the display as you quit fills it again.
+- While a video plays on a slow computer, the cards in Screens hold a still picture of it. An animated timer costs less wherever it shows.
+- Next no longer waits: not for the check of the access list, a large folder joining its playlist, a long playlist opening, or a backup’s sleeping drive.
+- Pairing a phone no longer holds up the show while the Mac’s keychain is slow or asks for a password.
+- A video Drashti converts by itself leaves the computer free while somebody works at it, and a Trim, a Combine or a Save as MP4 goes first.
+- Next right after Drashti has started again goes on with the presentation that is live. A phone’s Next is no longer lost as a message, a timer or a lower third goes by itself.
+- A video you cue while a background fades in stays private until Go, and Next pressed just as a video fails brings the next one.
+- When the graphics chip starts again during a show, animated timers keep their numbers and lower thirds the plate behind their words.
+- Two projectors of one model that come back one after the other each get their own picture again. When the laptop’s own display gets smaller, the controls stay whole on it.
 - A recording that was cut off, and does not say how long it is, plays now.
-- Lower thirds: the third line shows in every design, and words you mend while they are up no longer turn back as they go.
-- PowerPoint: a damaged picture, video or sound costs only itself, never the whole file, and the report names it. A slide hidden in another program stays hidden.
-- Slide editor, New presentation, Lower Thirds studio and stage layouts: what you change while a save is on its way is kept. Thousands of pasted lines no longer close the window.
+- Lower thirds: the third line shows in every design, and words you mend while they are up stay mended.
+- PowerPoint: a damaged picture, video or sound costs only itself, and the report names it. A slide hidden in another program stays hidden.
+- Slide editor, New presentation, Lower Thirds studio and stage layouts: what you change while a save is on its way is kept.
 - Undo puts playlist rows back where they were, also after other changes. More than 1,000 rows can be moved or deleted at once.
-- A followed folder that will not open is no longer shown as a folder of missing files. A drive that fills up in the middle of an import no longer brings a file in twice.
+- A followed folder that will not open is no longer shown as a folder of missing files.
 - Phones: dozens can open the page in the same moment. After bad Wi-Fi, lists, pictures and the chat come back whole.
-- On Windows, a virus scanner that holds a file for a moment no longer makes an import, a PDF or a download fail (tried by tests, not yet on a Windows computer).
+- On Windows, a virus scanner that holds a file for a moment no longer makes an import or a download fail (tried by tests, not yet on a Windows computer).
 - Update all the computers of one hall together, before a sabha, never during one.
 - On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it.
 
