@@ -1,9 +1,14 @@
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { open, rm } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { constants, createReadStream } from 'node:fs';
+import { chmod, copyFile, open, rm, stat } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { promisify } from 'node:util';
 import { SaidError } from '../../plain-errors';
+
+const run = promisify(execFile);
 
 /** Said of a file that is no longer the one that was looked at. */
 export const FILE_CHANGED = 'The file changed while it was being copied: import it again.';
@@ -21,6 +26,46 @@ export async function sha256File(
     bytes += buf.length;
   }
   return { sha256: hash.digest('hex'), bytes };
+}
+
+/** What a disk or a computer that makes no clones says. */
+export const cloneUnavailable = (error: unknown): boolean =>
+  error instanceof Error &&
+  'code' in error &&
+  ['ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV', 'EINVAL'].includes(String(error.code));
+
+/**
+ * `source` at `partial` with no byte copied, where the disk can; false, and nothing there, where it cannot. Node clones
+ * nothing on a Mac (ENOSYS), so its own cp does (alpha.33).
+ */
+export async function cloneFile(source: string, partial: string, signal?: AbortSignal): Promise<boolean> {
+  try {
+    await copyFile(source, partial, constants.COPYFILE_FICLONE_FORCE | constants.COPYFILE_EXCL);
+    return true;
+  } catch (error) {
+    if (!cloneUnavailable(error)) throw error;
+    if (process.platform === 'darwin' && (error as NodeJS.ErrnoException).code === 'ENOSYS')
+      return cloneOnMac(source, partial, signal);
+    await rm(partial, { force: true });
+    return false;
+  }
+}
+
+async function cloneOnMac(source: string, partial: string, signal?: AbortSignal): Promise<boolean> {
+  try {
+    // To another disk cp would copy it whole.
+    if ((await stat(source)).dev !== (await stat(dirname(partial))).dev) return false;
+    await run('/bin/cp', ['-c', source, partial], { signal });
+    // The clone of a file locked in Finder is locked too: nothing could move it, nor take it away.
+    await run('/usr/bin/chflags', ['nouchg,nouappnd', partial]);
+    await chmod(partial, 0o600);
+    return true;
+  } catch {
+    // The plain copy after it says what is wrong with the file, if anything is.
+    await rm(partial, { force: true });
+    signal?.throwIfAborted();
+    return false;
+  }
 }
 
 /**
