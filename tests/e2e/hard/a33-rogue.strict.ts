@@ -9,6 +9,7 @@ import {
   importAndGetIds,
   killApp,
   launchApp,
+  letTimePass,
   operatorPage,
   operatorReady,
   type PageGlobals,
@@ -88,7 +89,7 @@ test('a look at Simple Mode makes nothing, however often, and after a restart th
   expect(await held(win)).toEqual([]);
 
   await toMode(win, 'simple');
-  const [one = '', two = '', three = ''] = [
+  const [one, two, three] = [
     await makeTestImage(win, join(dir, 'Placeholder one.png'), { color: '#1e3a8a' }),
     await makeTestImage(win, join(dir, 'Placeholder two.png'), { color: '#7c2d12' }),
     await makeTestImage(win, join(dir, 'Placeholder three.png'), { color: '#365314' }),
@@ -150,7 +151,7 @@ test('a playlist deleted while its picture is up is not opened again after a cra
   await expect(win.getByTestId('open-playlist')).toHaveCount(0);
   await toMode(win, 'simple');
   await toMode(win, 'pro');
-  await win.waitForTimeout(1500);
+  await letTimePass(win, 1500, 'a playlist made late would be there by now');
   await expect(win.getByTestId('open-playlist')).toHaveCount(0);
   await savedLive(userData, (saved) => JSON.stringify(saved).includes(mediaId));
   await killApp(app);
@@ -159,7 +160,7 @@ test('a playlist deleted while its picture is up is not opened again after a cra
   const win2 = await operatorPage(again.app);
   await operatorReady(win2);
   await expect.poll(async () => JSON.stringify((await engineState(win2)).layers)).toContain(mediaId);
-  await win2.waitForTimeout(3000);
+  await letTimePass(win2, 3000, 'a playlist made after the start would be there by now');
   await expect(win2.getByTestId('open-playlist')).toHaveCount(0);
   expect(await held(win2)).toEqual([]);
   await again.app.close();

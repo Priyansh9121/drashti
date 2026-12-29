@@ -144,5 +144,5 @@ test('of a long playlist only the slides near sight are drawn, and those in sigh
   }
   expect(empties, 'slides in sight with no picture as the list is wound').toBe(0);
   expect(said['as it opens']?.drawn, 'slides drawn as the list opens').toBeLessThan(160);
-  expect(said['after it all']?.drawn, 'slides drawn after it all').toBeLessThan(260);
+  expect(said['after it all'].drawn, 'slides drawn after it all').toBeLessThan(260);
 });

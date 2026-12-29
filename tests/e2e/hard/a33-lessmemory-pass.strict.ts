@@ -74,7 +74,7 @@ test('what has the window drawn twice at rest', async () => {
           will: s.willChange === 'auto' ? '' : s.willChange,
           transform: s.transform === 'none' ? '' : s.transform,
         }).filter(([, v]) => v);
-        return `${String(n)} ${el.tagName.toLowerCase()} ${el.dataset['testid'] ?? ''} .${el.className.toString().slice(0, 60)} ${said.map((x) => x.join(':')).join(' ')}`;
+        return `${String(n)} ${el.tagName.toLowerCase()} ${el.dataset['testid'] ?? ''} .${el.className.slice(0, 60)} ${said.map((x) => x.join(':')).join(' ')}`;
       });
     });
     console.log(`PASS large parts:\n  ${ways.join('\n  ')}`);
