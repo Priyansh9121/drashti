@@ -117,6 +117,17 @@ describe('seeked output-only GPU ownership', () => {
     expect(x.options.onFailure).toHaveBeenCalledTimes(1);
   });
 
+  it('fades too where a flat canvas is taken from the chip: its pictures are empty, and nothing draws on it again', () => {
+    const x = fixture();
+    const session = createOutputEffectSession(x.options, x.factory);
+    x.listeners.get('contextlost')?.({} as Event);
+    expect(x.backend.dispose).toHaveBeenCalledTimes(1);
+    expect(x.options.onFailure).toHaveBeenCalledTimes(1);
+    expect(session?.draw('gold-dust', frame)).toBe(false);
+    expect(x.options.onFailure).toHaveBeenCalledTimes(1);
+    expect(x.listeners.has('contextlost')).toBe(false);
+  });
+
   it('allows only one playing preview per document and disposes the interrupted preview', () => {
     const a = fixture({ scope: 'preview' });
     const b = fixture({ scope: 'preview' });

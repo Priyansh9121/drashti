@@ -74,6 +74,7 @@ export function createOutputEffectSession<F extends OutputEffectFrame = OutputEf
     if (closed) return;
     closed = true;
     options.canvas.removeEventListener('webglcontextlost', lost);
+    options.canvas.removeEventListener('contextlost', failed);
     if (options.scope === 'preview' && previews.get(doc)?.stop === stop) previews.delete(doc);
     try {
       backend.dispose();
@@ -116,6 +117,8 @@ export function createOutputEffectSession<F extends OutputEffectFrame = OutputEf
     },
   };
   options.canvas.addEventListener('webglcontextlost', lost);
+  // With a 2D canvas the pictures it is drawn from are emptied too: given back, it would draw nothing over hidden slides.
+  options.canvas.addEventListener('contextlost', failed);
   if (options.scope === 'preview') previews.set(doc, { stop });
   return session;
 }
