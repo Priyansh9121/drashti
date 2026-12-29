@@ -16,7 +16,8 @@ export function runEngineCommand(
     return { ok: false, error: 'forbidden', message: 'Only the operator window can control the show' };
   if (seen !== undefined) {
     const checked = engineSeenSchema.safeParse(seen);
-    if (!checked.success || !engine.acceptsPress(checked.data.rev, checked.data.session))
+    const press = (raw as { type?: string } | null | undefined)?.type;
+    if (!checked.success || !engine.acceptsPress(checked.data.rev, checked.data.session, press))
       return {
         ok: false,
         error: 'forbidden',

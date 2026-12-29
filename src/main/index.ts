@@ -8925,7 +8925,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       snapshot: () => withoutCaptions(engine.snapshot()),
       state: () => stateWithoutCaptions(engine.current),
       rev: () => engine.rev,
-      acceptsPress: (rev, session) => engine.acceptsPress(rev, session),
+      acceptsPress: (rev, session, press) => engine.acceptsPress(rev, session, press),
       session: engine.session,
     },
     runShowAction: (command, who) => net.runShowAction({ op: 'command', args: command }, who),

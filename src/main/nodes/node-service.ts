@@ -92,7 +92,7 @@ export interface NodeServiceDeps {
     snapshot(): EngineSnapshotMessage;
     state(): EngineState;
     rev(): number;
-    acceptsPress(rev: number, session: string): boolean;
+    acceptsPress(rev: number, session: string, press: string): boolean;
     session: string;
   };
   /** What a node should copy, in order. */
@@ -914,7 +914,7 @@ export class NodeService implements EngineTransport {
       }
       return answer;
     };
-    if (!this.deps.engine.acceptsPress(request.rev, request.session))
+    if (!this.deps.engine.acceptsPress(request.rev, request.session, request.command.type))
       return remember({
         id,
         status: 'stale',

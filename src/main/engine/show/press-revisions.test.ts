@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds/lower-thirds';
+import { DEFAULT_TIMER_LOOK } from '../../../shared/messages-and-timers/timer-look';
 import { PLAIN } from '../../../shared/slides/picture-look';
 import { ShowEngine } from './show-engine';
 import { makeSource, RecordingTransport, textSlide } from './testing';
@@ -258,4 +259,124 @@ describe('press revisions while a photo’s copy gets ready', () => {
           await h.close();
         }
       });
+});
+
+/**
+ * What goes by itself (a33): the Oops light once the music it would bring back is over, a message, a timer or a lower
+ * third at its time. Nobody pressed anything, and Next does the same after it as before: over a slow Wi-Fi the phone's
+ * Next was dropped with no word. Still one step for the same press, or for two people's at once.
+ */
+describe('press revisions while something goes by itself', () => {
+  const THINGS = ['the Oops light', 'a message', 'a timer', 'a lower third'] as const;
+  const during = async (
+    what: (typeof THINGS)[number],
+    test: (h: ReturnType<typeof controllerTest>, seen: { session: string; rev: number }) => void,
+  ) => {
+    let clock = 1_000;
+    const waits = new Set<{ at: number; run: () => void }>();
+    const h = controllerTest(
+      {
+        mediaLength: () => 8_000,
+        schedule: (ms, run) => {
+          const wait = { at: clock + ms, run };
+          waits.add(wait);
+          return () => waits.delete(wait);
+        },
+      },
+      { clock: () => clock },
+    );
+    try {
+      h.online();
+      h.service.setController(h.node.id, true);
+      h.service.setControllerAreas(h.node.id, ['show', 'media']);
+      const press = (command: Parameters<typeof h.engine.dispatch>[0]) =>
+        expect(h.engine.dispatch(command)).toMatchObject({ ok: true, changed: true });
+      // Opened again after a crash: the slide is back, and nothing for Oops yet.
+      h.engine.restore({
+        slide: { presentationId: 'p1', slideIndex: 0 },
+        background: null,
+        blackout: false,
+      });
+      if (what === 'the Oops light') {
+        const tracks = [{ id: 'last', mediaId: 'last', title: 'Placeholder last' }];
+        const music = { playlistId: 'm', name: 'Placeholder', tracks, loop: false, shuffle: false };
+        press({ type: 'playMusic', music, index: 0 });
+        press({ type: 'musicNext' });
+        expect(h.engine.current.canOops).toBe(true);
+      }
+      if (what === 'a message')
+        press({ type: 'showMessage', message: { id: 'm', text: 'Placeholder', seconds: 5 } });
+      if (what === 'a timer') {
+        h.engine.setTimers([
+          {
+            id: 't',
+            name: 'Placeholder timer',
+            kind: 'countdown',
+            durationMs: 5_000,
+            targetTime: null,
+            allowsOverrun: false,
+            look: { ...DEFAULT_TIMER_LOOK, atZero: 'gone' },
+          },
+        ]);
+        press({ type: 'startTimer', timerId: 't' });
+        press({ type: 'showAudienceTimer', timerId: 't' });
+      }
+      if (what === 'a lower third')
+        press({
+          type: 'showLowerThird',
+          lowerThird: {
+            id: 'placeholder',
+            lines: ['Placeholder'],
+            look: DEFAULT_LOWER_THIRD_LOOK,
+            where: 'both',
+            animation: 'fade-steady',
+            seconds: 5,
+          },
+        });
+      const seen = { session: h.engine.session, rev: h.engine.rev };
+      clock += 60_000;
+      for (const wait of [...waits]) if (wait.at <= clock && waits.delete(wait)) wait.run();
+      expect(h.engine.rev, `${what} went by itself`).toBeGreaterThan(seen.rev);
+      test(h, seen);
+    } finally {
+      await h.close();
+    }
+  };
+  for (const what of THINGS) {
+    for (const route of routes)
+      it(`${route}: ${what} between reading and pressing`, () =>
+        during(what, (h, seen) => {
+          const command = { type: 'next' as const };
+          const result =
+            route === 'phone'
+              ? h.engine.dispatch({ ...command, ...seen })
+              : route === 'operator'
+                ? runEngineCommand(h.engine, command, true, seen)
+                : h.service.controllerAction(h.node.id, { id: 'placeholder-press', ...seen, command });
+          expect(result).toMatchObject(
+            route === 'controller' ? { status: 'accepted', changed: true } : { ok: true, changed: true },
+          );
+          expect(h.engine.current.live.slideIndex).toBe(1);
+        }));
+    it(`${what}: the same press come twice is one step`, () =>
+      during(what, (h, seen) => {
+        h.engine.dispatch({ type: 'next', ...seen });
+        h.engine.dispatch({ type: 'next', ...seen });
+        expect(h.engine.current.live.slideIndex).toBe(1);
+      }));
+  }
+  it('Oops keeps the strict rule: its light gone, it never takes back something else instead', () =>
+    during('the Oops light', (h, seen) => {
+      const before = h.engine.current;
+      expect(runEngineCommand(h.engine, { type: 'oops' }, true, seen)).toMatchObject({ ok: false });
+      expect(h.engine.current).toBe(before);
+    }));
+  it('a message somebody took off, not its time, still makes the press an old one', () =>
+    during('a message', (h) => {
+      h.engine.dispatch({ type: 'showMessage', message: { id: 'n', text: 'Placeholder' } });
+      const seen = { session: h.engine.session, rev: h.engine.rev };
+      h.engine.dispatch({ type: 'hideMessage', messageId: 'n' });
+      expect(h.engine.dispatch({ type: 'next', ...seen })).toMatchObject({ ok: true, changed: false });
+      expect(h.engine.current.live.slideIndex).toBe(0);
+    }));
 });

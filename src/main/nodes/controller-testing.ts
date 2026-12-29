@@ -77,7 +77,7 @@ export function controllerTest(
       snapshot: () => engine.snapshot(),
       state: () => engine.current,
       rev: () => engine.rev,
-      acceptsPress: (rev, session) => engine.acceptsPress(rev, session),
+      acceptsPress: (rev, session, press) => engine.acceptsPress(rev, session, press),
       session: engine.session,
     },
     runShowAction: (command: EngineCommand) => {

@@ -259,6 +259,37 @@ function pressMetadataOnly(prev: EngineState, next: EngineState): boolean {
   );
 }
 
+/** The presses that go by the slide, the playlist and the covers: they do the same whatever else goes by itself (a33). */
+const SHOW_PRESSES: ReadonlySet<string> = new Set<EngineCommandType>([
+  'next',
+  'previous',
+  'back',
+  'nextItem',
+  'previousItem',
+  'goLive',
+  'playItem',
+  'setBlackout',
+  'toggleBlackout',
+  'clearAll',
+]);
+
+/** What goes by itself at its time, and is none of a SHOW_PRESSES': a message, a timer, a lower third, Oops' light. */
+const GOES_BY_ITSELF: ReadonlySet<string> = new Set([
+  'layers.messages',
+  'layers.timer',
+  'layers.lowerThird',
+  'messagesOff',
+  'standardBandOff',
+  'timerOff',
+  'lowerThirdOff',
+  // How the files play: a lower third's film gone with it.
+  'sound',
+  'canOops',
+]);
+
+const goesByItself = (path: readonly string[]): boolean =>
+  GOES_BY_ITSELF.has(path[0] ?? '') || GOES_BY_ITSELF.has(path.slice(0, 2).join('.'));
+
 /** A cue a page could not load the first frame of: Main's words to the operator (LIVE's cue card, a refused Go). */
 const FIRST_FRAME_FAILED = 'The cued video could not load its first frame: Cancel and cue it again.';
 
@@ -646,6 +677,8 @@ export class ShowEngine {
    * video measurement/length metadata alone do not make a press from an older copy stale.
    */
   private showRevision = 0;
+  /** The same for the SHOW_PRESSES: what went by itself costs none of them (a33). */
+  private slideRevision = 0;
   /** The revision each layer, and the live cursor, last changed at: what a phone's press acts on (movedOn). */
   private readonly changedAt = new Map<string, number>();
   /** This run of the engine: its revisions start from 0 (snapshots say which run they are from). */
@@ -1369,8 +1402,9 @@ export class ShowEngine {
   }
 
   /** A press may have missed metadata, but never a show change, a future revision or another engine run. */
-  acceptsPress(rev: number, session: string = this.session): boolean {
-    return session === this.session && rev >= this.showRevision && rev <= this.revision;
+  acceptsPress(rev: number, session: string = this.session, press?: string): boolean {
+    const since = press !== undefined && SHOW_PRESSES.has(press) ? this.slideRevision : this.showRevision;
+    return session === this.session && rev >= since && rev <= this.revision;
   }
 
   /**
@@ -1409,7 +1443,7 @@ export class ShowEngine {
     // run of the engine (Session 53: a page's copy from before Drashti restarted, whatever the number): nothing.
     if (
       command.type === 'next' &&
-      ((command.rev !== undefined && !this.acceptsPress(command.rev, command.session)) ||
+      ((command.rev !== undefined && !this.acceptsPress(command.rev, command.session, command.type)) ||
         (command.session !== undefined && command.session !== this.session))
     )
       return this.unchanged();
@@ -4655,6 +4689,9 @@ export class ShowEngine {
     const metadataOnly = this.bookkeeping && cause === null && pressMetadataOnly(prev, next);
     if (!captionsOnly && !metadataOnly) {
       this.showRevision = this.revision + 1;
+      // With bookkeeping's own change in the same moment, the strict rule holds for these too.
+      if (cause !== null || this.bookkeeping || !ops.every(({ path }) => goesByItself(path)))
+        this.slideRevision = this.showRevision;
       for (const { path } of ops) this.changedAt.set(path.at(-1) ?? '', this.showRevision);
     }
     this.send(ops);
