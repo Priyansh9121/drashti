@@ -32,6 +32,7 @@ import { RECENT_MAX, type RecentPlaylist } from '../../../shared/calendar/today'
 import { parsePassageId, passageId, passageKeySchema } from '../../../shared/library/shastra';
 import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
 import { DEFAULT_WHEN_ENDS, type WhenEnds, whenEndsSchema } from '../../../shared/wallpapers/wallpapers';
+import { lastRead } from '../library/last-read';
 import { ShastraRepo } from '../library/shastra';
 import type { PlayItem } from '../../engine/show/playlist-source';
 import { copyFinder } from '../../convert/plan/relink';
@@ -334,6 +335,9 @@ export class PlaylistRepo {
   private arrangementStmt: Statement<[string, string], { id: string }> | null = null;
   /** The plain playlists whose files have been looked at in this run (fromFolderIds). */
   private readonly lookedAt = new Set<string>();
+  /** The last `tree` of each kind, until anything is written: after a change Main and the window each ask for it. */
+  private readonly keptTree: (id: string) => PlaylistNode[];
+  private readonly keptTemplates: (id: string) => PlaylistNode[];
 
   /**
    * `input`: this computer's video input of a name (Session 51), for the items naming one; none when left out
@@ -344,6 +348,8 @@ export class PlaylistRepo {
     private readonly input: InputLookup = () => null,
   ) {
     this.shastra = new ShastraRepo(db);
+    this.keptTree = lastRead(db, () => this.readTree(false));
+    this.keptTemplates = lastRead(db, () => this.readTree(true));
   }
 
   /** The library's top-level playlists imported from this file (never a deleted one), with the hash they came with. */
@@ -572,6 +578,10 @@ export class PlaylistRepo {
    * in order; or (templates) the sabha templates, kept apart from them.
    */
   tree(templates = false): PlaylistNode[] {
+    return templates ? this.keptTemplates('') : this.keptTree('');
+  }
+
+  private readTree(templates: boolean): PlaylistNode[] {
     // Made from a folder (Session 44): shown a folder at a time. Templates never are.
     const fromFolder = templates ? new Set<string>() : this.fromFolderIds();
     // Its placeholders the import could not find (a hint says why): never a slot waiting to be filled, a placeholder
