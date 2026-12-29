@@ -176,7 +176,7 @@ describe('a worker that stops before its first word', () => {
 });
 
 describe('a worker that stops while it is on air and records', () => {
-  it('neither is said to go on until the next worker says so', async () => {
+  it('neither is said to go on until the next worker says so', () => {
     vi.useFakeTimers();
     const { stream, workers } = service();
     expect(stream.setKey(profile.id, 'made-up-key-for-this-test')).toMatchObject({ ok: true });

@@ -1,5 +1,5 @@
 import { type ChildProcess, spawnSync } from 'node:child_process';
-import { lstatSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals } from '../helpers/helpers';
@@ -71,11 +71,11 @@ function played(folder: string): { name: string; seconds: number }[] {
     });
 }
 
-/** The picture's mean red, green and blue, this many seconds into the file. */
+/** The picture's mean red, green and blue, this many seconds into the file, read by BT.709 as players read HD. */
 function colour(file: string, at: number): number[] {
   const { stdout } = spawnSync(ffmpeg, [
     ...['-loglevel', 'error', '-ss', String(at), '-i', file, '-frames:v', '1'],
-    ...['-vf', 'scale=1:1:flags=area', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'],
+    ...['-vf', 'scale=1:1:flags=area:in_color_matrix=bt709', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'],
   ]);
   return [...stdout];
 }
@@ -165,7 +165,7 @@ test('the page’s frames come in another layout in the middle of a recording: t
     expect(part.colour, part.name).toHaveLength(3);
     for (const [i, light] of part.colour.entries())
       expect(Math.abs(light - (first?.colour[i] ?? 0)), `${part.name}: ${String(part.colour)}`).toBeLessThan(
-        25,
+        15,
       );
   }
 });
@@ -180,7 +180,12 @@ test('the place it streams to goes and comes back while it records: one whole re
       .poll(async () => (await status(win)).live.state, { timeout: 60_000, intervals: [100] })
       .toBe(state);
   listen(0);
+  const asked = Date.now();
   await record(win);
+  // Its first picture, as it reaches the disk: the encoder waits for the page's show before that (capture.ts).
+  const first = () => readdirSync(folder).find((name) => statSync(join(folder, name)).size > 0);
+  await expect.poll(first, { timeout: 60_000, intervals: [50] }).toBeTruthy();
+  const begun = Date.now();
   await recorded(win);
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.goLive({ confirmed: true })),
@@ -196,11 +201,14 @@ test('the place it streams to goes and comes back while it records: one whole re
   }
   const { since } = (await status(win)).recording;
   await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.end({ confirmed: true }));
-  const length = (Date.now() - (since ?? 0)) / 1000;
+  const length = (Date.now() - begun) / 1000;
   await stop(win);
   await expect.poll(async () => (await status(win)).lastCompletion?.kind).toBe('video');
   const files = played(folder);
-  console.log(`a33-stream away: ${length.toFixed(1)} s recorded, ${JSON.stringify(files)}`);
+  const told = logLines(userData).filter((line) => /\[stream\]|\[program\]|Warm-up/u.test(line));
+  console.log(
+    `a33-stream away: ${length.toFixed(1)} s from its first picture, ${String(begun - asked)} ms after Record, ${String(begun - (since ?? 0))} ms after its “since”, ${JSON.stringify(files)}\n${told.slice(0, 40).join('\n')}`,
+  );
   expect(files).toHaveLength(1);
   expect(Math.abs((files[0]?.seconds ?? 0) - length)).toBeLessThan(3);
   expect(logLines(userData).some((line) => line.includes('Connecting'))).toBe(true);
