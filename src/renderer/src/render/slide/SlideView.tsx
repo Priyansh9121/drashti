@@ -28,7 +28,7 @@ import { shapedClip, shapeFor, useVideoShapes } from '../video/video-shape';
 import { type Playback, startPlayback } from '../video/playback';
 import { hasNoPicture, sayAgain, tellCannotPlay, tellNoPicture, watchFirstFrame } from '../video/no-picture';
 import { requestStill, stillShown, stillWantedAgain, useStill } from '../video/stills';
-import { useListPicture } from '../../ui/Near';
+import { useInList, useListPicture } from '../../ui/Near';
 import { clockHeld, engineFrameNow, engineNow, onClockJump } from '../timer/clock';
 import { hasElementMotion, motionFrame } from '../../../../shared/decks/element-motion';
 import { wakeAt } from '../timer/wake-at';
@@ -1086,6 +1086,7 @@ function WindowVideoStill({
 }) {
   const still = useStill(mediaId);
   const given = useListPicture();
+  const inList = useInList();
   useEffect(() => {
     stillWantedAgain(mediaId);
   }, [mediaId]);
@@ -1103,7 +1104,7 @@ function WindowVideoStill({
         stillShown(mediaId);
       }}
       onError={() => {
-        requestStill(mediaId, still.version);
+        requestStill(mediaId, still.version, inList);
       }}
       style={style}
     />

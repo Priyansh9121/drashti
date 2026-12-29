@@ -4,6 +4,7 @@ import { useEngine } from '../../engine/engine-store';
 import { showUpNow31 } from '../../engine/show-up';
 import { readPersisted, writePersisted } from '../../ui/panels/persist';
 import { engineNow } from '../timer/clock';
+import { handsOff } from '../warm-up/hands-off';
 import { mediaReadyVersion, subscribeMediaReady } from './media-attempts';
 
 /*
@@ -28,8 +29,10 @@ const queue: string[] = [];
 const asked = new Set<string>();
 /** Verification already known when each requested draw actually began, including failures no thumbnail now shows. */
 const issued = new Map<string, number>();
-let busy = false;
 let made = 0;
+
+/** Those a list asked for: each made once nobody presses or scrolls, and after what is asked for at once. */
+const atLeisure = new Set<string>();
 
 /** Stills to make again once nothing is up: black ones kept from before, and those that failed beside a show. */
 const again = new Set<string>();
@@ -247,15 +250,13 @@ function makeAgain(mediaId: string): void {
 /** What waited for the show to be over. */
 function goOn(): void {
   if ((again.size === 0 && toLookAt.size === 0) || showUpNow31()) return;
-  for (const mediaId of toLookAt) void lookAt(mediaId);
-  toLookAt.clear();
   for (const mediaId of again) {
     asked.add(mediaId);
     replacing.add(mediaId);
-    if (!queue.includes(mediaId)) queue.push(mediaId);
+    atLeisure.add(mediaId);
   }
   again.clear();
-  void drain();
+  void goThrough();
 }
 
 /** Whether a kept still is black, as those made before alpha.33 may be: a better one takes its place. */
@@ -291,9 +292,40 @@ export function stillWantedAgain(mediaId: string): void {
   if (states.get(mediaId)?.failed === true) makeAgain(mediaId);
 }
 
-async function drain(): Promise<void> {
-  if (busy) return;
-  busy = true;
+let going = false;
+/** What can wait, one at a time: a list that has just come, or is scrolled, has nothing made beside it (alpha.33). */
+async function goThrough(): Promise<void> {
+  if (going) return;
+  going = true;
+  while (atLeisure.size > 0 || (toLookAt.size > 0 && !showUpNow31())) {
+    await handsOff();
+    const [kept] = toLookAt;
+    if (kept !== undefined && !showUpNow31()) {
+      toLookAt.delete(kept);
+      await lookAt(kept);
+      continue;
+    }
+    const [mediaId] = atLeisure;
+    if (mediaId === undefined) continue;
+    atLeisure.delete(mediaId);
+    queue.push(mediaId);
+    await drain();
+  }
+  going = false;
+}
+
+let draining: Promise<void> | null = null;
+function drain(): Promise<void> {
+  if (draining) return draining;
+  const work = makeAll();
+  if (making) draining = work;
+  return work;
+}
+
+/** Said within the loop itself: one asked for as it ends is never left lying. */
+let making = false;
+async function makeAll(): Promise<void> {
+  making = true;
   for (let mediaId = queue.shift(); mediaId !== undefined; mediaId = queue.shift()) {
     const instead = replacing.has(mediaId);
     // Only for the eye of whoever looks at a list: it waits behind the show, which may have begun meanwhile.
@@ -319,7 +351,8 @@ async function drain(): Promise<void> {
     // A repair may have arrived while this old draw/save was pending and while its thumbnail was unmounted.
     retryStillAfterRepair(mediaId);
   }
-  busy = false;
+  making = false;
+  draining = null;
 }
 
 /** Once this video's still is made, or cannot be: a page that prints waits for it. */
@@ -338,9 +371,17 @@ export function stillSettled(mediaId: string): Promise<void> {
 /**
  * A thumbnail found no still for this video: make one (at most once per file while Drashti runs). `version` is that of
  * the still it asked for: where that is the newest, made or named anew since, its file is another now and has none yet.
+ * `inList`: it can wait until the list stands (goThrough).
  */
-export function requestStill(mediaId: string, version = 0): void {
-  if (version > 0 && version === states.get(mediaId)?.version && !queue.includes(mediaId)) {
+export function requestStill(mediaId: string, version = 0, inList = false): void {
+  const waits = atLeisure.has(mediaId);
+  if (waits && !inList) {
+    atLeisure.delete(mediaId);
+    queue.push(mediaId);
+    void drain();
+    return;
+  }
+  if (version > 0 && version === states.get(mediaId)?.version && !waits && !queue.includes(mediaId)) {
     const times = triedAgain.get(mediaId) ?? 0;
     if (times >= TRIES_AGAIN) return;
     triedAgain.set(mediaId, times + 1);
@@ -348,6 +389,11 @@ export function requestStill(mediaId: string, version = 0): void {
   }
   if (asked.has(mediaId)) return;
   asked.add(mediaId);
+  if (inList) {
+    atLeisure.add(mediaId);
+    void goThrough();
+    return;
+  }
   queue.push(mediaId);
   void drain();
 }

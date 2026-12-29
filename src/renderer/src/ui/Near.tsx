@@ -49,6 +49,9 @@ function useWanted(box: RefObject<Element | null>): boolean {
 /** Whether a picture's copies (sharpened, blurred) may be loaded now. */
 export const usePictureWanted = (): boolean => useContext(Wanted) !== false;
 
+/** Whether this is a picture of a list: what it lacks can wait until the list stands. */
+export const useInList = (): boolean => useContext(Wanted) !== null;
+
 /** What an <img> is given for its address, by whether it is in a list, and wanted there. */
 export function useListPicture(): (
   src: string,

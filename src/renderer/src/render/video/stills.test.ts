@@ -6,6 +6,11 @@ vi.mock('../../engine/show-up', () => ({ showUpNow31: () => show.up }));
 vi.mock('../../engine/engine-store', () => ({
   useEngine: { subscribe: (told: () => void) => show.changed.push(told) },
 }));
+const hands = vi.hoisted(() => ({ letGo: [] as (() => void)[], busy: false }));
+vi.mock('../warm-up/hands-off', () => ({
+  handsOff: () =>
+    hands.busy ? new Promise<void>((resolve) => hands.letGo.push(resolve)) : Promise.resolve(),
+}));
 vi.mock('./media-attempts', () => ({
   mediaReadyVersion: () => 0,
   subscribeMediaReady: () => () => undefined,
@@ -43,7 +48,7 @@ class Video extends EventTarget {
 
 const drawnAt = (at: number) => ({ at, data: new Uint8ClampedArray(3200).fill(at >= litFrom ? 200 : 0) });
 let kept: number[] = [];
-const saveStill = vi.fn(() => Promise.resolve({ ok: true }));
+const saveStill = vi.fn((_id: string, _jpeg: Uint8Array) => Promise.resolve({ ok: true }));
 let stills: typeof Stills;
 
 const settled = async () => {
@@ -54,6 +59,7 @@ const settled = async () => {
 beforeEach(async () => {
   vi.resetModules();
   show.up = false;
+  Object.assign(hands, { letGo: [], busy: false });
   litFrom = 0;
   broken = false;
   looked.length = 0;
@@ -102,6 +108,21 @@ describe('a video’s still', () => {
     stills.requestStill('placeholder-dark');
     await settled();
     expect(kept).toEqual([15, 2]);
+  });
+
+  it('asked for by a list waits until nobody presses, unless it is wanted elsewhere at once', async () => {
+    hands.busy = true;
+    stills.requestStill('placeholder-listed', 0, true);
+    stills.requestStill('placeholder-listed-too', 0, true);
+    await settled();
+    expect(saveStill).not.toHaveBeenCalled();
+    stills.requestStill('placeholder-listed-too');
+    await settled();
+    expect(saveStill.mock.calls.map(([id]) => id)).toEqual(['placeholder-listed-too']);
+    hands.busy = false;
+    for (const letGo of hands.letGo) letGo();
+    await settled();
+    expect(saveStill).toHaveBeenCalledTimes(2);
   });
 
   it('that failed beside a show is made once the show is over, and a file with no picture is let be after a few times', async () => {
