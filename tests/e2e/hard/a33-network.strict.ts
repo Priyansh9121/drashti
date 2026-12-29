@@ -83,8 +83,11 @@ test('the first phone paired while the Mac’s keychain takes seconds: Next answ
   try {
     await slowKeychain(app, 1500);
     await networkOn(win);
+    // Pressing first: asked of the page after the pairing, the presses would begin only once a held Main went on.
+    const presses = pressing(win, deck.deckId, 9000);
+    await letTimePass(win, 500, 'the operator is pressing Next');
     const code = pairingCode(win, 'remote', 'Placeholder phone');
-    const slowest = said('slow keychain', await pressing(win, deck.deckId, 5000));
+    const slowest = said('slow keychain', await presses);
     expect(slowest, 'the slowest Next while the keychain is asked').toBeLessThan(AT_ONCE_MS);
     expect(await code).toMatch(/^\d{6}$/u);
     const status = await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status());
@@ -137,7 +140,13 @@ test('a keychain that is refused at its password box: the code comes on the plai
   try {
     await app.evaluate(({ safeStorage }) => {
       const denied = () => Promise.reject(new Error('denied'));
+      const deniedAtOnce = () => {
+        throw new Error('denied');
+      };
       Object.assign(safeStorage, {
+        isEncryptionAvailable: () => true,
+        encryptString: deniedAtOnce,
+        decryptString: deniedAtOnce,
         isAsyncEncryptionAvailable: () => Promise.resolve(true),
         encryptStringAsync: denied,
         decryptStringAsync: denied,
