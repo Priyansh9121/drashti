@@ -10,7 +10,7 @@ import { followFarRows } from './far-rows';
 interface Entry {
   target: Row;
   isIntersecting: boolean;
-  boundingClientRect: { height: number };
+  boundingClientRect: { width: number; height: number };
   time: number;
 }
 let clock = 1;
@@ -27,7 +27,7 @@ class Row {
   children: Row[] = [];
   attributes = new Map<string, string>();
   clientWidth = 600;
-  style = { contain: '', containIntrinsicHeight: '' };
+  style = { contain: '', containIntrinsicHeight: '', width: '' };
   constructor(id?: string) {
     if (id !== undefined) this.attributes.set('data-item-row', id);
   }
@@ -56,7 +56,7 @@ const row = (id: string) => {
 const seen = (target: Row, isIntersecting: boolean, height = 900, time = ++clock): Entry => ({
   target,
   isIntersecting,
-  boundingClientRect: { height },
+  boundingClientRect: { width: 600, height },
   time,
 });
 const far = () =>
@@ -131,10 +131,10 @@ describe('a long list’s rows far out of sight', () => {
     say([seen(a, true), seen(b, false, 812.5), seen(c, false, 44)]);
     // A row with its name alone holds next to nothing.
     expect(far()).toEqual([1]);
-    expect(b.style).toEqual({ contain: 'strict', containIntrinsicHeight: '812.5px' });
+    expect(b.style).toEqual({ contain: 'strict', containIntrinsicHeight: '812.5px', width: '600px' });
     say([seen(b, true, 812.5)]);
     expect(far()).toEqual([]);
-    expect(b.style).toEqual({ contain: '', containIntrinsicHeight: '' });
+    expect(b.style).toEqual({ contain: '', containIntrinsicHeight: '', width: '' });
   });
 
   it('one whose slides come, go or fold takes its own height again, and is looked at anew', () => {
@@ -173,6 +173,34 @@ describe('a long list’s rows far out of sight', () => {
     sized([{ target: list, contentRect: { height: 700 } }]);
     frame();
     expect(far()).toEqual([]);
+  });
+
+  // alpha.33: at each step of a zoom every row of the playlist, seen or not, was laid out anew.
+  it('while the window is made larger or smaller, the rows out of sight are let be until its size stands still', async () => {
+    vi.resetModules();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const system = new EventTarget();
+    vi.stubGlobal('window', system);
+    const { followFarRows: follow } = await import('./far-rows');
+    stop();
+    stop = follow(list as unknown as HTMLElement, 'data-item-row');
+    say(list.children.slice(0, 3).map((one) => seen(one, false)));
+    const step = (width: number) => {
+      clock += 16;
+      system.dispatchEvent(new Event('resize'));
+      list.clientWidth = width;
+      sized([{ target: list, contentRect: { height: 700 } }]);
+      frame();
+      vi.advanceTimersByTime(16);
+    };
+    for (let width = 610; width <= 900; width += 10) step(width);
+    expect(far()).toEqual([0, 1, 2]);
+    expect(list.children[0]?.style.width).toBe('600px');
+    clock += 200;
+    vi.advanceTimersByTime(200);
+    expect(far()).toEqual([]);
+    expect(list.children[0]?.style.width).toBe('');
+    vi.useRealTimers();
   });
 
   it('a list laid out otherwise, which a row in sight shows by its height, gives each row its own again', () => {

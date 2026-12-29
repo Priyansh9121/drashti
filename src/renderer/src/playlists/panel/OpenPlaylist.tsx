@@ -2025,7 +2025,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         // (Drops are the section's: see above.)
         // Scrolled into view, an item keeps the list's padding: never flush against the divider below,
         // whose grab area reaches a few pixels into the list (a drop there would miss the list).
-        className="relative min-h-0 flex-1 scroll-py-2 space-y-1 overflow-y-auto px-3 py-2 focus:outline-none"
+        // Never sideways: a row far out of sight is wider than a list being made narrower (ui/lists/far-rows.ts).
+        className="relative min-h-0 flex-1 scroll-py-2 space-y-1 overflow-x-hidden overflow-y-auto px-3 py-2 focus:outline-none"
       >
         <BoxOverlay box={box.box} as="li" />
         {/* Its rows on their way. */}

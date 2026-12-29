@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect } from 'react';
+import { onceWindowStill } from './window-still';
 
 /*
  * A long list's rows more than a screenful out of sight are each closed in themselves (alpha.31). At each frame in which
@@ -7,8 +8,10 @@ import { type RefObject, useLayoutEffect } from 'react';
  * 10 in which a hundred rows put back were drawn. A row whose inside can reach nothing outside it is passed over whole.
  *
  * Every row stays in the page, for Find, a drag, the keyboard and a screen reader, and keeps the height it had, so the
- * list is as long as ever. Not `content-visibility: auto`, which passes over more: with it Chromium 152 tells a screen
- * reader nothing of what is in the row. None that is in sight, or near it, is marked, so nothing seen is cut off.
+ * list is as long as ever. And the width, while the window is made larger or smaller: the insides of all of them were laid
+ * out anew at each step of it (alpha.33). Not `content-visibility: auto`, which passes over more: with it Chromium 152
+ * tells a screen reader nothing of what is in the row. None that is in sight, or near it, is marked, so nothing seen is
+ * cut off.
  */
 const FAR = 'data-far';
 /** A row no higher than this holds next to nothing: marking it would cost more than it spares. */
@@ -21,14 +24,15 @@ export function followFarRows(list: HTMLElement, attribute: string): () => void 
   const near = (row: Element): void => {
     if (!row.hasAttribute(FAR)) return;
     row.removeAttribute(FAR);
-    Object.assign((row as HTMLElement).style, { contain: '', containIntrinsicHeight: '' });
+    Object.assign((row as HTMLElement).style, { contain: '', containIntrinsicHeight: '', width: '' });
   };
-  const far = (row: Element, height: number): void => {
+  const far = (row: Element, { width, height }: { width: number; height: number }): void => {
     row.setAttribute(FAR, '');
     // On itself, and no custom property: all in the row would inherit one, and be styled again for it.
     Object.assign((row as HTMLElement).style, {
       contain: 'strict',
       containIntrinsicHeight: `${String(height)}px`,
+      width: `${String(width)}px`,
     });
   };
   const sight = new IntersectionObserver(
@@ -40,7 +44,7 @@ export function followFarRows(list: HTMLElement, attribute: string): () => void 
           boundingClientRect.height > LIGHT_PX &&
           time > (changedAt.get(target) ?? -1)
         )
-          far(target, boundingClientRect.height);
+          far(target, boundingClientRect);
       }
     },
     { root: list, rootMargin: '100% 0px' },
@@ -50,6 +54,7 @@ export function followFarRows(list: HTMLElement, attribute: string): () => void 
   let width = list.clientWidth;
   const heights = new WeakMap<Element, number>();
   let soon = 0;
+  let still: (() => void) | null = null;
   const size = new ResizeObserver((seen) => {
     let other = list.clientWidth !== width;
     width = list.clientWidth;
@@ -61,10 +66,13 @@ export function followFarRows(list: HTMLElement, attribute: string): () => void 
     }
     if (!other) return;
     cancelAnimationFrame(soon);
-    soon = requestAnimationFrame(() => {
-      rows().forEach(again);
-    });
+    still?.();
+    still = onceWindowStill(anew);
+    if (!still) soon = requestAnimationFrame(anew);
   });
+  const anew = () => {
+    rows().forEach(again);
+  };
   /** As high as it now is by itself, and looked at again. */
   const again = (row: Element): void => {
     changedAt.set(row, performance.now());
@@ -99,6 +107,7 @@ export function followFarRows(list: HTMLElement, attribute: string): () => void 
     changes.disconnect();
     size.disconnect();
     cancelAnimationFrame(soon);
+    still?.();
     rows().forEach(near);
   };
 }
