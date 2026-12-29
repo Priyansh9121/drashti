@@ -1,4 +1,5 @@
 import { NetworkServer } from '../server/server';
+import { RateLimiter } from '../server/limits';
 import { killAllLetGo, letGo } from '../../system/let-go';
 import type { FromNetworkWorker, ToNetworkWorker, WorkerAnswers, WorkerQuestion } from './protocol';
 
@@ -43,6 +44,8 @@ export function runNetworkWorker(
       send({ type: 'ask', id, question });
     });
 
+  // Said of every request, refused ones too: a phone that asks without end is not Main's to hear of each time.
+  const saidSeen = new RateLimiter(1, 1);
   const server = new NetworkServer({
     letGo: (child, termAfterMs) => {
       if (stopping) child.kill('SIGKILL');
@@ -56,7 +59,7 @@ export function runNetworkWorker(
       send({ type: 'connected', deviceIds });
     },
     seen: (deviceId) => {
-      send({ type: 'seen', deviceId });
+      if (saidSeen.take(deviceId)) send({ type: 'seen', deviceId });
     },
     resync: () => {
       send({ type: 'resync' });

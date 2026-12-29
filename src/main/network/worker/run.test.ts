@@ -201,3 +201,15 @@ describe('the network worker gives up on a question Main does not answer in time
     expect(sent.filter((m) => m.type === 'gave-up')).toEqual([]);
   });
 });
+
+it('a paired phone that asks without end: Main hears that it was seen once a second, and of every other phone (alpha.33)', async () => {
+  vi.useRealTimers();
+  const { sent, host } = worker();
+  const heard = () => sent.flatMap((m) => (m.type === 'seen' ? [m.deviceId] : []));
+  for (let i = 0; i < 1000; i++) host.seen('placeholder-greedy');
+  host.seen('placeholder-other');
+  expect(heard()).toEqual(['placeholder-greedy', 'placeholder-other']);
+  await new Promise((resolve) => setTimeout(resolve, 1050));
+  host.seen('placeholder-greedy');
+  expect(heard()).toHaveLength(3);
+});
