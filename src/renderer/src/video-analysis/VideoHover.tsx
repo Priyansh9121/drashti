@@ -8,14 +8,20 @@ import { useAnalysis } from './use-analysis';
 
 const STILL = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } as const;
 
+/** The picture of its strip that stands for a video with no still. */
+const UNBROWSED = 3;
+
 /** One JPEG strip, never a hidden video or a seek into a live player. */
 export function VideoHover({ mediaId, name, active }: { mediaId: string; name: string; active: boolean }) {
   const [focused, setFocused] = useState(false);
+  const [over, setOver] = useState(false);
   const [frame, setFrame] = useState(0);
   const { result, retry } = useAnalysis(mediaId, 0, active || focused);
   const analysis = result?.ok ? result.analysis : null;
   const duration = analysis?.durationMs ?? 0;
   const time = (frame / STORY_FRAMES) * duration;
+  // Its strip's first picture is the video's first, which is often black: until it is browsed, it has its still.
+  const browsed = analysis?.storyboard != null && (over || focused);
   const words =
     result && !result.ok
       ? result.message
@@ -39,13 +45,15 @@ export function VideoHover({ mediaId, name, active }: { mediaId: string; name: s
             ? {
                 backgroundImage: `url("${analysis.storyboard}")`,
                 backgroundSize: `${String(STORY_FRAMES * 100)}% 100%`,
-                backgroundPosition: `${String((frame / (STORY_FRAMES - 1)) * 100)}% center`,
+                backgroundPosition: `${String(((browsed ? frame : UNBROWSED) / (STORY_FRAMES - 1)) * 100)}% center`,
               }
             : undefined
         }
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
+        onPointerLeave={() => setOver(false)}
         onPointerMove={(event) => {
+          setOver(true);
           const box = event.currentTarget.getBoundingClientRect();
           if (box.width > 0) setFrame(storyFrame((event.clientX - box.left) / box.width));
         }}
@@ -69,15 +77,11 @@ export function VideoHover({ mediaId, name, active }: { mediaId: string; name: s
           }
         }}
       >
-        {!analysis?.storyboard && (
-          <>
-            <Film size={14} aria-hidden="true" className="text-muted" />
-            {/* Its still, as a playlist's row has it: a list of films was one of dark squares (alpha.33). */}
-            <PictureBox className="absolute inset-0">
-              <VideoStill mediaId={mediaId} style={STILL} />
-            </PictureBox>
-          </>
-        )}
+        {!analysis?.storyboard && <Film size={14} aria-hidden="true" className="text-muted" />}
+        {/* Its still, as a playlist's row has it: a list of films was one of grey and black squares (alpha.33). */}
+        <PictureBox className={browsed ? 'hidden' : 'absolute inset-0'}>
+          <VideoStill mediaId={mediaId} style={STILL} />
+        </PictureBox>
       </div>
       {(active || focused) && (analysis?.state === 'failed' || (result && !result.ok)) && (
         <button

@@ -60,6 +60,19 @@ describe('the tiles of a grid', () => {
     ]);
   });
 
+  it('that stand fixed over the page are told of by the page, not by what scrolls behind them', () => {
+    vi.stubGlobal('getComputedStyle', (of: { overflowY?: string; position?: string }) => ({
+      overflowY: of.overflowY ?? 'visible',
+      position: of.position ?? 'static',
+    }));
+    const scrolls = { overflowY: 'auto', parentElement: null };
+    const fixed = { position: 'fixed', parentElement: scrolls };
+    const watching = watching31(null, { screenfuls: 1 });
+    watching(fixed as unknown as Element, () => undefined);
+    watching({ parentElement: fixed } as unknown as Element, () => undefined);
+    expect(watchers.map((one) => one.how)).toEqual([{ root: null, rootMargin: '100% 0px' }]);
+  });
+
   it('go by the last word of a busy page, which says in one go all that has been', () => {
     const watching = watching31(null);
     const [one, other] = tiles(2) as [Element, Element];

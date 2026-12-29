@@ -27,7 +27,7 @@ import { shapedFrame } from '../../../../shared/video-and-sound/video-shape';
 import { shapedClip, shapeFor, useVideoShapes } from '../video/video-shape';
 import { type Playback, startPlayback } from '../video/playback';
 import { hasNoPicture, sayAgain, tellCannotPlay, tellNoPicture, watchFirstFrame } from '../video/no-picture';
-import { requestStill, useStill } from '../video/stills';
+import { requestStill, stillShown, stillWantedAgain, useStill } from '../video/stills';
 import { useListPicture } from '../../ui/Near';
 import { clockHeld, engineFrameNow, engineNow, onClockJump } from '../timer/clock';
 import { hasElementMotion, motionFrame } from '../../../../shared/decks/element-motion';
@@ -1086,6 +1086,9 @@ function WindowVideoStill({
 }) {
   const still = useStill(mediaId);
   const given = useListPicture();
+  useEffect(() => {
+    stillWantedAgain(mediaId);
+  }, [mediaId]);
   if (still.failed) {
     return <div data-media-id={mediaId} data-still="none" style={{ ...style, background: '#1f2937' }} />;
   }
@@ -1096,8 +1099,11 @@ function WindowVideoStill({
       data-still={still.version}
       alt=""
       draggable={false}
+      onLoad={() => {
+        stillShown(mediaId);
+      }}
       onError={() => {
-        requestStill(mediaId);
+        requestStill(mediaId, still.version);
       }}
       style={style}
     />

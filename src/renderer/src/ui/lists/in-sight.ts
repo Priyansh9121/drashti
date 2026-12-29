@@ -4,10 +4,17 @@ type Said = Pick<IntersectionObserverEntry, 'isIntersecting' | 'target'>;
 /** Says of `part` whether it is in sight, now and at every change. What comes back leaves off watching it. */
 export type Watching31 = (part: Element, say: (inSight: boolean) => void) => () => void;
 
-/** What scrolls round `part`, nearest first; null, the page itself. */
+/**
+ * What scrolls round `part`, nearest first; null, the page itself. A part that stands fixed over the page, or is in one
+ * that does (a phone's picture looked at closer), is moved by nothing round that, and would never be said to be in it.
+ */
 function scrollerOf(part: Element): Element | null {
-  for (let round = part.parentElement; round; round = round.parentElement)
-    if (/auto|scroll/u.test(getComputedStyle(round).overflowY)) return round;
+  if (getComputedStyle(part).position === 'fixed') return null;
+  for (let round = part.parentElement; round; round = round.parentElement) {
+    const { overflowY, position } = getComputedStyle(round);
+    if (/auto|scroll/u.test(overflowY)) return round;
+    if (position === 'fixed') return null;
+  }
   return null;
 }
 
