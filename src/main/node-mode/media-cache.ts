@@ -1,12 +1,4 @@
-import {
-  createWriteStream,
-  existsSync,
-  mkdirSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
@@ -15,7 +7,7 @@ import { formatBytes } from '../../shared/words/format';
 import { MEDIA_ID_PATTERN } from '../../shared/video-and-sound/media';
 import { MEDIA_EXT_PATTERN, type MediaWant, type NodeMediaStatus } from '../../shared/nodes/nodes';
 import { diskFreeBytes, sha256File } from '../import/media/media-store';
-import { readJsonText, throughLockLater } from '../files/state-file';
+import { readJsonText, renameThroughLock, throughLockLater } from '../files/state-file';
 
 /*
  * A node's copies of Main's media (Session 13): files by their content hash
@@ -179,7 +171,7 @@ export class MediaCache {
         }),
         { flush: true },
       );
-      renameSync(temp, this.indexFile);
+      renameThroughLock(temp, this.indexFile);
     } catch (error) {
       this.deps.log('warn', `Media copies: could not keep the index (${(error as Error).message})`);
     }
@@ -465,12 +457,16 @@ export class MediaCache {
       if (!old && (needBytes <= 0 || this.room(needBytes))) continue;
       try {
         rmSync(this.pathOf(sha, f.ext), { force: true });
-        rmSync(join(this.deps.dir, 'stills', `${sha}.jpg`), { force: true });
       } catch {
         // Held (Windows): it goes another time, and what Main wants now is copied all the same.
         continue;
       }
       this.index.files.delete(sha);
+      try {
+        rmSync(join(this.deps.dir, 'stills', `${sha}.jpg`), { force: true });
+      } catch {
+        // Held too: a small picture stays. The copy itself is gone, and never counted as here.
+      }
       this.deps.log('info', `Media copies: removed a copy nothing wants (${formatBytes(f.bytes)})`);
     }
     this.save();

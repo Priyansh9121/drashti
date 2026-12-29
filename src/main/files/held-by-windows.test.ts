@@ -222,6 +222,28 @@ describe('on Windows, a file held for a moment as it is moved into its place', (
     expect(await maker.get('m1', { path, kind: 'image' }, 400)).toMatchObject({ original: false });
   });
 
+  it('a node keeps the list of its copies: without it, all are copied again after a restart', async () => {
+    const sha256 = 'd'.repeat(64);
+    writeFileSync(join(dir, `${sha256}.mp4`), 'film');
+    const saved = { files: { [sha256]: { ext: 'mp4', bytes: 4, wantedAt: 0 } }, ids: {} };
+    writeFileSync(join(dir, 'index.json'), JSON.stringify(saved));
+    const said: string[] = [];
+    const cache = new MediaCache({
+      dir,
+      open: () => Promise.reject(new Error('placeholder: Main is away')),
+      online: () => false,
+      inUse: () => [],
+      changed: () => undefined,
+      log: (_level, message) => said.push(message),
+      freeBytes: () => 1024 ** 4,
+    });
+    cache.setWanted([{ id: 'film', sha256, bytes: 4, ext: 'mp4' }]);
+    trouble.next = [...HELD];
+    await cache.close();
+    expect(said).toEqual([]);
+    expect(readFileSync(join(dir, 'index.json'), 'utf8')).toContain('"film"');
+  });
+
   it('the videos’ smaller copies asked for are remembered', () => {
     const requests = copyRequests(join(dir, 'video-proxies.json'));
     trouble.next = [...HELD];
@@ -303,6 +325,34 @@ describe('on Windows, a file held as it is taken away', () => {
     // Let go meanwhile: it goes the next time Main says what it wants.
     cache.setWanted([want]);
     expect(existsSync(old)).toBe(false);
+  });
+
+  it('a node never counts a copy as here once its file is gone, though the picture made of it is still held', () => {
+    const sha256 = 'c'.repeat(64);
+    const old = join(dir, `${sha256}.mp4`);
+    writeFileSync(old, 'old');
+    writeFileSync(
+      join(dir, 'index.json'),
+      JSON.stringify({
+        files: { [sha256]: { ext: 'mp4', bytes: 3, wantedAt: 0 } },
+        ids: { film: { sha256, ext: 'mp4', bytes: 3 } },
+      }),
+    );
+    const cache = new MediaCache({
+      dir,
+      open: () => Promise.reject(new Error('placeholder: Main is away')),
+      online: () => false,
+      inUse: () => [],
+      changed: () => undefined,
+      log: () => undefined,
+      freeBytes: () => 1024 ** 4,
+    });
+    expect(cache.has('film')).toBe(true);
+    trouble.removals.set(join(dir, 'stills', `${sha256}.jpg`), ['EBUSY']);
+    cache.setWanted([]);
+    expect(existsSync(old)).toBe(false);
+    // Wanted again: copied again, not played from a file that is not there.
+    expect(cache.has('film')).toBe(false);
   });
 
   it('a node unpaired forgets its token and its last picture', () => {
