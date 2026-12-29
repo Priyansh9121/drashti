@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REPORT_PRIVATE_ATTR } from '../../../../shared/help/report-private';
-import { leave, QUIET_MS } from './motion';
+import { leave, QUIET_MS, readyToLeave } from './motion';
 
 const showClock = vi.hoisted(() => ({ sinceShow: 5000 }));
 vi.mock('../../engine/show-changed', () => ({ sinceShowChanged: () => showClock.sinceShow }));
@@ -421,4 +421,66 @@ it('a leaving copy asks for a rule’s picture where the page’s own sheet has 
   leave(page.node as unknown as HTMLElement, 'dialog');
   const [styles] = (page.hosts()[0]?.closed?.adoptedStyleSheets ?? []) as Sheet[];
   expect(styles?.cssText).toContain('--lamps: url(file:///assets/lamps.webp)');
+});
+
+/** A page's sheet, and how often its words were read. */
+function pageSheet(words: string) {
+  const sheet = { href: 'file:///assets/index.css', read: 0, cssRules: [] as unknown[] };
+  sheet.cssRules.push({
+    get cssText() {
+      sheet.read += 1;
+      return words;
+    },
+  });
+  return sheet;
+}
+
+describe('the styles of what leaves (alpha.33)', () => {
+  it('a sheet that comes later is made alone, not with all the others again', () => {
+    const page = scene();
+    const [first, later] = [pageSheet('p { color: red; }'), pageSheet('b { color: blue; }')];
+    Object.assign(document, { styleSheets: [first] });
+    leave(page.node as unknown as HTMLElement, 'dialog');
+    Object.assign(document, { styleSheets: [first, later] });
+    leave(page.node as unknown as HTMLElement, 'dialog');
+    const styles = (page.hosts()[1]?.closed?.adoptedStyleSheets ?? []) as Sheet[];
+    expect(styles.map(({ cssText }) => cssText).join(' ')).toMatch(/^p .* b /su);
+    expect([first.read, later.read]).toEqual([1, 1]);
+  });
+
+  it('are made before anything leaves, a little at a time while nobody presses', async () => {
+    const page = scene();
+    const sheet = pageSheet('p { color: red; }');
+    Object.assign(document, { styleSheets: [sheet] });
+    const rest = vi.fn(() => Promise.resolve());
+    await readyToLeave(rest, () => false);
+    expect(rest).toHaveBeenCalled();
+    expect(sheet.read).toBe(1);
+    leave(page.node as unknown as HTMLElement, 'dialog');
+    expect(page.hosts()[0]?.closed?.adoptedStyleSheets).toHaveLength(2);
+    expect(sheet.read, 'read again in the press').toBe(1);
+  });
+
+  it('are whole when something leaves while they are being made', async () => {
+    const page = scene();
+    const sheet = pageSheet('p { color: red; }');
+    const inner = Array.from({ length: 500 }, () => Object.assign(new StyleRule(), { style: [] }));
+    const making = vi.spyOn(Sheet.prototype, 'replaceSync').mockImplementation(function (this: Sheet) {
+      this.cssRules = inner;
+    });
+    for (const rule of inner) rule.selectorText = ':root[data-base="dark"] p';
+    Object.assign(document, { styleSheets: [sheet] });
+    let turns = 0;
+    await readyToLeave(
+      () => {
+        turns += 1;
+        if (turns === 3) leave(page.node as unknown as HTMLElement, 'dialog');
+        return Promise.resolve();
+      },
+      () => turns >= 3,
+    );
+    expect(turns).toBe(3);
+    expect(inner.every(({ selectorText }) => selectorText === ':host([data-base="dark"]) p')).toBe(true);
+    making.mockRestore();
+  });
 });

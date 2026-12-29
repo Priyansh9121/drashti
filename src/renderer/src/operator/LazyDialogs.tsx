@@ -13,12 +13,14 @@ import { addSavePictureToMenu, usePictureEditor } from '../pictures/picture-edit
 import { openPipLayouts, usePipLayouts } from '../pip-layouts/pip-layouts-store';
 import { templateDialogs } from '../playlists/add/LazyTemplateDialogs';
 import { loadLowerThirdDrawing } from '../render/lower-third/lower-third-drawing-load';
+import { handsOff } from '../render/warm-up/hands-off';
 import { onceDrawnAndIdle } from '../render/warm-up/once-drawn-idle';
 import { refreshStill } from '../render/video/stills';
 import { useSetup } from '../setup/setup-store';
 import { stageLayoutEditor } from '../stage/LazyStageLayoutEditor';
 import { useStream } from '../stream/stream-store';
 import { chunk31 } from '../ui/chunk';
+import { readyToLeave } from '../ui/movement/motion';
 import { useVideoInputs } from '../video-inputs/video-inputs-store';
 import { toolPanel } from './tools/AllTools';
 import { useKeysSheet } from './keys/keys-sheet-store';
@@ -125,7 +127,8 @@ export function useDialogsWarm(): void {
         .then(() => {
           if (gone) return;
           cancel = onceDrawnAndIdle(() => {
-            void readAhead31(WARM, () => gone);
+            // Their styles are in the page then.
+            void readAhead31(WARM, () => gone).then(() => readyToLeave(handsOff, () => gone));
           });
         });
     });

@@ -455,22 +455,8 @@ const FOLD_LAYER = 5;
 /** Longer than anything goes back into its button, or a card into its page (motion/showpieces/pour.ts). */
 const FOLDS_MOST_MS = 700;
 
-let sheet: CSSStyleSheet | null = null;
-let sheetFrom = -1;
-/** Every custom property the page's styles set somewhere (its tokens), found as the copy's sheet is made. */
-let tokens: string[] = [];
-
-/** The custom properties these rules set, however deep in layers and groups. */
-function tokensIn(rules: CSSRuleList, into: Set<string>): void {
-  for (const rule of rules) {
-    if (rule instanceof CSSStyleRule)
-      for (let i = 0; i < rule.style.length; i++) {
-        const name = rule.style.item(i);
-        if (name.startsWith('--')) into.add(name);
-      }
-    if ('cssRules' in rule) tokensIn((rule as CSSGroupingRule).cssRules, into);
-  }
-}
+/** Every custom property the page's styles set somewhere (its tokens), found as the copy's sheets are made. */
+const tokens = new Set<string>();
 
 /** A selector list's selectors, split at its own commas (never at those inside brackets). */
 function selectorsOf(list: string): string[] {
@@ -726,44 +712,79 @@ function frameLike(el: Element): HTMLElement {
   return frame;
 }
 
-/** Every style rule of these, however deep in layers and groups, as a copy's shadow root takes it (inCopy). */
-function forCopy(rules: CSSRuleList): void {
+/** What a selector has that inCopy changes. */
+const CHANGED_IN_COPY = /:root|:host|html\[|data-testid/u;
+/**
+ * Every style rule of these, however deep in layers and groups, as a copy's shadow root takes it (inCopy), and the
+ * custom properties it sets; a step for each, so that they can be made a few at a time.
+ */
+function* forCopy(rules: CSSRuleList): Generator<void, void> {
   for (const rule of rules) {
     if (rule instanceof CSSStyleRule) {
-      const kept = inCopy(rule.selectorText);
-      if (kept !== rule.selectorText) rule.selectorText = kept;
+      const { selectorText, style } = rule;
+      if (CHANGED_IN_COPY.test(selectorText)) {
+        const kept = inCopy(selectorText);
+        if (kept !== selectorText) rule.selectorText = kept;
+      }
+      for (let i = 0; i < style.length; i++) {
+        const name = style.item(i);
+        if (name.startsWith('--')) tokens.add(name);
+      }
+      yield;
     }
-    if ('cssRules' in rule) forCopy((rule as CSSGroupingRule).cssRules);
+    if ('cssRules' in rule) yield* forCopy((rule as CSSGroupingRule).cssRules);
   }
 }
 
-/** The page's own styles, for the copy's shadow root (made once; again if the page's styles change). */
-function pageStyles(): CSSStyleSheet[] {
-  const count = document.styleSheets.length;
-  if (!sheet || sheetFrom !== count) {
-    const text: string[] = [];
-    for (const s of document.styleSheets) {
-      try {
-        text.push(wordsOf(s));
-      } catch {
-        // A style sheet from elsewhere can't be read; Drashti has none.
-      }
-    }
-    sheet = new CSSStyleSheet();
-    sheet.replaceSync(text.join('\n'));
-    // The copy draws in the window's own appearance, never the default one's (hostless), and in its look (inCopy).
-    forCopy(sheet.cssRules);
-    // A copy's frame draws nothing, nor its pseudo-elements (Depth's ring of the ground over a column's corners is one).
-    sheet.insertRule(
-      `[${FRAME}]::before, [${FRAME}]::after { content: none !important; }`,
-      sheet.cssRules.length,
-    );
-    const found = new Set<string>();
-    tokensIn(sheet.cssRules, found);
-    tokens = [...found];
-    sheetFrom = count;
+/** Each of the page's sheets for its copies, made once, and what is still to be made of it. */
+const copied = new WeakMap<CSSStyleSheet, { sheet: CSSStyleSheet; left: Generator<void, void> }>();
+function copiedSheet(from: CSSStyleSheet) {
+  const had = copied.get(from);
+  if (had) return had;
+  const sheet = new CSSStyleSheet();
+  try {
+    sheet.replaceSync(wordsOf(from));
+  } catch {
+    // A style sheet from elsewhere can't be read; Drashti has none.
   }
-  return [sheet];
+  // The copy draws in the window's own appearance, never the default one's (hostless), and in its look (inCopy).
+  const made = { sheet, left: forCopy(sheet.cssRules) };
+  copied.set(from, made);
+  return made;
+}
+
+/** A copy's frame draws nothing, nor its pseudo-elements (Depth's ring of the ground over a column's corners is one). */
+let frameSheet: CSSStyleSheet | null = null;
+
+/** The page's own styles, for the copy's shadow root: what of them is not ready yet is made now. */
+function pageStyles(): CSSStyleSheet[] {
+  if (!frameSheet) {
+    frameSheet = new CSSStyleSheet();
+    frameSheet.insertRule(`[${FRAME}]::before, [${FRAME}]::after { content: none !important; }`, 0);
+  }
+  const made = [...document.styleSheets].map(copiedSheet);
+  for (const { left } of made) while (!left.next().done);
+  return [...made.map(({ sheet }) => sheet), frameSheet];
+}
+
+/** So many rules are made ready in one go: a few milliseconds on an old computer. */
+const RULES_A_GO = 100;
+/**
+ * The styles of what leaves, made ready before anything does (alpha.33): they were made in the press that closed the first
+ * window, list or panel, and all of them again in the first one after another sheet had come. `rest` waits until nobody is
+ * at work; `gone`: the window has let go of it.
+ */
+export async function readyToLeave(rest: () => Promise<void>, gone: () => boolean): Promise<void> {
+  for (const from of [...document.styleSheets]) {
+    await rest();
+    if (gone()) return;
+    const { left } = copiedSheet(from);
+    for (let n = 1; !left.next().done; n++) {
+      if (n % RULES_A_GO !== 0) continue;
+      await rest();
+      if (gone()) return;
+    }
+  }
 }
 
 /**
