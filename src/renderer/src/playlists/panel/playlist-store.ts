@@ -1792,7 +1792,7 @@ async function removeRowsAndVideos(openId: string, names: string[], plan: RowRem
   let deleted: string[] = [];
   let back: string[] = [];
   let putBoth = (): Promise<UndoAnswer> => Promise.resolve({ ok: true });
-  let refusal: string | null = null;
+  const unsaid: { why?: string } = {};
   /** Asked of the Library, then of the playlist; what was really done is what Undo then says and puts back. */
   const takeBoth = async (): Promise<PlaylistResult & { says?: string }> => {
     const taking = [...plan.rows];
@@ -1827,7 +1827,7 @@ async function removeRowsAndVideos(openId: string, names: string[], plan: RowRem
       }
       if (result.ok) taken = result.ids;
       else if (deleted.length === 0) return result;
-      else refusal = result.message;
+      else unsaid.why = result.message;
     }
     back = [...leaving.flatMap((v) => v.rows), ...taken];
     putBoth = inParts([
@@ -1876,7 +1876,7 @@ async function removeRowsAndVideos(openId: string, names: string[], plan: RowRem
     },
   );
   await out.over;
-  if (refusal !== null) usePlaylists.setState({ problem: refusal });
+  if (unsaid.why !== undefined) usePlaylists.setState({ problem: unsaid.why });
 }
 
 /** Chosen again, as they were before they were taken out, unless something else has been since. */
