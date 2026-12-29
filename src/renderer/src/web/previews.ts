@@ -1,5 +1,6 @@
 import { PICTURE_WIDTHS, pictureStep } from '../../../shared/phones/device-pictures';
 import type { PreviewLoader } from '../render/slide/previews';
+import { readAcrossBreaks } from './ask-again';
 import { current } from './device';
 
 /*
@@ -157,9 +158,12 @@ export function networkPreviews(): PreviewLoader {
     fetchPicture: async (mediaId, step) => {
       const token = current()?.token;
       try {
-        const r = await fetch(`/api/v1/media/${encodeURIComponent(mediaId)}/picture?width=${String(step)}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const r = await readAcrossBreaks((signal) =>
+          fetch(`/api/v1/media/${encodeURIComponent(mediaId)}/picture?width=${String(step)}`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            signal,
+          }),
+        );
         return r.ok ? { blob: await r.blob() } : null;
       } catch {
         return null;

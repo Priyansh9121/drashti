@@ -81,6 +81,66 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('what a page asked for as its Wi-Fi broke (alpha.33)', () => {
+  /** A request that went out without Wi-Fi gets no answer, and nobody is told: the browser waits on for minutes. */
+  const asked: string[] = [];
+  beforeEach(() => {
+    asked.length = 0;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      asked.push(url);
+      return new Promise<Response>((answer, fail) => {
+        if (!FakeSocket.away) setTimeout(() => answer(new Response('{"ok":true}')), 20);
+        init?.signal?.addEventListener('abort', () => fail(new DOMException('Aborted', 'AbortError')));
+      });
+    });
+  });
+  const breakAndCome = async () => {
+    await vi.advanceTimersByTimeAsync(45_000);
+    FakeSocket.away = false;
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(feed.useFeed.getState().state).toBe('online');
+  };
+
+  it('its lists: had as soon as it is connected again', async () => {
+    const { api } = await import('./device');
+    let answer: unknown = null;
+    FakeSocket.away = true;
+    void api('/api/v1/hall').then((r) => (answer = r));
+    await breakAndCome();
+    expect(answer, 'it says Connected, and still waits for what it asked before').toMatchObject({ ok: true });
+  });
+
+  it('its pictures: three on their way hold up no other', async () => {
+    const { networkPreviews } = await import('./previews');
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:placeholder');
+    const pictures = networkPreviews();
+    const had: string[] = [];
+    FakeSocket.away = true;
+    for (const id of ['a', 'b', 'c']) void pictures.load(id, 320).then((url) => url && had.push(id));
+    await breakAndCome();
+    void pictures.load('live', 320).then((url) => url && had.push('live'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(had.sort()).toEqual(['a', 'b', 'c', 'live']);
+  });
+
+  it('a press is never sent twice by the page itself', async () => {
+    const { api } = await import('./device');
+    FakeSocket.away = true;
+    void api('/api/v1/trigger/next', { method: 'POST', body: { rev: 1 } });
+    await breakAndCome();
+    expect(asked).toEqual(['/api/v1/trigger/next']);
+  });
+
+  it('a slow answer over a good connection is waited for, and asked for once', async () => {
+    const { api } = await import('./device');
+    FakeSocket.away = true;
+    void api('/api/v1/hall');
+    FakeSocket.away = false;
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(asked).toEqual(['/api/v1/hall']);
+  });
+});
+
 describe('a phone whose connection died without a word', () => {
   it('says so within 15 seconds, and is back within seconds of the Wi-Fi', () => {
     FakeSocket.away = true;

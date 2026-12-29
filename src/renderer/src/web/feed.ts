@@ -18,6 +18,7 @@ import {
 } from '../../../shared/phones/network';
 import { connectEngineSource } from '../engine/engine-store';
 import { engineNow, setClockOffset } from '../render/timer/clock';
+import { feedBack, feedLost } from './ask-again';
 import { current, forgetPairing, paired } from './device';
 import { shouldReload } from './new-version';
 import { heardLetIn, heardStopped } from './stopped-store';
@@ -185,6 +186,7 @@ function receive(message: ToDevice): void {
       heardLetIn();
       useFeed.setState({ state: 'online', reason: null, device: message.device, retryAt: null });
       startClock();
+      feedBack();
       for (const l of onlineListeners) l();
       return;
     case 'engine':
@@ -236,6 +238,7 @@ function scheduleReconnect(reason: string, longest = false): void {
     ? LONGEST_WAIT_MS
     : (WAITS_MS[Math.min(attempt, WAITS_MS.length - 1)] ?? LONGEST_WAIT_MS);
   attempt++;
+  feedLost();
   useFeed.setState({ state: 'offline', reason, retryAt: Date.now() + wait });
   if (retry) clearTimeout(retry);
   retry = setTimeout(open, wait);

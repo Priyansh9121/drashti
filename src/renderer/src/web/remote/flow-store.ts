@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { SabhaFlow, SabhaFlowSnapshot } from '../../../../shared/sabha-flow/sabha-flow';
 import { type FlowView, flowViews as viewsOf } from '../../../../shared/sabha-flow/sabha-flow-lines';
+import { readAcrossBreaks } from '../ask-again';
 import { api, current } from '../device';
 import { onListsChanged, onOnline } from '../feed';
 import { oneAtATime } from '../one-at-a-time';
@@ -144,10 +145,13 @@ export async function loadFlowPage(flowId: string, page: number, again = false):
     const token = current()?.token;
     let response: Response | null = null;
     try {
-      response = await fetch(`/api/v1/flow/pages/${String(page)}?flow=${encodeURIComponent(flowId)}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        cache: 'no-store',
-      });
+      response = await readAcrossBreaks((signal) =>
+        fetch(`/api/v1/flow/pages/${String(page)}?flow=${encodeURIComponent(flowId)}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: 'no-store',
+          signal,
+        }),
+      );
     } catch {
       // Not reached: asked again when the view next needs it.
       return;

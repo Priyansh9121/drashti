@@ -1,5 +1,6 @@
 import { CHAT_PAGE } from '../../../shared/phones/chat';
 import { type DeviceKind, PHONE_UNREACHABLE } from '../../../shared/phones/network';
+import { readAcrossBreaks } from './ask-again';
 import { heardStopped, isStoppedAnswer } from './stopped-store';
 
 /*
@@ -86,18 +87,21 @@ export async function api<T = Record<string, unknown>>(
   const own = init.token === undefined;
   const token = init.token ?? current()?.token;
   const method = init.method ?? 'GET';
+  const ask = (signal?: AbortSignal) =>
+    fetch(path, {
+      method,
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      cache: 'no-store',
+      signal,
+    });
   let response: Response;
   for (let attempt = 0; ; attempt += 1) {
     try {
-      response = await fetch(path, {
-        method,
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
-        cache: 'no-store',
-      });
+      response = await (method === 'GET' ? readAcrossBreaks(ask) : ask());
     } catch {
       return {
         ok: false,
