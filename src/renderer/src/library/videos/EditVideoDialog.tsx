@@ -4,7 +4,7 @@ import type { MediaMarkers } from '../../../../shared/markers';
 import { useAnalysis } from '../../video-analysis/use-analysis';
 import { Waveform } from '../../video-analysis/Waveform';
 import { SceneSuggestions } from '../../video-analysis/SceneSuggestions';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { mediaUrl, STILL_WIDTH } from '../../../../shared/video-and-sound/media';
 import type { SoundTrack } from '../../../../shared/video-and-sound/media-details';
 import {
@@ -200,7 +200,6 @@ const sections = ['Trim', 'Picture', 'Sound', 'Speed and fades', 'Export'] as co
 type Section = (typeof sections)[number];
 
 function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string }) {
-  const id = useId();
   const [kept, setKept] = useState(initial);
   const [draft, setDraft] = useState(() => structuredClone(initial.recipe));
   const [section, setSection] = useState<Section>('Trim');
@@ -683,7 +682,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                   <div className="grid gap-3 sm:grid-cols-2">
                     <TrimTime
                       label="Start (seconds)"
-                      helpId={`${id}-trim`}
+                      helpId="edit-video-trim-help"
                       here={{ label: 'Start here', atMs: position, disabled: showSaved }}
                       ms={badTrim.start ? null : (draft.trim.startMs ?? 0)}
                       onTime={(ms) => {
@@ -693,7 +692,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     />
                     <TrimTime
                       label="End (seconds)"
-                      helpId={`${id}-trim`}
+                      helpId="edit-video-trim-help"
                       here={{ label: 'End here', atMs: position, disabled: showSaved }}
                       ms={badTrim.end ? null : (draft.trim.endMs ?? duration ?? 0)}
                       onTime={(ms) => {
@@ -701,7 +700,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                         if (ms !== null) setDraft((r) => ({ ...r, trim: { ...r.trim, endMs: ms } }));
                       }}
                     />
-                    {(badTrim.start || badTrim.end) && <NotATime id={`${id}-trim`} />}
+                    {(badTrim.start || badTrim.end) && <NotATime id="edit-video-trim-help" />}
                   </div>
                   <p className="text-xs text-muted">
                     Move along the video and press Start here and End here, or type a time: 10:00, or seconds,
@@ -710,7 +709,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                   <div ref={partsBox} className="space-y-3">
                     {parts.map((part, at) => {
                       const n = String(at + 2);
-                      const helpId = `${id}-part-${String(part.key)}`;
+                      const helpId = `edit-video-part-${String(part.key)}-help`;
                       return (
                         <div
                           key={part.key}
