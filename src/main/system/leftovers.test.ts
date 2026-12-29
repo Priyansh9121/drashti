@@ -191,6 +191,38 @@ describe('programs left running by the last run', () => {
     expect(onDisk()).toEqual([]);
   });
 
+  it('on Windows, where each question starts a PowerShell, asks once for all begun within a second, and never for one that ended', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    vi.useFakeTimers();
+    try {
+      const running = new Map(
+        [1, 2, 3, 4, 5].map((n): [number, ProcessFacts] => [100 + n, { startedAt: n, path: FFMPEG }]),
+      );
+      const { leftovers, asked } = setUp(running);
+      // A file being converted: FFmpeg looks at it and ends, then makes its parts side by side.
+      const begun = [leftovers.started(101, 'conversion')];
+      leftovers.forget(101);
+      await vi.advanceTimersByTimeAsync(300);
+      begun.push(...[102, 103, 104, 105].map((pid) => leftovers.started(pid, 'conversion')));
+      leftovers.forget(103);
+      // Each has run on for a moment first; then the second in which the question is still open to more.
+      await vi.advanceTimersByTimeAsync(1300);
+      await Promise.all(begun);
+      expect(asked).toEqual([[102, 104, 105]]);
+      expect(leftovers.entries().map((e) => e.pid)).toEqual([102, 104, 105]);
+      // All ended before the second is over: nothing is asked.
+      const short = leftovers.started(101, 'conversion');
+      leftovers.forget(101);
+      await vi.advanceTimersByTimeAsync(1000);
+      await short;
+      expect(asked).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+      if (platform) Object.defineProperty(process, 'platform', platform);
+    }
+  });
+
   it('reads what macOS’s ps and Windows PowerShell say', () => {
     const ps = parsePs(
       [

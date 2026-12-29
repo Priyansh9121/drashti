@@ -2,7 +2,6 @@ import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { renameThroughLock } from '../files/state-file';
 import { SYSTEM_HELPERS, windowsRoot } from './helper-paths';
@@ -310,6 +309,7 @@ const RUNS_ON_MS = 300;
  * this, it was not known again at the next start, and FFmpeg went on for nobody.
  */
 const LAUNCHER = /\/(?:ba|da|z)?sh$/u;
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /** How long Windows is left before it is asked about a program just started. */
 const ASK_AFTER_MS = 1000;
 
