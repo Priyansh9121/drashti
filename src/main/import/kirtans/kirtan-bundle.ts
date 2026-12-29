@@ -13,7 +13,7 @@ import { PresentationRepo } from '../../db/library/presentations';
 import { renameWhenLetGo } from '../../files/state-file';
 import { realPlaceAsync } from '../../media/contained';
 import { noRoomTo, SaidError } from '../../plain-errors';
-import { makeWorkFolder } from '../deck/leftovers';
+import { dropWorkFolder, makeWorkFolder } from '../deck/leftovers';
 import {
   bundleIdentity,
   bundleState,
@@ -528,6 +528,6 @@ export async function withKirtanBundle<T>(
       },
     );
   } finally {
-    await rm(work, { recursive: true, force: true });
+    await dropWorkFolder(work);
   }
 }

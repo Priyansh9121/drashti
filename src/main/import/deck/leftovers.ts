@@ -40,6 +40,13 @@ export const makeWorkFolder = (kind: WorkKind, temp = tmpdir()): Promise<string>
   mkdtemp(join(temp, `drashti-${kind}-${String(process.pid)}-`));
 
 /**
+ * A work folder no longer needed, gone. What Windows still holds of it (a scanner) is waited for, 1.5 s at most, and then
+ * left for a later start (clearDeckLeftovers): it never fails what was made in it, which is done by now (alpha.33).
+ */
+export const dropWorkFolder = (folder: string): Promise<void> =>
+  rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => undefined);
+
+/**
  * Whether nobody works in this folder any more. Two Drashtis of different data folders share the temporary folder (a
  * trial copy beside the installed one): one starting never clears what the other is unpacking.
  */

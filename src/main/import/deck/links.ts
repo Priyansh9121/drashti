@@ -13,6 +13,7 @@ import {
   writeEntry,
   type ZipEntry,
 } from '../files/zip';
+import { dropWorkFolder } from './leftovers';
 import { copyZipReplacing } from './powerpoint/zip-copy';
 
 /*
@@ -431,7 +432,7 @@ async function insidesDead(
       }
     });
   } finally {
-    await rm(work, { recursive: true, force: true });
+    await dropWorkFolder(work);
   }
   return count;
 }

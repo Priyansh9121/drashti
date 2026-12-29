@@ -9,7 +9,7 @@ import { freshGroups } from '../../../shared/decks/element-groups';
 import { masterContribution, renderEditedSlide } from '../../../shared/slides/slide-design';
 import { fitElements } from '../../../shared/slides/slide-size';
 import type { InsertPdfPagesResult, LinkPdfPageResult, SlidesNow } from '../../../shared/decks/slide-edit';
-import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, stat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
@@ -34,6 +34,7 @@ import {
   type SourceCommitGuard,
   type SourceWrite,
 } from '../../documents/source-write';
+import { dropWorkFolder } from '../../import/deck/leftovers';
 import { MediaStore, type MediaStoreOptions } from '../../import/media/media-store';
 import { OriginalsStore, type OriginalDescriptor } from '../../import/media/originals-store';
 import { editDocOf, rowsOf, sameData } from './slides';
@@ -590,7 +591,7 @@ export class ImportedSlides {
         }
       }
     } finally {
-      if (!retainOutput) await rm(work, { recursive: true, force: true });
+      if (!retainOutput) await dropWorkFolder(work);
     }
     if (!allowed()) throw new Error('Source preparation cancelled.');
     if (!view.shown) this.rememberPrepared(structuredClone(doc), stamp);
@@ -822,7 +823,7 @@ export class ImportedSlides {
       return this.adoptInsertion(baseline, prepared, guard);
     } finally {
       this.prepared.delete(sourceId);
-      if (!retainOutput) await rm(work, { recursive: true, force: true });
+      if (!retainOutput) await dropWorkFolder(work);
     }
   }
 

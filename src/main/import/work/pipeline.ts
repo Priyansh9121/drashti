@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile, realpath, rm, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { formatBytes } from '../../../shared/words/format';
 import type {
@@ -112,7 +112,7 @@ import {
   picturesMediaIssues,
 } from '../deck/deck-import';
 import { type Baker, movieChoice } from '../deck/plan';
-import { makeWorkFolder, type OfficeCopies } from '../deck/leftovers';
+import { dropWorkFolder, makeWorkFolder, type OfficeCopies } from '../deck/leftovers';
 import { StepTimes, stepsLine } from './step-times';
 import { importKirtanBundle } from '../kirtans/kirtan-bundle-import';
 import { extractZip, ZipError } from '../files/zip';
@@ -1799,7 +1799,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       early.done = true;
       told.shownMs ??= Math.round(steps.elapsed());
     } finally {
-      await rm(work, { recursive: true, force: true });
+      await dropWorkFolder(work);
     }
   };
 
@@ -2318,7 +2318,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     } finally {
       // Staged media is already copied into the media folder; the unpacked files can go.
       commit();
-      await rm(temp, { recursive: true, force: true });
+      await dropWorkFolder(temp);
     }
   };
 

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import type * as FsPromises from 'node:fs/promises';
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openDatabase } from '../../db/base/database';
 import { ImportRepo } from '../../db/media/imports';
 import { MediaRepo } from '../../db/media/media';
@@ -34,6 +35,19 @@ const hymn = (uuid = 'P7-HYMN') =>
       },
     ],
   });
+
+/** Windows: a scanner still reads what a bundle was unpacked to, so its folder cannot go. */
+const held = vi.hoisted(() => ({ on: false }));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof FsPromises>();
+  return {
+    ...real,
+    rm: (...args: Parameters<typeof FsPromises.rm>) =>
+      held.on && String(args[0]).includes('drashti-bundle-')
+        ? Promise.reject(Object.assign(new Error('EBUSY: placeholder answer'), { code: 'EBUSY' }))
+        : real.rm(...args),
+  };
+});
 
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-pp7-'));
@@ -276,6 +290,20 @@ describe('importing ProPresenter 7 files', () => {
     const sunday = t.playlists.list().find((p) => p.name === 'Sunday');
     expect(t.playlists.items(sunday?.id ?? '').map((i) => i.kind)).toEqual(['presentation']);
     expect(readdirSync(t.temp)).toEqual([]);
+  });
+
+  it('goes on with the next file when the unpacked one is still held (Windows, alpha.33)', async () => {
+    const t = setup();
+    const bundle = t.write(
+      'Placeholder Hymn.probundle',
+      makeZip([{ name: 'Placeholder Hymn.pro', data: Buffer.from(hymn()), deflate: true }]),
+    );
+    const next = t.write('Second Hymn.pro', hymn('P7-SECOND'));
+    held.on = true;
+    const { report } = await t.run([bundle, next]).finally(() => {
+      held.on = false;
+    });
+    expect(report?.items.map((i) => i.outcome)).toEqual(['imported', 'imported']);
   });
 
   it('says plainly what settings files are, and fails a broken .pro alone', async () => {
