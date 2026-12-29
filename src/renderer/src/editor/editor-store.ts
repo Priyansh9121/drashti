@@ -568,10 +568,14 @@ export function beginGesture(): void {
   if (s.doc && !s.gesture) useEditor.setState({ gesture: s.doc, previewAt: null });
 }
 
-/** The document while dragging (not a step yet). */
-export function updateGesture(next: EditDoc): void {
+/**
+ * The document while dragging (not a step yet), made each time from the one the drag began on as it is now: a page read
+ * from its PDF or a Save meanwhile is in that one, and the drag's own older copy took it out again (alpha.33).
+ */
+export function updateGesture(change: (from: EditDoc) => EditDoc): void {
   const s = useEditor.getState();
   if (!s.gesture || !s.doc) return;
+  const next = change(s.gesture);
   const changedSources = sourceContentChanges(s.gesture, next);
   if (touchesPreparing(s, s.gesture, next, changedSources)) {
     useEditor.setState({ gesture: null });
@@ -608,13 +612,15 @@ export function endGesture(): void {
   });
 }
 
-function runOutside(step: OutsideStep, direction: 'undo' | 'redo', s: EditorView): void {
+function runOutside(step: OutsideStep, direction: 'undo' | 'redo'): void {
+  // Of the steps as they are by then: pages read from a PDF meanwhile are in them.
   const advance = () =>
-    useEditor.setState(
-      direction === 'undo'
-        ? { past: s.past.slice(0, -1), future: [step, ...s.future], coalesce: null }
-        : { past: [...s.past, step], future: s.future.slice(1), coalesce: null },
-    );
+    useEditor.setState(({ past, future }) => {
+      const [before, after] = [past.filter((x) => x !== step), future.filter((x) => x !== step)];
+      return direction === 'undo'
+        ? { past: before, future: [step, ...after], coalesce: null }
+        : { past: [...before, step], future: after, coalesce: null };
+    });
   try {
     const result = step[direction]();
     if (result instanceof Promise) {
@@ -657,7 +663,7 @@ export function undo(): void {
   const prev = s.past.at(-1);
   if (!prev || !s.doc || s.editing || s.outsideBusy) return;
   if (isOutside(prev)) {
-    runOutside(prev, 'undo', s);
+    runOutside(prev, 'undo');
     return;
   }
   const slideId = shownIn(prev, s.doc, s.slideId);
@@ -680,7 +686,7 @@ export function redo(): void {
   const next = s.future[0];
   if (!next || !s.doc || s.editing || s.outsideBusy) return;
   if (isOutside(next)) {
-    runOutside(next, 'redo', s);
+    runOutside(next, 'redo');
     return;
   }
   const slideId = shownIn(next, s.doc, s.slideId);

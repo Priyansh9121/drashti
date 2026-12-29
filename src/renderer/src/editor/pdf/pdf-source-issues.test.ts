@@ -8,12 +8,16 @@ import type {
   SaveSlidesResult,
 } from '../../../../shared/decks/slide-edit';
 import {
+  beginGesture,
   commit,
+  endGesture,
   isDirty,
+  noteOutside,
   openSlideEditor,
   startEditing,
   stopEditing,
   undo,
+  updateGesture,
   useEditor,
 } from '../editor-store';
 import { LINE_WRITTEN_ANEW, PAGE_WRITTEN_ANEW } from '../../../../shared/pdf/page-picture';
@@ -415,5 +419,68 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
       drashti: own,
       stepTransitions: { 1: own },
     });
+  });
+});
+
+describe('a page read from its PDF meanwhile (alpha.33)', () => {
+  const two: EditDoc = {
+    ...doc,
+    groups: doc.groups.map((g) => ({ ...g, slides: [...g.slides, { ...newSlide(null), id: 'next' }] })),
+  };
+  /** The PDF open, its second page still being read; gives what tells of it. */
+  const reading = async () => {
+    let request: EditSourceRequest | undefined;
+    let receive: ((update: EditSourceUpdate) => void) | undefined;
+    const opened = { ...result(), doc: two } as EditSlidesResult;
+    vi.stubGlobal('window', {
+      drashti: {
+        library: {
+          slidesForEdit: (_id: string, pending: EditSourceRequest) => {
+            request = pending;
+            return Promise.resolve({ ...opened, preparingSource: ['next'] });
+          },
+        },
+        slideEditor: {
+          onSourcePrepared: (listener: typeof receive) => ((receive = listener), () => undefined),
+        },
+      },
+    });
+    await openSlideEditor(doc.presentationId, doc.name);
+    return () =>
+      receive?.({
+        requestId: request?.requestId ?? '',
+        pages: [{ ...newSlide(null), id: 'next', background: '#123456' }],
+        settled: ['next'],
+      });
+  };
+  const next = (of: EditDoc | null) => of?.groups[0]?.slides[1]?.background;
+
+  it('stays read when something on another page is being dragged', async () => {
+    const arrives = await reading();
+    const drag = (notes: string) => updateGesture((from) => changeSlide(from, 'page', { notes }));
+    beginGesture();
+    drag('Placeholder, on its way');
+    arrives();
+    drag('Placeholder, there');
+    endGesture();
+    const s = useEditor.getState();
+    expect(s.doc?.groups[0]?.slides[0]?.notes).toBe('Placeholder, there');
+    expect([next(s.doc), next(s.opened)]).toEqual(['#123456', '#123456']);
+  });
+
+  it('is in every step of Undo, though a change outside was being taken back', async () => {
+    const arrives = await reading();
+    commit(changeSlide(two, 'page', { notes: 'Placeholder' }));
+    let done: (ok: boolean) => void = () => undefined;
+    noteOutside({ undo: () => new Promise<boolean>((resolve) => (done = resolve)), redo: () => true });
+    undo();
+    arrives();
+    done(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    const s = useEditor.getState();
+    expect([s.past.length, s.future.length]).toEqual([1, 1]);
+    undo();
+    expect(next(useEditor.getState().doc)).toBe('#123456');
   });
 });

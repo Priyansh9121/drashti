@@ -179,7 +179,7 @@ describe('the imported animated slide conversion gate', () => {
     const before = useEditor.getState().doc;
     if (!before) throw new Error('placeholder doc missing');
     beginGesture();
-    updateGesture(changeSlide(before, 'first', { background: '#123456' }));
+    updateGesture(() => changeSlide(before, 'first', { background: '#123456' }));
     expect(useEditor.getState().sourceConversion?.slideIds).toEqual(['first']);
     expect(useEditor.getState().doc).toBe(before);
     expect(useEditor.getState().gesture).toBeNull();
@@ -197,8 +197,8 @@ describe('the imported animated slide conversion gate', () => {
     acceptSourceConversion();
     expect(allowSourceContent('first')).toBe(true);
     beginGesture();
-    updateGesture(changeSlide(before, 'first', { background: '#123456' }));
-    updateGesture(changeSlide(before, 'first', { background: '#654321' }));
+    updateGesture(() => changeSlide(before, 'first', { background: '#123456' }));
+    updateGesture(() => changeSlide(before, 'first', { background: '#654321' }));
     endGesture();
     expect(useEditor.getState().past).toEqual([before]);
     expect(findSlide(useEditor.getState().doc ?? before, 'first')?.documentPage?.edited).toBe(true);

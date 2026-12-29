@@ -147,7 +147,6 @@ type Drag =
   | {
       kind: 'move';
       start: Point;
-      startDoc: EditDoc;
       ids: string[];
       box: Rect;
       lines: SnapLines;
@@ -158,18 +157,17 @@ type Drag =
       kind: 'resize';
       id: string;
       handle: Handle;
-      startDoc: EditDoc;
       frame: Rect;
       rotation: number;
       lines: SnapLines;
       keepRatio: boolean;
     }
-  | { kind: 'rotate'; id: string; startDoc: EditDoc; frame: Rect }
+  | { kind: 'rotate'; id: string; frame: Rect }
   /** Several elements resized together by the box round them. */
-  | { kind: 'groupResize'; ids: string[]; handle: Handle; startDoc: EditDoc; box: Rect; lines: SnapLines }
+  | { kind: 'groupResize'; ids: string[]; handle: Handle; box: Rect; lines: SnapLines }
   /** Several elements turned together round the middle of the box round them. */
-  | { kind: 'groupRotate'; ids: string[]; startDoc: EditDoc; center: Point; from: number }
-  | { kind: 'guide'; axis: 'x' | 'y'; index: number; startDoc: EditDoc }
+  | { kind: 'groupRotate'; ids: string[]; center: Point; from: number }
+  | { kind: 'guide'; axis: 'x' | 'y'; index: number }
   | { kind: 'marquee'; start: Point; base: string[] };
 
 /** The angle (degrees) from `c` to `p`. */
@@ -457,7 +455,7 @@ export function Canvas({
         slide.guides?.[axis][index] !== undefined
       ) {
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { kind: 'guide', axis, index, startDoc: now.doc };
+        drag.current = { kind: 'guide', axis, index };
         beginGesture();
       }
       return;
@@ -473,7 +471,6 @@ export function Canvas({
           ? {
               kind: 'groupRotate',
               ids,
-              startDoc: now.doc,
               center: centerOf(box),
               from: angleOf(centerOf(box), p),
             }
@@ -481,7 +478,6 @@ export function Canvas({
               kind: 'groupResize',
               ids,
               handle: handle as Handle,
-              startDoc: now.doc,
               box,
               lines: linesWithout(ids),
             };
@@ -492,13 +488,12 @@ export function Canvas({
       if (!allowSourceContent(slide.id)) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       if (handle === 'rotate') {
-        drag.current = { kind: 'rotate', id: single.id, startDoc: now.doc, frame: single.frame };
+        drag.current = { kind: 'rotate', id: single.id, frame: single.frame };
       } else {
         drag.current = {
           kind: 'resize',
           id: single.id,
           handle: handle as Handle,
-          startDoc: now.doc,
           frame: single.frame,
           rotation: single.rotation ?? 0,
           lines: linesWithout([single.id]),
@@ -537,7 +532,6 @@ export function Canvas({
       drag.current = {
         kind: 'move',
         start: p,
-        startDoc: now.doc,
         ids,
         box: unionOf(moving.map((el) => boundsOf(el))) ?? { x: 0, y: 0, width: 0, height: 0 },
         lines: linesWithout(ids),
@@ -598,19 +592,15 @@ export function Canvas({
     const free = e.altKey || !aids.snap;
     const within = SNAP_PX / scale;
     if (d.kind === 'guide') {
-      const base = findSlide(d.startDoc, slide.id)?.guides;
-      if (!base) return;
       const value = Math.round(
         Math.max(0, Math.min(d.axis === 'x' ? pageSize.width : pageSize.height, p[d.axis])),
       );
-      updateGesture(
-        changeSlide(d.startDoc, slide.id, {
-          guides: {
-            ...base,
-            [d.axis]: base[d.axis].map((n, i) => (i === d.index ? value : n)),
-          },
-        }),
-      );
+      updateGesture((from) => {
+        const base = findSlide(from, slide.id)?.guides;
+        if (!base) return from;
+        const lines = base[d.axis].map((n, i) => (i === d.index ? value : n));
+        return changeSlide(from, slide.id, { guides: { ...base, [d.axis]: lines } });
+      });
     } else if (d.kind === 'move') {
       const dx = p.x - d.start.x;
       const dy = p.y - d.start.y;
@@ -628,8 +618,8 @@ export function Canvas({
       }
       const moved = { ...d.box, x: d.box.x + dx, y: d.box.y + dy };
       const snap = free ? null : snapMove(moved, d.lines, within);
-      updateGesture(
-        moveElements(d.startDoc, slide.id, d.ids, { x: dx + (snap?.dx ?? 0), y: dy + (snap?.dy ?? 0) }),
+      updateGesture((from) =>
+        moveElements(from, slide.id, d.ids, { x: dx + (snap?.dx ?? 0), y: dy + (snap?.dy ?? 0) }),
       );
       setGuides(snap && (snap.guides.x.length || snap.guides.y.length) ? snap.guides : null);
     } else if (d.kind === 'resize') {
@@ -650,7 +640,7 @@ export function Canvas({
         width: round(frame.width),
         height: round(frame.height),
       };
-      updateGesture(mapElements(d.startDoc, slide.id, [d.id], (el) => ({ ...el, frame: next })));
+      updateGesture((from) => mapElements(from, slide.id, [d.id], (el) => ({ ...el, frame: next })));
       setGuides(shown);
     } else if (d.kind === 'groupResize') {
       let box = resizeFrame({ frame: d.box }, d.handle, p, { keepRatio: e.shiftKey, min: 8 });
@@ -660,7 +650,7 @@ export function Canvas({
         box = snapped.frame;
         shown = snapped.guides.x.length || snapped.guides.y.length ? snapped.guides : null;
       }
-      updateGesture(scaleElements(d.startDoc, slide.id, d.ids, d.box, box));
+      updateGesture((from) => scaleElements(from, slide.id, d.ids, d.box, box));
       setGuides(shown);
     } else if (d.kind === 'groupRotate') {
       let degrees = angleOf(d.center, p) - d.from;
@@ -669,11 +659,11 @@ export function Canvas({
         const quarter = Math.round(degrees / 90) * 90;
         if (Math.abs(degrees - quarter) <= 3) degrees = quarter;
       }
-      updateGesture(rotateElements(d.startDoc, slide.id, d.ids, d.center, degrees));
+      updateGesture((from) => rotateElements(from, slide.id, d.ids, d.center, degrees));
     } else if (d.kind === 'rotate') {
       const rotation = rotationToward(d.frame, p, { step: e.shiftKey, snapWithin: free ? 0 : 3 });
-      updateGesture(
-        mapElements(d.startDoc, slide.id, [d.id], (el) => {
+      updateGesture((from) =>
+        mapElements(from, slide.id, [d.id], (el) => {
           const { rotation: _old, ...rest } = el;
           return rotation ? { ...rest, rotation } : rest;
         }),
