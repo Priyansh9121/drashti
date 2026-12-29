@@ -235,42 +235,105 @@ for (const { how, args, opening } of [
     }
   });
 
-test('what warms up beside the show is never seen: every picture of the hall and of LIVE meanwhile is the one at rest', async () => {
-  test.setTimeout(180_000);
-  const userData = await furnished([]);
-  const { app } = await relaunchApp(userData, SCREENS);
-  try {
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    const out = await outputPage(app);
-    const seen = await app.evaluate(async ({ BrowserWindow }) => {
-      const page = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('output.html'));
-      const pictures: Record<string, number> = {};
-      let warming = 0;
-      for (const until = Date.now() + 90_000; page && Date.now() < until;) {
-        const [is, drawing] = (await page.webContents.executeJavaScript(
-          `[document.querySelector('[data-testid="output-root"]').dataset.warmUp, document.querySelector('[data-testid="scene"]').style.opacity !== '']`,
-        )) as [string, boolean];
-        const picture = (await page.webContents.capturePage()).toBitmap();
-        if (drawing) warming += 1;
-        let most = 0;
-        for (let i = 0; i + 3 < picture.length; i += 4 * 97)
-          for (let c = 0; c < 3; c++)
-            most = Math.max(most, Math.abs((picture[i + c] ?? 0) - (picture[c] ?? 0)));
-        const colour = `${String(picture[2])},${String(picture[1])},${String(picture[0])} within ${String(most)}`;
-        pictures[colour] = (pictures[colour] ?? 0) + 1;
-        if (is === 'done') break;
+/**
+ * Pictures of a page's show, taken by Main for as long as its warm-up lasts, each held against the one at rest after it,
+ * pixel by pixel. `over`: said by the page once its warm-up is over; `drawing`: while something of it is drawn.
+ */
+async function unlikeAtRest(
+  app: ElectronApplication,
+  page: Page,
+  { over, drawing, box }: { over: string; drawing: string; box: Electron.Rectangle | null },
+) {
+  const window = await app.browserWindow(page);
+  return window.evaluate(
+    async (window, { over, drawing, box }) => {
+      const contents = window.webContents;
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const look = async () => {
+        const image = await (box ? contents.capturePage(box) : contents.capturePage());
+        const { width, height } = image.getSize();
+        const pixels = image.toBitmap();
+        // How many of the picture's own pixels go across: its size is by the window's.
+        return { pixels, across: Math.round(width * Math.sqrt(pixels.length / 4 / (width * height))) };
+      };
+      const taken: Awaited<ReturnType<typeof look>>[] = [];
+      let ended = false;
+      for (const until = Date.now() + 100_000; !ended && Date.now() < until;) {
+        const [is, drawn] = (await contents.executeJavaScript(`[${over}, ${drawing}]`)) as [boolean, boolean];
+        ended = is;
+        // 200 of them are enough, and as many as the memory of a test should hold.
+        if (!ended && drawn && taken.length < 200) taken.push(await look());
+        await wait(60);
       }
-      return { pictures, warming };
-    });
-    console.log(`WARMUP-SEEN ${JSON.stringify(seen)}`);
-    expect(seen.warming, 'pictures taken while a lot was in').toBeGreaterThan(5);
-    expect(Object.keys(seen.pictures), 'the hall’s pictures').toHaveLength(1);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
-  } finally {
-    await app.close();
-  }
-});
+      await wait(500);
+      const rest = await look();
+      const wrong = taken.flatMap(({ pixels, across }, n) => {
+        if (pixels.length !== rest.pixels.length) return [{ n, size: true }];
+        let [left, top, right, bottom, most] = [Infinity, Infinity, -1, -1, 0];
+        for (let i = 0; i < pixels.length; i += 1) {
+          const by = i % 4 === 3 ? 0 : Math.abs((pixels[i] ?? 0) - (rest.pixels[i] ?? 0));
+          if (by <= 1) continue;
+          const [x, y] = [(i >> 2) % across, Math.floor((i >> 2) / across)];
+          [left, right] = [Math.min(left, x), Math.max(right, x)];
+          [top, bottom] = [Math.min(top, y), Math.max(bottom, y)];
+          most = Math.max(most, by);
+        }
+        return right < 0 ? [] : [{ n, left, top, right, bottom, most }];
+      });
+      const colours = new Set<number>();
+      for (let i = 0; i + 3 < rest.pixels.length; i += 4 * 97) colours.add(rest.pixels.readUInt32LE(i));
+      return {
+        ended,
+        pictures: taken.length,
+        wrong: wrong.length,
+        first: wrong.slice(0, 4),
+        size: [rest.across, rest.pixels.length / 4 / rest.across],
+        black: colours.size === 1 && (rest.pixels.readUInt32LE(0) & 0xffffff) === 0,
+      };
+    },
+    { over, drawing, box },
+  );
+}
+
+for (const where of ['hall', 'LIVE'] as const)
+  test(`what warms up beside the show is never seen: every picture of ${where === 'hall' ? 'the hall' : 'LIVE'} meanwhile is the one at rest`, async () => {
+    test.setTimeout(180_000);
+    const userData = await furnished([]);
+    const { app } = await relaunchApp(userData, SCREENS);
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      const out = await outputPage(app);
+      const seen =
+        where === 'hall'
+          ? await unlikeAtRest(app, out, {
+              over: `document.querySelector('[data-testid="output-root"]').dataset.warmUp === 'done'`,
+              drawing: `document.querySelector('[data-testid="scene"]').style.opacity !== ''`,
+              box: null,
+            })
+          : await unlikeAtRest(app, win, {
+              over: `!document.querySelector('${LIVE} [data-warm-up]')`,
+              drawing: `!!document.querySelector('${LIVE} [data-warm-up]:not([hidden])')`,
+              // The picture alone, clear of its frame and its rounded corners.
+              box: await win.locator(LIVE).evaluate((el) => {
+                const { left, top, width, height } = el.getBoundingClientRect();
+                return {
+                  x: Math.ceil(left) + 12,
+                  y: Math.ceil(top) + 12,
+                  width: Math.floor(width) - 24,
+                  height: Math.floor(height) - 24,
+                };
+              }),
+            });
+      console.log(`WARMUP-SEEN ${where} ${JSON.stringify(seen)}`);
+      expect(seen.ended, 'its warm-up came to its end').toBe(true);
+      expect(seen.black, 'the show at rest is the wallpaper').toBe(false);
+      expect(seen.pictures, 'pictures taken while it was in').toBeGreaterThan(5);
+      expect(seen.wrong, 'pictures unlike the one at rest').toBe(0);
+    } finally {
+      await app.close();
+    }
+  });
 
 test('a slide put up as the hall warms up goes up at once, and the warm-up goes on once it stands still', async () => {
   test.setTimeout(180_000);
