@@ -128,11 +128,14 @@ export function FilmLowerThird({
   const again = useRef(0);
   /** How it comes (null: not yet known), and how far it has come (ms). */
   const coming = useRef<{ how: Coming | null; to: number }>({ how: null, to: 0 });
+  /** The moment drawn last. */
+  const last = useRef(0);
 
   const paint = (elapsed: number): boolean => {
     const at = root.current;
     if (!film || !design || !laid || !at) return false;
     cancelAnimationFrame(again.current);
+    last.current = elapsed;
     const its = coming.current;
     const comes = live && phase === 'in';
     if (comes) {
@@ -258,7 +261,16 @@ export function FilmLowerThird({
     if (box && box.width > 0) pixels.current = (box.width / size.w) * devicePixelRatio;
     onPainter?.(paint, film !== undefined);
     paint(elapsedMs);
+    // Taken from the graphics chip its canvas is empty, and at rest no later frame would draw the words' ground again.
+    const anew = () => {
+      paint(last.current);
+    };
+    const on = canvas.current;
+    on?.addEventListener('contextlost', anew);
+    on?.addEventListener('contextrestored', anew);
     return () => {
+      on?.removeEventListener('contextlost', anew);
+      on?.removeEventListener('contextrestored', anew);
       cancelAnimationFrame(again.current);
       onPainter?.(null);
     };
