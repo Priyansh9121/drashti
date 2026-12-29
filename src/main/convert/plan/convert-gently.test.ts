@@ -245,3 +245,36 @@ it.each(['a conversion', 'a lighter copy'])(
   },
   15_000,
 );
+
+it.each(['a conversion', 'a lighter copy'])(
+  'a save asked for in the last seconds of %s, as its finished file is checked, throws none of its hours away',
+  async (what) => {
+    const converting = start({ gently: () => true, saveBusy: () => null });
+    const copy = (name: string, more: Partial<CopyOptions>) =>
+      converting.saveCopy(join(dir, 'a.mov'), join(dir, name), INFO, {
+        args: (tmp) => ['-i', join(dir, 'a.mov'), tmp],
+        lengthMs: 1000,
+        ...more,
+      });
+    let checked = (): void => undefined;
+    const checking = new Promise<void>((resolve) => (checked = resolve));
+    const lighter =
+      what === 'a lighter copy'
+        ? copy('Placeholder lighter.mp4', {
+            ...{ waitForShow: true, background: true, preparePublish: () => checking },
+          })
+        : null;
+    if (!lighter) converting.convertImported(imported('a'));
+    (await begun(1)).close(0);
+    // Its FFmpeg has ended; the file is read once more.
+    for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+    const trim = copy('Placeholder trim.mp4', { waitForPlaying: true });
+    checked();
+    (await begun(2)).close(0);
+    await expect(trim.done).resolves.toMatchObject({ ok: true });
+    if (lighter) await expect(lighter.done).resolves.toMatchObject({ ok: true });
+    else expect(converting.list()[0]?.state).toBe('done');
+    expect(going).toHaveLength(2);
+  },
+  15_000,
+);

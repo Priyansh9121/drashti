@@ -409,6 +409,8 @@ interface RunningFile {
   showUp: (() => void) | null;
   /** It was stopped for another file (givesWay), not for a show, the stream or a recording. */
   madeWay?: boolean;
+  /** FFmpeg has made it all: what is left takes seconds, and gives way to no other file. */
+  made?: true;
 }
 /** Who goes first: what somebody asked for (0), what Drashti makes ready by itself (1), and last a song's shape (2). */
 const turnOf = ({ copy }: FileJob): 0 | 1 | 2 => (copy?.besideMusic ? 2 : copy?.background ? 1 : 0);
@@ -884,10 +886,10 @@ export class ConvertService {
   activityChanged(): void {
     const { running } = this;
     if (running && this.pauseForActivity(running, true) === null) {
-      if (running.job.byItself && this.saveReady()) {
+      // No child: FFmpeg has made it all, and the last seconds of it are never thrown away.
+      if (running.child && running.job.byItself && this.saveReady()) {
         running.stop = 'wait';
-        if (running.child) letGo(running.child);
-        running.preparing?.abort();
+        letGo(running.child);
       } else if (running.alone && this.deps.gently?.()) {
         running.alone.back = true;
         if (running.child) letGo(running.child);
@@ -935,7 +937,7 @@ export class ConvertService {
   private pauseForActivity(running: Running | RunningFile, waitForShow: WaitsFor): Stop | null {
     if (running.stop) return running.stop;
     const held = this.waitFor(waitForShow) !== null;
-    const madeWay = !held && 'children' in running && this.givesWay(running.job);
+    const madeWay = !held && 'children' in running && !running.made && this.givesWay(running.job);
     if (held || madeWay) {
       if ('children' in running) running.madeWay = madeWay;
       running.stop = 'wait';
@@ -1995,6 +1997,7 @@ export class ConvertService {
       });
       return;
     }
+    running.made = true;
     if (job.copy?.validate) {
       const probe = await this.preparationInfo(ffmpeg, tmp, running);
       const stopped = this.pauseForActivity(running, job.waitForShow);
