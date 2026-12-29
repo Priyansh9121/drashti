@@ -8,7 +8,7 @@ import type {
   InvokeResult,
 } from '../shared/bridge/ipc';
 import type { AppearanceNow } from '../shared/appearance/colours/appearances';
-import { drawAppearance, type AppearanceRoot } from '../shared/appearance/colours/draw';
+import { drawAppearance, markVisible, type AppearanceRoot } from '../shared/appearance/colours/draw';
 import { IPC } from '../shared/bridge/ipc';
 import { summariesOf } from '../shared/library/library';
 import { refuseCapturesAsDevices } from './capture-guard';
@@ -1090,5 +1090,9 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
     // interpolate over a newly drawn palette. Script effects (the live Help '?') and decorative loops stay separate.
     for (const animation of dom.document.getAnimations())
       if (typeof animation.transitionProperty === 'string') animation.cancel();
+  });
+  ipcRenderer.on(IPC.appearance.seen, (_event, next: AppearanceNow) => {
+    const root = dom.document.documentElement;
+    if (root) markVisible(root, next.windowVisible !== false);
   });
 }

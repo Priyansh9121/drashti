@@ -935,6 +935,8 @@ export const IPC = {
     now: 'appearance:now',
     /** main -> each of Drashti's windows: the appearance (or the motion) changed. */
     changed: 'appearance:changed',
+    /** main -> one of Drashti's windows: it is out of sight (hidden, minimised), or in sight again; nothing else changed. */
+    seen: 'appearance:seen',
     view: 'appearance:view',
     choose: 'appearance:choose',
     /** Make one's own from a name, a base and an accent, and choose it (Session 40); delete one's own. */
@@ -2327,6 +2329,7 @@ export interface EventContract {
   [IPC.tools.byKeyboard]: null;
   [IPC.osc.changed]: OscStatus;
   [IPC.appearance.changed]: AppearanceNow;
+  [IPC.appearance.seen]: AppearanceNow;
   [IPC.appearance.open]: { at: number };
   [IPC.engine.message]: EngineMessage;
   [IPC.library.importProgress]: ImportProgress;

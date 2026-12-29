@@ -413,14 +413,15 @@ export class AppearanceService {
   track(win: AppearanceWindow, keepsTo?: string): void {
     if (this.windows.has(win)) return;
     this.windows.set(win, keepsTo);
-    const changed = () => {
+    // Apart from a change of the look: for that the page drew itself anew, as it came out of the Dock too (alpha.33).
+    const seen = () => {
       if (this.windows.has(win) && !win.isDestroyed())
-        sendToPage(win as BrowserWindow, IPC.appearance.changed, this.nowFor(win, keepsTo));
+        sendToPage(win as BrowserWindow, IPC.appearance.seen, this.nowFor(win, keepsTo));
     };
-    win.on('show', changed);
-    win.on('hide', changed);
-    win.on('minimize', changed);
-    win.on('restore', changed);
+    win.on('show', seen);
+    win.on('hide', seen);
+    win.on('minimize', seen);
+    win.on('restore', seen);
     win.once('closed', () => {
       this.windows.delete(win);
     });

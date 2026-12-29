@@ -18,6 +18,11 @@ export interface AppearanceRoot {
   dataset: Record<string, string | undefined>;
 }
 
+/** Whether the window is in sight, or hidden or minimised. */
+export function markVisible(root: Pick<AppearanceRoot, 'dataset'>, visible: boolean): void {
+  root.dataset['windowVisible'] = visible ? 'yes' : 'no';
+}
+
 export function drawAppearance(root: AppearanceRoot, now: AppearanceNow): void {
   for (const [name, value] of Object.entries(now.vars)) root.style.setProperty(name, value);
   root.dataset['appearance'] = now.id;
@@ -34,7 +39,7 @@ export function drawAppearance(root: AppearanceRoot, now: AppearanceNow): void {
   root.dataset['brisk'] = now.brisk ? 'true' : 'false';
   root.dataset['chip'] = now.chip;
   if (now.gpu) root.dataset['perfGpu'] = now.gpu;
-  root.dataset['windowVisible'] = now.windowVisible === false ? 'no' : 'yes';
+  markVisible(root, now.windowVisible !== false);
   // The window's look (alpha.24, QA24-UI-4): "depth" while following the computer (styles/look-depth.css), else "flat".
   root.dataset['windowLook'] = now.depth ? 'depth' : 'flat';
   // The Layout (alpha.28 UI pass): Saral since alpha.30, which styles/layouts.css and each area's layout file key on.

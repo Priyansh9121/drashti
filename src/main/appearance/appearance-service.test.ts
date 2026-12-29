@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { APPEARANCE_FILE, isNewInstall } from './appearance-file';
 import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
 import { hexToOklch } from '../../shared/appearance/colours/oklch';
+import { IPC } from '../../shared/bridge/ipc';
 import { type ComputerTheme, createConsoleAppearanceService } from './appearance-service';
 
 /*
@@ -48,6 +49,7 @@ class Computer extends EventEmitter implements ComputerTheme {
 /** A window of Drashti's own, as the service sees it. */
 function aWindow() {
   const sent: unknown[] = [];
+  const channels: string[] = [];
   const colours: string[] = [];
   const events = new EventEmitter();
   let visible = true;
@@ -61,12 +63,16 @@ function aWindow() {
     once: events.once.bind(events),
     webContents: {
       isDestroyed: () => false,
-      send: (_channel: string, payload: unknown) => sent.push(payload),
+      send: (channel: string, payload: unknown) => {
+        channels.push(channel);
+        sent.push(payload);
+      },
     },
   };
   return {
     win,
     sent,
+    channels,
     colours,
     change: (event: 'hide' | 'show' | 'minimize' | 'restore' | 'closed') => {
       if (event === 'hide') visible = false;
@@ -104,6 +110,8 @@ describe('AppearanceService', () => {
       operator.change(event);
       expect(operator.sent).toHaveLength(before + 1);
       expect(operator.sent.at(-1)).toMatchObject({ windowVisible: event === 'show' || event === 'restore' });
+      // Not as a change of the look, for which the page is drawn anew (alpha.33).
+      expect(operator.channels.at(-1)).toBe(IPC.appearance.seen);
       expect(other.sent).toHaveLength(otherCount);
     }
     operator.change('hide');

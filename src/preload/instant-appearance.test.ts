@@ -193,4 +193,34 @@ describe('the actual own-window preload appearance listener', () => {
     expect(getAnimations).toHaveBeenCalledTimes(3);
     expect(palette.cancel).toHaveBeenCalledTimes(3);
   });
+
+  // alpha.33: as it went to the Dock and came back, the window was told its whole look and drew itself anew.
+  it('marks a window out of sight or back in it, and draws nothing else anew', async () => {
+    vi.resetModules();
+    const written: string[] = [];
+    const root = {
+      dataset: { opened: '' } as Record<string, string>,
+      style: { setProperty: (key: string) => written.push(key) },
+    };
+    const getAnimations = vi.fn(() => []);
+    vi.stubGlobal('location', { href: 'http://localhost/index.html' });
+    vi.stubGlobal(
+      'document',
+      Object.assign(new EventTarget(), {
+        documentElement: root,
+        visibilityState: 'visible',
+        querySelectorAll: () => [],
+        getAnimations,
+      }),
+    );
+    await import('./index');
+    const seen = listeners.get(IPC.appearance.seen);
+    const before = { ...root.dataset };
+    seen?.({}, { windowVisible: false });
+    expect(root.dataset).toEqual({ ...before, windowVisible: 'no' });
+    seen?.({}, { windowVisible: true });
+    expect(root.dataset).toEqual({ ...before, windowVisible: 'yes' });
+    expect(written).toEqual([]);
+    expect(getAnimations).not.toHaveBeenCalled();
+  });
 });
