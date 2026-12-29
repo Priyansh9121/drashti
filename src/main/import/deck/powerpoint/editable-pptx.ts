@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, stat, writeFile } from 'node:fs/promises';
+import { type FileHandle, mkdir, mkdtemp, stat, writeFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import { RETAINED_SLIDE_PICTURE, sourcePictureRegion } from '../../../../shared/decks/editable-source';
 import {
@@ -21,7 +21,7 @@ import { detectLang, langOfLine } from '../../../../shared/words/text-runs';
 import { cutText } from '../../../../shared/words/text';
 import { mediaRef, type ParsedMediaRef } from '../../work/model';
 import { parseXml, XmlError, type XmlNode } from '../../files/xml';
-import { listZip, readZipEntries, type ZipEntry } from '../../files/zip';
+import { entryBytes, isBrokenEntry, readZipEntries, withZip, type ZipEntry } from '../../files/zip';
 
 /*
  * A static editable derivative of a PPTX's own OOXML, never its baked slide picture.
@@ -56,7 +56,7 @@ const DEFAULT_LINE_HEIGHT = 1.2;
 const MAX_XML = 8 * 1024 * 1024;
 const MAX_XML_TOTAL = 64 * 1024 * 1024;
 const MAX_IMAGE = 32 * 1024 * 1024;
-const MAX_IMAGE_TOTAL = 128 * 1024 * 1024;
+export const MAX_IMAGE_TOTAL = 128 * 1024 * 1024;
 const MAX_ELEMENTS = 500;
 class EditableObjectLimit extends Error {}
 type Node = XmlNode | undefined;
@@ -123,15 +123,9 @@ function xml(bytes: Buffer): XmlNode {
 }
 
 /** These parts of the deck, read in one go: they come to `maxTotal` at most, whatever sizes the archive says. */
-const readParts = (
-  file: string,
-  entries: ZipEntry[],
-  maxPart: number,
-  maxTotal: number,
-  leaveBroken = false,
-) => {
+const readParts = (file: string, entries: ZipEntry[], maxPart: number, maxTotal: number) => {
   const wanted = new Set(entries.map((entry) => entry.name));
-  return readZipEntries(file, (name) => wanted.has(name), maxPart, maxTotal, leaveBroken);
+  return readZipEntries(file, (name) => wanted.has(name), maxPart, maxTotal);
 };
 
 interface Relationship {
@@ -2259,8 +2253,8 @@ function imageExtension(bytes: Buffer): string | null {
 }
 
 /**
- * Read source objects without changing its bytes or invoking a presentation app. `limits.pictureBytes`, the most
- * picture bytes read for one deck, is given only by tests.
+ * Read source objects without changing its bytes or invoking a presentation app. `limits.pictureBytes` is the most
+ * picture bytes copied for one deck: the editor's own unless the import, which plays the deck, gives more.
  */
 export async function readEditablePptx(
   file: string,
@@ -2269,8 +2263,17 @@ export async function readEditablePptx(
 ): Promise<EditablePptx> {
   if ((await stat(file)).size > 1024 ** 3)
     throw new Error('This presentation is too large to prepare safely.');
-  const entries = await listZip(file),
-    names = new Set<string>();
+  return withZip(file, (entries, fh) => readObjects(file, entries, fh, outDir, limits));
+}
+
+async function readObjects(
+  file: string,
+  entries: ZipEntry[],
+  fh: FileHandle,
+  outDir: string,
+  limits: { pictureBytes: number },
+): Promise<EditablePptx> {
+  const names = new Set<string>();
   for (const entry of entries) {
     if (
       entry.name.includes('\\') ||
@@ -2364,14 +2367,21 @@ export async function readEditablePptx(
     left -= bytes;
     for (const name of fresh) kept.add(name);
   }
-  const pictures = await readParts(
-    file,
-    entries.filter((entry) => kept.has(entry.name)),
-    MAX_IMAGE,
-    limits.pictureBytes,
-    // A damaged picture is a missing one: its slide keeps its place, and the others are drawn as they were.
-    true,
+  const pictures = new Map(
+    entries.flatMap((entry) => (kept.has(entry.name) ? [[entry.name, entry] as const] : [])),
   );
+  /** Read as it is drawn, one held at a time. A damaged one is a missing one: the other slides are drawn as they were. */
+  const pictureBytes = async (name: string): Promise<Buffer | null> => {
+    const entry = pictures.get(name);
+    if (!entry || (entry.method !== 0 && entry.method !== 8)) return null;
+    try {
+      return await entryBytes(fh, entry, Math.max(1, entry.size));
+    } catch (error) {
+      if (isBrokenEntry(error) || (error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE')
+        return null;
+      throw error;
+    }
+  };
   const media: ParsedMediaRef[] = [],
     saved = new Map<string, string>();
   let assetDir: string | null = null;
@@ -2391,7 +2401,7 @@ export async function readEditablePptx(
     }
     const previous = saved.get(rel.target);
     if (previous) return previous;
-    const bytes = pictures.get(rel.target),
+    const bytes = await pictureBytes(rel.target),
       extension = bytes ? imageExtension(bytes) : null;
     if (!bytes || !extension) {
       issues.add('An embedded picture is missing, too large or outside the supported PNG/JPEG/WebP formats.');

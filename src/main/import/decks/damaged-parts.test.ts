@@ -121,6 +121,48 @@ describe('one part of a deck gone wrong costs that part, never the deck', () => 
     expect(made.slides[0]?.slide.deck?.motion?.stepsMs).toHaveLength(4);
   });
 
+  it('a deck with more pictures than the editor holds: every slide comes in, drawn by Drashti', async () => {
+    // Five generated pictures of 30 MB each (nearly all of it room after their end): 150 MB, in a file of 0.2 MB.
+    const parts = await deck(picture);
+    const [slide, rels] = ['ppt/slides/slide2.xml', 'ppt/slides/_rels/slide2.xml.rels'].map((name) =>
+      (parts.get(name) ?? Buffer.alloc(0)).toString(),
+    );
+    const pres = ['ppt/presentation.xml', 'ppt/_rels/presentation.xml.rels'].map((name) =>
+      (parts.get(name) ?? Buffer.alloc(0)).toString(),
+    );
+    const more = [3, 4, 5, 6];
+    for (const n of [2, ...more]) {
+      const png = editablePicture();
+      parts.set(`ppt/media/image${String(n)}.png`, Buffer.concat([png, Buffer.alloc(30 * 1024 ** 2, n)]));
+      parts.set(`ppt/slides/slide${String(n)}.xml`, Buffer.from(slide ?? ''));
+      parts.set(
+        `ppt/slides/_rels/slide${String(n)}.xml.rels`,
+        Buffer.from((rels ?? '').replace('image1.png', `image${String(n)}.png`)),
+      );
+    }
+    parts.set(
+      'ppt/presentation.xml',
+      Buffer.from(
+        (pres[0] ?? '').replace(
+          '</p:sldIdLst>',
+          `${more.map((n) => `<p:sldId id="${String(300 + n)}" r:id="rMore${String(n)}"/>`).join('')}</p:sldIdLst>`,
+        ),
+      ),
+    );
+    parts.set(
+      'ppt/_rels/presentation.xml.rels',
+      Buffer.from(
+        (pres[1] ?? '').replace(
+          '</Relationships>',
+          `${more.map((n) => `<Relationship Id="rMore${String(n)}" Type="${REL_NS}/slide" Target="slides/slide${String(n)}.xml"/>`).join('')}</Relationships>`,
+        ),
+      ),
+    );
+    const made = await importDeck(zip(parts));
+    expect(made).toMatchObject({ outcome: 'imported', codes: [] });
+    expect(made.slides).toHaveLength(6);
+  });
+
   it('a damaged video: the deck comes in with its slide and poster, and the report says what is left out', async () => {
     const whole = zip(await deck(video));
     const before = await importDeck(whole);

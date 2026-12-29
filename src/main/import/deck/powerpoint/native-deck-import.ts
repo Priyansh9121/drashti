@@ -11,9 +11,23 @@ import { fitElements } from '../../../../shared/slides/slide-size';
 import { nameFromFile } from '../../formats/text';
 import { MEDIA_REF, mediaRef, type ParsedPresentation, type ParsedSlide } from '../../work/model';
 import type { PptxDeck } from '../../pictures/pictures';
-import { type EditablePptx, type EditablePptxSlide, readEditablePptx } from './editable-pptx';
+import {
+  type EditablePptx,
+  type EditablePptxSlide,
+  MAX_IMAGE_TOTAL,
+  readEditablePptx,
+} from './editable-pptx';
+import { diskFreeBytes } from '../../media/media-store';
+import { KEEP_FREE_BYTES } from '../keynote/bake';
 import { moves } from '../plan';
 import { type PptxDeckSlide, stepsOf } from './pptx-deck';
+
+/**
+ * The most pictures of one deck Drashti plays itself: the biggest file it takes. A slide past it has no clicks, or on
+ * a computer with nothing else to draw it is left out, so it is the drive's room that says, never the memory's: they
+ * are copied one at a time.
+ */
+const MAX_DECK_PICTURES = 1024 ** 3;
 
 interface NativePage {
   editable: EditablePptxSlide;
@@ -71,7 +85,12 @@ export async function prepareNativePptx(
   if (still && !(await noPictureConverter?.())) return null;
   let editable: EditablePptx;
   try {
-    editable = await readEditablePptx(file, await mkdtemp(join(work, 'native-pptx-')));
+    editable = await readEditablePptx(file, await mkdtemp(join(work, 'native-pptx-')), {
+      pictureBytes: Math.min(
+        MAX_DECK_PICTURES,
+        Math.max(MAX_IMAGE_TOTAL, diskFreeBytes(work) - KEEP_FREE_BYTES),
+      ),
+    });
   } catch {
     return null;
   }

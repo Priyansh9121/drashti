@@ -375,18 +375,15 @@ export function tooBig(): ZipError {
  * once inflated; bigger ones, and ones in a compression Drashti does not read, are left out. All told they come to
  * `maxTotal` at most (U21): refused before any is inflated when the sizes they say come to more, and as soon as what
  * they inflate to does (a part may say less than it holds). Refused as a ZIP too big, the damaged file's own words.
- * A damaged one refuses the file too, unless `leaveBroken` leaves it out (a deck's pictures).
  */
 export async function readZipEntries(
   path: string,
   want: (name: string) => boolean,
   maxBytes = 8 * 1024 * 1024,
   maxTotal = MAX_READ_TOTAL,
-  leaveBroken = false,
 ): Promise<Map<string, Buffer>> {
   const out = new Map<string, Buffer>();
-  for await (const [name, bytes] of entriesOf(path, want, maxBytes, maxTotal, leaveBroken))
-    out.set(name, bytes);
+  for await (const [name, bytes] of entriesOf(path, want, maxBytes, maxTotal)) out.set(name, bytes);
   return out;
 }
 
@@ -413,7 +410,6 @@ async function* entriesOf(
   want: (name: string) => boolean,
   maxBytes: number,
   maxTotal: number,
-  leaveBroken = false,
 ): AsyncGenerator<[string, Buffer]> {
   const fh = await open(path, 'r');
   try {
@@ -428,13 +424,7 @@ async function* entriesOf(
     if (picked.reduce((sum, entry) => sum + entry.size, 0) > maxTotal) throw new ZipError(TOO_BIG);
     let total = 0;
     for (const entry of picked) {
-      let bytes: Buffer;
-      try {
-        bytes = await entryBytes(fh, entry, maxBytes);
-      } catch (error) {
-        if (leaveBroken && isBrokenEntry(error)) continue;
-        throw error;
-      }
+      const bytes = await entryBytes(fh, entry, maxBytes);
       total += bytes.length;
       if (total > maxTotal) throw new ZipError(TOO_BIG);
       yield [entry.name, bytes];
@@ -445,7 +435,7 @@ async function* entriesOf(
 }
 
 /** One entry's bytes, inflated to `maxBytes` at most. */
-async function entryBytes(fh: FileHandle, entry: ZipEntry, maxBytes: number): Promise<Buffer> {
+export async function entryBytes(fh: FileHandle, entry: ZipEntry, maxBytes: number): Promise<Buffer> {
   const local = await readAt(fh, entry.offset, 30);
   if (local.length < 30 || local.readUInt32LE(0) !== LOCAL) throw new BrokenEntry(BROKEN_ENTRY);
   const dataStart = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
