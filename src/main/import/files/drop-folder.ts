@@ -1,3 +1,4 @@
+import type { Statement } from 'better-sqlite3';
 import { constants } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -164,7 +165,7 @@ export class DropFolder {
   private last: { at: number; taken: number } | null = null;
   private lastSent = '';
   private readonly maxBytes: number;
-  private save: ReturnType<Db['prepare']> | null = null;
+  private save: Statement<unknown[]> | null = null;
 
   constructor(private readonly deps: DropFolderDeps) {
     this.maxBytes = deps.maxBytes ?? DROP_MAX_BYTES;
