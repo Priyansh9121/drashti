@@ -75,6 +75,11 @@ class Part {
     this.attributes[name] = value;
   }
   removeAttribute = (): void => undefined;
+  hasAttribute = (name: string): boolean => name in this.attributes;
+  toggleAttribute(name: string, on: boolean): void {
+    if (on) this.attributes[name] = '';
+    else Reflect.deleteProperty(this.attributes, name);
+  }
   told: Record<string, () => void> = {};
   addEventListener(name: string, tell: () => void): void {
     this.told[name] = tell;
@@ -509,6 +514,27 @@ describe('while the hand rests on the switch', () => {
     expect(was).toBe(ready);
     expect(inside(was)[1]?.children[0]?.style['cssText']).toBe('transform: translate(20vw, 0)');
     gone();
+  });
+
+  it('has the light as it is drawn by the press: come to rest since, or on its way again (alpha.33)', () => {
+    for (const rests31 of [true, false]) {
+      const [still, light] = [new Part('span'), new Part()];
+      light.attributes['class'] = 'light31';
+      light.toggleAttribute('data-rests', !rests31);
+      light.append(still);
+      body.append(light);
+      rests();
+      vi.advanceTimersByTime(100);
+      light.toggleAttribute('data-rests', rests31);
+      still.style['cssText'] = rests31 ? 'background-image: radial-gradient(red, blue)' : '';
+      changes(light);
+      const { was, gone } = lay();
+      const copy = inside(was)[1];
+      expect(copy?.hasAttribute('data-rests')).toBe(rests31);
+      expect(copy?.children[0]?.style['cssText']).toBe(still.style['cssText']);
+      gone();
+      light.remove();
+    }
   });
 
   it('is gone as the hand leaves, or something goes live; then none is made', () => {

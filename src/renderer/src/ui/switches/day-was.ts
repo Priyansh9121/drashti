@@ -139,10 +139,13 @@ function windowAsItWas(): Was {
   });
   const canvases = pairs.filter(([part]) => part.localName === 'canvas');
   const lights = pairs.filter(([part]) => part.parentElement?.matches(LIGHT));
+  const grounds = pairs.filter(([part]) => part.matches(LIGHT));
   // As late as may be: they are drawn on, and the light has moved.
   const drawn = () => {
     for (const [part, copy] of lights)
       (copy as HTMLElement).style.cssText = (part as HTMLElement).style.cssText;
+    // It may have come to rest since, or moved on: then it is drawn in another way (MovingLight.tsx).
+    for (const [part, copy] of grounds) copy.toggleAttribute('data-rests', part.hasAttribute('data-rests'));
     copyCanvases(
       canvases.map(([part]) => part),
       canvases.map(([, copy]) => copy),
