@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds/lower-thirds';
+import { PLAIN } from '../../../shared/slides/picture-look';
 import { ShowEngine } from './show-engine';
 import { makeSource, RecordingTransport, textSlide } from './testing';
 import { runEngineCommand } from '../../ipc/engine-ipc';
@@ -214,4 +215,47 @@ describe('press revisions while a cued video gets ready', () => {
       });
     }
   }
+});
+
+/**
+ * A photo's blurred, sharpened or smaller copy is made as it comes up or next, and is ready a moment later (a33): that
+ * changes how the photo is drawn, never what a press acts on. A phone's Next pressed just before was dropped with no
+ * word, and beside a controller the operator's own was refused.
+ */
+describe('press revisions while a photo’s copy gets ready', () => {
+  for (const route of routes)
+    for (const copy of ['blurred', 'opaque'] as const)
+      it(`${route}: ${copy} between reading and pressing`, async () => {
+        let ready = false;
+        const h = controllerTest({
+          pictureLook: () => (ready && copy === 'blurred' ? { ...PLAIN, blurred: true } : null),
+          pictureOpaque: () => ready && copy === 'opaque',
+        });
+        try {
+          h.online();
+          h.service.setController(h.node.id, true);
+          h.service.setControllerAreas(h.node.id, ['show', 'media']);
+          h.engine.dispatch({ type: 'goLive', presentationId: 'p1', slideIndex: 0 });
+          h.engine.dispatch({
+            type: 'setBackground',
+            background: { kind: 'media', mediaId: 'photo', media: 'image', fit: 'fit', loop: false },
+          });
+          const seen = { session: h.engine.session, rev: h.engine.rev };
+          ready = true;
+          expect(h.engine.refreshPictures()).toMatchObject({ ok: true, changed: true });
+          const command = { type: 'next' as const };
+          const result =
+            route === 'phone'
+              ? h.engine.dispatch({ ...command, ...seen })
+              : route === 'operator'
+                ? runEngineCommand(h.engine, command, true, seen)
+                : h.service.controllerAction(h.node.id, { id: 'placeholder-press', ...seen, command });
+          expect(result).toMatchObject(
+            route === 'controller' ? { status: 'accepted', changed: true } : { ok: true, changed: true },
+          );
+          expect(h.engine.current.live.slideIndex).toBe(1);
+        } finally {
+          await h.close();
+        }
+      });
 });

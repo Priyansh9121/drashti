@@ -245,7 +245,7 @@ function pressMetadataOnly(prev: EngineState, next: EngineState): boolean {
     );
   return diffState(prev, next, () => true).every(
     ({ path }) =>
-      path[0] === 'captions' ||
+      ['captions', 'pictures', 'opaquePictures'].includes(path[0] ?? '') ||
       (path[0] === 'sound' && ['gains', 'silent', 'levels'].includes(path[1] ?? '')) ||
       (path[0] === 'videoFiles' && sameData(marks(prev.videoFiles), marks(next.videoFiles))) ||
       // Cue (alpha.22): the pages' readiness of the same private cue; Go checks that readiness itself.
@@ -642,8 +642,8 @@ export class ShowEngine {
   };
   private revision = 0;
   /**
-   * The last change a press depends on. Copies still follow every revision, but captions, levels and video
-   * measurement/length metadata alone do not make a press from an older copy stale.
+   * The last change a press depends on. Copies still follow every revision, but captions, levels, pictures’ copies and
+   * video measurement/length metadata alone do not make a press from an older copy stale.
    */
   private showRevision = 0;
   /** The revision each layer, and the live cursor, last changed at: what a phone's press acts on (movedOn). */
@@ -3044,7 +3044,13 @@ export class ShowEngine {
    * screens follow at once.
    */
   refreshPictures(): CommandResult {
-    return this.atOnce(() => this.apply([this.picturesSet(this.state)]));
+    // Bookkeeping, as a file's length: a photo's copy ready a moment after it came up never costs a press (a33).
+    this.bookkeeping = true;
+    try {
+      return this.apply([this.picturesSet(this.state)]);
+    } finally {
+      this.bookkeeping = false;
+    }
   }
 
   /** A video's Shape changed in Sound and picture… (alpha.20, x55): the screens draw it so at once. */
