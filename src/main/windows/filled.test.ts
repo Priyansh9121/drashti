@@ -14,7 +14,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const closed = (is: { filled?: boolean; full?: boolean; docked?: boolean }, to = dir) => {
+const closed = (is: { filled?: boolean; full?: boolean; docked?: boolean }, to = dir, by = 'close') => {
   const win = Object.assign(new EventEmitter(), {
     isMaximized: () => is.filled === true,
     isFullScreen: () => is.full === true,
@@ -22,7 +22,7 @@ const closed = (is: { filled?: boolean; full?: boolean; docked?: boolean }, to =
   });
   const failed = vi.fn();
   keepFilled(win as unknown as BrowserWindow, to, failed);
-  win.emit('close');
+  win.emit(by);
   return failed;
 };
 
@@ -45,6 +45,11 @@ describe('whether the controls filled their display when Drashti was closed', ()
     closed({ full: true });
     expect(readFilled(dir)).toBe(true);
     expect(readdirSync(dir)).toEqual(['controls-window.json']);
+  });
+
+  it('is kept as Windows shuts down with Drashti open: no window is closed then', () => {
+    closed({ filled: true }, dir, 'session-end');
+    expect(readFilled(dir)).toBe(true);
   });
 
   it('never holds a quit up where the disk takes nothing', () => {

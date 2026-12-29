@@ -14,13 +14,16 @@ export function readFilled(userData: string): boolean {
   }
 }
 
-/** Keeps it as the window closes (alpha.33: it came back small). One in the Dock says nothing: as it was kept before. */
+/**
+ * Keeps it as the window closes, or as Windows ends the session, which closes none (alpha.33: it came back small). One in
+ * the Dock says nothing: as it was kept before.
+ */
 export function keepFilled(
   win: Pick<BrowserWindow, 'on' | 'isMaximized' | 'isFullScreen' | 'isMinimized'>,
   userData: string,
   failed: () => void,
 ): void {
-  win.on('close', () => {
+  const keep = () => {
     if (win.isMinimized()) return;
     const filled = win.isMaximized() || win.isFullScreen();
     if (filled === readFilled(userData)) return;
@@ -31,7 +34,9 @@ export function keepFilled(
     } catch {
       failed();
     }
-  });
+  };
+  win.on('close', keep);
+  win.on('session-end', keep);
 }
 
 /**

@@ -60,7 +60,7 @@ export function createOperatorWindow(
           }),
     },
   });
-  followFullScreen(win);
+  followFullScreen(win, () => screen.getDisplayMatching(win.getBounds()).workArea);
   // A packaged Drashti with diagnostics on says so in its title (ELEC-1 C, alpha.27).
   keepTitleMarked(win, diagnosticsMarked(), 'operator window');
   // A test that orders the start itself shows this window (DRASHTI_TEST_SHOW_OPERATOR=test: the opening's covered

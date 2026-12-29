@@ -124,7 +124,7 @@ describe('the controls on their way out of full screen', () => {
       placed.push(at);
       set(at);
     };
-    followFullScreen(as(win));
+    followFullScreen(as(win), () => ROOM);
     win.emit('enter-full-screen');
     return { win, placed };
   };
@@ -152,5 +152,98 @@ describe('the controls on their way out of full screen', () => {
     expect(placed).toEqual([]);
     win.emit('leave-full-screen');
     expect(win.bounds).toEqual(FREE);
+  });
+});
+
+/** Windows' own: filling its display, a window put elsewhere stays marked as filling, and goes back to its own size later. */
+class FillingWindow extends WindowsWindow {
+  own: Rectangle;
+  minimized = false;
+  constructor(own: Rectangle, filling: Rectangle) {
+    super(filling);
+    this.own = own;
+    this.maximized = true;
+  }
+  isMinimized = () => this.minimized;
+  isDestroyed = () => false;
+  unmaximize = () => {
+    this.maximized = false;
+    this.bounds = this.own;
+    this.emit('unmaximize');
+  };
+  maximize = () => {
+    this.own = this.bounds;
+    this.maximized = true;
+    this.emit('maximize');
+  };
+}
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+// alpha.33: the controls come back filling their display, so on Windows they fill it as the hall's picture or a dock comes.
+describe('the controls that fill their display, on Windows', () => {
+  const SMALL: Rectangle = { x: 0, y: 0, width: 1280, height: 672 };
+
+  it('moved from under the hall’s picture: filling the free display, their own size whole on it', () => {
+    const win = new FillingWindow({ x: 1700, y: 90, width: 1440, height: 900 }, HALL);
+    const filled: Rectangle[] = [];
+    win.on('maximize', () => filled.push(win.own));
+    moveControls(as(win), SMALL, () => undefined, 'win32');
+    expect(win.maximized).toBe(true);
+    expect(filled).toEqual([SMALL]);
+  });
+
+  it.each(['unmaximize', 'restore', 'leave-full-screen'])(
+    'the scale went up meanwhile: %s has them whole on their display, never with their foot under the taskbar',
+    async (how) => {
+      const win = new FillingWindow({ x: 200, y: 60, width: 1440, height: 900 }, { ...SMALL });
+      followFullScreen(as(win), () => SMALL, 'win32');
+      fitControls(as(win), SMALL, 'win32');
+      expect(win.maximized).toBe(true);
+      win.maximized = false;
+      win.bounds = win.own;
+      win.emit(how);
+      await turn();
+      expect(win.bounds).toEqual(SMALL);
+      // Once: afterwards a hand puts them where it likes.
+      const own = { x: 700, y: 300, width: 1100, height: 660 };
+      win.bounds = own;
+      win.emit(how);
+      await turn();
+      expect(win.bounds).toEqual(own);
+    },
+  );
+
+  it('pulled off by the title onto another display: left in the hand that has them', async () => {
+    const own = { x: 1700, y: 400, width: 1440, height: 900 };
+    const win = new FillingWindow(own, { ...SMALL });
+    followFullScreen(as(win), () => HALL, 'win32');
+    fitControls(as(win), SMALL, 'win32');
+    win.unmaximize();
+    await turn();
+    expect(win.bounds).toEqual(own);
+  });
+
+  it('taken from the taskbar still filling: fitted when they go back to their own size', async () => {
+    const win = new FillingWindow({ x: 200, y: 60, width: 1440, height: 900 }, { ...SMALL });
+    followFullScreen(as(win), () => SMALL, 'win32');
+    win.minimized = true;
+    fitControls(as(win), SMALL, 'win32');
+    win.minimized = false;
+    win.emit('restore');
+    await turn();
+    win.unmaximize();
+    await turn();
+    expect(win.bounds).toEqual(SMALL);
+  });
+
+  it('small enough, but standing past the new room’s foot: moved up into it; a window snapped to the edge is left', () => {
+    const win = new WindowsWindow({ x: 100, y: 200, width: 1100, height: 660 });
+    fitControls(as(win), SMALL, 'win32');
+    expect(win.bounds).toEqual({ x: 100, y: 12, width: 1100, height: 660 });
+    // Windows counts a window's unseen edges: 7 points past the room at each side.
+    const snapped = { x: -7, y: 0, width: 1034, height: 672 };
+    const beside = new WindowsWindow(snapped);
+    fitControls(as(beside), SMALL, 'win32');
+    expect(beside.bounds).toEqual(snapped);
   });
 });
