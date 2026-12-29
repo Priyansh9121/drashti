@@ -146,9 +146,11 @@ export async function readPptxDeck(path: string, readPageText = false): Promise<
   if (!presentation) throw new Error('This is not a PowerPoint (.pptx) file.');
   const rels = relationships(parts.get('ppt/_rels/presentation.xml.rels'), 'ppt');
   const pres = parseXml(presentation.toString('utf8'));
-  const order = descendants(pres, (n) => n.name === 'p:sldId')
-    .map((n) => rels.get(n.attrs['r:id'] ?? '')?.target)
-    .filter((t): t is string => t !== undefined);
+  // One the file names and does not hold keeps its place: the editable reader counts it too, and its clicks and shapes
+  // are put together by place.
+  const order = descendants(pres, (n) => n.name === 'p:sldId').map(
+    (n) => rels.get(n.attrs['r:id'] ?? '')?.target ?? '',
+  );
   const sldSz = descendants(pres, (n) => n.name === 'p:sldSz')[0];
   const cx = Number(sldSz?.attrs['cx']);
   const cy = Number(sldSz?.attrs['cy']);

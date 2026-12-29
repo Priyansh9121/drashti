@@ -65,7 +65,7 @@ async function deck(object = '', attributes = ''): Promise<Map<string, Buffer>> 
     `<Relationship Id="rId7" Type="${REL_NS}/image" Target="../media/image1.png"/><Relationship Id="rId8" Type="${REL_NS}/video" Target="../media/media1.mp4"/></Relationships>`,
   );
   if (object) parts.set(PICTURE, editablePicture());
-  if (object === video) parts.set(VIDEO, randomBytes(3000));
+  if (object.includes('a:videoFile')) parts.set(VIDEO, randomBytes(3000));
   return parts;
 }
 
@@ -197,6 +197,19 @@ describe('one part of a deck gone wrong costs that part, never the deck', () => 
         codes: ['deck-media-damaged'],
         slides: [{}, {}],
       });
+  });
+
+  it('a slide the file names and does not hold: it is said, and the slides after it keep their own clicks', async () => {
+    const parts = await deck();
+    const name = 'ppt/presentation.xml';
+    const listed = (parts.get(name) ?? Buffer.alloc(0)).toString();
+    parts.set(
+      name,
+      Buffer.from(listed.replace('<p:sldIdLst>', '<p:sldIdLst><p:sldId id="900" r:id="rGone"/>')),
+    );
+    const made = await importDeck(zip(parts));
+    expect(made).toMatchObject({ outcome: 'imported', codes: ['deck-slides-left-out'] });
+    expect(made.slides.map((s) => s.slide.deck?.motion?.stepsMs.length)).toEqual([4, 1]);
   });
 
   it('a slide hidden with show="false", as other programs write it, is never shown', async () => {
