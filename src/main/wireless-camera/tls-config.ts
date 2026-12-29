@@ -119,8 +119,8 @@ export class CameraTlsStore {
     }
   }
   /** Only an explicit Start from Pro Mode calls this; credentials never go to a renderer. */
-  read(): CameraTlsResult {
-    const raw = this.keys.get('camera-tls');
+  async read(): Promise<CameraTlsResult> {
+    const raw = await this.keys.getLater('camera-tls');
     if (!raw) return { ok: false, message: CAMERA_TLS_UNAVAILABLE };
     try {
       return validateCameraTls(JSON.parse(raw) as unknown);

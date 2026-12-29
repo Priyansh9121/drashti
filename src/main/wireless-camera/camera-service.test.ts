@@ -61,9 +61,13 @@ function fixture() {
     },
   });
   const start = async () => {
+    const before = children.length;
     const task = service.setOn(true, () => true);
+    // A worker of its own: the one before may still be stopping.
     await vi.waitFor(() =>
-      expect(children.at(-1)?.sent.some((message) => message.type === 'start')).toBe(true),
+      expect(children.slice(before).some((child) => child.sent.some(({ type }) => type === 'start'))).toBe(
+        true,
+      ),
     );
     const child = required(children.at(-1));
     child.answer('start', { ok: true });

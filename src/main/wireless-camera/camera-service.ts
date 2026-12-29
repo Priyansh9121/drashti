@@ -177,14 +177,14 @@ export class WirelessCamerasService {
     if (this.configuring || this.state === 'starting')
       return failed('Finish the current camera setup first.');
     const issued = ++this.generation;
-    const checked = this.deps.store.read();
+    const current = () => this.generation === issued && allowed();
+    this.configuring = true;
+    const checked = await this.deps.store.read().finally(() => {
+      this.configuring = false;
+    });
+    if (!current()) return failed(NO);
     if (!checked.ok) return checked;
-    return this.enable(
-      checked.config,
-      checked.expiresAt,
-      issued,
-      () => this.generation === issued && allowed(),
-    );
+    return this.enable(checked.config, checked.expiresAt, issued, current);
   }
 
   async forget(allowed: () => boolean): Promise<WirelessCamerasResult> {

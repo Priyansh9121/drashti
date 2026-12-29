@@ -11,7 +11,7 @@ import {
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { protectWifiWindows } from './wifi-windows-acl';
-import type { SecureStorage } from '../../stream/key-store';
+import { askedLater, type SecureStorage } from '../../stream/key-store';
 import { readWifiJoin, type WifiJoinResult } from '../../../shared/phones/wifi-qr';
 import { throughLockLater } from '../../files/state-file';
 
@@ -56,16 +56,9 @@ export class WifiCredentialStore {
     this.dir = join(userData, WIFI_PRIVATE_DIR);
   }
 
-  /** Whether secure storage can keep the details here, asked as key-store.ts's status() asks it. */
-  private secure(): boolean {
-    if (this.forceUnavailable) return false;
-    try {
-      return (
-        this.storage.isEncryptionAvailable() && this.storage.getSelectedStorageBackend?.() !== 'basic_text'
-      );
-    } catch {
-      return false;
-    }
+  /** Whether secure storage can keep the details here: Phones reads them as it opens, so Main never waits for it. */
+  private async secure(): Promise<boolean> {
+    return !this.forceUnavailable && (await askedLater(this.storage).available());
   }
 
   private queue(run: () => Promise<WifiJoinResult>): Promise<WifiJoinResult> {
@@ -111,7 +104,7 @@ export class WifiCredentialStore {
         throw error;
       }
       if (!info.isFile() || info.isSymbolicLink() || info.size > RECORD_MOST) throw new Error(FAILED);
-      if (!this.secure()) return { ok: false, message: NO_SECURE_WIFI_STORAGE };
+      if (!(await this.secure())) return { ok: false, message: NO_SECURE_WIFI_STORAGE };
       // No link followed, and no wait on a pipe put in its place (n1nb): the open returns at once, and the
       // opened file's own look below refuses anything that is not a plain file.
       const handle = await open(
@@ -147,7 +140,9 @@ export class WifiCredentialStore {
       )
         throw new Error(FAILED);
       // Only secure storage's own encryption opens; a plain or foreign record fails closed and can be forgotten.
-      const opened: unknown = JSON.parse(this.storage.decryptString(Buffer.from(raw.details, 'base64')));
+      const opened: unknown = JSON.parse(
+        await askedLater(this.storage).decrypt(Buffer.from(raw.details, 'base64')),
+      );
       const parsed = readWifiJoin(opened);
       return parsed.ok ? { ok: true, details: parsed.details } : { ok: false, message: FAILED };
     });
@@ -165,10 +160,10 @@ export class WifiCredentialStore {
     return this.queue(async () => {
       const no = refused();
       if (no) return no;
-      if (!this.secure()) return { ok: false, message: NO_SECURE_WIFI_STORAGE };
+      if (!(await this.secure())) return { ok: false, message: NO_SECURE_WIFI_STORAGE };
       let sealed: string;
       try {
-        sealed = this.storage.encryptString(JSON.stringify(parsed.details)).toString('base64');
+        sealed = (await askedLater(this.storage).encrypt(JSON.stringify(parsed.details))).toString('base64');
       } catch {
         return { ok: false, message: NO_SECURE_WIFI_STORAGE };
       }

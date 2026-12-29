@@ -390,9 +390,10 @@ export class YouTubeService {
   private async renew(): Promise<Got<string>> {
     const { secrets } = this.deps;
     if (!secrets.has(REFRESH_TOKEN)) return { ok: false, message: YOUTUBE_WORDS.notSignedIn };
-    const refreshToken = secrets.get(REFRESH_TOKEN);
-    const clientId = secrets.get(CLIENT_ID);
-    const clientSecret = secrets.get(CLIENT_SECRET);
+    // It may be in the middle of a sabha: Main never waits for the keychain.
+    const refreshToken = await secrets.getLater(REFRESH_TOKEN);
+    const clientId = await secrets.getLater(CLIENT_ID);
+    const clientSecret = await secrets.getLater(CLIENT_SECRET);
     if (!refreshToken || !clientId || !clientSecret) return { ok: false, message: this.unreadable() };
     const tokens = await refreshAccess(
       this.deps.endpoints,

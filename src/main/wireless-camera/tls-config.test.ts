@@ -78,7 +78,7 @@ describe('operator-supplied camera TLS configuration', () => {
     expect(canonical.config.key).not.toContain('ignored text');
   });
 
-  it('keeps credentials OS encrypted, exposes configuration existence without asking the keychain and fails closed', () => {
+  it('keeps credentials OS encrypted, exposes configuration existence without asking the keychain and fails closed', async () => {
     const file = join(directory, 'camera-tls.json');
     const os = storage();
     const store = new CameraTlsStore(file, os);
@@ -94,7 +94,7 @@ describe('operator-supplied camera TLS configuration', () => {
     expect(store.configured()).toBe(true);
     expect(os.isEncryptionAvailable).not.toHaveBeenCalled();
     expect(os.decryptString).not.toHaveBeenCalled();
-    expect(store.read().ok).toBe(true);
+    expect((await store.read()).ok).toBe(true);
     expect(store.forget(() => false)).toBe(false);
     expect(store.configured()).toBe(true);
     expect(store.forget(() => true)).toBe(true);

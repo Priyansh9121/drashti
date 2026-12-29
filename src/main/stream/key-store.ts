@@ -20,11 +20,33 @@ export interface SecureStorage {
   decryptString(encrypted: Buffer): string;
   /** Linux only: 'basic_text' means there is no keyring, and keys would be readable. */
   getSelectedStorageBackend?(): string;
-  /** The same three, asked off the main thread (getLater, setLater): Electron's own always has them. */
+  /** The same three, asked off the main thread (askedLater): Electron's own always has them. */
   isAsyncEncryptionAvailable?(): Promise<boolean>;
   encryptStringAsync?(plainText: string): Promise<Buffer>;
   decryptStringAsync?(encrypted: Buffer): Promise<{ result: string }>;
 }
+
+/**
+ * Secure storage asked with the main thread never waiting (alpha.33): a Mac's keychain may take seconds or ask for a
+ * password, and all that time nothing moved, Next included (10.8 s at an iMac's first pairing). It opens what
+ * encryptString sealed. A test's stand-in may answer at once.
+ */
+export const askedLater = (storage: SecureStorage) => ({
+  available: async (): Promise<boolean> => {
+    try {
+      return (
+        ((await storage.isAsyncEncryptionAvailable?.()) ?? storage.isEncryptionAvailable()) &&
+        storage.getSelectedStorageBackend?.() !== 'basic_text'
+      );
+    } catch {
+      return false;
+    }
+  },
+  encrypt: async (plainText: string): Promise<Buffer> =>
+    (await storage.encryptStringAsync?.(plainText)) ?? storage.encryptString(plainText),
+  decrypt: async (sealed: Buffer): Promise<string> =>
+    (await storage.decryptStringAsync?.(sealed))?.result ?? storage.decryptString(sealed),
+});
 
 export type KeyResult = { ok: true } | { ok: false; message: string };
 
@@ -96,21 +118,11 @@ export class StreamKeyStore {
     return this.answered;
   }
 
-  /**
-   * status(), with the main thread never waiting (alpha.33): a Mac's keychain may take seconds or ask for a password,
-   * and all that time nothing moved, Next included (10.8 s at an iMac's first pairing).
-   */
+  /** status(), with the main thread never waiting (askedLater). */
   async statusLater(): Promise<{ available: boolean; message: string | null }> {
-    if (this.forceUnavailable || !this.storage.isAsyncEncryptionAvailable) return this.status();
-    let available: boolean;
-    try {
-      available =
-        (await this.storage.isAsyncEncryptionAvailable()) &&
-        this.storage.getSelectedStorageBackend?.() !== 'basic_text';
-    } catch {
-      available = false;
-    }
-    this.answered = available ? { available, message: null } : { available, message: this.unavailable };
+    if (this.forceUnavailable) return this.status();
+    const available = await askedLater(this.storage).available();
+    this.answered = { available, message: available ? null : this.unavailable };
     return this.answered;
   }
 
@@ -224,26 +236,25 @@ export class StreamKeyStore {
     }
   }
 
-  /** get(), with the main thread never waiting (statusLater). It opens what encryptString kept too. */
+  /** get(), with the main thread never waiting (askedLater). */
   async getLater(id: string): Promise<string | null> {
     if (!(await this.statusLater()).available) return null;
     const stored = this.read()[id];
     if (stored === undefined) return null;
-    const sealed = Buffer.from(stored, 'base64');
     try {
-      return (await this.storage.decryptStringAsync?.(sealed))?.result ?? this.storage.decryptString(sealed);
+      return await askedLater(this.storage).decrypt(Buffer.from(stored, 'base64'));
     } catch {
       return null;
     }
   }
 
-  /** set(), with the main thread never waiting (statusLater). */
+  /** set(), with the main thread never waiting (askedLater). */
   async setLater(id: string, key: string): Promise<KeyResult> {
     const status = await this.statusLater();
     if (!status.available) return { ok: false, message: status.message ?? this.unavailable };
     let sealed: Buffer;
     try {
-      sealed = (await this.storage.encryptStringAsync?.(key)) ?? this.storage.encryptString(key);
+      sealed = await askedLater(this.storage).encrypt(key);
     } catch {
       return { ok: false, message: this.unavailable };
     }

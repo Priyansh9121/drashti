@@ -123,6 +123,21 @@ describe('remembered Wi-Fi is kept the way stream keys are (review S1)', () => {
   });
 });
 
+it('Phones opens on remembered Wi-Fi, and saves it, with Main never waiting for the keychain (alpha.33)', async () => {
+  const value = details();
+  const { storage } = standInSecureStorage();
+  const atOnce = { isEncryptionAvailable: vi.fn(), encryptString: vi.fn(), decryptString: vi.fn() };
+  const store = new WifiCredentialStore(root, {
+    ...atOnce,
+    isAsyncEncryptionAvailable: () => Promise.resolve(true),
+    encryptStringAsync: (text) => Promise.resolve(storage.encryptString(text)),
+    decryptStringAsync: (sealed) => Promise.resolve({ result: storage.decryptString(sealed) }),
+  });
+  expect((await store.save(value, noRefusal)).ok).toBe(true);
+  expect(await store.read()).toEqual({ ok: true, details: value });
+  for (const asked of Object.values(atOnce)) expect(asked).not.toHaveBeenCalled();
+});
+
 describe('reading remembered Wi-Fi starts no PowerShell (review S2)', () => {
   it('sets and verifies the owner-only ACL when saving, and never when reading', async () => {
     const actualPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
