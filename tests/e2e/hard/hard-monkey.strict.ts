@@ -118,7 +118,7 @@ const MENUS = [
     'about',
   ],
   ...['simple-features', 'set-up-screens', 'show-extras', 'show-safe-areas', 'switch-mode', 'undo', 'redo'],
-  ...['scheduled-backups', 'events-out', 'opening', 'zoom-window', 'uncover-controls'],
+  ...['scheduled-backups', 'events-out', 'sign-in-page-doors', 'zoom-window', 'uncover-controls'],
 ];
 
 /** A small generator of its own (mulberry32), so a run can be done again. */

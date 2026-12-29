@@ -1,4 +1,4 @@
-import type { SignInGround } from '../../shared/wallpapers/opening';
+import type { SignInGround } from '../../shared/access/sign-in-ground';
 import { app, type BrowserWindow, type IpcMainInvokeEvent, net, powerMonitor } from 'electron';
 import { ClockSetInAll } from '../engine/timers/clock-step';
 import { gateChannels } from '../ipc/handle';
@@ -39,6 +39,8 @@ export interface BehindTheLock {
   begin(): void;
   /** The operator window is ready: `show` it now, or once the light of a token just taken is up (lock-goes.ts). */
   firstShow: (show: () => void) => void;
+  /** Whether the lock window stands. */
+  stands: () => boolean;
 }
 
 /** This computer's id, worked out (never the keychain, E6). */
@@ -318,6 +320,7 @@ export async function prepareTheLock(o: {
     firstShow: (show) => {
       firstShow(show);
     },
+    stands: () => lockWindow !== null,
   };
 }
 

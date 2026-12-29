@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { chooseMenuItem } from '../helpers/helpers';
+import { withOpenings } from '../pictures/opening-folder';
 import { launchMotionApp } from '../helpers/operator-motion-native';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 import { recordMomentHall } from '../transitions/big-moment-recording';
 test('private disclosures flow open200/close150; keyboard and Reduced stay still', async () => {
-  const { app, win } = await launchMotionApp({
-    DRASHTI_TEST_MOTION_AT_START: 'lively',
-    DRASHTI_TEST_SEED_PLACEHOLDERS: '',
-  });
+  const { app, win } = await launchMotionApp(
+    { DRASHTI_TEST_MOTION_AT_START: 'lively', DRASHTI_TEST_SEED_PLACEHOLDERS: '' },
+    withOpenings,
+  );
   try {
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);

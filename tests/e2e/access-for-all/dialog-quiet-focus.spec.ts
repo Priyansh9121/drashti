@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { chooseMenuItem, launchApp, openLibrary, operatorPage, operatorReady } from '../helpers/helpers';
+import { withOpenings } from '../pictures/opening-folder';
 import { dispatch } from '../helpers/seeing/time-bar-helpers';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 
@@ -65,7 +66,7 @@ function told(control: Locator): Promise<{ name: string | null; describedBy: str
 }
 
 test('a dialog opened from the menu after a key: its Close has the keyboard and its ring, but no tooltip over the first line; the pointer, Tab and Shift+Tab show it', async () => {
-  const { app } = await launchApp();
+  const { app } = await launchApp({}, withOpenings());
   try {
     const win = await operatorPage(app);
     await operatorReady(win);

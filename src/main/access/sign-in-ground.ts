@@ -1,9 +1,9 @@
 import { join } from 'node:path';
-import { signInGroundSchema, type SignInGround } from '../../shared/wallpapers/opening';
+import { signInGroundSchema, type SignInGround } from '../../shared/access/sign-in-ground';
 import { readState, writePrivateState } from '../files/state-file';
 
 /*
- * What stands behind the card where people sign in (alpha.32), chosen in File › Opening…. Kept in the data folder, not
+ * What stands behind the card where people sign in (alpha.32), chosen in File › Sign-In Page. Kept in the data folder, not
  * with the library's settings: that page is there before the library is opened. No file, or one it cannot read: the Earth.
  */
 export const SIGN_IN_FILE = 'drashti-sign-in.json';

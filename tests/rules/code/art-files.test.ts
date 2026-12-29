@@ -5,23 +5,19 @@ import { ART_SHIFT } from '../../../src/shared/controls/art-places';
 import { decodePng } from '../../e2e/helpers/seeing/png-decode';
 
 /*
- * Drashti's own art (alpha.28, ui29 P13; src/renderer/src/ui/drawing/Art.tsx): every slot it names has its files, at 1x and 2x, light and dark (the
- * opening's dark only), small enough to load at once, and nothing else is in the folder. About's lamps are four WebP
+ * Drashti's own art (alpha.28, ui29 P13; src/renderer/src/ui/drawing/Art.tsx): every slot it names has its files, at 1x and 2x, light and dark, small enough to load at once, and nothing else is in the folder. About's lamps are four WebP
  * pictures since alpha.31, each for every sharpness; how they look: main/ui-art/about-lamps.test.ts.
  */
 const FOLDER = join(__dirname, '..', '..', '..', 'src', 'renderer', 'src', 'assets', 'art');
-const SLOTS = ['emblem-topbar', 'emblem-welcome', 'emblem-opening', 'empty', 'empty-compact', 'empty-start'];
+const SLOTS = ['emblem-topbar', 'emblem-welcome', 'empty', 'empty-compact', 'empty-start'];
 const LAMPS = ['dark', 'light', 'lit-dark', 'lit-light'].map((name) => `about-${name}.webp`);
-const DARK_ONLY = ['emblem-opening'];
 
 describe('Drashti’s art files', () => {
   const wanted = SLOTS.flatMap((slot) =>
-    (DARK_ONLY.includes(slot) ? ['dark'] : ['light', 'dark']).flatMap((theme) =>
-      [1, 2].map((scale) => `${slot}-${theme}@${String(scale)}x.png`),
-    ),
+    ['light', 'dark'].flatMap((theme) => [1, 2].map((scale) => `${slot}-${theme}@${String(scale)}x.png`)),
   );
 
-  it('has every slot at 1x and 2x, in its themes', () => {
+  it('has every slot at 1x and 2x, in both themes', () => {
     for (const name of wanted) expect(existsSync(join(FOLDER, name)), name).toBe(true);
   });
 

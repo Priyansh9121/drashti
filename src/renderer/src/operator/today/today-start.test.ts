@@ -66,8 +66,12 @@ async function start() {
   today.useToday.subscribe((s, was) => {
     if (s.shown && !was.shown) cameUp.push(opened());
   });
-  today.startToday();
+  let decided = false;
+  void today.startToday().then(() => {
+    decided = true;
+  });
   return {
+    decided: () => decided,
     firstData,
     cameUp,
     shown: () => today.useToday.getState().shown,
@@ -120,10 +124,12 @@ describe('Today as the window opens: decided while it opens, never after (REVIEW
     w.firstData();
     vi.advanceTimersByTime(2000);
     expect(opened(), 'the window opened with Today’s read still out').toBe(false);
+    expect(w.decided(), 'the first drawing waits for it (App.tsx)').toBe(false);
     answer.resolve(CONTINUE);
     await flush();
     vi.advanceTimersByTime(2000);
     expect(w.shown()).toBe(true);
+    expect(w.decided()).toBe(true);
     expect(opened()).toBe(true);
     expect(w.cameUp, 'Today came up after the window had opened').toEqual([false]);
   });
@@ -184,6 +190,7 @@ describe('Today as the window opens: decided while it opens, never after (REVIEW
       w.showState();
       answerIt();
       await flush();
+      expect(w.decided(), what).toBe(true);
       w.firstData();
       vi.advanceTimersByTime(2000);
       expect(opened(), what).toBe(true);

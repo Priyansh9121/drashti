@@ -1,15 +1,7 @@
-import { create } from 'zustand';
 import { livelyNow } from '../../ui/movement/motion';
 import { consolePointerMotion30 } from '../../ui/buttons/use-console-motion';
-import { moving31 } from '../answers/answers';
 import { plain31 } from './brisk';
 import { showAsked31 } from './show-asked';
-
-/**
- * While the window builds itself as the opening goes (motion/showpieces/window-build.ts): after how many ms its words begin; null
- * at every other time. No hand has touched the window yet then, so none is asked for.
- */
-export const useBuilding31 = create<{ words: number | null }>(() => ({ words: null }));
 
 /**
  * Whether a small flourish may play now: a card that leans or fans out, words that unfold (alpha.31, the owner's
@@ -19,8 +11,7 @@ export const useBuilding31 = create<{ words: number | null }>(() => ({ words: nu
  * (a tick, a swapped icon, a menu opening) do not ask it: they are there live too.
  */
 export function flourish31(): boolean {
-  const asked = useBuilding31.getState().words === null ? consolePointerMotion30() : moving31(document);
-  return !showAsked31() && asked && livelyNow();
+  return !showAsked31() && consolePointerMotion30() && livelyNow();
 }
 
 /**

@@ -72,10 +72,8 @@ export interface MediaProtocolDeps {
    * name no guide shows. `dir` is that folder: the file must be inside it.
    */
   guidePicture?: (name: string) => { dir: string; file: string } | null;
-  /** Drashti's default opening photo (opening/opening-photo.ts): its file, inside `dir`, or null for none. */
+  /** The photo of the owner's openings (opening/opening-photo.ts): its file, inside `dir`. Left out where they are not. */
   openingPhoto?: () => { dir: string; file: string } | null;
-  /** The default photo's push-in clip (alpha.28, opening/opening-photo.ts): its file, inside `dir`, or null. */
-  openingMotion?: () => { dir: string; file: string } | null;
   /** One of the openings' films, or a picture of it (alpha.32). */
   openingFilm?: (film: OpeningFilm, part: OpeningFilmPart) => { dir: string; file: string };
   /**
@@ -205,9 +203,7 @@ export type MediaRequest =
   | { what: 'guide'; name: string }
   /** Drashti's default opening photo (the owner's decision of 5 Nov 2026). */
   | { what: 'opening-default' }
-  /** The default photo's push-in clip (alpha.28), beside the photo. */
-  | { what: 'opening-motion' }
-  /** One of the openings' films, or a picture of it (alpha.32), beside the photo. */
+  /** One of the owner's films, or a picture of it (opening/opening-photo.ts). */
   | { what: 'opening-film'; film: OpeningFilm; part: OpeningFilmPart }
   /** The opening pack's sound, as Drashti keeps it (alpha.16): by its sha256. */
   | { what: 'opening-sound'; sha256: string };
@@ -244,12 +240,7 @@ export function mediaRequestOf(url: string): MediaRequest | null {
     const name = parsed.pathname.slice(1);
     return /^[a-z0-9-]{1,80}\.png$/u.test(name) ? { what, name } : null;
   }
-  if (what === 'opening-default')
-    return parsed.pathname === '/photo'
-      ? { what }
-      : parsed.pathname === '/motion'
-        ? { what: 'opening-motion' }
-        : null;
+  if (what === 'opening-default') return parsed.pathname === '/photo' ? { what } : null;
   if (what === 'opening-film') {
     const [, name, asked, ...more] = parsed.pathname.split('/');
     const film = OPENING_FILMS.find((f) => f === name);
@@ -341,8 +332,8 @@ async function fileFor(
     const found = deps.guidePicture?.(asked.name) ?? null;
     return found ? fileInside(found.dir, found.file) : null;
   }
-  if (asked.what === 'opening-default' || asked.what === 'opening-motion') {
-    const found = (asked.what === 'opening-default' ? deps.openingPhoto : deps.openingMotion)?.() ?? null;
+  if (asked.what === 'opening-default') {
+    const found = deps.openingPhoto?.() ?? null;
     return found ? fileInside(found.dir, found.file) : null;
   }
   if (asked.what === 'opening-film') {

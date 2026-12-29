@@ -25,7 +25,6 @@ const BOTH = ['light', 'dark'] as const;
 const SLOTS: readonly Slot[] = [
   { name: 'emblem-topbar', width: 24, height: 24, themes: BOTH, lit: true },
   { name: 'emblem-welcome', width: 72, height: 72, themes: BOTH, lit: true },
-  { name: 'emblem-opening', width: 110, height: 110, themes: ['dark'], lit: true },
   { name: 'empty', width: 64, height: 64, themes: BOTH, lit: false },
   { name: 'empty-compact', width: 44, height: 44, themes: BOTH, lit: false },
   { name: 'empty-start', width: 72, height: 72, themes: BOTH, lit: false },

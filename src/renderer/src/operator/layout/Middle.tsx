@@ -33,7 +33,7 @@ import { sayPointed } from '../live/about-to-show';
 import { chooseArrangement, goLive } from '../actions';
 import { setJumpRows } from '../keys/jump';
 import { Today } from '../today/Today';
-import { startToday, useToday } from '../today/today-store';
+import { useToday } from '../today/today-store';
 
 /*
  * The middle of the operator window (Session 55, Part 4: the playlist is where things go live). The bottom slides area
@@ -59,9 +59,6 @@ export function Middle({ platform }: { platform: string }) {
   // Today over the middle's own content (alpha.28 UI pass, P8: today-store.ts says when), which stays as it is under
   // it, hidden, so what it shows (an open playlist's place, its keys) is never let go.
   const todayUp = useToday((s) => s.shown);
-  useEffect(() => {
-    startToday();
-  }, []);
   return (
     <main
       aria-label="Playlist and slides"

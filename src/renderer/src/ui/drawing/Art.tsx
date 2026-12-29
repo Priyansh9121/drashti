@@ -19,16 +19,12 @@ import { duration, easing, motionOff } from '../movement/motion';
 export const ART_SLOTS = [
   'emblem-topbar',
   'emblem-welcome',
-  'emblem-opening',
   'empty',
   'empty-compact',
   'empty-start',
   'about',
 ] as const;
 export type ArtSlot = (typeof ART_SLOTS)[number];
-
-/** Slots drawn for dark only (the opening plays from black). */
-export const DARK_ONLY: readonly ArtSlot[] = ['emblem-opening'];
 
 const FILES = import.meta.glob<string>('../../assets/art/*.png', {
   eager: true,
@@ -38,8 +34,7 @@ const FILES = import.meta.glob<string>('../../assets/art/*.png', {
 
 /** The file's URL, or null if it is not there. */
 export function artUrl(slot: ArtSlot, theme: 'light' | 'dark', scale: 1 | 2): string | null {
-  const t = DARK_ONLY.includes(slot) ? 'dark' : theme;
-  return FILES[`../../assets/art/${slot}-${t}@${String(scale)}x.png`] ?? null;
+  return FILES[`../../assets/art/${slot}-${theme}@${String(scale)}x.png`] ?? null;
 }
 
 function srcSet(slot: ArtSlot, theme: 'light' | 'dark'): string | null {

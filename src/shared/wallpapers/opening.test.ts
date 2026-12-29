@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { swings } from '../stream/flash';
 import {
   OPENING_DEFAULT,
   OPENING_DEFAULT_PHOTO_URL,
   OPENING_MS,
   OPENING_SOUND_MAX_BYTES,
   OPENING_SOUND_VOLUME,
-  OPENING_TIMES,
-  OPENING_ZOOM,
-  OPENING_DEFAULT_MOTION_URL,
   openingChoiceSchema,
+  openingLengthOf,
   openingPlanOf,
   openingSoundCurve,
   openingSoundGain,
@@ -22,9 +19,9 @@ import {
 } from './opening';
 
 /*
- * The opening (alpha.16, the owner's words of 11 Nov 2026): two seconds, one photo, no words, with a smooth
- * transition; the mandir's own sound from its opening pack, played gently with the photo. What is kept (alpha.15's
- * several photos and lines read as its first photo), the two seconds, the sound's loudness through them, and the
+ * The opening (alpha.16, the owner's words of 11 Nov 2026; alpha.33: nothing moves): one photo for one second; the
+ * mandir's own sound from its opening pack, played gently with it. What is kept (alpha.15's
+ * several photos and lines read as its first photo), that second, the sound's loudness through it, and the
  * pack's rules: photo 1 is enough, and its sound is one of three kinds, not too big, and a sound Drashti plays.
  * Placeholder names and made-up file facts only.
  */
@@ -99,65 +96,22 @@ describe('what plays', () => {
     expect(sound).toBe(`drashti-media://opening-sound/${SHA}`);
   });
 
-  it('with no photo, Drashti’s default photo, never with a sound; its file missing, the lamp alone', () => {
-    expect(openingPlanOf(null, sound, true)).toEqual({
-      photo: OPENING_DEFAULT_PHOTO_URL,
-      defaultPhoto: true,
-    });
-    expect(openingPlanOf(null, null, true)).toEqual({ photo: OPENING_DEFAULT_PHOTO_URL, defaultPhoto: true });
+  it('with no photo, Drashti’s default photo, never with a sound; its file missing, nothing', () => {
+    expect(openingPlanOf(null, sound, true)).toEqual({ photo: OPENING_DEFAULT_PHOTO_URL });
+    expect(openingPlanOf(null, null, true)).toEqual({ photo: OPENING_DEFAULT_PHOTO_URL });
     expect(OPENING_DEFAULT_PHOTO_URL).toMatch(/^drashti-media:\/\/opening-default\//u);
-    expect(openingPlanOf(null, sound, false)).toEqual({ photo: null });
+    expect(openingPlanOf(null, sound, false)).toBeNull();
   });
 
-  it('the default photo’s push-in clip (alpha.28) with the default photo alone, when its file is there', () => {
-    expect(openingPlanOf(null, null, true, true)).toEqual({
-      photo: OPENING_DEFAULT_PHOTO_URL,
-      defaultPhoto: true,
-      motion: OPENING_DEFAULT_MOTION_URL,
-    });
-    expect(openingPlanOf(null, null, true, false)).toEqual({
-      photo: OPENING_DEFAULT_PHOTO_URL,
-      defaultPhoto: true,
-    });
-    // Never with the mandir's photo (the clip is made from Drashti's), nor with the lamp.
-    expect(openingPlanOf(photo, sound, true, true)).toEqual({ photo, sound });
-    expect(openingPlanOf(null, null, false, true)).toEqual({ photo: null });
-    expect(OPENING_DEFAULT_MOTION_URL).toBe('drashti-media://opening-default/motion');
-  });
-});
-
-describe('the one second', () => {
-  it('lasts one second', () => {
+  it('stands for one second; a film, where there is one, for its four and a half', () => {
     expect(OPENING_MS).toBe(1000);
-    expect(OPENING_TIMES.end).toBe(OPENING_MS);
-  });
-
-  it('the photo comes in from the dark, and the whole goes smoothly into the window at the end', () => {
-    const t = OPENING_TIMES;
-    expect(t.fadeIn).toBeGreaterThanOrEqual(250);
-    expect(t.fadeOut.start + t.fadeOut.length).toBe(OPENING_MS);
-    expect(t.fadeOut.length).toBeGreaterThanOrEqual(300);
-    // Seen whole, still, for a while between the two.
-    expect(t.fadeOut.start - t.fadeIn).toBeGreaterThanOrEqual(400);
-  });
-
-  it('zooms gently, as before, settling on the whole photo', () => {
-    expect(OPENING_ZOOM).toBeGreaterThan(1);
-    expect(OPENING_ZOOM).toBeLessThanOrEqual(1.08);
-  });
-
-  it('one rise and one fall of light in its second: well under three swings a second', () => {
-    const t = OPENING_TIMES;
-    const at = (ms: number) =>
-      Math.min(1, ms / t.fadeIn) *
-      (ms <= t.fadeOut.start ? 1 : 1 - (ms - t.fadeOut.start) / t.fadeOut.length);
-    const series = Array.from({ length: 61 }, (_, i) => at((i * 1000) / 60));
-    expect(swings(series, 60).worst).toBeLessThanOrEqual(2);
+    expect(openingLengthOf({})).toBe(OPENING_MS);
+    expect(openingLengthOf({ film: 'doors' })).toBe(4500);
   });
 });
 
 describe('the pack’s sound, played gently', () => {
-  it('in from silence, never louder than OPENING_SOUND_VOLUME, out to silence as the two seconds end', () => {
+  it('in from silence, never louder than OPENING_SOUND_VOLUME, out to silence as its second ends', () => {
     expect(OPENING_SOUND_VOLUME).toBeGreaterThan(0.1);
     expect(OPENING_SOUND_VOLUME).toBeLessThanOrEqual(0.3);
     expect(openingSoundGain(0)).toBe(0);
@@ -180,7 +134,7 @@ describe('the pack’s sound, played gently', () => {
     expect(openingSoundGain(OPENING_MS - 100)).toBeLessThan(OPENING_SOUND_VOLUME / 4);
   });
 
-  it('a file shorter than the two seconds is faded out by its own end', () => {
+  it('a file shorter than that second is faded out by its own end', () => {
     expect(openingSoundGain(800, 800)).toBe(0);
     expect(openingSoundGain(400, 800)).toBeGreaterThan(0);
     expect(openingSoundGain(1200, 800)).toBe(0);
@@ -236,7 +190,7 @@ describe('the opening pack', () => {
     expect(packSoundProblem(ok)).toBeNull();
     expect(packSoundProblem({ ...ok, bytes: OPENING_SOUND_MAX_BYTES })).toBeNull();
     expect(packSoundProblem({ ...ok, bytes: OPENING_SOUND_MAX_BYTES + 1 })).toBe(
-      'The opening pack’s sound.m4a is too big: the opening’s sound can be at most 10 MB, and only its first two seconds play. Nothing was changed.',
+      'The opening pack’s sound.m4a is too big: the opening’s sound can be at most 10 MB, and only its first second plays. Nothing was changed.',
     );
     expect(
       packSoundProblem({ ...ok, name: 'sound.mp3', kind: 'image', playable: true, format: 'PNG picture' }),

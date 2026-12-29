@@ -1,5 +1,5 @@
-import type { ElectronApplication } from '@playwright/test';
-import type { BrowserWindow } from 'electron';
+import type { ElectronApplication, Page } from '@playwright/test';
+import { OPENING_START_HOLD_MS } from '../../../src/shared/wallpapers/opening';
 
 /*
  * The opening followed, or held, from its own page's first moments: a look from the test can come after it has gone (a
@@ -8,60 +8,62 @@ import type { BrowserWindow } from 'electron';
  */
 
 /**
- * Have Main put this in the operator page at its dom-ready, before its opening starts (as opening-no-black.spec.ts
- * follows its fade): asked as soon as Drashti has started again. It must do nothing the second time.
+ * Have this run in the operator page as its document begins, before any of its own code: asked as soon as Drashti has
+ * started again. Put in through Main too, for a window made before this was asked (Main runs it only once the page has
+ * loaded, which a photo that comes late holds up): it must do nothing the second time.
  */
 export async function fromThePagesStart<With extends (string | number | boolean)[]>(
   app: ElectronApplication,
   put: (...given: With) => void,
   ...given: With
 ): Promise<void> {
-  await app.evaluate(
-    ({ app: electronApp, BrowserWindow }, script) => {
-      const operator = (w: BrowserWindow) => w.webContents.getURL().includes('/index.html');
-      const run = (w: BrowserWindow) => {
-        // Run as soon as the page can run it: at its dom-ready, or now if that has come.
-        void w.webContents.executeJavaScript(script).catch(() => undefined);
-      };
-      const follow = (w: BrowserWindow) => {
-        w.webContents.once('dom-ready', () => {
-          if (operator(w)) run(w);
-        });
-      };
-      for (const w of BrowserWindow.getAllWindows()) {
-        if (operator(w)) run(w);
-        else follow(w);
-      }
-      electronApp.on('browser-window-created', (_event, w) => {
-        follow(w);
-      });
-    },
-    `(${put.toString()})(...${JSON.stringify(given)})`,
-  );
-}
-
-/** In the operator page: every part of the opening that starts it paused in its first frame, until it has come and gone. */
-function holdAsItStarts(): void {
-  const g = globalThis as { openingHeldFromItsStart?: boolean };
-  if (g.openingHeldFromItsStart) return;
-  g.openingHeldFromItsStart = true;
-  const held = new WeakSet<Animation>();
-  const until = Date.now() + 120_000;
-  let came = false;
-  const look = () => {
-    const player = document.querySelector('[data-testid="opening-start"] [data-testid="opening"]');
-    if (player) came = true;
-    for (const part of player?.getAnimations({ subtree: true }) ?? []) {
-      if (held.has(part)) continue;
-      held.add(part);
-      part.pause();
-      // Nor played on by the opening itself as it lets go (OpeningPlayer.tsx), as holdOpening says.
-      part.play = () => undefined;
+  const script = `(() => {
+    if (!location.pathname.endsWith('/index.html')) return;
+    const run = () => (${put.toString()})(...${JSON.stringify(given)});
+    if (document.documentElement) return run();
+    new MutationObserver((_, watch) => {
+      if (!document.documentElement) return;
+      watch.disconnect();
+      run();
+    }).observe(document, { childList: true });
+  })()`;
+  await app.context().addInitScript(script);
+  await app.evaluate(({ BrowserWindow }, now) => {
+    for (const { webContents } of BrowserWindow.getAllWindows()) {
+      const run = () => void webContents.executeJavaScript(now).catch(() => undefined);
+      if (webContents.getURL().includes('/index.html')) run();
+      else webContents.once('dom-ready', run);
     }
-    if ((player || !came) && Date.now() < until) requestAnimationFrame(look);
-  };
-  look();
+  }, script);
 }
 
-/** Hold the opening of a Drashti just started again from its first frame, however late the test's own first look comes. */
-export const holdOpeningFromItsStart = (app: ElectronApplication) => fromThePagesStart(app, holdAsItStarts);
+/**
+ * In the operator page: the window under the opening never says it has opened, nor does the opening's limit for it come,
+ * until the test lets it go, so the photo stands (OpeningAtStart.tsx looks at <html>'s data-opened for that alone).
+ */
+function holdAsItStarts(limit: number): void {
+  const g = globalThis as { openingLetGo?: () => void };
+  if (g.openingLetGo) return;
+  const root = document.documentElement;
+  const later = window.setTimeout.bind(window);
+  let held = true;
+  root.hasAttribute = (name) =>
+    !(held && name === 'data-opened') && Element.prototype.hasAttribute.call(root, name);
+  window.setTimeout = ((run: () => void, ms?: number) =>
+    later(run, held && ms === limit ? 600_000 : ms)) as typeof window.setTimeout;
+  g.openingLetGo = () => {
+    held = false;
+    // Said again, for whoever was looking meanwhile.
+    if (root.hasAttribute('data-opened')) root.setAttribute('data-opened', '');
+  };
+}
+
+/** Hold the opening of a Drashti just started again from its start, however late the test's own first look comes. */
+export const holdOpeningFromItsStart = (app: ElectronApplication) =>
+  fromThePagesStart(app, holdAsItStarts, OPENING_START_HOLD_MS);
+
+/** The window under a held opening may say it has opened: the photo goes once its second is over. */
+export const letOpeningGo = (win: Page) =>
+  win.evaluate(() => {
+    (globalThis as { openingLetGo?: () => void }).openingLetGo?.();
+  });

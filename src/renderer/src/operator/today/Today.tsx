@@ -62,9 +62,8 @@ import './layout-today.css';
  * starts. With no playlist or nothing brought in yet, the greeting and Import alone (alpha.32).
  *
  * Its words unfold and its cards are laid on it one after another (alpha.31: motion/showpieces/WordReveal.tsx, cascade.ts's
- * layToday31) as "Drashti" is pressed by the mouse, and once as the window builds itself after the opening
- * (motion/showpieces/window-build.ts); at every other time, and whenever anything is live, it is simply there. Hover and press are
- * its own (layout-today.css, on <html data-layout>), colour only. It holds no show control and takes no keys: nothing in it has the keyboard until the operator Tabs there, so Space and the arrows stay the show's.
+ * layToday31) as "Drashti" is pressed by the mouse; at every other time, and whenever anything is live, it is simply
+ * there. Hover and press are its own (layout-today.css, on <html data-layout>), colour only. It holds no show control and takes no keys: nothing in it has the keyboard until the operator Tabs there, so Space and the arrows stay the show's.
  */
 
 export function Today() {

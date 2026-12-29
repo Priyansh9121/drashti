@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { showUpNow31 } from '../../engine/show-up';
 import { forgetMovements31, picturesSeen31 } from './brisk';
 import { tellShow31 } from './show-asked';
-import { flourish31, showpiece31, useBuilding31 } from './showpiece';
+import { flourish31, showpiece31 } from './showpiece';
 
 const page = vi.hoisted(() => ({ live: false, mouse: true, lively: true }));
 vi.mock('../../engine/engine-store', () => ({ getCurrentEngineState: () => ({ layers: {} }) }));
@@ -61,17 +61,4 @@ it('plays neither while anything is live, for the keyboard, or with movement off
     Object.assign(page, { live: false, mouse: true, lively: true }, off);
     expect([showpiece31(), flourish31()], JSON.stringify(off)).toEqual([false, false]);
   }
-});
-
-it('asks for no hand while the window builds itself, and for all the rest as ever', () => {
-  computer('capable');
-  Object.assign(page, { mouse: false });
-  document.documentElement.dataset['consoleMotion'] = 'on';
-  useBuilding31.setState({ words: 0 });
-  expect(showpiece31()).toBe(true);
-  Object.assign(page, { live: true });
-  expect(showpiece31()).toBe(false);
-  Object.assign(page, { live: false });
-  useBuilding31.setState({ words: null });
-  expect(showpiece31()).toBe(false);
 });

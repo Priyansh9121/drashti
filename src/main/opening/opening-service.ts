@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { mediaUrl } from '../../shared/video-and-sound/media';
 import {
+  OPENING_DEFAULT_PHOTO_URL,
   openingChoiceSchema,
   type OpeningEnd,
   openingFiguresSchema,
@@ -15,14 +16,11 @@ import {
   openingSoundUrl,
   type OpeningView,
   readOpening,
-  openingFilmPlan,
-  openingTimesOf,
-  OPENING_FILM_FIELD,
-  OPENING_FILMS,
+  openingFilmUrl,
+  OPENING_FILM,
   type OpeningFilm,
-  type SignInGround,
 } from '../../shared/wallpapers/opening';
-import { openingLightFor } from '../../shared/wallpapers/opening-light';
+import { openingFieldFor } from '../../shared/wallpapers/opening-light';
 import { dropSoundCopy, keepSoundCopy, openingSoundPath, readPack, saveOpeningCopy } from './opening-files';
 import { openingAtStart } from './opening-start';
 
@@ -30,7 +28,7 @@ import { openingAtStart } from './opening-start';
  * The opening in the main process (Session 55, the owner's brief of 3 Nov 2026; alpha.16, his words of 11 Nov 2026:
  * shared/wallpapers/opening.ts says what it is): kept with the library's settings ("opening", no migration: alpha.15's several
  * photos and lines read as its first photo), decided once as the operator window opens (opening-start.ts), and changed
- * only from File › Opening… in Pro Mode. With no photo chosen, Drashti's default photo (opening-photo.ts; the lamp
+ * only from File › Opening… in Pro Mode. With no photo chosen, the folder's own (opening-photo.ts; no opening
  * should its file be missing), never with a sound. The log says whether it played and why not, never the name of its
  * photo or its sound.
  */
@@ -43,8 +41,6 @@ export interface OpeningPicture {
 
 export interface OpeningServiceDeps {
   settings: { get(name: string): unknown; set(name: string, value: unknown): void };
-  /** A write that never holds up the start (the version that started, below). */
-  later(name: string, value: unknown): void;
   /** What this start is, known once Drashti has started. */
   boot: {
     selfTest: boolean;
@@ -52,6 +48,8 @@ export interface OpeningServiceDeps {
     cleanQuit: boolean;
     recentStop: boolean;
     restored: boolean;
+    /** The version that last started with this library, read before this start said its own, and this one. */
+    lastVersion: string | null;
     version: string;
   };
   /** A picture the opening can show (in the library, not deleted, its file there), or null. */
@@ -60,31 +58,21 @@ export interface OpeningServiceDeps {
   hasCopy(sha256: string): boolean;
   /** Whether Drashti's default photo is there (opening-photo.ts). */
   defaultPhoto(): boolean;
-  /** Whether the default photo's push-in clip is there, beside it (alpha.28, opening-photo.ts). */
-  defaultMotion(): boolean;
   /** The media folder: the opening's copies are kept in its opening/. */
   mediaDir: string;
   /** The first start's welcome, or Simple Mode's first steps, show now. */
   welcome(): boolean;
   /** Bring files into Media (an import's run): each one's media id, in order, or why not. */
   importPhotos(paths: string[]): Promise<{ ok: true; ids: string[] } | { ok: false; message: string }>;
-  /** Whether a film's files are all there. */
-  film(film: OpeningFilm): boolean;
-  /** The sign-in page's ground, kept beside the library (sign-in-ground.ts). */
-  ground: { read(): SignInGround; keep(ground: SignInGround): void };
+  /** The films on this computer (opening-photo.ts). */
+  films(): readonly OpeningFilm[];
   log(line: string): void;
 }
 
 export class OpeningService {
-  /** The version that last started with this library, read before this start says its own. */
-  private readonly lastVersion: string | null;
   private asked = false;
 
-  constructor(private readonly deps: OpeningServiceDeps) {
-    const last = deps.settings.get('lastStartVersion');
-    this.lastVersion = typeof last === 'string' ? last : null;
-    if (this.lastVersion !== deps.boot.version) deps.later('lastStartVersion', deps.boot.version);
-  }
+  constructor(private readonly deps: OpeningServiceDeps) {}
 
   private kept(): OpeningSetting {
     return readOpening(this.deps.settings.get('opening'));
@@ -103,7 +91,6 @@ export class OpeningService {
     return openingAtStart({
       node: false,
       ...this.deps.boot,
-      lastVersion: this.lastVersion,
       welcome: this.deps.welcome(),
       on: kept.on,
       pageAgain: window.pageAgain,
@@ -113,32 +100,27 @@ export class OpeningService {
   }
 
   /**
-   * Whether it will play as the operator window, about to be made, opens (alpha.28: that window then opens on the
-   * lamp-light reveal's warm field, never black). Asks nothing and says nothing: atStart still decides, and the log.
+   * What the operator window, about to be made, opens on when the opening plays at this start, or null: never black
+   * (alpha.28), and painted from its first frame (the owner, 11 Dec ~23:54: "coulnt see the photo"). Asks nothing and
+   * says nothing: atStart still decides, and the log.
    */
-  coming(): boolean {
-    return this.decide(this.kept(), { pageAgain: false, sinceWindow: 0 }).play;
-  }
-
-  /**
-   * The photo it will play as the operator window, about to be made, opens, or null (none plays, or the lamp alone):
-   * that window paints it from its first frame (the owner, 11 Dec ~23:54: "coulnt see the photo"). Asks nothing and
-   * says nothing, as coming().
-   */
-  comingPhoto(): string | null {
+  coming(): { photo: string; field: (base: string) => string } | null {
     const kept = this.kept();
     if (!this.decide(kept, { pageAgain: false, sinceWindow: 0 }).play) return null;
-    return this.planOf(kept).plan.photo;
+    const { plan } = this.planOf(kept);
+    if (!plan) return null;
+    return plan.film
+      ? { photo: openingFilmUrl(plan.film, 'dark'), field: () => OPENING_FILM.field }
+      : { photo: plan.photo, field: openingFieldFor };
   }
 
-  /** The colour that window opens on: a film's own dark, else the reveal's warm field. */
-  comingField(base: string): string {
-    return this.planOf(this.kept()).plan.film ? OPENING_FILM_FIELD : openingLightFor(base).field;
+  /** The film chosen, where its files are on this computer. */
+  private filmOf(kept: OpeningSetting): { film?: OpeningFilm } {
+    return kept.film && this.deps.films().includes(kept.film) ? { film: kept.film } : {};
   }
 
   /** What it plays with the photo and sound kept now, and whether that photo has left Media (atStart says it). */
-  private planOf(kept: OpeningSetting): { plan: OpeningPlan; gone: boolean } {
-    if (kept.film && this.deps.film(kept.film)) return { plan: openingFilmPlan(kept.film), gone: false };
+  private planOf(kept: OpeningSetting): { plan: OpeningPlan | null; gone: boolean } {
     const picture = kept.photo === null ? null : this.deps.picture(kept.photo);
     // Its copy at the window's size (backups carry the copies); a photo whose copy is not made yet (File › Opening…
     // closed while it was being made, say) shows its whole file this time, and File › Opening… makes the copy.
@@ -148,14 +130,11 @@ export class OpeningService {
         : this.deps.hasCopy(picture.sha256)
           ? openingPhotoUrl(kept.photo)
           : mediaUrl(kept.photo);
-    const sound = photo !== null && this.soundThere(kept.sound) ? openingSoundUrl(kept.sound.sha256) : null;
-    const plan = openingPlanOf(
-      photo,
-      sound,
-      photo === null && this.deps.defaultPhoto(),
-      this.deps.defaultMotion(),
-    );
-    return { plan, gone: kept.photo !== null && picture === null };
+    const { film } = this.filmOf(kept);
+    const sound =
+      !film && photo !== null && this.soundThere(kept.sound) ? openingSoundUrl(kept.sound.sha256) : null;
+    const plan = openingPlanOf(photo, sound, photo === null && this.deps.defaultPhoto());
+    return { plan: plan && film ? { ...plan, film } : plan, gone: kept.photo !== null && picture === null };
   }
 
   /**
@@ -172,19 +151,19 @@ export class OpeningService {
       if (first) this.deps.log(`Opening: not played (${decided.why})`);
       return null;
     }
-    const made = this.planOf(kept);
-    const plan = made.plan;
-    const gone = made.gone ? '; its photo is no longer in Media' : '';
+    const { plan, gone } = this.planOf(kept);
+    if (!plan) {
+      this.deps.log('Opening: not played (the default photo’s file is missing)');
+      return null;
+    }
     this.deps.log(
       plan.film
         ? `Opening: plays (its film, ${plan.film})`
-        : plan.defaultPhoto
-          ? `Opening: plays (the lamp-light reveal over the default photo${plan.motion ? ' and its push-in' : ''}${gone})`
-          : plan.photo === null
-            ? `Opening: plays (the lamp${gone}; the default photo’s file is missing)`
-            : `Opening: plays (its photo${
-                plan.sound ? ' and sound' : kept.sound ? '; its sound’s copy is missing' : ''
-              })`,
+        : plan.photo === OPENING_DEFAULT_PHOTO_URL
+          ? `Opening: plays (the default photo${gone ? '; its own is no longer in Media' : ''})`
+          : `Opening: plays (its photo${
+              plan.sound ? ' and sound' : kept.sound ? '; its sound’s copy is missing' : ''
+            })`,
     );
     return plan;
   }
@@ -197,7 +176,7 @@ export class OpeningService {
     const read = openingFiguresSchema.safeParse(figures);
     this.deps.log(
       `Opening: ended ${how === 'itself' ? 'by itself' : `by a ${how}`} after ${String(Math.round(afterMs))} ms${
-        read.success ? `; ${openingFiguresWords(read.data, openingTimesOf(this.kept()).end)}` : ''
+        read.success ? `; ${openingFiguresWords(read.data)}` : ''
       }`,
     );
   }
@@ -220,10 +199,8 @@ export class OpeningService {
         ? { name: kept.sound.name, url: openingSoundUrl(kept.sound.sha256) }
         : null,
       defaultPhoto: this.deps.defaultPhoto(),
-      ...(this.deps.defaultMotion() ? { defaultMotion: true } : {}),
-      ...(kept.film ? { film: kept.film } : {}),
-      films: OPENING_FILMS.filter((film) => this.deps.film(film)),
-      ground: this.deps.ground.read(),
+      ...this.filmOf(kept),
+      films: this.deps.films(),
     };
   }
 
@@ -240,17 +217,6 @@ export class OpeningService {
   setChoice(raw: unknown): OpeningResult {
     const choice = openingChoiceSchema.safeParse(raw);
     if (!choice.success) return { ok: false, message: 'That photo cannot be the opening’s.' };
-    if ('ground' in choice.data) {
-      try {
-        this.deps.ground.keep(choice.data.ground);
-      } catch {
-        return {
-          ok: false,
-          message: 'That could not be saved. Check that the disk has room, then choose it again.',
-        };
-      }
-      return { ok: true, view: this.view() };
-    }
     const { on, photo: before, sound } = this.kept();
     if ('film' in choice.data) this.keep({ on, photo: before, sound, film: choice.data.film });
     else {

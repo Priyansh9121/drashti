@@ -14,9 +14,8 @@ export default function globalSetup(): () => void {
   // Import from a Link (Session 25b): every app a test starts refuses any download request to
   // anywhere but 127.0.0.1, so no test can reach Dropbox or YouTube (PLAN §6).
   process.env['DRASHTI_TEST_LINK_GUARD'] = '1';
-  // The default opening photo (the owner's decision of 5 Nov 2026) is never shown by a test: every app a test starts
-  // shows this generated placeholder instead (tests/e2e/pictures/opening-photo.ts), unless a test gives a picture of its own.
-  process.env['DRASHTI_TEST_OPENING_PHOTO'] = writePlaceholderOpeningPhoto(
+  // The photo of a test's openings (tests/e2e/pictures/opening-folder.ts): this generated placeholder, never a real one.
+  process.env['DRASHTI_E2E_OPENING_PHOTO'] = writePlaceholderOpeningPhoto(
     join(root, 'placeholder-opening-photo.png'),
   );
   return () => {

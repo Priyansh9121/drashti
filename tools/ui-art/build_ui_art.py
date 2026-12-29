@@ -65,7 +65,6 @@ THEMES = {
 SLOTS = [
     ("emblem-topbar", 24, 24, ("light", "dark"), "emblem"),
     ("emblem-welcome", 72, 72, ("light", "dark"), "welcome"),
-    ("emblem-opening", 110, 110, ("dark",), "opening"),
     ("empty", 64, 64, ("light", "dark"), "unlit"),
     ("empty-compact", 44, 44, ("light", "dark"), "unlit-simple"),
     ("empty-start", 72, 72, ("light", "dark"), "start"),
@@ -344,8 +343,6 @@ def scene_objects(what, theme):
         return diya(theme, lit=True, detail=False, flame_radius=0.3, stretch=3.0)
     if what == "welcome":
         return diya(theme, lit=True, glow=0.38)
-    if what == "opening":
-        return diya(theme, lit=True, glow=0.5)
     if what == "unlit":
         return diya(theme, lit=False)
     if what == "unlit-simple":

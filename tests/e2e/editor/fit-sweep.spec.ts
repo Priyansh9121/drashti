@@ -9,6 +9,7 @@ import { placeholderComputer } from '../../access-core';
 import { each, OWNERS_WINDOW, smallestContent, sweep, type Size } from '../helpers/seeing/fit-sweep';
 import { networkOn } from '../helpers/shows/devices';
 import type { PageGlobals } from '../helpers/helpers';
+import { withOpenings } from '../pictures/opening-folder';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -103,7 +104,10 @@ function operatorSweep(app: ElectronApplication, win: Page, sizes: readonly Size
 test('the operator window’s dialogs and sheets, each at the window’s least, at CI’s 1024 × 645 and at the owner’s 1410 × 900, with long placeholder names: nothing cut, over another or out of its box, nothing sideways, every target 24 px', async () => {
   test.setTimeout(900_000);
   // The screens as windows of their own, so a screen set up never covers the operator window.
-  const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1', DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const { app } = await launchApp(
+    { DRASHTI_TEST_FAKE_DEVICES: '1', DRASHTI_WINDOWED_OUTPUTS: '1' },
+    withOpenings(),
+  );
   try {
     const win = await operatorPage(app);
     await operatorReady(win);

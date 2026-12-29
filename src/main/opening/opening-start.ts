@@ -136,7 +136,7 @@ export function openingWaitsToBeSeen(f: { mac: boolean; seen: boolean; covering:
 
 /**
  * How long Main keeps the opening's keys if its page never says it ended (ms): its longest hold (the window's,
- * OPENING_START_HOLD_MS), its photo's wait and its own length (two seconds, or its film's), with room to spare
+ * OPENING_START_HOLD_MS), its photo's wait and its own length (its second, or its film's), with room to spare
  * (Session 58); waiting for the window to be on screen, that wait's limit first.
  */
 export function openingKeysLimitMs(unseen: boolean, length: number): number {

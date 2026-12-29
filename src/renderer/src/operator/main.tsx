@@ -8,7 +8,7 @@ import { installScrollEdges30 } from '../ui/lists/scroll-edges';
 import '../ui/lists/scroll-edges.css';
 import { tellShowOn31 } from '../engine/show-on';
 import { startLiveHealth } from '../engine/start-live-health';
-import { StrictMode } from 'react';
+import { type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../render/letters/fonts.css';
 import '../styles/app.css';
@@ -25,7 +25,7 @@ import '../styles/calm.css';
 import '../styles/glass-material.css';
 import { App } from './App';
 import { AccessGate } from '../access/AccessGate';
-import { OpeningAtStart } from '../opening/OpeningAtStart';
+import '../opening/opening-start.css';
 import { WindowBoundary } from '../ui/dialogs/WindowBoundary';
 import { installFocusKeeper } from '../ui/dialogs/focus-keeper';
 import { reportRenderError } from '../ui/panels/render-errors';
@@ -125,20 +125,43 @@ installRowPathTestIfAsked();
 // It asks anew each time, and the windows opened after it take its answer: an earlier run's may be another chip's.
 writePersisted(KEPT_WEBGL, null);
 followCapability();
-createRoot(root, {
+const drawn = createRoot(root, {
   onUncaughtError: reportRenderError('operator window', 'uncaught', sendError),
   onCaughtError: caught,
-}).render(
-  <StrictMode>
-    <WindowBoundary reloadLabel="Reload the operator window">
-      <AccessGate>
-        {/* The opening as Drashti starts, in either mode, once let in. */}
+});
+const draw = (app: ReactNode) => {
+  drawn.render(
+    <StrictMode>
+      <WindowBoundary reloadLabel="Reload the operator window">
+        <AccessGate>{app}</AccessGate>
+      </WindowBoundary>
+    </StrictMode>,
+  );
+};
+// Straight into Drashti; only where the owner's opening plays at this start (preload/opening-start.ts) under that.
+const page = document.documentElement;
+if (page.dataset['openingStart'] === undefined) draw(<App />);
+else
+  void import('../opening/openings').then(
+    ({ OpeningAtStart }) => {
+      draw(
         <OpeningAtStart>
           <App />
-        </OpeningAtStart>
-      </AccessGate>
-    </WindowBoundary>
-  </StrictMode>,
-);
+        </OpeningAtStart>,
+      );
+    },
+    () => {
+      delete page.dataset['openingStart'];
+      draw(<App />);
+    },
+  );
+
+// The window shows once this page's first picture is really on it (main/windows/operator-window.ts): told by Chromium's own
+// first-contentful-paint, which comes when the graphics chip has put it up, however busy that is.
+new PerformanceObserver((painted, watch) => {
+  if (painted.getEntriesByName('first-contentful-paint').length === 0) return;
+  watch.disconnect();
+  void window.drashti.app.windowDrawn().catch(() => undefined);
+}).observe({ type: 'paint', buffered: true });
 
 startLiveHealth();

@@ -267,6 +267,8 @@ export interface DrashtiBridge {
     renderError(report: RenderErrorReport): Promise<null>;
     /** The operator window's own start, for the log: when it knew what it waits for, and drew its controls (question 36). */
     windowStarted(marks: StartMarks): Promise<null>;
+    /** Its first whole picture has been drawn: it may be shown. */
+    windowDrawn(): Promise<null>;
     /** Edit > Undo was chosen (operator window). */
     onUndo(listener: () => void): () => void;
     /** Edit > Redo was chosen (operator window). */
@@ -436,7 +438,7 @@ export interface DrashtiBridge {
     onOpen(listener: () => void): () => void;
   };
   /**
-   * The opening (Session 55, operator window; alpha.16: two seconds, one photo, the pack's own sound): played as
+   * The opening (Session 55, operator window; one photo for one second, the pack's own sound): played as
    * Drashti starts; chosen in File › Opening… (Pro Mode).
    */
   opening: {
@@ -448,8 +450,6 @@ export interface DrashtiBridge {
     ended(how: OpeningEnd, figures?: OpeningFigures): Promise<null>;
     /** A key ended it (main kept that key from the show). */
     onEnd(listener: () => void): () => void;
-    /** Every hall screen has drawn its first frame. */
-    onScreens(listener: () => void): () => void;
     /** The operator window, covered from its start (a Mac, one display), is on screen (alpha.28, a-openshown). */
     onShown(listener: () => void): () => void;
     view(): Promise<OpeningView>;

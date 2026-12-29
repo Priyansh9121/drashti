@@ -3,47 +3,32 @@ import { MEDIA_ID_PATTERN, MEDIA_SCHEME } from '../video-and-sound/media';
 import { cutText } from '../words/text';
 
 /*
- * The opening (Session 55, the owner's brief of 3 Nov 2026; alpha.16, his words of 11 Nov 2026: "2 seconds, one photo,
- * no words, with a smooth transition", and "the mandir's own sound from the opening pack"): two seconds as Drashti
- * starts, in the operator window only, while the window finishes starting underneath it. One photo: the opening pack's
- * photo 1, or one chosen in File › Opening… (Pro Mode); with none, Drashti's default photo (the owner's decision of 5
- * Nov 2026); should even its file be missing, Drashti's own lamp lights, alone. The photo comes in from the dark and
- * zooms gently, settling on the whole photo, and the whole goes smoothly into the window at the end; with reduced
- * motion, or the Appearance window's Interface motion Off, the photo stays still and comes and goes with a plain fade.
- * No words, no light passing over it, no sparkles.
+ * The opening (Session 55; alpha.33, the owner's words of 29 Dec 2026: "no opening animations other than a photo"): one
+ * photo, standing still for one second as Drashti starts, in the operator window only, while the window starts under
+ * it; then the window is simply there. The photo is the opening pack's photo 1, or one chosen in File › Opening… (Pro
+ * Mode); with none, Drashti's default photo; should even its file be missing, there is no opening. No words, no light,
+ * and nothing in it moves or fades.
  *
  * The pack's own sound, if its top holds one (sound.mp3, sound.m4a or sound.wav), plays gently with the mandir's
- * photo: at a low volume, faded in and out, and stopped as the two seconds end (a longer file is faded out and
- * stopped). Drashti keeps its own copy of it, as of the photo; it is never played with Drashti's default photo, and
- * Drashti ships none (nothing real goes into the app). Like the photo, it is the operator window's alone: never the
- * hall's screens, a node, the stream or a phone.
- *
- * Only opacity and transform move, each as one Web Animation the compositor plays, and the sound's loudness is set on
- * the audio thread (Web Audio), so the window's own start goes on beside them and never makes either uneven; nothing
- * in it swings in light more than once a second, far under the three a second the screens are held to
- * (shared/stream/flash.ts).
+ * photo: at a low volume, faded in and out, and stopped as the second ends (a longer file is faded out and stopped).
+ * Drashti keeps its own copy of it, as of the photo; it is never played with Drashti's default photo, and Drashti ships
+ * none (nothing real goes into the app). Like the photo, it is the operator window's alone: never the hall's screens,
+ * a node, the stream or a phone. Its loudness is set on the audio thread (Web Audio), so the window's own start never
+ * makes it uneven.
  */
 
-/** The whole opening, in ms (one second since alpha.32, the owner's word of 29 Dec 2026; two since alpha.16; five before). */
+/** How long the photo stands, in ms (one second since alpha.32, the owner's word of 29 Dec 2026). */
 export const OPENING_MS = 1000;
 /**
- * The longest it waits for the hall's screens to draw their first frame before it plays (still, then): it never moves
- * while they are still getting ready, so it never slows them (their warm-up waits for frames that come on time).
- */
-export const OPENING_HOLD_MS = 2000;
-/**
- * The longest it waits for the operator window underneath to have started (Session 58, C4: Q57-32): opened, its own GPU
- * warm-up over (render/warm-up/WarmUp.tsx, over by its own limits from when the window starts under the opening's black: its
- * 8 s cap, then its last step's 6 s, X24) and its frames on time; then it moves as it would. Longer than the screens'
- * wait, as that warm-up takes seconds on a slow GPU (CI's Mac), and the opening's two seconds must never share the GPU
- * with it (Session 59: at 9 s, outlasting the cap alone, the opening moved for 17 frames while the last step ran).
+ * The longest it stands for the operator window under it to have opened (its controls drawn with their first data):
+ * then the window comes as it is.
  */
 export const OPENING_START_HOLD_MS = 15_000;
 /**
- * The longest it waits, black, for an operator window covered from its start to be on screen (alpha.28, a-openshown):
- * a Mac with one display, a show screen restored over the whole window before that window was ever on screen. A Mac
- * never counts such a window as shown, and the opening's sound made in it stayed silent (CI's Mac, P10). Uncover the
- * controls, or that screen turned off, brings the window on screen; past this limit it plays as before, unseen.
+ * The longest it waits for an operator window covered from its start to be on screen (alpha.28, a-openshown): a Mac with
+ * one display, a show screen restored over the whole window before that window was ever on screen. A Mac never counts
+ * such a window as shown, and the opening's sound made in it stayed silent (CI's Mac, P10). Uncover the controls, or
+ * that screen turned off, brings the window on screen; past this limit it plays as before, unseen.
  */
 export const OPENING_UNSEEN_HOLD_MS = 60_000;
 /** The opening's own copy of its photo is at most this big (it fills the operator window). */
@@ -52,45 +37,24 @@ export const OPENING_COPY_HEIGHT = 1200;
 /** A copy's most bytes (a JPEG of that size is far under it). */
 export const OPENING_COPY_MAX_BYTES = 4 * 1024 * 1024;
 
-/** When the photo has come in, and when the whole goes into the window (ms from the opening's start). */
-export const OPENING_TIMES = {
-  /** The photo comes in from the dark over this long. */
-  fadeIn: 250,
-  /** The whole fades into the window over the last of the second. */
-  fadeOut: { start: OPENING_MS - 300, length: 300 },
-  end: OPENING_MS,
-} as const;
-
 /**
- * The films an opening may be instead of a photo (alpha.32, the owner's words of 26 Dec 2026), our own, with no photo in
- * them and no sound (LICENSES/opening/README.md). `doors`: the doors of a mandir in the dark; a diya is lit, its light
- * climbs their carvings, they open, and Drashti stands in the opening. `hole`: a black hole comes in out of the dark with
- * its band of glowing gas, we fall into it, and Drashti comes out of its dark. `two`: another Earth comes near over a sea of clouds, the light opens, and
- * Drashti comes out of its light. `space`: low over the Moon, the Earth rises, and Drashti opens as we fall towards India. Chosen in File › Opening…, never by itself.
+ * The owner's own four films (alpha.32, made in Blender), in the photo's place where somebody has put their files on this
+ * computer (main/opening/opening-photo.ts); Drashti ships none of them since alpha.33, and nowhere else are they heard
+ * of. Chosen in File › Opening….
  */
 export const OPENING_FILMS = ['doors', 'hole', 'two', 'space'] as const;
 export type OpeningFilm = (typeof OPENING_FILMS)[number];
-/** What stands behind the card where people sign in (alpha.32): the living Earth, or the same doors. */
-export const SIGN_IN_GROUNDS = ['earth', 'doors'] as const;
-export type SignInGround = (typeof SIGN_IN_GROUNDS)[number];
-export const signInGroundSchema = z.object({ ground: z.enum(SIGN_IN_GROUNDS) });
 /** A film's parts: itself, its first picture (dark) and the one that stands for it where nothing moves (lit). */
 export const OPENING_FILM_PARTS = ['film', 'dark', 'lit'] as const;
 export type OpeningFilmPart = (typeof OPENING_FILM_PARTS)[number];
-/** The colour a film starts from. */
-export const OPENING_FILM_FIELD = '#020204';
-/** When a film hands over to the window, once its doors are open or all is dark or light, and its end. */
-const FILM_TIMES = { fadeIn: 450, fadeOut: { start: 3900, length: 600 }, end: 4500 } as const;
+/** The colour a film starts from; when it goes into the window, and over how long (ms). */
+export const OPENING_FILM = { field: '#020204', goes: 3900, over: 600 } as const;
+/** The light the doors let out: how long before their film goes it begins, and how long it lasts (ms). */
+export const OPENING_DOORS_LIGHT = { before: 500, lasts: 1100 } as const;
 
-/** The times of what a plan plays: a film's own, else the two seconds'. */
-export const openingTimesOf = (plan: Pick<OpeningPlan, 'film'>) => (plan.film ? FILM_TIMES : OPENING_TIMES);
-
-/**
- * The gentle zoom: this much closer at its nearest, as the glow blooms over the photo, from and back to the whole photo
- * (a slow Ken Burns of a few percent: 1.08 before the lamp-light reveal, gentler beside its bloom; since the owner's
- * "coulnt see the photo", 11 Dec ~23:54, it starts from the whole photo the window painted first, never jumping).
- */
-export const OPENING_ZOOM = 1.05;
+/** How long what a plan plays takes, its window ready. */
+export const openingLengthOf = (plan: Pick<OpeningPlan, 'film'>): number =>
+  plan.film ? OPENING_FILM.goes + OPENING_FILM.over : OPENING_MS;
 
 /** The kinds of sound a pack may hold, by its name's ending. */
 export const OPENING_SOUND_KINDS = ['mp3', 'm4a', 'wav'] as const;
@@ -104,7 +68,7 @@ export interface OpeningSound {
   name: string;
 }
 
-/** A sound's most bytes: a few seconds is plenty, and only its first two play. */
+/** A sound's most bytes: a few seconds is plenty, and only its first one plays. */
 export const OPENING_SOUND_MAX_BYTES = 10 * 1024 * 1024;
 /** The loudest it plays (a gain, 0 to 1): gently, well under the file's own loudness. */
 export const OPENING_SOUND_VOLUME = 0.25;
@@ -118,7 +82,7 @@ export interface OpeningSetting {
   /** The opening's photo; null: Drashti's default photo. */
   photo: string | null;
   sound: OpeningSound | null;
-  /** One of Drashti's films plays in the photo's place; the photo is kept for when it does not. */
+  /** One of the films plays in the photo's place where its files are; the photo is kept for where they are not. */
   film?: OpeningFilm;
 }
 
@@ -173,81 +137,54 @@ export const openingPhotoUrl = (mediaId: string): string => `${MEDIA_SCHEME}://o
 /** The pack's sound's copy, by its sha256 (so a new sound is never an old one remembered). */
 export const openingSoundUrl = (sha256: string): string => `${MEDIA_SCHEME}://opening-sound/${sha256}`;
 
-/** A change from the window, checked whole: the photo, a media id, or null for Drashti's default photo; or a film; or the sign-in page's ground. */
+/** A change from the window, checked whole: the photo, a media id, or null for Drashti's default photo; or a film. */
 export const openingChoiceSchema = z.union([
   z.object({ photo: mediaIdSchema.nullable() }),
   z.object({ film: z.enum(OPENING_FILMS) }),
-  signInGroundSchema,
 ]);
 
 export type OpeningChoice = z.infer<typeof openingChoiceSchema>;
 
 /** What the operator window plays. */
 export interface OpeningPlan {
-  /** The photo's URL; null: the lamp (Drashti's default photo's file missing). */
-  photo: string | null;
-  /** The pack's sound's URL: with the mandir's own photo only, never with the default photo or the lamp. */
+  /** The photo's URL. */
+  photo: string;
+  /** The pack's sound's URL: with the mandir's own photo only, never with the default photo or a film. */
   sound?: string;
-  /** The hall's screens are still getting ready: it waits for them (OPENING_HOLD_MS at most) before it moves. */
-  hold?: boolean;
   /**
    * The operator window is covered from its start (a Mac: a show screen over it before it was ever on screen): it waits
-   * for the window to be on screen (opening:shown), OPENING_UNSEEN_HOLD_MS at most, before it prepares and moves.
+   * for the window to be on screen (opening:shown), OPENING_UNSEEN_HOLD_MS at most, before its second begins.
    */
   unseen?: boolean;
-  /** Drashti's default photo, nothing being chosen: shown whole, and never with a sound. */
-  defaultPhoto?: boolean;
-  /**
-   * The default photo's push-in (alpha.28, the owner's pick of 10 Dec 2026): a two-second clip made from that photo
-   * alone, its first frame the photo exactly, which plays in the photo's place with motion on (OpeningPlayer.tsx). Only
-   * with the default photo, and only when its file is there.
-   */
-  motion?: string;
-  /** One of Drashti's films: `photo` is its first picture, `motion` itself, and `still` what stands for it with motion off. */
+  /** One of the films, in the photo's place; the photo stands should the film not play. */
   film?: OpeningFilm;
-  still?: string;
 }
 
 /** Drashti's default photo, as the operator window asks for it (main/opening/opening-photo.ts says where it is). */
 export const OPENING_DEFAULT_PHOTO_URL = `${MEDIA_SCHEME}://opening-default/photo`;
-/** The default photo's push-in clip (alpha.28), beside the photo (main/opening/opening-photo.ts). */
-export const OPENING_DEFAULT_MOTION_URL = `${MEDIA_SCHEME}://opening-default/motion`;
 
 /**
  * What plays: the mandir's photo (its URL), with the pack's sound when there is one; with no photo (nothing chosen, or
  * the chosen one gone from Media), Drashti's default photo alone and never a sound (the owner, 11 Nov 2026); its file
- * missing (`defaultPhoto` false), the lamp alone. The default photo's push-in clip (alpha.28) goes with the default
- * photo alone, when its file is there (`motion`).
+ * missing (`defaultPhoto` false), nothing.
  */
 export function openingPlanOf(
   photo: string | null,
   sound: string | null,
   defaultPhoto: boolean,
-  motion = false,
-): OpeningPlan {
+): OpeningPlan | null {
   if (photo !== null) return sound ? { photo, sound } : { photo };
-  if (!defaultPhoto) return { photo: null };
-  return motion
-    ? { photo: OPENING_DEFAULT_PHOTO_URL, defaultPhoto: true, motion: OPENING_DEFAULT_MOTION_URL }
-    : { photo: OPENING_DEFAULT_PHOTO_URL, defaultPhoto: true };
+  return defaultPhoto ? { photo: OPENING_DEFAULT_PHOTO_URL } : null;
 }
 
 /** A film's part, as the operator window asks for it (main/opening/opening-photo.ts says where it is). */
 export const openingFilmUrl = (film: OpeningFilm, part: OpeningFilmPart): string =>
   `${MEDIA_SCHEME}://opening-film/${film}/${part}`;
 
-/** What plays with a film chosen, its files there. */
-export const openingFilmPlan = (film: OpeningFilm): OpeningPlan => ({
-  photo: openingFilmUrl(film, 'dark'),
-  motion: openingFilmUrl(film, 'film'),
-  still: openingFilmUrl(film, 'lit'),
-  film,
-});
-
 /** How it ended, for the log: by itself, or a key, a click or a tap. */
 export type OpeningEnd = 'itself' | 'key' | 'click';
 
-/** A time in the opening's figures (ms), whole and never below 0; null when it never got so far. */
+/** A time in the opening's figures (ms), whole and never below 0. */
 const figureMs = z
   .number()
   .min(0)
@@ -255,36 +192,26 @@ const figureMs = z
   .transform((v) => Math.round(v));
 
 /**
- * The opening's own figures as Drashti starts (Session 58, C4: the Mac's full two seconds, Q57-32), as the operator
- * window drew it (renderer/opening/opening-figures.ts): how long it held its black from the main process's answer and
- * what let it go (`ready`: everything it waits for; `limit`: its time limit, something not ready); then, from when it
- * might move, how soon the window first drew it moving and how far into its two seconds that frame was; how long it
- * ran from that frame to its end; and its longest frame meanwhile. Main writes them in the log as it ends, so a start
- * on any computer can be read afterwards (numbers only, never a name). A figure it never got to (a key ended it
- * first) is null.
+ * The opening's own figures as Drashti starts, as the operator window saw it: how long after the main process's answer
+ * its photo was up, how long it then stood, and what let it go (`ready`: the window under it had opened; `limit`: its
+ * time limit). Main writes them in the log as it ends, so a start on any computer can be read afterwards (numbers only,
+ * never a name). Ended before its photo was up, both times are null.
  */
 export const openingFiguresSchema = z.object({
-  heldMs: figureMs,
+  upMs: figureMs.nullable(),
+  stoodMs: figureMs.nullable(),
   releasedBy: z.enum(['ready', 'limit']),
-  movedAfterMs: figureMs.nullable(),
-  firstAtMs: figureMs.nullable(),
-  ranMs: figureMs.nullable(),
-  longestFrameMs: figureMs.nullable(),
 });
 
 export type OpeningFigures = z.infer<typeof openingFiguresSchema>;
 
-/** The figures as the log says them, after "Opening: ended … after N ms" (what it never got to, left out). */
-export function openingFiguresWords(f: OpeningFigures, length: number = OPENING_MS): string {
-  const words = [`held ${String(f.heldMs)} ms (${f.releasedBy === 'ready' ? 'all ready' : 'its limit'})`];
-  words.push(
-    f.movedAfterMs === null
-      ? 'never moved'
-      : `first moved ${String(f.movedAfterMs)} ms after, at ${String(f.firstAtMs ?? 0)} ms of its ${String(length)}`,
-  );
-  if (f.ranMs !== null) words.push(`ran ${String(f.ranMs)} ms`);
-  if (f.longestFrameMs !== null) words.push(`longest frame ${String(f.longestFrameMs)} ms`);
-  return words.join('; ');
+/** The figures as the log says them, after "Opening: ended … after N ms". */
+export function openingFiguresWords({ upMs, stoodMs, releasedBy }: OpeningFigures): string {
+  const photo =
+    upMs === null || stoodMs === null
+      ? 'its photo was never up'
+      : `its photo was up after ${String(upMs)} ms and stood ${String(stoodMs)} ms`;
+  return `${photo}; ${releasedBy === 'ready' ? 'the window was ready' : 'the window was not ready by its limit'}`;
 }
 
 /**
@@ -297,13 +224,9 @@ export interface OpeningView {
   photo: { mediaId: string; name: string; ready: boolean; gone: boolean } | null;
   sound: { name: string; url: string } | null;
   defaultPhoto: boolean;
-  /** The default photo's push-in clip is there (alpha.28): File › Opening…'s preview plays it too. */
-  defaultMotion?: boolean;
-  /** The film chosen, if one is, and the ones whose files are there. */
+  /** The film chosen, if one is, and the ones whose files are on this computer (none on any but the owner's). */
   film?: OpeningFilm;
   films: readonly OpeningFilm[];
-  /** What stands behind the card where people sign in. */
-  ground: SignInGround;
 }
 
 export type OpeningResult = { ok: true; view: OpeningView } | { ok: false; message: string };
@@ -312,8 +235,8 @@ export type OpeningResult = { ok: true; view: OpeningView } | { ok: false; messa
 const smooth = (x: number): number => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, x)))) / 2;
 
 /**
- * The pack's sound's loudness (a gain, 0 to 1) `t` ms into the opening, for a sound that lasts `length` ms (the two
- * seconds, or the file's own length when it is shorter): in from silence, OPENING_SOUND_VOLUME at most, and out to
+ * The pack's sound's loudness (a gain, 0 to 1) `t` ms into the opening, for a sound that lasts `length` ms (the
+ * opening's second, or the file's own length when it is shorter): in from silence, OPENING_SOUND_VOLUME at most, and out to
  * silence at its end; silent before and after. A sound too short for both fades shares its time between them.
  */
 export function openingSoundGain(t: number, length: number = OPENING_MS): number {
@@ -385,7 +308,7 @@ export function packSoundProblem(sound: {
   if (sound.bytes > OPENING_SOUND_MAX_BYTES)
     return `The opening pack’s ${sound.name} is too big: the opening’s sound can be at most ${String(
       OPENING_SOUND_MAX_BYTES / 1024 / 1024,
-    )} MB, and only its first two seconds play. Nothing was changed.`;
+    )} MB, and only its first second plays. Nothing was changed.`;
   const format = sound.bytes === 0 ? 'empty file' : sound.format;
   if (sound.bytes === 0 || sound.kind !== 'audio' || sound.playable !== true)
     return `Drashti cannot play the opening pack’s ${sound.name} as it is: ${format}. Its sound must be an MP3, an M4A (AAC) or a WAV. Nothing was changed.`;

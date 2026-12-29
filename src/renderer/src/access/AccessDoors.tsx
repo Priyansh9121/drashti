@@ -7,7 +7,7 @@ import wall from './world/pictures/door-wall.webp';
 
 /*
  * The other ground behind the access card (alpha.32; the owner, 26 Dec: the mandir's doors "in access sign in" too),
- * chosen in File › Opening…: the closed doors by a diya's light. They stand ajar while the list is asked, close at a no,
+ * chosen in File › Sign-In Page: the closed doors by a diya's light. They stand ajar while the list is asked, close at a no,
  * and open with light at the yes. Four pictures rendered in Blender, which the page's own compositor turns and lights
  * (access-doors.css): nothing is drawn by a script, so an old computer has them too. With no movement they stay closed.
  */

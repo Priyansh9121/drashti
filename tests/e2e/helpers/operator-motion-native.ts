@@ -103,12 +103,13 @@ export async function ownerIdle(page: Page, key = OPERATOR_OWNER, ambient = 0): 
 /** An explicit profile is never enrolled in the general fixture's passing-profile sweep. */
 export async function launchMotionApp(
   env: Record<string, string> = {},
+  put: (dataFolder: string) => string = (dataFolder) => dataFolder,
 ): Promise<{ app: ElectronApplication; win: Page }> {
   const folder = test.info().outputPath('profiles');
   mkdirSync(folder, { recursive: true });
   const { app } = await launchNative(
     { DRASHTI_TEST_GPU_COMPOSITING: 'enabled', ...env },
-    mkdtempSync(join(folder, 'profile-')),
+    put(mkdtempSync(join(folder, 'profile-'))),
   );
   // Every window is told that movement is allowed, whatever this computer's own setting, until a spec asks for Reduced.
   app.on(

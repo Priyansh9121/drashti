@@ -170,7 +170,7 @@ describe('the opening pack', () => {
     expect(await readPack(big)).toEqual({
       ok: false,
       message:
-        'The opening pack’s sound.wav is too big: the opening’s sound can be at most 10 MB, and only its first two seconds play. Nothing was changed.',
+        'The opening pack’s sound.wav is too big: the opening’s sound can be at most 10 MB, and only its first second plays. Nothing was changed.',
     });
     const after = 'Its sound must be an MP3, an M4A (AAC) or a WAV. Nothing was changed.';
     expect(await readPack(pack([[1, 'jpg']], { 'sound.wav': jpeg(64) }))).toEqual({

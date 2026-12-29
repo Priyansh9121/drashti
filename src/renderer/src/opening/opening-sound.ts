@@ -4,7 +4,7 @@ import { OPENING_MS, openingSoundCurve } from '../../../shared/wallpapers/openin
 /*
  * The opening pack's sound as the opening plays (alpha.16, the owner's words of 11 Nov 2026; shared/wallpapers/opening.ts): in the
  * operator window only, through Web Audio to this computer's own sound as the system has it, never the show's chosen
- * sound output, the stream, a node or a phone. Its loudness for the whole two seconds is given to the audio thread as
+ * sound output, the stream, a node or a phone. Its loudness for the whole second is given to the audio thread as
  * it starts (in from silence, gently, out to silence: openingSoundCurve), so the window's busy start never makes it
  * uneven; a longer file is silent by then and stopped, and one ended sooner (a key, a click) fades out in about a tenth
  * of a second, never cut.
@@ -13,7 +13,7 @@ import { OPENING_MS, openingSoundCurve } from '../../../shared/wallpapers/openin
  * Audio decodes it, and a buffer source plays it. Until alpha.27 an <audio> element fed it in; on CI's Mac a launch's
  * media were held about 15-16 s (until the GPU process said which video decoders it has), and that element, made
  * inside the hold, stayed at readyState 0: silent (P10, macp9). Web Audio's decoding waits on no media pipeline.
- * Decoded only after it was started, it starts where its two seconds have got to, with the photo; after them, never.
+ * Decoded only after it was started, it starts where its second has got to, with the photo; after them, never.
  *
  * Its mark is in the page (data-opening-sound, hidden), for the tests, as the audio player's element is: how loud its
  * way out is now (data-level, dBFS, -100 for silence), where it is in its file (data-at, s), its file's length once
@@ -81,13 +81,13 @@ export function openingSound(url: string): OpeningSoundPlayer | null {
   let failed = false;
   /** Its buffer source, once it sounds, with where in its file it began and when on the audio clock. */
   let playing: { source: AudioBufferSourceNode; offset: number; at: number } | null = null;
-  /** Its two seconds on the audio clock, once started: from, and how long (s). */
+  /** Its second on the audio clock, once started: from, and how long (s). */
   let span: { from: number; seconds: number } | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   let late: ReturnType<typeof setTimeout> | null = null;
   let gone = false;
 
-  /** Where it is in its file (s): never past where its two seconds end. */
+  /** Where it is in its file (s): never past where its second ends. */
   const position = () => {
     if (!playing || !span) return 0;
     const until = Math.min(context.currentTime, span.from + span.seconds);
@@ -108,7 +108,7 @@ export function openingSound(url: string): OpeningSoundPlayer | null {
     }
     if (!failed) say('done');
   };
-  /** Sound now, if it is decoded and started, from where its two seconds have got to; after them, never. */
+  /** Sound now, if it is decoded and started, from where its second has got to; after them, never. */
   const sound = () => {
     if (!buffer || !span || playing || gone) return;
     const into = context.currentTime - span.from;
@@ -144,7 +144,7 @@ export function openingSound(url: string): OpeningSoundPlayer | null {
   return {
     start() {
       if (span || gone) return;
-      // The two seconds, or the file's own length when it is shorter (known once decoded).
+      // The second, or the file's own length when it is shorter (known once decoded).
       const length = buffer ? Math.min(OPENING_MS, buffer.duration * 1000) : OPENING_MS;
       const from = context.currentTime;
       span = { from, seconds: length / 1000 };
@@ -157,7 +157,7 @@ export function openingSound(url: string): OpeningSoundPlayer | null {
         const rms = Math.sqrt(sum / samples.length);
         mark.dataset['level'] = String(rms > 0 ? Math.max(-100, Math.round(20 * Math.log10(rms))) : -100);
         mark.dataset['at'] = String(position());
-        // Its two seconds are over on the audio clock (silent since): stopped.
+        // Its second is over on the audio clock (silent since): stopped.
         if (context.currentTime >= from + length / 1000 + METER_MS / 1000) hush();
       }, METER_MS);
       late = setTimeout(hush, length + LATE_MS);

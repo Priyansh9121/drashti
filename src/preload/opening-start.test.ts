@@ -15,7 +15,7 @@ const root = (): OpeningStartRoot => ({
 });
 
 describe('the opening’s warm first frame (alpha.28)', () => {
-  it('marks <html> with the reveal’s field when Main says the opening plays', () => {
+  it('marks <html> with the opening’s field when Main says the opening plays', () => {
     const html = root();
     expect(markOpeningStart(html, ['electron', openingStartArg('#f6ead3')])).toBe(true);
     expect(html.dataset['openingStart']).toBe('#f6ead3');

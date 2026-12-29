@@ -341,24 +341,11 @@ import {
   type StartupRecovery,
   toRestore,
 } from './recovery/live-state';
-import {
-  handleMediaRequest,
-  MEDIA_SCHEME_PRIVILEGES,
-  mediaRequestOf,
-  openingCopyPath,
-  openingSoundBytes,
-} from './media/media-protocol';
-import {
-  openingFilmPlace,
-  openingMotionPlace,
-  openingPhotoPlace,
-  openingPhotoThere,
-} from './opening/opening-photo';
-import { OPENING_FILM_PARTS, openingTimesOf } from '../shared/wallpapers/opening';
-import { OpeningService } from './opening/opening-service';
-import { keepSignInGround, readSignInGround } from './opening/sign-in-ground';
-import { OpeningSoundSeen, type SoundAsksRead } from './opening/opening-sound-seen';
-import { OpeningKeys, openingKeysLimitMs, openingWaitsToBeSeen } from './opening/opening-start';
+import { handleMediaRequest, MEDIA_SCHEME_PRIVILEGES, mediaRequestOf } from './media/media-protocol';
+import { openingsFolder } from './opening/opening-folder';
+import type * as OpeningsHere from './opening/openings';
+import { keepSignInGround, readSignInGround } from './access/sign-in-ground';
+import type { SignInGround } from '../shared/access/sign-in-ground';
 import { MediaDetailsService } from './media/playing/media-details';
 import { PlayHistory } from './media/playing/play-history';
 import { editedPlayHistory } from './media/playing/edit-play-history';
@@ -513,7 +500,7 @@ import { createPdfCopyWindow } from './library/pdf/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
 import { createConsoleAppearanceService, NATIVE_AFTER_MS } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
-import { createOperatorWindow } from './windows/operator-window';
+import { createOperatorWindow, operatorDrawn } from './windows/operator-window';
 import { keepFilled, readFilled, sizeAtOnce } from './windows/filled';
 import { fitControls, moveControls, placeWindow } from './windows/place-window';
 import { gpuInfoUpdated, renderingGpuNow } from './windows/rendering-gpu';
@@ -562,7 +549,6 @@ import { DropFolder } from './import/files/drop-folder';
 import type { FolderImport } from './import/files/import-stops';
 import { DROP_SETTLE_MS } from '../shared/playlists/drop-folder';
 import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow/sabha-flow';
-import { OPENING_SOUND_MAX_BYTES } from '../shared/wallpapers/opening';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { createStreamSoundWindow } from './stream/sound/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
@@ -2040,8 +2026,21 @@ function startFailed(error: unknown): void {
   exitNow(1);
 }
 
+/** The owner's openings where their folder is (opening/opening-folder.ts), loaded then alone. */
+let openingsHere: { dir: string; begin: typeof OpeningsHere.beginOpenings } | null = null;
+async function lookForOpenings(): Promise<void> {
+  const dir = await openingsFolder(app.getPath('userData'));
+  if (dir === null) return;
+  try {
+    openingsHere = { dir, begin: (await import('./opening/openings')).beginOpenings };
+  } catch (error) {
+    log.warn('Opening: its code could not be read', error);
+  }
+}
+
 async function startMain(selfTest: boolean): Promise<void> {
   let lock: BehindTheLock;
+  const looked = lookForOpenings();
   try {
     lock = await prepareTheLock({
       version: appVersion(),
@@ -2113,6 +2112,7 @@ async function startMain(selfTest: boolean): Promise<void> {
     app.quit();
     return;
   }
+  await looked;
   behind = lock;
   stops.add('access', () => {
     lock.service.dispose();
@@ -3539,22 +3539,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   const guideFiles = new GuideFiles(
     guidesDir({ packaged: packaged(), resourcesPath: process.resourcesPath, appPath: app.getAppPath() }),
   );
-  // Drashti's default opening photo (the owner's decision of 5 Nov 2026): beside an installed Drashti, in
-  // resources/opening in the repository, and a test's own picture in a test (opening/opening-photo.ts).
-  const openingFrom = {
-    packaged: packaged(),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-  };
-  const openingPhoto = openingPhotoPlace({
-    ...openingFrom,
-    test: sw('DRASHTI_TEST_OPENING_PHOTO'),
-    testing: anyTestSwitch(),
-  });
-  /** The default photo's push-in clip, beside it (alpha.28). */
-  const openingMotion = openingMotionPlace(openingPhoto);
-  /** The opening pack's sound the opening keeps (alpha.16), by its sha256: set once the opening's service is made. */
-  let openingSoundFile: (sha256: string) => string | null = () => null;
+  /** The owner's openings (opening/openings.ts): null but on the computer that has their folder. */
+  let openings: OpeningsHere.Openings | null = null;
   const serveMedia = async (request: Request) => {
     const started = performance.now();
     if (mediaDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, mediaDelayMs));
@@ -3574,12 +3560,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         const file = guideFiles.picture(name);
         return file ? { dir: guideFiles.dir, file } : null;
       },
-      // Drashti's default opening photo (only it, from its own folder).
-      openingPhoto: () => openingPhoto,
-      openingMotion: () => openingMotion,
-      openingFilm: (film, part) => openingFilmPlace(openingFrom, film, part),
-      // The opening pack's sound, as Drashti keeps its copy in the media folder (only the one the opening keeps).
-      openingSound: (sha256) => openingSoundFile(sha256),
+      ...openings?.files,
       warn: (message) => {
         log.warn(message);
       },
@@ -3590,15 +3571,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const sent = await paced(response, asked?.what === 'media' ? asked.mediaId : null);
     return perfWatch ? watchedMedia(perfWatch, request, started, sent) : sent;
   };
-  // Tests only, never a packaged Drashti (P_EVIDENCE_V1, macp9): the opening sound's requests in the operator window's
-  // session, counted with their times and answers (opening/opening-sound-seen.ts) for P10's evidence line, read through
-  // globalThis.drashtiTestOpeningSound. Every request is answered as it would be without it.
-  const openingSoundSeen = anyTestSwitch() ? new OpeningSoundSeen(() => performance.now()) : null;
-  if (openingSoundSeen)
-    (globalThis as { drashtiTestOpeningSound?: () => SoundAsksRead }).drashtiTestOpeningSound = () =>
-      openingSoundSeen.read();
   // Every window's session: the default one, and the audio player's own.
-  protocol.handle(MEDIA_SCHEME, openingSoundSeen ? openingSoundSeen.watch(serveMedia) : serveMedia);
+  protocol.handle(MEDIA_SCHEME, serveMedia);
   audioSession.protocol.handle(MEDIA_SCHEME, serveMedia);
   streamSession.protocol.handle(MEDIA_SCHEME, serveMedia);
 
@@ -6997,6 +6971,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     }
     return null;
   });
+  handle(IPC.app.windowDrawn, (e) => {
+    if (fromOperator(e)) operatorDrawn(e.sender);
+    return null;
+  });
   handle(IPC.app.recovery, async () => {
     // A video input put back after the restart (Session 50): the notice waits for the first screen to say whether
     // it is on this computer (20 s at most), and names it when it was not (it has come off the screens).
@@ -9111,8 +9089,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   const firstPaints = new Map<string, number>();
   /** Each output page's warm-up end already said (when it ended, on its page's clock): Session 58, WU-2. */
   const warmUpEnds = new Map<string, number>();
-  /** Told as each output page's first frame is said (the opening waits for them: set further down). */
-  let firstPainted: () => void = () => undefined;
   handle(IPC.output.report, (e, raw) => {
     // Live's copy (alpha.23) is no screen: of its report only its first painted frame counts, for Live's own wait
     // (until then its pictures are its page's black, a22-review-ltlive S1).
@@ -9159,7 +9135,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       firstPaints.get(screenId) !== first.wallAt
     ) {
       firstPaints.set(screenId, first.wallAt);
-      firstPainted();
       log.info(
         phaseLine(
           `${outputNames.get(screenId) ?? 'an output'} first painted revision ${String(first.rev)}`,
@@ -10858,209 +10833,66 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     }
     return null;
   });
-  // ---- the opening (Session 55, the owner's brief of 3 Nov 2026; alpha.16, his words of 11 Nov: shared/wallpapers/opening.ts) ---
-  // Two seconds as Drashti starts, over the operator window only, decided once (opening/opening-start.ts); its photo
-  // and the pack's sound kept with the library and changed in File › Opening… (Pro Mode). Never their names in the log.
-  const opening = new OpeningService({
-    settings,
-    later: laterSetting,
-    boot: {
-      selfTest: selfTestRun,
-      // A test sees it only when it asks (DRASHTI_TEST_OPENING=1); a packaged Drashti honours no test switch.
-      testNotAsking: anyTestSwitch() && sw('DRASHTI_TEST_OPENING') !== '1',
-      cleanQuit: startup.cleanQuit,
-      // An unexpected stop longer ago starts afresh, and so the opening plays (the owner's answer of 4 Nov 2026).
-      recentStop: startup.recentStop,
-      restored: restored.restored,
-      version: appVersion(),
-    },
-    picture: (mediaId) => {
-      const file = media.file(mediaId);
-      const known = media.kindAndName(mediaId);
-      return known?.kind === 'image' && file && !file.missing && !file.deleted && file.sha256
-        ? { sha256: file.sha256, name: known.name }
-        : null;
-    },
-    hasCopy: (sha256) => existsSync(join(mediaDir, openingCopyPath(sha256))),
-    // With nothing chosen, Drashti's default photo; its file missing, the lamp, as before (and the log says so).
-    defaultPhoto: () => openingPhotoThere(openingPhoto),
-    // Its push-in clip beside it (alpha.28): played in its place with motion on, if the window can play it.
-    defaultMotion: () => openingPhotoThere(openingMotion),
-    film: (film) =>
-      OPENING_FILM_PARTS.every((part) => openingPhotoThere(openingFilmPlace(openingFrom, film, part))),
-    ground: {
-      read: () => readSignInGround(app.getPath('userData')),
-      keep: (ground) => {
-        keepSignInGround(app.getPath('userData'), ground);
+  // The version that started with this library, for the next start (afterDowngrade above; the openings).
+  const lastVersion = settings.get('lastStartVersion');
+  if (lastVersion !== appVersion()) laterSetting('lastStartVersion', appVersion());
+  openings =
+    openingsHere?.begin({
+      dir: openingsHere.dir,
+      settings,
+      boot: {
+        selfTest: selfTestRun,
+        cleanQuit: startup.cleanQuit,
+        // An unexpected stop longer ago starts afresh, and so the opening plays (the owner's answer of 4 Nov 2026).
+        recentStop: startup.recentStop,
+        restored: restored.restored,
+        lastVersion: typeof lastVersion === 'string' ? lastVersion : null,
+        version: appVersion(),
       },
-    },
-    mediaDir,
-    welcome: () => welcomeNow() || simpleStepsNow(),
-    importPhotos: async (paths) => {
-      const done = await imports.start(paths, {});
-      if (!done.ok) return { ok: false, message: done.message };
-      const items = importRepo.report(done.run.id)?.items ?? [];
-      const ids: string[] = [];
-      for (const [i, path] of paths.entries()) {
-        const item = items.find((it) => it.sourcePath === path);
-        const id = item?.target?.kind === 'media' ? item.target.id : null;
-        if (id === null)
-          return {
-            ok: false,
-            message: `Photo ${String(i + 1)} of the opening pack could not be brought into Media${
-              item?.message ? `: ${item.message}` : ''
-            }. Nothing was changed.`,
-          };
-        ids.push(id);
-      }
-      libraryChanged(true);
-      return { ok: true, ids };
-    },
-    log: (line) => {
-      log.info(line);
-    },
-  });
-  openingSoundFile = (sha256) => opening.soundFile(sha256);
-  /** When the operator window was made; whether its page was loaded again (or its process ended) since. */
-  let openingWindowAt = 0;
-  let openingPageAgain = false;
-  /** When it started playing, while it plays. */
-  let openingSince: number | null = null;
-  /** The hall's screens on this computer still getting ready: one without its first frame said. */
-  const screensWarming = () => [...outputWindows.keys()].some((id) => !firstPaints.has(id));
-  /** Waiting to tell the operator window that every screen has drawn. */
-  let openingWaits = false;
-  firstPainted = () => {
-    if (!openingWaits || screensWarming()) return;
-    openingWaits = false;
-    sendToOperator(IPC.opening.screens, { at: Date.now() });
-  };
-  let openingLimit: NodeJS.Timeout | null = null;
-  /** The operator window has been on screen since it was made: its first 'show' (a Mac's comes as it is uncovered). */
-  let operatorSeen = false;
-  /** It waits for the operator window to be on screen: covered from its start (alpha.28, a-openshown). */
-  let openingUnseen = false;
-  let openingLength = 0;
-  // Any key ends it, and the main process keeps that key from the page and the menu (Space never moves the show on).
-  const openingKeys = new OpeningKeys(() => {
-    sendToOperator(IPC.opening.key, { at: Date.now() });
-  });
-  /** The operator window keeps the reveal's warm field while its opening is to come or plays (alpha.28). */
-  let operatorOnField = false;
-  /** The operator window's own colour again (it opened on the reveal's warm field: alpha.28). */
-  const operatorColourBack = () => {
-    if (!operatorOnField) return;
-    operatorOnField = false;
-    if (operatorWindow && !operatorWindow.isDestroyed())
-      operatorWindow.setBackgroundColor(appearance.background());
-  };
-  const openingOver = () => {
-    // The start has settled: the stream's page may now draw without a warm-up of its own (Session 60, X21).
-    streamPageWarmUp.openingOver();
-    operatorColourBack();
-    openingWaits = false;
-    openingUnseen = false;
-    openingKeys.stop();
-    if (openingLimit) clearTimeout(openingLimit);
-    openingLimit = null;
-  };
-  handle(IPC.opening.atStart, (e) => {
-    if (!fromOperator(e)) return null;
-    const plan = opening.atStart({ pageAgain: openingPageAgain, sinceWindow: Date.now() - openingWindowAt });
-    if (!plan) {
-      // No opening at this start: the stream's page may draw without a warm-up of its own (Session 60, X21).
-      streamPageWarmUp.openingOver();
-      operatorColourBack();
-      return null;
-    }
-    // Until it ends, the stream's page warms itself up as before (Session 60, X21).
-    streamPageWarmUp.openingPlays();
-    openingSince = Date.now();
-    openingKeys.start();
-    // A Mac with one display, a show screen restored over the operator window before that window was ever on screen:
-    // a Mac never counts it as shown, and the opening's sound made in it stayed silent (CI's Mac, P10). It waits for
-    // the window to be on screen, told here (openingWindowSeen). Never otherwise: the start is as before (a-openshown).
-    openingUnseen = openingWaitsToBeSeen({
-      mac: process.platform === 'darwin',
-      seen: operatorSeen,
-      covering: coveringScreens(manager.status(), operatorDisplayId()).length,
-    });
-    if (openingUnseen)
-      log.info('Opening: waits for the operator window to be on screen (a screen covers it)');
-    // A page that never says it ended (it stopped, say) leaves the keys to the show soon after its two seconds.
-    // Its longest hold (the window's, longer than the screens': OPENING_START_HOLD_MS), its photo's wait and its two
-    // seconds, with room to spare (Session 58); covered from its start, its wait for the window first.
-    openingLength = openingTimesOf(plan).end;
-    openingLimit = setTimeout(openingOver, openingKeysLimitMs(openingUnseen, openingLength));
-    // It never moves while the hall's screens are getting ready: told here once they all have drawn.
-    openingWaits = screensWarming();
-    return openingUnseen ? { ...plan, hold: openingWaits, unseen: true } : { ...plan, hold: openingWaits };
-  });
-  /** The operator window is on screen (its first 'show'): an opening covered from its start may prepare and move. */
-  const openingWindowSeen = () => {
-    operatorSeen = true;
-    if (!openingUnseen) return;
-    openingUnseen = false;
-    log.info('Opening: the operator window is on screen');
-    sendToOperator(IPC.opening.shown, { at: Date.now() });
-    // From here its limit is that of a start never covered.
-    if (openingLimit) clearTimeout(openingLimit);
-    openingLimit = setTimeout(openingOver, openingKeysLimitMs(false, openingLength));
-  };
-  handle(IPC.opening.ended, (e, how, figures) => {
-    if (!fromOperator(e) || openingSince === null) return null;
-    openingOver();
-    // With the window's figures for it (Session 58), read whole by the service.
-    opening.ended(how === 'key' || how === 'click' ? how : 'itself', Date.now() - openingSince, figures);
-    openingSince = null;
-    return null;
-  });
-  handle(IPC.opening.view, () => opening.view());
-  handle(IPC.opening.setOn, (e, on) =>
-    fromOperator(e) && typeof on === 'boolean'
-      ? opening.setOn(on)
-      : { ok: false as const, message: 'Only the operator window can change the opening.' },
-  );
-  handle(IPC.opening.setChoice, (e, choice) =>
-    fromOperator(e)
-      ? opening.setChoice(choice)
-      : { ok: false as const, message: 'Only the operator window can change the opening.' },
-  );
-  handle(IPC.opening.loadPack, async (e) => {
-    if (!fromOperator(e) || !operatorWindow)
-      return { ok: false as const, message: 'Only the operator window can load the opening pack.' };
-    const picked = await dialog.showOpenDialog(operatorWindow, {
-      title: 'Load the Opening Pack',
-      message: 'Choose the opening pack’s folder: the one with the photos folder in it.',
-      buttonLabel: 'Load',
-      properties: ['openDirectory'],
-    });
-    const dir = picked.canceled ? null : (picked.filePaths[0] ?? null);
-    return dir === null ? null : opening.loadPack(dir);
-  });
-  handle(IPC.opening.removeSound, (e) =>
-    fromOperator(e)
-      ? opening.removeSound()
-      : { ok: false as const, message: 'Only the operator window can change the opening.' },
-  );
-  handle(IPC.opening.saveCopy, (e, mediaId, bytes) =>
-    fromOperator(e) && typeof mediaId === 'string'
-      ? opening.saveCopy(mediaId, bytes)
-      : { ok: false as const, message: 'Only the operator window can keep a photo’s copy.' },
-  );
-  // The pack's kept sound's bytes for the operator window's Web Audio (alpha.28, a28-hidden): the same file, under the
-  // same checks, as drashti-media://opening-sound/<sha256> serves; never a media element a launch's media hold keeps
-  // silent (CI's Mac, P10). Counted for P10's evidence in tests only, as the scheme's requests were.
-  handle(IPC.opening.sound, (e, sha256) => {
-    if (!fromOperator(e) || typeof sha256 !== 'string') return null;
-    const read = () =>
-      openingSoundBytes(
-        sha256,
-        { mediaDir, openingSound: (sha) => opening.soundFile(sha), warn: (m) => log.warn(m) },
-        OPENING_SOUND_MAX_BYTES,
-      );
-    return openingSoundSeen ? openingSoundSeen.answer(read) : read();
-  });
+      fromOperator,
+      operatorWindow: () => (operatorWindow?.isDestroyed() ? null : operatorWindow),
+      tell: sendToOperator,
+      covering: () => coveringScreens(manager.status(), operatorDisplayId()).length,
+      colour: () => appearance.background(),
+      base: () => appearance.shown().base,
+      // Until it is over, the stream's page warms itself up as before (Session 60, X21).
+      plays: () => {
+        streamPageWarmUp.openingPlays();
+      },
+      over: () => {
+        streamPageWarmUp.openingOver();
+      },
+      picture: (mediaId) => {
+        const file = media.file(mediaId);
+        const known = media.kindAndName(mediaId);
+        return known?.kind === 'image' && file && !file.missing && !file.deleted && file.sha256
+          ? { sha256: file.sha256, name: known.name }
+          : null;
+      },
+      mediaDir,
+      welcome: () => welcomeNow() || simpleStepsNow(),
+      importPhotos: async (paths) => {
+        const done = await imports.start(paths, {});
+        if (!done.ok) return { ok: false, message: done.message };
+        const items = importRepo.report(done.run.id)?.items ?? [];
+        const ids: string[] = [];
+        for (const [i, path] of paths.entries()) {
+          const item = items.find((it) => it.sourcePath === path);
+          const id = item?.target?.kind === 'media' ? item.target.id : null;
+          if (id === null)
+            return {
+              ok: false,
+              message: `Photo ${String(i + 1)} of the opening pack could not be brought into Media${
+                item?.message ? `: ${item.message}` : ''
+              }. Nothing was changed.`,
+            };
+          ids.push(id);
+        }
+        libraryChanged(true);
+        return { ok: true, ids };
+      },
+    }) ?? null;
+  if (!openings) streamPageWarmUp.openingOver();
   // ---- Ready? (Session 55, Part 8, H): read only when pressed, never at start and never the keychain; the files on
   // the disk and the notifications' state are read asynchronously, so nothing here holds up the show ----------------
   const readyDeps: ReadyDeps = {
@@ -11403,44 +11235,22 @@ function start(restoredBefore?: () => RestoreOutcome): void {
 
   if (process.platform === 'darwin' && (intelMac || sw('DRASHTI_TEST_BRISK') === '1'))
     sizeAtOnce(systemPreferences);
-  // Playing the opening, it opens on the lamp-light reveal's warm field, never black (alpha.28, the owner's look of
-  // 11 Dec 2026: shared/wallpapers/opening-light.ts); its own colour again once the opening is over (openingOver).
-  operatorOnField = opening.coming();
+  const opensOn = openings?.coming() ?? null;
   operatorWindow = createOperatorWindow(
     appearance.background(),
-    operatorOnField ? opening.comingField(appearance.shown().base) : undefined,
-    // The photo it plays, painted from the window's first frame (the owner, 11 Dec ~23:54: "coulnt see the photo").
-    operatorOnField ? opening.comingPhoto() : null,
+    opensOn,
     // The opening plays from this window's first frame, so it is never kept waiting out of sight.
-    operatorOnField ? undefined : behind?.firstShow,
+    opensOn ? undefined : behind?.firstShow,
     readFilled(userDataDir),
+    behind?.stands(),
   );
   appearance.track(operatorWindow);
   // Its page asks for the network's settings as it opens: this computer's name is asked for meanwhile.
   askLocalName();
-  // The appearance gives every window its own colour as it changes (the graphics chip said, at start): the field again.
   appearance.onChanged(() => {
-    if (operatorOnField && operatorWindow && !operatorWindow.isDestroyed())
-      operatorWindow.setBackgroundColor(opening.comingField(appearance.shown().base));
+    openings?.colourAgain();
   });
-  // The opening (Session 55): timed from the window's making; a page loaded again (the watchdog's reload, Reload
-  // Operator Window) or gone never plays it; and while it plays, the keys are its own (before the page and the menu).
-  openingWindowAt = Date.now();
-  let operatorPages = 0;
-  operatorWindow.webContents.on('did-navigate', () => {
-    operatorPages += 1;
-    if (operatorPages > 1) {
-      openingPageAgain = true;
-      openingKeys.reset();
-    }
-  });
-  operatorWindow.webContents.on('render-process-gone', () => {
-    openingPageAgain = true;
-    openingKeys.reset();
-  });
-  operatorWindow.webContents.on('before-input-event', (event, input) => {
-    if (openingKeys.take(input)) event.preventDefault();
-  });
+  openings?.watch(operatorWindow);
   const openTrimCleanup = () => {
     if (operatorWindow?.isVisible() && !operatorWindow.webContents.isLoadingMainFrame()) trimCleanup.open();
   };
@@ -11450,7 +11260,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   }
   operatorWindow.once('show', () => {
     log.info(phaseLine('operator window shown'));
-    openingWindowSeen();
   });
   operatorWindow.webContents.once('did-finish-load', () => {
     log.info(phaseLine('operator window loaded'));
@@ -11593,17 +11402,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // playing no opening (this is no start), the HEVC question and the audio player as a first window's load would.
   reopenOperatorWindow = () => {
     log.info('The quit did not go ahead: the operator window opens again');
-    const win = createOperatorWindow(
-      appearance.background(),
-      undefined,
-      null,
-      undefined,
-      readFilled(userDataDir),
-    );
+    const win = createOperatorWindow(appearance.background(), null, undefined, readFilled(userDataDir));
     operatorWindow = win;
     appearance.track(win);
-    openingPageAgain = true;
-    openingKeys.reset();
+    openings?.again();
     watchOperatorWindow(win);
     if (hevc.now === null) win.webContents.on('did-finish-load', askHevc);
     win.webContents.once('did-finish-load', startAudioPlayer);
@@ -12169,6 +11971,20 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     audience: choiceGuard(REPEAT_CHOICE_MS),
     stage: choiceGuard(REPEAT_CHOICE_MS),
   };
+  /** File › Sign-In Page: what stands behind the card where people sign in. */
+  let signInGround = readSignInGround(app.getPath('userData'));
+  const chooseSignInGround = (ground: SignInGround) => {
+    try {
+      keepSignInGround(app.getPath('userData'), ground);
+      signInGround = ground;
+    } catch {
+      dialog.showErrorBox(
+        'The sign-in page',
+        'That could not be saved. Check that the disk has room, then choose it again.',
+      );
+    }
+    rebuildMenu();
+  };
   const menuActions = (): Parameters<typeof installMenu>[0] => ({
     mode,
     // Simple access (Session 55): no way back to Pro Mode in the menu.
@@ -12204,9 +12020,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     dropFolder: () => {
       if (mode === 'pro') sendToOperator(IPC.drop.open, { at: Date.now() });
     },
-    opening: () => {
-      if (mode === 'pro') sendToOperator(IPC.opening.open, { at: Date.now() });
-    },
+    opening: openings && mode === 'pro' ? openings.open : null,
+    signInGround: { chosen: signInGround, choose: chooseSignInGround },
     checkForUpdates: () => {
       if (mode === 'pro') sendToOperator(IPC.updates.open, { at: Date.now() });
     },

@@ -356,6 +356,8 @@ export const IPC = {
     renderError: 'app:render-error',
     /** The operator window: when it knew what it waits for and drew its controls, for the log (question 36). */
     windowStarted: 'app:window-started',
+    /** The operator window: its first whole picture has been drawn (windows/operator-window.ts shows it then). */
+    windowDrawn: 'app:window-drawn',
     /** main -> operator: Help > Keyboard Shortcuts… was chosen (Session 25). */
     showKeys: 'app:show-keys',
     /** main -> operator: Help > Guides… was chosen (Sessions 31–36), in either mode. */
@@ -457,7 +459,7 @@ export const IPC = {
     open: 'drop:open',
   },
   /**
-   * The opening (Session 55, shared/wallpapers/opening.ts; alpha.16: two seconds, one photo, the pack's own sound): as Drashti
+   * The opening (Session 55, shared/wallpapers/opening.ts; one photo for one second, the pack's own sound): as Drashti
    * starts, in the operator window only; its photo chosen in File › Opening… (Pro Mode).
    */
   opening: {
@@ -467,7 +469,7 @@ export const IPC = {
     ended: 'opening:ended',
     view: 'opening:view',
     setOn: 'opening:set-on',
-    /** The photo (from Media), or none: Drashti's default photo. */
+    /** The photo (from Media), or none: Drashti's default photo; or one of the owner's films, where they are. */
     setChoice: 'opening:set-choice',
     /** Load the opening pack…: a folder chosen, its photo 1 into Media and it and its sound made the opening's. */
     loadPack: 'opening:load-pack',
@@ -482,9 +484,7 @@ export const IPC = {
     sound: 'opening:sound',
     /** main -> operator: a key ended it (main keeps that key from the page and the menu). */
     key: 'opening:key',
-    /** main -> operator: every hall screen has drawn its first frame: it may move. */
-    screens: 'opening:screens',
-    /** main -> operator: the operator window, covered from its start, is on screen: it may prepare and move. */
+    /** main -> operator: the operator window, covered from its start, is on screen: its second may begin. */
     shown: 'opening:shown',
     /** main -> operator: File › Opening… was chosen. */
     open: 'opening:open',
@@ -1680,6 +1680,7 @@ export interface InvokeContract {
   [IPC.app.getInfo]: { args: []; result: AppInfo };
   [IPC.app.renderError]: { args: [report: RenderErrorReport]; result: null };
   [IPC.app.windowStarted]: { args: [marks: StartMarks]; result: null };
+  [IPC.app.windowDrawn]: { args: []; result: null };
   [IPC.app.recovery]: { args: []; result: RecoveryNotice | null };
   [IPC.app.dismissRecovery]: { args: []; result: null };
   [IPC.app.undoTyping]: { args: [how: 'undo' | 'redo']; result: null };
@@ -2356,7 +2357,6 @@ export interface EventContract {
   [IPC.drop.changed]: DropFolderView;
   [IPC.drop.open]: { at: number };
   [IPC.opening.key]: { at: number };
-  [IPC.opening.screens]: { at: number };
   [IPC.opening.shown]: { at: number };
   [IPC.opening.open]: { at: number };
   [IPC.videoCaptions.changed]: { mediaId: string; view: VideoCaptionChoice };

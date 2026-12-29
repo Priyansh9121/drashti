@@ -61,6 +61,7 @@ const bridge: DrashtiBridge = {
     getInfo: () => invoke(IPC.app.getInfo),
     renderError: (report) => invoke(IPC.app.renderError, report),
     windowStarted: (marks) => invoke(IPC.app.windowStarted, marks),
+    windowDrawn: () => invoke(IPC.app.windowDrawn),
     onUndo: (listener) =>
       on(IPC.app.undo, () => {
         listener();
@@ -225,10 +226,6 @@ const bridge: DrashtiBridge = {
     ended: (how, figures) => invoke(IPC.opening.ended, how, figures),
     onEnd: (listener) =>
       on(IPC.opening.key, () => {
-        listener();
-      }),
-    onScreens: (listener) =>
-      on(IPC.opening.screens, () => {
         listener();
       }),
     onShown: (listener) =>

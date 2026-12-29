@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppearance } from '../appearance/appearance-store';
 import { connectBackups, useBackups } from '../backups/backups-store';
 import { connectEventsOut, useEventsOut } from '../events/events-store';
@@ -8,7 +8,6 @@ import { addEditVideoToMenu, useEditVideo } from '../library/videos/edit-video';
 import { addSoundPictureToMenu, useSoundPicture } from '../library/videos/sound-picture';
 import { useMarkersDialog } from '../markers/markers-dialog';
 import { networkPanel } from '../network/LazyNetworkPanel';
-import { connectOpening, useOpening } from '../opening/opening-store';
 import { addSavePictureToMenu, usePictureEditor } from '../pictures/picture-editor';
 import { openPipLayouts, usePipLayouts } from '../pip-layouts/pip-layouts-store';
 import { templateDialogs } from '../playlists/add/LazyTemplateDialogs';
@@ -47,7 +46,7 @@ const editVideo = chunk31(() => import('../library/videos/EditVideoDialog'));
 const streamPanel = chunk31(() => import('../stream/StreamPanel'));
 const videoInput = chunk31(() => import('../video-inputs/VideoInputDialog'));
 const combine = chunk31(() => import('../library/videos/CombineVideosDialog'));
-const opening = chunk31(() => import('../opening/OpeningDialog'));
+const openings = chunk31(() => import('../opening/openings'));
 const eventsOut = chunk31(() => import('../events/EventsOutDialog'));
 const soundPicture = chunk31(() => import('../library/videos/SoundPictureDialog'));
 const screens = chunk31(() => import('../screens/ScreensPanel'));
@@ -66,7 +65,7 @@ const LoadEditor = editVideo.part((m) => m.LoadEditor);
 const StreamPanelNow = streamPanel.part((m) => m.StreamPanel);
 const InputChooser = videoInput.part((m) => m.InputChooser);
 const Combine = combine.part((m) => m.Combine);
-const OpeningForm = opening.part((m) => m.OpeningForm);
+const OpeningWindow = openings.part((m) => m.OpeningWindow);
 const EventsOutForm = eventsOut.part((m) => m.EventsOutForm);
 const SoundPictureWindow = soundPicture.part((m) => m.SoundPictureWindow);
 const Setup = setup.part((m) => m.SetupWizard);
@@ -94,7 +93,6 @@ const WARM = [
   networkPanel,
   videoInput,
   combine,
-  opening,
   eventsOut,
   soundPicture,
   dashboard,
@@ -183,14 +181,17 @@ export function CombineVideosDialog() {
   return <Combine key={videos.map((v) => v.id).join(' ')} initial={videos} left={left} into={into} />;
 }
 
+/** File › Opening…: only the computer with the owner's openings is ever told to open it, so nothing is read ahead. */
 export function OpeningDialog() {
-  const open = useOpening((s) => s.open);
-  const view = useOpening((s) => s.view);
-  useEffect(() => {
-    connectOpening();
-  }, []);
-  if (!open || !view) return null;
-  return <OpeningForm view={view} />;
+  const [opened, setOpened] = useState(0);
+  useEffect(
+    () =>
+      window.drashti.opening.onOpen(() => {
+        setOpened((n) => n + 1);
+      }),
+    [],
+  );
+  return opened > 0 && <OpeningWindow key={opened} />;
 }
 
 export function EventsOutDialog() {

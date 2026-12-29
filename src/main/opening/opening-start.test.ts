@@ -8,7 +8,7 @@ import {
   openingWaitsToBeSeen,
   operatorShownByTest,
 } from './opening-start';
-import { OPENING_MS, openingTimesOf } from '../../shared/wallpapers/opening';
+import { OPENING_MS, openingLengthOf } from '../../shared/wallpapers/opening';
 import { switchesFor } from '../app/switches';
 
 /*
@@ -154,7 +154,7 @@ describe('whether it waits for the operator window to be on screen', () => {
     expect(openingKeysLimitMs(false, OPENING_MS)).toBe(19_000);
     expect(openingKeysLimitMs(true, OPENING_MS)).toBe(79_000);
     // A film's own length, not the photo's second (the security look of 27 Dec 2026).
-    expect(openingKeysLimitMs(false, openingTimesOf({ film: 'doors' }).end)).toBe(22_500);
+    expect(openingKeysLimitMs(false, openingLengthOf({ film: 'doors' }))).toBe(22_500);
   });
 });
 

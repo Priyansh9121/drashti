@@ -17,6 +17,7 @@ import {
   type LiveSection,
   type PageGlobals,
 } from '../helpers/helpers';
+import { withOpenings } from '../pictures/opening-folder';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow, WELCOME } from '../helpers/shows/placeholder-show';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 
@@ -47,12 +48,15 @@ const keep = (file: string, what: unknown) => {
 };
 
 async function start(): Promise<{ app: ElectronApplication; win: Page }> {
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_NO_TEST_SLIDES: '1',
-    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
-    DRASHTI_TEST_MOTION_AT_START: 'lively',
-  });
+  const { app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_TEST_NO_TEST_SLIDES: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      DRASHTI_TEST_MOTION_AT_START: 'lively',
+    },
+    withOpenings(),
+  );
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, { width: 1440, height: 900 });

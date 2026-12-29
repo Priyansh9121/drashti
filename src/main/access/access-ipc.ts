@@ -1,4 +1,4 @@
-import type { SignInGround } from '../../shared/wallpapers/opening';
+import type { SignInGround } from '../../shared/access/sign-in-ground';
 import { BrowserWindow, type BrowserWindowConstructorOptions, screen } from 'electron';
 import type { OpeningWork } from '../../shared/access/access';
 import { IPC } from '../../shared/bridge/ipc';

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { launchApp, operatorPage, operatorReady, relaunchApp, type PageGlobals } from '../helpers/helpers';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from '../helpers/helpers';
+import { relaunchApp } from '../pictures/opening-folder';
 import { holdOpeningFromItsStart } from '../pictures/opening-hold';
 
 /*

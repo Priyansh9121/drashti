@@ -19,6 +19,7 @@ import {
   slideEditorWindow,
   windowShowing,
 } from '../helpers/helpers';
+import { withOpenings } from '../pictures/opening-folder';
 import { pointAtNotices } from '../helpers/seeing/notices';
 import { goLive, makeSlides } from '../helpers/shows/placeholder-slides';
 import { makeTestImage } from '../helpers/shows/test-media';
@@ -36,7 +37,7 @@ import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 const LONG = 'PLACEHOLDER_MEMBERS_AND_WOMENS_COMMITTEE_WARMING_UP_IN_THE_GROUNDS_ROOM_BEHIND_MAIN_DOORWA';
 
 test('a name of 90 letters ends in "…" in the smallest window and with the text at 200%', async () => {
-  const { app } = await launchApp();
+  const { app } = await launchApp({}, withOpenings());
   try {
     const win = await operatorPage(app);
     await operatorReady(win);

@@ -15,9 +15,9 @@ import {
   outputPage,
   outputReady,
   type PageGlobals,
-  relaunchApp,
   setUpScreen,
 } from '../helpers/helpers';
+import { putFilm, relaunchApp, withOpenings } from '../pictures/opening-folder';
 import { setMovement } from '../helpers/shows/placeholder-slides';
 
 /*
@@ -307,9 +307,10 @@ test('an animated timer that has gone leaves no picture of the whole screen behi
 
 test('the opening’s film is let go once the opening has gone', async () => {
   test.setTimeout(180_000);
-  const first = await launchApp();
+  const first = await launchApp({}, withOpenings());
   const before = await operatorPage(first.app);
   await operatorReady(before);
+  await putFilm(before, first.userData, 'doors');
   await before.evaluate(() => (globalThis as PageGlobals).drashti.opening.setChoice({ film: 'doors' }));
   await first.app.close();
   const { app } = await relaunchApp(first.userData, {
@@ -318,7 +319,7 @@ test('the opening’s film is let go once the opening has gone', async () => {
   });
   const win = await operatorPage(app);
   await know(win);
-  await win.locator('video[data-opening-clip]').waitFor({ state: 'attached', timeout: 20_000 });
+  await win.getByTestId('opening').locator('video').waitFor({ state: 'attached', timeout: 20_000 });
   await expect(win.getByTestId('opening')).toHaveCount(0, { timeout: 30_000 });
   await letTimePass(win, 1500, 'the window is there');
   await said(app, 'after the opening', { win });

@@ -1,4 +1,4 @@
-import { BrowserWindow, type Rectangle, screen } from 'electron';
+import { BrowserWindow, type Rectangle, screen, type WebContents } from 'electron';
 import { windowIcon } from './app-icon';
 import { diagnosticsMarked, keepTitleMarked } from './diagnostics-mark';
 import { loadPage } from './renderer';
@@ -9,22 +9,32 @@ import { sw } from '../app/switches';
 import { operatorShownByTest } from '../opening/opening-start';
 import { openingPhotoArg, openingStartArg } from '../../shared/wallpapers/opening-light';
 
+/** Whatever its page says, a window ready this long is shown. */
+export const SHOWN_BY_MS = 3000;
+const waiting = new WeakMap<WebContents, () => void>();
+/** The page's word that its first whole picture has been drawn. */
+export function operatorDrawn(page: WebContents): void {
+  waiting.get(page)?.();
+}
+
 /**
  * The operator window, opening on its appearance's window colour (Sessions 39–40), so it never flashes another; or,
- * when the opening plays at this start (`openingField`), on the lamp-light reveal's warm field, which its page draws
- * first too (alpha.28: shared/wallpapers/opening-light.ts, preload/opening-start.ts), so its first frame is never black; with
- * the photo it plays (`openingPhoto`), which its page paints from the first frame it can. Ready, it shows; `firstShow`
- * may hold that a moment (access/lock-goes.ts). `fills`: it filled its display when it was last closed, and does again;
- * its page is laid out at that size from the start.
+ * when the opening plays at this start (`opensOn`), on its warm field, which its page draws first too (alpha.28:
+ * shared/wallpapers/opening-light.ts, preload/opening-start.ts), so its first frame is never black; with the photo it
+ * plays, which its page paints from the first frame it can, and it shows at once. With no opening it shows as its page has
+ * drawn its first whole picture (operatorDrawn): Chromium calls a page that has nothing on it yet ready
+ * too, and an older iMac showed an empty black window for 0.6 s (its recording, 29 Dec 2026). With the lock window before it
+ * (`overLock`) it takes that one's place as it is ready, which `firstShow` may hold a moment (access/lock-goes.ts). `fills`: it
+ * filled its display when it was last closed, and does again; its page is laid out at that size from the start.
  */
 export function createOperatorWindow(
   background: string,
-  openingField?: string,
-  openingPhoto?: string | null,
+  opensOn: { field: string; photo: string } | null = null,
   firstShow: (show: () => void) => void = (show) => {
     show();
   },
   fills = false,
+  overLock = false,
 ): BrowserWindow {
   // Never larger than the desktop, nor its least size (alpha.31): a 1366 × 768 laptop at 125 % has about 1093 × 570 of
   // it, and the covers and clears at the window's foot lay under Windows' taskbar, with no way to make it shorter.
@@ -37,7 +47,7 @@ export function createOperatorWindow(
     minHeight: least.height,
     show: false,
     title: 'Drashti',
-    backgroundColor: openingField ?? background,
+    backgroundColor: opensOn?.field ?? background,
     // Windows: keep the menu bar out of a volunteer's way (Alt shows it).
     autoHideMenuBar: true,
     ...windowIcon(),
@@ -47,17 +57,15 @@ export function createOperatorWindow(
     webPreferences: {
       ...secureWebPreferences(),
       ...(quietTests ? { backgroundThrottling: false } : {}),
-      ...(openingField === undefined
-        ? {}
-        : {
-            // The opening's photo too, painted under its field from the first frame (the owner, 11 Dec ~23:54).
-            // Beside how its page draws (secureWebPreferences' own argument).
-            additionalArguments: [
-              ...(secureWebPreferences().additionalArguments ?? []),
-              openingStartArg(openingField),
-              ...(openingPhoto ? [openingPhotoArg(openingPhoto)] : []),
-            ],
-          }),
+      ...(opensOn && {
+        // The opening's photo too, painted under its field from the first frame (the owner, 11 Dec ~23:54).
+        // Beside how its page draws (secureWebPreferences' own argument).
+        additionalArguments: [
+          ...(secureWebPreferences().additionalArguments ?? []),
+          openingStartArg(opensOn.field),
+          openingPhotoArg(opensOn.photo),
+        ],
+      }),
     },
   });
   followFullScreen(win, () => screen.getDisplayMatching(win.getBounds()).workArea);
@@ -66,8 +74,10 @@ export function createOperatorWindow(
   // A test that orders the start itself shows this window (DRASHTI_TEST_SHOW_OPERATOR=test: the opening's covered
   // start, alpha.28 a-openshown). Off unless a test asks; never a packaged Drashti.
   const shownByTest = operatorShownByTest(sw('DRASHTI_TEST_SHOW_OPERATOR'));
-  win.once('ready-to-show', () => {
-    if (shownByTest) return;
+  const page = win.webContents;
+  const show = () => {
+    waiting.delete(page);
+    if (shownByTest || win.isDestroyed()) return;
     firstShow(() => {
       if (win.isDestroyed()) return;
       if (fills) {
@@ -85,7 +95,16 @@ export function createOperatorWindow(
       }
       win.show();
     });
-  });
+  };
+  if (opensOn || overLock) win.once('ready-to-show', show);
+  else {
+    waiting.set(page, show);
+    win.once('ready-to-show', () => {
+      setTimeout(() => {
+        operatorDrawn(page);
+      }, SHOWN_BY_MS);
+    });
+  }
   void loadPage(win, 'index');
   return win;
 }

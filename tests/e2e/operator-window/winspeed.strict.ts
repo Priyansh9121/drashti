@@ -41,6 +41,7 @@ import {
   slideEditorWindow,
   windowShowing,
 } from '../helpers/helpers';
+import { withOpenings } from '../pictures/opening-folder';
 import { oldComputer } from '../helpers/old-computer';
 import { generatedPdf } from '../pdf/pdf-tools-fixtures';
 import { dispatch } from '../helpers/seeing/time-bar-helpers';
@@ -1320,7 +1321,12 @@ test('every window, cold and warm', async () => {
       process.env['DRASHTI_E2E_APP_DIR'] = dir;
       const userData = mkdtempSync(join(tmpdir(), 'drashti-a31-winrun-'));
       copyLibrary(join(kept, 'library'), userData);
-      const { app, access } = await launchApp({ ...SCREENS, ...pc.env }, userData, { as: 'owner' }, pc.args);
+      const { app, access } = await launchApp(
+        { ...SCREENS, ...pc.env },
+        withOpenings(userData),
+        { as: 'owner' },
+        pc.args,
+      );
       try {
         const win = await operatorPage(app);
         await operatorReady(win);

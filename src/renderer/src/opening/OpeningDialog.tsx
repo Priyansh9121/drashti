@@ -3,13 +3,11 @@ import { Words31 } from '../ui/movement/Answers31';
 import { mediaUrl } from '../../../shared/video-and-sound/media';
 import {
   type OpeningFilm,
-  openingFilmPlan,
+  openingFilmUrl,
   openingPhotoUrl,
   type OpeningPlan,
   openingPlanOf,
   type OpeningView,
-  SIGN_IN_GROUNDS,
-  type SignInGround,
 } from '../../../shared/wallpapers/opening';
 import { MediaPicker } from '../editor/tools/MediaPicker';
 import { ImportFilesButton } from '../library/list/MediaList';
@@ -18,46 +16,43 @@ import { SectionTitle } from '../ui/panels/SectionTitle';
 import { Button } from '../ui/buttons/Button';
 import { Dialog } from '../ui/dialogs/Dialog';
 import { FolderOpen, ImagePlus, Play, X } from '../ui/drawing/icons';
-import { motionOff } from '../ui/movement/motion';
 import { Notice } from '../ui/dialogs/Notice';
 import { Toggle } from '../ui/buttons/Toggle';
 import { copyFailed } from './copies';
-import { closeOpening, connectOpening, loadPack, take, useOpening } from './opening-store';
+import { closeOpening, loadPack, openOpening, take, useOpening } from './opening-store';
 import { OpeningPlayer } from './OpeningPlayer';
 import { MoreAbout } from '../ui/panels/MoreAbout';
 import { Waiting } from '../ui/numbers/Waiting';
 
 /*
  * File › Opening… (Session 55, Pro Mode; alpha.16, the owner's words of 11 Nov 2026): whether Drashti opens with its
- * two seconds, its one photo (from Media), the opening pack's sound if one is loaded (taken out here), a preview of
- * it, and Load the opening pack…, which makes the pack's photo 1 and its sound the opening's. Every change is kept at
- * once. With no photo chosen, its preview is Drashti's default photo (the owner's decision of 5 Nov 2026), as the
- * opening plays it, with no sound.
+ * photo (from Media), the opening pack's sound if one is loaded (taken out here), a preview of it, and Load the opening
+ * pack…, which makes the pack's photo 1 and its sound the opening's. Every change is kept at once. With no photo chosen,
+ * its preview is the default photo of the owner's openings (main/opening/opening-photo.ts), as the opening shows it, with
+ * no sound. And which of their films plays instead.
  */
 
-export function OpeningDialog() {
-  const open = useOpening((s) => s.open);
+export function OpeningWindow() {
   const view = useOpening((s) => s.view);
   useEffect(() => {
-    connectOpening();
+    openOpening();
+    return closeOpening;
   }, []);
-  if (!open || !view) return null;
-  return <OpeningForm view={view} />;
+  return view && <OpeningForm view={view} />;
 }
 
 /**
  * The plan as it would play now: the photo's copy once made (its whole file until then), with the pack's sound; with
  * no photo chosen (or it gone from Media), the default photo, with no sound.
  */
-function planOf(view: OpeningView): OpeningPlan {
+function planOf(view: OpeningView): OpeningPlan | null {
   const { photo, film } = view;
-  if (film && view.films.includes(film)) return openingFilmPlan(film);
-  return openingPlanOf(
+  const plan = openingPlanOf(
     photo && !photo.gone ? (photo.ready ? openingPhotoUrl(photo.mediaId) : mediaUrl(photo.mediaId)) : null,
-    view.sound?.url ?? null,
+    film ? null : (view.sound?.url ?? null),
     view.defaultPhoto,
-    view.defaultMotion === true,
   );
+  return plan && film ? { ...plan, film } : plan;
 }
 
 const FILM_NAMES: Record<OpeningFilm, string> = {
@@ -66,15 +61,8 @@ const FILM_NAMES: Record<OpeningFilm, string> = {
   two: 'Two worlds',
   space: 'Space flight',
 };
-const FILM_STORIES: Record<OpeningFilm, string> = {
-  doors: 'A diya is lit, the carved doors open, and Drashti is there.',
-  hole: 'A black hole comes near with its glowing gas, you fall into its dark, and Drashti is there.',
-  two: 'Another Earth comes near over a sea of clouds, the light opens, and Drashti is there.',
-  space: 'You fly over the Moon, the Earth rises, and Drashti is there as you fall towards India.',
-};
-const GROUND_NAMES: Record<SignInGround, string> = { earth: 'The Earth', doors: FILM_NAMES.doors };
 
-export function OpeningForm({ view }: { view: OpeningView }) {
+function OpeningForm({ view }: { view: OpeningView }) {
   const problem = useOpening((s) => s.problem);
   const loading = useOpening((s) => s.loading);
   const [picking, setPicking] = useState(false);
@@ -85,11 +73,11 @@ export function OpeningForm({ view }: { view: OpeningView }) {
     void window.drashti.opening.setChoice({ photo }).then(take);
   };
   const chosen = view.photo;
-  const filmed = plan.film !== undefined;
+  const { film } = view;
   return (
     <Dialog
       title="Opening"
-      subtitle="The mandir’s own photo, or a short film, as Drashti starts. On this screen only."
+      subtitle="The mandir’s own photo as Drashti starts. On this screen only."
       size="lg"
       onClose={closeOpening}
       closeLabel="Close the opening"
@@ -105,80 +93,61 @@ export function OpeningForm({ view }: { view: OpeningView }) {
             void window.drashti.opening.setOn(on).then(take);
           }}
         />
-        <section aria-label="Preview" className="space-y-2">
-          <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-lg bg-black">
-            {play > 0 ? (
-              <OpeningPlayer
-                key={play}
-                plan={plan}
-                still={motionOff()}
-                className="absolute inset-0"
-                testId="opening-preview"
-                onDone={() => {
-                  setPlay(0);
-                }}
-              />
-            ) : (
-              <div className="absolute inset-0 flex items-center justify-center text-sm text-white/70">
-                {plan.photo ? (
-                  <img
-                    src={plan.still ?? plan.photo}
-                    alt=""
-                    draggable={false}
-                    className="size-full object-contain"
-                  />
-                ) : (
-                  'The lamp lights'
-                )}
-              </div>
-            )}
-          </div>
-          <Button
-            icon={Play}
-            data-testid="opening-play"
-            onClick={() => {
-              setPlay((n) => n + 1);
-            }}
-          >
-            Play the preview
-          </Button>
-        </section>
+        {plan && (
+          <section aria-label="Preview" className="space-y-2">
+            <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-lg bg-black">
+              {play > 0 ? (
+                <OpeningPlayer
+                  key={play}
+                  plan={plan}
+                  className="absolute inset-0"
+                  testId="opening-preview"
+                  onDone={() => {
+                    setPlay(0);
+                  }}
+                />
+              ) : (
+                <img
+                  src={film ? openingFilmUrl(film, 'lit') : plan.photo}
+                  alt=""
+                  draggable={false}
+                  className="absolute inset-0 size-full object-contain"
+                />
+              )}
+            </div>
+            <Button
+              icon={Play}
+              data-testid="opening-play"
+              onClick={() => {
+                setPlay((n) => n + 1);
+              }}
+            >
+              Play the preview
+            </Button>
+          </section>
+        )}
         {view.films.length > 0 && (
           <fieldset className="space-y-2">
             <legend className="mb-2 font-medium">What plays</legend>
             <div className="flex flex-wrap gap-2">
-              <Button
-                variant={filmed ? 'secondary' : 'primary'}
-                aria-pressed={!filmed}
-                data-testid="opening-plays-photo"
-                onClick={() => {
-                  if (filmed) keep(chosen?.gone ? null : (chosen?.mediaId ?? null));
-                }}
-              >
-                A photo
-              </Button>
-              {view.films.map((film) => (
+              {[undefined, ...view.films].map((plays) => (
                 <Button
-                  key={film}
-                  variant={plan.film === film ? 'primary' : 'secondary'}
-                  aria-pressed={plan.film === film}
-                  data-testid={`opening-film-${film}`}
+                  key={plays ?? 'photo'}
+                  variant={film === plays ? 'primary' : 'secondary'}
+                  aria-pressed={film === plays}
+                  data-testid={`opening-plays-${plays ?? 'photo'}`}
                   onClick={() => {
-                    void window.drashti.opening.setChoice({ film }).then(take);
+                    if (plays) void window.drashti.opening.setChoice({ film: plays }).then(take);
+                    else keep(chosen?.gone ? null : (chosen?.mediaId ?? null));
                   }}
                 >
-                  {FILM_NAMES[film]}
+                  {plays ? FILM_NAMES[plays] : 'A photo'}
                 </Button>
               ))}
             </div>
-            {plan.film && (
-              <p className="text-sm text-muted">
-                {FILM_STORIES[plan.film]} Four and a half seconds, with no sound.
-              </p>
-            )}
           </fieldset>
         )}
-        {!filmed && (
+        {!film && (
           <>
             <section aria-labelledby="opening-photo-title" className="space-y-2">
               <SectionTitle id="opening-photo-title">Photo</SectionTitle>
@@ -236,7 +205,7 @@ export function OpeningForm({ view }: { view: OpeningView }) {
                 {view.sound ? (
                   <>
                     <span className="font-medium">{view.sound.name}</span>, from the opening pack: it plays
-                    gently with the photo for its two seconds, never with Drashti’s default photo.
+                    gently with the photo for its one second, never with Drashti’s default photo.
                   </>
                 ) : (
                   'No sound. One comes with an opening pack.'
@@ -256,25 +225,6 @@ export function OpeningForm({ view }: { view: OpeningView }) {
             </section>
           </>
         )}
-        <fieldset className="space-y-2">
-          <legend className="mb-2 font-medium">The sign-in page</legend>
-          <div className="flex flex-wrap gap-2">
-            {SIGN_IN_GROUNDS.map((ground) => (
-              <Button
-                key={ground}
-                variant={view.ground === ground ? 'primary' : 'secondary'}
-                aria-pressed={view.ground === ground}
-                data-testid={`sign-in-ground-${ground}`}
-                onClick={() => {
-                  void window.drashti.opening.setChoice({ ground }).then(take);
-                }}
-              >
-                {GROUND_NAMES[ground]}
-              </Button>
-            ))}
-          </div>
-          <p className="text-sm text-muted">What stands behind the card where people sign in.</p>
-        </fieldset>
         <section aria-labelledby="opening-pack-title" className="space-y-2">
           <SectionTitle id="opening-pack-title">The opening pack</SectionTitle>
           <p className="text-sm text-muted">

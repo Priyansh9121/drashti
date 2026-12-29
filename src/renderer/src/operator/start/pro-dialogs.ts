@@ -12,7 +12,6 @@ import { closeSoundPicture } from '../../library/videos/sound-picture';
 import { closeWords, useWords } from '../../library/words/words-store';
 import { closeMidiDialog } from '../../midi/MidiTool';
 import { closeNetwork } from '../../network/network-store';
-import { closeOpening } from '../../opening/opening-store';
 import { closePictureEditor } from '../../pictures/picture-editor';
 import { closePipLayouts, isPipLayoutDirty, usePipLayouts } from '../../pip-layouts/pip-layouts-store';
 import { closeSetup, useSetup } from '../../setup/setup-store';
@@ -37,7 +36,6 @@ export function closeProDialogs(): void {
   closeInputDialog();
   closeMidiDialog();
   closeNetwork();
-  closeOpening();
   closePictureEditor();
   closePipDialog();
   closeQrSlide();

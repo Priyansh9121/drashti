@@ -5,9 +5,13 @@ Each version, newest first. A version's section is what Help › Check for Updat
 ## Unreleased
 
 - Faster on older Macs and small Windows laptops, and many faults mended. No key has changed. The speed was tried on a quick Mac made slow, not yet on an older iMac.
+- After a start, the hall’s screens and LIVE show what is live at once. What Drashti draws ahead comes afterwards, while nobody presses.
+- Drashti opens straight into its window, with no opening before it. The sign-in page keeps the Earth and the mandir’s doors: File, then Sign-In Page.
 - Menus and dialogs come and go with far less to draw. A computer that shows the big movements in jumps leaves them out and tries them again after a week at the latest.
 - On an older Mac the sun switch changes the colours with a short fade. An Intel Mac’s window takes a new size at once. A window that filled the display as you quit fills it again.
 - While a video plays on a slow computer, the cards in Screens hold a still picture of it. An animated timer costs less wherever it shows.
+- On an older computer a video no longer jumps or stands still for a moment just after it comes up.
+- Every video in the Media list has a real picture, never a black one. Long lists keep only the pictures near what you see, which needs less memory.
 - Next no longer waits: not for the check of the access list, a large folder joining its playlist, a long playlist opening, or a backup’s sleeping drive.
 - Pairing a phone no longer holds up the show while the Mac’s keychain is slow or asks for a password.
 - A video Drashti converts by itself leaves the computer free while somebody works at it, and a Trim, a Combine or a Save as MP4 goes first.

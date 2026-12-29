@@ -3688,14 +3688,6 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await dialogShot('osc-dialog', 'manual-osc');
 
   // The File menu's settings, each as it opens.
-  await chooseMenuItem(app, 'opening');
-  await win.getByTestId('opening-choose-photo').click();
-  await win
-    .getByTestId('media-picker')
-    .getByRole('button', { name: /Placeholder lamps/u })
-    .click();
-  await expect(win.getByTestId('opening-remove-photo')).toBeVisible();
-  await dialogShot('opening-dialog', 'manual-opening');
   // Not in Drashti's own folder, which it refuses.
   const drop = mkdtempSync(join(tmpdir(), 'Placeholder drop folder-'));
   writeFileSync(join(drop, 'Placeholder letter.odt'), 'placeholder');

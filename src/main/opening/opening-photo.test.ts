@@ -1,23 +1,21 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  OPENING_MOTION_FILE,
-  OPENING_MOTION_MAX_BYTES,
   OPENING_FILM_MAX_BYTES,
   OPENING_PHOTO_FILE,
   openingFilmPlace,
-  openingMotionPlace,
+  openingFilmsIn,
   openingPhotoPlace,
   openingPhotoThere,
 } from './opening-photo';
-import { OPENING_FILM_PARTS, OPENING_FILMS } from '../../shared/wallpapers/opening';
+import { openingsFolder, OPENINGS_DIR } from './opening-folder';
+import { OPENING_FILM_PARTS, type OpeningFilm } from '../../shared/wallpapers/opening';
 
 /*
- * Drashti's default opening photo (the owner's decision of 5 Nov 2026): where it is, beside an installed Drashti and in
- * the repository; a test's own picture instead, and never Drashti's in a test that gives none; packed beside the app
- * on the Mac and Windows both; and credited in LICENSES/opening. Generated files only: no test reads the photo.
+ * The owner's openings (alpha.33): their folder in the data folder, the photo and the films in it by their own names; and
+ * nothing of them in Drashti's package, the default photo in the repository neither. Generated files only.
  */
 
 const app = process.cwd();
@@ -30,48 +28,27 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
-describe('where the default opening photo is', () => {
-  it('beside an installed Drashti in its resources’ opening folder, and in the repository’s resources/opening', () => {
-    const resources = join('/Applications', 'Drashti.app', 'Contents', 'Resources');
-    expect(
-      openingPhotoPlace({
-        packaged: true,
-        resourcesPath: resources,
-        appPath: '',
-        test: undefined,
-        testing: false,
-      }),
-    ).toEqual({ dir: join(resources, 'opening'), file: join(resources, 'opening', 'default.jpg') });
-    expect(OPENING_PHOTO_FILE).toBe('default.jpg');
-    expect(
-      openingPhotoPlace({
-        packaged: false,
-        resourcesPath: '/nowhere',
-        appPath: app,
-        test: undefined,
-        testing: false,
-      }),
-    ).toEqual({
-      dir: join(app, 'resources', 'opening'),
-      file: join(app, 'resources', 'opening', 'default.jpg'),
-    });
+describe('the folder of the owner’s openings', () => {
+  it('is the data folder’s own, where it is there; not a file of its name, and nothing is made', async () => {
+    expect(await openingsFolder(dir)).toBeNull();
+    expect(await openingsFolder(join(dir, 'no-such-data'))).toBeNull();
+    expect(readdirSync(dir)).toEqual([]);
+    writeFileSync(join(dir, OPENINGS_DIR), 'x');
+    expect(await openingsFolder(dir)).toBeNull();
+    rmSync(join(dir, OPENINGS_DIR));
+    mkdirSync(join(dir, OPENINGS_DIR));
+    expect(await openingsFolder(dir)).toBe(join(dir, OPENINGS_DIR));
   });
+});
 
-  it('in a test, the test’s own picture (DRASHTI_TEST_OPENING_PHOTO); none without one; empty asks for Drashti’s own', () => {
-    const own = join(dir, 'placeholder-opening.png');
-    const at = { packaged: false, resourcesPath: '/nowhere', appPath: app };
-    expect(openingPhotoPlace({ ...at, test: own, testing: true })).toEqual({ dir, file: own });
-    // A test that gives no picture never sees Drashti's photo: none at all (the lamp).
-    expect(openingPhotoPlace({ ...at, test: undefined, testing: true })).toBeNull();
-    // Given empty, the switch is off: Drashti's own photo, found as Drashti finds it (a check of that, never kept).
-    expect(openingPhotoPlace({ ...at, test: '', testing: true })?.file).toBe(
-      join(app, 'resources', 'opening', 'default.jpg'),
-    );
+describe('the photo in it', () => {
+  it('is default.jpg', () => {
+    expect(openingPhotoPlace(dir)).toEqual({ dir, file: join(dir, OPENING_PHOTO_FILE) });
+    expect(OPENING_PHOTO_FILE).toBe('default.jpg');
   });
 
   it('is there only when its file is', () => {
     const file = join(dir, 'placeholder.png');
-    expect(openingPhotoThere(null)).toBe(false);
     expect(openingPhotoThere({ dir, file })).toBe(false);
     writeFileSync(file, Uint8Array.from([0x89, 0x50, 0x4e, 0x47]));
     expect(openingPhotoThere({ dir, file })).toBe(true);
@@ -81,62 +58,45 @@ describe('where the default opening photo is', () => {
   });
 });
 
-describe('the default photo’s push-in clip (alpha.28)', () => {
-  it('is beside the photo, in the same folder (a test’s own picture has none unless the test puts one there)', () => {
-    expect(OPENING_MOTION_FILE).toBe('default-motion.webm');
-    expect(openingMotionPlace({ dir, file: join(dir, 'placeholder.png') })).toEqual({
-      dir,
-      file: join(dir, 'default-motion.webm'),
-    });
-    expect(openingMotionPlace(null)).toBeNull();
+describe('the owner’s films, in the data folder of the computer they were put on', () => {
+  const put = (film: OpeningFilm, skip?: string, bytes = 8) => {
+    for (const part of OPENING_FILM_PARTS)
+      if (part !== skip) writeFileSync(openingFilmPlace(dir, film, part).file, new Uint8Array(bytes));
+  };
+
+  it('are none in an empty folder', () => {
+    expect(openingFilmsIn(dir)).toEqual([]);
   });
 
-  it('ships beside the photo, packed with it, small: at most a megabyte (its file is only measured, never read)', () => {
-    const yml = readFileSync(join(app, 'electron-builder.yml'), 'utf8');
-    expect(yml).toMatch(/filter:\n\s+- default\.jpg\n\s+- default-motion\.webm\n/u);
-    const size = statSync(join(app, 'resources', 'opening', OPENING_MOTION_FILE)).size;
-    expect(size).toBeGreaterThan(0);
-    expect(size).toBeLessThanOrEqual(OPENING_MOTION_MAX_BYTES);
-    expect(OPENING_MOTION_MAX_BYTES).toBe(1024 * 1024);
+  it('are those with all three files there, by their own names alone', () => {
+    put('space');
+    put('doors');
+    put('hole', 'lit');
+    for (const name of ['another.webm', 'another-dark.webp', 'another-lit.webp', 'default-motion.webm'])
+      writeFileSync(join(dir, name), new Uint8Array(8));
+    expect(openingFilmsIn(dir)).toEqual(['doors', 'space']);
+    expect(openingFilmPlace(dir, 'doors', 'dark')).toEqual({ dir, file: join(dir, 'doors-dark.webp') });
   });
 
-  it('is credited in LICENSES/opening as made from the photo', () => {
-    const credit = readFileSync(join(app, 'LICENSES', 'opening', 'README.md'), 'utf8');
-    expect(credit).toContain('default-motion.webm');
-  });
-});
-
-describe('the films as shipped', () => {
-  it('are there with their two pictures, small enough, packed beside the photo, credited, and where an installed Drashti looks', () => {
-    const yml = readFileSync(join(app, 'electron-builder.yml'), 'utf8');
-    const here = { packaged: false, resourcesPath: '/nowhere', appPath: app };
-    for (const film of OPENING_FILMS)
-      for (const part of OPENING_FILM_PARTS) {
-        const place = openingFilmPlace(here, film, part);
-        expect(openingPhotoThere(place), place.file).toBe(true);
-        const name = basename(place.file);
-        expect(statSync(place.file).size, name).toBeLessThanOrEqual(
-          part === 'film' ? OPENING_FILM_MAX_BYTES : 300_000,
-        );
-        expect(yml).toContain(`      - ${name}\n`);
-        expect(readFileSync(join(app, 'LICENSES', 'opening', 'README.md'), 'utf8')).toContain(name);
-        expect(openingFilmPlace({ ...here, packaged: true, resourcesPath: '/r' }, film, part)).toEqual({
-          dir: join('/r', 'opening'),
-          file: join('/r', 'opening', name),
-        });
-      }
+  it('are none with an empty or a too large file, or a folder in a file’s place', () => {
+    put('doors', undefined, 0);
+    put('hole', 'film');
+    writeFileSync(join(dir, 'hole.webm'), new Uint8Array(OPENING_FILM_MAX_BYTES + 1));
+    put('two', 'lit');
+    mkdirSync(join(dir, 'two-lit.webp'));
+    expect(openingFilmsIn(dir)).toEqual([]);
+    writeFileSync(join(dir, 'hole.webm'), new Uint8Array(OPENING_FILM_MAX_BYTES));
+    expect(openingFilmsIn(dir)).toEqual(['hole']);
   });
 });
 
-describe('the default opening photo as shipped', () => {
-  it('is packed beside the app on the Mac and Windows both, the photo alone (electron-builder.yml)', () => {
-    const yml = readFileSync(join(app, 'electron-builder.yml'), 'utf8');
-    // The top-level extraResources: every platform's package has it.
-    const top = /^extraResources:\n((?: {2}.*\n|\s*\n)+)/mu.exec(yml)?.[1] ?? '';
-    expect(top).toMatch(/- from: resources\/opening\n\s+to: opening\n\s+filter:\n\s+- default\.jpg\n/u);
+describe('the default opening photo in the repository', () => {
+  it('is there still, alone, and nothing of an opening is packed (electron-builder.yml)', () => {
+    expect(readdirSync(join(app, 'resources', 'opening'))).toEqual([OPENING_PHOTO_FILE]);
+    expect(readFileSync(join(app, 'electron-builder.yml'), 'utf8')).not.toMatch(/opening/iu);
   });
 
-  it('is credited to BAPS in LICENSES/opening, under no open licence, built in by the owner’s decision', () => {
+  it('is credited to BAPS in LICENSES/opening, under no open licence, by the owner’s decision', () => {
     const credit = readFileSync(join(app, 'LICENSES', 'opening', 'README.md'), 'utf8');
     expect(credit).toContain('BAPS');
     expect(credit).toContain('Swamishri');

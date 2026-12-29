@@ -74,35 +74,19 @@ export function comeIn31(
   });
 }
 
-/** What is on its way in stands where it is drawn, or goes on from there; what was ended is left alone. */
-export function holdParts31(held: boolean): void {
-  const [now, does] = held ? (['running', 'pause'] as const) : (['paused', 'play'] as const);
-  for (const each of playing) if (each.playState === now) each[does]();
-}
-
 /**
  * A part that slides to its place whole: at its full strength in half the time, so that the way it comes is seen and not
  * only that it is there.
  */
-export function slideIn31(
-  node: Element,
-  transform: string,
-  delay: number,
-  ms: number,
-  easing?: string,
-): void {
+function slideIn31(node: Element, transform: string, delay: number, ms: number): void {
   comeIn31(node, { opacity: 0 }, delay, ms / 2);
-  comeIn31(node, { transform }, delay, ms, easing);
+  comeIn31(node, { transform }, delay, ms);
 }
 
-/**
- * Rows in their order, each with whether it may be drawn lower than it is; `rise` below nothing falls into place, the
- * first of them `after` so long.
- */
+/** Rows in their order, each with whether it may be drawn lower than it is; `rise` below nothing falls into place. */
 export function cascadeRows31(
   rows: readonly { row: Element; stays?: boolean }[],
   rise: number = CASCADE31.rise,
-  after = 0,
 ): boolean {
   if (rows.length === 0 || plain31() || !flourish31()) return false;
   const plan = rows.map(({ row, stays = false }, i) => ({
@@ -119,7 +103,7 @@ export function cascadeRows31(
       })),
   }));
   plan.forEach(({ row, shows, parts }, i) => {
-    const delay = after + paced31(cascadeDelay31(i));
+    const delay = paced31(cascadeDelay31(i));
     // A row of the show keeps its own ground and edge as they are: only what is drawn on it comes in.
     const from = new Map<Element, Keyframe>(shows ? [] : [[row, { opacity: 0 }]]);
     for (const { part, stays } of parts)
@@ -143,20 +127,20 @@ export const BENTO31 = { cards: 6, step: 45, ms: 260, over: 16, turn: 0.9, near:
 const CARDS31 = '.today-card, .today-recent > li, .today-quick > li';
 /** When a card starts: six one after another, the rest with the sixth. */
 export const bentoDelay31 = (card: number): number => Math.min(card, BENTO31.cards - 1) * BENTO31.step;
-export function layToday31(after = 0): boolean {
+export function layToday31(): boolean {
   const cards = document.querySelectorAll(`[data-today] :is(${CARDS31})`);
   if (cards.length === 0 || plain31() || !flourish31()) return false;
   cards.forEach((card, i) => {
     const { cards: most, over, near, turn, ms } = BENTO31;
     const transform = `translateY(-${String(over)}px) scale(${String(near)}) rotate(${String(i % 2 === 0 ? -turn : turn)}deg)`;
-    if (i < most) slideIn31(card, transform, after + bentoDelay31(i), ms);
-    else comeIn31(card, { opacity: 0 }, after + bentoDelay31(i), ms);
+    if (i < most) slideIn31(card, transform, bentoDelay31(i), ms);
+    else comeIn31(card, { opacity: 0 }, bentoDelay31(i), ms);
   });
   return true;
 }
 
 /** The rows of a list in sight, from its first. */
-export function seenRows31(list: HTMLElement): { row: Element; stays: boolean }[] {
+function seenRows31(list: HTMLElement): { row: Element; stays: boolean }[] {
   const middle = list.querySelectorAll(MIDDLE31);
   const all =
     middle.length > 0 ? middle : list.querySelectorAll('li:not([aria-hidden="true"], [role="none"], li li)');

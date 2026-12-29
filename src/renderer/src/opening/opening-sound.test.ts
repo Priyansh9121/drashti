@@ -4,7 +4,7 @@ import { openingSound } from './opening-sound';
 
 /*
  * The opening pack's sound played from its own bytes (alpha.28, a28-hidden; P10, macp9): Main reads the kept copy and
- * gives it to the page through the bridge, Web Audio decodes it, and a buffer source plays it under the two seconds'
+ * gives it to the page through the bridge, Web Audio decodes it, and a buffer source plays it under its second's
  * gentle curve. Until alpha.27 it was an <audio> element fed into Web Audio; on CI's Mac a launch's media were held
  * about 15-16 s (until the GPU process said which video decoders it has), and the opening's element, made inside that
  * hold, stayed at readyState 0: silent. Web Audio's own decoding waits on no media pipeline. Its volume, fade, end and
@@ -118,7 +118,7 @@ const context = () => {
   return c;
 };
 const mark = () => made.find((e) => 'openingSound' in e.dataset);
-/** The two seconds' shaping gain: the one given the curve. */
+/** Its second's shaping gain: the one given the curve. */
 const shape = () => context().gains.find((g) => g.gain.curves.length > 0);
 /** Promises settled (the bridge's answer, the decoding). */
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -184,7 +184,7 @@ describe('the opening’s sound, played from its own bytes through Web Audio (al
     expect(context().decoded).toEqual([BYTES]);
   });
 
-  it('start(): plays from the file’s start at once, under the two seconds’ gentle curve on the audio clock, and stops at their end', async () => {
+  it('start(): plays from the file’s start at once, under its second’s gentle curve on the audio clock, and stops at its end', async () => {
     const player = openingSound(openingSoundUrl(SHA));
     await settle();
     player?.start();
@@ -234,7 +234,7 @@ describe('the opening’s sound, played from its own bytes through Web Audio (al
     expect(context().sources).toEqual([]);
   });
 
-  it('a file shorter than two seconds: its curve over the file’s own length', async () => {
+  it('a file shorter than its second: its curve over the file’s own length', async () => {
     const player = openingSound(openingSoundUrl(SHA));
     context().decode = () => Promise.resolve({ duration: 0.8 });
     await settle();
@@ -277,7 +277,7 @@ describe('the opening’s sound, played from its own bytes through Web Audio (al
     expect(mark()?.inPage).toBe(false);
   });
 
-  it('its mark in the page, for the tests: its level as it sounds, where it is in its file, and done after its two seconds', async () => {
+  it('its mark in the page, for the tests: its level as it sounds, where it is in its file, and done after its second', async () => {
     const player = openingSound(openingSoundUrl(SHA));
     expect(mark()?.inPage).toBe(true);
     expect(mark()?.hidden).toBe(true);
@@ -295,7 +295,7 @@ describe('the opening’s sound, played from its own bytes through Web Audio (al
     await vi.advanceTimersByTimeAsync(50);
     expect(mark()?.dataset['state']).toBe('done');
     expect(mark()?.dataset['level']).toBe('-100');
-    // Where it stopped: its two seconds, never further.
+    // Where it stopped: its second, never further.
     expect(Number(mark()?.dataset['at'])).toBeCloseTo(OPENING_MS / 1000, 5);
   });
 

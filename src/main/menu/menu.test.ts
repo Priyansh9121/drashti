@@ -182,6 +182,26 @@ describe('File (Session 54, E5)', () => {
   });
 });
 
+describe('File › Sign-In Page (alpha.33)', () => {
+  it.each(PLATFORMS)(
+    'ticks what stands behind the card, and a press on the other asks for it (%s)',
+    (platform) => {
+      const asked: string[] = [];
+      on(platform, () => {
+        installMenu({
+          ...actions('pro').a,
+          signInGround: { chosen: 'earth', choose: (ground) => asked.push(ground) },
+        });
+      });
+      expect(item('sign-in-page')).toMatchObject({ label: 'Sign-In Page' });
+      expect(item('sign-in-page-earth')).toMatchObject({ label: 'The Earth', checked: true });
+      expect(item('sign-in-page-doors')).toMatchObject({ label: 'The Mandir’s Doors', checked: false });
+      (item('sign-in-page-doors')?.click as (() => void) | undefined)?.();
+      expect(asked).toEqual(['doors']);
+    },
+  );
+});
+
 describe('File › Opening… (Session 55, the opening as Drashti starts)', () => {
   it.each(PLATFORMS)(
     'is Pro Mode’s, and opens the window’s Opening; Simple Mode has none (%s)',
@@ -196,6 +216,11 @@ describe('File › Opening… (Session 55, the opening as Drashti starts)', () =
       (opening?.click as (() => void) | undefined)?.();
       expect(opened).toEqual([true]);
       on(platform, () => setUp('simple'));
+      expect(item('opening')).toBeUndefined();
+      // Nor on any computer without the owner's openings.
+      on(platform, () => {
+        installMenu({ ...actions('pro').a, opening: null });
+      });
       expect(item('opening')).toBeUndefined();
     },
   );

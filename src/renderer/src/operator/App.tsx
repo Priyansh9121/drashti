@@ -121,7 +121,9 @@ import { CalendarDialog } from '../calendar/CalendarDialog';
 import { isTyping, useKeymap } from './keys/useKeymap';
 import { KeepScreensQuestion } from './top-bar/KeepScreens';
 import { connectKeepScreens } from './top-bar/keep-screens-store';
+import type { OperatorMode } from '../../../shared/controls/mode';
 import { connectMode, useMode } from './top-bar/mode-store';
+import { startToday } from './today/today-store';
 import { connectSingleKeys, useSingleKeys } from './keys/single-keys-store';
 import { closeProDialogs } from './start/pro-dialogs';
 import { useStartMarks } from './start/start-marks';
@@ -138,8 +140,38 @@ import { connectNetwork, useNetwork } from '../network/network-store';
 import { ChatSection } from '../chat/ChatSection';
 import { connectStream, useStream } from '../stream/stream-store';
 
-// The window is still opening until its first data is in: taken as this code loads (ui/movement/motion.ts).
+// The window is still opening until its first data is in and drawn: taken as this code loads (ui/movement/motion.ts).
 const firstData = holdOpening();
+let readFirst: () => void = () => undefined;
+const firstRead = new Promise<void>((resolve) => {
+  readFirst = resolve;
+});
+/** The window is drawn by then, whatever has not been read yet (ms). */
+const FIRST_READ_MS = 2000;
+
+/**
+ * Whether what the first drawing shows has been read: the library, the playlists and, in Pro Mode, whether Today greets.
+ * Drawn before it, an older iMac showed the empty library's page, then the real one, then Today, within 0.3 s (its
+ * recording, 29 Dec 2026).
+ */
+function useFirstRead(mode: OperatorMode | null): boolean {
+  const [read, setRead] = useState(false);
+  useEffect(() => {
+    if (mode === null) return;
+    const done = () => {
+      setRead(true);
+    };
+    const limit = setTimeout(done, FIRST_READ_MS);
+    void Promise.all([firstRead, mode === 'pro' ? startToday() : null]).then(done);
+    return () => {
+      clearTimeout(limit);
+    };
+  }, [mode]);
+  useEffect(() => {
+    if (read) void firstRead.then(firstData);
+  }, [read]);
+  return read;
+}
 
 /** Everything that keeps the window up to date, connected once as it opens. */
 function useConnections(setInfo: (info: AppInfo) => void): void {
@@ -175,7 +207,7 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     connectQuickBar();
     void startMidi();
     // The window opens settled with what its first data shows (ui/movement/motion.ts).
-    void Promise.allSettled([loadLibrary(), loadTree()]).then(firstData);
+    void Promise.allSettled([loadLibrary(), loadTree()]).then(readFirst);
     // Edit > Undo: in a field with something typed, the typing (ui/panels/edit-undo.ts); elsewhere it brings back
     // the last removal, or in Simple Mode puts back what Clear all took down while Put it back is offered, else (Session
     // 55, Part 18: Simple Mode deletes, renames and drags its playlist's rows too) brings back the last of those.
@@ -250,18 +282,12 @@ export function App() {
   // there: from the bar, which each mode draws for itself, its mark on <html> went and came back at every change of Pro
   // and Simple, and each time every icon, key and button was styled again.
   useLayoutEffect(() => connectKeyHints(window), []);
-  // The mode may be known already (main.tsx asks): drawn only once the rest is asked for too, so its answers come
-  // while the window draws, not after.
-  const [asked, setAsked] = useState(false);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the draw waits for the questions above, not for time
-    setAsked(true);
-  }, []);
+  const read = useFirstRead(mode);
   // Rare dialogs' and panels' chunks once the window has drawn and is idle (LazyDialogs.tsx).
   useDialogsWarm();
   // Where its start's time went, for the log (question 36 of Session 54).
-  useStartMarks(mode !== null, keysKnown, info !== null, asked);
-  if (mode === null || !keysKnown || !asked) return null;
+  useStartMarks(mode !== null, keysKnown, info !== null, read);
+  if (mode === null || !keysKnown || !read) return null;
   return (
     <>
       <PersistentLive>

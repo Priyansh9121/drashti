@@ -13,7 +13,7 @@ import { PlacedInParent } from '../../render/slide/Placed';
 import { Scene } from '../../render/Scene';
 import { type PipBand, PIP_NO_BAND } from '../../render/pip-box/pip';
 import { SceneBoundary } from '../../render/SceneBoundary';
-import { LIVE_WAITS, openingGone } from '../../opening/opening-order';
+import { LIVE_WAITS, openingGone } from '../../opening/opening-gone';
 import { WarmUp } from '../../render/warm-up/LazyWarmUp';
 import type { WarmUpEnd } from '../../render/warm-up/WarmUp';
 import { loadOnceDrawnAndIdle } from '../../render/warm-up/once-drawn-idle';
@@ -172,7 +172,7 @@ export function LivePreview({
   // answered, once the hall's screens have warmed up. Asked once the window has drawn and is idle, as the warm-up itself
   // comes (LazyWarmUp.tsx): the hall's have begun theirs by then. A test that keeps the warm-up drawn still sees it.
   const [asked, setAsked] = useState(HOLD_WARM_UP);
-  // Nor before the opening has gone (opening/opening-order.ts), nor while somebody is at work in the window: it gives way
+  // Nor before the opening has gone (opening/opening-gone.ts), nor while somebody is at work in the window: it gives way
   // to them to its end (render/warm-up/still-turn.ts).
   const box = useRef<HTMLDivElement>(null);
   const [tilesUnder, setTilesUnder] = useState<HTMLElement | null>(null);

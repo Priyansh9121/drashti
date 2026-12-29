@@ -1,6 +1,6 @@
 # Settings and appearance
 
-How Drashti looks on this computer, how it opens, and what it does by itself: backups, a drop folder, events for other programs and decks. Most are under **File** and **View** in the menu bar, in Pro Mode. On Windows, **File › Run Ahead of Other Programs** keeps Drashti ahead of other programs on a busy computer.
+How Drashti looks on this computer, and what it does by itself: backups, a drop folder, events for other programs and decks. Most are under **File** and **View** in the menu bar, in Pro Mode. On Windows, **File › Run Ahead of Other Programs** keeps Drashti ahead of other programs on a busy computer.
 
 ## Arrangement
 
@@ -137,23 +137,6 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 3. The computer's own setting to reduce motion means **Reduced**, whatever is chosen. The window says so under **Motion**.
 
 ![The Appearance window: the sun switch at its top, then Motion and Moving](../screenshots/appearance-motion.png)
-
-## The opening
-
-**What it is.** One second of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. With **Motion** set to **Bold**, the window puts itself together as the photo clears; you can use it at once. The computer's setting to reduce motion, or **Motion** set to **Reduced**, keeps the photo still. Any key, click or tap ends it at once.
-
-**When you would use it.** To open with the mandir's own photo.
-
-**How:**
-
-1. Choose **File**, then **Opening…**
-2. Tick **Play the opening as Drashti starts**.
-3. Press **Choose a photo from Media…** and choose a picture you imported.
-4. Or, under **What plays**, press a film: **The mandir’s doors** open to a diya’s light; in **Black hole** you fall into its dark; in **Two worlds** another Earth comes near over a sea of clouds; in **Space flight** you fly from the Moon to India.
-5. Press **Play the preview** to see it.
-6. Under **The sign-in page**, choose what stands behind the card where people sign in: **The Earth** or **The mandir’s doors**.
-
-![File › Opening…: the photo, its preview and whether it plays](../screenshots/manual-opening.png)
 
 ## Backing up the library
 

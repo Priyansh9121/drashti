@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Art, ART_SLOTS, DARK_ONLY } from './Art';
+import { Art, ART_SLOTS } from './Art';
 
 /*
  * Drashti's own art (alpha.28, ui29 P13): its slots (tests/rules/code/art-files.test.ts checks their files), and a place with
@@ -12,13 +12,11 @@ describe('Drashti’s art', () => {
     expect([...ART_SLOTS]).toEqual([
       'emblem-topbar',
       'emblem-welcome',
-      'emblem-opening',
       'empty',
       'empty-compact',
       'empty-start',
       'about',
     ]);
-    expect([...DARK_ONLY]).toEqual(['emblem-opening']);
   });
 
   it('first draws the drawing it always had in the place’s box, and no picture', () => {

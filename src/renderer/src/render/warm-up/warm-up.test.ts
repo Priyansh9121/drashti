@@ -14,8 +14,6 @@ import type { SlideLayer } from '../../../../shared/engine/state';
 import { MOVEMENTS } from '../../../../shared/controls/looks';
 import { WORD_MOVES31 } from '../../../../shared/slides/transition-registry';
 import { TRANSITION_KINDS } from '../../../../shared/slides/model';
-import { OPENING_START_HOLD_MS } from '../../../../shared/wallpapers/opening';
-import { LIVE_WAITS, windowWarms } from '../../opening/opening-order';
 import { deckTransitionFrame, deckWipeShows, wipeSlideMask } from '../transition/transition-frame';
 import {
   handOverWarmUp,
@@ -23,7 +21,6 @@ import {
   primeNativeCovers,
   type WarmScene,
   type WarmUpEnd,
-  WARM_UP_LONGEST_MS,
   warmScenes,
 } from './WarmUp';
 
@@ -377,20 +374,6 @@ describe('the warm-up', () => {
         `after ${String(gap)} ms`,
       ).toEqual([]);
     }
-  });
-});
-
-describe('the warm-up and the opening (Session 59)', () => {
-  it('the opening waits for the window’s warm-up as long as it can last, its cap then its last step, so its two seconds never share the GPU with it', () => {
-    // The window's limit (Session 58, C4: Q57-32) outlasted the cap alone; the last step after it (X24, fault 2) came
-    // later. On CI's Mac the warm-up reached its cap, and the opening moved for 17 frames while that step still ran
-    // (opening-timing.spec.ts:243, Session 59's final quick check).
-    expect(OPENING_START_HOLD_MS).toBeGreaterThan(WARM_UP_LONGEST_MS);
-  });
-
-  it('with a hall screen here that is two warm-ups in turn, longer than it holds: so it never waits for the window’s, which begins once it has gone (alpha.31)', () => {
-    expect(2 * WARM_UP_LONGEST_MS).toBeGreaterThan(OPENING_START_HOLD_MS);
-    expect(windowWarms([LIVE_WAITS])).toBe(false);
   });
 });
 

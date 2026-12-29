@@ -2,6 +2,7 @@ import type { MenuItemConstructorOptions } from 'electron';
 import { DECK_ANIMATIONS_LABEL } from '../import/deck/deck-setting';
 import { Menu } from 'electron';
 import { packaged } from '../app/switches';
+import { SIGN_IN_GROUNDS, type SignInGround } from '../../shared/access/sign-in-ground';
 import type { OperatorAction } from '../../shared/controls/keymap';
 import { KEYMAP, toAccelerator } from '../../shared/controls/keymap';
 import type { OperatorMode } from '../../shared/controls/mode';
@@ -17,6 +18,22 @@ export interface PriorityItem {
   ahead: boolean;
   toggle: () => void;
 }
+
+const GROUND_NAMES: Record<SignInGround, string> = { earth: 'The Earth', doors: 'The Mandir’s Doors' };
+
+const signInItem = (at: NonNullable<MenuActions['signInGround']>): MenuItemConstructorOptions => ({
+  id: 'sign-in-page',
+  label: 'Sign-In Page',
+  submenu: SIGN_IN_GROUNDS.map((ground) => ({
+    id: `sign-in-page-${ground}`,
+    label: GROUND_NAMES[ground],
+    type: 'checkbox',
+    checked: ground === at.chosen,
+    click: () => {
+      at.choose(ground);
+    },
+  })),
+});
 
 const priorityItem = (p: PriorityItem): MenuItemConstructorOptions => ({
   id: 'run-ahead',
@@ -118,8 +135,10 @@ export interface MenuActions {
   eventsOut: () => void;
   /** File > Drop Folder… (Session 28). */
   dropFolder: () => void;
-  /** File › Opening… (Session 55): the photos and lines Drashti opens with, and whether it does. */
-  opening: () => void;
+  /** File › Opening…: the owner's openings, where they are (opening/openings.ts); left out (or null) everywhere else. */
+  opening?: (() => void) | null;
+  /** File › Sign-In Page: what stands behind the card where people sign in, one ticked (access/sign-in-ground.ts). */
+  signInGround?: { chosen: SignInGround; choose: (ground: SignInGround) => void };
   /** Help > Check for Updates… (Session 14, Pro Mode only). */
   checkForUpdates: () => void;
   /** Help > Keyboard Shortcuts… (Session 25, Pro Mode only): the keys sheet. */
@@ -321,7 +340,8 @@ export function installMenu(actions: MenuActions): void {
                   ]
                 : []),
               { id: 'events-out', label: 'Events Out…', click: actions.eventsOut },
-              { id: 'opening', label: 'Opening…', click: actions.opening },
+              ...(actions.opening ? [{ id: 'opening', label: 'Opening…', click: actions.opening }] : []),
+              ...(actions.signInGround ? [signInItem(actions.signInGround)] : []),
               { type: 'separator' },
               { id: 'use-as-node', label: 'Use This Computer as a Node…', click: actions.useAsNode },
               ...(actions.priority

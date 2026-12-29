@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { approvedToken, newStandIn, PLACEHOLDER_PERSON } from '../helpers/access';
-import { launchApp, lockPage } from '../helpers/helpers';
+import { chooseMenuItem, launchApp, lockPage, operatorPage, operatorReady } from '../helpers/helpers';
 
 /*
  * The Earth behind the access page's card (access/AccessWorld.tsx), in the real lock window: a film of one day over India,
@@ -266,5 +266,35 @@ test('the mandir’s doors stand there where they are chosen: ajar as the list i
     ).toBe(0);
   } finally {
     await still.app.close();
+  }
+});
+
+test('File › Sign-In Page chooses between the two, on every computer, and the sign-in page has it at the next start', async () => {
+  const { app, userData } = await launchApp();
+  const chosen = () =>
+    app.evaluate(({ Menu }) =>
+      ['earth', 'doors'].filter(
+        (ground) => Menu.getApplicationMenu()?.getMenuItemById(`sign-in-page-${ground}`)?.checked,
+      ),
+    );
+  try {
+    await operatorReady(await operatorPage(app));
+    expect(await chosen()).toEqual(['earth']);
+    // The one ticked, pressed again, stays ticked.
+    for (const ground of ['doors', 'doors', 'earth', 'doors']) {
+      await chooseMenuItem(app, `sign-in-page-${ground}`);
+      await expect.poll(chosen).toEqual([ground]);
+    }
+  } finally {
+    await app.close();
+  }
+  // That computer again, not let in any more.
+  const out = mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
+  copyFileSync(join(userData, 'drashti-sign-in.json'), join(out, 'drashti-sign-in.json'));
+  const { app: again } = await launchApp({ ...CHIP, ...HELD }, out, { as: 'locked' });
+  try {
+    await expect(world(await lockPage(again))).toHaveAttribute('data-ground', 'doors');
+  } finally {
+    await again.close();
   }
 });

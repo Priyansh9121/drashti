@@ -62,6 +62,8 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ![The lock screen once access is asked for with a placeholder Gmail: waiting for approval](../screenshots/lock-request.png)
 
+Behind the card there is the Earth. Once you are in, **File**, then **Sign-In Page** (Pro Mode), can have **The Mandir’s Doors** there instead: they open as a person is let in.
+
 ## Ready? before the sabha
 
 **What it is.** **Ready?**, in the **Tools** menu at the top of the screen (Pro Mode), checks eight things at once: the screens, the sound output, the video input, access, the playlist's files, the charger, sleep and notifications. What needs a look comes first, in an amber box with what to do. The rest is a plain list with ticks.

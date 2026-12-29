@@ -9,25 +9,16 @@ import { makeOpeningCopies } from './copies';
  */
 
 export const useOpening = create<{
-  open: boolean;
   view: OpeningView | null;
   problem: string | null;
   /** Load the opening pack… is under way. */
   loading: boolean;
-}>(() => ({ open: false, view: null, problem: null, loading: false }));
-
-let connected = false;
-
-export function connectOpening(): void {
-  if (connected) return;
-  connected = true;
-  window.drashti.opening.onOpen(openOpening);
-}
+}>(() => ({ view: null, problem: null, loading: false }));
 
 /** Ask again how it stands (after a copy is made, say). */
 async function refresh(): Promise<void> {
   const view = await window.drashti.opening.view();
-  if (useOpening.getState().open) useOpening.setState({ view });
+  if (useOpening.getState().view) useOpening.setState({ view });
 }
 
 /** Make the copy the view's photo is waiting for. */
@@ -41,14 +32,14 @@ function makeCopies(view: OpeningView): void {
 
 export function openOpening(): void {
   void window.drashti.opening.view().then((view) => {
-    useOpening.setState({ open: true, view, problem: null });
+    useOpening.setState({ view, problem: null });
     // A copy not made yet (the window closed while it was being made, say) is made now.
     makeCopies(view);
   });
 }
 
 export function closeOpening(): void {
-  useOpening.setState({ open: false, view: null, problem: null, loading: false });
+  useOpening.setState({ view: null, problem: null, loading: false });
 }
 
 /** Take what a change answered: its view (and the copy it now waits for), or why not. */

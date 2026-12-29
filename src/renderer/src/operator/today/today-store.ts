@@ -42,7 +42,7 @@ export function showToday(): void {
   useToday.setState({ shown: true });
   void readToday();
   // It is in the page by the next frame, and its cards are laid there from the first one it is seen in.
-  if (comes) requestAnimationFrame(() => layToday31());
+  if (comes) requestAnimationFrame(layToday31);
 }
 
 /** The middle's own content again. */
@@ -138,15 +138,20 @@ function decide(): void {
     useToday.setState({ shown: true });
 }
 
-let started = false;
+let started: Promise<void> | null = null;
 
-/** Once a page, as the operator window starts (Pro Mode's middle). */
-export function startToday(): void {
-  if (started) return;
-  started = true;
+/** Once a page, as Pro Mode starts in it: resolved once Today is decided. */
+export const startToday = (): Promise<void> => (started ??= greet());
+
+function greet(): Promise<void> {
   // The window keeps opening until Today's read and the show's first state are in (the library and the playlists
   // are App.tsx's hold), so Today is decided before it opens.
-  const release = holdOpening();
+  const open = holdOpening();
+  let known: () => void = () => undefined;
+  const release = () => {
+    open();
+    known();
+  };
   let read = false;
   const offs: (() => void)[] = [];
   const check = () => {
@@ -177,4 +182,7 @@ export function startToday(): void {
     },
     true,
   );
+  return new Promise((resolve) => {
+    known = resolve;
+  });
 }

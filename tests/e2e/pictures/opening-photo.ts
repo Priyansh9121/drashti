@@ -2,10 +2,9 @@ import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
 /*
- * The tests' own default opening photo (the owner's decision of 5 Nov 2026). No test ever shows Drashti's own photo:
- * tests/global-setup.ts makes this placeholder once a run, and every Drashti a test starts shows it instead
- * (DRASHTI_TEST_OPENING_PHOTO, which a packaged Drashti never reads; a test can give a picture of its own). Two flat
- * colours, made here as the run starts: nothing is committed.
+ * The tests' own opening photo. No test ever shows a real one: tests/global-setup.ts makes this placeholder once a run
+ * (opening-folder.ts puts it where a test's Drashti finds it). Two flat colours, made here as the run starts: nothing is
+ * committed.
  */
 
 /** Its size, so a test can tell that it is the picture shown. */

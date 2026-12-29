@@ -40,7 +40,7 @@ vi.mock('./diagnostics-mark', () => ({ diagnosticsMarked: () => false, keepTitle
 vi.mock('./web-preferences', () => ({
   secureWebPreferences: () => ({ sandbox: true, nodeIntegration: false }),
 }));
-import { createOperatorWindow } from './operator-window';
+import { createOperatorWindow, operatorDrawn, SHOWN_BY_MS } from './operator-window';
 
 beforeEach(() => {
   fakes.windows.length = 0;
@@ -86,10 +86,52 @@ describe('its first show', () => {
     return { win, ready: () => ready?.() };
   };
 
-  it('comes in the very moment it is ready at an ordinary start', () => {
-    createOperatorWindow('#000000');
+  const OPENS_ON = { field: '#f6ead3', photo: 'drashti-media://opening-default/photo' };
+
+  it('comes in the very moment it is ready with the opening’s photo on it', () => {
+    createOperatorWindow('#000000', OPENS_ON);
     const { win, ready } = made();
     expect(win.show).not.toHaveBeenCalled();
+    ready();
+    expect(win.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no opening, comes as its page has drawn its first picture, and never empty before it', () => {
+    vi.useFakeTimers();
+    try {
+      createOperatorWindow('#000000');
+      const { win, ready } = made();
+      // Chromium calls a page with nothing on it yet ready too.
+      ready();
+      vi.advanceTimersByTime(SHOWN_BY_MS - 1);
+      expect(win.show).not.toHaveBeenCalled();
+      operatorDrawn(win.webContents as never);
+      expect(win.show).toHaveBeenCalledTimes(1);
+      // Once: the limit and a second word do nothing more.
+      vi.advanceTimersByTime(60_000);
+      operatorDrawn(win.webContents as never);
+      expect(win.show).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a page that never says so is shown all the same, soon after it is ready', () => {
+    vi.useFakeTimers();
+    try {
+      createOperatorWindow('#000000');
+      const { win, ready } = made();
+      ready();
+      vi.advanceTimersByTime(SHOWN_BY_MS);
+      expect(win.show).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('takes the lock window’s place in the very moment it is ready', () => {
+    createOperatorWindow('#000000', null, undefined, false, true);
+    const { win, ready } = made();
     ready();
     expect(win.show).toHaveBeenCalledTimes(1);
   });
@@ -97,7 +139,7 @@ describe('its first show', () => {
   it('is left to firstShow where one is given, and a window closed meanwhile is not shown', () => {
     for (const gone of [false, true]) {
       let show: () => void = () => undefined;
-      createOperatorWindow('#000000', undefined, null, (run) => {
+      createOperatorWindow('#000000', OPENS_ON, (run) => {
         show = run;
       });
       const { win, ready } = made();
@@ -112,11 +154,12 @@ describe('its first show', () => {
   // alpha.33: closed as it filled the display, it came back small.
   it('fills its display again, its page laid out for that from the start, with a size of its own to go back to', () => {
     fakes.area = { x: 0, y: 25, width: 2048, height: 1127 };
-    createOperatorWindow('#000000', undefined, null, undefined, true);
+    createOperatorWindow('#000000', null, undefined, true);
     expect(fakes.windows.at(-1)).toMatchObject(fakes.area);
     const { win, ready } = made();
     expect(win.maximize).not.toHaveBeenCalled();
     ready();
+    operatorDrawn(win.webContents as never);
     expect(win.setBounds).toHaveBeenCalledWith({ x: 304, y: 139, width: 1440, height: 900 });
     const [put, filled, shown] = [win.setBounds, win.maximize, win.show].map(
       (call) => call.mock.invocationCallOrder[0] ?? 0,
@@ -129,10 +172,11 @@ describe('its first show', () => {
   it('fills the display it was moved to meanwhile, never the one it was moved from', () => {
     fakes.area = { x: 0, y: 0, width: 1920, height: 1040 };
     fakes.free = { x: 1920, y: 25, width: 1470, height: 864 };
-    createOperatorWindow('#000000', undefined, null, undefined, true);
+    createOperatorWindow('#000000', null, undefined, true);
     const { win, ready } = made();
     win.getBounds.mockReturnValue(fakes.free);
     ready();
+    operatorDrawn(win.webContents as never);
     expect(win.setBounds).toHaveBeenCalledExactlyOnceWith({ x: 1935, y: 25, width: 1440, height: 864 });
     expect(win.maximize).toHaveBeenCalledOnce();
   });
