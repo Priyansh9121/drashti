@@ -105,7 +105,8 @@ test('words typed while the slide editor saves to close keep it open, and are sa
     await expect.poll(async () => (await held(win, id))[0]?.words).toBe('Placeholder 1 first');
     await expect(editor.getByTestId('editor-saved')).toHaveText('Not saved yet');
     await ed.keyboard.type(' and on');
-    await ed.keyboard.press(`${MOD}+Enter`);
+    // Its window may be gone before the key is up again; that it closes is asked next.
+    await ed.keyboard.press(`${MOD}+Enter`).catch(() => undefined);
     await slideEditorClosed(app);
     expect((await held(win, id)).map((s) => s.words)).toEqual([
       'Placeholder 1 first',
