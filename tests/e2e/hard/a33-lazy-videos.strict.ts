@@ -36,7 +36,8 @@ const pictures = (win: Page) =>
       all.map(async (place) => {
         const name = place.querySelector('[role="slider"]')?.getAttribute('aria-label') ?? '';
         const shown = place.querySelector('img');
-        const said = (what: string) => `${name.replace('Browse frames of ', '')}: ${what}`;
+        const said = (what: string) =>
+          `${name.replace('Browse frames of ', '').replace('.mp4', '')}: ${what}`;
         if (!shown || shown.getClientRects().length === 0 || !(shown.complete && shown.naturalWidth > 0))
           return said('none');
         const img = new Image();
