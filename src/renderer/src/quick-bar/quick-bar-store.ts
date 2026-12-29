@@ -5,6 +5,7 @@ import { fillMessage } from '../../../shared/messages-and-timers/messages';
 import { playOrder } from '../../../shared/playlists/order';
 import { getCurrentEngineState } from '../engine/engine-store';
 import type { FileTarget } from '../files/file-menu';
+import { atOnce } from '../library/undo/at-once';
 import { dispatch, goLive, playItem, runInTurn, useNotice } from '../operator/actions';
 import { itemOrder } from '../playlists/rows/rows';
 import type { MenuEntry } from '../ui/dialogs/Menu';
@@ -20,18 +21,22 @@ import { Pin, PinOff } from '../ui/drawing/icons';
 
 export const useQuickBar = create<{ pins: QuickPin[] }>(() => ({ pins: [] }));
 
+/** The pins as Main has them, and laid over them what is on its way there. */
+const bar = atOnce<QuickPin[]>(
+  () => useQuickBar.getState().pins,
+  (pins) => {
+    useQuickBar.setState({ pins });
+  },
+);
+
 let connected = false;
 
 /** The bar as the library keeps it, and every change to it, from the window's start. */
 export function connectQuickBar(): void {
   if (connected) return;
   connected = true;
-  window.drashti.quickBar.onChanged((pins) => {
-    useQuickBar.setState({ pins });
-  });
-  void window.drashti.quickBar.view().then((pins) => {
-    useQuickBar.setState({ pins });
-  });
+  window.drashti.quickBar.onChanged(bar.told);
+  void window.drashti.quickBar.view().then(bar.told);
 }
 
 const say = (text: string) => {
@@ -39,9 +44,13 @@ const say = (text: string) => {
 };
 
 async function save(pins: QuickPin[]): Promise<void> {
-  const result = await window.drashti.quickBar.set(pins);
-  if (result.ok) useQuickBar.setState({ pins: result.pins });
-  else say(result.message);
+  const { answer } = bar.change(
+    () => pins,
+    () => window.drashti.quickBar.set(pins),
+    { refused: say },
+  );
+  const result = await answer;
+  if (result.ok) bar.told(result.pins);
 }
 
 export function isPinned(pin: QuickPin): boolean {
