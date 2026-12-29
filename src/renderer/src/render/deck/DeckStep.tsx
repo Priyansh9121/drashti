@@ -731,7 +731,10 @@ function DeckStepLive({
           onFrame={() => {
             setHoldReady(true);
           }}
-          onError={() => undefined}
+          // Failed as it went round (its decoder gone with a GPU process): the step's last frame again, never black.
+          onError={() => {
+            setHoldReady(false);
+          }}
           role="hold"
         />
       )}
