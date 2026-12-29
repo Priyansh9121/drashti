@@ -175,15 +175,7 @@ function ProjectorPreview({ group }: { group: ScreenGroupConfig | null }) {
   );
 }
 
-function ProjectorCard({
-  groups,
-  toGroup,
-  onClose,
-}: {
-  groups: ScreenGroupConfig[];
-  toGroup: (id: string) => void;
-  onClose: () => void;
-}) {
+function ProjectorCard({ groups, toGroup }: { groups: ScreenGroupConfig[]; toGroup: (id: string) => void }) {
   const showing = useShowing(groups);
   const first = groups[0] ?? null;
   const settings = useGroupLook(first?.id ?? null);
@@ -219,15 +211,7 @@ function ProjectorCard({
   );
 }
 
-function StageCard({
-  groups,
-  toGroup,
-  onClose,
-}: {
-  groups: ScreenGroupConfig[];
-  toGroup: (id: string) => void;
-  onClose: () => void;
-}) {
+function StageCard({ groups, toGroup }: { groups: ScreenGroupConfig[]; toGroup: (id: string) => void }) {
   const showing = useShowing(groups);
   // The layout every stage screen shows (Session 55: chosen in the Stage screen panel).
   const chosen = useEngine((s) => s.state?.stage?.layout ?? null);
@@ -527,12 +511,8 @@ export function ScreenCards({ onClose }: { onClose: () => void }) {
   };
   return (
     <section className="space-y-3" data-testid="screens-cards" aria-label="The screens">
-      <ProjectorCard
-        groups={groups.filter((g) => g.role === 'audience')}
-        toGroup={toGroup}
-        onClose={onClose}
-      />
-      <StageCard groups={groups.filter((g) => g.role === 'stage')} toGroup={toGroup} onClose={onClose} />
+      <ProjectorCard groups={groups.filter((g) => g.role === 'audience')} toGroup={toGroup} />
+      <StageCard groups={groups.filter((g) => g.role === 'stage')} toGroup={toGroup} />
       <YouTubeCard group={groups.find((g) => g.role === 'stream') ?? null} onClose={onClose} />
     </section>
   );
