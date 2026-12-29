@@ -88,7 +88,7 @@ export async function sizeWindow(
  * what is made to (`sideways`, by test id: the Access List's table, design.md §51). The screens' pictures
  * (data-a11y-picture) are the slides' own and left out.
  */
-function problemsIn(root: Element, sideways: readonly string[]): string[] {
+export function problemsIn(root: Element, sideways: readonly string[]): string[] {
   const out: string[] = [];
   const say = (line: string) => {
     if (!out.includes(line)) out.push(line);
