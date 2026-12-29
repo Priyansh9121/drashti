@@ -1,12 +1,4 @@
-import {
-  createReadStream,
-  createWriteStream,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { createReadStream, createWriteStream, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, resolve, sep } from 'node:path';
@@ -14,7 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { type Db, withoutWaiting } from '../../db/base/database';
 import { isBusy } from '../../db/base/later-writes';
-import { throughLockLater } from '../../files/state-file';
+import { renameThroughLock, throughLockLater } from '../../files/state-file';
 import { mediaInUse } from '../../library/media/media-uses';
 import { isTaken } from '../../library/media/media-taken';
 import { removeDerived } from '../../library/media/media-removal';
@@ -37,7 +29,7 @@ export function copyRequests(file: string): { load(): unknown; save(value: unkno
     save: (value) => {
       const temporary = `${file}.part`;
       writeFileSync(temporary, JSON.stringify(value));
-      renameSync(temporary, file);
+      renameThroughLock(temporary, file);
     },
   };
 }

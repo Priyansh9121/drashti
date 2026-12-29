@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -10,7 +10,7 @@ import {
   type VideoAnalysis,
   type VideoAnalysisResult,
 } from '../../../shared/video-and-sound/video-analysis';
-import { throughLockLater } from '../../files/state-file';
+import { renameThroughLock, throughLockLater } from '../../files/state-file';
 import { libraryInput } from '../../media/playing/ffmpeg-input';
 import type { DetailsRow } from '../../media/playing/media-details';
 import type { ConvertService, CopyOptions } from '../plan/convert-service';
@@ -156,7 +156,7 @@ export class VideoAnalysisService {
   private keep(): void {
     const tmp = join(this.dir, 'requests.part');
     writeFileSync(tmp, JSON.stringify([...this.requested.values()].slice(-200)));
-    renameSync(tmp, join(this.dir, 'requests.json'));
+    renameThroughLock(tmp, join(this.dir, 'requests.json'));
   }
   /** Audio stream is the source's zero-based audio ordinal (0:a:N), null explicitly requests no audio. */
   get(mediaId: string, audioStream: number | null = 0, retry = false): VideoAnalysisResult {
