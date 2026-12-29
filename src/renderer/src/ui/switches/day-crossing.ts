@@ -1,6 +1,6 @@
 import { MORPH31 } from '../../motion/answers/answers';
 import { CONSOLE_LINEAR30 } from '../../motion/console/console-motion';
-import { paced31 } from '../../motion/showpieces/brisk';
+import { brisk31, paced31 } from '../../motion/showpieces/brisk';
 import { lay31 } from '../../motion/showpieces/window-change';
 import {
   between,
@@ -23,6 +23,9 @@ export { near };
  *
  * The window itself is in its new look from the press on. What the light has not reached yet is covered by the window as
  * it was (day-was.ts), gone with the light.
+ *
+ * A round edge that grows has the window as it was painted anew in every frame. A slow computer showed that as 17 pictures
+ * a second (alpha.33, an iMac of 2018): there it is one picture that fades, which its graphics chip does by itself.
  */
 
 /** From one stop to the next, two on, and from end to end. */
@@ -126,6 +129,8 @@ export const glideDay = (pressed: Element, stop: number): Promise<void> =>
 
 /** How long the light is on its way to the farthest corner. */
 const SPREADS = 620;
+/** And how long the window as it was takes to fade on a slow computer. */
+const FADES = 180;
 /** The answer to the press: with the next frame the light's edge goes out from the knob, so far in so long, by itself. */
 const FIRST_FAR = 90;
 const FIRST_MS = 480;
@@ -204,14 +209,29 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
         edge.style.transform = ring(Math.max(r, knob + firstAt(performance.now() - born)));
         edge.style.opacity = String(1 - 0.5 * part);
       };
-      draw(0);
+      const slow = brisk31();
+      // Its own picture from the first frame on, not one made as it begins to fade.
+      if (slow) was.style.willChange = 'opacity';
+      else draw(0);
       // The copy is drawn in one frame and the new look in the next: together they would be one long one.
       await frame();
       if (!(await turned(() => drawnIn(own.is, choose)))) return;
+      if (slow) {
+        const fades = was.animate(
+          { opacity: [1, 0] },
+          { duration: FADES, easing: CONSOLE_LINEAR30, fill: 'both' },
+        );
+        let way = own.way;
+        while (over?.isConnected && fades.playState === 'running') {
+          if (way !== own.way) fades.reverse();
+          way = own.way;
+          await frame();
+        }
+      }
       let part = 0;
       let last = performance.now();
       // Gone from the window: something went live, or another look is on its way.
-      while (over?.isConnected) {
+      while (!slow && over?.isConnected) {
         const at = await frame();
         // A long frame, as the new colours are drawn, holds the light up; it never jumps.
         part += (own.way * Math.min(34, Math.max(0, at - last))) / paced31(SPREADS);

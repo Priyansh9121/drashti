@@ -55,6 +55,15 @@ class Move {
     this.ends = ends;
   });
   cancel = (): void => undefined;
+  /** When it was turned round: then it goes back for as long as it had gone. */
+  private turned: number | null = null;
+  reverse = (): void => {
+    this.turned = clock;
+  };
+  get playState(): string {
+    const over = this.turned === null ? this.born + this.took : this.turned * 2 - this.born;
+    return clock < over ? 'running' : 'finished';
+  }
   finish = (): void => {
     this.ends();
   };
@@ -123,7 +132,7 @@ beforeEach(() => {
   clock = 0;
   elements = 100;
   choose.mockClear();
-  html.dataset['appearance'] = 's82';
+  html.dataset = { appearance: 's82' };
   pill = new Part();
   for (const name of ['knob', 'disc', 'glass2']) {
     const part = new Part();
@@ -301,6 +310,50 @@ describe('the crossing', () => {
     await pass(32);
     expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
     expect(lit()).toHaveLength(0);
+  });
+});
+
+describe('on a slow computer (alpha.33)', () => {
+  beforeEach(() => {
+    html.dataset['brisk'] = 'true';
+  });
+
+  it('fades the window as it was as one picture: nothing of it is painted again on its way', async () => {
+    void press(3);
+    await pass(32);
+    const was = laid[0]?.was;
+    // A picture of its own from the frame it is laid in, before the colours are chosen under it.
+    expect(was?.style).toEqual({ willChange: 'opacity' });
+    expect(was?.moved).toEqual([{ opacity: [1, 0] }]);
+    expect(was?.took).toEqual([[180, 'linear']]);
+    expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
+    await pass(100);
+    expect(lit()).toHaveLength(1);
+    expect(was?.style).toEqual({ willChange: 'opacity' });
+    await pass(120);
+    expect(lit()).toHaveLength(0);
+    expect(choose).toHaveBeenCalledOnce();
+  });
+
+  it('turns round on a second press, and then the look it came from is chosen', async () => {
+    void press(3);
+    await pass(112);
+    void press(1);
+    await pass(32);
+    expect(choose).toHaveBeenCalledOnce();
+    expect(lit()).toHaveLength(1);
+    await pass(150);
+    expect(choose.mock.calls).toEqual([['s83'], ['s82']]);
+    expect(lit()).toHaveLength(0);
+  });
+
+  it('is over at once when something goes live', async () => {
+    void press(3);
+    await pass(64);
+    may = false;
+    await pass(32);
+    expect(lit()).toHaveLength(0);
+    expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
   });
 });
 
