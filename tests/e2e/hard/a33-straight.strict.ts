@@ -16,8 +16,9 @@ import {
   type PageGlobals,
 } from '../helpers/helpers';
 import { settled } from '../helpers/a11y';
+import { fitFaults } from '../helpers/seeing/fit';
 import { problemsIn } from '../helpers/seeing/fit-sweep';
-import { chooseView } from '../helpers/seeing/playlist-view';
+import { choosePreviewSize, chooseView } from '../helpers/seeing/playlist-view';
 import { dispatch } from '../helpers/seeing/time-bar-helpers';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 import { goLive, makeSlides } from '../helpers/shows/placeholder-slides';
@@ -44,6 +45,9 @@ const LONG = [
   'પ્લેસહોલ્ડર સાંજની સભાનું લાંબું નામ ઉદાહરણ તરીકે',
   'Placeholder short',
 ];
+
+/** What the tests named, as Drashti may cut it short. */
+const NAMES = [...LONG, 'Language test slides', 'Sample kirtan (placeholder)'];
 
 const OUT = process.env['A31_OUT'];
 const WHEN = process.env['A31_PICTURES'] ?? 'now';
@@ -168,6 +172,8 @@ test('the playlist’s cards: those of a row on one top line, their pictures too
     const open = win.getByTestId('open-playlist');
     const [first = '', second = ''] = await openRows(win, 'Placeholder cards', media, 4);
     await chooseView(open, 'grid');
+    // Small: two and more beside each other in the owner's window, as they had them.
+    await choosePreviewSize(open, 160);
     // A video playing holds the trim of a row, which says Preparing meanwhile.
     expect(
       (
@@ -370,9 +376,8 @@ test('the Audio and Video levels stand clear of the bar’s line at 690, 780, 90
         const now = await gaps();
         console.log(`LEVELS ${String(height)} ${state} ${JSON.stringify(now)}`);
         await picture(win, `5-levels-${String(height)}-${state.replace(/\W+/gu, '-')}`);
-        const least = height >= 780 ? 8 : 6;
         soft(Math.min(now.key, now.less, now.rail), `${state} at ${String(height)}`).toBeGreaterThanOrEqual(
-          least,
+          8,
         );
       }
     }
@@ -417,6 +422,22 @@ const offTheLine = (root: Element): string[] => {
     );
     if (off > 1.5) out.push(`“${said(el)}” and “${said(o)}” are ${off.toFixed(1)} px off one line`);
   }
+  // Two fields of one line of a grid, each under a name of its own: the boxes are one line whatever the names take.
+  for (const grid of root.querySelectorAll('*')) {
+    if (getComputedStyle(grid).display !== 'grid') continue;
+    const fields = [...grid.children].flatMap((cell) => {
+      const inside = cell.querySelectorAll('input:not([type="hidden"], [type="range"]), select');
+      const [field] = inside;
+      return inside.length === 1 && field ? [{ field, cell: cell.getBoundingClientRect() }] : [];
+    });
+    fields.forEach(({ field, cell }, i) => {
+      const next = fields[i + 1];
+      if (!next || next.cell.left < cell.right || next.cell.top >= cell.bottom) return;
+      const off = Math.abs(field.getBoundingClientRect().bottom - next.field.getBoundingClientRect().bottom);
+      if (off > 1.5)
+        out.push(`“${said(field)}” and “${said(next.field)}” are ${off.toFixed(1)} px off one line`);
+    });
+  }
   return [...new Set(out)];
 };
 
@@ -459,9 +480,12 @@ test('a hunt through every view at five sizes and in four colours, its names lon
       for (const size of SIZES) {
         await sizeOperatorWindow(app, win, size);
         for (const colour of COLOURS) {
-          await choose(win, colour);
+          // Simple Mode keeps the colour Pro Mode chose.
+          if (view !== 'Simple Mode') await choose(win, colour);
           await settled(win);
-          const faults = [...(await at.evaluate(problemsIn, [])), ...(await at.evaluate(offTheLine))];
+          // The window itself by its parts, a sheet or a dialog by its own box.
+          const fit = at === root ? await fitFaults(win, NAMES) : await at.evaluate(problemsIn, []);
+          const faults = [...fit, ...(await at.evaluate(offTheLine))];
           for (const fault of faults) {
             const where = found.get(`${view}: ${fault}`) ?? new Set();
             where.add(`${String(size.width)} ${colour}`);
@@ -542,7 +566,6 @@ test('a hunt through every view at five sizes and in four colours, its names lon
       await win.getByTestId('drashti-home').click();
       await win.getByTestId('today').waitFor();
     });
-    await choose(win, 's75');
     await view('Simple Mode', async () => {
       await chooseMenuItem(app, 'switch-mode');
       await win.getByTestId('simple-mode').waitFor();
