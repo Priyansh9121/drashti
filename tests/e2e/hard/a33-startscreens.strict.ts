@@ -270,7 +270,9 @@ async function quits(app: ElectronApplication, what: string, after = 0): Promise
   const from = Date.now() + after;
   // Never waited for: Drashti may be gone before it can answer.
   void app
-    .evaluate(({ app: drashti }, ms) => {
+    .evaluate(async ({ app: drashti }, ms) => {
+      // On Main's own turn, not inside this call.
+      await new Promise((turn) => setImmediate(turn));
       setTimeout(() => {
         drashti.quit();
       }, ms);

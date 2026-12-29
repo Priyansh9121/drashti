@@ -280,7 +280,8 @@ export function atImport(
   const hevcCannot =
     shown === 'hevc' && picture !== null && hevcPlays(picture, playsHevc, hevcKinds) === false;
   // No length (a recording cut off, or a browser's): the player cannot jump in it, send it round or say when it ends.
-  if (!opens || shown === 'no' || !heard || hevcCannot || info.durationMs === null) return 'convert';
+  const endless = picture !== null && info.durationMs === null;
+  if (!opens || shown === 'no' || !heard || hevcCannot || endless) return 'convert';
   return shown === 'hevc' ? 'hevc' : 'plays';
 }
 
