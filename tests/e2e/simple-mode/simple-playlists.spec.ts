@@ -147,7 +147,7 @@ test('Simple Mode has Pro Mode’s playlists on the left: a playlist and a folde
   await expect(middle.getByTestId('playlist-item')).toHaveCount(1);
 
   // A playlist's menu: Open, Rename… and Delete… only (sharing, Practise and Duplicate are Pro Mode's).
-  expect(await menuOf(win, node(win, 'Placeholder Youth evening'))).toEqual(['Open', 'Rename…', 'Delete…']);
+  expect(await menuOf(win, node(win, 'Placeholder Youth evening'))).toEqual(['Rename…', 'Delete…']);
   // Renamed from its menu: the middle's name follows.
   await node(win, 'Placeholder Youth evening').click({ button: 'right' });
   await win.getByRole('menuitem', { name: 'Rename…' }).click();

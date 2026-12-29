@@ -104,7 +104,6 @@ test('a playlist an earlier Drashti shared with phones: nothing of it in the win
     expect(listed.find((n) => n.id === show.playlistId)).not.toHaveProperty('shared');
     await node.click({ button: 'right' });
     await expect(win.getByRole('menuitem')).toHaveText([
-      'Open',
       'Practise this playlist',
       'Duplicate',
       'Rename…',

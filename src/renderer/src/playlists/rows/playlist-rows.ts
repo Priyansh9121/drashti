@@ -3,11 +3,9 @@ import { importWithDialog } from '../../library/import/import-store';
 import { takeOff31 } from '../../motion/cards/fly';
 import { practisePlaylist } from '../../practice/practice-store';
 import {
-  BookTemplate,
   CopyPlus,
   FolderPlus,
   FolderSync,
-  ListMusic,
   ListPlus,
   Pencil,
   Play,
@@ -23,7 +21,6 @@ import {
   duplicatePlaylist,
   libraryFolderDestination,
   newFromTemplate,
-  openPlaylist,
   requestRemoveNode,
   startRenaming,
 } from '../panel/playlist-store';
@@ -53,15 +50,14 @@ export const WHAT_EACH_IS = {
 } as const;
 
 /**
- * A playlist's or folder's menu. `simple` (Session 56: Simple Mode has the playlists and folders): Open, Rename… and
- * Delete…, and a folder's New playlist here and New folder here; Practise and Duplicate stay Pro Mode's (as the main
+ * A playlist's or folder's menu (a click opens it, so the menu has no Open: alpha.33). `simple` (Session 56: Simple Mode
+ * has the playlists and folders): Rename… and Delete…, and a folder's New playlist here and New folder here; Practise and Duplicate stay Pro Mode's (as the main
  * process keeps them), and Simple Mode shows no template.
  */
 export function nodeMenu(node: PlaylistNode, simple: boolean): MenuEntry[] {
   const rename = { label: 'Rename…', icon: Pencil, onSelect: () => startRenaming(node.id) };
   if (node.template)
     return [
-      { label: 'Open', icon: BookTemplate, onSelect: () => void openPlaylist(node.id) },
       { label: 'New playlist from this', icon: ListPlus, onSelect: () => void newFromTemplate(node.id) },
       rename,
       {
@@ -79,11 +75,9 @@ export function nodeMenu(node: PlaylistNode, simple: boolean): MenuEntry[] {
     separatorBefore: true,
     onSelect: () => requestRemoveNode(node.id),
   };
-  if (!node.isFolder && simple)
-    return [{ label: 'Open', icon: ListMusic, onSelect: () => void openPlaylist(node.id) }, rename, remove];
+  if (!node.isFolder && simple) return [rename, remove];
   if (!node.isFolder)
     return [
-      { label: 'Open', icon: ListMusic, onSelect: () => void openPlaylist(node.id) },
       // Session 55, Part 4: practised in this window only, and duplicated (the owner's ideas T and P).
       { label: 'Practise this playlist', icon: Play, onSelect: () => void practisePlaylist(node.id) },
       { label: 'Duplicate', icon: CopyPlus, onSelect: () => void duplicatePlaylist(node.id) },

@@ -58,7 +58,7 @@ test('a menu from the keyboard shows its focus ring, and closing gives the focus
   const node = panel.getByTestId('playlist-node').filter({ hasText: /^Placeholder Menu Sabha/u });
   await node.focus();
   await win.keyboard.press('Shift+F10');
-  await expect(win.getByRole('menuitem', { name: 'Open' })).toBeFocused();
+  await expect(win.getByRole('menuitem', { name: 'Practise this playlist' })).toBeFocused();
   expect((await focusRing(win))?.outline).toBe('solid');
   await win.keyboard.press('Escape');
   await expect(win.getByRole('menu')).toHaveCount(0);
