@@ -1,10 +1,24 @@
 import type { BrowserWindow, WebContents } from 'electron';
+import type * as FsPromises from 'node:fs/promises';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ScreenConfig } from '../../shared/screens/screens';
 import { PdfPictures, type PdfPicturesDeps, pictureSize } from './pdf-pictures';
+
+// A drive with no room left, where a test says.
+const full = vi.hoisted(() => ({ now: false }));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof FsPromises>();
+  return {
+    ...real,
+    writeFile: (...args: Parameters<typeof real.writeFile>) =>
+      full.now
+        ? Promise.reject(Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }))
+        : real.writeFile(...args),
+  };
+});
 
 /*
  * Drawing a PDF's pages as pictures, the main process's side (Session 15): the
@@ -253,6 +267,42 @@ describe('drawing a PDF as pictures (the main process)', () => {
     const result = await drawn;
     expect(result.ok && result.pages.map((p) => p.index)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(t.windows.every((w) => w.destroyed)).toBe(true);
+  });
+
+  it('holds a PDF once in Main, however many windows draw it (an 8 GB computer’s memory)', async () => {
+    const t = setup([], { wide: () => true, atOnce: 3 });
+    // Bigger than what Node hands out of memory shared by small files.
+    writeFileSync(t.pdf, Buffer.alloc(1024 * 1024, 'placeholder'));
+    const drawn = t.pictures.draw(t.pdf, join(t.dir, 'pages'));
+    const ids = await windowsOpen(t, 3);
+    const given = ids.flatMap((id) => t.pictures.job(t.sender(id))?.data ?? []);
+    expect(given.map((data) => data.byteLength)).toEqual([1024 * 1024, 1024 * 1024, 1024 * 1024]);
+    expect(new Set(given.map((data) => data.buffer)).size).toBe(1);
+    // Sent to a window, nothing goes with it but the PDF.
+    expect(given[0]?.buffer.byteLength).toBe(1024 * 1024);
+    for (const id of ids) t.pictures.done(t.sender(id), { total: 0, failed: [] });
+    await drawn;
+  });
+
+  it('stops at once when the drive is full, and says so: never as pages the PDF is to blame for', async () => {
+    const t = setup();
+    const out = join(t.dir, 'pages');
+    const drawn = t.pictures.draw(t.pdf, out);
+    const w = await t.opened();
+    const id = w.webContents.id;
+    expect(await t.pictures.page(t.sender(id), { index: 0, png: PNG, notes: '' })).toBe(true);
+    full.now = true;
+    try {
+      expect(await t.pictures.page(t.sender(id), { index: 1, png: PNG, notes: '' })).toBe(false);
+      expect(await drawn).toEqual({
+        ok: false,
+        message:
+          'The PDF’s pages could not be drawn. This computer’s drive is full. Free some space on it, then try again.',
+      });
+    } finally {
+      full.now = false;
+    }
+    expect(w.destroyed).toBe(true);
   });
 
   it('gives pdf.js its own data by plain name only, from the first folder that has it', async () => {

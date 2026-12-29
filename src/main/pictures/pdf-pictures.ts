@@ -26,7 +26,7 @@ import type { PagePart } from '../../shared/pdf/page-part';
 import { makeWorkFolder } from '../import/deck/leftovers';
 import { sabhaFlowReadingSchema, type SabhaFlowReading } from '../../shared/sabha-flow/sabha-flow';
 import type { ScreenConfig } from '../../shared/screens/screens';
-import { fileProblem } from '../plain-errors';
+import { fileProblem, isFull } from '../plain-errors';
 import { cutText } from '../../shared/words/text';
 
 /*
@@ -472,7 +472,14 @@ export class PdfPictures {
     )
       return goOn();
     const file = join(d.outDir, `page-${String(index + 1).padStart(4, '0')}.png`);
-    await writeFile(file, png);
+    try {
+      await writeFile(file, png);
+    } catch (error) {
+      if (!isFull(error)) throw error;
+      // Never as pages the PDF is to blame for, the rest of them tried one by one.
+      d.finish({ ok: false, message: `The PDF’s pages could not be drawn. ${fileProblem(error, 'own')}` });
+      return false;
+    }
     const notes = page?.notes;
     const pageText = page?.pageText;
     d.pages.set(index, {
