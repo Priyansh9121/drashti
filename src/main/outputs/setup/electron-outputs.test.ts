@@ -40,8 +40,8 @@ vi.mock('../../windows/app-icon', () => ({ windowIcon: () => ({}) }));
 vi.mock('../../windows/renderer', () => ({ loadPage: () => Promise.resolve() }));
 vi.mock('../../windows/web-preferences', () => ({ secureWebPreferences: () => ({}) }));
 vi.mock('./stage-preview', () => ({}));
-import { screen } from 'electron';
-import { createOutputWindow, watchDisplays } from './electron-outputs';
+import { type Display, screen } from 'electron';
+import { createOutputWindow, toDisplayInfo, watchDisplays } from './electron-outputs';
 
 const platform = Object.getOwnPropertyDescriptor(process, 'platform');
 const PROJECTOR: Rectangle = { x: 1280, y: 0, width: 1920, height: 1080 };
@@ -112,4 +112,13 @@ describe('the displays watched', () => {
     await settle();
     expect(told).toEqual([true, false, false, false, true]);
   });
+});
+
+it('a 1920 × 1080 laptop at 175 %, which Chromium has as 1098 × 618 points, is named and known by its own size', () => {
+  const bounds = { x: 0, y: 0, width: 1098, height: 618 };
+  const display = { id: 1, label: '', bounds, workArea: bounds, size: bounds, scaleFactor: 1.75 } as Display;
+  const d = toDisplayInfo(display, 1, 'win32');
+  expect([d.pixelWidth, d.pixelHeight, d.key.pixelWidth, d.key.pixelHeight]).toEqual([
+    1920, 1080, 1920, 1080,
+  ]);
 });

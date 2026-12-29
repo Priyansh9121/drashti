@@ -1,4 +1,5 @@
 import { app, BrowserWindow, type Display, screen } from 'electron';
+import { pixelsOf } from '../../../shared/screens/display-pixels';
 import type { DisplayInfo, ScreenConfig } from '../../../shared/screens/screens';
 import { log } from '../../logs/log';
 import { windowIcon } from '../../windows/app-icon';
@@ -9,9 +10,10 @@ import type { OutputWindow } from '../output-manager';
 import { revealPreview, stagePreviewOptions } from './stage-preview';
 
 /** Describe an Electron display. Resolution and refresh come from the OS; Drashti never changes them. */
-export function toDisplayInfo(d: Display, primaryId: number): DisplayInfo {
-  const pixelWidth = Math.round(d.size.width * d.scaleFactor);
-  const pixelHeight = Math.round(d.size.height * d.scaleFactor);
+export function toDisplayInfo(d: Display, primaryId: number, platform = process.platform): DisplayInfo {
+  const pixels = (points: number) => pixelsOf(points, d.scaleFactor, platform === 'win32');
+  const pixelWidth = pixels(d.size.width);
+  const pixelHeight = pixels(d.size.height);
   const label = d.label || '';
   return {
     id: d.id,

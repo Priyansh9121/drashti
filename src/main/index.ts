@@ -467,6 +467,7 @@ import {
   showDisplayNumber,
   watchDisplays,
 } from './outputs/setup/electron-outputs';
+import { pixelsOf } from '../shared/screens/display-pixels';
 import { DisplayIds, readAtOnce, standInReader, systemReader } from './outputs/setup/display-ids';
 import { AutoScreens, NotUsedDisplays } from './outputs/setup/auto-screens';
 import {
@@ -4197,7 +4198,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       if (!s || win.isDestroyed()) continue;
       const bounds = win.getContentBounds();
       const factor = electronScreen.getDisplayMatching(win.getBounds()).scaleFactor;
-      local.push({ screen: s, window: { width: bounds.width * factor, height: bounds.height * factor } });
+      const pixels = (points: number) => pixelsOf(points, factor, process.platform === 'win32');
+      local.push({ screen: s, window: { width: pixels(bounds.width), height: pixels(bounds.height) } });
     }
     // One switched off (Session 50) keeps its display's size: pictures' copies are not made again as it goes off
     // and again as it comes back.
@@ -11457,9 +11459,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   /** The operator window's own listeners: the first one's, and one made again after a refused quit (review S3). */
   const watchOperatorWindow = (win: BrowserWindow) => {
     watchdog.watch(win.webContents, 'operator');
-    keepFilled(win, userDataDir, () => {
-      log.warn('Whether the operator window filled its display could not be kept');
-    });
     drafts.opened(win);
     // Never while the show is live: Windows' own page about it is full screen, and nothing new comes before the hall.
     holdSessionEnd(win, () => !printingLive() && unsavedFirst());
@@ -11482,6 +11481,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         log.info(line);
       },
     );
+    // After the quit's mark, which Windows leaves little time for.
+    keepFilled(win, userDataDir, () => {
+      log.warn('Whether the operator window filled its display could not be kept');
+    });
     // Audience and Stage's question on an output over the controls is the window's (Session 51): as the window loads
     // again, or its page stops, the question goes from the outputs too, never left there.
     win.webContents.on('did-start-loading', () => {
