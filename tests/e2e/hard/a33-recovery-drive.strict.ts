@@ -22,8 +22,9 @@ import {
   outputPage,
   outputReady,
   setUpScreen,
+  slidesOf,
 } from '../helpers/helpers';
-import { goLive, makeSlides } from '../helpers/shows/placeholder-slides';
+import { makeSlides } from '../helpers/shows/placeholder-slides';
 
 /*
  * alpha.33: the time of a scheduled backup comes in the middle of a sabha, and its drive has gone to sleep (a hard disk
@@ -34,6 +35,8 @@ import { goLive, makeSlides } from '../helpers/shows/placeholder-slides';
  */
 const ASLEEP_MS = 6000;
 const LIMIT_MS = 1000;
+const PLAYLIST = 'Placeholder evening';
+const WORDS = 'Placeholder sleepy';
 
 type Told = typeof globalThis & {
   a33Asleep?: boolean;
@@ -110,11 +113,25 @@ test.beforeEach(async () => {
   await outputReady(hall);
   const slides = await makeSlides(
     win,
-    'Placeholder sleepy',
+    WORDS,
     Array.from({ length: 30 }, (_, i) => ({ words: `Placeholder line ${String(i + 1)}` })),
     { kind: 'cut', durationMs: 0 },
   );
-  await goLive(win, slides, 0);
+  // Opened, as an operator does: Next starts what is open in the middle, and that was the test slides of a new Drashti.
+  await win.evaluate(
+    async ({ list, presentationId }) => {
+      const { playlists } = (globalThis as PageGlobals).drashti;
+      const made = await playlists.create(list, null, false);
+      if (!made.ok) throw new Error(made.message);
+      const added = await playlists.addItems(made.ids[0] ?? '', null, [
+        { kind: 'presentation', presentationId },
+      ]);
+      if (!added.ok) throw new Error(added.message);
+    },
+    { list: PLAYLIST, presentationId: slides },
+  );
+  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+  await slidesOf(win, WORDS).nth(0).click();
   await expect(hall.getByText('Placeholder line 1', { exact: true })).toBeVisible();
   await app.evaluate(async () => {
     await new Promise<void>((resolve) => setImmediate(resolve));
