@@ -20,7 +20,9 @@ import type { Db } from '../db/base/database';
  *   5. with "Get everything ready", every picture and video in the library.
  * Pictures and videos only: sound is never needed on a node. Files that are
  * missing, or that Drashti cannot play, are left out. Everything but the
- * first part changes only with the library, so it is kept until then.
+ * first part changes only with the library, so it is kept until then; so are
+ * each picture's copies, which were asked for again at every Next, 2,000
+ * pictures in a second of the main process (alpha.33).
  * A picture's sharpened copy (Session 26f), once it is ready, comes right
  * after the picture: one more file, copied as the rest are. A deck's slide
  * (Session 54, C2) brings its steps' clips, last frames and holds, and its
@@ -29,6 +31,8 @@ import type { Db } from '../db/base/database';
 
 /** Pictures' sharpened copies, as files a node copies (Session 26f). */
 export interface CopyFiles {
+  /** Read once for each list: while it says the same, and the library does, so does each picture's answer. */
+  sizes?(): string;
   /** A picture's copy, if it has one ready. */
   want(mediaId: string): MediaWant | null;
   /** Display copies precede originals so an output can fetch its first chosen source first. */
@@ -40,12 +44,20 @@ export interface CopyFiles {
 }
 
 export const RECENT_DAYS = 7;
+/** A list read ahead holds the main process this long at a time (as playlists/point-ahead.ts does). */
+const PORTION_MS = 3;
 
 export class WantedMedia {
   /** Files by media id (null: not a picture or video that can be copied). */
   private readonly files = new Map<string, MediaWant | null>();
   private base: { live: string | null; ids: string[] } | null = null;
   private everythingIds: string[] | null = null;
+  /** What each presentation shows, and each picture or video with its copies, as read since the library changed. */
+  private readonly shows = new Map<string, readonly string[]>();
+  private readonly whole = new Map<string, readonly MediaWant[]>();
+  private sizes = '';
+  /** Counts the library's changes: a list read ahead across one begins again. */
+  private changes = 0;
 
   constructor(
     private readonly db: Db,
@@ -56,7 +68,10 @@ export class WantedMedia {
 
   /** The library changed (presentations, playlists, media, settings): read it again when next asked. */
   invalidate(): void {
+    this.changes += 1;
     this.files.clear();
+    this.shows.clear();
+    this.whole.clear();
     this.base = null;
     this.everythingIds = null;
   }
@@ -128,7 +143,15 @@ export class WantedMedia {
     });
   }
 
-  private presentation(presentationId: string): string[] {
+  private presentation(presentationId: string): readonly string[] {
+    const known = this.shows.get(presentationId);
+    if (known) return known;
+    const read = this.readPresentation(presentationId);
+    this.shows.set(presentationId, read);
+    return read;
+  }
+
+  private readPresentation(presentationId: string): string[] {
     const rows = this.db
       .prepare(
         `SELECT json_extract(e.props, '$.mediaId') AS id, g.position AS gp, s.position AS sp, e.position AS ep
@@ -164,20 +187,20 @@ export class WantedMedia {
     ];
   }
 
-  private playlist(playlistId: string): string[] {
+  private *playlist(playlistId: string): Generator<undefined, string[]> {
     const items = this.db
       .prepare(
         `SELECT kind, presentation_id, media_id FROM playlist_items
           WHERE playlist_id = ? AND deleted_at IS NULL ORDER BY position, rowid`,
       )
       .all(playlistId) as { kind: string; presentation_id: string | null; media_id: string | null }[];
-    return items.flatMap((i) =>
-      i.kind === 'presentation' && i.presentation_id
-        ? this.presentation(i.presentation_id)
-        : i.kind === 'media' && i.media_id
-          ? [i.media_id]
-          : [],
-    );
+    const ids: string[] = [];
+    for (const i of items) {
+      if (i.kind === 'presentation' && i.presentation_id) ids.push(...this.presentation(i.presentation_id));
+      else if (i.kind === 'media' && i.media_id) ids.push(i.media_id);
+      yield;
+    }
+    return ids;
   }
 
   private recentPlaylists(livePlaylistId: string | null): string[] {
@@ -208,33 +231,67 @@ export class WantedMedia {
     return this.everythingIds;
   }
 
-  /** What a node should have, in order, each file once. */
-  list(state: EngineState | null, everything: boolean): MediaWant[] {
+  /** A picture or video, with the copies of it a node takes beside it, in the order it takes them. */
+  private withCopies(id: string): readonly MediaWant[] {
+    const known = this.whole.get(id);
+    if (known) return known;
+    const own = this.file(id);
+    const all = own
+      ? [this.copies?.display?.(id), own, this.copies?.want(id), this.copies?.blurred?.(id)].filter(
+          (w) => !!w,
+        )
+      : [];
+    this.whole.set(id, all);
+    return all;
+  }
+
+  private *read(state: EngineState | null, everything: boolean): Generator<undefined, MediaWant[]> {
+    // Another screen, another copy for it.
+    const sizes = this.copies?.sizes?.() ?? '';
+    if (sizes !== this.sizes) this.whole.clear();
+    this.sizes = sizes;
     const live = state?.live.playlist?.playlistId ?? null;
     if (this.base?.live !== live) {
       const ids: string[] = [];
-      if (live) ids.push(...this.playlist(live));
-      for (const id of this.recentPlaylists(live)) ids.push(...this.playlist(id));
+      if (live) ids.push(...(yield* this.playlist(live)));
+      for (const id of this.recentPlaylists(live)) ids.push(...(yield* this.playlist(id)));
       ids.push(...this.extra());
       this.base = { live, ids };
     }
     const shown = state ? mediaInState(state) : { now: [], next: [] };
     const order = [...shown.now, ...shown.next, ...this.base.ids, ...(everything ? this.everything() : [])];
     const out: MediaWant[] = [];
-    const seen = new Set<string>();
-    for (const id of order) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      const want = this.file(id);
-      if (!want) continue;
-      const display = this.copies?.display?.(id) ?? null;
-      if (display) out.push(display);
-      out.push(want);
-      const copy = this.copies?.want(id) ?? null;
-      if (copy) out.push(copy);
-      const blur = this.copies?.blurred?.(id) ?? null;
-      if (blur) out.push(blur);
+    for (const id of new Set(order)) {
+      out.push(...this.withCopies(id));
+      yield;
     }
     return out;
+  }
+
+  /** What a node should have, in order, each file once. */
+  list(state: EngineState | null, everything: boolean): MediaWant[] {
+    const read = this.read(state, everything);
+    for (;;) {
+      const next = read.next();
+      if (next.done) return next.value;
+    }
+  }
+
+  /** The same in small portions, so that no press waits for a long playlist or a large library (alpha.33). */
+  async listSoon(state: EngineState | null, everything: boolean): Promise<MediaWant[]> {
+    let read = this.read(state, everything);
+    let { changes } = this;
+    let since = performance.now();
+    for (;;) {
+      const next = read.next();
+      if (next.done) return next.value;
+      if (performance.now() - since < PORTION_MS) continue;
+      await new Promise(setImmediate);
+      if (changes !== this.changes) {
+        ({ changes } = this);
+        read = this.read(state, everything);
+      }
+      since = performance.now();
+    }
   }
 }

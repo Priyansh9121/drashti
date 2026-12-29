@@ -15,10 +15,11 @@ import type { FromLinkWorker, ToLinkWorker } from './worker/protocol';
 /**
  * A controller's Main, with a real engine. A test that plays a playlist gives the engine its playlists and its clock
  * (nextskip27's Next item key); without them, no playlists, and a clock a millisecond on at each read, as before.
+ * `lists`: what its nodes should copy (nothing without it).
  */
 export function controllerTest(
   options: EngineOptions = {},
-  show: { playlists?: PlaylistSource; clock?: () => number } = {},
+  show: { playlists?: PlaylistSource; clock?: () => number; lists?: Partial<NodeServiceDeps> } = {},
 ) {
   const db = openDatabase(':memory:');
   const nodes = new NodeRepo(db);
@@ -94,6 +95,7 @@ export function controllerTest(
     localOutputs: () => [],
     log: () => undefined,
     now: () => now,
+    ...show.lists,
   };
   const start = () => {
     service = new NodeService(deps);

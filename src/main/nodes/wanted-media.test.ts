@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { initialEngineState } from '../../shared/engine/state';
 import { displayMediaId } from '../../shared/video-and-sound/media';
 import type { SlideElement } from '../../shared/slides/model';
@@ -378,4 +378,74 @@ it('puts a display rendition before its original in a node list and serves its o
   ).toEqual([copy.id, 'slide-pic']);
   expect(wanted.source(copy.id, dir)).toMatchObject({ sha256: sha(9), bytes: 42, ext: 'jpg' });
   expect(wanted.source(copy.id, '/elsewhere')).toBeNull();
+});
+
+describe('a list for a node while a show runs (alpha.33)', () => {
+  const NOW = () => Date.parse('2026-10-05T10:00:00Z');
+  /** `pictures` more in this week's playlist, each with a copy of its own that takes `workMs` to find. */
+  function week(pictures: number, workMs = 0) {
+    const { db } = library();
+    for (let i = 0; i < pictures; i++) {
+      db.prepare(
+        "INSERT INTO media (id, kind, name, path, sha256, bytes) VALUES (?, 'image', ?, ?, ?, 10)",
+      ).run(`more-${String(i)}`, `Placeholder ${String(i)}`, `more-${String(i)}.jpg`, sha(10_000 + i));
+      db.prepare(
+        "INSERT INTO playlist_items (id, playlist_id, position, kind, media_id, label) VALUES (?, 'this-week', ?, 'media', ?, 'x')",
+      ).run(`more-item-${String(i)}`, 10 + i, `more-${String(i)}`);
+    }
+    const screens = { size: '1920x1080' };
+    const want = vi.fn((id: string) => {
+      for (const until = performance.now() + workMs; performance.now() < until;);
+      return { id: `${id}-${screens.size}`, sha256: sha(9), bytes: 1, ext: 'jpg' };
+    });
+    const wanted = new WantedMedia(db, () => [], NOW, {
+      sizes: () => screens.size,
+      want,
+      source: () => null,
+    });
+    return { db, wanted, want, screens };
+  }
+
+  it('asks for each picture’s copies once, not again at every Next; again for another screen or a changed library', () => {
+    const { wanted, want, screens } = week(50);
+    const state = initialEngineState();
+    const first = wanted.list(state, false);
+    const pictures = want.mock.calls.length;
+    expect(pictures).toBe(51);
+    for (let i = 0; i < 40; i++) expect(wanted.list({ ...state }, false)).toEqual(first);
+    expect(want).toHaveBeenCalledTimes(pictures);
+    screens.size = '3840x2160';
+    expect(wanted.list(state, false).map((w) => w.id)).toContain('more-0-3840x2160');
+    wanted.invalidate();
+    wanted.list(state, false);
+    expect(want).toHaveBeenCalledTimes(3 * pictures);
+  });
+
+  it('is read in portions, between which a press is answered, and is the same list', async () => {
+    const { wanted } = week(300, 0.2);
+    let turns = 0;
+    let reading = true;
+    const press = () => {
+      turns += 1;
+      if (reading) setImmediate(press);
+    };
+    setImmediate(press);
+    const soon = await wanted.listSoon(initialEngineState(), true);
+    reading = false;
+    // Some 60 ms of work, 3 ms at a time.
+    expect(turns).toBeGreaterThan(10);
+    wanted.invalidate();
+    expect(soon).toEqual(wanted.list(initialEngineState(), true));
+  });
+
+  it('begins again when the library changes while it is read', async () => {
+    const { db, wanted } = week(100, 0.2);
+    const reading = wanted.listSoon(initialEngineState(), false);
+    await new Promise(setImmediate);
+    db.prepare("UPDATE media SET missing = 1 WHERE id = 'more-0'").run();
+    wanted.invalidate();
+    const ids = (await reading).map((w) => w.id);
+    expect(ids).toContain('more-1');
+    expect(ids).not.toContain('more-0');
+  });
 });

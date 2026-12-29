@@ -3283,6 +3283,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // The copies already made, found (the screens follow once they are).
   void blurred.scan().then(() => {
     engine.refreshPictures();
+    wantedMedia?.invalidate();
   });
   stops.add('blurred copies', () => {
     blurred.close();
@@ -3438,6 +3439,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const now = JSON.stringify(looks);
     if (now === looksTold) return;
     looksTold = now;
+    wantedMedia?.invalidate();
     sendToOperator(IPC.media.looksChanged, looks);
     slideEditor?.send(IPC.media.looksChanged, looks);
   };
@@ -8784,6 +8786,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
 
   // ---- output nodes (Session 13) ----------------------------------------------------------------
   const nodeRepo = new NodeRepo(db);
+  // Asked of every screen, so once for each list: for each of 2,000 pictures it held Main most of a second (alpha.33).
+  let copySizes: readonly PixelSize[] = [];
   const wanted = new WantedMedia(
     db,
     // The wallpapers' pictures (Session 55, Part 6), so a node shows the chosen one at once.
@@ -8792,10 +8796,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     // A picture's sharpened copy (Session 26f), once it is ready: one more file for the node, copied as
     // media is, right after the picture's own.
     {
+      sizes: () => JSON.stringify((copySizes = displayTargets())),
       display: (mediaId) => {
         const found = media.file(mediaId);
         const copy =
-          found?.sha256 && !found.missing ? displayCopies.ready(found.sha256, media.look(mediaId)) : null;
+          found?.sha256 && !found.missing
+            ? displayCopies.ready(found.sha256, media.look(mediaId), copySizes)
+            : null;
         return copy
           ? { id: displayMediaId(mediaId, copy.key), sha256: copy.hash, bytes: copy.bytes, ext: copy.ext }
           : null;
@@ -8922,6 +8929,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     },
     runShowAction: (command, who) => net.runShowAction({ op: 'command', args: command }, who),
     wanted: (state, everything) => wanted.list(state, everything),
+    wantedSoon: (state, everything) => wanted.listSoon(state, everything),
     mediaFile: (mediaId) => wanted.source(mediaId, mediaDir),
     nodeReport: (node, body) =>
       reportsForNodes

@@ -97,6 +97,8 @@ export interface NodeServiceDeps {
   };
   /** What a node should copy, in order. */
   wanted(state: EngineState, everything: boolean): MediaWant[];
+  /** The same in small portions, for what follows a change of the show (left out: as `wanted`). */
+  wantedSoon?(state: EngineState, everything: boolean): Promise<MediaWant[]>;
   /** Main’s common show-action layer: current access and Simple Mode are checked there again. */
   runShowAction?(command: EngineCommand, who: string): DeviceAnswer;
   /** A media file for a node: where it is, its hash, size and extension. */
@@ -181,6 +183,10 @@ export class NodeService implements EngineTransport {
   private letIn = false;
   private readonly sentWanted = new Map<string, string>();
   private wantedTimer: NodeJS.Timeout | null = null;
+  /** Counts the changes the lists follow: one that came while they were being read is followed next. */
+  private wantedAsks = 0;
+  /** Counts the lists sent at once: one read in portions meanwhile is older, and is dropped. */
+  private wantedNow = 0;
   private watching = false;
   private seenWriter: NodeJS.Timeout | null = null;
   private seenSaves = 0;
@@ -591,20 +597,41 @@ export class NodeService implements EngineTransport {
   private pushWanted(now = false): void {
     if (!this.worker) return;
     if (!now) {
-      this.wantedTimer ??= setTimeout(() => {
-        this.wantedTimer = null;
-        this.pushWanted(true);
-      }, 500);
+      this.wantedAsks += 1;
+      this.wantedTimer ??= setTimeout(() => void this.pushWantedSoon(), 500);
       return;
     }
+    this.wantedNow += 1;
     const state = this.deps.engine.state();
-    for (const n of this.deps.nodes.list()) {
-      const wanted = this.deps.wanted(state, n.everything);
-      const key = JSON.stringify(wanted);
-      if (this.sentWanted.get(n.id) === key) continue;
-      this.sentWanted.set(n.id, key);
-      this.worker.send({ type: 'media', nodeId: n.id, wanted });
+    for (const n of this.deps.nodes.list()) this.sendWanted(n.id, this.deps.wanted(state, n.everything));
+  }
+
+  /** Half a second after a change, in portions between which the show goes on; the timer is set again only after it. */
+  private async pushWantedSoon(): Promise<void> {
+    const { worker, wantedNow, wantedAsks } = this;
+    // Sent whole meanwhile, and newer; or no longer linked.
+    const over = () => this.closing || worker !== this.worker || wantedNow !== this.wantedNow;
+    try {
+      const state = this.deps.engine.state();
+      for (const n of this.deps.nodes.list()) {
+        const wanted = await (this.deps.wantedSoon ?? this.deps.wanted)(state, n.everything);
+        if (over()) break;
+        this.sendWanted(n.id, wanted);
+      }
+    } catch (error) {
+      // The next change of the show or the library reads it again.
+      if (!over()) this.deps.log('warn', `Nodes: what they copy could not be read: ${String(error)}`);
+    } finally {
+      this.wantedTimer = null;
     }
+    if (!this.closing && wantedAsks !== this.wantedAsks) this.pushWanted();
+  }
+
+  private sendWanted(nodeId: string, wanted: MediaWant[]): void {
+    const key = JSON.stringify(wanted);
+    if (this.sentWanted.get(nodeId) === key) return;
+    this.sentWanted.set(nodeId, key);
+    this.worker?.send({ type: 'media', nodeId, wanted });
   }
 
   /** The library changed (media, playlists, presentations, props): each node's list again. */
