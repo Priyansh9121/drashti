@@ -99,6 +99,7 @@ import {
   WARM_GIVES_SCENES,
   warmGroups,
   warmGroupSize,
+  warmLotSize,
   type WarmGroup,
   type WarmLot,
 } from './warm-groups';
@@ -1915,7 +1916,7 @@ export function WarmUp({
       if (box) {
         // The LIVE picture's as on a sharp screen, whatever the page says of it: beside the whole window's own drawing.
         const ratio = Math.max(page === 'live' ? 2 : 0, window.devicePixelRatio);
-        const size = warmGroupSize(box.width * box.height * ratio ** 2);
+        const size = (gives ? warmLotSize : warmGroupSize)(box.width * box.height * ratio ** 2);
         if (gives) lotMost.current = page === 'live' ? Math.min(size, WARM_GIVES_SCENES) : size;
         else if (size < scenes.length) setGroupSize(size);
       }

@@ -13,6 +13,7 @@ import {
   WARM_HELD_BYTES,
   warmGroups,
   warmGroupSize,
+  warmLotSize,
   type WarmGroup,
   type WarmMoment,
 } from './warm-groups';
@@ -44,6 +45,11 @@ describe('how many of a warm-up’s scenes are in at once (alpha.31)', () => {
     expect(warmGroupSize(7680 * 4320 * 4)).toBe(1);
     expect(warmGroupSize(320 * 180)).toBeGreaterThan(scenes.length);
     expect(warmGroupSize(0)).toBeGreaterThan(scenes.length);
+  });
+
+  it('is fewer beside the show, where they are on top of all that the show and the window hold', () => {
+    expect(Object.values(PAGES).map((pixels) => warmLotSize(pixels))).toEqual([1, 1, 3, 13]);
+    expect(warmLotSize(7680 * 4320 * 4)).toBe(1);
   });
 
   it.each(Object.values(PAGES))(

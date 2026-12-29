@@ -15,6 +15,11 @@ export interface WarmGroup {
 
 /** The most tile memory its drawing is to hold: half of the least Chromium gives a page. */
 export const WARM_HELD_BYTES = 256 * 2 ** 20;
+/**
+ * And beside the show (the hall's and LIVE's lots): there it is on top of all that the show and the window hold. With 256
+ * MB the graphics process came to 1.4 GB for ten seconds of every start, with this to 1.1 GB, and it was over no later.
+ */
+const WARM_BESIDE_BYTES = 96 * 2 ** 20;
 /** What a scene holds, in pictures as large as the page: its background, and the parts of it drawn on their own. */
 const PAGES_A_SCENE = 1.75;
 const BYTES_A_PIXEL = 4;
@@ -23,9 +28,12 @@ const BYTES_A_PIXEL = 4;
  * How many scenes are in at once on a page of so many of the screen's own pixels: a group is held twice for a moment,
  * its last drawing on the screen until the next one is whole. One at least, however large the page.
  */
-export function warmGroupSize(pixels: number): number {
+export const warmGroupSize = (pixels: number): number => fitting(pixels, WARM_HELD_BYTES);
+/** The same for a lot beside the show. */
+export const warmLotSize = (pixels: number): number => fitting(pixels, WARM_BESIDE_BYTES);
+function fitting(pixels: number, held: number): number {
   const scene = Math.max(1, pixels) * BYTES_A_PIXEL * PAGES_A_SCENE;
-  return Math.max(1, Math.floor(WARM_HELD_BYTES / (2 * scene)));
+  return Math.max(1, Math.floor(held / (2 * scene)));
 }
 
 /**
