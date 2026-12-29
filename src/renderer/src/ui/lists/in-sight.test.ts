@@ -43,11 +43,21 @@ describe('the tiles of a grid', () => {
     expect(watchers[0]?.watched.size).toBe(2997);
   });
 
-  it('are told screenfuls ahead of whatever list they are in, none of them named', () => {
+  it('are told screenfuls ahead of what scrolls round them, whichever it is, a list of tiles with one watcher', () => {
+    vi.stubGlobal('getComputedStyle', (of: { overflowY?: string }) => ({
+      overflowY: of.overflowY ?? 'visible',
+    }));
+    const scrolls = { overflowY: 'auto', parentElement: { parentElement: null } };
+    const tile = () =>
+      ({ parentElement: { overflowY: 'hidden', parentElement: scrolls } }) as unknown as Element;
     const watching = watching31(null, { screenfuls: 3 });
-    const [tile] = tiles(1) as [Element];
-    watching(tile, () => undefined);
-    expect(watchers[0]?.how).toEqual({ root: null, rootMargin: '300% 0px', scrollMargin: '300% 0px' });
+    watching(tile(), () => undefined);
+    watching(tile(), () => undefined);
+    watching({ parentElement: null } as Element, () => undefined);
+    expect(watchers.map((one) => one.how)).toEqual([
+      { root: scrolls, rootMargin: '300% 0px' },
+      { root: null, rootMargin: '300% 0px' },
+    ]);
   });
 
   it('go by the last word of a busy page, which says in one go all that has been', () => {

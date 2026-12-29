@@ -3,11 +3,19 @@ type Said = Pick<IntersectionObserverEntry, 'isIntersecting' | 'target'>;
 
 /** Says of `part` whether it is in sight, now and at every change. What comes back leaves off watching it. */
 export type Watching31 = (part: Element, say: (inSight: boolean) => void) => () => void;
+
+/** What scrolls round `part`, nearest first; null, the page itself. */
+function scrollerOf(part: Element): Element | null {
+  for (let round = part.parentElement; round; round = round.parentElement)
+    if (/auto|scroll/u.test(getComputedStyle(round).overflowY)) return round;
+  return null;
+}
+
 /**
  * One watcher for all the parts of a grid, `ahead` of the part of it that is in sight (px). `grid` is the selector of
  * what scrolls round them, each such list in the window with a watcher of its own; null, the window. A busy page says
  * all that has been since it said last in one go, the oldest first: only the last word of each part is so now.
- * `ahead` as `screenfuls`: of whatever list scrolls round the part, none of them named.
+ * `ahead` as `screenfuls`: of whatever scrolls round the part, found by itself.
  */
 export function watching31(grid: string | null, ahead: number | { screenfuls: number } = 0): Watching31 {
   const lists = new Map<
@@ -20,18 +28,13 @@ export function watching31(grid: string | null, ahead: number | { screenfuls: nu
       for (const [part, inSight] of new Map(said.map((one) => [one.target, one.isIntersecting])))
         watched.get(part)?.(inSight);
     };
-    const margin =
-      typeof ahead === 'number' ? `${String(ahead)}px 0px` : `${String(ahead.screenfuls * 100)}% 0px`;
-    const watcher = new IntersectionObserver(say, {
-      root,
-      rootMargin: margin,
-      ...(typeof ahead === 'number' ? {} : { scrollMargin: margin }),
-    });
+    const margin = typeof ahead === 'number' ? `${String(ahead)}px` : `${String(ahead.screenfuls * 100)}%`;
+    const watcher = new IntersectionObserver(say, { root, rootMargin: `${margin} 0px` });
     lists.set(root, { watched, watcher });
     return { watched, watcher };
   };
   return (part, tell) => {
-    const root = grid === null ? null : part.closest(grid);
+    const root = typeof ahead === 'object' ? scrollerOf(part) : grid === null ? null : part.closest(grid);
     const { watched, watcher } = lists.get(root) ?? watch(root);
     watched.set(part, tell);
     watcher.observe(part);
