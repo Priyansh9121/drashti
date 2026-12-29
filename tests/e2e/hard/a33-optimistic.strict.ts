@@ -305,7 +305,6 @@ test('the operator’s lists and switches change at once, and go back when Main 
       expect((await seen(was)).shown, `${what}: refused, it is as it was`).toBeGreaterThan(0);
       expect(await kept(), `${what}: refused, Main has it as it was`).toBe(before);
       line['refused, shown'] = refused.shown;
-      await win.keyboard.press('Escape');
       await rest();
 
       await ready();
@@ -407,14 +406,6 @@ test('the operator’s lists and switches change at once, and go back when Main 
     await openLibrary(win);
     await win.getByTestId('library-tab-presentations').click();
     const SONG = '[data-testid="presentation-row"]';
-    await letTimePass(win, 1000, 'the list is drawn');
-    say({
-      list: await win.evaluate(() => {
-        const list = document.querySelector('[data-testid="presentation-list"]');
-        const rows = [...document.querySelectorAll('[data-testid="presentation-row"]')];
-        return [list?.scrollTop, list?.scrollHeight, rows.length, rows.slice(0, 4).map((r) => r.textContent)];
-      }),
-    });
     const song = win.getByTestId('presentation-row').filter({ hasText: 'Placeholder 0002' });
     await change('a presentation deleted', {
       ready: () => song.click(),
