@@ -1,5 +1,4 @@
 import type { Selector, SelectorComponent } from 'lightningcss';
-import { createHash } from 'node:crypto';
 import { transform } from 'lightningcss';
 
 /**
@@ -154,82 +153,4 @@ export function listsApart(css: string): { css: string; taken: number } {
     },
   });
   return { css: code.toString(), taken };
-}
-
-/*
- * What a stylesheet says once for the whole page: its fonts and its registered properties. Where one of a sheet's
- * questions about the window's size (`@media (width < 1440px)`) gets another answer, Chromium takes the whole sheet as
- * changed, and with these in it the whole page: each element styled and laid out anew, 18,900 of them with a playlist
- * open, in the middle of a zoom (alpha.33: an iMac's window stood with the small page in its corner meanwhile). So the
- * built pages have them in a sheet of their own, which asks nothing.
- */
-const ONCE = /@(?:property\s+--[\w-]+|font-face)\s*\{[^{}]*\}/gu;
-const LINK = /<link rel="stylesheet"[^>]*? href="\.\/(?<file>assets\/[^"]+\.css)">/gu;
-
-/** The stylesheet without them, and them. */
-export function setApart(css: string): { css: string; once: string } {
-  const once = css.match(ONCE) ?? [];
-  return { css: css.replace(ONCE, ''), once: once.join('') };
-}
-
-interface Asset {
-  type: 'asset';
-  source: string | Uint8Array;
-}
-interface Chunk {
-  type: 'chunk';
-  isEntry: boolean;
-  facadeModuleId: string | null;
-  imports: string[];
-  dynamicImports: string[];
-  viteMetadata?: { importedCss: Set<string> };
-}
-type Built = Record<string, Asset | Chunk>;
-
-/** Every stylesheet a page may come to load, by any of its scripts. */
-function sheetsOf(bundle: Built, page: string): Set<string> {
-  const sheets = new Set<string>();
-  const met = new Set<string>();
-  const go = (name: string) => {
-    const chunk = bundle[name];
-    if (chunk?.type !== 'chunk' || met.has(name)) return;
-    met.add(name);
-    for (const css of chunk.viteMetadata?.importedCss ?? []) sheets.add(css);
-    for (const next of [...chunk.imports, ...chunk.dynamicImports]) go(next);
-  };
-  for (const [name, file] of Object.entries(bundle))
-    if (
-      file.type === 'chunk' &&
-      file.isEntry &&
-      file.facadeModuleId?.replaceAll('\\', '/').endsWith(`/${page}`)
-    )
-      go(name);
-  return sheets;
-}
-
-/** Has every page that links a sheet, or may load it later, link its once-said rules before all others. */
-export function linkSetApart(bundle: Built, emit: (fileName: string, source: string) => void): void {
-  const pages = Object.entries(bundle).flatMap(([name, file]) =>
-    file.type === 'asset' && name.endsWith('.html') ? [{ name, file, html: String(file.source) }] : [],
-  );
-  const linked = (html: string) => [...html.matchAll(LINK)].map((link) => link.groups?.['file'] ?? '');
-  const apart = new Map<string, string>();
-  for (const sheet of new Set(pages.flatMap(({ html }) => linked(html)))) {
-    const file = bundle[sheet];
-    if (file?.type !== 'asset') continue;
-    const { css, once } = setApart(String(file.source));
-    if (once === '') continue;
-    file.source = css;
-    apart.set(sheet, once);
-  }
-  for (const { name, file, html } of pages) {
-    const said = new Set([...linked(html), ...sheetsOf(bundle, name)]);
-    const once = [...apart].flatMap(([sheet, rules]) => (said.has(sheet) ? [rules] : [])).join('');
-    if (once === '') continue;
-    const hash = createHash('shake256', { outputLength: 5 }).update(once).digest('hex');
-    const fileName = `assets/once-${hash}.css`;
-    if (!html.includes('</title>')) throw new Error(`${name}: no <title> to put its fonts after`);
-    if (!bundle[fileName]) emit(fileName, once);
-    file.source = html.replace('</title>', `</title>\n    <link rel="stylesheet" href="./${fileName}">`);
-  }
 }
