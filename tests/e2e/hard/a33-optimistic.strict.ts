@@ -213,7 +213,12 @@ const watched = (win: Page) =>
   win.evaluate(() => {
     const seen = (globalThis as Watch).a33seen;
     if (!seen) throw new Error('nothing was watched');
-    return { shown: Math.round(seen.shown), lost: seen.lost, lostAt: Math.round(seen.lostAt) };
+    return {
+      pressed: Math.round(seen.pressed),
+      shown: Math.round(seen.shown),
+      lost: seen.lost,
+      lostAt: Math.round(seen.lostAt),
+    };
   });
 
 test('the operator’s lists and switches change at once, and go back when Main says no', async () => {
@@ -286,7 +291,9 @@ test('the operator’s lists and switches change at once, and go back when Main 
       const seen = async (wanted: Wanted, most = 10_000) => {
         await win
           .waitForFunction(() => ((globalThis as Watch).a33seen?.shown ?? 0) > 0, null, { timeout: most })
-          .catch(() => undefined);
+          .catch((error: unknown) => {
+            console.log(String(error).slice(0, 300));
+          });
         return { ...(await watched(win)), wanted };
       };
       const rest = () => letTimePass(win, 1500, 'what follows a change');
@@ -307,7 +314,8 @@ test('the operator’s lists and switches change at once, and go back when Main 
       await meet(app, null);
       await watch(win, was);
       await win.keyboard.press('Shift');
-      expect((await seen(was)).shown, `${what}: refused, it is as it was`).toBeGreaterThan(0);
+      const again = await seen(was);
+      expect(again.shown, `${what}: refused, it is as it was (${JSON.stringify(again)})`).toBeGreaterThan(0);
       expect(await kept(), `${what}: refused, Main has it as it was`).toBe(before);
       line['refused, shown'] = refused.shown;
       await rest();

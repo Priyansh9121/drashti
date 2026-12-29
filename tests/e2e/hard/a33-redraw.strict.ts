@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -259,9 +259,16 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
     const act = async (
       what: string,
       limits: Limits,
-      go: () => Promise<unknown>,
+      by: Locator | (() => Promise<unknown>),
       done: () => Promise<unknown>,
     ) => {
+      // The test's own searches through 2,000 rows would count as the window's work: where to press is found before, and
+      // what came of it is looked at once all is measured.
+      const box = typeof by === 'function' ? null : await by.boundingBox();
+      const go = () =>
+        typeof by === 'function'
+          ? by()
+          : win.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
       if (ONLY && !ONLY.some((part) => what.includes(part))) {
         await go();
         await done();
@@ -277,13 +284,13 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
       await tracing(app);
       await cdp?.send('Profiler.start');
       await go();
-      await done();
-      await letTimePass(win, 1200, 'what follows it');
+      await letTimePass(win, 1800, 'it, and what follows it');
       const profile = await cdp?.send('Profiler.stop');
       await cdp?.detach();
       const file = join(dir, `trace-${String(Date.now())}.json`);
       await app.evaluate(({ contentTracing }, file) => contentTracing.stopRecording(file), file);
       const seen = await pageEnds(win);
+      await done();
       const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as { traceEvents: TraceEvent[] };
       const mine = traceEvents.filter((e) => e.pid === pid);
       const all = mine.filter((e) => e.ph === 'X');
@@ -330,7 +337,7 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
       if (!old && !PROFILE && task > (limits.task ?? TASK_MS))
         wrong.push(`${what}: a task of ${String(task)} ms`);
     };
-    const undo = () => win.getByTestId('undo-removal').getByRole('button', { name: 'Undo' }).click();
+    const undo = win.getByTestId('undo-removal').getByRole('button', { name: 'Undo' });
     const small: Limits = { drawn: 900, styled: 1500 };
 
     for (const at of [3, 1000]) {
@@ -353,12 +360,15 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
       () => stands(2),
     );
     await act('Undo of a row moved', small, undo, () => stands(1));
+    const fifth = (await rows.nth(5).boundingBox()) ?? { x: 0, y: 0 };
+    await win.keyboard.down('ControlOrMeta');
     await act(
       'a row chosen',
       small,
-      () => rows.nth(5).click({ modifiers: ['ControlOrMeta'] }),
+      () => win.mouse.click(fifth.x + 200, fifth.y + 20),
       () => expect(rows.nth(5)).toHaveAttribute('data-marked', 'true'),
     );
+    await win.keyboard.up('ControlOrMeta');
     await long.click({ button: 'right' });
     await win.getByRole('menuitem', { name: 'Rename…' }).click();
     await win.getByTestId('rename-field').fill('Placeholder longer');
@@ -371,11 +381,8 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
     await openLibrary(win);
     await win.getByTestId('library-tab-media').click();
     const tab = win.getByTestId('library-tab-presentations');
-    await act(
-      'a tab changed',
-      { drawn: 1500, styled: 6000 },
-      () => tab.click(),
-      () => expect(win.getByTestId('presentation-row').first()).toBeVisible(),
+    await act('a tab changed', { drawn: 1500, styled: 6000 }, tab, () =>
+      expect(win.getByTestId('presentation-row').first()).toBeVisible(),
     );
     // By its name: the list draws those near sight alone, and the first of them is another once it has moved.
     const called =
@@ -383,31 +390,20 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
         (await win.getByTestId('presentation-row').allTextContents()).join(' '),
       )?.[0] ?? '';
     const deck = win.getByTestId('presentation-row').filter({ hasText: called });
-    await act(
-      'a presentation opened',
-      { drawn: 1500, styled: 6000 },
-      () => deck.click(),
-      () => expect(deck).toHaveAttribute('aria-current', 'true'),
+    await act('a presentation opened', { drawn: 1500, styled: 6000 }, deck, () =>
+      expect(deck).toHaveAttribute('aria-current', 'true'),
     );
     await act(
       'a presentation added to the playlist',
       { drawn: 1500, styled: 6000 },
-      () => deck.locator('..').getByTestId('add-to-playlist').first().click(),
+      deck.locator('..').getByTestId('add-to-playlist'),
       () => holds(ROWS + 1),
     );
     await closeLibrary(win);
     await act('Undo of a presentation added', small, undo, () => holds(ROWS));
-    await act(
-      'another playlist opened',
-      { drawn: 1500, styled: 12_000 },
-      () => short.click(),
-      () => holds(2),
-    );
-    await act(
-      'the long playlist opened',
-      { drawn: 1500, styled: 200_000, task: 100 },
-      () => long.click(),
-      () => holds(ROWS),
+    await act('another playlist opened', { drawn: 1500, styled: 12_000 }, short, () => holds(2));
+    await act('the long playlist opened', { drawn: 1500, styled: 200_000, task: 100 }, long, () =>
+      holds(ROWS),
     );
     await expect(rows).toHaveCount(ROWS, { timeout: 60_000 });
     expect(wrong).toEqual([]);
