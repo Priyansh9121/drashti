@@ -95,7 +95,7 @@ export function followFarRows(list: HTMLElement, attribute: string): () => void 
         continue;
       }
       // A slide's small picture comes and goes in a box of its own size (ui/Near.tsx, SlideBox): its row stays as high.
-      if ((target as Element).closest('[data-slide-preview]')) continue;
+      if ((target as Element).hasAttribute('data-slide-preview')) continue;
       const row = (target as Element).closest(`[${attribute}]`);
       if (row) changed.add(row);
     }
