@@ -2,7 +2,7 @@ import type { BrowserWindow, WebContents } from 'electron';
 import type { PdfJob, PdfPageReceipt, PreparedSource } from '../../shared/decks/editable-source';
 import type { SourceRead } from '../documents/source-reader';
 import { EditablePdfSessions } from './editable-pdf-session';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { availableParallelism, constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import type {
@@ -269,16 +269,17 @@ export class PdfPictures {
     if (signal?.aborted) return { ok: false, message: 'Cancelled.' };
     let data: Buffer;
     try {
+      // Its size first: one too big would fill an 8 GB computer's memory only to be refused.
+      if ((await stat(pdfPath)).size > MAX_PDF_BYTES)
+        return {
+          ok: false,
+          message:
+            'The PDF is too big to draw (over 500 MB): save it again with smaller pictures, or in parts, and import those.',
+        };
       data = await readFile(pdfPath);
     } catch (error) {
       return { ok: false, message: `The PDF could not be read. ${fileProblem(error, 'read')}` };
     }
-    if (data.length > MAX_PDF_BYTES)
-      return {
-        ok: false,
-        message:
-          'The PDF is too big to draw (over 500 MB): save it again with smaller pictures, or in parts, and import those.',
-      };
     return this.drawData(data, outDir, signal, {
       ...(readPageText ? { readPageText } : {}),
       ...(reading ? { reading } : {}),

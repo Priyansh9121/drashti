@@ -1,18 +1,24 @@
 import type { BrowserWindow, WebContents } from 'electron';
 import type * as FsPromises from 'node:fs/promises';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScreenConfig } from '../../shared/screens/screens';
-import { PdfPictures, type PdfPicturesDeps, pictureSize } from './pdf-pictures';
+import { MAX_PDF_BYTES, PdfPictures, type PdfPicturesDeps, pictureSize } from './pdf-pictures';
 
 // A drive with no room left, where a test says.
 const full = vi.hoisted(() => ({ now: false }));
+/** The files read whole. */
+const reads = vi.hoisted((): unknown[] => []);
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof FsPromises>();
   return {
     ...real,
+    readFile: (...args: Parameters<typeof real.readFile>) => {
+      reads.push(args[0]);
+      return real.readFile(...args);
+    },
     writeFile: (...args: Parameters<typeof real.writeFile>) =>
       full.now
         ? Promise.reject(Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }))
@@ -117,6 +123,20 @@ describe('drawing a PDF as pictures (the main process)', () => {
     expect(existsSync(join(out, 'page-0003.png'))).toBe(false);
     // The window goes once the document is drawn.
     expect(w.destroyed).toBe(true);
+  });
+
+  it('a PDF too big to draw is refused by its size, never read first, and says so past 2 GB too', async () => {
+    const t = setup();
+    for (const bytes of [MAX_PDF_BYTES + 1, 2 * 1024 ** 3 + 1]) {
+      truncateSync(t.pdf, bytes);
+      reads.length = 0;
+      expect(await t.pictures.draw(t.pdf, join(t.dir, 'pages'))).toMatchObject({
+        ok: false,
+        message: expect.stringContaining('too big to draw') as string,
+      });
+      expect(reads).toEqual([]);
+    }
+    expect(t.windows).toEqual([]);
   });
 
   it.each([false, true])('returns bounded page text only for a requesting job (%s)', async (readPageText) => {
