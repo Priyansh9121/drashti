@@ -196,6 +196,21 @@ test('by the keys: into More and back with the arrows, Esc shuts all of it, and 
 
 test('by a held finger: the menu, More and a choice, by touch alone', async () => {
   const cdp = await win.context().newCDPSession(win);
+  await win.evaluate(() => {
+    for (const type of [
+      'touchstart',
+      'touchend',
+      'pointerup',
+      'pointercancel',
+      'contextmenu',
+      'mousedown',
+      'click',
+    ])
+      window.addEventListener(type, (e) => console.log(`touch: ${type} ${String(e.cancelable)}`), true);
+  });
+  win.on('console', (m) => {
+    if (m.text().startsWith('touch: ')) console.log(m.text());
+  });
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   const touch = async (on: Locator, heldMs: number) => {
     const box = await on.boundingBox();
@@ -274,7 +289,9 @@ test('one click outside shuts the menu and does what it pressed; on a row it onl
   await win.getByTestId('library-tab-media').click();
   const files = win.getByTestId('media-item');
   const many = await files.count();
-  await files.first().click({ button: 'right' });
+  // The sound chosen, so that its bin is there; the menu is another row's.
+  await files.filter({ hasText: SOUND }).click();
+  await files.filter({ hasText: PICTURE }).click({ button: 'right' });
   await win.getByRole('button', { name: /^Delete “Placeholder tone/u }).click();
   await expect(menu()).toHaveCount(0);
   // Its bin answers at once: it asks, as the sound is in the playlist.
@@ -299,9 +316,11 @@ test('the window’s own buttons and the menu bar, with a menu open: they act, a
     await new Promise<void>((resolve) => setImmediate(resolve));
     const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
     w?.minimize();
-    return w !== undefined;
+    return w?.isMinimized();
   });
-  expect(minimised).toBe(true);
+  expect(minimised, 'a menu does not hold the window').toBe(true);
+  // A window under test never has the keyboard, so it cannot lose it: said to the page as the system says it.
+  await win.evaluate(() => window.dispatchEvent(new Event('blur')));
   await expect(menu()).toHaveCount(0);
   await app.evaluate(async ({ BrowserWindow }) => {
     await new Promise<void>((resolve) => setImmediate(resolve));

@@ -231,10 +231,9 @@ export function Menu({
     };
     window.addEventListener('keydown', keys, true);
     window.addEventListener('blur', blur);
-    // The window's own buttons and the menu bar give the page no press: it is made larger or smaller, or put away, or a
-    // dialog comes over this menu.
+    // The window's own buttons and the menu bar give the page no press: it is made larger or smaller (put away, it loses
+    // the keyboard: above), or a dialog comes over this menu.
     window.addEventListener('resize', blur);
-    document.addEventListener('visibilitychange', blur);
     const focused = ({ target }: FocusEvent) => {
       const over = target instanceof Element ? target.closest('[aria-modal="true"]') : null;
       if (over && !over.contains(opener) && !ref.current?.contains(target as Node)) close.current();
@@ -245,7 +244,6 @@ export function Menu({
       window.removeEventListener('keydown', keys, true);
       window.removeEventListener('blur', blur);
       window.removeEventListener('resize', blur);
-      document.removeEventListener('visibilitychange', blur);
       document.removeEventListener('focusin', focused);
     };
   }, [button, opener]);

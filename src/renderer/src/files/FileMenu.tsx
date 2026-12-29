@@ -55,6 +55,11 @@ const press = {
   openedAt: 0,
 };
 
+function takeLift(e: Event): void {
+  if (e.cancelable) e.preventDefault();
+  for (const type of ['touchend', 'touchcancel']) window.removeEventListener(type, takeLift, true);
+}
+
 function stopPress(): void {
   if (press.timer !== null) clearTimeout(press.timer);
   press.timer = null;
@@ -90,6 +95,9 @@ export function fileMenuProps(target: () => FileTarget, before?: () => void) {
       press.timer = setTimeout(() => {
         press.timer = null;
         press.openedAt = Date.now();
+        // The finger lifting is no press of its own: the page would hear it as one outside the menu, which shuts it.
+        for (const type of ['touchend', 'touchcancel'])
+          window.addEventListener(type, takeLift, { capture: true, passive: false });
         open(at);
       }, LONG_PRESS_MS);
     },
