@@ -36,6 +36,8 @@ export interface Match {
 
 /** What a word is made of: letters, marks (vowel signs, viramas) and digits. */
 const WORDISH = '[\\p{L}\\p{M}\\p{N}]';
+/** What stands between two letters of one word and is not seen: a joiner, or a non-joiner. */
+const JOINERS = '[\\u200c\\u200d]*';
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
@@ -44,7 +46,7 @@ function patternOf(query: string, options: FindOptions): RegExp | null {
   const words = query.normalize('NFC');
   if (words.trim() === '') return null;
   const body = escape(words);
-  const source = options.wholeWords ? `(?<!${WORDISH})${body}(?!${WORDISH})` : body;
+  const source = options.wholeWords ? `(?<!${WORDISH}${JOINERS})${body}(?!${JOINERS}${WORDISH})` : body;
   return new RegExp(source, options.matchCase ? 'gu' : 'giu');
 }
 

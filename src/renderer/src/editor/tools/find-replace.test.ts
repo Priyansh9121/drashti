@@ -215,4 +215,23 @@ describe('replacing', () => {
     const next = replaceMatches(doc, findMatches(doc, 'beta ', plain), '');
     expect(textOf(next, 's2', 'e2')?.text).toBe('Placeholder words');
   });
+
+  it('never finds a whole word inside a letter written with a joiner (alpha.33)', () => {
+    const found = (text: string, query: string) =>
+      findMatches(
+        {
+          ...doc,
+          groups: [{ id: 'g', name: '', color: null, slides: [slide('s', [words('e', text, 'gu')])] }],
+        },
+        query,
+        { matchCase: false, wholeWords: true },
+      ).length;
+    // Ka and Ssa side by side, held apart or together by a joiner: one word.
+    for (const joiner of ['\u200c', '\u200d']) {
+      expect(found(`\u0a95\u0acd${joiner}\u0ab7`, '\u0a95\u0acd')).toBe(0);
+      expect(found(`\u0a95\u0acd${joiner}\u0ab7`, '\u0ab7')).toBe(0);
+      // One left at a word's end is no letter of it.
+      expect(found(`\u0a95\u0aae${joiner} \u0a95`, '\u0a95\u0aae')).toBe(1);
+    }
+  });
 });
