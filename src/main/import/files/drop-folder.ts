@@ -165,7 +165,7 @@ export class DropFolder {
   private last: { at: number; taken: number } | null = null;
   private lastSent = '';
   private readonly maxBytes: number;
-  private save: Statement<unknown[]> | null = null;
+  private save: Statement | null = null;
 
   constructor(private readonly deps: DropFolderDeps) {
     this.maxBytes = deps.maxBytes ?? DROP_MAX_BYTES;
