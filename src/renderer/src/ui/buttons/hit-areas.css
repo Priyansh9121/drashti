@@ -229,6 +229,12 @@ body.operator .sound-desk [data-testid='sound-level-video-slider'] {
   height: 32px;
   margin-block: 0;
 }
+/* Its rows are 30px there (sound/sound-desk.css): Audio's rail keeps its 32, and Video's begins under it. */
+@media (height < 780px) {
+  body.operator .sound-desk [data-testid='sound-level-video-slider'] {
+    height: 28px;
+  }
+}
 @media (max-height: 699px) {
   body.operator [data-testid='sound-status'],
   body.operator [data-testid='sound-warning'] {

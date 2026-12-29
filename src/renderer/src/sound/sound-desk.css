@@ -48,8 +48,8 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   align-content: end;
-  padding: 0 8px;
-  @media (height >= 680px) {
+  padding: 0 8px 4px;
+  @media (height >= 780px) {
     padding-bottom: 8px;
   }
   @media (height >= 860px) {
@@ -114,6 +114,27 @@
   overflow: hidden;
   white-space: nowrap;
   clip-path: inset(50%);
+}
+
+/* Under 780 px of window the same 116 px keep Video's keys 8 px off the bar's line (the owner, 29 Dec 2026, in one of
+   690): each key and its row 2 px less tall, 4 px under both rows. Video's targets go down into that room, so that 32 px of
+   Audio's keys are still Audio's. */
+@media (height < 780px) {
+  .sound-desk [data-testid='sound-levels'] > * {
+    height: 30px;
+  }
+  .sound-desk
+    :is(
+      [data-testid^='sound-mute-'],
+      [data-testid^='sound-less-'],
+      [data-testid^='sound-more-'],
+      [data-testid='sound-levels'] > * > :nth-child(3)
+    ) {
+    height: 26px;
+  }
+  .sound-desk [data-testid='sound-level-video'] button {
+    --compact-down: 2px;
+  }
 }
 
 /* The whole height of the row is the rail's to press. */

@@ -345,7 +345,7 @@ test('LIVE’s open tool’s place: no ring for the mouse, whatever key comes af
   }
 });
 
-test('the Audio and Video levels stand clear of the bar’s line at 690, 780, 900 and 1152, muted and with a notice too', async () => {
+test('the Audio and Video levels stand clear of the bar’s line from 645 px of height to 1152, muted and with a notice too', async () => {
   test.setTimeout(180_000);
   const { app, win, dir } = await start();
   try {
@@ -385,7 +385,9 @@ test('the Audio and Video levels stand clear of the bar’s line at 690, 780, 90
         await expect(win.locator('[data-testid="notice-place"] > *').first()).toBeVisible();
       }
       for (const [width, height] of [
+        [1024, 645],
         [1166, 690],
+        [1280, 720],
         [1280, 780],
         [1440, 900],
         [2048, 1152],

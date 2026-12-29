@@ -38,18 +38,22 @@ describe('the Sound desk whole at the foot of LIVE’s column (FIT-SOUND-STRIP)'
   it('keeps the desk 116 px tall, never shrunk, and its column’s side part never shorter than it', () => {
     // alpha.31: each level has a row of its own in the same 116 px; 28 px more in a window of 860 px and over, by it alone. What
     // plays has the same room of it everywhere, and lends the list all of it while nothing plays (look.css). alpha.33: from
-    // 680 px on, 8 px more, all of it between the last row and the bar's line (the owner, 29 Dec 2026, in a window 690 px tall).
+    // 780 px on, 8 px more, all of it between the last row and the bar's line (the owner, 29 Dec 2026); under that the
+    // rows give them, and the desk is no taller.
     expect(css.match(/--sound-desk-tall: \d+px;/gu)).toEqual([
       '--sound-desk-tall: 116px;',
       '--sound-desk-tall: 124px;',
       '--sound-desk-tall: 152px;',
     ]);
-    expect(css).toMatch(/@media \(height >= 680px\) \{\s*--sound-desk-tall: 124px;/u);
+    expect(css).toMatch(/@media \(height >= 780px\) \{\s*--sound-desk-tall: 124px;/u);
     expect(css).toMatch(
       /@media \(height >= 860px\) \{\s*--sound-desk-playing: 68px;\s*--sound-desk-tall: 152px;/u,
     );
     expect(sound).toMatch(
-      /@media \(height >= 680px\) \{\s*padding-bottom: 8px;\s*\}\s*@media \(height >= 860px\) \{\s*gap: 5px;\s*padding-bottom: 12px;/u,
+      /@media \(height >= 780px\) \{\s*padding-bottom: 8px;\s*\}\s*@media \(height >= 860px\) \{\s*gap: 5px;\s*padding-bottom: 12px;/u,
+    );
+    expect(sound).toMatch(
+      /@media \(height < 780px\) \{\s*\.sound-desk \[data-testid='sound-levels'\] > \* \{\s*height: 30px;/u,
     );
     expect(css.match(/--sound-desk-playing: \d+px;/gu)).toHaveLength(2);
     expect(look).toContain('margin-block-start: calc(-1 * var(--sound-desk-playing));');

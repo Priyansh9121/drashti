@@ -9,8 +9,9 @@
      window has the height. By the window alone, so nothing that comes or goes moves it. */
   --sound-desk-playing: 51px;
   --sound-desk-tall: 116px;
-  /* 8 px between Video's keys and the bar's line (the owner, 29 Dec 2026: "very close to the line", in a window 690 px tall). */
-  @media (height >= 680px) {
+  /* 8 px between Video's keys and the bar's line (the owner, 29 Dec 2026: "very close to the line"); under 780 px they
+     are found in the desk itself (sound-desk.css), as LIVE and the open tool have no room to give. */
+  @media (height >= 780px) {
     --sound-desk-tall: 124px;
   }
   @media (height >= 860px) {
