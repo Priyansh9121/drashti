@@ -235,8 +235,8 @@ const MediaRow = memo(function MediaRow({
       {/* Room at the end for the Picture editor and the trash buttons (below, after Add to playlist in the
           Tab order). They sit 7 px down inside the row's 1 px edge, their 28 px on the row's middle, as the kind
           icon and the markers and Convert buttons are (alpha.27, ui-centre11 a-library: 8 px down, they were 1 px
-          lower than the markers button beside them). */}
-      <div className={`flex min-h-0 flex-1 items-center gap-1.5 ${pictureTool ? 'pr-[4.5rem]' : 'pr-10'}`}>
+          lower than the markers button beside them). The markers button ends where the Picture editor's does. */}
+      <div className={`flex min-h-0 flex-1 items-center gap-1.5 ${pictureTool ? 'pr-[4.5rem]' : 'pr-9'}`}>
         {frames && <VideoHover mediaId={m.id} name={m.name} active={hovered} />}
         <button
           type="button"

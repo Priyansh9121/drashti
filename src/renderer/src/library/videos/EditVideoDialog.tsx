@@ -935,7 +935,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       ))}
                     </Select>
                   </Field>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 items-end gap-3">
                     {(['pictureInMs', 'pictureOutMs', 'soundInMs', 'soundOutMs'] as const).map((key) =>
                       number(
                         `${key === 'pictureInMs' ? 'Picture fade in' : key === 'pictureOutMs' ? 'Picture fade out to black' : key === 'soundInMs' ? 'Sound fade in' : 'Sound fade out'} (seconds)`,
