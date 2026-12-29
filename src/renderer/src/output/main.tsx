@@ -31,7 +31,9 @@ import { HallScene } from './HallScene';
 import { KeepQuestion } from './KeepQuestion';
 import { SwitchQuestion } from './SwitchQuestion';
 import { connectOutput, useOutput } from './output-store';
+import { hearHands } from '../render/warm-up/hands-off';
 import { hearPointing } from '../render/warm-up/pointed';
+import { FIRST_TURN_MS, stillTurn } from '../render/warm-up/still-turn';
 import { Preloader } from './Preloader';
 import { initialPicturesFor } from './initial-picture-preload';
 import { hallView } from '../render/stage-screen/audience-picture';
@@ -127,6 +129,10 @@ function usePaintTiming(root: React.RefObject<HTMLDivElement | null>, drawing: b
     };
   }, [rev, sentAt, root, drawing]);
 }
+
+/** The show's own picture on this page (render/Scene.tsx). */
+const sceneOf = (page: HTMLElement | null): HTMLElement | null =>
+  page?.querySelector<HTMLElement>('[data-testid="scene"]') ?? null;
 
 /** Tests only: an element that throws as it renders (Session 23; a packaged Drashti never asks for it). */
 function ThrowForTests(): never {
@@ -341,8 +347,27 @@ function Output() {
     !warmedHere && !warmed && !began && !stage && !HOLD_WARM_UP && context?.warmedHere === true;
   if (takesWarmedHere) setWarmedHere(true);
   const drawsAtOnce = warmedHere || takesWarmedHere;
-  const ready = fontsReady && (warmed || drawsAtOnce || stage || (toldNoGpu && (!began || stopped)));
+  // The show from its first frame, whatever is left to warm up (alpha.33): on an older iMac the hall stood black for
+  // some five seconds more at each start. A test that keeps the warm-up drawn still sees it in the show's place.
+  const ready =
+    fontsReady && (!HOLD_WARM_UP || warmed || drawsAtOnce || stage || (toldNoGpu && (!began || stopped)));
   if (context && fontsReady && !ready && !began) setBegan(true);
+  // So it is drawn beside the show, once the operator window is open and nobody has pressed there for a moment, a
+  // little at a time (render/warm-up/still-turn.ts); one at a time among the pages here (warmUpWaits).
+  const toWarm =
+    ready && context !== null && !warmed && !drawsAtOnce && !stage && !toldNoGpu && !context.warmUpWaits;
+  useEffect(() => {
+    if (!toWarm || began) return;
+    let live = true;
+    void hearHands()
+      .then(() => stillTurn(() => sceneOf(rootRef.current), FIRST_TURN_MS))
+      .then(() => {
+        if (live) setBegan(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [toWarm, began]);
   // A cue that comes while this screen draws its warm-up in place of the show (below) is said ready at once
   // (bh-cue-main F2, alpha.29; as the stream's page since audm): it is black until then and joins the show where the
   // engine's clock is, so a screen opened mid-show never holds Go or a crossfade for its warm-up
@@ -449,7 +474,7 @@ function Output() {
       data-languages={look.languages?.join(',') ?? 'all'}
       data-slides={look.slides}
       data-movement={look.movement}
-      // Ready to draw the show: its fonts loaded, and the GPU warmed up (WarmUp), or none to warm (Session 57).
+      // Ready to draw the show: its fonts loaded. How its GPU's warm-up stands is data-warm-up's (alpha.33).
       data-fonts={ready ? 'ready' : 'loading'}
       // None of its own once a hall screen here drew its warm-up whole (warmedHere): 'not-needed', as the stream's page.
       data-warm-up={
@@ -459,7 +484,7 @@ function Output() {
       data-geometry={nothingSet(geometry) ? undefined : 'set'}
       data-grid={context?.grid === true ? 'on' : undefined}
     >
-      {context && fontsReady && !ready && (
+      {context && fontsReady && (ready ? began && !warmed && !stopped && !stage : true) && (
         // The warm-up draws as the show will, warped too (x27): the graphics chip makes those pipelines unseen.
         <PlacedInParent
           content={canvas}
@@ -477,6 +502,8 @@ function Output() {
             matte={matte}
             hold={HOLD_WARM_UP}
             stop={toldNoGpu}
+            gives={!HOLD_WARM_UP}
+            show={() => sceneOf(rootRef.current)}
             onDone={warmedUp}
             onEnded={warmUpEnded}
             onStopped={warmUpStopped}

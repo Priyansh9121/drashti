@@ -1,5 +1,4 @@
 import type { OutputWarmUpEnd, ScreenRole } from '../../../shared/screens/screens';
-import { WARMING_STALE_MS } from '../watch/heartbeat';
 import { drewEveryScene } from './warm-up-choice';
 
 /*
@@ -30,19 +29,18 @@ import { drewEveryScene } from './warm-up-choice';
  * One warm-up at a time across this app's output pages (O47, the lead's ruling of 17 Dec 2026). Screens opened together
  * each warmed their 276 transition scenes at once: 10-11 GB in the GPU process for a few seconds with three screens on
  * a 16 GB Mac (alpha.28: 4.6 GB), real memory on Apple silicon, where an 8 GB Mac or a 7 GB virtual one has none to
- * spare. So a page decided while another of this app's is warming waits, given no context (Main sends none, so it cannot
- * begin), then is decided as that warm-up ends: drawn whole, it draws at once (the rule above); else it warms next, one
+ * spare. So a page decided while another of this app's is warming waits, told so in its context (alpha.33: it draws the
+ * show from its first frame all the same, as the one warming does), then is decided as that warm-up ends: drawn whole, it draws at once (the rule above); else it warms next, one
  * page at a time. Every way the warming page can stop lets them go: its end, its window closed, its page loaded again
- * (no warm-up and no end then) or crashed, the GPU process stopped, and at the latest WARM_UP_WAIT_MS. A waiting page
- * is waited for by no cue (Main's videoCueParticipants). The stream's page (stream/stream-warm.ts) and the LIVE picture
+ * (no warm-up and no end then) or crashed, the GPU process stopped, and at the latest WARM_UP_WAIT_MS. The stream's page (stream/stream-warm.ts) and the LIVE picture
  * keep their own warm-ups, beside this one.
  */
 
 /**
- * The longest a page waits for another's warm-up (O47): a heartbeat's stale time, so a slow computer's warm-up (30-50 s
- * on GitHub's virtual Mac) is still waited for; a page that never says its end lets the others go then.
+ * The longest a page waits for another's warm-up (O47). Since alpha.33 each draws the show meanwhile, and a warm-up
+ * that gives way to the show and to a person takes minutes on a slow computer.
  */
-export const WARM_UP_WAIT_MS = WARMING_STALE_MS;
+export const WARM_UP_WAIT_MS = 600_000;
 
 /** An output page's warm-up, decided (O47): its own, none (drawn at once), or waiting for another's to end. */
 export type OutputWarmUpDecision = 'warms' | 'skips' | 'waits';
@@ -256,7 +254,7 @@ export class OutputsWarmedHere {
     return 'warms';
   }
 
-  /** Whether output page `pageId` waits for another's warm-up (O47): no cue waits for it meanwhile. */
+  /** Whether output page `pageId` waits for another's warm-up (O47). */
   waits(pageId: number): boolean {
     return this.waiting.has(pageId);
   }

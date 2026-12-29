@@ -1,9 +1,10 @@
 import { PreparedTranslationStatus } from '../tools/PreparedTranslationStatus';
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePractice, useShowRev, useShowState } from '../../practice/practice-store';
 import { makeFirstKinds } from '../../render/warm-up/first-kinds';
 import { preloadFonts, preloadWholeFonts } from '../../render/letters/fonts';
-import { handsOff } from '../../render/warm-up/hands-off';
+import { tellHands } from '../../render/warm-up/hands-off';
+import { FIRST_TURN_MS, stillTurn } from '../../render/warm-up/still-turn';
 import { onceDrawnAndIdle } from '../../render/warm-up/once-drawn-idle';
 import { preloadStudioFontsOnceDrawn } from '../../render/letters/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../../render/lower-third/template/template-designs';
@@ -132,16 +133,16 @@ export function LivePreview({
     : false;
   // LIVE's frame red (and its viewfinder's corners): something on the screens, and not Black-out.
   const lit = somethingUp && !blackout;
-  // The GPU warmed up, unseen, in the LIVE picture while it would be black (Session 27, render/warm-up/WarmUp.tsx):
-  // anything up, or put back after a restart, shows at once instead.
+  // The GPU warmed up, unseen, under what LIVE draws from its first frame (Session 27, render/warm-up/WarmUp.tsx; alpha.33:
+  // LIVE stood black for 13 s at each start on an older iMac, its wallpaper in the hall). Only a test that keeps the
+  // warm-up drawn has it in the show's place, until anything is up.
   const drawsSomething =
     state !== null && (somethingUp || state.layers.messages.length > 0 || state.wallpaper);
   const [warmed, setWarmed] = useState(SKIP_WARM_UP);
   const warmedUp = useCallback(() => {
     setWarmed(true);
   }, []);
-  // Once something has been drawn, it never warms up again.
-  if (drawsSomething && !warmed) setWarmed(true);
+  if (HOLD_WARM_UP && drawsSomething && !warmed) setWarmed(true);
   // The page hears Main's GPU choice even when a test asks LIVE to keep warming.
   const chipless = useDrawingMode((s) => s.chipless);
   const noGpu = chipless && (!HOLD_WARM_UP || NO_GPU_ENDS_HOLD);
@@ -155,28 +156,38 @@ export function LivePreview({
   // The Stream panel's warm-up ends as the picture's frames do, before the warm-up's last step (a28-fix-cover-pipelines):
   // its own layers in the LIVE box have the box's rounded clip drawn apart from the picture, as it never is on air, and
   // that step draws the first Cover's shade under that clip as the show will (render/warm-up/WarmUp.tsx settleNativeCover).
-  const [panelWarmUpOver, setPanelWarmUpOver] = useState(false);
+  const [panelWarmUp, setPanelWarmUp] = useState<'to-come' | 'drawn' | 'over'>(
+    HOLD_WARM_UP ? 'drawn' : 'to-come',
+  );
   const panelWarmUpEnded = useCallback((_how: WarmUpEnd, _ms: number, _atOnce?: boolean, whole?: boolean) => {
-    setPanelWarmUpOver(true);
+    setPanelWarmUp('over');
     // Drawn whole, it is kept for the next start (Main's outputs/warm-up/warmed-before.ts).
     if (whole === true) void window.drashti.app.liveWarmUp('whole').catch(() => undefined);
+  }, []);
+  const panelWarmUpComes = useCallback(() => {
+    setPanelWarmUp('drawn');
   }, []);
   // None at a start whose drawing an earlier one already made (alpha.31): asked before it begins, and not begun until
   // answered, once the hall's screens have warmed up. Asked once the window has drawn and is idle, as the warm-up itself
   // comes (LazyWarmUp.tsx): the hall's have begun theirs by then. A test that keeps the warm-up drawn still sees it.
   const [asked, setAsked] = useState(HOLD_WARM_UP);
-  // Nor before the opening has gone (opening/opening-order.ts), nor while somebody is at work in the window: from then on
-  // it gives way to them (render/warm-up/hands-off.ts).
-  const [gives, setGives] = useState(false);
+  // Nor before the opening has gone (opening/opening-order.ts), nor while somebody is at work in the window: it gives way
+  // to them to its end (render/warm-up/still-turn.ts).
+  const box = useRef<HTMLDivElement>(null);
+  const scene = useCallback(
+    () => box.current?.querySelector<HTMLElement>('[data-testid="scene"]') ?? null,
+    [],
+  );
   useEffect(() => {
     if (HOLD_WARM_UP) return;
     let live = true;
     // Looked for now, while it is over the window: with a hall screen's warm-up before this one, the answer comes later.
-    const gone = openingGone();
+    const opened = tellHands();
+    const gone = openingGone().then(opened);
     const answered = async (counts: boolean) => {
-      if (!counts && (await gone)) {
-        await handsOff();
-        if (live) setGives(true);
+      if (!counts) {
+        await gone;
+        await stillTurn(scene, FIRST_TURN_MS);
       }
       if (!live) return;
       if (counts) setWarmed(true);
@@ -188,32 +199,37 @@ export function LivePreview({
     return () => {
       live = false;
     };
-  }, []);
-  const warming = !warmed && !drawsSomething && !practising && !(noGpu && (!began || stopped));
+  }, [scene]);
+  const warming =
+    !warmed && !(HOLD_WARM_UP && drawsSomething) && !practising && !(noGpu && (!began || stopped));
+  // The show waits for a held one alone.
+  const inPlace = HOLD_WARM_UP && warming;
   if (warming && asked && !began) setBegan(true);
   // Release the warm-up's clock before rendering the show's children into the existing preview box.
   // On a cut the warm-up's passive cleanup can run after the show's first render (NG-1).
-  const [showReady, setShowReady] = useState(!warming);
+  const [showReady, setShowReady] = useState(!inPlace);
   // The band of standard messages LIVE's picture draws (alpha.28): the box's handle is where the box is drawn, clear of it.
   const [band, setBand] = useState<PipBand>(PIP_NO_BAND);
   useLayoutEffect(() => {
-    if (warming || showReady) return;
+    if (inPlace || showReady) return;
     pauseClock(null);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- commit the warm-up's removal before drawing from the live clock
     setShowReady(true);
-  }, [warming, showReady]);
-  const showing = !warming && showReady;
+  }, [inPlace, showReady]);
+  const showing = !inPlace && showReady;
   // The Lower Thirds studio's fonts once the LIVE picture draws the show (Session 55): never with the window's start.
   // This window's own whole before them, or each of theirs lays the whole window out again (render/letters/fonts.ts).
+  // With nothing up they wait for the warm-up still, as ever.
+  const settled = !warming || drawsSomething;
   useEffect(() => {
-    if (warming) return;
+    if (!settled) return;
     return preloadStudioFontsOnceDrawn(preloadWholeFonts);
-  }, [warming]);
+  }, [settled]);
   // The alpha.29 templates' designs too, at an idle moment then (template-designs.ts): never with the window's start.
   useEffect(() => {
-    if (warming) return;
+    if (!settled) return;
     return preloadTemplateDesignsOnceDrawn29();
-  }, [warming]);
+  }, [settled]);
   // Then what the graphics chip has not drawn yet, while nothing at all is up or streamed (first-kinds.ts).
   const streamed = useStream((s) => s.status?.programOn ?? false);
   const nothingUp =
@@ -240,18 +256,23 @@ export function LivePreview({
           {/* Marked as to come meanwhile: the opening never holds for it. */}
           {warming && !asked && <div hidden data-warm-up={LIVE_WAITS} />}
           {warming && asked && (
-            <WarmUp
-              page="live"
-              canvas={canvas}
-              scaling={scaling}
-              hold={HOLD_WARM_UP}
-              stop={noGpu}
-              chipless={chipless}
-              gives={gives}
-              onDone={warmedUp}
-              onEnded={panelWarmUpEnded}
-              onStopped={warmUpStopped}
-            />
+            // Its covers in a box of their own, under the show.
+            <div className="absolute inset-0 isolate">
+              <WarmUp
+                page="live"
+                canvas={canvas}
+                scaling={scaling}
+                hold={HOLD_WARM_UP}
+                stop={noGpu}
+                chipless={chipless}
+                gives={!HOLD_WARM_UP}
+                show={scene}
+                onNative={panelWarmUpComes}
+                onDone={warmedUp}
+                onEnded={panelWarmUpEnded}
+                onStopped={warmUpStopped}
+              />
+            </div>
           )}
           {state && showing && (
             <Scene
@@ -321,11 +342,16 @@ export function LivePreview({
             'relative overflow-hidden rounded-lg border-2 bg-black',
             lit ? 'border-live-edge shadow-live' : 'border-line-strong shadow-card',
           )}
+          ref={box}
           data-testid="live-preview"
           data-show-control
           data-a11y-picture
           aria-hidden="true"
         >
+          {/* The Stream panel's own drawing, warmed with the picture's, unseen under it, at its own size on whole pixels
+            (Session 60, X21: operator/start/PanelWarmUp.tsx); gone at once where Chromium draws without a graphics chip
+            (nothing to warm: the warm-up's last step there draws nothing but black), and before that last step. */}
+          {!HOLD_WARM_UP && warming && asked && panelWarmUp === 'drawn' && !chipless && <PanelWarmUp />}
           {practising ? (
             picture
           ) : (
@@ -333,10 +359,8 @@ export function LivePreview({
               {picture}
             </ZoomablePreview>
           )}
-          {/* The Stream panel's own drawing, warmed with the picture's, unseen, at its own size on whole pixels (Session
-            60, X21: operator/start/PanelWarmUp.tsx); gone at once where Chromium draws without a graphics chip (nothing to
-            warm: the warm-up's last step there draws nothing but black), and before that last step (panelWarmUpOver). */}
-          {warming && asked && !panelWarmUpOver && !chipless && <PanelWarmUp />}
+          {/* A held one's over it, as its picture is black (a test's alone). */}
+          {inPlace && asked && panelWarmUp === 'drawn' && !chipless && <PanelWarmUp />}
         </div>
         <span
           aria-hidden="true"

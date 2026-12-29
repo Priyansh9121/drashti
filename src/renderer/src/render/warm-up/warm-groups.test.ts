@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handsOff } from './hands-off';
 import {
+  decodedInTime,
   drawWarmGroups,
   drawWarmLots,
   inWarmGroup,
+  LATE_PICTURES_MS,
+  nextLot,
+  nextLotSize,
+  roomAfter,
+  soonestFirst,
   WARM_HELD_BYTES,
   warmGroups,
   warmGroupSize,
@@ -156,59 +162,97 @@ describe('LIVE’s, drawn while a person may be at work in the window (alpha.31)
   });
 
   /** Draws lots while the clock runs on by a second at each turn; says what was done, in order. */
-  const lots = async (groups: number, ends?: (said: string[]) => boolean) => {
+  const lots = async (groups: number, ends?: (said: string[]) => boolean, cutAt: number[] = []) => {
     const said: string[] = [];
-    const clock = { is: 0, paused: null as number | null };
+    const clock = { is: 0, drawn: 0, cuts: 0 };
     const all = await drawWarmLots({
-      groups,
+      more: () => clock.drawn < groups,
       turn: () => {
-        said.push(`waits, the clock ${clock.paused === null ? 'running' : 'stopped'}`);
+        said.push('waits');
         clock.is += 1000;
         return Promise.resolve();
       },
-      now: () => clock.paused ?? clock.is,
-      pause: (at) => {
-        clock.paused = at;
-      },
+      now: () => clock.is,
       put: (lot) => {
         said.push(lot ? `${String(lot.n)} ${lot.turned ? 'turned' : 'before'} at ${String(lot.at)}` : 'out');
       },
       frame: () => {
-        said.push(`drawn at ${String(clock.paused)}`);
+        said.push('drawn');
+        if (cutAt.includes(said.filter((what) => what === 'drawn').length)) clock.cuts += 1;
         return Promise.resolve();
       },
       warming: () => !ends?.(said),
+      cuts: () => clock.cuts,
+      drew: () => {
+        clock.drawn += 1;
+      },
       rest: 10_000,
     });
     return { all, said, clock };
   };
 
-  it('draws each lot in a turn of its own and takes it out, the clock never set to another time', async () => {
-    const { all, said, clock } = await lots(2);
-    const one = (n: number, at: number) => [
-      'waits, the clock running',
-      `${String(n)} before at ${String(at)}`,
-      `drawn at ${String(at)}`,
-      `${String(n)} turned at ${String(at)}`,
-      `drawn at ${String(at)}`,
-      `drawn at ${String(at + 50)}`,
-      `${String(n)} turned at ${String(at - 10_000)}`,
-      `drawn at ${String(at + 50)}`,
-      'out',
-    ];
+  const one = (n: number, at: number) => [
+    'waits',
+    `${String(n)} before at ${String(at)}`,
+    'drawn',
+    `${String(n)} turned at ${String(at)}`,
+    'drawn',
+    'drawn',
+    `${String(n)} turned at ${String(at - 10_000)}`,
+    'drawn',
+    'out',
+  ];
+
+  it('draws each lot in a turn of its own and takes it out, at the clock’s moment, which it never sets', async () => {
+    const { all, said } = await lots(2);
     expect(said).toEqual([...one(0, 1000), ...one(1, 2000)]);
     expect(all).toBe(true);
-    expect(clock.paused).toBeNull();
   });
 
-  it('puts nothing more in when something went live as it waited, nor touches the clock then', async () => {
-    const { all, said, clock } = await lots(
-      3,
-      (s) => s.filter((what) => what.startsWith('waits')).length > 1,
-    );
+  it('a lot cut by a press or a change of the show goes out at once, and is drawn whole in a later turn (alpha.33)', async () => {
+    const { all, said } = await lots(2, undefined, [6]);
+    expect(said).toEqual([...one(0, 1000), ...one(1, 2000).slice(0, 5), 'out', ...one(1, 3000)]);
+    expect(all).toBe(true);
+  });
+
+  it('puts nothing more in when it ended as it waited', async () => {
+    const { all, said } = await lots(3, (s) => s.filter((what) => what === 'waits').length > 1);
     expect(all).toBe(false);
-    expect(said.at(-1)).toBe('waits, the clock running');
-    expect(clock.paused).toBeNull();
+    expect(said.at(-1)).toBe('waits');
+  });
+
+  it('grows its lots while the chip draws them lightly, and draws one scene at a time where it does not (alpha.33)', () => {
+    expect([0, 1, 2, 3].reduce((size) => nextLotSize(size, 4, 9), 1)).toBe(9);
+    expect(nextLotSize(4, 38, 9)).toBe(4);
+    expect(nextLotSize(4, 90, 9)).toBe(2);
+    expect(nextLotSize(1, 900, 9)).toBe(1);
+    // And a slow one is left alone for twice as long as each took it, a second at most.
+    expect([4, 60, 900].map(roomAfter)).toEqual([0, 120, 1000]);
+  });
+
+  it('draws what is wanted soonest first, and a scene that is several times the page by itself (alpha.33)', () => {
+    const keys = [
+      'cube/bold',
+      'dissolve/bold',
+      'crash-zoom/bold',
+      'push/bold',
+      'lower-third-panel/slide-left-steady',
+    ];
+    const scenes = keys.map((key) => ({
+      key,
+      ...(key === 'crash-zoom/bold' ? { large: true as const } : {}),
+    }));
+    const sorted = soonestFirst(scenes, 'push');
+    expect(sorted.map((s) => s.key)).toEqual([
+      'push/bold',
+      'dissolve/bold',
+      'lower-third-panel/slide-left-steady',
+      'cube/bold',
+      'crash-zoom/bold',
+    ]);
+    expect(nextLot(sorted, 9)).toHaveLength(4);
+    expect(nextLot(sorted.slice(4), 9)).toEqual([sorted[4]]);
+    expect(nextLot(sorted, 2)).toHaveLength(2);
   });
 
   it('waits while somebody presses or types, then for an idle moment', async () => {
@@ -282,5 +326,33 @@ describe('LIVE’s, drawn while a person may be at work in the window (alpha.31)
     void handsOff(10_000).then(turns);
     await vi.advanceTimersByTimeAsync(1100);
     expect(turns).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a lot’s pictures (alpha.33)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('are waited for until they are decoded, or cannot be', async () => {
+    await expect(
+      decodedInTime([
+        { decode: () => Promise.resolve() },
+        { decode: () => Promise.reject(new Error('Placeholder: no picture')) },
+      ]),
+    ).resolves.toBe(true);
+    await expect(decodedInTime([])).resolves.toBe(true);
+  });
+
+  it('never hold it for longer than its limit', async () => {
+    vi.useFakeTimers();
+    let said: boolean | null = null;
+    void decodedInTime([{ decode: () => new Promise(() => undefined) }]).then((inTime) => {
+      said = inTime;
+    });
+    await vi.advanceTimersByTimeAsync(LATE_PICTURES_MS - 1);
+    expect(said).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(said).toBe(false);
   });
 });

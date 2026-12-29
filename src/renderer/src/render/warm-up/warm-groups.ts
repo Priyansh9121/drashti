@@ -107,48 +107,112 @@ export async function drawWarmGroups({
   return drew;
 }
 
-/** How many of LIVE's are in at once where a person may be at work in the window meanwhile. */
-export const WARM_GIVES_SCENES = 3;
+/** The most of LIVE's that are in at once beside the show. */
+export const WARM_GIVES_SCENES = 8;
 
-/** Which lot of LIVE's is in: its changes begun or not yet, and the moment it is made at. */
+/** Which lot is in beside the show: its changes begun or not yet, and the moment it is made at. */
 export interface WarmLot {
   n: number;
   turned: boolean;
   at: number;
 }
 
+/** A frame that cost the graphics chip less than this, two frames of a screen, leaves room for a lot twice as large; */
+const LOT_LIGHT_MS = 33;
+/** more than this, and the next is half as large. */
+const LOT_HEAVY_MS = 40;
+/** What the chip is left to itself after a frame, by what that cost it; and at the most. */
+const ROOM_TIMES = 2;
+const ROOM_MOST_MS = 1000;
+
+/** How many scenes the next lot has, by the dearest frame of the last (ms, measured on the chip). */
+export function nextLotSize(size: number, dearestMs: number, most: number): number {
+  if (dearestMs > LOT_HEAVY_MS) return Math.max(1, Math.floor(size / 2));
+  return dearestMs <= LOT_LIGHT_MS ? Math.min(most, size * 2) : Math.min(most, size);
+}
+
+/** How long nothing is drawn after a frame that cost the chip so much (ms). */
+export const roomAfter = (costMs: number): number =>
+  costMs <= LOT_LIGHT_MS ? 0 : Math.min(ROOM_MOST_MS, costMs * ROOM_TIMES);
+
 /**
- * LIVE's groups where a person may be at work in the window (alpha.31): each in a turn of its own, drawn as before,
- * part-way, a moment on and at rest, then out again. Made at the clock's present moment, not the warm-up's: a timer in
- * sight stands still for those frames, and never shows another time. Says whether all were drawn.
+ * The scenes most likely wanted first are drawn first: the change in use, the simple Fade (words over a picture)
+ * and the lower third as it comes from the panel; then the rest, in their order.
+ */
+export function soonestFirst<Of extends { key: string }>(scenes: readonly Of[], inUse: string | null): Of[] {
+  const soon = [
+    ...(inUse ? [`${inUse}/`] : []),
+    'dissolve/',
+    'lower-third-panel/slide-left-steady',
+    'lower-third-in/',
+  ];
+  const rank = ({ key }: Of) => {
+    const at = soon.findIndex((begins) => key.startsWith(begins));
+    return at < 0 ? soon.length : at;
+  };
+  return [...scenes].sort((a, b) => rank(a) - rank(b));
+}
+
+/** The next lot: the first scenes left, `size` at most; one that draws several times the page comes by itself. */
+export function nextLot<Of extends { large?: true }>(left: readonly Of[], size: number): Of[] {
+  const large = left.findIndex((scene) => scene.large);
+  return left.slice(0, large < 0 ? size : Math.max(1, Math.min(size, large)));
+}
+
+/** How long a lot waits for its pictures. */
+export const LATE_PICTURES_MS = 2000;
+
+/** Whether these pictures were all decoded (or could not be) in that time. */
+export function decodedInTime(images: Iterable<Pick<HTMLImageElement, 'decode'>>): Promise<boolean> {
+  return new Promise((resolve) => {
+    // eslint-disable-next-line no-restricted-syntax -- paces the unseen warm-up's drawing: no frame waits on it
+    const limit = setTimeout(() => {
+      resolve(false);
+    }, LATE_PICTURES_MS);
+    void Promise.all(Array.from(images, (img) => img.decode().catch(() => undefined))).then(() => {
+      clearTimeout(limit);
+      resolve(true);
+    });
+  });
+}
+
+/**
+ * The scenes drawn beside the show, while a person may be at work and the hall looks on (alpha.31 for LIVE, alpha.33 for
+ * the hall's screens): each lot in a turn of its own, drawn as before, part-way, a moment on and at rest, then out
+ * again. Made at the clock's present moment, which is never touched: the show goes by it. A lot that is cut (`cuts`
+ * counts them) goes out at once and is drawn again in a later turn. Says whether all were drawn.
  */
 export async function drawWarmLots({
-  groups,
+  more,
   turn,
   now,
-  pause,
   put,
   frame,
   warming,
+  cuts,
+  drew,
   rest,
 }: {
-  groups: number;
-  /** Resolves once nobody is at work in the window. */
+  /** Whether any is left. */
+  more: () => boolean;
+  /** Resolves once nobody is at work and the show stands still. */
   turn: () => Promise<void>;
   now: () => number;
-  pause: (at: number | null) => void;
   put: (lot: WarmLot | null) => void;
-  /** The next frame, what was changed before it painted. */
+  /** The next frame, what was changed before it painted, and room after it. */
   frame: () => Promise<void>;
   warming: () => boolean;
+  cuts: () => number;
+  /** The lot that was in has been drawn at every moment. */
+  drew: () => void;
   /** How long after its moment every change is over. */
   rest: number;
 }): Promise<boolean> {
-  for (let n = 0; n < groups; n += 1) {
+  for (let n = 0; more();) {
     await turn();
     if (!warming()) return false;
+    const before = cuts();
     const at = now();
-    pause(at);
     const moments = [
       () => {
         put({ n, turned: false, at });
@@ -156,22 +220,24 @@ export async function drawWarmLots({
       () => {
         put({ n, turned: true, at });
       },
-      () => {
-        pause(at + 50);
-      },
+      () => undefined,
       () => {
         put({ n, turned: true, at: at - rest });
       },
     ];
     for (const moment of moments) {
       moment();
-      // A scene that failed as it came in has ended it and let go of the clock, the show's from then: it is not touched.
+      // A scene that failed as it came in has ended it.
       if (!warming()) return false;
       await frame();
       if (!warming()) return false;
+      if (cuts() !== before) break;
+    }
+    if (cuts() === before) {
+      n += 1;
+      drew();
     }
     put(null);
-    pause(null);
   }
   return true;
 }

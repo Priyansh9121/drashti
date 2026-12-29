@@ -11,9 +11,9 @@ import { describe, expect, it } from 'vitest';
 describe('Main wires the one-at-a-time warm-up in (O47)', () => {
   const index = readFileSync(join(__dirname, '..', '..', 'index.ts'), 'utf8');
 
-  it('a waiting page is waited for by no cue', () => {
+  it('a waiting page draws the show, so a cue waits for it as for any (alpha.33)', () => {
     expect(index).toMatch(
-      /\(entry\) => !entry\.window\.isDestroyed\(\) && !outputsWarmed\.waits\(entry\.window\.webContentsId\),/u,
+      /outputs: manager\n\s+\.windows\(\)\n\s+\.filter\(\(entry\) => !entry\.window\.isDestroyed\(\)\)/u,
     );
   });
 
@@ -23,20 +23,16 @@ describe('Main wires the one-at-a-time warm-up in (O47)', () => {
     );
   });
 
-  it('a waiting page is sent no context, and leaves and rejoins a waiting cue’s pages', () => {
-    expect(index).toMatch(
-      /const warmUp = outputWarmUpFact\(screenId, role\);\n\s+if \(warmUp === 'waits'\) return null;/u,
-    );
+  it('a waiting page is sent its context, which says that it waits: never black for another’s warm-up (alpha.33)', () => {
+    expect(index).toMatch(/const warmUp = outputWarmUpFact\(screenId, role\);\n\s+return \{/u);
     const fact = index.slice(
       index.indexOf('const outputWarmUpFact = ('),
       index.indexOf('const contextFor = ('),
     );
-    expect(fact).toMatch(
-      /if \(decision === 'waits' && !waitedBefore\)\n\s+setImmediate\(\(\) => \{\n\s+cuePagesChanged\(engine, cueAcks\);/u,
-    );
+    expect(fact).toMatch(/if \(decision === 'waits'\) return \{ \.\.\.fact, warmUpWaits: true \};/u);
   });
 
-  it('the pages let go are sent their context, each window and page checked alive, and rejoin the cue', () => {
+  it('the pages let go are sent their context, each window and page checked alive', () => {
     const from = index.indexOf('outputsWarmed.onRelease((pageIds) => {');
     expect(from, 'onRelease').toBeGreaterThan(0);
     const release = index.slice(from, index.indexOf('followOutputs(', from));
@@ -46,7 +42,6 @@ describe('Main wires the one-at-a-time warm-up in (O47)', () => {
     expect(release).toMatch(
       /const context = contextFor\(screenId\);\n\s+if \(context\) sendToPage\(win, IPC\.output\.context, context\);/u,
     );
-    expect(release).toMatch(/cuePagesChanged\(engine, cueAcks\);/u);
   });
 
   it('an output page loading again, or its renderer gone, is told for its own page', () => {

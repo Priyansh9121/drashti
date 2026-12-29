@@ -81,12 +81,21 @@ import {
   withShapes,
   withSplits,
 } from './warm-up-deck';
-import { handsOff } from './hands-off';
+import { onShowChanged } from '../../engine/show-changed';
+import { getCurrentEngineState } from '../../engine/engine-store';
+import { chipCost } from './chip-cost';
+import { onHands } from './hands-off';
+import { stillTurn } from './still-turn';
 import { WarmDrawing } from './warm-drawing';
 import {
+  decodedInTime,
   drawWarmGroups,
   drawWarmLots,
   inWarmGroup,
+  nextLot,
+  nextLotSize,
+  roomAfter,
+  soonestFirst,
   WARM_GIVES_SCENES,
   warmGroups,
   warmGroupSize,
@@ -377,6 +386,12 @@ export interface WarmScene {
 }
 
 const LONG_AGO = 60_000;
+
+/** The change that the slide up came on with: the next one most likely does too. */
+const changeInUse = (): string | null => getCurrentEngineState()?.layers.slide?.transition?.kind ?? null;
+
+/** The scenes that the LIVE picture's native Covers are copied from (primeNativeCovers). */
+const NATIVE_COVERS = ['deck-cover-wide/calm/off-grid', 'deck-cover-four-three/calm/off-grid'];
 
 /** A picture with a look (zoomed, brighter, more colourful), as the Picture editor gives one. */
 const LOOKED: Record<string, PictureLook> = {
@@ -685,11 +700,7 @@ export function primeNativeCovers(
   let made = previous;
   if (made?.root !== root || made.painted !== painted || made.width !== width || made.height !== height) {
     // The wide Cover twice: as a layer of its own beside a path, and painted with the window's own drawing.
-    const keys = [
-      'deck-cover-wide/calm/off-grid',
-      'deck-cover-four-three/calm/off-grid',
-      'deck-cover-wide/calm/off-grid',
-    ];
+    const keys = [...NATIVE_COVERS, 'deck-cover-wide/calm/off-grid'];
     const sources = keys.map((key) => tree.querySelector<HTMLElement>(`[data-warm-scene="${key}"]`));
     // During's native layers paint from the paused clock before their first copy is taken: the incoming slide moved
     // part-way by the Cover's own move (translateX/Y), as a page with a graphics chip draws it. Its shade there was the
@@ -713,6 +724,11 @@ export function primeNativeCovers(
       if (i < 2) box.dataset['warmUiCover'] = i === 0 ? 'wide' : 'four-three';
       else box.dataset['warmUiPainted'] = 'wide';
       const clone = source.cloneNode(true) as HTMLElement;
+      // Beside LIVE's own scene, never taken for it (still-turn.ts looks for what moves there).
+      for (const el of clone.querySelectorAll('[data-testid], [data-transition]')) {
+        el.removeAttribute('data-testid');
+        el.removeAttribute('data-transition');
+      }
       clone.style.mixBlendMode = 'normal';
       clone.style.contentVisibility = '';
       if (i === 2) {
@@ -1646,6 +1662,8 @@ export function WarmUp({
   stop = false,
   chipless = false,
   gives = false,
+  show,
+  onNative,
   onDone,
   onEnded,
   onStopped,
@@ -1660,10 +1678,14 @@ export function WarmUp({
   /** Main told the LIVE page it draws without a graphics chip: its structural drawing is left out (nothing to warm). */
   chipless?: boolean;
   /**
-   * The LIVE picture's, begun once the opening has gone: a person may be at work in the window. So it is drawn a few
-   * scenes at a time, each lot only once nobody has pressed or typed lately (warm-groups.ts), for as long as it takes.
+   * Drawn beside the show, which the page draws from its first frame (alpha.33): a few scenes at a time, each lot only
+   * while nobody presses and nothing of the show moves (still-turn.ts), as many as the graphics chip draws lightly
+   * (chip-cost.ts), for as long as it takes. It lies under the show's own scene (`show`).
    */
   gives?: boolean;
+  show?: () => HTMLElement | null;
+  /** The LIVE picture's scenes are drawn: the window's own parts come next. */
+  onNative?: () => void;
   onDone: () => void;
   onEnded?: (how: WarmUpEnd, ms: number, atOnce?: boolean, whole?: boolean) => void;
   onStopped?: () => void;
@@ -1729,8 +1751,8 @@ export function WarmUp({
     (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', short = false) => {
       // A test's held warm-up ends only when stopped (DRASHTI_TEST_GPU_SAID=late: until told).
       if (finished.current || (hold && how !== 'cut')) return;
-      // Nothing waits for the LIVE picture's that gives way: it has no cap.
-      if (gives && how === 'cap') return;
+      // Nothing waits for one that gives way: it has no cap, and goes on once its window is seen again.
+      if (gives && (how === 'cap' || how === 'unseen')) return;
       if (how === 'cap' && !short && !drewPartWay.current) {
         hurried.current = true;
         setHurry(true);
@@ -1796,12 +1818,41 @@ export function WarmUp({
   const inTurn = page === 'live' && !gives ? lots : null;
   const groups = page === 'live' && !gives ? null : lots;
   const [painted, setPainted] = useState(0);
-  // Where it gives way: which lot is in, if any.
-  const [lot, setLot] = useState<WarmLot | null>(null);
-  const lotIn = (lot && groups?.[lot.n]) ?? [];
+  // Where it gives way: which lot is in, if any; the scenes left; and how many times it was cut.
+  const [lot, setLot] = useState<(WarmLot & { list: readonly WarmScene[] }) | null>(null);
+  const left = useRef(scenes);
+  const cuts = useRef(0);
+  const lotMost = useRef(WARM_GIVES_SCENES);
   const grouped = gives
-    ? { list: lotIn, turned: lot?.turned ? lotIn.length : 0 }
+    ? { list: lot?.list ?? [], turned: lot?.turned ? lot.list.length : 0 }
     : groups && inWarmGroup(groups, group);
+  const nativeComes = useRef(onNative);
+  const scene = useRef(show);
+  useLayoutEffect(() => {
+    nativeComes.current = onNative;
+    scene.current = show;
+  });
+  /**
+   * Whether what lies under the show is drawn: the compositor draws nothing under what is opaque. Every colour of the
+   * show comes out as it was: a 0.999 of it over black rounds to itself.
+   */
+  const beside = useCallback((drawn: boolean) => {
+    const over = scene.current?.();
+    if (over) over.style.opacity = drawn ? '0.999' : '';
+  }, []);
+  // The show changes, or somebody presses: nothing more of it is drawn from this moment.
+  useEffect(() => {
+    if (!gives) return;
+    const cut = () => {
+      cuts.current += 1;
+      beside(false);
+    };
+    const offs = [onShowChanged(cut), onHands(cut)];
+    return () => {
+      for (const off of offs) off();
+      beside(false);
+    };
+  }, [gives, beside]);
   const uiDrawing = useRef<HTMLDivElement | null>(null);
   const uiPainted = useRef<HTMLDivElement | null>(null);
   const uiStructure = useRef<HTMLDivElement | null>(null);
@@ -1852,7 +1903,7 @@ export function WarmUp({
       warmLowerThirdDrawing(page),
       warmBigMoments(page),
     ]).then(async () => {
-      if (gives) await handsOff();
+      if (gives) await stillTurn(() => scene.current?.() ?? null);
       if (!live || finished.current) return;
       // For a trace (the Performance check's): what the GPU made while it warmed up.
       performance.mark(mark);
@@ -1865,9 +1916,9 @@ export function WarmUp({
         // The LIVE picture's as on a sharp screen, whatever the page says of it: beside the whole window's own drawing.
         const ratio = Math.max(page === 'live' ? 2 : 0, window.devicePixelRatio);
         const size = warmGroupSize(box.width * box.height * ratio ** 2);
-        if (size < scenes.length) setGroupSize(size);
+        if (gives) lotMost.current = page === 'live' ? Math.min(size, WARM_GIVES_SCENES) : size;
+        else if (size < scenes.length) setGroupSize(size);
       }
-      if (gives) setGroupSize(WARM_GIVES_SCENES);
       setBefore(moment);
       setStep({ phase: page === 'live' && !gives ? 'mounting' : 'before', at: moment });
     });
@@ -2003,6 +2054,7 @@ export function WarmUp({
     };
     // The window's own parts wait for the lots to be over, where it gives way.
     let lotsLeft = gives;
+    const chip = gives && step.phase === 'during' ? chipCost() : null;
     /** Each frame a new one for the GPU (a speck moves), which waits for the one before it to be drawn. */
     const each = (n: number) => {
       drewFrame.current = true;
@@ -2090,12 +2142,66 @@ export function WarmUp({
           drawBeforeFrames({ count, each: () => each(n++), live: warming, keep, ready });
         });
       let given = 0;
+      const turn = () => stillTurn(() => scene.current?.() ?? null);
+      /** The dearest frame of the lot that is in, and since when what the next frame draws is being made (ms). */
+      let dearest = 0;
+      let making: number | null = null;
+      /** What a frame takes here that costs next to nothing: the least of all so far. */
+      let least = Infinity;
+      /** The next frame beside the show, drawn to its end by the chip; then the chip is left alone for as long as that says. */
+      const measuredFrame = async () => {
+        const from = making ?? lengthClock();
+        making = null;
+        await framesFrom(given++, 1);
+        // Its drawing is handed on after that frame's callbacks: by the next one the chip has it.
+        await new Promise((resolve) => {
+          keep(requestAnimationFrame(resolve));
+        });
+        await chip?.through();
+        const took = lengthClock() - from;
+        least = Math.min(least, took);
+        const cost = took - least;
+        dearest = Math.max(dearest, cost);
+        const room = roomAfter(cost);
+        if (room > 0 && warming())
+          await new Promise((resolve) => {
+            // eslint-disable-next-line no-restricted-syntax -- paces the unseen warm-up's drawing: no frame waits on it
+            setTimeout(resolve, room);
+          });
+      };
+      /**
+       * The two scenes that the window's own parts are copied from: as before in one frame, then part-way, as a change
+       * begins only on a slide that was there. The clock goes on beside the show, so they are copied at once.
+       */
+      const drawCovers = async () => {
+        const at = engineNow();
+        const list = scenes.filter((one) => NATIVE_COVERS.includes(one.key));
+        lotsLeft = true;
+        for (const turned of [false, true]) {
+          if (turned) await measuredFrame();
+          if (!warming()) return;
+          flushSync(() => {
+            setLot({ n: -1, turned, at, list });
+          });
+        }
+        lotsLeft = false;
+      };
       /** One by one where it gives way, each at its turn: frames that come late there are a person's, and say nothing. */
       const boundedFrames = async (count: number) => {
         if (!gives) return framesFrom(0, count);
         for (let n = 0; n < count && warming(); n += 1) {
-          await handsOff();
-          if (warming()) await framesFrom(given++, 1);
+          await turn();
+          if (!warming()) return;
+          beside(true);
+          const toCopy = page === 'live' && !uiCopies.current;
+          if (toCopy) await drawCovers();
+          if (!warming()) return;
+          await measuredFrame();
+          // Copied: they would only go on moving.
+          if (toCopy && uiCopies.current)
+            flushSync(() => {
+              setLot(null);
+            });
         }
       };
       /**
@@ -2152,35 +2258,59 @@ export function WarmUp({
       };
       /** A lot just put in: its pictures are decoded first, for the compositor draws none before. */
       let fresh = false;
-      const inLots = (count: number) =>
+      /** Late once, they are waited for no more: each lot would wait as long again. */
+      let late = false;
+      let size = 1;
+      let list: readonly WarmScene[] = [];
+      const inLots = () =>
         drawWarmLots({
-          groups: count,
-          turn: handsOff,
+          more: () => left.current.length > 0,
+          turn,
           now: engineNow,
-          pause: pauseClock,
           put: (next) => {
-            flushSync(() => {
-              setLot(next);
-            });
+            making = lengthClock();
             fresh = next?.turned === false;
-            // Drawn, for a trace.
-            if (!next) performance.mark(`${mark}-lot`);
+            if (fresh) {
+              dearest = 0;
+              list = nextLot(soonestFirst(left.current, changeInUse()), size);
+            }
+            beside(next !== null);
+            flushSync(() => {
+              setLot(next && { ...next, list });
+            });
           },
           frame: async () => {
             if (fresh) {
-              const images = [...(tree?.querySelectorAll('img') ?? [])];
-              await Promise.all(images.map((img) => img.decode().catch(() => undefined)));
+              fresh = false;
+              if (!late) late = !(await decodedInTime(tree?.querySelectorAll('img') ?? []));
               if (!warming()) return;
             }
-            await framesFrom(given++, 1);
+            await measuredFrame();
           },
           warming,
+          cuts: () => cuts.current,
+          drew: () => {
+            left.current = left.current.filter((one) => !list.includes(one));
+            // Drawn, for a trace; a screen's own marks are its beginning and its end.
+            performance.mark(page === 'live' ? `${mark}-lot` : `drashti-warmed-lot:${page}`, {
+              detail: { scenes: list.length, ms: Math.round(dearest) },
+            });
+            size = nextLotSize(size, dearest, lotMost.current);
+          },
           rest: AT_REST_MS,
         });
       void (async () => {
         if (gives) {
           pauseClock(null);
-          if (!(await inLots(groups?.length ?? 0))) return;
+          // Two frames with nothing new in them: what a frame takes here.
+          for (let n = 0; n < 2 && warming(); n += 1) await measuredFrame();
+          if (!(await inLots())) return;
+          if (page === 'live') {
+            // The window's own parts are copied from two scenes, which are in meanwhile.
+            nativeComes.current?.();
+            await turn();
+            if (!warming()) return;
+          }
           lotsLeft = false;
         } else {
           pauseClock(step.at);
@@ -2255,15 +2385,18 @@ export function WarmUp({
             native && !uiCopies.current ? 'error' : hurry || atCap() ? 'cap' : 'drawn',
             native && turns.left() > 0,
           );
-      })();
+      })().catch(() => {
+        finish('error');
+      });
     }
     return () => {
       run.live = false;
+      chip?.end();
       cancelAnimationFrame(frame);
       clearTimeout(stepCap);
       // The next phase may not commit for seconds: the warm-up owns the pause until finish/unmount.
     };
-  }, [step, turning, tree, finish, page, uiParent, hold, hurry, groups, inTurn, gives, mark]);
+  }, [step, turning, tree, finish, page, uiParent, hold, hurry, groups, inTurn, gives, mark, scenes, beside]);
   const urlOf = useCallback(
     (id: string, attempt?: number) => pictures[id] ?? mediaUrl(id, attempt),
     [pictures],
@@ -2316,32 +2449,36 @@ export function WarmUp({
                         : {}),
                     }}
                   >
-                    <div
-                      style={{
-                        position: 'absolute',
-                        left: 0,
-                        top: 0,
-                        width: canvas.width,
-                        height: canvas.height,
-                      }}
-                    >
-                      <PictureStrip jpeg={pictures[PICTURE.b] ?? ''} png={pictures[PICTURE.png] ?? ''} />
-                    </div>
-                    <div
-                      style={{
-                        position: 'absolute',
-                        left: 0,
-                        top: 0,
-                        width: canvas.width,
-                        height: canvas.height,
-                        clipPath: NOTCHED,
-                      }}
-                    >
-                      <PictureStrip jpeg={pictures[PICTURE.a] ?? ''} png={pictures[PICTURE.png] ?? ''} />
-                    </div>
-                    {page === 'live' && <LiveAppearanceWarmUp />}
-                    {/* Warm T8's one gradient even when local reduced motion makes every sampled scene a Fade. */}
-                    <TransitionSweep width={canvas.width} warm />
+                    {(!gives || lot?.n === 0) && (
+                      <>
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: 0,
+                            top: 0,
+                            width: canvas.width,
+                            height: canvas.height,
+                          }}
+                        >
+                          <PictureStrip jpeg={pictures[PICTURE.b] ?? ''} png={pictures[PICTURE.png] ?? ''} />
+                        </div>
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: 0,
+                            top: 0,
+                            width: canvas.width,
+                            height: canvas.height,
+                            clipPath: NOTCHED,
+                          }}
+                        >
+                          <PictureStrip jpeg={pictures[PICTURE.a] ?? ''} png={pictures[PICTURE.png] ?? ''} />
+                        </div>
+                        {page === 'live' && <LiveAppearanceWarmUp />}
+                        {/* Warm T8's one gradient even when local reduced motion makes every sampled scene a Fade. */}
+                        <TransitionSweep width={canvas.width} warm />
+                      </>
+                    )}
                     <MediaUrls.Provider value={urlOf}>
                       <WarmScenes
                         list={grouped ? grouped.list : scenes}

@@ -2764,10 +2764,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
           sound: sound && { ...sound, givenUp: audioOutput.status.playerStopped === true },
           outputs: manager
             .windows()
-            // A page waiting for another's warm-up (O47) has no context and says no cue: not waited for.
-            .filter(
-              (entry) => !entry.window.isDestroyed() && !outputsWarmed.waits(entry.window.webContentsId),
-            )
+            .filter((entry) => !entry.window.isDestroyed())
             .map((entry) => ({
               screenId: entry.screenId,
               contentsId: entry.window.webContentsId,
@@ -3656,14 +3653,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   const outputWarmUpFact = (
     screenId: string,
     role: ScreenRole,
-  ): { noGpu?: true; warmedHere?: true } | 'waits' => {
+  ): { noGpu?: true; warmedHere?: true; warmUpWaits?: true } => {
     const win = outputWindows.get(screenId);
     const name = outputNames.get(screenId) ?? 'an output';
     const fact = warmUpFact(warmUps, win, name, role);
     if (fact.noGpu === true || !win || win.isDestroyed() || win.webContents.isDestroyed()) return fact;
-    // One warm-up at a time across this app's pages (O47): one decided while another warms waits, with no context,
-    // and leaves a waiting cue's pages (as a Stopped one does, cuePagesChanged) on Main's next turn.
-    const waitedBefore = outputsWarmed.waits(win.webContents.id);
+    // One warm-up at a time across this app's pages (O47): one decided while another warms draws the show, and begins
+    // its own once it is let go (alpha.33; it was given no context, black for as long).
     // Its group: a key and fill group's pages share one turn (F3).
     const decision = outputsWarmed.decide(
       win.webContents.id,
@@ -3671,12 +3667,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       role,
       screenRepo.screen(screenId)?.groupId,
     );
-    if (decision === 'waits' && !waitedBefore)
-      setImmediate(() => {
-        cuePagesChanged(engine, cueAcks);
-      });
     if (decision === 'warms' && role !== 'stage') warmedBefore.begins('hall');
-    return decision === 'waits' ? 'waits' : decision === 'skips' ? { warmedHere: true } : fact;
+    if (decision === 'waits') return { ...fact, warmUpWaits: true };
+    return decision === 'skips' ? { warmedHere: true } : fact;
   };
   const contextFor = (screenId: string): OutputContext | null => {
     const s = screenRepo.screen(screenId);
@@ -3684,9 +3677,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const displayId = manager.status().find((st) => st.screenId === screenId)?.displayId;
     const d = listDisplays().find((x) => x.id === displayId);
     const role = screenRepo.groupRole(s.groupId) ?? 'audience';
-    // Waiting for another page's warm-up to end (O47): no context, so it cannot begin its own; sent as it is let go.
     const warmUp = outputWarmUpFact(screenId, role);
-    if (warmUp === 'waits') return null;
     return {
       screenId: s.id,
       screenName: s.name,
@@ -3830,10 +3821,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       const context = contextFor(screenId);
       if (context) sendToPage(win, IPC.output.context, context);
     }
-    // Back among a waiting cue's pages, on Main's next turn (cuePagesChanged).
-    setImmediate(() => {
-      cuePagesChanged(engine, cueAcks);
-    });
   });
   // An output open before Chromium said how it draws is sent its context again once it skips its warm-up (Session 57).
   followOutputs(warmUps, outputWindows, outputNames, (screenId, win) => {

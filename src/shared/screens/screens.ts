@@ -280,6 +280,8 @@ export interface OutputContext {
    * it warms up as before.
    */
   warmedHere?: true;
+  /** Another page's warm-up here goes first (alpha.33): it draws the show, and begins its own once told without this. */
+  warmUpWaits?: true;
   /**
    * Its picture's geometry (x27, shared/screens/screen-geometry.ts), on its whole picture: a key and fill pair's key draws its
    * fill's, so the two stay pixel-aligned. Null or left out: nothing set, drawn exactly as before.

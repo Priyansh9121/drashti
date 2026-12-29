@@ -3,10 +3,15 @@
  * the GPU jobs queued before it, here, where no page is held by it.
  */
 const pen = new OffscreenCanvas(320, 180).getContext('2d', { willReadFrequently: false });
-if (pen) {
-  pen.fillRect(0, 0, 320, 180);
-  pen.getImageData(0, 0, 1, 1);
-}
-self.postMessage(null);
+const read = () => {
+  if (pen) {
+    pen.fillRect(0, 0, 320, 180);
+    pen.getImageData(0, 0, 1, 1);
+  }
+  self.postMessage(null);
+};
+read();
+// Asked again by one that keeps it (render/warm-up/chip-cost.ts).
+self.onmessage = read;
 
 export {};
