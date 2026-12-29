@@ -37,6 +37,8 @@ import { makeTestImage } from '../helpers/shows/test-media';
  * panels, menus, a smart playlist, deleting and Undo, the Media list, the colours, a video in the hall and Next. One table
  * for each build, side by side when two are asked for.
  *   A33_BUILDS  this copy ("this") and others beside it on the disk, with commas between: base,this
+ *               (one named twice is walked twice)
+ *   A33_PARTS   only these parts, with commas between (their names stand at "part(" below); all when not said
  *   A33_CPU     how many times slower the processor is (3), A33_CHIP how many times the graphics process (3)
  *
  * How the slowness is made: the window has that iMac's own pixels; the page's thread is slowed by the debugging protocol
@@ -54,6 +56,7 @@ import { makeTestImage } from '../helpers/shows/test-media';
 const CPU = Number(process.env['A33_CPU'] ?? 3);
 const CHIP = Number(process.env['A33_CHIP'] ?? 3);
 const BUILDS = (process.env['A33_BUILDS'] ?? 'this').split(',');
+const PARTS = process.env['A33_PARTS']?.split(',');
 const OUT = process.env['A31_OUT'];
 
 /** Run by Node on its own: stops and lets go this test's own Drashti, `run` ms in each `run * times`. */
@@ -242,10 +245,11 @@ const arm = (win: Page, wanted: Wanted[]) =>
         if (open.size === 0) seen.disconnect();
       };
       const seen = new MutationObserver(look);
-      const press = () => {
+      const press = (event: Event) => {
         for (const kind of kinds) removeEventListener(kind, press, { capture: true });
         pressed = true;
-        performance.mark(PRESS);
+        const on = event.target instanceof Element ? event.target.closest('button, [data-testid]') : null;
+        performance.mark(PRESS, { detail: on?.getAttribute('data-testid') ?? on?.textContent ?? 'nothing' });
         // After its own handlers.
         setTimeout(look, 0);
       };
@@ -561,8 +565,19 @@ async function walk(build: string, table: Table): Promise<void> {
         (names) => names.map((name) => performance.getEntriesByName(name)[0]?.startTime ?? null),
         [PRESS, ...Array.from({ length: wants }, (_, i) => `${THERE}${String(i)}`)],
       );
+    /** The hand goes to a thing once it stands still: a dialog still gliding in is somewhere else by the press. */
     const over = async (at: Locator) => {
-      const box = await at.boundingBox();
+      let box = await at.boundingBox();
+      await expect
+        .poll(
+          async () => {
+            const before = JSON.stringify(box);
+            box = await at.boundingBox();
+            return box !== null && JSON.stringify(box) === before;
+          },
+          { intervals: [150], message: `${String(at)} stands still` },
+        )
+        .toBe(true);
       if (!box) throw new Error(`nothing to press: ${String(at)}`);
       await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     };
@@ -571,10 +586,15 @@ async function walk(build: string, table: Table): Promise<void> {
 
     /** A part of the walk: one that cannot be walked is said and red, and the walk goes on. */
     const part = async (what: string, go: () => Promise<void>) => {
+      if (PARTS && !PARTS.includes(what)) return;
       try {
         await go();
       } catch (error) {
-        const why = String(error).split('\n').slice(0, 6).join(' ');
+        const on = await win.evaluate((name) => {
+          const [press] = performance.getEntriesByName(name);
+          return press instanceof PerformanceMark ? String(press.detail) : 'nothing yet';
+        }, PRESS);
+        const why = `${String(error).split('\n').slice(0, 6).join(' ')} The last press was on: ${on}`;
         expect.soft(why, `${build}, ${what}`).toBe('walked');
         if (OUT) await win.screenshot({ path: join(OUT, `${build}-${what.replace(/\W+/gu, '-')}.png`) });
         for (let n = 0; n < 3; n++) await win.keyboard.press('Escape');
@@ -827,7 +847,7 @@ function printed(tables: ReadonlyMap<string, Table>): string {
   const FIGURES = ['first', 'there', 'last', 'pics', 'gap', 'page', 'main', 'hall'] as const;
   const names = [...new Set([...tables.values()].flatMap((t) => [...t.keys()]))];
   const line = (what: string, cells: string[]) =>
-    `${what.padEnd(40)}${cells.map((c) => c.padStart(16)).join('')}`;
+    `${what.padEnd(40)}${cells.map((c) => c.padStart(8 + 8 * tables.size)).join('')}`;
   return [
     `Each figure: ${[...tables.keys()].join(' > ')}`,
     line('', [...FIGURES]),
@@ -852,11 +872,12 @@ test('one evening on an older iMac, step by step', async () => {
   const tables = new Map<string, Table>();
   const own = process.env['DRASHTI_E2E_APP_DIR'];
   try {
-    for (const build of BUILDS) {
+    for (const [n, build] of BUILDS.entries()) {
       if (build !== 'this') process.env['DRASHTI_E2E_APP_DIR'] = resolve('..', build);
       const from = Date.now();
       const table: Table = new Map();
-      tables.set(build, table);
+      const again = BUILDS.slice(0, n).filter((b) => b === build).length;
+      tables.set(again === 0 ? build : `${build} (${String(again + 1)})`, table);
       await walk(build, table);
       console.log(`${build}: walked in ${String(Math.round((Date.now() - from) / 1000))} s`);
       if (own === undefined) delete process.env['DRASHTI_E2E_APP_DIR'];
