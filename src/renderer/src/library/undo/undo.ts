@@ -169,6 +169,14 @@ export function dropRemoval(step: Removal): void {
   );
 }
 
+/** The Undo of a change shown before Main's answer says what was really done, wherever it stands by now. */
+export function sayRemoval(step: Removal, text: string): void {
+  if (step.text === text) return;
+  const { stack } = useUndo.getState();
+  if (!stack.some((one) => one === step)) return;
+  useUndo.setState({ stack: stack.map((one) => (one === step ? { ...one, text } : one)) });
+}
+
 /**
  * An Undo of several writes: refused for now half way, the next press goes on from there and does none a second time.
  * One refused for good is passed over, and is the whole Undo's answer.

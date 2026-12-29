@@ -1,4 +1,4 @@
-import { dropRemoval, pushRemoval, type Removal } from './undo';
+import { dropRemoval, pushRemoval, type Removal, sayRemoval } from './undo';
 
 /*
  * A change to one of the operator's own lists or settings, shown in the next frame (alpha.33; the owner, 29 Dec 2026:
@@ -13,6 +13,8 @@ export interface Answer {
   ok: boolean;
   message?: string;
   ids?: readonly string[];
+  /** What its Undo says from now on, where not all of it was done as it was asked. */
+  says?: string;
 }
 interface Refused {
   ok: false;
@@ -40,7 +42,8 @@ export interface AtOnce<T> {
   inTurn: <R>(ask: () => Promise<R>) => Promise<R>;
   /**
    * Shows `edit`, and asks Main for it. `read`: the list read again after it. `refused`: says why it was put back.
-   * `undo`: its Undo, there at once; it waits its turn behind the change it takes back.
+   * `undo`: its Undo, there at once; it waits its turn behind the change it takes back. `ask` is given the list as Main
+   * has it by then, whatever became of the changes before it: a place among its rows is counted there.
    */
   change: <R extends Answer>(
     edit: Edit<T>,
@@ -124,6 +127,7 @@ export function atOnce<T>(now: () => T, show: (list: T) => void): AtOnce<T> {
         else if (undo) step = pushRemoval(undo);
         // Another helper had done it already: nothing to undo.
         if (step && said.ids?.length === 0) dropRemoval(step);
+        else if (step && said.says !== undefined) sayRemoval(step, said.says);
         return said;
       });
       return {

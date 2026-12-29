@@ -136,4 +136,27 @@ describe('Delete on a folder playlist’s folder', () => {
     await undoRemoval();
     expect(left()).toEqual(stored.map((i) => i.id));
   });
+
+  it('is gone before Main has answered; refused, it is back with all in it, still shown, and why is said', async () => {
+    let refuse = () => undefined as unknown;
+    window.drashti.playlists.removeItems = () =>
+      new Promise((resolve) => {
+        refuse = () => {
+          resolve({ ok: false, message: 'Placeholder reason.' });
+        };
+      });
+    usePlaylists.setState({ folder: 'Week 1 › Videos' });
+    requestRemoveFolder('Week 1 › Videos');
+    const over = confirmRemoveItems();
+    expect(usePlaylists.getState().items.map((i) => i.id)).toEqual(['h1', 'a', 'h3', 'd']);
+    expect(usePlaylists.getState().folder).toBe('Week 1');
+    refuse();
+    await over;
+    expect(usePlaylists.getState().items).toEqual(stored);
+    expect(usePlaylists.getState()).toMatchObject({
+      folder: 'Week 1 › Videos',
+      problem: 'Placeholder reason.',
+    });
+    expect(useUndo.getState().stack).toEqual([]);
+  });
 });

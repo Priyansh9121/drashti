@@ -136,6 +136,7 @@ let gone: string[] = [];
 let usage: Record<string, MediaUsage> = {};
 const calls: string[] = [];
 let removeRefusal: string | null = null;
+let rowsRefusal: string | null = null;
 
 const node: PlaylistNode = {
   id: 'P',
@@ -160,12 +161,14 @@ beforeEach(() => {
   gone = [];
   calls.length = 0;
   removeRefusal = null;
+  rowsRefusal = null;
   usage = { 'm-a': used(), 'm-b': used() };
   (globalThis as { window?: unknown }).window = {
     drashti: {
       playlists: {
         removeItems: (ids: string[]) => {
           calls.push(`removeItems ${ids.join(',')}`);
+          if (rowsRefusal !== null) return Promise.resolve({ ok: false, message: rowsRefusal });
           taken.push(...ids);
           return Promise.resolve({ ok: true, ids });
         },
@@ -283,6 +286,49 @@ describe('Delete on a video row', () => {
     expect(undoText()).toBe(
       'Removed “Placeholder b” from “Placeholder Sunday” (the Library keeps it: Placeholder refusal.)',
     );
+  });
+
+  it('has the rows out of the list before the Library has answered, and Undo has them back as soon (alpha.33)', async () => {
+    let answer = () => undefined as unknown;
+    const { media } = window.drashti;
+    const { remove } = media;
+    media.remove = (ids) =>
+      new Promise((resolve) => {
+        answer = () => void remove(ids).then(resolve);
+      });
+    const listed = () => usePlaylists.getState().items.map((i) => i.id);
+    usePlaylists.setState({ marked: ['b', 'c'] });
+    requestRemoveMarkedItems();
+    await flush();
+    expect(listed()).toEqual(['a']);
+    expect(left()).toEqual(['a', 'b', 'c']);
+    const undone = undoRemoval();
+    expect(listed()).toEqual(['a', 'b', 'c']);
+    answer();
+    expect(await undone).toBe(true);
+    expect(calls).toEqual(['media.remove m-b', 'removeItems c', 'media.restore m-b', 'restoreItems c']);
+    expect(listed()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('refused by both, has every row back in its place, chosen, says why and leaves no Undo', async () => {
+    [removeRefusal, rowsRefusal] = ['Placeholder refusal.', 'Placeholder reason.'];
+    usePlaylists.setState({ marked: ['b', 'c'] });
+    requestRemoveMarkedItems();
+    await expect.poll(() => usePlaylists.getState().problem).toBe('Placeholder reason.');
+    expect(usePlaylists.getState()).toMatchObject({ marked: ['b', 'c'] });
+    expect(usePlaylists.getState().items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+    expect(useUndo.getState().stack).toEqual([]);
+  });
+
+  it('the video gone and the other row refused: that row is back, why is said, and Undo has the video back', async () => {
+    rowsRefusal = 'Placeholder reason.';
+    usePlaylists.setState({ marked: ['b', 'c'] });
+    requestRemoveMarkedItems();
+    await expect.poll(() => usePlaylists.getState().problem).toBe('Placeholder reason.');
+    expect(usePlaylists.getState().items.map((i) => i.id)).toEqual(['a', 'c']);
+    await undoRemoval();
+    expect(left()).toEqual(['a', 'b', 'c']);
+    expect(usePlaylists.getState().items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
   });
 
   it('in Simple Mode takes the row out of this playlist only (Simple Mode cannot delete from the Library)', async () => {
