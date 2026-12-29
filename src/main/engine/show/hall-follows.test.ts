@@ -22,8 +22,8 @@ import { RecordingTransport, textSlide } from './testing';
 /*
  * One hall screen's background behind random presses (alpha.33): the real engine, the real scene kept until a Go's moment
  * and the real slots, with every picture and video taking its own time to load, and some that never do. However the
- * presses fall, the hall comes to rest on what the engine has live, and is never blank while the next one loads. The
- * same presses at every run.
+ * presses fall, and if the page is reloaded among them, the hall comes to rest on what the engine has live, and is
+ * never blank while the next one loads. The same presses at every run.
  */
 
 const SHOWS = 500;
@@ -69,6 +69,7 @@ class Hall {
   private readonly mounted = new Map<string, { presenting: boolean }>();
   private fading: number | null = null;
   private going: string | null = null;
+  private closed = false;
 
   constructor(
     private readonly time: Time,
@@ -78,6 +79,7 @@ class Hall {
   ) {}
 
   follow(raw: EngineState): void {
+    if (this.closed) return;
     const start = raw.videoStart;
     if (start && start !== this.raw?.videoStart && this.time.now < start.at)
       this.time.later(start.at - this.time.now, () => {
@@ -90,6 +92,11 @@ class Hall {
     const cue = state.videoCue && !state.videoCue.error ? state.videoCue : null;
     const covered = state.blackout || state.wallpaper;
     const hidden = this.covered || covered;
+    // The page's first word of the show, part-way through a crossfade: it has both videos already.
+    if (this.layer === undefined && pair && layer?.kind === 'media') {
+      this.layer = layer;
+      this.send({ type: 'joinPair', layer, fade: pair });
+    }
     if (this.layer !== layer) {
       const joined = this.layer === undefined;
       const had = drawnKeyOf(this.slots);
@@ -110,7 +117,13 @@ class Hall {
     this.covered = covered;
   }
 
+  /** The page is gone (reloaded): nothing still on its way reaches it. */
+  close(): void {
+    this.closed = true;
+  }
+
   private send(event: SlotEvent): void {
+    if (this.closed) return;
     const next = slotsReducer(this.slots, event);
     if (next === this.slots) return;
     this.slots = next;
@@ -247,20 +260,23 @@ it('whatever is pressed, however long each takes to load: the hall ends on what 
         schedule: (ms, run) => time.later(ms, run),
       },
     );
-    const hall = new Hall(time, random, {
-      ready: (cueId) => engine.reportVideoCue(cueId, 'hall', true),
-      failed: ({ layer, cued }) => {
-        if (layer.kind !== 'media') return;
-        if (layer.cueId) engine.reportVideoCue(layer.cueId, 'hall', false);
-        // Main takes one that was up off a moment later (index.ts, IPC.media.cannotPlay).
-        if (!cued) time.later(400, () => engine.cannotPlay(layer.mediaId, layer.startedAt));
-      },
-    });
+    const opened = () =>
+      new Hall(time, random, {
+        ready: (cueId) => engine.reportVideoCue(cueId, 'hall', true),
+        failed: ({ layer, cued }) => {
+          if (layer.kind !== 'media') return;
+          if (layer.cueId) engine.reportVideoCue(layer.cueId, 'hall', false);
+          // Main takes one that was up off a moment later (index.ts, IPC.media.cannotPlay).
+          if (!cued) time.later(400, () => engine.cannotPlay(layer.mediaId, layer.startedAt));
+        },
+      });
+    let hall = opened();
     hall.follow(engine.current);
     engine.onChange((state) => {
       hall.follow(state);
     });
     const trail: string[] = [];
+    const wrong: string[] = [];
     for (let i = 0; i < PRESSES_EACH; i++) {
       const name = NAMES[Math.floor(random() * NAMES.length)] ?? 'next';
       const press = PRESSES[name] ?? { type: 'next' };
@@ -268,6 +284,14 @@ it('whatever is pressed, however long each takes to load: the hall ends on what 
       const wait = Math.floor(random() * (random() < 0.7 ? 100 : 6000));
       trail.push(`${name}${ok ? '' : ' (refused)'} +${String(wait)}`);
       time.pass(wait);
+      // Now and then the page is reloaded, as after a crash, part-way through whatever it was doing.
+      if (random() < 0.04) {
+        trail.push('the page reloaded');
+        hall.close();
+        wrong.push(...hall.wrong);
+        hall = opened();
+        hall.follow(engine.current);
+      }
     }
     // Nothing goes on by itself any more, and everything still loading comes, or fails.
     engine.dispose();
@@ -276,9 +300,10 @@ it('whatever is pressed, however long each takes to load: the hall ends on what 
     const live = bg === null || bg.kind === 'color' ? null : slotKey(bg);
     const failed = [hall.slots.incoming, hall.slots.shown].some((s) => s?.state === 'failed');
     if (!failed && !engine.current.videoCrossfade && drawnKeyOf(hall.slots) !== live)
-      hall.wrong.push(`at rest on ${String(drawnKeyOf(hall.slots))}, not ${String(live)}`);
-    if (hall.wrong.length > 0)
-      broken.push(`show ${String(seed)}: ${hall.wrong.join('; ')} after ${trail.slice(-6).join(', ')}`);
+      wrong.push(`at rest on ${String(drawnKeyOf(hall.slots))}, not ${String(live)}`);
+    wrong.push(...hall.wrong);
+    if (wrong.length > 0)
+      broken.push(`show ${String(seed)}: ${wrong.join('; ')} after ${trail.slice(-6).join(', ')}`);
   }
   expect(broken).toEqual([]);
 }, 60_000);
