@@ -97,6 +97,7 @@ import {
   sameSlidesAnywhere,
   type SlideMiddleRow,
 } from '../rows/rows';
+import type { Adding } from '../rows/adding';
 import { ComingRows, useComing } from '../rows/ComingRows';
 import { useComingNote } from '../../library/import/coming-store';
 import { NumbersBefore, SlideRow } from '../rows/SlideRow';
@@ -806,6 +807,39 @@ const fromLinkWords = (simple: boolean) =>
 
 const NO_SLIDES: readonly SlideMiddleRow[] = [];
 
+/** So long with no answer, and a row on its way says so: sooner, the words only came and went. */
+const ADDING_SAID_MS = 700;
+
+/** Rows added a moment ago, as they will be, till Main has them (rows/adding.ts): seen, and nothing to press. */
+function AddingRows({ adding }: { adding: Adding }) {
+  const [said, setSaid] = useState(false);
+  useEffect(() => {
+    const wait = setTimeout(() => {
+      setSaid(true);
+    }, ADDING_SAID_MS);
+    return () => {
+      clearTimeout(wait);
+    };
+  }, []);
+  return adding.left.map((item) => (
+    <li key={item.id} inert data-testid="adding-row">
+      <div
+        className={cx(
+          rowClass({ selected: false, marked: false }),
+          'flex min-h-11 items-center gap-2.5 py-1.5 pr-10 pl-2.5',
+        )}
+      >
+        <span className="w-6 shrink-0" />
+        <ItemPicture item={item} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{itemName(item)}</span>
+          <span className="block text-xs text-muted">{said ? 'Adding…' : '\u00a0'}</span>
+        </span>
+      </div>
+    </li>
+  ));
+}
+
 interface PlaylistRowProps {
   listRef: RefObject<HTMLUListElement | null>;
   /**
@@ -1373,6 +1407,13 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   );
   const onTheirWay = useComing(openId, byFolder ? shownFolder : null);
   const rowIds = useMemo(() => rows.map((r) => r.item.id), [rows]);
+  const adding = usePlaylists((s) => s.adding);
+  /** Those that come after this row: null, before all; the others stand at the end. */
+  const addingUnder = (under: string | null) =>
+    adding.filter((a) => a.under === under).map((a) => <AddingRows key={a.key} adding={a} />);
+  const addingLast = adding.filter(
+    (a) => a.under === undefined || (a.under !== null && !rowIds.includes(a.under)),
+  );
   useListMotion(listRef, rowIds, `${openId}:${shownFolder}`, 'data-item-row');
   useCascade31(listRef, `${openId}:${shownFolder}`);
   useFarRows(listRef, `${layout.layout} ${String(layout.width)}`, 'data-item-row');
@@ -2062,7 +2103,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         >
           <OperatorSkeleton30 identity="open-playlist" pending={opening} shape="slides" />
         </li>
-        {rowsNow.map(({ item, index }, row) => {
+        {addingUnder(null)}
+        {rowsNow.flatMap(({ item, index }, row) => {
           const isMarked = markedSet.has(item.id);
           // Where a dragged item lands: the one drop line, centred in the gap (ui/lists/drop-line.css, audit middle J5).
           const line =
@@ -2090,7 +2132,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             ![liveItem, shownItem, found?.itemId].includes(item.id);
           const slides = waiting ? NO_SLIDES : (own?.slides ?? NO_SLIDES);
           const chosen = isMarked && anchorId === item.id;
-          return (
+          const drawnRow = (
             <PlaylistRow
               key={`${item.id} ${String(timesAnew(item.id))}`}
               whole={timesAnew(item.id) > 0}
@@ -2130,7 +2172,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               isSlideNext={slides.some(isSlideNext) ? isSlideNext : null}
             />
           );
+          return adding.length === 0 ? drawnRow : [drawnRow, ...addingUnder(item.id)];
         })}
+        {addingLast.map((a) => (
+          <AddingRows key={a.key} adding={a} />
+        ))}
         <ComingRows playlistId={openId} coming={onTheirWay} />
         {/* A read that failed is said, with Try again (Session 39): never "empty" when it may not be. */}
         {items.length === 0 && itemsUnread && (
@@ -2146,7 +2192,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             </EmptyState>
           </li>
         )}
-        {items.length === 0 && onTheirWay.length === 0 && !itemsUnread && !opening && (
+        {items.length === 0 && adding.length === 0 && onTheirWay.length === 0 && !itemsUnread && !opening && (
           <li
             className={cx(
               'rounded-lg border border-dashed',

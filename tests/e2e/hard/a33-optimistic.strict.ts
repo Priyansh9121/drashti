@@ -121,7 +121,7 @@ const listen = (app: ElectronApplication) =>
     type Handler = (...args: unknown[]) => unknown;
     const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers;
     for (const [channel, real] of handlers)
-      if (/:(remove|restore|move|rename|set)/u.test(channel))
+      if (/:(remove|restore|move|rename|set|add-items)/u.test(channel))
         handlers.set(channel, (...args) => {
           const { how, ms } = met;
           if (how === null) return real(...args);
@@ -412,6 +412,14 @@ test('the operator’s lists and switches change at once, and go back when Main 
     await win.getByTestId('library-tab-presentations').click();
     const SONG = '[data-testid="presentation-row"]';
     const song = win.getByTestId('presentation-row').filter({ hasText: 'Placeholder 0002' });
+    const LINE = '[data-testid="playlist-items"] > li';
+    await change('a presentation added to the playlist', {
+      ready: () => song.click(),
+      press: () => win.getByTestId('library-sheet').getByTestId('add-to-playlist').click(),
+      there: { sel: LINE, words: 'Placeholder 0002' },
+      was: { sel: LINE, words: 'Placeholder 0002', gone: true },
+      undoes: true,
+    });
     await change('a presentation deleted', {
       ready: () => song.click(),
       press: () => win.keyboard.press('Delete'),
@@ -485,6 +493,15 @@ test('the operator’s lists and switches change at once, and go back when Main 
     });
     say({ wrong });
     expect(wrong).toEqual([]);
+  } catch (error) {
+    // What the window showed then, with the test's own output.
+    if (OUT) {
+      const win = await operatorPage(app);
+      await win.screenshot({ path: join(OUT, 'failed.png') });
+      const rows = win.getByTestId('open-playlist').getByTestId('playlist-item');
+      console.log(JSON.stringify((await rows.allTextContents()).slice(0, 8)));
+    }
+    throw error;
   } finally {
     await app.close();
   }

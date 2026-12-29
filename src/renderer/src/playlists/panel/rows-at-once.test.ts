@@ -1,13 +1,17 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type {
   ItemOrder,
+  NewItem,
   PlaylistItemInfo,
   PlaylistNode,
   PlaylistResult,
 } from '../../../../shared/playlists/playlists';
+import type { PresentationSummary } from '../../../../shared/library/library';
+import { useLibrary } from '../../library/list/library-store';
 import { undoRemoval, useUndo } from '../../library/undo/undo';
 import { useMode } from '../../operator/top-bar/mode-store';
 import {
+  addToOpenPlaylist,
   chooseItemOrder,
   confirmRemoveNode,
   loadItems,
@@ -45,7 +49,7 @@ const row = (id: string): PlaylistItemInfo =>
     id,
     kind: 'presentation',
     label: labels[id] ?? id,
-    presentationId: `p-${id}`,
+    presentationId: `p-${id.toUpperCase()}`,
     presentationName: id,
     order: orders[id] ?? { mode: 'presentation' },
     timers: [],
@@ -85,6 +89,14 @@ const drashti = {
     opened: () => Promise.resolve(null),
     onChanged: (listener: () => void) => {
       hear = listener;
+    },
+    // The same presentation put in again is another row: x after X.
+    addItems: (_: string, at: number | null, items: NewItem[]) => {
+      const ids = items.flatMap((i) => (i.kind === 'presentation' ? [i.presentationId.slice(2)] : []));
+      const made = ids.map((id) => (main.includes(id) ? id.toLowerCase() : id));
+      return asked(made, () => {
+        main.splice(at ?? main.length, 0, ...made);
+      });
     },
     removeItems: (ids: string[]) =>
       asked(ids, () => {
@@ -244,6 +256,125 @@ describe('rows of the open playlist', () => {
     void chooseItemOrder(item, { mode: 'all' });
     await answer();
     expect(now()).toMatchObject({ order: { mode: 'all' } });
+  });
+});
+
+describe('what is added from the library', () => {
+  const add = (...names: string[]) =>
+    addToOpenPlaylist(names.map((n) => ({ kind: 'presentation', presentationId: `p-${n}` })));
+  /** The rows as the list shows them, those on their way in brackets. */
+  const seen = () => {
+    const { items, adding } = usePlaylists.getState();
+    const under = (id: string | null | undefined) =>
+      adding.flatMap((a) => (a.under === id ? a.left.map((i) => `(${i.label})`) : [])).join('');
+    return under(null) + items.map((i) => i.id + under(i.id)).join('') + under(undefined);
+  };
+  let pictures: string[] = [];
+  let stop = () => undefined as unknown;
+  beforeEach(() => {
+    useLibrary.setState({
+      presentations: ['X', 'Y'].map(
+        (n) => ({ id: `p-${n}`, name: n, slideCount: 1 }) as unknown as PresentationSummary,
+      ),
+    });
+    pictures = [];
+    stop = usePlaylists.subscribe(() => pictures.push(seen()));
+  });
+  afterEach(() => stop());
+
+  it('stands in its place at once, then is a row, never none and never two', async () => {
+    mark('B');
+    void add('X', 'Y');
+    expect(seen()).toBe('AB(X)(Y)CDEF');
+    // Not one of the playlist's own yet: Next and the numbers know of it only from Main.
+    expect(shown()).toBe('ABCDEF');
+    expect(useUndo.getState().stack.map((s) => s.text)).toEqual(['Added 2 items to “Placeholder P”']);
+    pictures = [];
+    await answer();
+    expect(new Set(pictures)).toEqual(new Set(['AB(X)(Y)CDEF', 'ABXYCDEF']));
+    expect(usePlaylists.getState()).toMatchObject({ marked: ['X', 'Y'], adding: [] });
+  });
+
+  it('refused, is gone again with its Undo, and why is said', async () => {
+    void add('X');
+    expect(seen()).toBe('ABCDEF(X)');
+    await answer('Placeholder reason');
+    expect(seen()).toBe('ABCDEF');
+    expect(usePlaylists.getState().problem).toBe('Placeholder reason');
+    expect(useUndo.getState().stack).toEqual([]);
+  });
+
+  it('twice at once, stays in the order it was added, though the same', async () => {
+    mark('B');
+    void add('X');
+    void add('X');
+    void add('Y');
+    expect(seen()).toBe('AB(X)(X)(Y)CDEF');
+    await answer();
+    expect(seen()).toBe('ABX(X)(Y)CDEF');
+    await answer();
+    expect(seen()).toBe('ABXx(Y)CDEF');
+    await answer();
+    expect(seen()).toBe('ABXxYCDEF');
+    expect(main.join('')).toBe('ABXxYCDEF');
+  });
+
+  it('the first of two refused, the second is where it was put', async () => {
+    mark('B');
+    void add('X');
+    void add('Y');
+    await answer('Placeholder reason');
+    expect(seen()).toBe('AB(Y)CDEF');
+    await answer();
+    expect(main.join('')).toBe('ABYCDEF');
+    expect(seen()).toBe('ABYCDEF');
+  });
+
+  it('after a row taken out just before, which Main then keeps, it is under the same row', async () => {
+    mark('A');
+    void removeMarkedItems();
+    mark('C');
+    void add('X');
+    expect(seen()).toBe('BC(X)DEF');
+    await answer('Placeholder reason');
+    expect(seen()).toBe('ABC(X)DEF');
+    await answer();
+    expect(main.join('')).toBe('ABCXDEF');
+  });
+
+  it('is out again at once by Undo, before Main has it and after', async () => {
+    mark('B');
+    void add('X');
+    const undone = undoRemoval('pro');
+    expect(seen()).toBe('ABCDEF');
+    pictures = [];
+    await answer();
+    expect(main.join('')).toBe('ABXCDEF');
+    await answer();
+    expect(await undone).toBe(true);
+    expect(main.join('')).toBe('ABCDEF');
+    expect(new Set(pictures)).toEqual(new Set(['ABCDEF']));
+    mark('B');
+    void add('X');
+    await answer();
+    void undoRemoval('pro');
+    expect(seen()).toBe('ABCDEF');
+    await answer('Placeholder reason');
+    expect(seen()).toBe('ABXCDEF');
+  });
+});
+
+describe('a row moved right after another change', () => {
+  it('that is refused, stays under the row it was put under', async () => {
+    mark('A');
+    void removeMarkedItems();
+    void moveItemBy('C', 1);
+    expect(shown()).toBe('BDCEF');
+    await answer('Placeholder reason');
+    expect(shown()).toBe('ABDCEF');
+    await answer();
+    expect(main.join('')).toBe('ABDCEF');
+    expect(shown()).toBe('ABDCEF');
   });
 });
 

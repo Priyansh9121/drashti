@@ -48,6 +48,7 @@ import {
 } from '../rows/row-removal';
 import { useDocs } from './docs-store';
 import { groupName, itemOrder, rowName } from '../rows/rows';
+import { addedAs, type Adding, layAdding, newAdding, placeOf, withoutAdding } from '../rows/adding';
 import {
   moveSlideWithin,
   type OwnOrder,
@@ -88,6 +89,8 @@ interface PlaylistView {
   /** The playlist whose items are shown; null shows the tree. */
   openId: string | null;
   items: PlaylistItemInfo[];
+  /** Added to it here, before Main has them (rows/adding.ts): shown in their place, and not to be pressed yet. */
+  adding: Adding[];
   /**
    * The folder of the open folder playlist shown in the middle (Session 44): its path as its header names it
    * ("Week 1 › Videos"), '' for the top folder. Its subfolders show in the bottom left.
@@ -160,6 +163,7 @@ export const usePlaylists = create<PlaylistView>(() => ({
   nodeAnchor: null,
   openId: null,
   items: [],
+  adding: [],
   folder: '',
   marked: [],
   anchorId: null,
@@ -200,13 +204,14 @@ function settled(result: PlaylistResult): result is { ok: true; ids: string[] } 
 interface Rows {
   of: string | null;
   items: PlaylistItemInfo[];
+  adding: Adding[];
 }
 const rows = atOnce<Rows>(
   () => {
-    const { openId, items } = usePlaylists.getState();
-    return { of: openId, items };
+    const { openId, items, adding } = usePlaylists.getState();
+    return { of: openId, items, adding: adding.filter((a) => a.playlistId === openId) };
   },
-  ({ of, items }) => {
+  ({ of, items, adding }) => {
     // Read again as they were (a library change: every 2 s during an import), the items and what is chosen stay the
     // very same, so the open playlist does not draw all its rows again (responsiveness, item 7); a row that only stands
     // elsewhere, as others were put in or taken out, is the same row (alpha.33).
@@ -215,6 +220,10 @@ const rows = atOnce<Rows>(
       const ids = new Set(items.map((i) => i.id));
       return {
         items: keepList(s.items, items),
+        adding: keepSame(
+          s.adding,
+          adding.filter((a) => a.left.length > 0),
+        ),
         marked: keepSame(
           s.marked,
           s.marked.filter((id) => ids.has(id)),
@@ -229,6 +238,11 @@ const inPlaylist =
   (playlistId: string, edit: (items: PlaylistItemInfo[]) => PlaylistItemInfo[]) =>
   (now: Rows): Rows =>
     now.of === playlistId ? { ...now, items: edit(now.items) } : now;
+
+const inRows =
+  (playlistId: string, edit: (now: Rows) => Rows) =>
+  (now: Rows): Rows =>
+    now.of === playlistId ? edit(now) : now;
 
 /** The playlists and templates as Main has them, likewise. */
 type Nodes = Pick<PlaylistView, 'tree' | 'templates'>;
@@ -1039,6 +1053,65 @@ function andItsFolders(id: string): string[] {
 }
 
 /**
+ * Library items into the open playlist: shown there in the next frame, each as its row will be, and Undo is there with
+ * them. Null where that cannot be: more than Main takes at once, or a playlist shown a folder at a time.
+ */
+function addAtOnce(
+  playlistId: string,
+  at: number | null,
+  items: NewItem[],
+  from: TakeOff31 | null,
+): Promise<string[]> | null {
+  const state = usePlaylists.getState();
+  if (state.openId !== playlistId || state.opening || showsFolders(state)) return null;
+  if (items.length > Math.min(NEW_ITEMS_MAX, PLAYLIST_IDS_MAX)) return null;
+  const add = newAdding(playlistId, state, at, items);
+  if (add === null) return null;
+  const { key, made } = add;
+  let ids: string[] = [];
+  let flown = false;
+  const out = change(
+    rows,
+    inRows(playlistId, (now) => layAdding(now, add)),
+    async (truth) => {
+      const said = await api().addItems(
+        playlistId,
+        truth.of === playlistId ? placeOf(add, truth.items) : at,
+        items,
+      );
+      if (!said.ok) return said;
+      ({ ids } = said);
+      addedAs(add, ids);
+      flown = flyToPlaylist31(from, andItsFolders(playlistId), items);
+      return said;
+    },
+    {
+      read: readAfterChange(),
+      undo: {
+        text: `Added ${describeSome(made.map(itemName), made.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`,
+        restore: () =>
+          rows.change(
+            inRows(playlistId, (now) => withoutAdding(now, key)),
+            async (): Promise<PlaylistResult> => {
+              const added = await out.answer;
+              return added.ok ? api().removeItems([...added.ids]) : { ok: true, ids: [] };
+            },
+            { read: readAfterChange() },
+          ).over,
+      },
+    },
+  );
+  return out.over.then((said) => {
+    if (!said.ok) return [];
+    if (!flown) flyToRows31(from, items, ids);
+    const { openId, items: now } = usePlaylists.getState();
+    if (openId === playlistId && now.some((i) => i.id === ids[0]))
+      usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
+    return ids;
+  });
+}
+
+/**
  * Library items into a playlist (dropped there, or Add to playlist) as one Undo step: Undo takes
  * them out again. `from`: where a button or a menu was pressed for it, which they fly from (takeOff31); a drop has none.
  * `since`: when an import was asked for (pushRemoval).
@@ -1050,6 +1123,8 @@ export async function addFromLibrary(
   from: TakeOff31 | null = null,
   since?: number,
 ): Promise<string[]> {
+  const early = items.length > 0 && since === undefined ? addAtOnce(playlistId, at, items, from) : null;
+  if (early !== null) return early;
   const flight = { flown: false };
   const ids = await addItems(playlistId, at, items, () => {
     flight.flown = flyToPlaylist31(from, andItsFolders(playlistId), items);
@@ -1867,7 +1942,20 @@ export async function removeMarkedItems(): Promise<void> {
   const { openId } = usePlaylists.getState();
   const items = markedItems();
   if (!openId || items.length === 0) return;
+  const what = describeSome(
+    items.map((i) => i.label),
+    items.length,
+    'item',
+  );
   const ids = items.map((i) => i.id);
+  await takeRowsOut(openId, ids, `Removed ${what} from “${nodeOf(openId)?.name ?? 'the playlist'}”`, () => {
+    chooseAgain(openId, ids);
+  });
+}
+
+/** These rows out of the open playlist, with one Undo that says `text`. */
+async function takeRowsOut(openId: string, ids: string[], text: string, refused: () => void): Promise<void> {
+  const { items: all } = usePlaylists.getState();
   const gone = new Set(ids);
   dustAway31(ids);
   const out = change(
@@ -1933,16 +2021,3 @@ export async function fillPlaceholder(itemId: string, presentationIds: string[])
 export function dismissProblem(): void {
   usePlaylists.setState({ problem: null });
 }
-  const what = describeSome(
-    items.map((i) => i.label),
-    items.length,
-    'item',
-  );
-  await takeRowsOut(openId, ids, `Removed ${what} from “${nodeOf(openId)?.name ?? 'the playlist'}”`, () => {
-    chooseAgain(openId, ids);
-  });
-}
-
-/** These rows out of the open playlist, with one Undo that says `text`. */
-async function takeRowsOut(openId: string, ids: string[], text: string, refused: () => void): Promise<void> {
-  const { items: all } = usePlaylists.getState();
