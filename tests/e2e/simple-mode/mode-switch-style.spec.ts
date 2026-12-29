@@ -54,8 +54,11 @@ test('Pro / Simple has the chosen switch between its words, which moves as the m
               const turn = document.querySelector<HTMLElement>('[data-showpiece="turn"]');
               const drawn = document.querySelector('.console-mode-group [data-switch-face]');
               const at = drawn?.getBoundingClientRect();
-              // What lies over the middle of the switch: a hole is cut for it.
-              const over = at && turn?.style.clipPath ? 'seen' : 'covered';
+              // What lies over the middle of the switch: a hole is cut for it, or all of it is under the top bar.
+              const over =
+                at && turn && (turn.style.clipPath || turn.getBoundingClientRect().top >= at.bottom)
+                  ? 'seen'
+                  : 'covered';
               const face =
                 drawn instanceof HTMLCanvasElement
                   ? drawn.toDataURL()

@@ -23,16 +23,18 @@ class Part {
   style = {};
   offsetWidth = 720;
   children: Part[] = [];
+  parentElement: Part | null = null;
   shown: Laid | null = null;
   setAttribute = (): void => undefined;
   append(...parts: Part[]): void {
     this.children.push(...parts);
+    for (const part of parts) part.parentElement = this;
   }
   animate(): { finished: Promise<void> } {
     return { finished: new Promise(() => undefined) };
   }
   getBoundingClientRect() {
-    return { left: 100, top: 100, width: 200, height: 120 };
+    return { left: 100, top: 100, width: 200, height: 120, bottom: 220 };
   }
   remove(): void {
     if (this.shown) this.shown.gone = true;
@@ -197,6 +199,24 @@ describe('where they begin and end', () => {
 
   it('the cube turns about its own middle, half a window behind the glass', () => {
     expect(cube31(-90)).toBe('translateZ(-50vw) rotateY(-90deg)');
+  });
+
+  it('it leaves the switch pressed in sight: by a hole, and on a slow computer under the whole top bar, with no cut', async () => {
+    const cuts = async () => {
+      await turnWindow31('simple', () => Promise.resolve(true));
+      for (const next of frames.splice(0)) next();
+      const cube = cubes.at(-1);
+      return { over: cube?.parentElement?.style, cube: cube?.style };
+    };
+    const { over, cube } = await cuts();
+    expect(over).toEqual({ clipPath: expect.stringContaining('path(evenodd') as string });
+    expect(cube).toEqual({});
+    document.documentElement.dataset['brisk'] = 'true';
+    // The eye stays at 44 % of the window's 800, and the cube where it was: 220 above its own window's top.
+    expect(await cuts()).toEqual({
+      over: { top: '220px', perspectiveOrigin: '50% 132px' },
+      cube: { top: '-220px' },
+    });
   });
 
   it('greys no pale window: its cube says so, and a dark one keeps its deep shade', async () => {

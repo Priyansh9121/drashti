@@ -1,6 +1,6 @@
 import { CONSOLE_LINEAR30 } from '../console/console-motion';
 import { holedCut31 } from '../cards/holed-cut';
-import { movementSeen31, paced31 } from './brisk';
+import { brisk31, movementSeen31, paced31 } from './brisk';
 import { showpiece31 } from './showpiece';
 import './window-change.css';
 
@@ -145,6 +145,19 @@ export const revealColours31 = (choice: string, change: Change31): Promise<void>
 /** The cube with its front turned this far, its middle half a window behind the glass. */
 export const cube31 = (turned: number): string => `translateZ(-50vw) rotateY(${String(turned)}deg)`;
 
+/** How far down the window the eye is (window-change.css: perspective-origin). */
+const EYE = 0.44;
+/**
+ * The same cube, cut at the top bar's foot: a slow computer keeps the whole bar in sight, not the switch alone. A round
+ * hole has the graphics chip draw all of the window into a picture of its own and cut that, in every frame; a straight
+ * edge costs it nothing (alpha.33).
+ */
+function underBar31(over: HTMLElement, cube: HTMLElement, bar: number): void {
+  over.style.top = `${String(bar)}px`;
+  over.style.perspectiveOrigin = `50% ${String(EYE * innerHeight - bar)}px`;
+  cube.style.top = `${String(-bar)}px`;
+}
+
 /**
  * Pro and Simple are two sides of one cube: Simple is on its right, and Pro comes back from the left. The side that
  * goes is the colour's polished metal; the one that comes is only light and shade over the new mode, which stands there.
@@ -158,14 +171,15 @@ export const turnWindow31 = (to: 'pro' | 'simple', change: Change31): Promise<vo
       cube.dataset['way'] = to;
       // Once the new mode is drawn, before it is seen.
       requestAnimationFrame(() => {
+        const over = cube.parentElement;
+        const bar = brisk31() ? document.querySelector('[data-header]')?.getBoundingClientRect() : null;
+        if (over && bar) {
+          underBar31(over, cube, bar.bottom);
+          return;
+        }
         const pressed = document.querySelector(`[data-console-mode="${to}"]`)?.getBoundingClientRect();
-        if (pressed && cube.parentElement)
-          cube.parentElement.style.clipPath = holedCut31(
-            innerWidth,
-            innerHeight,
-            [pressed],
-            pressed.height / 2,
-          );
+        if (pressed && over)
+          over.style.clipPath = holedCut31(innerWidth, innerHeight, [pressed], pressed.height / 2);
       });
       // On a pale window the shade is thin and gone before the turn is: what comes is a side turning into the light.
       const pale = getComputedStyle(document.documentElement).colorScheme === 'light';

@@ -35,7 +35,8 @@ export function movementSeen31(frames: readonly number[]): void {
 interface Root {
   documentElement?: { dataset?: DOMStringMap };
 }
-const brisk31 = (): boolean =>
+/** This computer is a slow one, or held back. */
+export const brisk31 = (): boolean =>
   felt || (globalThis as { document?: Root }).document?.documentElement?.dataset?.['brisk'] === 'true';
 
 /** How long a movement of `ms` takes on this computer now. */
