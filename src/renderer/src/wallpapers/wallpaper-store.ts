@@ -7,7 +7,8 @@ import { useConvert } from '../library/videos/convert-store';
 import { copyFor } from '../library/videos/converting';
 import { importPaths } from '../library/import/import-store';
 import { showImportNotice } from '../library/import/import-notices';
-import { changesMade, inParts, pushRemoval } from '../library/undo/undo';
+import { atOnce, backIn } from '../library/undo/at-once';
+import { changesMade, inParts, pushRemoval, type UndoAnswer } from '../library/undo/undo';
 import { useNotice } from '../operator/actions';
 import { drawQuotes } from './quote-pictures';
 
@@ -31,9 +32,17 @@ export const useWallpapers = create<{
 
 const api = () => window.drashti.wallpapers;
 
+/** The wallpapers as Main has them, and laid over them what is on its way there (library/undo/at-once.ts). */
+const views = atOnce<WallpapersView | null>(
+  () => useWallpapers.getState().view,
+  (view) => {
+    useWallpapers.setState({ view });
+  },
+);
+
 function shown(view: WallpapersView): void {
+  views.told(view);
   useWallpapers.setState((s) => ({
-    view,
     initialReadSettled: true,
     // One deleted elsewhere (or by Undo) is no longer edited or asked about.
     editing: s.editing !== null && view.wallpapers.some((w) => w.id === s.editing) ? s.editing : null,
@@ -162,12 +171,34 @@ export function requestDeleteWallpaper(wallpaper: Wallpaper): void {
 }
 
 export async function deleteWallpaper(id: string, name: string): Promise<void> {
+  const { view } = useWallpapers.getState();
   useWallpapers.setState({ asking: null });
-  if (!settled(await api().remove(id))) return;
-  pushRemoval({
-    text: `Deleted the wallpaper “${name}”`,
-    restore: () => api().restore(id),
-  });
+  // The one in use is on the screens whenever nothing is up: only Main's word takes it out of the list.
+  const waits = view?.chosenId === id;
+  let gone = false;
+  await views.change(
+    (now) => (now && !waits ? { ...now, wallpapers: now.wallpapers.filter((w) => w.id !== id) } : now),
+    async () => {
+      const result = await api().remove(id);
+      gone = result.ok;
+      return result;
+    },
+    {
+      refused: (text) => {
+        useNotice.setState({ text });
+      },
+      undo: {
+        text: `Deleted the wallpaper “${name}”`,
+        restore: () =>
+          views.change(
+            (now) =>
+              now && { ...now, wallpapers: backIn(view?.wallpapers ?? [], new Set([id]))(now.wallpapers) },
+            // In its turn: by then Main has said whether it is gone.
+            async (): Promise<UndoAnswer> => (gone ? api().restore(id) : { ok: true }),
+          ).answer,
+      },
+    },
+  ).answer;
 }
 
 /** Its pictures in this order, and its timing, as the editor leaves them (one Undo for the change). */
