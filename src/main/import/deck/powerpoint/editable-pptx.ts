@@ -123,9 +123,15 @@ function xml(bytes: Buffer): XmlNode {
 }
 
 /** These parts of the deck, read in one go: they come to `maxTotal` at most, whatever sizes the archive says. */
-const readParts = (file: string, entries: ZipEntry[], maxPart: number, maxTotal: number) => {
+const readParts = (
+  file: string,
+  entries: ZipEntry[],
+  maxPart: number,
+  maxTotal: number,
+  leaveBroken = false,
+) => {
   const wanted = new Set(entries.map((entry) => entry.name));
-  return readZipEntries(file, (name) => wanted.has(name), maxPart, maxTotal);
+  return readZipEntries(file, (name) => wanted.has(name), maxPart, maxTotal, leaveBroken);
 };
 
 interface Relationship {
@@ -2363,6 +2369,8 @@ export async function readEditablePptx(
     entries.filter((entry) => kept.has(entry.name)),
     MAX_IMAGE,
     limits.pictureBytes,
+    // A damaged picture is a missing one: its slide keeps its place, and the others are drawn as they were.
+    true,
   );
   const media: ParsedMediaRef[] = [],
     saved = new Map<string, string>();

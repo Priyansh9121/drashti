@@ -40,6 +40,14 @@ export class ZipError extends Error {
   }
 }
 
+/** One entry that cannot be read (damaged, or in a compression Drashti does not read): the others may be whole. */
+class BrokenEntry extends ZipError {}
+
+/** Whether only the entry being read is at fault: never the disk, a cancel, or an entry bigger than it says. */
+export const isBrokenEntry = (error: unknown): boolean =>
+  error instanceof BrokenEntry ||
+  (error instanceof Error && 'code' in error && String(error.code).startsWith('Z_'));
+
 const EOCD = 0x06054b50;
 const EOCD64 = 0x06064b50;
 const EOCD64_LOCATOR = 0x07064b50;
@@ -310,9 +318,9 @@ export async function writeEntry(
   options: { exclusive?: boolean; signal?: AbortSignal } = {},
 ): Promise<void> {
   if (entry.method !== 0 && entry.method !== 8)
-    throw new ZipError(`Compression method ${String(entry.method)} is not supported.`);
+    throw new BrokenEntry(`Compression method ${String(entry.method)} is not supported.`);
   const local = await readAt(fh, entry.offset, 30);
-  if (local.length < 30 || local.readUInt32LE(0) !== LOCAL) throw new ZipError(BROKEN_ENTRY);
+  if (local.length < 30 || local.readUInt32LE(0) !== LOCAL) throw new BrokenEntry(BROKEN_ENTRY);
   const dataStart = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
   const raw = Readable.from(chunks(fh, dataStart, entry.compressedSize));
   const out = createWriteStream(target, { flags: options.exclusive ? 'wx' : 'w', mode: 0o644 });
@@ -339,7 +347,7 @@ async function* chunks(fh: FileHandle, start: number, length: number): AsyncGene
   const size = 1024 * 1024;
   for (let done = 0; done < length;) {
     const buf = await readAt(fh, start + done, Math.min(size, length - done));
-    if (buf.length === 0) throw new ZipError('The archive ends early.');
+    if (buf.length === 0) throw new BrokenEntry('The archive ends early.');
     done += buf.length;
     yield buf;
   }
@@ -367,15 +375,18 @@ export function tooBig(): ZipError {
  * once inflated; bigger ones, and ones in a compression Drashti does not read, are left out. All told they come to
  * `maxTotal` at most (U21): refused before any is inflated when the sizes they say come to more, and as soon as what
  * they inflate to does (a part may say less than it holds). Refused as a ZIP too big, the damaged file's own words.
+ * A damaged one refuses the file too, unless `leaveBroken` leaves it out (a deck's pictures).
  */
 export async function readZipEntries(
   path: string,
   want: (name: string) => boolean,
   maxBytes = 8 * 1024 * 1024,
   maxTotal = MAX_READ_TOTAL,
+  leaveBroken = false,
 ): Promise<Map<string, Buffer>> {
   const out = new Map<string, Buffer>();
-  for await (const [name, bytes] of entriesOf(path, want, maxBytes, maxTotal)) out.set(name, bytes);
+  for await (const [name, bytes] of entriesOf(path, want, maxBytes, maxTotal, leaveBroken))
+    out.set(name, bytes);
   return out;
 }
 
@@ -402,6 +413,7 @@ async function* entriesOf(
   want: (name: string) => boolean,
   maxBytes: number,
   maxTotal: number,
+  leaveBroken = false,
 ): AsyncGenerator<[string, Buffer]> {
   const fh = await open(path, 'r');
   try {
@@ -416,11 +428,13 @@ async function* entriesOf(
     if (picked.reduce((sum, entry) => sum + entry.size, 0) > maxTotal) throw new ZipError(TOO_BIG);
     let total = 0;
     for (const entry of picked) {
-      const local = await readAt(fh, entry.offset, 30);
-      if (local.length < 30 || local.readUInt32LE(0) !== LOCAL) throw new ZipError(BROKEN_ENTRY);
-      const dataStart = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
-      const raw = await readAt(fh, dataStart, entry.compressedSize);
-      const bytes = entry.method === 8 ? inflateRawSync(raw, { maxOutputLength: maxBytes }) : raw;
+      let bytes: Buffer;
+      try {
+        bytes = await entryBytes(fh, entry, maxBytes);
+      } catch (error) {
+        if (leaveBroken && isBrokenEntry(error)) continue;
+        throw error;
+      }
       total += bytes.length;
       if (total > maxTotal) throw new ZipError(TOO_BIG);
       yield [entry.name, bytes];
@@ -428,4 +442,13 @@ async function* entriesOf(
   } finally {
     await fh.close();
   }
+}
+
+/** One entry's bytes, inflated to `maxBytes` at most. */
+async function entryBytes(fh: FileHandle, entry: ZipEntry, maxBytes: number): Promise<Buffer> {
+  const local = await readAt(fh, entry.offset, 30);
+  if (local.length < 30 || local.readUInt32LE(0) !== LOCAL) throw new BrokenEntry(BROKEN_ENTRY);
+  const dataStart = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
+  const raw = await readAt(fh, dataStart, entry.compressedSize);
+  return entry.method === 8 ? inflateRawSync(raw, { maxOutputLength: maxBytes }) : raw;
 }

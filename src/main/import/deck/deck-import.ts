@@ -11,7 +11,7 @@ import { nameFromFile } from '../formats/text';
 import type { ParsedCue, ParsedMediaRef, ParsedPresentation } from '../work/model';
 import { mediaRef } from '../work/model';
 import type { PptxDeck, PptxSlide } from '../pictures/pictures';
-import { withZip, writeEntry } from '../files/zip';
+import { isBrokenEntry, withZip, writeEntry } from '../files/zip';
 import { fileNameOf, isNetworkPath, mayLookAt, pathFromReference, shareOf } from '../media/media-resolver';
 import { realPlaceAsync } from '../../media/contained';
 import type { BakedDeck, BakeFailure } from './keynote/bake';
@@ -47,7 +47,8 @@ interface Taken {
 
 /**
  * The parts of a deck, taken out into `dir` under readable names: each part once. Only with room for them all,
- * beside the 2 GB kept free, and nothing left half done when it fails (security PATH-5: ./parts-room.ts).
+ * beside the 2 GB kept free, and nothing left half done when it fails (security PATH-5: ./parts-room.ts). A damaged one
+ * is left out, as one the deck names and does not hold is: never the whole deck for it.
  * `fileName` is the operator's own file, which a refusal names; `deckFile` may be a copy of it.
  */
 export async function takeParts(
@@ -77,9 +78,15 @@ export async function takeParts(
         roomFor(options.fileName, left, dir, options.freeBytes);
         const target = join(dir, file);
         written.push(target);
-        await writeEntry(fh, entry, target);
-        out.set(entry.name, target);
         left -= entry.size;
+        try {
+          await writeEntry(fh, entry, target);
+        } catch (error) {
+          if (!isBrokenEntry(error)) throw error;
+          await removeTaken([target]);
+          continue;
+        }
+        out.set(entry.name, target);
       }
     });
   } catch (error) {
@@ -194,13 +201,21 @@ async function takeMedia(
   shown: readonly number[],
   dir: string,
   ffmpeg: string | null,
-): Promise<{ media: Map<string, Taken>; posters: Map<string, string>; sounds: Map<string, string> }> {
+): Promise<{
+  media: Map<string, Taken>;
+  posters: Map<string, string>;
+  sounds: Map<string, string>;
+  /** Its videos and sounds that the file does not hold whole. */
+  lost: number;
+}> {
+  const played = new Set<string>();
   const wanted = new Map<string, string>();
   const deckName = nameFromFile(ownName);
   for (const index of shown) {
     const deck = slides[index]?.deck;
     if (!deck) continue;
     deck.media.forEach((m, n) => {
+      if (m.part && !m.file) played.add(m.part);
       if (m.part && !m.file && !wanted.has(m.part))
         wanted.set(
           m.part,
@@ -219,6 +234,7 @@ async function takeMedia(
         );
     });
     const sound = deck.transition?.sound?.part;
+    if (sound) played.add(sound);
     if (sound && !wanted.has(sound))
       wanted.set(
         sound,
@@ -246,7 +262,7 @@ async function takeMedia(
     if (/\.(png|jpe?g|gif|bmp|tiff?|emf|wmf)$/iu.test(part)) posters.set(part, path);
     sounds.set(part, path);
   }
-  return { media, posters, sounds };
+  return { media, posters, sounds, lost: [...played].filter((part) => !taken.has(part)).length };
 }
 
 /** Where a deck's video or sound is found among those taken out: its own file, its part, or its link. */
@@ -396,7 +412,7 @@ export async function bakedPresentation(
   /** Every shown slide, in order (those that came in as their pictures too). */
   const shownAll = deck.slides.flatMap((s, index) => (s.hidden ? [] : [index]));
   const choice = baked.choice ?? null;
-  const { media, posters, sounds } = await takeMedia(
+  const { media, posters, sounds, lost } = await takeMedia(
     baked.deckFile,
     basename(fileName),
     deckDir,
@@ -620,26 +636,29 @@ export async function bakedPresentation(
     arrangements: [],
     selectedArrangement: null,
     media: refs.list,
-    issues: bakedIssues({
-      baker: baked.baker,
-      bakeMs: baked.bakeMs,
-      slides: slides.length - stillSlides,
-      still: stillSlides,
-      clicks: stepsCount,
-      worstMs: worstOn,
-      offSlides: offWords,
-      hidden,
-      withNotes: slides.filter((s) => s.notes !== '').length,
-      videos,
-      audios,
-      clicked,
-      across,
-      acrossTriggered,
-      transitionSounds,
-      advancing,
-      trimmed,
-      triggers: shownAll.reduce((n, index) => n + (deck.slides[index]?.deck?.triggers ?? 0), 0),
-    }),
+    issues: [
+      ...bakedIssues({
+        baker: baked.baker,
+        bakeMs: baked.bakeMs,
+        slides: slides.length - stillSlides,
+        still: stillSlides,
+        clicks: stepsCount,
+        worstMs: worstOn,
+        offSlides: offWords,
+        hidden,
+        withNotes: slides.filter((s) => s.notes !== '').length,
+        videos,
+        audios,
+        clicked,
+        across,
+        acrossTriggered,
+        transitionSounds,
+        advancing,
+        trimmed,
+        triggers: shownAll.reduce((n, index) => n + (deck.slides[index]?.deck?.triggers ?? 0), 0),
+      }),
+      ...lostMediaIssues(lost),
+    ],
   };
 }
 
@@ -900,6 +919,20 @@ export function stillDeckIssue(): ImportIssue {
   };
 }
 
+/** The report's word on a deck's videos and sounds that the file does not hold whole. */
+function lostMediaIssues(lost: number): ImportIssue[] {
+  if (lost === 0) return [];
+  const one = lost === 1;
+  return [
+    {
+      severity: 'warning',
+      code: 'deck-media-damaged',
+      message: `${plural(lost, 'video or sound', 'videos or sounds')} of this deck ${one ? 'is' : 'are'} damaged or missing in the file, so ${one ? 'it was' : 'they were'} left out. If ${one ? 'it plays' : 'they play'} where the deck was made, save it again there and import that.`,
+      fix: null,
+    },
+  ];
+}
+
 /** The report's word on a deck's videos and sounds, brought in beside its pictures. */
 export function picturesMediaIssues(d: {
   videos: number;
@@ -909,12 +942,14 @@ export function picturesMediaIssues(d: {
   unmatched?: number;
   /** Why: a Keynote PDF's pages in another order than its PowerPoint copy's slides (C15's review, L1). */
   outOfOrder?: boolean;
+  /** Its videos and sounds that the file does not hold whole. */
+  lost?: number;
   /** Sounds set to play across slides, as their slides' sounds saying so (Session 54). */
   across?: number;
   /** Slides (from 1) whose own sound goes up where one of those plays on: it takes its place (one sound a slide). */
   overMusic?: readonly number[];
 }): ImportIssue[] {
-  const out: ImportIssue[] = [];
+  const out = lostMediaIssues(d.lost ?? 0);
   if ((d.unmatched ?? 0) > 0)
     out.push({
       severity: 'warning',
@@ -1013,7 +1048,7 @@ export async function addNativeDeckMedia(
     })
   )
     return;
-  const { media, posters, sounds } = await takeMedia(
+  const { media, posters, sounds, lost } = await takeMedia(
     deckFile,
     basename(sourcePath),
     deckDir,
@@ -1022,6 +1057,7 @@ export async function addNativeDeckMedia(
     work,
     ffmpeg,
   );
+  parsed.issues.push(...lostMediaIssues(lost));
   const refs = new MediaRefs(parsed.media);
   for (const [n, index] of indices.entries()) {
     const slide = slides[n];
@@ -1080,13 +1116,14 @@ export async function addDeckMedia(
   cued: number;
   left: number;
   unmatched?: number;
+  lost?: number;
   across?: number;
   overMusic?: number[];
 }> {
   const shown = deck.slides.flatMap((s, i) => (s.hidden ? [] : [i]));
   const slides = parsed.groups.flatMap((g) => g.slides);
   if (slides.length !== shown.length) return { videos: 0, cued: 0, left: 0, unmatched: deckMediaCount(deck) };
-  const { media } = await takeMedia(
+  const { media, lost } = await takeMedia(
     deckFile,
     basename(sourcePath),
     deckDir,
@@ -1170,7 +1207,14 @@ export async function addDeckMedia(
       }),
     ),
   ].sort((a, b) => a - b);
-  return { videos, cued, left, across, ...(overMusic.length > 0 ? { overMusic } : {}) };
+  return {
+    videos,
+    cued,
+    left,
+    across,
+    ...(lost > 0 ? { lost } : {}),
+    ...(overMusic.length > 0 ? { overMusic } : {}),
+  };
 }
 
 /** How many videos and sounds the deck's shown slides have. */

@@ -68,6 +68,7 @@ export async function retryImportNotice(notice: ImportNotice): Promise<void> {
 
 const missingParts = new Set([
   'bundle-entry',
+  'deck-media-damaged',
   'deck-media-unmatched',
   'deck-motion-approximated',
   'deck-pictures',
