@@ -27,6 +27,19 @@
   /* Or it could begin again in the last part of a pixel (Windows at 125 and 150 %): a hairline of the row that fades. */
   mask-repeat: no-repeat;
 }
+/* A long playlist's edges come and go by the picture alone, its two lengths never change: another value of a property of
+   one's own on the list had three parts of each of its 2,000 rows styled again, at the first scroll and at each way back
+   to the top (alpha.33). */
+[data-testid='playlist-items'][data-scroll-edges] {
+  --edge-top: 16px;
+  --edge-bottom: 16px;
+}
+[data-testid='playlist-items'][data-scroll-edges='top'] {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--edge-top));
+}
+[data-testid='playlist-items'][data-scroll-edges='bottom'] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--edge-bottom)), transparent 100%);
+}
 /* The fade cuts all that stands outside the box, and a ring with it: the list's own is drawn inside. */
 @media not (forced-colors: active) {
   [data-scroll-edges]:not([data-scroll-edges='']):focus-visible {

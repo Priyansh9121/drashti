@@ -363,6 +363,14 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
       () => win.keyboard.press('Alt'),
       () => holds(ROWS),
     );
+    const list = win.getByTestId('playlist-items');
+    for (const top of [60, 0])
+      await act(
+        `the list scrolled to ${String(top)}`,
+        small,
+        () => list.evaluate((ul, top) => ul.scrollTo({ top, behavior: 'instant' }), top),
+        () => holds(ROWS),
+      );
     const second = (await rows.nth(1).getAttribute('data-item-id')) ?? '';
     const stands = (at: number) => expect(rows.nth(at)).toHaveAttribute('data-item-id', second);
     await rows.nth(1).focus();
