@@ -215,7 +215,7 @@ const watched = (win: Page) =>
     if (!seen) throw new Error('nothing was watched');
     return {
       pressed: Math.round(seen.pressed),
-      shown: Math.round(seen.shown),
+      shown: Math.ceil(seen.shown),
       lost: seen.lost,
       lostAt: Math.round(seen.lostAt),
     };
