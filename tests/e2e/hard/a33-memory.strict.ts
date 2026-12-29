@@ -27,9 +27,12 @@ import { setMovement } from '../helpers/shows/placeholder-slides';
  * collected here: each has to let go by itself.
  */
 
-type Kept = typeof globalThis & { a33Gone?: Set<WeakRef<HTMLVideoElement | HTMLCanvasElement>> };
+type Kept = typeof globalThis & {
+  a33Gone?: Set<WeakRef<HTMLVideoElement | HTMLCanvasElement>>;
+  a33Made?: Set<WeakRef<HTMLCanvasElement>>;
+};
 
-/** Every video and canvas that leaves this page from now on is known, and kept by nobody for it. */
+/** Every video and canvas that leaves this page from now on, and every canvas drawn on, is known, and kept by nobody for it. */
 const know = (page: Page): Promise<void> =>
   page.evaluate(() => {
     const gone = new Set<WeakRef<HTMLVideoElement | HTMLCanvasElement>>();
@@ -42,6 +45,34 @@ const know = (page: Page): Promise<void> =>
             if (el instanceof HTMLVideoElement || el instanceof HTMLCanvasElement) gone.add(new WeakRef(el));
         }
     }).observe(document, { childList: true, subtree: true });
+    const made = new Set<WeakRef<HTMLCanvasElement>>();
+    (globalThis as Kept).a33Made = made;
+    const known = new WeakSet<HTMLCanvasElement>();
+    const getContext = Reflect.get(HTMLCanvasElement.prototype, 'getContext') as (
+      ...how: unknown[]
+    ) => unknown;
+    Object.assign(HTMLCanvasElement.prototype, {
+      getContext(this: HTMLCanvasElement, ...how: unknown[]) {
+        if (!known.has(this)) made.add(new WeakRef(this));
+        known.add(this);
+        return Reflect.apply(getContext, this, how);
+      },
+    });
+  });
+
+/** The canvases drawn on since that are not on the page and hold a picture (a chip's drawing that was given back holds none). */
+const aside = (page: Page): Promise<{ many: number; megapixels: number; sizes: string[] }> =>
+  page.evaluate(() => {
+    const sizes: string[] = [];
+    let pixels = 0;
+    for (const ref of (globalThis as Kept).a33Made ?? []) {
+      const el = ref.deref();
+      if (!el || el.isConnected || el.width * el.height < 1e4) continue;
+      if (!el.getContext('2d') && el.getContext('webgl2')?.isContextLost() !== false) continue;
+      sizes.push(`${String(el.width)}x${String(el.height)}`);
+      pixels += el.width * el.height;
+    }
+    return { many: sizes.length, megapixels: Math.round(pixels / 1e4) / 100, sizes };
   });
 
 interface Held {
@@ -198,6 +229,44 @@ test('a lower third that is drawn leaves no picture of it behind', async () => {
   const { canvases } = await held(hall);
   await app.close();
   expect(canvases, 'canvases off the page that still hold their picture').toEqual([]);
+});
+
+test('what a lower third’s words are drawn from is let go with it', async () => {
+  test.setTimeout(300_000);
+  const { app, win, hall } = await hallOpen();
+  const block = async (from: number) => {
+    for (let n = from; n < from + 12; n++) {
+      await dispatch(win, {
+        type: 'showLowerThird',
+        lowerThird: {
+          id: `placeholder-lt-${String(n)}`,
+          lines: [`Placeholder longer name ${String(n)}`, 'Placeholder role', ''],
+          look: {
+            ...{
+              style: `lt30-${n % 2 ? 'LG-01' : 'CL-01'}`,
+              band: '#101828',
+              bandOpacity: 1,
+              text: '#ffffff',
+            },
+            ...{ font: 'Noto Sans', weight: 700, size: 5, align: 'left', bottom: 8 },
+          },
+          where: 'both',
+          animation: 'slide-left-steady',
+        },
+      });
+      await letTimePass(win, 1200, 'it comes');
+      await dispatch(win, { type: 'hideLowerThird' });
+      await letTimePass(win, 1800, 'it goes');
+    }
+    return aside(hall);
+  };
+  const first = await block(0);
+  const second = await block(12);
+  console.log(JSON.stringify({ what: 'canvases aside after 12 and 24 lower thirds', first, second }));
+  await app.close();
+  expect(second.many, 'canvases aside: no more after 24 lower thirds than after 12').toBeLessThanOrEqual(
+    first.many,
+  );
 });
 
 test('an animated timer that has gone leaves no picture of the whole screen behind', async () => {

@@ -281,6 +281,7 @@ function makeStage({ w, h }: { w: number; h: number }): Stage | null {
       return 'drawn';
     },
     free() {
+      paper.width = paper.height = 0;
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
