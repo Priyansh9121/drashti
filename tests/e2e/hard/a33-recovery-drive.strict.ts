@@ -22,9 +22,8 @@ import {
   outputPage,
   outputReady,
   setUpScreen,
-  slidesOf,
 } from '../helpers/helpers';
-import { makeSlides } from '../helpers/shows/placeholder-slides';
+import { goLive, makeSlides } from '../helpers/shows/placeholder-slides';
 
 /*
  * alpha.33: the time of a scheduled backup comes in the middle of a sabha, and its drive has gone to sleep (a hard disk
@@ -35,7 +34,6 @@ import { makeSlides } from '../helpers/shows/placeholder-slides';
  */
 const ASLEEP_MS = 6000;
 const LIMIT_MS = 1000;
-const WORDS = 'Placeholder sleepy';
 
 type Told = typeof globalThis & {
   a33Asleep?: boolean;
@@ -110,13 +108,13 @@ test.beforeEach(async () => {
   await setUpScreen(win);
   hall = await outputPage(app);
   await outputReady(hall);
-  await makeSlides(
+  const slides = await makeSlides(
     win,
-    WORDS,
+    'Placeholder sleepy',
     Array.from({ length: 30 }, (_, i) => ({ words: `Placeholder line ${String(i + 1)}` })),
     { kind: 'cut', durationMs: 0 },
   );
-  await slidesOf(win, WORDS).nth(0).click();
+  await goLive(win, slides, 0);
   await expect(hall.getByText('Placeholder line 1', { exact: true })).toBeVisible();
   await app.evaluate(async () => {
     await new Promise<void>((resolve) => setImmediate(resolve));
