@@ -137,6 +137,9 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
   // box on whole pixels the Library's first focus made on air on GA29u's CI Mac, with its comment: these two lines alone,
   // there once, and with them taken out the spec hashes to 1ce4d30b… exactly, so every original action and assertion is
   // still there, and the two warm lists above unchanged.
+  // Re-pinned 29 Dec 2026, with the owner's yes (was 24225cf1…, 2e54a1e3… and 0ce87b70…): 066bec2d9 (alpha.32) takes the
+  // empty state from an open empty playlist, as the empty page itself has only Import and New playlist now. Its parent
+  // hashes to those three exactly, and the two warm lists above are unchanged.
   const resumedBox = `${[
     "          // O102: GA29u's CI Mac made it on its first focus, the warm-up's own coming only late.",
     "          ['translucent box on whole pixels', 'CoverBoundsRenderStep[NonAAFill] + SolidColor SrcOver'],",
@@ -152,8 +155,8 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
   expect(source.split(resumedBox)).toHaveLength(2);
   const before = source.replace(resumedBox, '');
   expect(pinned(before.replace(moreFirst, ''))).toBe(
-    '24225cf1e0a8ffce76ed7420307b3b2542b9d129036773155424dc2b78e97b77',
+    'da4f49963f3107b5337aff359b09915e4c084d6cd68d1d8f68a6fd3cdb451e76',
   );
-  expect(pinned(before)).toBe('2e54a1e3802bbe2605b550c7e0e8c512d23a16a15e461f41fca2fa2f5d83b1c8');
-  expect(pinned(source)).toBe('0ce87b70c6d26b2df0de9eac780478ec46ab04420967afa788512afb51d0df9b');
+  expect(pinned(before)).toBe('895e3d26daa07b49ee63ef908e9e51a171e4ff78c685148a9a9c5fb82260813d');
+  expect(pinned(source)).toBe('40ca6b0c6e326c10cd43f02e1c1d2bbd5fb9a2ab30220ee707c69b89575d900e');
 });
