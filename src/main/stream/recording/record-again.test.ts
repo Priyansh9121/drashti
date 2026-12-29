@@ -7,7 +7,7 @@ import type { StreamProfile } from '../../../shared/stream/stream';
 import { type SecureStorage, StreamKeyStore } from '../key-store';
 import { StreamService, type StreamServiceDeps } from '../stream-service';
 import { StreamPipeline } from '../worker/pipeline';
-import type { FromStreamWorker, ToStreamWorker } from '../worker/protocol';
+import type { FromStreamWorker, ToStreamWorker, WorkerLive } from '../worker/protocol';
 
 /*
  * Record and Stop pressed quickly, and a recording whose worker stops: on a slow computer the worker takes a second
@@ -182,10 +182,10 @@ describe('a worker that stops while it is on air and records', () => {
     expect(stream.setKey(profile.id, 'made-up-key-for-this-test')).toMatchObject({ ok: true });
     expect(stream.goLive()).toMatchObject({ ok: true });
     expect(stream.startRecording()).toMatchObject({ ok: true });
-    const place = {
+    const place: WorkerLive = {
       ...{ state: 'live', since: 1, health: 'good', bitrateKbps: 3000, speed: 1, backlogBytes: 0 },
       ...{ reconnects: 0, retryAt: null, message: null },
-    } as const;
+    };
     workers[0]?.says({
       type: 'status',
       status: {
