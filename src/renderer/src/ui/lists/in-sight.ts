@@ -18,7 +18,11 @@ function scrollerOf(part: Element): Element | null {
   return null;
 }
 
-/** Says, through `jumped`, which of the `watched` are in sight each time `list` has gone on by a screenful. */
+/**
+ * Each time `list` has gone on by half a screenful, says through `jumped` which of the `watched` are in sight or half a
+ * screenful from it. The watcher's word waits for a moment in which the page has nothing else to do, and a busy or an
+ * older computer may have none before they are there.
+ */
 function followJumps(
   list: Element,
   watched: ReadonlyMap<Element, (inSight: boolean) => void>,
@@ -26,16 +30,17 @@ function followJumps(
 ): () => void {
   let was = list.scrollTop;
   const scrolled = () => {
-    if (Math.abs(list.scrollTop - was) < list.clientHeight) return;
+    const half = list.clientHeight / 2;
+    if (Math.abs(list.scrollTop - was) < half) return;
     was = list.scrollTop;
     const { top, bottom } = list.getBoundingClientRect();
-    const seen = [...watched].filter(([part]) => {
+    const near = [...watched].filter(([part]) => {
       const at = part.getBoundingClientRect();
-      return at.height > 0 && at.bottom > top && at.top < bottom;
+      return at.height > 0 && at.bottom > top - half && at.top < bottom + half;
     });
-    if (seen.length > 0)
+    if (near.length > 0)
       jumped(() => {
-        for (const [, tell] of seen) tell(true);
+        for (const [, tell] of near) tell(true);
       });
   };
   list.addEventListener('scroll', scrolled, { passive: true });
@@ -49,8 +54,7 @@ function followJumps(
  * what scrolls round them, each such list in the window with a watcher of its own; null, the window. A busy page says
  * all that has been since it said last in one go, the oldest first: only the last word of each part is so now.
  * `ahead` as `screenfuls`: of whatever scrolls round the part, found by itself. With `jumped`, a list that has gone on by
- * more than a screenful at once says what is in sight in that very frame, through `jumped`: the watcher itself is a
- * frame late.
+ * half a screenful says what is near in that very frame, through `jumped`: the watcher itself is a frame late, or more.
  */
 export function watching31(
   grid: string | null,

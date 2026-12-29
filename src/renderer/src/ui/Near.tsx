@@ -20,7 +20,7 @@ import { type Nearing31, watching31 } from './lists/in-sight';
  */
 const coming = watching31(null, { screenfuls: 1 });
 const leaving = watching31(null, { screenfuls: 3 });
-/** Whether the list has just gone somewhere else at once: what is in sight there is drawn in the same frame. */
+/** Whether a list has just gone on by half a screenful or more: what is near sight there is drawn in the same frame. */
 let jumps = false;
 const comingWhole = watching31(null, {
   screenfuls: 1,

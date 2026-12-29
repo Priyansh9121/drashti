@@ -105,28 +105,35 @@ test('of a long playlist only the slides near sight are drawn, and those in sigh
   const said: Record<string, Boxes> = { 'as it opens': await boxes(win) };
   for (const part of [0.5, 1, 0.25, 0.75, 0]) said[`at ${String(part)}`] = await boxes(win, part);
   // Wound through by hand, a step a frame: nothing in sight is ever empty for long, and what is left behind goes.
-  const empties = await win.evaluate(
-    () =>
-      new Promise<number>((done) => {
-        const list = document.querySelector('[data-testid="playlist-items"]');
-        if (!list) throw new Error('no open playlist');
-        let n = 0;
-        let most = 0;
-        const step = () => {
-          const { top, bottom } = list.getBoundingClientRect();
-          let empty = 0;
-          for (const box of list.querySelectorAll('[data-slide-preview]')) {
-            const at = box.getBoundingClientRect();
-            if (at.height > 0 && at.bottom > top && at.top < bottom && box.childElementCount === 0) empty++;
-          }
-          most = Math.max(most, empty);
-          list.scrollTop += 60;
-          if (n++ < 150) requestAnimationFrame(step);
-          else done(most);
-        };
-        requestAnimationFrame(step);
-      }),
-  );
+  // And so with a page that has no moment to spare, as on an older computer: 30 ms of work in every frame.
+  const wound = (busyMs: number) =>
+    win.evaluate(
+      (busyMs) =>
+        new Promise<number>((done) => {
+          const list = document.querySelector('[data-testid="playlist-items"]');
+          if (!list) throw new Error('no open playlist');
+          let n = 0;
+          let most = 0;
+          list.scrollTop = 0;
+          const step = () => {
+            const until = performance.now() + busyMs;
+            const { top, bottom } = list.getBoundingClientRect();
+            let empty = 0;
+            for (const box of list.querySelectorAll('[data-slide-preview]')) {
+              const at = box.getBoundingClientRect();
+              if (at.height > 0 && at.bottom > top && at.top < bottom && box.childElementCount === 0) empty++;
+            }
+            most = Math.max(most, empty);
+            list.scrollTop += 60;
+            while (performance.now() < until);
+            if (n++ < 150) requestAnimationFrame(step);
+            else done(most);
+          };
+          requestAnimationFrame(step);
+        }),
+      busyMs,
+    );
+  const empties = { 'as it is': await wound(0), 'on a busy page': await wound(30) };
   // A song far below goes live by another hand: its row comes into view with its picture.
   await dispatch(win, { type: 'goLive', presentationId: songs[SONGS - 4] ?? '', slideIndex: 5 });
   await expect(
@@ -142,7 +149,10 @@ test('of a long playlist only the slides near sight are drawn, and those in sigh
     expect(one.empty, `slides in sight with no picture ${when}`).toBe(0);
     expect(one.named, `rows that say their words ${when}`).toBe(one.all);
   }
-  expect(empties, 'slides in sight with no picture as the list is wound').toBe(0);
+  expect(empties, 'slides in sight with no picture as the list is wound').toEqual({
+    'as it is': 0,
+    'on a busy page': 0,
+  });
   expect(said['as it opens']?.drawn, 'slides drawn as the list opens').toBeLessThan(160);
   expect(said['after it all'].drawn, 'slides drawn after it all').toBeLessThan(260);
 });
