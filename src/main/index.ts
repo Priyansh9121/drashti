@@ -159,6 +159,7 @@ import {
 import { FIT_EVERYWHERE, type FitTargets, fitTargets } from '../shared/library/shastra-slides';
 import { MessageRepo } from './db/show/messages';
 import { SettingsRepo } from './db/base/settings';
+import { lastRead } from './db/library/last-read';
 import { DbSlideSource, PresentationRepo } from './db/library/presentations';
 import { ScreenRepo } from './db/show/screens';
 import { LookRepo } from './db/show/looks';
@@ -2491,6 +2492,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   /** A presentation, passage or Repeat Slides playlist as a document of slides, or null. */
   const playableDoc = (id: string) =>
     isRepeatId(id) ? repeatSlides.doc(id) : isPassageId(id) ? shastra.doc(id) : presentations.get(id);
+  const phonesPresentation = lastRead(db, (id) => presentations.get(id));
   // The search index is kept as presentations are written; a library indexed by an older version is redone once,
   // without holding up the start (R02): search keeps the old index until the new one is whole.
   const search = new SearchIndex(db);
@@ -8527,7 +8529,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     reads: {
       playlists: () => playlists.tree(),
       items: (playlistId) => playlists.itemsOf(playlistId),
-      presentation: (presentationId) => playableDoc(presentationId),
+      presentation: (id) => (isRepeatId(id) || isPassageId(id) ? playableDoc(id) : phonesPresentation(id)),
       // The presenter's remote (Session 18): the library a page at a time (no files), and searched.
       library: (offset, limit) => {
         const all = presentations.list();

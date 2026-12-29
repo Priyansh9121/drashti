@@ -15,6 +15,7 @@ import {
   SECURE_WAIT_MS,
 } from '../../shared/phones/network';
 import {
+  type DeviceAnswer,
   DEVICE_OPS,
   type DeviceOp,
   type DeviceRequest,
@@ -1789,8 +1790,59 @@ describe('a library change as the phones hear it', () => {
       t.service.answer({ address: PHONE, deviceId: phone.id, op: 'presentation', args: { presentationId } });
     /** Those of `ids` a phone's own read answers. */
     const readable = (ids: readonly string[]) => ids.filter((id) => read(id).status === 200);
-    return { t, read, readable };
+    return { t, phoneId: phone.id, read, readable };
   }
+
+  it('puts a presentation together and writes it out once for thirty phones that read it as it goes live (alpha.33)', async () => {
+    const slides = vi.fn(() => []);
+    const live = () => ({
+      ...deck('placeholder-live'),
+      groups: [
+        {
+          id: 'g',
+          name: 'Placeholder',
+          color: null,
+          get slides() {
+            return slides();
+          },
+        },
+      ],
+    });
+    let stored: PresentationDoc = live();
+    const { t, phoneId } = listening(false, { presentation: () => stored });
+    const answers = () => t.sent.flatMap((m) => (m.type === 'answer' ? [m.answer as DeviceAnswer] : []));
+    const ask = async (id: number) => {
+      t.fromWorker({
+        type: 'ask',
+        id,
+        question: {
+          kind: 'request',
+          request: {
+            address: PHONE,
+            deviceId: phoneId,
+            op: 'presentation',
+            args: { presentationId: 'placeholder-live' },
+          },
+        },
+      });
+      await vi.waitFor(() => {
+        expect(answers()).toHaveLength(id);
+      });
+    };
+    for (let id = 1; id <= 30; id++) await ask(id);
+    const bodies = answers().map((a) => a.body as Uint8Array);
+    expect(JSON.parse(new TextDecoder().decode(bodies[29]))).toMatchObject({
+      ok: true,
+      presentation: { id: 'placeholder-live' },
+    });
+    expect(new Set(bodies).size).toBe(1);
+    const once = slides.mock.calls.length;
+    // The library read it again (it was written to): so do they.
+    stored = { ...live(), name: 'Placeholder new name' };
+    await ask(31);
+    expect(new TextDecoder().decode(answers()[30]?.body as Uint8Array)).toContain('Placeholder new name');
+    expect(once).toBeLessThanOrEqual(2);
+  });
 
   it('names none in Simple Mode, where a phone reads no presentation: the hint goes out unnamed', () => {
     const { t, readable } = listening(true);

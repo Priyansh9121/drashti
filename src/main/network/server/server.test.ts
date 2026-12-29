@@ -1544,6 +1544,20 @@ describe('full quality for phones and tablets (Session 54, D1 and D2)', () => {
   });
 });
 
+it('gives a phone a presentation that came written out as the JSON it is (alpha.33)', async () => {
+  const { port, host } = await start();
+  const presentation = { id: 'placeholder', name: 'Placeholder ગુજરાતી' };
+  host.request = () =>
+    Promise.resolve({
+      status: 200,
+      body: new TextEncoder().encode(JSON.stringify({ ok: true, presentation })),
+    });
+  const got = await call(port, '/api/v1/presentations/placeholder', { headers: bearer(REMOTE_TOKEN) });
+  expect(got.status).toBe(200);
+  expect(got.headers['content-type']).toBe('application/json; charset=utf-8');
+  expect(JSON.parse(got.body)).toEqual({ ok: true, presentation });
+});
+
 it('answers a phone’s Next at once though it looked through a hundred pages of a PDF just before (alpha.33)', async () => {
   const { port, host } = await start();
   const picture = join(dir, 'placeholder-page.jpg');

@@ -604,6 +604,12 @@ export class NetworkService implements EngineTransport {
   private readonly phone: PhoneAnswers | null;
   private readonly audioChanges: RateLimiter;
   private readonly slideSaves: RateLimiter;
+  /**
+   * One answer for all who read the same presentation (last-read.ts), written out once: as an object it was put
+   * together and copied to the server's process anew for each phone, on Main's thread (alpha.33).
+   */
+  private readonly presentationAnswers = new WeakMap<PresentationDoc, DeviceAnswer>();
+  private readonly writtenOut = new WeakMap<DeviceAnswer, DeviceAnswer>();
   private savingSlide = false;
   private readonly steady: () => number;
 
@@ -1268,7 +1274,8 @@ export class NetworkService implements EngineTransport {
           const turn = (channel && this.deps.giveWay?.(channel)) ?? null;
           const done = turn ? await turn : null;
           try {
-            answer = this.answer(request);
+            const said = this.answer(request);
+            answer = request.op === 'presentation' && said.status === 200 ? this.writeOut(said) : said;
           } finally {
             done?.();
           }
@@ -1289,6 +1296,15 @@ export class NetworkService implements EngineTransport {
     }
     await Promise.resolve();
     worker.send({ type: 'answer', id, answer });
+  }
+
+  private writeOut(answer: DeviceAnswer): DeviceAnswer {
+    const written = this.writtenOut.get(answer) ?? {
+      status: answer.status,
+      body: new TextEncoder().encode(JSON.stringify(answer.body)),
+    };
+    this.writtenOut.set(answer, written);
+    return written;
   }
 
   private pushDevices(): void {
@@ -1918,20 +1934,23 @@ export class NetworkService implements EngineTransport {
       case 'presentation': {
         const id = idSchema.safeParse(args['presentationId']);
         const doc = id.success ? this.deps.reads.presentation(id.data) : null;
-        return doc
-          ? ok({
-              presentation: {
-                ...doc,
-                groups: doc.groups.map((group) => ({
-                  ...group,
-                  slides: group.slides.map((item) => ({
-                    ...item,
-                    slide: playbackTranslationSlide(item.slide),
-                  })),
-                })),
-              },
-            })
-          : deny(404, 'There is no such presentation.');
+        if (!doc) return deny(404, 'There is no such presentation.');
+        const made = this.presentationAnswers.get(doc);
+        if (made) return made;
+        const answer = ok({
+          presentation: {
+            ...doc,
+            groups: doc.groups.map((group) => ({
+              ...group,
+              slides: group.slides.map((item) => ({
+                ...item,
+                slide: playbackTranslationSlide(item.slide),
+              })),
+            })),
+          },
+        });
+        this.presentationAnswers.set(doc, answer);
+        return answer;
       }
       case 'presentations': {
         const offset = wholeNumber(args['offset'], 0, 0, 1_000_000);

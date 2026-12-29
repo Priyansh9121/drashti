@@ -1464,7 +1464,8 @@ export class NetworkServer {
       res.end();
       return;
     }
-    const text = JSON.stringify(body);
+    // Written out already: a presentation, once for all who read it (network-service.ts).
+    const text = body instanceof Uint8Array ? body : JSON.stringify(body);
     res.writeHead(status, {
       ...SECURITY_HEADERS,
       'Content-Type': 'application/json; charset=utf-8',
