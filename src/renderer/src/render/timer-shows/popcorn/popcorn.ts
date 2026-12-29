@@ -1,7 +1,7 @@
 import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { clear, labelled, mix, quietLabel, smooth, unit } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import cast from '../rendered-pictures/popcorn/cast.webp';
 import heap from '../rendered-pictures/popcorn/heap.webp';
@@ -135,7 +135,7 @@ export const popcorn: DrawShow = (ctx, f) => {
   };
   own?.begin();
   if (own) play(own, up, f, p, now);
-  if (own?.draw(f.w, f.h, now)) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, now)) layOn(ctx, own.canvas, f.w, f.h);
   else {
     later.length = 0;
     atRest(ctx, f, placed(f, p.seen, { x: 0, y: 0, w: ROOM[0], h: ROOM[1] }));

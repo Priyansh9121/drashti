@@ -1,7 +1,7 @@
 import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { labelled, mix, resting, smooth, unit } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import clouds from '../rendered-pictures/sunset/clouds.webp';
 import slopes from '../rendered-pictures/sunset/slopes.webp';
@@ -45,7 +45,7 @@ export const sunsetTime = (f: ShowFrame): Box => ({
 
 export const sunset: DrawShow = (ctx, f) => {
   const own = chip.here();
-  if (own?.draw(f.w, f.h, evening(f))) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, evening(f))) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // The same evening, standing still.
     const k = Math.max(f.w / ART.still.width, f.h / ART.still.height);

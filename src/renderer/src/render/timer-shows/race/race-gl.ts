@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { CAST, type Place, SHEET } from './race-places';
 import { CAST_INK, CAST_NET, KIND, LAND_INK, ROUND, TOLD } from './race-shaders';
 import { type Ground, WIDE } from './race-toys';
@@ -206,7 +206,7 @@ export class Race implements ChipDrawing {
   draw(w: number, h: number, g: Ground, hour: Hour): boolean {
     const { gl, canvas, made, row } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const halved = Math.max(0, Math.log2((made.across * g.w) / (WIDE * w)));
     for (const program of [made.land, made.cast]) {

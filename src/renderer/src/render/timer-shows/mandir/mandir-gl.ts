@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { DIYAS, FINIALS } from './mandir-parts';
 import {
   BIT_INK,
@@ -127,7 +127,7 @@ export class Mandir implements ChipDrawing {
   draw(w: number, h: number, seen: MandirSeen): boolean {
     const { gl, canvas, made, golds, gleams, ups } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     FINIALS.forEach(({ kalash }, i) => {
       const n = Math.max(1, i - 1);
       golds[2 * n] = seen.there[i] ?? 0;

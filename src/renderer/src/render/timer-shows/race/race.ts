@@ -14,7 +14,7 @@ import {
   unit,
 } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import cast from '../rendered-pictures/race/cast.webp';
 import country from '../rendered-pictures/race/country.webp';
 import front from '../rendered-pictures/race/front.webp';
@@ -475,7 +475,7 @@ export const race: DrawShow = (ctx, f) => {
     layAll(own.row, sceneOf(f, dust));
     drawn = own.draw(f.w, f.h, g, hourOf(f));
   }
-  if (own && drawn) ctx.drawImage(own.canvas, 0, 0);
+  if (own && drawn) layOn(ctx, own.canvas, f.w, f.h);
   else {
     drawStill(ctx, f, g);
   }

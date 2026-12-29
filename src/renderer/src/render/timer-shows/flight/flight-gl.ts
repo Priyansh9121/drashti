@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { LAMPS } from './lamps';
 import { LAMP_INK, LAMP_NET, LONG, MOST, SKY_INK, THING_INK, THING_NET, VEIL_INK } from './flight-shaders';
 import { banksAt, cranesAt, firsAt, hillsAt, rangeAt, type Things, things, TOPS } from './flight-things';
@@ -111,7 +111,7 @@ export class Flight implements ChipDrawing {
   draw(w: number, h: number, way: Way, t: number, time: readonly [number, number, number, number]): boolean {
     const { gl, canvas, made, all } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const near = nearOf(w, h);
     const half = w / 2 / near;

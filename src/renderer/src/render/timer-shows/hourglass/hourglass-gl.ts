@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { HOURGLASS_INK } from './hourglass-shaders';
 
 /** A heap as it is seen: its peak, and of the rim where it meets the glass the middle, half the width and the depth. */
@@ -78,7 +78,7 @@ export class Hourglass implements ChipDrawing {
   draw(w: number, h: number, seen: HourglassSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const at = (name: string) => gl.getUniformLocation(made.ink, name);
     const halved = Math.max(0, Math.log2((seen.from[2] * made.across) / w));

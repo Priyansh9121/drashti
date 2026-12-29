@@ -2,7 +2,7 @@ import { CloudSea, type Moment } from '../above/above-gl';
 import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { labelled, resting, smooth, unit } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import clouds from '../rendered-pictures/two/clouds.webp';
 import earths from '../rendered-pictures/two/earths.webp';
@@ -40,7 +40,7 @@ export const twoTime = (f: ShowFrame): Box => ({
 
 export const two: DrawShow = (ctx, f) => {
   const own = chip.here();
-  if (own?.draw(f.w, f.h, twoWorlds(f))) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, twoWorlds(f))) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // The same sky, standing still.
     const k = Math.max(f.w / ART.still.width, f.h / ART.still.height);

@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import {
   CREW_INK,
   CREW_NET,
@@ -135,7 +135,7 @@ export class Penguins implements ChipDrawing {
   draw(w: number, h: number, seen: Seen, place: Place): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.bare);

@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { CIRCLE_INK } from './circle-shaders';
 
 type Four = readonly [number, number, number, number];
@@ -73,7 +73,7 @@ export class Lake implements ChipDrawing {
   draw(w: number, h: number, seen: CircleSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const at = (name: string) => gl.getUniformLocation(made.ink, name);
     // So many of the picture's points in one of the screen's.

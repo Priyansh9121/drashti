@@ -6,7 +6,7 @@ import hangs from '../rendered-pictures/rain/drop.webp';
 import map from '../rendered-pictures/rain/map.webp';
 import grey from '../rendered-pictures/rain/rain.webp';
 import sun from '../rendered-pictures/rain/sun.webp';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { Rain, type RainSeen } from './rain-gl';
 import { RUNS, STRIKES, TIP } from './rain-places';
 import { BEADS, ROUND, ROUNDS, struck } from './rain-shaders';
@@ -116,7 +116,7 @@ export const rain: DrawShow = (ctx, f) => {
   const view = rainView(f);
   const from = rainFrom(f.w, f.h, view.near);
   const own = chip.here();
-  if (own?.draw(f.w, f.h, { ...view, from })) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, { ...view, from })) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // The same moment, at rest.
     const [x, y, w, h] = from;

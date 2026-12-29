@@ -1,5 +1,5 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../../shared/screens/capability-profile';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { BESIDE, DEEP, IN_CELL, PIECE_INK, PIECE_NET, PLAIN_INK, PLAIN_NET } from './rings-shaders';
 
 /** One moment over the rings. Lengths are cells of the rings', a cell some ten metres. */
@@ -62,7 +62,7 @@ export class Rings implements ChipDrawing {
   draw(w: number, h: number, view: Drift): boolean {
     const { gl, canvas, programs } = this;
     if (this.lost || gl.isContextLost() || !programs) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT);
     const pitch = Math.atan((view.horizon - 0.5) / LENS);

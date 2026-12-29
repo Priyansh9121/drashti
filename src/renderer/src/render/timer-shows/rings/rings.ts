@@ -1,7 +1,7 @@
 import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { chance, labelled, mix, picture, resting, smooth, unit } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import ice from '../rendered-pictures/rings/ice.webp';
 import saturn from '../rendered-pictures/rings/saturn.webp';
@@ -90,7 +90,7 @@ export const rings: DrawShow = (ctx, f) => {
     ART.saturn.height * s,
   );
   const own = chip.here();
-  if (own?.draw(f.w, f.h, drift)) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, drift)) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // The same rings, standing still.
     const w = Math.max(f.w, (f.h * 16) / 9);

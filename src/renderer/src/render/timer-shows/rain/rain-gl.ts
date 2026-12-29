@@ -1,4 +1,4 @@
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { STRIKES } from './rain-places';
 import {
   ALL_NET,
@@ -86,7 +86,7 @@ export class Rain implements ChipDrawing {
   draw(w: number, h: number, seen: RainSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const [a = 0, b = 0] = made.across.map((across) => Math.max(0, Math.log2((seen.from[2] * across) / w)));
     const take = (program: WebGLProgram) => {

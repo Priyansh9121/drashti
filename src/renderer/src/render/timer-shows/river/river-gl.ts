@@ -1,5 +1,5 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../../shared/screens/capability-profile';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { BESIDE, BOWL_INK, BOWL_NET, DEEP, RIVER_INK, RIVER_NET } from './river-shaders';
 
 /** One moment on the river. */
@@ -47,7 +47,7 @@ export class River implements ChipDrawing {
   draw(w: number, h: number, now: Dawn): boolean {
     const { gl, canvas, programs } = this;
     if (this.lost || gl.isContextLost() || !programs) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     for (const program of [programs.river, programs.bowl]) {
       gl.useProgram(program);

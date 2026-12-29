@@ -2,7 +2,7 @@ import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { labelled, mix, quietLabel, resting, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import a from '../rendered-pictures/feather/a.webp';
 import b from '../rendered-pictures/feather/b.webp';
 import c from '../rendered-pictures/feather/c.webp';
@@ -127,7 +127,7 @@ function dark(f: ShowFrame): Box {
 export const feather: DrawShow = (ctx, f) => {
   const from = featherFrom(f.w, f.h);
   const own = chip.here();
-  if (own?.draw(f.w, f.h, { ...featherView(f), from })) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, { ...featherView(f), from })) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest it stands in the light from above.
     const [part, tall] = [(HELD / WIDE) * ART.ground.width, ART.ground.height];

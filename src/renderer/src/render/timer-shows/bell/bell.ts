@@ -6,7 +6,7 @@ import brass from '../rendered-pictures/bell/bell.webp';
 import flame from '../rendered-pictures/bell/flame.webp';
 import more from '../rendered-pictures/bell/more.webp';
 import room from '../rendered-pictures/bell/room.webp';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { Bell, type BellSeen } from './bell-gl';
 import { ROUND } from './bell-shaders';
 
@@ -66,7 +66,7 @@ export const bell: DrawShow = (ctx, f) => {
   const view = bellView(f);
   const from = bellFrom(f.w, f.h, view.near);
   const own = chip.here();
-  if (own?.draw(f.w, f.h, { ...view, from })) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, { ...view, from })) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // The same moment, at rest: each layer in its place in the picture of 2560 by 1440.
     const [x, y, w, h] = from;

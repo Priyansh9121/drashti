@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { GARDEN_INK } from './marigolds-shaders';
 
 type Four = readonly [number, number, number, number];
@@ -70,7 +70,7 @@ export class Garden implements ChipDrawing {
   draw(w: number, h: number, seen: GardenSeen): boolean {
     const { gl, canvas, at } = this;
     if (this.lost || gl.isContextLost() || !at) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const halved = Math.max(0, Math.log2(seen.from[2] / w));
     gl.uniform4f(at.uFrom, ...seen.from);

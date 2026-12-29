@@ -1,6 +1,6 @@
 import { ALL_NET } from '../bell/bell-shaders';
 import type { Box } from '../frame';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { CAST, LID_SIZE, type Pose, SHEET } from './popcorn-cast';
 import type { Kitchen, Stage } from './popcorn-stage';
 import { HEAP_TOP, KIND, ROOM, ROOM_INK, SOFT, THINGS_INK, THINGS_NET } from './popcorn-shaders';
@@ -165,7 +165,7 @@ export class Popcorn implements ChipDrawing, Stage {
   draw(w: number, h: number, now: Kitchen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const { seen, time } = now;
     for (const program of [made.room, made.things]) {

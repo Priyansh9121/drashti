@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { fishShapes, POINT, POINTS } from './fish-shape';
 import { FISH_INK, FISH_NET, REEF_INK } from './reef-shaders';
 import { KINDS, MANY, SHOAL, TOLD } from './shoal';
@@ -92,7 +92,7 @@ export class Reef implements ChipDrawing {
   draw(w: number, h: number, { from, age, sun, light, bubbles, dark, label, time }: ReefSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const points = w / (from[2] * made.across);
     const halved = Math.max(0, -Math.log2(points));

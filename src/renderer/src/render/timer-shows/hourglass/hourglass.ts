@@ -2,7 +2,7 @@ import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { mix, resting, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import post from '../rendered-pictures/hourglass/post.webp';
 import room from '../rendered-pictures/hourglass/room.webp';
 import run from '../rendered-pictures/hourglass/run.webp';
@@ -116,7 +116,7 @@ export const hourglass: DrawShow = (ctx, f) => {
   const { x: before, w: wide } = hourglassTime(f);
   const time = (from[0] + ((before + wide / 2) / f.w) * from[2]) * 2560;
   const own = chip.here();
-  if (own?.draw(f.w, f.h, { ...view, from, time })) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, { ...view, from, time })) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // The same moment, at rest: the glass, and in it the sand of the nearest level that was rendered.
     const [x, y, w, h] = from;

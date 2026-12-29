@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { WATCH_INK } from './watch-shaders';
 
 /** How the watch is seen at one moment; its lists are filled anew for each. */
@@ -81,7 +81,7 @@ export class Watch implements ChipDrawing {
   ): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const { at } = made;
     gl.uniform4f(at.uFrom, from[0], from[1], from[2], from[3]);

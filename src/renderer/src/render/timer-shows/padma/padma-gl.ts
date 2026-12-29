@@ -1,5 +1,5 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../../shared/screens/capability-profile';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import {
   ACROSS,
   ALONG,
@@ -134,7 +134,7 @@ export class Padma implements ChipDrawing {
   draw(w: number, h: number, now: Bloom): boolean {
     const { gl, canvas, programs, sheets } = this;
     if (this.lost || gl.isContextLost() || !programs) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     for (const program of Object.values(programs)) {
       gl.useProgram(program);
       gl.uniform4f(gl.getUniformLocation(program, 'uNow'), now.open, now.age, w / h, now.size);

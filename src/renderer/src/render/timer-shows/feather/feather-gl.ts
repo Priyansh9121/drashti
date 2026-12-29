@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { FEATHER_INK } from './feather-shaders';
 
 type Four = readonly [number, number, number, number];
@@ -63,7 +63,7 @@ export class Feather implements ChipDrawing {
   draw(w: number, h: number, seen: FeatherSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     gl.uniform4fv(made.from, seen.from);
     gl.uniform4f(made.now, seen.age, Math.max(0, Math.log2(seen.from[2] / w)), seen.light, seen.turned);

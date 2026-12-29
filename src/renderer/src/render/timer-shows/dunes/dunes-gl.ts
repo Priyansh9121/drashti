@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { CREST } from './crest';
 import { GRAIN_INK, GRAIN_NET, GRAINS, LAND_INK, SAND_INK, SAND_NET, SHEETS, STEPS } from './dunes-shaders';
 
@@ -85,10 +85,7 @@ export class Dunes implements ChipDrawing {
   draw(w: number, h: number, seen: DunesSeen, from: Part, time: Part): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const halved = Math.max(0, Math.log2((from[2] * made.across) / w));
     for (let i = 0; i < 3; i++) {

@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { MARBLE_INK, MOST } from './marble-shaders';
 
 /** A stone that is on its way, or that has just come and is being carved. */
@@ -84,7 +84,7 @@ export class Marble implements ChipDrawing {
   draw(w: number, h: number, seen: MarbleSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const at = (name: string) => gl.getUniformLocation(made.ink, name);
     const halved = Math.max(0, Math.log2((seen.from[2] * made.across) / w));

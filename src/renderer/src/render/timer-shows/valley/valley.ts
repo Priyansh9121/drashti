@@ -2,7 +2,7 @@ import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { chance, labelled, mix, quietLabel, resting, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import dusk from '../rendered-pictures/valley/dusk.webp';
 import lamps from '../rendered-pictures/valley/lamps.webp';
 import lantern from '../rendered-pictures/valley/lantern.webp';
@@ -116,7 +116,7 @@ export const valley: DrawShow = (ctx, f) => {
   const middle = (at.y + at.h / 2) / f.h - up;
   const time = [x + w / 2, foot + (1 - middle) * h, Math.min(0.3, 0.62 * w), 0.2 + up * h] as const;
   const own = chip.here();
-  if (own?.draw(f.w, f.h, { ...valleyView(f), from, time })) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, { ...valleyView(f), from, time })) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest: the night, every lamp lit.
     const [sx, sy] = [f.w / (w * WIDE), f.h / (h * HIGH)];

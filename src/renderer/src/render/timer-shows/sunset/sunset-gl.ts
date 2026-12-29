@@ -1,5 +1,5 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../../shared/screens/capability-profile';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { SUNSET_INK, SUNSET_NET } from './sunset-shaders';
 
 /** One moment of the evening. */
@@ -74,7 +74,7 @@ export class Sunset implements ChipDrawing {
   draw(w: number, h: number, now: Evening): boolean {
     const { gl, canvas, program } = this;
     if (this.lost || gl.isContextLost() || !program) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     gl.useProgram(program);
     gl.uniform4f(gl.getUniformLocation(program, 'uNow'), now.far, now.age, w / h, h);

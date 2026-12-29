@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { FLY_INK, FLY_NET, FOREST_INK } from './fireflies-shaders';
 import { FLIES, TOLD } from './flies';
 
@@ -76,7 +76,7 @@ export class Forest implements ChipDrawing {
   draw(w: number, h: number, { from, age, light, moon, dark, time }: ForestSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     for (const program of [made.forest, made.fly]) {
       gl.useProgram(program);

@@ -1,5 +1,5 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../../shared/screens/capability-profile';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { AURORA_ALL, AURORA_FRAME, AURORA_INK, AURORA_LOOK, AURORA_MAP } from './aurora-shaders';
 
 /** One moment of the night. */
@@ -107,7 +107,7 @@ export class Aurora implements ChipDrawing {
   draw(w: number, h: number, now: Night): boolean {
     const { gl, canvas, steps } = this;
     if (this.lost || gl.isContextLost() || !steps.length) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     for (const { program, into, size } of steps) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, into);
       gl.viewport(0, 0, ...(size ?? ([w, h] as const)));

@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { RANGOLI_INK } from './rangoli-shaders';
 
 /** How the rangoli is seen at one moment. */
@@ -70,7 +70,7 @@ export class Rangoli implements ChipDrawing {
   draw(w: number, h: number, from: readonly [number, number, number, number], seen: RangoliSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     gl.uniform4f(made.from, from[0], from[1], from[2], from[3]);
     gl.uniform3f(made.now, seen.lies, seen.soft, seen.seconds);

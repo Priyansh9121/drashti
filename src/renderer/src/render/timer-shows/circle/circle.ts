@@ -2,7 +2,7 @@ import { art } from '../art';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from '../frame';
 import { acrossOf, between, labelled, mix, resting, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import day from '../rendered-pictures/circle/day.webp';
 import light from '../rendered-pictures/circle/light.webp';
 import map from '../rendered-pictures/circle/map.webp';
@@ -192,7 +192,7 @@ function still(ctx: CanvasRenderingContext2D, f: ShowFrame, { from, ring, gone }
 export const circle: DrawShow = (ctx, f) => {
   const seen = circleView(f);
   const own = chip.here();
-  if (own?.draw(f.w, f.h, seen)) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, seen)) layOn(ctx, own.canvas, f.w, f.h);
   else {
     still(ctx, f, seen);
     drawQuiet(ctx, f, hush, 0.8 * seen.calm[1]);

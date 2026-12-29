@@ -2,7 +2,7 @@ import { art } from '../art';
 import type { DrawShow } from '../frame';
 import { drawQuiet, drawTime } from '../others/carved';
 import { labelled, quietLabel, smooth, unit } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import cranes from '../rendered-pictures/flight/cranes.webp';
 import far from '../rendered-pictures/flight/far.webp';
 import firs from '../rendered-pictures/flight/firs.webp';
@@ -39,7 +39,7 @@ export const flight: DrawShow = (ctx, f) => {
     Math.min(0.42 * w, 0.62 * h),
     0.27 * Math.min(h, 1.2 * w),
   ] as const;
-  if (own?.draw(w, h, way, f.t, dusk)) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(w, h, way, f.t, dusk)) layOn(ctx, own.canvas, w, h);
   else {
     // At rest the sun is about to rise; its horizon stands where the flight's does.
     const { width, height } = ART.still;

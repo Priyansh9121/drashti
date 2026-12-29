@@ -2,7 +2,7 @@ import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { LABEL_FOOT, labelled, mix, quietLabel, resting, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import fish from '../rendered-pictures/reef/fish.webp';
 import light from '../rendered-pictures/reef/light.webp';
 import map from '../rendered-pictures/reef/map.webp';
@@ -87,7 +87,7 @@ export const reef: DrawShow = (ctx, f) => {
   const own = chip.here();
   if (own) shoalNow(f, reefRing(f), own.fish);
   if (own?.draw(f.w, f.h, { ...reefView(f), from, label: labelFoot(f), time: [X, Y, 500, 235] }))
-    ctx.drawImage(own.canvas, 0, 0);
+    layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest: the reef, half in the sun.
     const [x, foot, w, h] = from;

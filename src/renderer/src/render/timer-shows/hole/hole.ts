@@ -3,7 +3,7 @@ import type { Box, DrawShow, ShowFrame } from '../frame';
 import { labelled, mix, resting, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
 import still from '../rendered-pictures/hole/still.webp';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { Hole, type HoleSeen, ROUND } from './hole-gl';
 import { HOLE_AT, TALL } from './hole-shaders';
 
@@ -58,7 +58,7 @@ export const hole: DrawShow = (ctx, f) => {
   const { still } = ART;
   const from = holeFrom(f.w, f.h, still.width / still.height, view);
   const own = chip.here();
-  if (own?.draw(f.w, f.h, { ...view, from })) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, { ...view, from })) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // The same moment, at rest.
     const [x, y, w, h] = from;

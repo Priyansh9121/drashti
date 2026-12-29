@@ -5,7 +5,7 @@ import { drawQuiet, drawTime } from '../others/carved';
 import map from '../rendered-pictures/waterfall/map.webp';
 import shade from '../rendered-pictures/waterfall/shade.webp';
 import sun from '../rendered-pictures/waterfall/sun.webp';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { Fall, type FallSeen } from './waterfall-gl';
 import { ROUND } from './waterfall-shaders';
 
@@ -47,7 +47,7 @@ export const waterfall: DrawShow = (ctx, f) => {
   const view = fallView(f);
   const from = fallFrom(f.w, f.h, view.near);
   const own = chip.here();
-  if (own?.draw(f.w, f.h, { ...view, from })) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, { ...view, from })) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // The same moment, at rest.
     const [x, y, w, h] = from;

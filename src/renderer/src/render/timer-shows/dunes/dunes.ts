@@ -2,7 +2,7 @@ import { art } from '../art';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from '../frame';
 import { labelled, mix, resting, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import day from '../rendered-pictures/dunes/day.webp';
 import eve from '../rendered-pictures/dunes/eve.webp';
 import low from '../rendered-pictures/dunes/low.webp';
@@ -97,7 +97,7 @@ export const dunes: DrawShow = (ctx, f) => {
     ((box.h * 0.95) / f.h) * from[3],
   ] as const;
   const own = chip.here();
-  if (own?.draw(f.w, f.h, dunesView(f, seen), from, time)) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, dunesView(f, seen), from, time)) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest: the dune in the low sun.
     const { width, height } = ART.low;

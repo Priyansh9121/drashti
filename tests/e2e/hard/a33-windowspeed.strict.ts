@@ -2,6 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DEFAULT_TIMER_LOOK } from '../../../src/shared/messages-and-timers/timer-look';
 import {
   launchApp,
   letTimePass,
@@ -146,6 +147,67 @@ test('a computer that drew its movements in jumps has no large ones, and all tha
     expect(toSimple, 'windows laid in a frame, to Simple').toBeLessThan(4);
     expect(toPro, 'windows laid in a frame, to Pro').toBeLessThan(4);
     expect(tool, 'windows laid in a frame over a light that rests').toBeLessThan(3);
+  } finally {
+    await app.close();
+  }
+});
+
+test('LIVE and a screen’s card draw one animated timer without setting its canvas to another size in every frame', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await windowOf(false);
+  try {
+    await win.evaluate(
+      async ({ look }) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const made = await d.timers.create({
+          name: 'Placeholder countdown',
+          kind: 'countdown',
+          durationMs: 3_600_000,
+          targetTime: null,
+          allowsOverrun: false,
+          look,
+        });
+        if (!made.ok) throw new Error(made.message);
+        await d.engine.dispatch({ type: 'startTimer', timerId: made.id });
+        await d.engine.dispatch({ type: 'showAudienceTimer', timerId: made.id });
+      },
+      { look: { ...DEFAULT_TIMER_LOOK, digits: 'watch' as const } },
+    );
+    await win.getByRole('button', { name: 'Screens', exact: true }).first().click(PRESS);
+    await letTimePass(win, 6000, 'its show is up in LIVE and on the card');
+    const seen = await win.evaluate(async () => {
+      let [sized, laid] = [0, 0];
+      const own = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+      const lay = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'drawImage')
+        ?.value as CanvasRenderingContext2D['drawImage'];
+      if (!own?.set) throw new Error('no width');
+      const { set } = own;
+      Object.defineProperty(HTMLCanvasElement.prototype, 'width', {
+        ...own,
+        set(this: HTMLCanvasElement, to: number) {
+          if (!this.isConnected) sized++;
+          set.call(this, to);
+        },
+      });
+      const from = new Set<number>();
+      CanvasRenderingContext2D.prototype.drawImage = function (
+        this: CanvasRenderingContext2D,
+        ...all: unknown[]
+      ) {
+        if (all[0] instanceof HTMLCanvasElement && !all[0].isConnected && this.canvas.isConnected) {
+          laid++;
+          from.add(this.canvas.width);
+        }
+        (lay as (...of: unknown[]) => void).apply(this, all);
+      } as CanvasRenderingContext2D['drawImage'];
+      for (let frame = 0; frame < 60; frame++) await new Promise((next) => requestAnimationFrame(next));
+      Object.defineProperty(HTMLCanvasElement.prototype, 'width', own);
+      CanvasRenderingContext2D.prototype.drawImage = lay;
+      return { sized, laid, places: [...from] };
+    });
+    console.log(`in 60 frames: ${JSON.stringify(seen)}`);
+    expect(seen.places.length, 'drawn at two sizes').toBeGreaterThan(1);
+    expect(seen.sized, 'canvases set to a size in 60 frames').toBeLessThan(10);
   } finally {
     await app.close();
   }

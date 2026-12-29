@@ -1,4 +1,4 @@
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { ALL_NET, BELL_INK } from './bell-shaders';
 
 /** How the bell is seen at one moment. */
@@ -61,7 +61,7 @@ export class Bell implements ChipDrawing {
   draw(w: number, h: number, { from, age, swing, lamps }: BellSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     gl.uniform4f(gl.getUniformLocation(made.ink, 'uFrom'), ...from);
     const halved = Math.max(0, Math.log2((from[2] * made.across) / w));

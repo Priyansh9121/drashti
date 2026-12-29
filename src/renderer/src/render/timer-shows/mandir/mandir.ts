@@ -1,7 +1,7 @@
 import { art } from '../art';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from '../frame';
 import { between, labelled, mix, resting, smooth, unit } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import dawn from '../rendered-pictures/mandir/dawn.webp';
 import lamps from '../rendered-pictures/mandir/lamps.webp';
@@ -165,7 +165,7 @@ function drawStill(ctx: CanvasRenderingContext2D, f: ShowFrame): void {
 
 export const mandir: DrawShow = (ctx, f) => {
   const own = chip.here();
-  if (own?.draw(f.w, f.h, mandirView(f))) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, mandirView(f))) layOn(ctx, own.canvas, f.w, f.h);
   else drawStill(ctx, f);
   if (f.message) drawQuiet(ctx, f, hush, 0.3 * smooth(unit((f.past ?? 0) / 900)));
   const time = mandirTime(f);

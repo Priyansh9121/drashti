@@ -2,7 +2,7 @@ import { art } from '../art';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from '../frame';
 import { between, chance, labelled, mix, quietLabel, resting, settle, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import far from '../rendered-pictures/marigolds/far.webp';
 import flow from '../rendered-pictures/marigolds/flow.webp';
 import front from '../rendered-pictures/marigolds/front.webp';
@@ -232,7 +232,7 @@ export const marigolds: DrawShow = (ctx, f) => {
     Math.min(560, (box.w / size) * 0.72),
     Math.min(255, up * 0.32),
   ] as const;
-  if (own?.draw(f.w, f.h, { ...gardenView(f), from, time })) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, { ...gardenView(f), from, time })) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest: the garden in its full light; above it the sky.
     ctx.fillStyle = '#a9875a';

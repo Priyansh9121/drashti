@@ -1,5 +1,5 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../../shared/screens/capability-profile';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { ALL_NET, cloudInk, cloudNet, IN_ROW, ROWS, SHEET_INK } from './above-shaders';
 
 /** One moment under its sky. */
@@ -85,7 +85,7 @@ export class CloudSea implements ChipDrawing {
   draw(w: number, h: number, now: Moment): boolean {
     const { gl, canvas, programs } = this;
     if (this.lost || gl.isContextLost() || !programs) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     for (const program of [programs.sky, programs.cloud]) {
       gl.useProgram(program);

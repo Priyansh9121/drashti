@@ -1,5 +1,5 @@
 import { ALL_NET } from '../bell/bell-shaders';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { DROPS_INK, SAYS, type World, WORLDS } from './drops-shaders';
 
 /** What is seen at one moment: the world we are in, the one in the drop, and the numbers of `uSay`. */
@@ -62,10 +62,7 @@ export class Drops implements ChipDrawing {
   draw(w: number, h: number, seen: Seen): boolean {
     const { gl, canvas } = this;
     if (this.lost || gl.isContextLost() || !this.made) return false;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.worlds[WORLDS.indexOf(seen.from)] ?? null);

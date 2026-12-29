@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { oneChip } from './one-chip';
+import { oneChip, layOn, roomFor } from './one-chip';
 
 const chipless = vi.hoisted(() => ({ is: false }));
 vi.mock('../lower-third/chipless', () => ({ drawsWithoutChip: () => chipless.is }));
@@ -100,4 +100,37 @@ describe('one drawing with the graphics chip for a show', () => {
     await oneChip('space', make).ready([]);
     expect(make).not.toHaveBeenCalled();
   });
+});
+
+it('two sizes of one show take turns on its canvas without setting it anew: each is laid from its lower left', () => {
+  const sizes: string[] = [];
+  let [wide, high] = [2, 2];
+  const canvas = {
+    get width() {
+      return wide;
+    },
+    set width(to: number) {
+      wide = to;
+      sizes.push(`${String(to)} wide`);
+    },
+    get height() {
+      return high;
+    },
+    set height(to: number) {
+      high = to;
+      sizes.push(`${String(to)} high`);
+    },
+  } as HTMLCanvasElement;
+  const drawImage = vi.fn();
+  const ctx = { drawImage } as unknown as CanvasRenderingContext2D;
+  for (let frame = 0; frame < 3; frame++)
+    for (const [w, h] of [
+      [672, 378],
+      [324, 182],
+    ] as const) {
+      roomFor(canvas, w, h);
+      layOn(ctx, canvas, w, h);
+    }
+  expect(sizes).toEqual(['672 wide', '378 high']);
+  expect(drawImage).toHaveBeenLastCalledWith(canvas, 0, 196, 324, 182, 0, 0, 324, 182);
 });

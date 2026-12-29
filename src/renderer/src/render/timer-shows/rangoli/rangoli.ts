@@ -15,7 +15,7 @@ import {
   tone,
   unit,
 } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import { flame } from '../parts/flames';
 import around from '../rendered-pictures/rangoli/around.webp';
@@ -263,7 +263,7 @@ export const rangoli: DrawShow = (ctx, f) => {
   const now = rangoliView(f);
   const view = placed(f, 0, 0, WIDE, HIGH);
   const own = chip.here();
-  if (own?.draw(f.w, f.h, rangoliFrom(f.w, f.h), now)) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, rangoliFrom(f.w, f.h), now)) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest all of it is strewn.
     const at = placed(f, AROUND[0] * WIDE, AROUND[1] * HIGH, AROUND[2] * WIDE, AROUND[3] * HIGH);

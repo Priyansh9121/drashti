@@ -1,4 +1,4 @@
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { ALL_NET, DROP_INK, DROP_NET, DROPS, FALL_INK, PATH_INK } from './waterfall-shaders';
 
 /** How the waterfall is seen at one moment. */
@@ -86,7 +86,7 @@ export class Fall implements ChipDrawing {
   draw(w: number, h: number, { from, age, sun }: FallSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const halved = made.across.map((across) => Math.max(0, Math.log2((from[2] * across) / w)));
     for (const [program, drops] of [

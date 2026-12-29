@@ -1,5 +1,5 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../../shared/screens/capability-profile';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { HIMALAYA_INK, HIMALAYA_NET } from './himalaya-shaders';
 
 /** One moment of the morning. */
@@ -60,7 +60,7 @@ export class Himalaya implements ChipDrawing {
   draw(w: number, h: number, now: Morning): boolean {
     const { gl, canvas, program } = this;
     if (this.lost || gl.isContextLost() || !program) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const k = Math.max(w / 16, h / 9);
     const [across, down] = [w / 16 / k, h / 9 / k];

@@ -2,7 +2,7 @@ import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { chance, mix, quietLabel, resting, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import fresh from '../rendered-pictures/marble/fresh.webp';
 import map from '../rendered-pictures/marble/map.webp';
 import site from '../rendered-pictures/marble/site.webp';
@@ -115,7 +115,7 @@ export const marble: DrawShow = (ctx, f) => {
   const from = marbleFrom(f.w, f.h);
   const own = chip.here();
   if (own?.draw(f.w, f.h, { ...marbleView(f), from, time: [1275, 860, 430, 250] }))
-    ctx.drawImage(own.canvas, 0, 0);
+    layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest it stands finished, and above it the sky.
     ctx.fillStyle = '#001c41';

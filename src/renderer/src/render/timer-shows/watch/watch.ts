@@ -1,7 +1,7 @@
 import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { between, mix, quietLabel, resting, smooth, unit } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import around from '../rendered-pictures/watch/around.webp';
 import lit from '../rendered-pictures/watch/lit.webp';
@@ -176,7 +176,7 @@ export function watchView(f: ShowFrame): WatchSeen {
 /** Grand watch: works whose wheels mesh, hands that meet at twelve, a light round the gold rim. */
 export const watch: DrawShow = (ctx, f) => {
   const own = chip.here();
-  if (own?.draw(f.w, f.h, watchFrom(f.w, f.h), watchView(f))) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, watchFrom(f.w, f.h), watchView(f))) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest both hands stand at twelve.
     const { width, height } = ART.around;

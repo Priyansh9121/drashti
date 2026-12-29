@@ -12,7 +12,7 @@ import {
   underLabel,
   unit,
 } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import hall from '../rendered-pictures/garland/hall.webp';
 import shade from '../rendered-pictures/garland/shade.webp';
@@ -152,7 +152,7 @@ export const garland: DrawShow = (ctx, f) => {
       (0.78 * mix(time.h, alone.h, large)) / far,
     ],
   };
-  if (own?.draw(w, h, seen, all)) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(w, h, seen, all)) layOn(ctx, own.canvas, w, h);
   else {
     // At rest it hangs there whole.
     const size = Math.max(w / ART.still.width, h / ART.still.height);

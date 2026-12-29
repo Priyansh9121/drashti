@@ -1,7 +1,7 @@
 import { art } from '../art';
 import type { DrawShow, ShowFrame } from '../frame';
 import { between, cells, lastSecond, quietLabel, resting, smooth, unit } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import crew from '../rendered-pictures/penguins/crew.webp';
 import map from '../rendered-pictures/penguins/map.webp';
@@ -83,7 +83,7 @@ export const penguins: DrawShow = (ctx, f) => {
   const p = placeOf(f);
   const own = chip.here();
   const drawn = own?.draw(f.w, f.h, penguinsView(f, p), p) ?? false;
-  if (drawn && own) ctx.drawImage(own.canvas, 0, 0);
+  if (drawn && own) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest they stand and wait. Over the picture its sky goes on, and beside it its sky and its sea.
     const [x, y, w, h] = [-p.left * p.k, -p.top * p.k, WIDE * p.k, HIGH * p.k];

@@ -1,6 +1,6 @@
 import { ALL_NET } from '../bell/bell-shaders';
 import { smooth, unit } from '../kit';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import type { LionPose } from './lion-acts';
 import { type Place, PLACES, SHEET } from './lion-places';
 import { FLY, FLY_INK, FLY_NET, KIND, NET, PART_INK, PART_NET, PLACE_INK } from './lion-shaders';
@@ -208,7 +208,7 @@ export class Lion implements ChipDrawing {
   draw(w: number, h: number, seen: LionSeen): boolean {
     const { gl, canvas, made } = this;
     if (this.lost || gl.isContextLost() || !made) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     const { pose: p, t, past } = seen;
     gl.disable(gl.BLEND);

@@ -50,6 +50,19 @@ export async function programsOf<K extends string>(
   return made;
 }
 
+/**
+ * Room for a drawing of `w` x `h` in the lower left of a show's canvas, which never gets smaller: LIVE and a screen's card
+ * draw the same show in turns, and to set it to another size twice in every frame took this page 3 to 4 ms of it (alpha.33).
+ */
+export function roomFor(canvas: HTMLCanvasElement, w: number, h: number): void {
+  if (canvas.width < w) canvas.width = w;
+  if (canvas.height < h) canvas.height = h;
+}
+/** Lays what was drawn there on the timer's own canvas. */
+export const layOn = (ctx: CanvasRenderingContext2D, from: HTMLCanvasElement, w: number, h: number): void => {
+  ctx.drawImage(from, 0, from.height - h, w, h, 0, 0, w, h);
+};
+
 /** Gives a context back, once what was drawn with it has left the screen. */
 export const giveBack = (gl: WebGL2RenderingContext, canvas: HTMLCanvasElement): void => {
   leaveThenRelease(null, () => {

@@ -1,5 +1,5 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../../shared/screens/capability-profile';
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { ACROSS, GROUND_INK, GROUND_NET, ROWS } from './space-shaders';
 
 /** One moment of the flight over the Moon. Lengths are the ground tile's: 1 wide, `ROUND` long. */
@@ -58,7 +58,7 @@ export class Ground implements ChipDrawing {
   draw(w: number, h: number, view: Flight): boolean {
     const { gl, canvas, program } = this;
     if (this.lost || gl.isContextLost() || !program) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     const at = (name: string) => gl.getUniformLocation(program, name);
     gl.useProgram(program);
     gl.viewport(0, 0, w, h);

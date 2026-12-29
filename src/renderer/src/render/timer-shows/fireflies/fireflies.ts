@@ -2,7 +2,7 @@ import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { mix, quietLabel, resting, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import lit from '../rendered-pictures/fireflies/lit.webp';
 import map from '../rendered-pictures/fireflies/map.webp';
 import night from '../rendered-pictures/fireflies/night.webp';
@@ -58,7 +58,7 @@ export const fireflies: DrawShow = (ctx, f) => {
   const light = own && fliesNow(f, ring, own.flies);
   const time = [middle, y, 0.27, 0.24] as const;
   if (own?.draw(f.w, f.h, { ...forestView(f), from, light: light ?? [], time }))
-    ctx.drawImage(own.canvas, 0, 0);
+    layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest: the forest, with some of the flies' light.
     const [x, foot, w, h] = from;

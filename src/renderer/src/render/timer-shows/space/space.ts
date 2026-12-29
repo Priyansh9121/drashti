@@ -1,7 +1,7 @@
 import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { chance, labelled, mix, picture, resting, settle, smooth, unit } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import earth from '../rendered-pictures/space/earth.webp';
 import ground from '../rendered-pictures/space/ground.webp';
@@ -93,7 +93,7 @@ export const space: DrawShow = (ctx, f) => {
   ctx.drawImage(ART.earth, (globe.x - 0.5) * f.w - side / 2, (globe.y - 0.5) * f.h - side / 2, side, side);
   ctx.restore();
   const own = chip.here();
-  if (own?.draw(f.w, f.h, flight)) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, flight)) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // The same ground, standing still: it only sinks as we climb.
     const w = Math.max(f.w, (f.h * 16) / 9);

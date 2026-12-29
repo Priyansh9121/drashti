@@ -1,4 +1,4 @@
-import { type ChipDrawing, giveBack, programsOf } from '../one-chip';
+import { type ChipDrawing, giveBack, programsOf, roomFor } from '../one-chip';
 import { ALL_NET, FILM_INK, FLOW_INK, MAP_INK, PATH_INK, smoothInk } from './hole-shaders';
 
 /** How the hole is seen at one moment. */
@@ -104,7 +104,7 @@ export class Hole implements ChipDrawing {
   draw(w: number, h: number, { from, age, wave }: HoleSeen): boolean {
     const { gl, canvas, film } = this;
     if (this.lost || gl.isContextLost() || !film) return false;
-    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    roomFor(canvas, w, h);
     gl.viewport(0, 0, w, h);
     gl.uniform4f(gl.getUniformLocation(film, 'uFrom'), ...from);
     gl.uniform4f(

@@ -15,7 +15,7 @@ import {
   underLabel,
   unit,
 } from '../kit';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import { drawQuiet, drawTime } from '../others/carved';
 import far from '../rendered-pictures/lion/far.webp';
 import near from '../rendered-pictures/lion/near.webp';
@@ -224,7 +224,7 @@ export const lion: DrawShow = (ctx, f) => {
   const own = chip.here();
   const moving = own?.draw(f.w, f.h, seen) === true;
   if (moving) {
-    ctx.drawImage(own.canvas, 0, 0);
+    layOn(ctx, own.canvas, f.w, f.h);
     sleepSigns(ctx, f, seen, seen.pose);
   } else atRest(ctx, f, lionView(f, false));
   if (f.message) drawQuiet(ctx, f, hush, 0.92 * smooth(unit((f.past ?? 0) / 500)));

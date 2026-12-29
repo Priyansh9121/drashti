@@ -2,7 +2,7 @@ import { art } from '../art';
 import type { Box, DrawShow, ShowFrame } from '../frame';
 import { clear, LABEL_FOOT, labelled, mix, quietLabel, resting, settle, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import dusk from '../rendered-pictures/diyas/dusk.webp';
 import lit from '../rendered-pictures/diyas/lit.webp';
 import map from '../rendered-pictures/diyas/map.webp';
@@ -100,7 +100,7 @@ export const diyas: DrawShow = (ctx, f) => {
     0.62 * tall,
   ] as const;
   const own = chip.here();
-  if (own?.draw(f.w, f.h, { ...kundView(f), from, time })) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, { ...kundView(f), from, time })) layOn(ctx, own.canvas, f.w, f.h);
   else {
     // At rest all of them burn, and above it the night goes on with no seam.
     ctx.fillStyle = NIGHT;
