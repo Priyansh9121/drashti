@@ -115,6 +115,8 @@ const watchMain = (app: ElectronApplication) =>
 const drive = (app: ElectronApplication, places: Rectangle[], after?: string) =>
   app.evaluate(
     async ({ BrowserWindow }, { places, after }) => {
+      // On Main's own turn: no timer is started in the middle of its work (e2e-main-evaluate.test.ts).
+      await new Promise<void>((resolve) => setImmediate(resolve));
       const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
       const watch = (globalThis as MainWatch).minmax33;
       if (!w || !watch) throw new Error('no operator window');
@@ -555,6 +557,8 @@ async function zoomed(env: Record<string, string>) {
     await operatorReady(await operatorPage(app));
     const zoom = (how: 'maximize' | 'unmaximize') =>
       app.evaluate(async ({ BrowserWindow }, how) => {
+        // On Main's own turn, as in drive().
+        await new Promise<void>((resolve) => setImmediate(resolve));
         const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
         if (!w) throw new Error('no operator window');
         if (how === 'maximize') w.setBounds({ x: 60, y: 60, width: 1024, height: 640 });
