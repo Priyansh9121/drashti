@@ -2,7 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { connect, type Socket } from 'node:net';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode } from '../helpers/shows/devices';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from '../helpers/helpers';
+import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals } from '../helpers/helpers';
 import { addPhoneDeck } from '../helpers/shows/phone-deck';
 import { setUpPlaceholderShow } from '../helpers/shows/placeholder-show';
 
@@ -39,7 +39,7 @@ function pressing(win: Page, deckId: string, ms: number): Promise<number[]> {
         } as never);
         if (!done.ok) throw new Error('a press was refused');
         took.push(performance.now() - before);
-        await new Promise((resolve) => setTimeout(resolve, 60));
+        for (let frame = 0; frame < 4; frame++) await new Promise((next) => requestAnimationFrame(next));
       }
       return took;
     },
@@ -183,9 +183,9 @@ test('a phone that asks for many files at once and goes away: the next one’s p
       const socket = connect(port, '127.0.0.1').pause();
       socket.on('error', () => undefined);
       socket.write(`GET ${big} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\n\r\n`.repeat(40));
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await letTimePass(win, 1000, 'its asks are read, and their files opened');
       socket.destroy();
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await letTimePass(win, 1000, 'Drashti sees that it went');
     }
     const status = (await fetch(base + big, { headers: { 'Accept-Encoding': 'identity' } })).status;
     console.log(`A33 after them, ${big.replace(/-[^-]*$/u, '')}: ${status}`);
