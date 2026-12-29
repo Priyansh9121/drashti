@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { formatBytes } from '../../../shared/words/format';
-import { noRoomTo } from '../../plain-errors';
+import { noRoomTo, SaidError } from '../../plain-errors';
 import { diskFreeBytes } from '../media/media-store';
 import { KEEP_FREE_BYTES } from './keynote/bake';
 
@@ -19,7 +19,7 @@ import { KEEP_FREE_BYTES } from './keynote/bake';
 export type FreeBytes = (dir: string) => number;
 
 /** The parts would leave less than the 2 GB kept free: its message is what the operator reads. */
-export class NoRoomForParts extends Error {}
+export class NoRoomForParts extends SaidError {}
 
 /** Refused when `bytes` more in `dir` would leave less than the 2 GB kept free; `fileName` is the operator's file. */
 export function roomFor(

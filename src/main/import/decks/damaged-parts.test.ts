@@ -1,13 +1,14 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PicturesResult } from '../../../shared/slides/pictures';
 import { autoAdvanceSchema } from '../../../shared/slides/model-schema';
 import { openDatabase } from '../../db/base/database';
 import { PresentationRepo } from '../../db/library/presentations';
 import { ImportRepo } from '../../db/media/imports';
+import { KEEP_FREE_BYTES } from '../deck/keynote/bake';
 import { nativeDeckFixture } from '../deck/powerpoint/native-deck-fixture';
 import { readZipEntries } from '../files/zip';
 import { MediaStore } from '../media/media-store';
@@ -22,6 +23,16 @@ import type * as Converters from './deck-converters';
  * video, a slide hidden as other programs than Office write it, a time no slide of Drashti's may have.
  */
 
+// A disk with room for a deck's own copy and no more for what is taken out of it, where a test says.
+const room = vi.hoisted(() => ({ forParts: null as number | null }));
+vi.mock('../media/media-store', async (importOriginal) => {
+  const real = await importOriginal<{ diskFreeBytes: (dir: string) => number }>();
+  return {
+    ...real,
+    diskFreeBytes: (dir: string) =>
+      room.forParts !== null && basename(dir) === 'native-media' ? room.forParts : real.diskFreeBytes(dir),
+  };
+});
 vi.mock('./deck-converters', async (original) => {
   const actual = await original<typeof Converters>();
   return {
@@ -102,6 +113,7 @@ async function importDeck(bytes: Buffer, look: PicturesResult = { ok: false, mes
     const id = item?.target?.id;
     return {
       outcome: item?.outcome,
+      message: item?.message ?? null,
       codes: item?.issues.map((issue) => issue.code) ?? [],
       issues: item?.issues ?? [],
       slides: id ? (new PresentationRepo(db).get(id)?.groups.flatMap((group) => group.slides) ?? []) : [],
@@ -216,6 +228,18 @@ describe('one part of a deck gone wrong costs that part, never the deck', () => 
     const far = video.replace('<a:off x="0" y="0"/>', '<a:off x="1000000000" y="-1000000000"/>');
     const made = await importDeck(zip(await deck(far)));
     expect(made.slides[1]?.slide.deck).toMatchObject({ media: [{ box: { x: 10, y: -10 } }] });
+  });
+
+  it('no room on the drive for its video: said so, never that the file may be damaged', async () => {
+    room.forParts = KEEP_FREE_BYTES;
+    try {
+      const made = await importDeck(zip(await deck(video)));
+      expect(made.outcome).toBe('failed');
+      expect(made.message).toContain('Not enough free space on the drive to copy Placeholder deck.pptx');
+      expect(made.message).not.toContain('damaged');
+    } finally {
+      room.forParts = null;
+    }
   });
 
   it('a slide hidden with show="false", as other programs write it, is never shown', async () => {
