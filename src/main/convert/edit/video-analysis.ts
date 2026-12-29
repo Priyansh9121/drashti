@@ -13,6 +13,7 @@ import {
 import { renameThroughLock, throughLockLater } from '../../files/state-file';
 import { libraryInput } from '../../media/playing/ffmpeg-input';
 import type { DetailsRow } from '../../media/playing/media-details';
+import { removeWorkFile } from '../lighter-copies/quit-removal';
 import type { ConvertService, CopyOptions } from '../plan/convert-service';
 import type { MediaInfo } from '../plan/plan';
 import { SceneReducer, WaveformReducer } from './video-analysis-reducers';
@@ -401,7 +402,7 @@ export class VideoAnalysisService {
     try {
       return this.readSmall(file);
     } finally {
-      rmSync(file, { force: true });
+      removeWorkFile(file);
     }
   }
   private async visual(entry: Entry, info: MediaInfo, queue: Queue, base: string[]): Promise<Visual> {
@@ -453,7 +454,7 @@ export class VideoAnalysisService {
           throw new AnalysisFailure('The generated preview is unreadable. Try again.');
         storyboard = `data:image/jpeg;base64,${data.toString('base64')}`;
       } finally {
-        rmSync(sheet, { force: true });
+        removeWorkFile(sheet);
       }
       const visual = visualSchema.parse({
         version: ANALYSIS_VERSION,

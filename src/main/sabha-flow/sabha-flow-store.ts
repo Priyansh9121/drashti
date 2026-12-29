@@ -20,6 +20,7 @@ import {
   type SabhaFlowSnapshot,
 } from '../../shared/sabha-flow/sabha-flow';
 import { cutText } from '../../shared/words/text';
+import { throughLockLater } from '../files/state-file';
 
 /*
  * Sabha flow (alpha.23): Main's store. One current flow: the PDF the operator chose, as Drashti's own copy in the
@@ -402,7 +403,7 @@ export class SabhaFlowStore {
     try {
       await writeFile(temp, JSON.stringify(record), { flush: true });
       await this.deps.whileWriting?.();
-      await rename(temp, join(this.deps.dir, RECORD));
+      await throughLockLater(() => rename(temp, join(this.deps.dir, RECORD)));
     } catch (error) {
       // Not kept: its part-written file goes at once (flowedit10 security review), not at the next start, choice or
       // Remove; the record on disk is the old one, whole.

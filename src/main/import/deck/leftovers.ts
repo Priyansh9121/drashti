@@ -1,8 +1,9 @@
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { lstat, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
+import { renameThroughLock } from '../../files/state-file';
 import { alive } from '../../system/leftovers';
 
 /*
@@ -96,7 +97,7 @@ export class OfficeCopies {
     const tmp = `${this.file}.${String(process.pid)}.tmp`;
     try {
       writeFileSync(tmp, JSON.stringify({ version: 1, copies }), { mode: 0o600 });
-      renameSync(tmp, this.file);
+      renameThroughLock(tmp, this.file);
     } catch (error) {
       rmSync(tmp, { force: true });
       throw error;

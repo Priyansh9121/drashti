@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { lstat, realpath, rename, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { MAX_PDF_COPY_BYTES } from '../../../shared/pdf/pdf-copy';
+import { throughLockLater } from '../../files/state-file';
 import { sha256File } from '../../import/media/copy-and-hash';
 import { publishExclusive, type PdfCopyReceipt } from './pdf-copy-file';
 import type { BigIntStats } from 'node:fs';
@@ -108,7 +109,7 @@ export class PdfCopyHistory {
       }
       if (!(await this.matches(copy, copy.path)) || !current()) return false;
       // Move first, then verify again before considering the file removed. Keep changed files intact.
-      await rename(copy.path, copy.hidden);
+      await throughLockLater(() => rename(copy.path, copy.hidden));
       if (!(await this.matches(copy, copy.hidden))) {
         try {
           await publishExclusive(copy.hidden, copy.path);

@@ -5,7 +5,7 @@ import type { EngineSnapshotMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, readsEngineVersion } from '../../shared/engine/state';
 import type { NodeScreen } from '../../shared/nodes/nodes';
 import { nodeScreenListSchema } from '../../shared/nodes/nodes-schema';
-import { readState, readStateTwice, setAside, writePrivateState } from '../files/state-file';
+import { readState, readStateTwice, setAside, throughLock, writePrivateState } from '../files/state-file';
 import type { PinnedMain } from './link-client';
 
 /*
@@ -99,10 +99,11 @@ export class NodeStore {
    * short left beside each file (F6: it can still hold the old token).
    */
   forget(): void {
-    rmSync(this.file, { force: true });
-    rmSync(`${this.file}.writing`, { force: true });
-    rmSync(this.showFile, { force: true });
-    rmSync(`${this.showFile}.writing`, { force: true });
+    for (const file of [this.file, this.showFile])
+      for (const one of [file, `${file}.writing`])
+        throughLock(() => {
+          rmSync(one, { force: true });
+        });
   }
 
   readShow(): { snapshot: EngineSnapshotMessage; offsetMs: number } | null {

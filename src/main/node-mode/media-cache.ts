@@ -463,8 +463,13 @@ export class MediaCache {
     for (const [sha, f] of spare) {
       const old = t - f.wantedAt > KEEP_DAYS_MS;
       if (!old && (needBytes <= 0 || this.room(needBytes))) continue;
-      rmSync(this.pathOf(sha, f.ext), { force: true });
-      rmSync(join(this.deps.dir, 'stills', `${sha}.jpg`), { force: true });
+      try {
+        rmSync(this.pathOf(sha, f.ext), { force: true });
+        rmSync(join(this.deps.dir, 'stills', `${sha}.jpg`), { force: true });
+      } catch {
+        // Held (Windows): it goes another time, and what Main wants now is copied all the same.
+        continue;
+      }
       this.index.files.delete(sha);
       this.deps.log('info', `Media copies: removed a copy nothing wants (${formatBytes(f.bytes)})`);
     }

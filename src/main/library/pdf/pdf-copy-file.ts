@@ -6,6 +6,7 @@ import type { FileHandle } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { MAX_PDF_COPY_BYTES } from '../../../shared/pdf/pdf-copy';
+import { throughLockLater } from '../../files/state-file';
 import { isInside } from '../../media/contained';
 
 const HASH_PIECE = 4 * 1024 * 1024;
@@ -435,7 +436,7 @@ export async function writePdfCopy(
           hash,
           copied: true,
         };
-    } else await rename(staged, target.file);
+    } else await throughLockLater(() => rename(staged, target.file));
     // No throwing admission check after this successful commit boundary.
     committed = true;
     return { identity: finalStaged, hash };

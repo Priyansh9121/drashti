@@ -1,15 +1,6 @@
 import Database from 'better-sqlite3';
-import {
-  chmodSync,
-  closeSync,
-  fstatSync,
-  lstatSync,
-  openSync,
-  readSync,
-  renameSync,
-  rmSync,
-  statSync,
-} from 'node:fs';
+import { chmodSync, closeSync, fstatSync, lstatSync, openSync, readSync, rmSync, statSync } from 'node:fs';
+import { renameThroughLock } from '../../files/state-file';
 import { LATEST_VERSION, migrate, type Migration, MIGRATIONS, schemaVersion } from './migrate';
 import { writeUpgradeRecord } from './upgrade-record';
 
@@ -246,7 +237,7 @@ function freshCopy(db: Db, copy: string, options: OpenOptions, required: boolean
     closeSync(openSync(fresh, 'wx', 0o600));
     db.prepare('VACUUM INTO ?').run(fresh);
     ownersOnly(fresh, options);
-    renameSync(fresh, copy);
+    renameThroughLock(fresh, copy);
   } catch (error) {
     try {
       rmSync(fresh, { force: true });

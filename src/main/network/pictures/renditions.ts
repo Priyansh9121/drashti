@@ -3,6 +3,7 @@ import { mkdir, readdir, rename, rm, stat, statfs, utimes } from 'node:fs/promis
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { pictureStep } from '../../../shared/phones/device-pictures';
+import { throughLockLater } from '../../files/state-file';
 import { ffmpegEnv } from '../../stream/worker/ffmpeg-env';
 import { letGo } from '../../system/let-go';
 import { steadyNow } from '../server/limits';
@@ -258,7 +259,7 @@ export class RenditionMaker {
       return false;
     }
     try {
-      await rename(tmp, file);
+      await throughLockLater(() => rename(tmp, file));
     } catch {
       await rm(tmp, { force: true }).catch(() => undefined);
       return false;

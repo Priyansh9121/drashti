@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { rename, rm, stat } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
+import { throughLockLater } from '../../files/state-file';
 import { ffmpegEnv } from '../../stream/worker/ffmpeg-env';
 import { letGo } from '../../system/let-go';
 import { libraryInput } from '../../media/playing/ffmpeg-input';
@@ -117,18 +119,23 @@ export class PreviewMaker {
       });
       child.on('exit', (code) => {
         clearTimeout(timer);
-        try {
-          if (code === 0 && existsSync(tmp) && statSync(tmp).size <= PREVIEW_MAX_BYTES) {
-            renameSync(tmp, file);
-            resolve(file);
-            return;
-          }
-        } catch {
-          // Fall through: no preview.
-        }
-        rmSync(tmp, { force: true });
-        resolve(null);
+        void this.kept(code === 0, tmp, file).then(resolve);
       });
     });
+  }
+
+  /** What FFmpeg made, in its place, or null. Never fails: that would end the network worker, every phone with it. */
+  private async kept(made: boolean, tmp: string, file: string): Promise<string | null> {
+    try {
+      if (made && (await stat(tmp)).size <= PREVIEW_MAX_BYTES) {
+        await throughLockLater(() => rename(tmp, file));
+        return file;
+      }
+    } catch {
+      // No preview.
+    }
+    // Still held (Windows): written over the next time it is asked for.
+    await rm(tmp, { force: true }).catch(() => undefined);
+    return null;
   }
 }

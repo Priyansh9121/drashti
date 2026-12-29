@@ -1,4 +1,4 @@
-import { mkdir, rename } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import type { DeckMedia, DeckSlide, DeckStep } from '../../../shared/decks/deck';
 import type { ImportIssue } from '../../../shared/library/import';
@@ -7,6 +7,7 @@ import { tidyNotes } from '../../../shared/slides/pictures';
 import { cutText, plural } from '../../../shared/words/text';
 import { formatBytes } from '../../../shared/words/format';
 import { readInfo } from '../../convert/plan/read-info';
+import { renameWhenLetGo } from '../../files/state-file';
 import { nameFromFile } from '../formats/text';
 import type { ParsedCue, ParsedMediaRef, ParsedPresentation } from '../work/model';
 import { mediaRef } from '../work/model';
@@ -450,7 +451,8 @@ export async function bakedPresentation(
     // Readable names for the steps' files (they show where what plays is named).
     const named = async (from: string, label: string) => {
       const to = join(steps, `${label}${extname(from)}`);
-      await rename(from, to);
+      // Windows: a virus scanner may be reading it, as it was made only now, and one refusal failed the whole deck.
+      await renameWhenLetGo(from, to);
       return to;
     };
     // Nothing on it moves (Session 56): its picture, the page of the PDF; a lead-in has that picture as a still step

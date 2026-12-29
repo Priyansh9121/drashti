@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import type * as Fs from 'node:fs';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +14,20 @@ import { testFfmpeg } from '../../testing/processes/ffmpeg-here';
 import { ConvertService, type CopyOptions, type FitResult } from '../plan/convert-service';
 import { VideoAnalysisService } from './video-analysis';
 
+/** Windows, where a scanner reads a file just made: while `on`, what is in the work folder is not removed. */
+const held = vi.hoisted(() => ({ on: false }));
+vi.mock('node:fs', async (importOriginal) => {
+  const real = await importOriginal<typeof Fs>();
+  return {
+    ...real,
+    rmSync: (...args: Parameters<typeof Fs.rmSync>) => {
+      if (held.on && /video-analysis[\\/]parts[\\/]/u.test(String(args[0])))
+        throw Object.assign(new Error('EBUSY: placeholder answer'), { code: 'EBUSY' });
+      real.rmSync(...args);
+    },
+  };
+});
+
 const ffmpeg = testFfmpeg({ linux: true });
 let dir = '';
 let db: Db;
@@ -20,6 +35,7 @@ let conversions: ConvertService;
 let analysis: VideoAnalysisService;
 const cleanup: (() => void)[] = [];
 afterEach(() => {
+  held.on = false;
   for (const close of cleanup.splice(0).reverse()) close();
   if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
@@ -130,6 +146,15 @@ it('uses bundled scene/tile/PCM filters through one idle queue and reuses a dura
   expect(queued).toHaveBeenCalledTimes(2);
   expect(readFileSync(join(dir, 'video-analysis', cache[0] ?? '')).length).toBeLessThan(2 * 1024 ** 2);
 }, 15_000);
+it('prepares a video though what it was made of is still held (Windows, alpha.33)', async () => {
+  await start();
+  held.on = true;
+  analysis.get('m');
+  const result = await ready();
+  expect(result.scenes).toEqual([1000]);
+  expect(result.waveform?.peaks.length).toBe(4096);
+});
+
 it('labels a silent source without an audio decode and never modifies its markers', async () => {
   await start(true);
   const points = {
