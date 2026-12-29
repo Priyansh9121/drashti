@@ -176,7 +176,8 @@ test('Next is not held up by a scheduled backup whose drive is asleep, and the b
   // 03:00 comes, and the drive has gone to sleep.
   const three = new Date();
   three.setHours(27, 0, 1, 0);
-  await app.evaluate((_electron, at) => {
+  await app.evaluate(async (_electron, at) => {
+    await new Promise<void>((resolve) => setImmediate(resolve));
     const told = globalThis as Told;
     told.a33Asleep = true;
     setTimeout(() => told.drashtiArtiClock?.(at), 300);
