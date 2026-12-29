@@ -24,27 +24,27 @@ import {
  * collected here: each has to let go by itself.
  */
 
-type Kept = typeof globalThis & { a33Made?: WeakRef<HTMLVideoElement | HTMLCanvasElement>[] };
+type Kept = typeof globalThis & { a33Gone?: Set<WeakRef<HTMLVideoElement | HTMLCanvasElement>> };
 
-/** Every video and canvas that this page makes from now on is known. */
+/** Every video and canvas that leaves this page from now on is known, and kept by nobody for it. */
 const know = (page: Page): Promise<void> =>
   page.evaluate(() => {
-    const made: WeakRef<HTMLVideoElement | HTMLCanvasElement>[] = [];
-    (globalThis as Kept).a33Made = made;
-    const proto = Document.prototype as unknown as Record<string, (...a: unknown[]) => Element>;
-    const make = proto['createElement'];
-    if (!make) return;
-    proto['createElement'] = function (this: Document, ...a: unknown[]) {
-      const el = make.apply(this, a);
-      if (el instanceof HTMLVideoElement || el instanceof HTMLCanvasElement) made.push(new WeakRef(el));
-      return el;
-    };
+    const gone = new Set<WeakRef<HTMLVideoElement | HTMLCanvasElement>>();
+    (globalThis as Kept).a33Gone = gone;
+    new MutationObserver((changes) => {
+      for (const { removedNodes } of changes)
+        for (const node of removedNodes) {
+          if (!(node instanceof Element)) continue;
+          for (const el of [node, ...node.querySelectorAll('video, canvas')])
+            if (el instanceof HTMLVideoElement || el instanceof HTMLCanvasElement) gone.add(new WeakRef(el));
+        }
+    }).observe(document, { childList: true, subtree: true });
   });
 
 interface Held {
   /** Videos off the page with their file still in them, and what they were for. */
   videos: string[];
-  /** Canvases off the page with a name of their own, and their size. */
+  /** Canvases off the page with a picture still in them, and its size. */
   canvases: string[];
   megapixels: number;
 }
@@ -53,13 +53,13 @@ const held = (page: Page): Promise<Held> =>
     const videos: string[] = [];
     const canvases: string[] = [];
     let pixels = 0;
-    for (const ref of (globalThis as Kept).a33Made ?? []) {
-      const el = ref.deref();
+    const each = new Set([...((globalThis as Kept).a33Gone ?? [])].map((ref) => ref.deref()));
+    for (const el of each) {
       if (!el || el.isConnected) continue;
       const named = Object.keys(el.dataset).join(' ');
       if (el instanceof HTMLVideoElement) {
         if (el.hasAttribute('src')) videos.push(`${named} ready ${String(el.readyState)}`);
-      } else if (named !== '' && el.width * el.height > 0) {
+      } else if (el.width * el.height > 0) {
         canvases.push(`${named} ${String(el.width)}x${String(el.height)}`);
         pixels += el.width * el.height;
       }
@@ -165,6 +165,33 @@ test('a lower third with a light lets go of its films when it goes', async () =>
   await app.close();
   expect(seen, 'films of a light on the hall').toBeGreaterThan(0);
   expect(left, 'films off the page that are still held').toEqual([]);
+});
+
+test('a lower third that is drawn leaves no picture of it behind', async () => {
+  test.setTimeout(300_000);
+  const { app, win, hall } = await hallOpen();
+  for (let n = 0; n < 12; n++) {
+    await dispatch(win, {
+      type: 'showLowerThird',
+      lowerThird: {
+        id: `placeholder-lt-${String(n)}`,
+        lines: [`Placeholder name ${String(n)}`, 'Placeholder role', ''],
+        look: {
+          ...{ style: `lt30-${n % 2 ? 'LG-01' : 'CL-01'}`, band: '#101828', bandOpacity: 1, text: '#ffffff' },
+          ...{ font: 'Noto Sans', weight: 700, size: 5, align: 'left', bottom: 8 },
+        },
+        where: 'both',
+        animation: 'slide-left-steady',
+      },
+    });
+    await letTimePass(win, 1500, 'it comes');
+    await dispatch(win, { type: 'hideLowerThird' });
+    await letTimePass(win, 2500, 'it goes');
+  }
+  await said(app, 'after 12 drawn lower thirds', { hall, win });
+  const { canvases } = await held(hall);
+  await app.close();
+  expect(canvases, 'canvases off the page that still hold their picture').toEqual([]);
 });
 
 test('an animated timer that has gone leaves no picture of the whole screen behind', async () => {
