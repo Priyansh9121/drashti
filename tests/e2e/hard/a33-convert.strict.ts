@@ -71,7 +71,8 @@ function commandOf({ pid }: Proc): string {
   delete env['PSModulePath'];
   const ask = `(Get-CimInstance Win32_Process -Filter 'ProcessId=${String(pid)}').CommandLine`;
   return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ask], {
-    ...{ encoding: 'utf8', env },
+    encoding: 'utf8',
+    env,
   }).stdout;
 }
 /** The conversion's own FFmpeg: a song's or a video's loudness is measured after an import by another. */
