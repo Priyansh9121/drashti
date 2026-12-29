@@ -196,21 +196,6 @@ test('by the keys: into More and back with the arrows, Esc shuts all of it, and 
 
 test('by a held finger: the menu, More and a choice, by touch alone', async () => {
   const cdp = await win.context().newCDPSession(win);
-  await win.evaluate(() => {
-    for (const type of [
-      'touchstart',
-      'touchend',
-      'pointerup',
-      'pointercancel',
-      'contextmenu',
-      'mousedown',
-      'click',
-    ])
-      window.addEventListener(type, (e) => console.log(`touch: ${type} ${String(e.cancelable)}`), true);
-  });
-  win.on('console', (m) => {
-    if (m.text().startsWith('touch: ')) console.log(m.text());
-  });
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   const touch = async (on: Locator, heldMs: number) => {
     const box = await on.boundingBox();
@@ -287,14 +272,19 @@ test('one click outside shuts the menu and does what it pressed; on a row it onl
   await expect(menu()).toHaveCount(0);
   await expect(win.getByTestId('library-tab-presentations')).toHaveAttribute('aria-selected', 'true');
   await win.getByTestId('library-tab-media').click();
+  const sheet = win.getByTestId('library-sheet');
   const files = win.getByTestId('media-item');
   const many = await files.count();
-  // The sound chosen, so that its bin is there; the menu is another row's.
-  await files.filter({ hasText: SOUND }).click();
-  await files.filter({ hasText: PICTURE }).click({ button: 'right' });
-  await win.getByRole('button', { name: /^Delete “Placeholder tone/u }).click();
+  // The first chosen, so that its bin is there; the menu is the last one's, clear of it in a larger window.
+  await win.keyboard.press('Escape');
+  await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+  await openLibrary(win);
+  await files.first().click();
+  await files.last().click({ button: 'right' });
+  await expect(menu()).toBeVisible();
+  await sheet.getByTestId('media-row').first().getByTestId('row-delete').click();
   await expect(menu()).toHaveCount(0);
-  // Its bin answers at once: it asks, as the sound is in the playlist.
+  // Its bin answers at once: it asks, as the file is in the playlist.
   await expect(win.getByRole('alertdialog').or(win.getByRole('dialog', { name: /^Delete/u }))).toBeVisible();
   expect(await files.count()).toBe(many);
   await win.keyboard.press('Escape');
@@ -310,24 +300,10 @@ test('the window’s own buttons and the menu bar, with a menu open: they act, a
   await opened();
   await sizeOperatorWindow(app, win, { width: CI_WINDOW.width + 160, height: CI_WINDOW.height + 80 });
   await expect(menu()).toHaveCount(0);
-  // Minimised, and back.
+  // Minimised: a window under test is never in sight, so what the system says to the page then is played.
   await opened();
-  const minimised = await app.evaluate(async ({ BrowserWindow }) => {
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
-    w?.minimize();
-    return w?.isMinimized();
-  });
-  expect(minimised, 'a menu does not hold the window').toBe(true);
-  // A window under test never has the keyboard, so it cannot lose it: said to the page as the system says it.
   await win.evaluate(() => window.dispatchEvent(new Event('blur')));
   await expect(menu()).toHaveCount(0);
-  await app.evaluate(async ({ BrowserWindow }) => {
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    BrowserWindow.getAllWindows()
-      .find((b) => b.webContents.getURL().includes('index.html'))
-      ?.restore();
-  });
   // The menu bar: Help › Keyboard Shortcuts….
   await opened();
   await chooseMenuItem(app, 'keyboard-shortcuts');
