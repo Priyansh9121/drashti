@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readlinkSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { rename, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { SYSTEM_HELPERS, windowsRoot } from './helper-paths';
@@ -343,8 +343,8 @@ export class Leftovers {
       this.unsaved = false;
       try {
         await writeFile(tmp, this.text(), { mode: 0o600, flush: true });
-        // Quitting meanwhile: the record saved since is the newer.
-        if (goesOn()) await rename(tmp, this.deps.file);
+        // Quitting meanwhile: the record saved since is the newer. Moved on this thread, so never under way as that is saved.
+        if (goesOn()) renameSync(tmp, this.deps.file);
       } catch (error) {
         this.notKept(error);
       }
