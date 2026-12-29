@@ -254,8 +254,8 @@ test('Simple Mode’s Sabha flow takes no drop: a PDF dropped on it goes into Si
   const panel = win.getByTestId('sabha-flow');
   await expect(panel.getByTestId('flow-row')).toHaveCount(ENGLISH.items.length);
 
-  // The day's playlist Simple Mode came with, open and empty.
-  await expect(win.getByTestId('open-playlist')).toBeVisible();
+  // No playlist open, and none made for the look (alpha.33): the PDF makes the day's.
+  await expect(win.getByTestId('no-playlist-open')).toBeVisible();
   await expect(playlistRows(win)).toHaveCount(0);
   await dropPast(win, panel, [pdfs.gujarati]);
   await expect(playlistRows(win)).toHaveText([/Flowcheck Gujarati order/u], { timeout: 60_000 });
