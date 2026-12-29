@@ -513,6 +513,7 @@ import { openGalleryWindow } from './windows/gallery-window';
 import { createConsoleAppearanceService, NATIVE_AFTER_MS } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
+import { keepFilled, readFilled, sizeAtOnce } from './windows/filled';
 import { fitControls, moveControls, placeWindow } from './windows/place-window';
 import { gpuInfoUpdated, renderingGpuNow } from './windows/rendering-gpu';
 import { performanceMode, profileHere } from './windows/web-preferences';
@@ -11411,6 +11412,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   for (const window of BrowserWindow.getAllWindows()) watchQuitRefusal(window);
   app.on('browser-window-created', (_event, window) => watchQuitRefusal(window));
 
+  if (process.platform === 'darwin' && (intelMac || sw('DRASHTI_TEST_BRISK') === '1'))
+    sizeAtOnce(systemPreferences);
   // Playing the opening, it opens on the lamp-light reveal's warm field, never black (alpha.28, the owner's look of
   // 11 Dec 2026: shared/wallpapers/opening-light.ts); its own colour again once the opening is over (openingOver).
   operatorOnField = opening.coming();
@@ -11421,6 +11424,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     operatorOnField ? opening.comingPhoto() : null,
     // The opening plays from this window's first frame, so it is never kept waiting out of sight.
     operatorOnField ? undefined : behind?.firstShow,
+    readFilled(userDataDir),
   );
   appearance.track(operatorWindow);
   // Its page asks for the network's settings as it opens: this computer's name is asked for meanwhile.
@@ -11466,6 +11470,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   /** The operator window's own listeners: the first one's, and one made again after a refused quit (review S3). */
   const watchOperatorWindow = (win: BrowserWindow) => {
     watchdog.watch(win.webContents, 'operator');
+    keepFilled(win, userDataDir, () => {
+      log.warn('Whether the operator window filled its display could not be kept');
+    });
     drafts.opened(win);
     // Never while the show is live: Windows' own page about it is full screen, and nothing new comes before the hall.
     holdSessionEnd(win, () => !printingLive() && unsavedFirst());
@@ -11596,7 +11603,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // playing no opening (this is no start), the HEVC question and the audio player as a first window's load would.
   reopenOperatorWindow = () => {
     log.info('The quit did not go ahead: the operator window opens again');
-    const win = createOperatorWindow(appearance.background());
+    const win = createOperatorWindow(
+      appearance.background(),
+      undefined,
+      null,
+      undefined,
+      readFilled(userDataDir),
+    );
     operatorWindow = win;
     appearance.track(win);
     openingPageAgain = true;

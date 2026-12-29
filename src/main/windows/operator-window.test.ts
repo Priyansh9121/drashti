@@ -14,6 +14,8 @@ const fakes = vi.hoisted(() => {
     once = vi.fn<(event: string, run: () => void) => void>();
     on = vi.fn();
     show = vi.fn();
+    maximize = vi.fn();
+    setBounds = vi.fn();
     gone = false;
     isDestroyed = () => this.gone;
     constructor(options: Record<string, unknown>) {
@@ -100,5 +102,21 @@ describe('its first show', () => {
       show();
       expect(win.show).toHaveBeenCalledTimes(gone ? 0 : 1);
     }
+  });
+
+  // alpha.33: closed as it filled the display, it came back small.
+  it('fills its display again, its page laid out for that from the start, with a size of its own to go back to', () => {
+    fakes.area = { x: 0, y: 25, width: 2048, height: 1127 };
+    createOperatorWindow('#000000', undefined, null, undefined, true);
+    expect(fakes.windows.at(-1)).toMatchObject(fakes.area);
+    const { win, ready } = made();
+    expect(win.maximize).not.toHaveBeenCalled();
+    ready();
+    expect(win.setBounds).toHaveBeenCalledWith({ x: 304, y: 139, width: 1440, height: 900 });
+    const [put, filled, shown] = [win.setBounds, win.maximize, win.show].map(
+      (call) => call.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(put).toBeLessThan(filled ?? 0);
+    expect(filled).toBeLessThan(shown ?? 0);
   });
 });

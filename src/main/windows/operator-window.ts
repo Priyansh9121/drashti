@@ -14,7 +14,8 @@ import { openingPhotoArg, openingStartArg } from '../../shared/wallpapers/openin
  * when the opening plays at this start (`openingField`), on the lamp-light reveal's warm field, which its page draws
  * first too (alpha.28: shared/wallpapers/opening-light.ts, preload/opening-start.ts), so its first frame is never black; with
  * the photo it plays (`openingPhoto`), which its page paints from the first frame it can. Ready, it shows; `firstShow`
- * may hold that a moment (access/lock-goes.ts).
+ * may hold that a moment (access/lock-goes.ts). `fills`: it filled its display when it was last closed, and does again;
+ * its page is laid out at that size from the start.
  */
 export function createOperatorWindow(
   background: string,
@@ -23,14 +24,15 @@ export function createOperatorWindow(
   firstShow: (show: () => void) => void = (show) => {
     show();
   },
+  fills = false,
 ): BrowserWindow {
   // Never larger than the desktop, nor its least size (alpha.31): a 1366 × 768 laptop at 125 % has about 1093 × 570 of
   // it, and the covers and clears at the window's foot lay under Windows' taskbar, with no way to make it shorter.
   const area = screen.getPrimaryDisplay().workArea;
   const least = leastSize(area);
+  const own = { width: within(1440, area.width), height: within(900, area.height) };
   const win = new BrowserWindow({
-    width: within(1440, area.width),
-    height: within(900, area.height),
+    ...(fills ? area : own),
     minWidth: least.width,
     minHeight: least.height,
     show: false,
@@ -67,7 +69,17 @@ export function createOperatorWindow(
   win.once('ready-to-show', () => {
     if (shownByTest) return;
     firstShow(() => {
-      if (!win.isDestroyed()) win.show();
+      if (win.isDestroyed()) return;
+      if (fills) {
+        // Its own size first, unseen: the system goes back to that one from filling the display.
+        win.setBounds({
+          ...own,
+          x: area.x + Math.round((area.width - own.width) / 2),
+          y: area.y + Math.round((area.height - own.height) / 2),
+        });
+        win.maximize();
+      }
+      win.show();
     });
   });
   void loadPage(win, 'index');
