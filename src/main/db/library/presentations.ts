@@ -29,6 +29,7 @@ import type { PlayOrder, SlideSource } from '../../engine/show/slide-source';
 import { itemPlayOrder, ownOrderItem, playOrder } from '../../../shared/playlists/order';
 import type { ItemOrder } from '../../../shared/playlists/playlists';
 import { type Db, withoutWaiting } from '../base/database';
+import { indexesToDelete } from '../base/look-up-indexes';
 import type { ContentRows } from './content';
 import { readContent, transitionFromJson, transitionToJson, writeContent } from './content';
 import {
@@ -1123,14 +1124,13 @@ export class PresentationRepo {
         .get(before)
     )
       return 0;
-    // Each one deleted is looked for among every playlist's rows: without an index of theirs, 500 deleted held the start
-    // up for seconds, before the window came (alpha.33). No migration, as slides_preparing (clearPreparing).
+    // Each one deleted is looked for among every playlist's rows, and each of its arrangements and groups among every
+    // presentation's: without indexes of theirs, 200 deleted held the start up for seconds, before the window came
+    // (alpha.33).
     try {
-      this.db.exec(
-        'CREATE INDEX IF NOT EXISTS playlist_items_by_presentation ON playlist_items(presentation_id) WHERE presentation_id IS NOT NULL',
-      );
+      indexesToDelete(this.db);
     } catch {
-      // No room for it: slower, as before.
+      // No room for them: slower, as before.
     }
     return this.db
       .prepare('DELETE FROM presentations WHERE deleted_at IS NOT NULL AND deleted_at < ?')

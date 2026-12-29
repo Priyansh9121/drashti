@@ -7,7 +7,7 @@ import { PresentationRepo } from '../library/presentations';
  * For tests only: a library of every kind of row that is looked up by another's id, made of placeholder words written
  * here. At 1 it has 2,000 presentations of 30 slides each (60,000), with arrangements, kirtans, pictures' slides and
  * backgrounds; 5,000 files of media; 200 playlists of 100 rows (20,000), some in folders and some smart; 20 music
- * playlists of 50; 300 imports of 30 files. At less, that share of the presentations, the playlists, the media and the
+ * playlists of 50; a book of 500 items for the passages; 300 imports of 30 files. At less, that share of the presentations, the playlists, the media and the
  * imports. Every id but those of the presentations' own is the same each time.
  */
 
@@ -129,6 +129,39 @@ function fillPresentations(db: Db, count: number, media: readonly string[]): str
 }
 
 const ROWS = 100;
+const SECTIONS = 10;
+const ITEMS = 50;
+
+/** A row's passage: every fourth of an item the book does not have, or of a part it does not have. */
+const passage = (p: number, i: number) => {
+  const from = ((p + i) % ITEMS) + 1 + (p % 4 === 3 ? ITEMS : 0);
+  const part = p % 8 === 1 ? 'nowhere' : `part-${String(p % SECTIONS)}`;
+  return JSON.stringify({ text: 'placeholder', sections: [part], from, to: from + (i % 3) });
+};
+
+/** A book of ten parts of fifty items, each in three languages. */
+function fillBook(db: Db) {
+  db.prepare(
+    "INSERT INTO shastra_texts (id, name, abbreviation, key, item_count, section_count, loaded_at) VALUES ('book', 'Placeholder book', 'PB', 'placeholder', ?, ?, '2026-01-01T00:00:00.000Z')",
+  ).run(SECTIONS * ITEMS, SECTIONS);
+  const section = db.prepare(
+    "INSERT INTO shastra_sections (id, text_id, path, position, label) VALUES (?, 'book', ?, ?, ?)",
+  );
+  const item = db.prepare(
+    "INSERT INTO shastra_items (id, text_id, section_id, section_path, number, position, title) VALUES (?, 'book', ?, ?, ?, ?, '')",
+  );
+  const text = db.prepare('INSERT INTO shastra_item_texts (item_id, lang, text) VALUES (?, ?, ?)');
+  for (let s = 0; s < SECTIONS; s++) {
+    const path = `part-${String(s)}`;
+    section.run(path, path, s, `Part ${String(s)}`);
+    for (let n = 1; n <= ITEMS; n++) {
+      const id = `${path}-${String(n)}`;
+      item.run(id, path, path, n, s * ITEMS + n);
+      for (const lang of ['en', 'gu', 'translit'])
+        text.run(id, lang, `Placeholder words ${id} ${lang} `.repeat(8).trim());
+    }
+  }
+}
 
 function fillPlaylists(db: Db, count: number, presentations: readonly string[], media: readonly string[]) {
   const list = db.prepare(
@@ -180,7 +213,7 @@ function fillPlaylists(db: Db, count: number, presentations: readonly string[], 
         arranged ? (arrangement.get(presentation) as { id: string }).id : null,
         arranged ? 'arrangement' : 'presentation',
         `Placeholder row ${String(i)}`,
-        what === 'shastra' ? `{"text":"placeholder","path":"","number":${String(i)}}` : null,
+        what === 'shastra' ? passage(p, i) : null,
         what === 'placeholder' && i % 2 === 1 ? 'Placeholder hint' : null,
       );
       if (smart)
@@ -195,6 +228,7 @@ export function fillLargeLibrary(db: Db, share: number): LargeLibrary {
   return db.transaction(() => {
     const media = fillMedia(db, sized(5000));
     const presentations = fillPresentations(db, sized(2000), media);
+    fillBook(db);
     const playlists = fillPlaylists(db, sized(200), presentations, media);
     const music = db.prepare('INSERT INTO audio_playlists (id, name, position) VALUES (?, ?, ?)');
     const track = db.prepare(

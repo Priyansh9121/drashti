@@ -140,6 +140,7 @@ import { CLOCK_LOOK_MS, CLOCK_WORD_MS, ClockSteps } from './engine/timers/clock-
 import type { SlideSource } from './engine/show/slide-source';
 import type { Db } from './db/base/database';
 import { LATEST_VERSION, leaveCopyingToImports, openDatabase } from './db/base/database';
+import { indexesWhileQuiet } from './db/base/look-up-indexes';
 import { ImportRepo } from './db/media/imports';
 import { carryInputName } from './db/show/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
@@ -6797,6 +6798,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   const trimCleanup = new TrimCleanup(
     trimCleanupQuiet,
     async (signal) => {
+      await indexesWhileQuiet(libraryDb, () => !signal.aborted && trimCleanupQuiet()).catch(
+        (error: unknown) => {
+          log.warn(
+            'The library’s indexes for looking up could not all be made: the next start goes on',
+            error,
+          );
+        },
+      );
       const gone = await mediaRemoval.trashUnusedTrims(mediaDir, trashCut, trimCleanupQuiet, signal, () =>
         playlistTrims.heldMedia(),
       );

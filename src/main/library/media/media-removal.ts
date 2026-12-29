@@ -167,7 +167,7 @@ export class MediaRemoval {
            UNION
            SELECT g.presentation_id FROM slides s JOIN slide_groups g ON g.id = s.group_id,
              json_tree(CASE WHEN json_valid(s.editor_design) THEN s.editor_design ELSE NULL END) j
-             WHERE j.key = 'mediaId' AND j.type = 'text' AND j.value IN (${list})
+             WHERE s.editor_design IS NOT NULL AND j.key = 'mediaId' AND j.type = 'text' AND j.value IN (${list})
            UNION
            SELECT p.id FROM presentations p,
              json_tree(CASE WHEN json_valid(p.editor_master) THEN p.editor_master ELSE NULL END) j
