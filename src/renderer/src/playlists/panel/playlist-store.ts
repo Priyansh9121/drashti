@@ -173,6 +173,8 @@ export const usePlaylists = create<PlaylistView>(() => ({
   confirmRemoveItems: null,
 }));
 
+type PresentationItem = Extract<PlaylistItemInfo, { kind: 'presentation' }>;
+
 /** A playlist, folder or template by its id. */
 export function nodeOf(id: string | null): PlaylistNode | undefined {
   if (id === null) return undefined;
@@ -612,27 +614,47 @@ export async function fillSlot(presentationId: string): Promise<void> {
   await fillPlaceholder(slot.id, [presentationId]);
 }
 
+/** An item's order, shown at once; `text`: what its Undo says, which goes back to the order it had. */
+function changeOrder(item: PresentationItem, order: ItemOrder, text?: string) {
+  const openId = usePlaylists.getState().openId ?? '';
+  const to = (order: ItemOrder) => (items: PlaylistItemInfo[]) =>
+    items.map((i) => (i.id === item.id && i.kind === 'presentation' ? { ...i, order } : i));
+  const change = changeRows(openId, to(order), () => api().setItemOrder(item.id, order), {
+    read: loadItems,
+    ...(text === undefined
+      ? {}
+      : {
+          undo: {
+            text,
+            restore: () =>
+              rows.change(
+                inPlaylist(openId, to(item.order)),
+                async (): Promise<PlaylistResult> =>
+                  (await change.answer).ok ? api().setItemOrder(item.id, item.order) : { ok: true, ids: [] },
+                { read: loadItems },
+              ).over,
+          },
+        }),
+  });
+  return change;
+}
+
 /** The order a presentation item plays in (its own arrangement, or the presentation's). */
 export async function setItemOrder(itemId: string, order: ItemOrder): Promise<void> {
-  if (settled(await api().setItemOrder(itemId, order))) await loadItems();
+  const item = usePlaylists.getState().items.find((i) => i.id === itemId);
+  if (item?.kind === 'presentation') await changeOrder(item, order).over;
 }
 
 /**
  * The order chosen in a presentation item's Order picker. Setting aside this playlist's own order of its slides
  * (Session 55, Part 4b: its rows dragged) can be undone.
  */
-export async function chooseItemOrder(
-  item: Extract<PlaylistItemInfo, { kind: 'presentation' }>,
-  order: ItemOrder,
-): Promise<void> {
-  const before = item.order;
-  if (!settled(await api().setItemOrder(item.id, order))) return;
-  await loadItems();
-  if (before.mode === 'slides')
-    pushRemoval({
-      text: `Changed the order of “${itemName(item)}”`,
-      restore: () => undone(api().setItemOrder(item.id, before), loadItems),
-    });
+export async function chooseItemOrder(item: PresentationItem, order: ItemOrder): Promise<void> {
+  await changeOrder(
+    item,
+    order,
+    item.order.mode === 'slides' ? `Changed the order of “${itemName(item)}”` : undefined,
+  ).over;
 }
 
 // ---- the tree ------------------------------------------------------------------
@@ -1201,22 +1223,57 @@ export async function addToOpenPlaylist(items: NewItem[]): Promise<string[]> {
   );
 }
 
-/** Undo a move: every moved item back to its old place in one write, and chosen again. */
-async function putBack(
-  playlistId: string,
-  places: readonly { id: string; at: number }[],
-): Promise<PlaylistResult> {
-  const ids = places.map((p) => p.id);
-  const readAgain = readAfterChange();
-  const back = await api().moveItems(
-    playlistId,
-    ids,
-    places.map((p) => p.at),
-  );
-  if (usePlaylists.getState().openId !== playlistId) await openPlaylist(playlistId);
-  else await readAgain();
-  usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
-  return back;
+/** Rows put at `to` among those that stay, or each at a place of its own (`to`, a place for each): as Main does it. */
+const placed =
+  (ids: readonly string[], to: number | readonly number[]) =>
+  (now: PlaylistItemInfo[]): PlaylistItemInfo[] => {
+    const chosen = new Set(ids);
+    const moving = now.filter((i) => chosen.has(i.id));
+    const rest = now.filter((i) => !chosen.has(i.id));
+    if (typeof to === 'number') return [...rest.slice(0, to), ...moving, ...rest.slice(to)];
+    const at = new Map(ids.map((id, i) => [id, to[i] ?? 0]));
+    const order: PlaylistItemInfo[] = [];
+    for (const item of moving.sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0)))
+      order.push(...rest.splice(0, (at.get(item.id) ?? 0) - order.length), item);
+    return [...order, ...rest];
+  };
+
+/** Items of the open playlist moved to `to` (`placed`), as one Undo step: every one back to its old place in one write. */
+function moveRows(openId: string, ids: string[], to: number, text: string) {
+  const places = usePlaylists
+    .getState()
+    .items.flatMap((i, at) => (ids.includes(i.id) ? [{ id: i.id, at }] : []));
+  const from = places.map((p) => p.at);
+  const moved = places.map((p) => p.id);
+  const move = changeRows(openId, placed(ids, to), () => api().moveItems(openId, ids, to), {
+    read: readAfterChange(),
+    undo: {
+      text,
+      restore: async () => {
+        const readAgain = readAfterChange();
+        const back = rows.change(
+          inPlaylist(openId, placed(moved, from)),
+          async (): Promise<PlaylistResult> =>
+            (await move.answer).ok ? api().moveItems(openId, moved, from) : { ok: true, ids: [] },
+          {
+            read: async () => {
+              if (usePlaylists.getState().openId !== openId) await openPlaylist(openId);
+              await readAgain();
+            },
+          },
+        );
+        const choose = () => {
+          if (usePlaylists.getState().openId === openId)
+            usePlaylists.setState({ marked: moved, anchorId: moved[0] ?? null });
+        };
+        choose();
+        const answer = await back.over;
+        choose();
+        return answer;
+      },
+    },
+  });
+  return move;
 }
 
 /** A header after the marked items (or at the end), named for the operator to change. */
@@ -1241,21 +1298,10 @@ export async function moveItems(ids: string[], at: number): Promise<void> {
   if (!openId || ids.length === 0) return;
   // The position among the items that stay.
   const to = items.slice(0, at).filter((i) => !ids.includes(i.id)).length;
-  const places = items.flatMap((i, index) => (ids.includes(i.id) ? [{ id: i.id, at: index }] : []));
-  const readAgain = readAfterChange();
-  if (!settled(await api().moveItems(openId, ids, to))) return;
-  await readAgain();
-  // Dropped where they were: nothing to undo.
-  const order = (list: readonly PlaylistItemInfo[]) => list.map((i) => i.id).join(' ');
-  if (order(usePlaylists.getState().items) === order(items)) return;
-  pushRemoval({
-    text: `Moved ${describeSome(
-      items.filter((i) => ids.includes(i.id)).map(itemName),
-      places.length,
-      'item',
-    )}`,
-    restore: () => putBack(openId, places),
-  });
+  const moving = items.filter((i) => ids.includes(i.id));
+  // Dropped where they were: nothing to move, nor to undo.
+  if (placed(ids, to)(items).every((i, n) => i === items[n])) return;
+  await moveRows(openId, ids, to, `Moved ${describeSome(moving.map(itemName), moving.length, 'item')}`).over;
 }
 
 /** A presentation item of the open playlist, with its slides as read for its rows; null when either is not there. */
@@ -1277,26 +1323,16 @@ function slideRowName(
 }
 
 /**
- * The item's new own order of its slides, the row at `from` moved (by a drag or a key), written as one Undo step that
- * the Undo bar says (`says` gets the row's name). False when it was not written.
+ * The item's new own order of its slides, the row at `from` moved (by a drag or a key), as one Undo step that the Undo
+ * bar says (`says` gets the row's name).
  */
-async function writeSlideOrder(
-  item: Extract<PlaylistItemInfo, { kind: 'presentation' }>,
+const writeSlideOrder = (
+  item: PresentationItem,
   doc: PresentationDoc,
   from: number,
   order: OwnOrder,
   says: (name: string) => string,
-): Promise<boolean> {
-  const name = slideRowName(item, doc, from);
-  const before = item.order;
-  if (!settled(await api().setItemOrder(item.id, order))) return false;
-  await loadItems();
-  pushRemoval({
-    text: says(name),
-    restore: () => undone(api().setItemOrder(item.id, before), loadItems),
-  });
-  return true;
-}
+) => changeOrder(item, order, says(slideRowName(item, doc, from)));
 
 /**
  * A slide's row dragged within its deck or presentation (Session 55, Part 4b): this playlist's own order of the item's
@@ -1311,7 +1347,7 @@ export async function moveSlide(itemId: string, row: SlideRowAt, to: number): Pr
   const from = placeOfRow(item, doc, row);
   const order = moveSlideWithin(item, doc, from, to);
   if (!order) return;
-  await writeSlideOrder(item, doc, from, order, (name) => `Moved “${name}” in this playlist`);
+  await writeSlideOrder(item, doc, from, order, (name) => `Moved “${name}” in this playlist`).over;
 }
 
 /**
@@ -1361,60 +1397,45 @@ export async function slideOutBelow(itemId: string, row: SlideRowAt): Promise<st
   return at < 0 ? null : slideOut(itemId, row, at + 1);
 }
 
-/** Moves one at a time, each from the order the last one left (a held Alt+↑ never moves from an old order). */
-let moving: Promise<unknown> = Promise.resolve();
-
 /**
  * One item up or down a place (its Up and Down buttons, Alt+↑ ↓), chosen, as one Undo step that the
- * Undo bar says ("Moved “…” up"). False when it can go no further.
+ * Undo bar says ("Moved “…” up"). It is there once this is over, Main's answer or not. False when it can go no further.
  */
 export function moveItemBy(id: string, step: -1 | 1): Promise<boolean> {
-  const run = moving.then(async () => {
-    const { openId, items } = usePlaylists.getState();
-    const from = items.findIndex((i) => i.id === id);
-    const item = items[from];
-    if (!openId || !item || from + step < 0 || from + step >= items.length) return false;
-    if (!settled(await api().moveItems(openId, [id], from + step))) return false;
-    await loadItems();
-    usePlaylists.setState({ marked: [id], anchorId: id });
-    pushRemoval({
-      text: `Moved “${itemName(item)}” ${step < 0 ? 'up' : 'down'}`,
-      restore: () => putBack(openId, [{ id, at: from }]),
-    });
-    return true;
-  });
-  moving = run.catch(() => undefined);
-  return run;
+  const { openId, items } = usePlaylists.getState();
+  const from = items.findIndex((i) => i.id === id);
+  const item = items[from];
+  if (!openId || !item || from + step < 0 || from + step >= items.length) return Promise.resolve(false);
+  moveRows(openId, [id], from + step, `Moved “${itemName(item)}” ${step < 0 ? 'up' : 'down'}`);
+  usePlaylists.setState({ marked: [id], anchorId: id });
+  return Promise.resolve(true);
 }
+
+/** The slides' moves, each from the order the last one left. */
+let moving: Promise<unknown> = Promise.resolve();
 
 /**
  * A slide's row a place up or down within its deck (Alt+↑ ↓ on it: Part 4b's keyboard move), landing as its drag
  * there does, with the same Undo, said by the Undo bar ("Moved “<name>_2” down in this playlist"). At the deck's first
- * or last row it stays put: a key never takes it into another item. Moves go one at a time, as items' do, and the row
- * is found again by what it plays, so a key pressed again before the last move landed moves the same row on. Where the
- * row is now, or null when it did not move.
+ * or last row it stays put: a key never takes it into another item. The row is found again by what it plays, so a key
+ * pressed again before the last move is drawn moves the same row on. Where the row is now, or null when it did not move.
  */
-export function moveSlideBy(itemId: string, position: number, step: -1 | 1): Promise<number | null> {
+export async function moveSlideBy(itemId: string, position: number, step: -1 | 1): Promise<number | null> {
   const found = itemWithSlides(itemId);
   const row = found ? slideRowAt(found.item, found.doc, position) : null;
-  const run = moving.then(async () => {
+  const press = moving.then(() => {
     const now = itemWithSlides(itemId);
     if (!now || !row) return null;
     const from = placeOfRow(now.item, now.doc, row);
     const order = from < 0 ? null : stepSlideWithin(now.item, now.doc, from, step);
     if (!order) return null;
     const way = step < 0 ? 'up' : 'down';
-    const written = await writeSlideOrder(
-      now.item,
-      now.doc,
-      from,
-      order,
-      (name) => `Moved “${name}” ${way} in this playlist`,
-    );
-    return written ? from + step : null;
+    const says = (name: string) => `Moved “${name}” ${way} in this playlist`;
+    return { to: from + step, over: writeSlideOrder(now.item, now.doc, from, order, says).over };
   });
-  moving = run.catch(() => undefined);
-  return run;
+  moving = press.catch(() => undefined);
+  const moved = await press;
+  return moved && (await moved.over).ok ? moved.to : null;
 }
 
 /** + New › Repeat Slides (Session 26d): a Repeat Slides playlist where a new playlist would go, named at once. */
