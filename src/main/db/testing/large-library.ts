@@ -7,8 +7,9 @@ import { PresentationRepo } from '../library/presentations';
  * For tests only: a library of every kind of row that is looked up by another's id, made of placeholder words written
  * here. At 1 it has 2,000 presentations of 30 slides each (60,000), with arrangements, kirtans, pictures' slides and
  * backgrounds; 5,000 files of media; 200 playlists of 100 rows (20,000), some in folders and some smart; 20 music
- * playlists of 50; a book of 500 items for the passages; 300 imports of 30 files. At less, that share of the presentations, the playlists, the media and the
- * imports. Every id but those of the presentations' own is the same each time.
+ * playlists of 50; a book of 500 items for the passages; 300 imports of 30 files. At less, that share of the
+ * presentations, the playlists, the media and the imports. Every id but those of the presentations' own is the same
+ * each time.
  */
 
 export interface LargeLibrary {

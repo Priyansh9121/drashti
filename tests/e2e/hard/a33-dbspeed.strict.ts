@@ -12,10 +12,9 @@ import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals }
  * reads and writes the library and carries every slide change, so for each action, until its lists are shown again:
  *   statements   run in Main, and `most`: how many times the one run most was (the same words, other ids)
  *   sql, held    ms in them, and Main's longest turn
- * One line each in A31_OUT. A33_JUDGE=1 judges the counts, which are the same on any computer.
+ * One line each in A31_OUT. Judged are the counts, which are the same on any computer, and never the ms.
  */
 const OUT = process.env['A31_OUT'];
-const JUDGED = process.env['A33_JUDGE'] === '1';
 
 /** Run in Main before Drashti's own code. */
 const COUNTED = `
@@ -184,17 +183,16 @@ test('nothing a volunteer does asks the library the same thing over and over', a
     if (OUT) appendFileSync(join(OUT, 'dbspeed.jsonl'), `${JSON.stringify(line)}\n`);
     return line;
   };
-  const { app } = await launchApp(
-    { A33_APP: resolve(process.env['DRASHTI_E2E_APP_DIR'] ?? '.') },
-    userData,
-    {},
-    ['-r', counted],
-  );
+  const start = () =>
+    launchApp({ A33_APP: resolve(process.env['DRASHTI_E2E_APP_DIR'] ?? '.') }, userData, {}, ['-r', counted]);
+  const times = ({ by }: Counted, words: string) =>
+    Object.entries(by).reduce((sum, [sql, [n]]) => sum + (sql.includes(words) ? n : 0), 0);
+  const { app } = await start();
   try {
     const win: Page = await operatorPage(app);
     await operatorReady(win);
-    const start = say('the start', await taken(app));
-    await letTimePass(win, 15_000, 'what follows a start');
+    say('the start', await taken(app));
+    await letTimePass(win, 30_000, 'what follows a start, the indexes of a quiet moment too');
     say('after the start', await taken(app));
     for (const [what, act] of Object.entries(ACTIONS)) {
       await taken(app);
@@ -206,11 +204,34 @@ test('nothing a volunteer does asks the library the same thing over and over', a
           : null;
       if (said !== null) wrong.push(`${what}: ${said}`);
       await letTimePass(win, 1200, 'the lists read again');
-      say(what, await taken(app));
+      const asked = await taken(app);
+      say(what, asked);
+      // The ten followed folders, asked at each change of a playlist: together, and the open playlist's rows once.
+      if (times(asked, 'i.own_order, i.passage') > 3)
+        wrong.push(`${what}: each followed folder's rows alone`);
+      if (times(asked, 'FROM audio_playlist_tracks t') > 3) wrong.push(`${what}: each folder's sounds alone`);
     }
-    if (JUDGED) expect(start.sql).toBeLessThan(3000);
-    expect(wrong).toEqual([]);
   } finally {
     await app.close();
   }
+  const { app: again } = await start();
+  try {
+    const win = await operatorPage(again);
+    await operatorReady(win);
+    await letTimePass(win, 15_000, 'what follows a start');
+    const asked = await taken(again);
+    say('the next start, and what follows it', asked);
+    if (times(asked, 'SELECT id, deck FROM slides') > 5) wrong.push('each converted file looked for alone');
+  } finally {
+    await again.close();
+  }
+  const after = openDatabase(join(userData, 'drashti.sqlite'));
+  const indexes = after.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").pluck().all();
+  expect(after.pragma('integrity_check', { simple: true })).toBe('ok');
+  expect(after.pragma('foreign_key_check')).toEqual([]);
+  after.close();
+  expect(indexes).toEqual(
+    expect.arrayContaining(['playlist_items_by_arrangement', 'elements_by_media', 'slides_designed']),
+  );
+  expect(wrong).toEqual([]);
 });
