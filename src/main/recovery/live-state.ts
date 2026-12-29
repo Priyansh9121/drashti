@@ -12,6 +12,7 @@ import {
   pipPlaceSchema,
 } from '../../shared/engine/commands';
 import type {
+  AbRepeat,
   AudienceTimerLayer,
   AudioLayer,
   BackgroundLayer,
@@ -24,7 +25,7 @@ import type {
 } from '../../shared/engine/state';
 import { ENGINE_STATE_VERSION, readsEngineVersion } from '../../shared/engine/state';
 import { lowerThirdSchema } from '../../shared/lower-thirds/lower-thirds';
-import type { PlaybackSeek } from '../../shared/video-and-sound/media';
+import { playbackAtMs, type PlaybackClock, type PlaybackSeek } from '../../shared/video-and-sound/media';
 import { hexColorSchema, idSchema } from '../../shared/slides/model-schema';
 import { RECOVERY_MAX_AGE_MS } from '../../shared/library/recovery';
 import {
@@ -146,6 +147,8 @@ const seekSchema: z.ZodType<PlaybackSeek> = z.object({
 /** Where the time bar moved or paused a slide's, a prop's, the logo's or the box's videos, by file (Session 54). */
 const seeksSchema: z.ZodType<VideoSeeks> = z.record(idSchema, seekSchema);
 
+const roundSchema = z.object({ startMs: z.number().min(0), endMs: z.number().min(0) });
+
 const backgroundSchema: z.ZodType<BackgroundLayer> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('color'), color: hexColorSchema }),
   z.object({
@@ -158,6 +161,7 @@ const backgroundSchema: z.ZodType<BackgroundLayer> = z.discriminatedUnion('kind'
     sourceItemId: idSchema.nullable().optional(),
     durationMs: z.number().positive().optional(),
     seek: seekSchema.optional(),
+    round: roundSchema.optional(),
   }),
   // A video input (Session 50): put back while it is still in this computer's list (the engine looks it up).
   z.object({
@@ -296,6 +300,7 @@ const soundLayerFields = z.object({
   music: musicStartSchema.extend({ index: z.number().int().min(0).max(999) }).optional(),
   pausedAtMs: z.number().min(0).optional(),
   seek: seekSchema.optional(),
+  round: roundSchema.optional(),
   // A sound set to play across slides (Session 54): it comes back with its slides, and its deck's fades.
   across: z.object({ presentationId: idSchema, lastIndex: z.number().int().min(0).max(100_000) }).optional(),
   fades: z.object({ inMs: z.number().min(0), outMs: z.number().min(0) }).optional(),
@@ -320,14 +325,40 @@ function stillBox(box: PipLayer | null): PipLayer | null {
   return still;
 }
 
+/** What goes round from A to B, in the saved file: a repeat does not come back, but where it has got to does. */
+interface GoingRound {
+  round?: { startMs: number; endMs: number };
+}
+type Repeating = PlaybackClock & GoingRound & { ab?: AbRepeat; pausedAtMs?: number };
+
+/** `layer` playing on, or waiting, from where it is at `now`: a jump there, as the time bar's. */
+const jumpedTo = (layer: Repeating, now: number): PlaybackSeek => ({
+  at: now,
+  toMs: playbackAtMs(layer, layer.clip?.endMs ?? 0, now),
+  ...(layer.seek?.paused ? { paused: true } : {}),
+});
+
 /**
  * A file going round from A to B (alpha.20, the time bar's ⋯) is saved as its own: after a crash it plays on from where
- * it was, once only or going round as it did before the repeat, between its own points (the library's, as ever).
+ * it was, once only or going round as it did before the repeat, between its own points (the library's, as ever). A and B
+ * are said beside it (alpha.33, `playingOn`): by its start alone, every round it had made counted on into the file, so a
+ * part repeated for minutes came back at the file's end, and the next row played.
  */
-function ownPlaying<T extends { loop: boolean; ab?: { loop: boolean } }>(layer: T): T {
-  if (!layer.ab) return layer;
+function ownPlaying<T extends Repeating>(layer: T, now: number): T {
   const { ab, ...rest } = layer;
-  return { ...rest, loop: ab.loop } as T;
+  if (!ab) return layer;
+  const seek = jumpedTo(layer, now);
+  const at =
+    layer.pausedAtMs === undefined
+      ? { seek, round: { startMs: layer.clip?.startMs ?? 0, endMs: layer.clip?.endMs ?? 0 } }
+      : { pausedAtMs: Math.max(0, seek.toMs - (ab.clip?.startMs ?? 0)) };
+  return { ...rest, ...at, loop: ab.loop } as T;
+}
+
+/** What went round from A to B until the stop, as it is put back at `now`: on from where in A to B it would be. */
+function playingOn<T extends Repeating>(layer: T, now: number): T {
+  const { round, ...rest } = layer;
+  return round ? ({ ...rest, seek: jumpedTo({ ...layer, loop: true, clip: round }, now) } as T) : layer;
 }
 
 /** `at`: what the show's place alone does not say of its slide (LiveStateWriterOptions.slideAt). */
@@ -387,11 +418,12 @@ export function savedFrom(
               state.layers.background.seek.at > now.getTime()
               ? { ...state.layers.background, seek: { ...state.layers.background.seek, paused: true } }
               : state.layers.background,
+            now.getTime(),
           )
         : state.layers.background,
     blackout: state.blackout,
     wallpaper: state.wallpaper,
-    audio: state.layers.audio ? ownPlaying(state.layers.audio) : null,
+    audio: state.layers.audio ? ownPlaying(state.layers.audio, now.getTime()) : null,
     messages: state.layers.messages,
     stageMessage: state.stageMessage,
     timers: state.timers
@@ -566,14 +598,21 @@ export function startupRecovery(files: RecoveryFiles, options: { now?: Date } = 
   if (!saved || quitCleanly(files, saved))
     return { cleanQuit: true, recentStop: false, putBack: null, tooOld: null };
   // Saved every minute while it ran, so the last save is the stop, within a minute.
-  const age = (options.now ?? new Date()).getTime() - Date.parse(saved.savedAt);
+  const now = (options.now ?? new Date()).getTime();
+  const age = now - Date.parse(saved.savedAt);
   const recentStop = age < RECOVERY_MAX_AGE_MS;
   const was = liveIn(saved);
   if (!was) return { cleanQuit: false, recentStop, putBack: null, tooOld: null };
   // Saved at a time still to come: this clock was set back since (a power cut, and a computer whose battery is flat).
   // How long ago it stopped nobody knows, so it goes on from where it was; the clock put right later moves it along.
-  const show =
+  const then =
     age <= -CLOCK_STEP_MS ? { ...momentsMovedBy(age)(was), clockSet: (was.clockSet ?? 0) + age } : was;
+  const { background, audio } = then;
+  const show = {
+    ...then,
+    background: background?.kind === 'media' ? playingOn(background, now) : background,
+    audio: audio && playingOn(audio, now),
+  };
   return recentStop
     ? { cleanQuit: false, recentStop, putBack: show, tooOld: null }
     : { cleanQuit: false, recentStop, putBack: null, tooOld: show };

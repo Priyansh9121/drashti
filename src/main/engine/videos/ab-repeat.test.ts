@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PlayingRef } from '../../../shared/engine/playing';
 import type { MusicRun } from '../../../shared/engine/state';
 import type { MediaMarkers } from '../../../shared/markers';
 import { playbackAtMs } from '../../../shared/video-and-sound/media';
 import { simpleModeRefuses } from '../../../shared/controls/mode';
-import { savedFrom } from '../../recovery/live-state';
+import { savedFrom, startupRecovery } from '../../recovery/live-state';
 import { ShowEngine } from '../show/show-engine';
 import { makeSource, RecordingTransport, textSlide } from '../show/testing';
 
@@ -253,6 +256,30 @@ describe('A-B repeat (alpha.20, the time bar’s ⋯)', () => {
     const saved = savedFrom(engine.current, 'placeholder-run', new Date('2026-11-20T12:00:00Z'));
     expect(saved.background).toMatchObject({ mediaId: 'video', loop: false });
     expect(saved.background).not.toHaveProperty('ab');
+  });
+
+  it('a crash’s restart plays it on from where it had got to in A to B, however long it went round (alpha.33)', () => {
+    const { engine, elapse, now } = setup();
+    engine.dispatch(setVideo('video'));
+    engine.dispatch(playSound('sound'));
+    engine.dispatch(repeat(BACKGROUND, 10_000, 20_000));
+    engine.dispatch(repeat(AUDIO, 30_000, 35_000));
+    elapse(5 * 60_000 + 4000);
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-ab-'));
+    onTestFinished(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+    const files = { state: join(dir, 'live-state.json'), cleanMark: join(dir, 'live-state.clean') };
+    writeFileSync(files.state, JSON.stringify(savedFrom(engine.current, 'placeholder-run', new Date(now()))));
+    // Saved once a minute: it went round three times more before the stop.
+    const back = setup();
+    back.elapse(now() - back.now() + 33_000);
+    const { putBack } = startupRecovery(files, { now: new Date(back.now()) });
+    if (!putBack) throw new Error('nothing to put back');
+    back.engine.restore(putBack);
+    expect(background(back.engine)).toMatchObject({ loop: false, seek: { at: back.now(), toMs: 17_000 } });
+    expect(back.engine.current.layers.audio).toMatchObject({ loop: false, seek: { toMs: 32_000 } });
+    expect(JSON.stringify(back.engine.current)).not.toContain('"round"');
   });
 
   it('Simple Mode refuses A-B and frame steps, as its window has no ⋯, but lets a repeat be stopped', () => {
