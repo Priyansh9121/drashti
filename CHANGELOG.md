@@ -4,6 +4,10 @@ Each version, newest first. A version's section is what Help › Check for Updat
 
 ## Unreleased
 
+- Nothing yet.
+
+## 1.0.0-alpha.32 (29 Dec 2026)
+
 - New timers and openings, and faults mended. Nothing has moved.
 - On a Mac with two graphics chips (an iMac with an AMD and an Intel one) the big movements play again: Pro and Simple turning over, the colours changing, a playlist going as dust.
 - On the owner’s computer, the Access List has Ask to sign in again…: one person, several, or everyone. Drashti asks them the next time it starts and emails a new token at once; nobody is stopped, and they can choose Not Now.
