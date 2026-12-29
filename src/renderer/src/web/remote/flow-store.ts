@@ -143,29 +143,30 @@ export async function loadFlowPage(flowId: string, page: number, again = false):
   asking.add(key);
   try {
     const token = current()?.token;
-    let response: Response | null = null;
+    let answer: { status: number; blob: Blob | null };
     try {
-      response = await readAcrossBreaks((signal) =>
-        fetch(`/api/v1/flow/pages/${String(page)}?flow=${encodeURIComponent(flowId)}`, {
+      answer = await readAcrossBreaks(async (signal) => {
+        const r = await fetch(`/api/v1/flow/pages/${String(page)}?flow=${encodeURIComponent(flowId)}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
           cache: 'no-store',
           signal,
-        }),
-      );
+        });
+        return { status: r.status, blob: r.ok ? await r.blob() : null };
+      });
     } catch {
       // Not reached: asked again when the view next needs it.
       return;
     }
-    if (response.status === 409) {
+    if (answer.status === 409) {
       await loadFlow();
       return;
     }
-    if (response.status === 429 || response.status >= 500) {
+    if (answer.status === 429 || answer.status >= 500) {
       tryAgain(flowId, page);
       return;
     }
     tries.delete(key);
-    const picture = response.ok ? URL.createObjectURL(await response.blob()) : FAILED;
+    const picture = answer.blob ? URL.createObjectURL(answer.blob) : FAILED;
     // Replaced or removed meanwhile: not this flow's to keep.
     if (useFlow.getState().snapshot?.flow?.id !== flowId) {
       if (picture !== FAILED) URL.revokeObjectURL(picture);

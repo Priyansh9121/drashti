@@ -160,19 +160,20 @@ export function networkPreviews(): PreviewLoader {
     fetchPicture: async (mediaId, step) => {
       const token = current()?.token;
       const ask = () =>
-        readAcrossBreaks((signal) =>
-          fetch(`/api/v1/media/${encodeURIComponent(mediaId)}/picture?width=${String(step)}`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-            signal,
-          }),
-        );
+        readAcrossBreaks(async (signal) => {
+          const r = await fetch(
+            `/api/v1/media/${encodeURIComponent(mediaId)}/picture?width=${String(step)}`,
+            { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal },
+          );
+          return { status: r.status, blob: r.ok ? await r.blob() : null };
+        });
       try {
         let r = await ask();
         if (r.status === 429) {
           await new Promise((resolve) => setTimeout(resolve, TOO_FAST_MS));
           r = await ask();
         }
-        return r.ok ? { blob: await r.blob() } : null;
+        return r.blob && { blob: r.blob };
       } catch {
         return null;
       }

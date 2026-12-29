@@ -87,8 +87,8 @@ export async function api<T = Record<string, unknown>>(
   const own = init.token === undefined;
   const token = init.token ?? current()?.token;
   const method = init.method ?? 'GET';
-  const ask = (signal?: AbortSignal) =>
-    fetch(path, {
+  const ask = async (signal?: AbortSignal) => {
+    const response = await fetch(path, {
       method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -98,10 +98,14 @@ export async function api<T = Record<string, unknown>>(
       cache: 'no-store',
       signal,
     });
-  let response: Response;
+    // An answer without JSON says nothing.
+    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    return { response, body };
+  };
+  let answer: Awaited<ReturnType<typeof ask>>;
   for (let attempt = 0; ; attempt += 1) {
     try {
-      response = await (method === 'GET' ? readAcrossBreaks(ask) : ask());
+      answer = await (method === 'GET' ? readAcrossBreaks(ask) : ask());
     } catch {
       return {
         ok: false,
@@ -113,15 +117,10 @@ export async function api<T = Record<string, unknown>>(
     // a run of quick changes) is asked again a moment later, at most twice, as Drashti's limit refills within a
     // second. Refused so, it was never done: a change asked again is still done once.
     const wait = ASK_AGAIN_MS[attempt];
-    if (response.status !== 429 || wait === undefined) break;
+    if (answer.response.status !== 429 || wait === undefined) break;
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
-  let body: Record<string, unknown> = {};
-  try {
-    body = (await response.json()) as Record<string, unknown>;
-  } catch {
-    // An answer without JSON.
-  }
+  const { response, body } = answer;
   if (response.status === 401 && own && token && path !== '/api/v1/pair') toPairing();
   // Drashti has stopped (Session 54): the page says so plainly.
   if (isStoppedAnswer(response.status, body['message'])) heardStopped();

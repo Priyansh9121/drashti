@@ -16,13 +16,17 @@ export function feedBack(): void {
   for (const one of doubtful.splice(0)) one.abort();
 }
 
-/** Asks for something that changes nothing in Drashti, over and over if need be: never a press. */
+/**
+ * Asks for something that changes nothing in Drashti, over and over if need be: never a press. `ask` reads the answer to
+ * its end: one broken off in the middle is as lost as one that never began.
+ */
 export async function readAcrossBreaks<T>(ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
   for (;;) {
     const one = new AbortController();
     waiting.add(one);
     try {
-      return await ask(one.signal);
+      const got = await ask(one.signal);
+      if (!one.signal.aborted) return got;
     } catch (error) {
       if (!one.signal.aborted) throw error;
     } finally {

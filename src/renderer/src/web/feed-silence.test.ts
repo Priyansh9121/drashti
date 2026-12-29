@@ -123,6 +123,33 @@ describe('what a page asked for as its Wi-Fi broke (alpha.33)', () => {
     expect(had.sort()).toEqual(['a', 'b', 'c', 'live']);
   });
 
+  it('its lists and pictures, broken off in the middle: had as soon as it is connected again', async () => {
+    const { api } = await import('./device');
+    const { networkPreviews } = await import('./previews');
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:placeholder');
+    // The first of each begins to come, and its rest never does.
+    const begun = new Set<string>();
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (begun.has(url)) return Promise.resolve(new Response('{"ok":true}'));
+      begun.add(url);
+      const rest = () =>
+        new Promise<never>((_, fail) => {
+          init?.signal?.addEventListener('abort', () => fail(new DOMException('Aborted', 'AbortError')));
+        });
+      return Promise.resolve({ ok: true, status: 200, json: rest, blob: rest });
+    });
+    let answer: unknown = null;
+    let picture: string | null = null;
+    FakeSocket.away = true;
+    void api('/api/v1/hall').then((r) => (answer = r));
+    void networkPreviews()
+      .load('a', 320)
+      .then((url) => (picture = url));
+    await breakAndCome();
+    expect(answer).toMatchObject({ ok: true });
+    expect(picture).toBe('blob:placeholder');
+  });
+
   it('a press is never sent twice by the page itself', async () => {
     const { api } = await import('./device');
     FakeSocket.away = true;
