@@ -548,16 +548,16 @@ const placeOf = (app: ElectronApplication) =>
     return { at: w.getBounds(), filled: w.isMaximized(), room: screen.getPrimaryDisplay().workArea };
   });
 
-test('the system’s own zoom, on an Intel Mac: the window takes its new size at once, no dozen sizes on the way', async () => {
-  test.skip(process.platform !== 'darwin', 'a Mac’s own movement of a window');
-  const { app } = await launchApp({ ...CHIP });
+/** The system's own zoom and back, from a small window: how many sizes it took on the way, and how long Main stood. */
+async function zoomed(env: Record<string, string>) {
+  const { app } = await launchApp(env);
   try {
-    const win = await operatorPage(app);
-    await operatorReady(win);
+    await operatorReady(await operatorPage(app));
     const zoom = (how: 'maximize' | 'unmaximize') =>
       app.evaluate(async ({ BrowserWindow }, how) => {
         const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
         if (!w) throw new Error('no operator window');
+        if (how === 'maximize') w.setBounds({ x: 60, y: 60, width: 1024, height: 640 });
         const sizes = new Set<string>();
         const took = () => sizes.add(JSON.stringify(w.getSize()));
         w.on('resize', took);
@@ -571,12 +571,19 @@ test('the system’s own zoom, on an Intel Mac: the window takes its new size at
       }, how);
     const there = await zoom('maximize');
     const back = await zoom('unmaximize');
-    console.log(JSON.stringify({ build: process.env['A31_BUILD'] ?? 'this', there, back }));
-    expect(there.sizes, 'sizes on the way to filling the display').toBe(1);
-    expect(back.sizes, 'sizes on the way back').toBe(1);
+    console.log(JSON.stringify({ build: process.env['A31_BUILD'] ?? 'this', env, there, back }));
+    return [there.sizes, back.sizes];
   } finally {
     await app.close();
   }
+}
+
+test('the system’s own zoom: an Intel Mac’s window takes its new size at once, an Apple one’s keeps macOS’s movement', async () => {
+  test.skip(process.platform !== 'darwin', 'a Mac’s own movement of a window');
+  expect(await zoomed({ ...CHIP }), 'sizes there and back, on an Intel Mac').toEqual([1, 1]);
+  test.skip(process.arch !== 'arm64', 'this Mac is an Intel one');
+  for (const sizes of await zoomed({ DRASHTI_TEST_GPU_COMPOSITING: 'enabled' }))
+    expect(sizes, 'sizes on the way, on an Apple Mac').toBeGreaterThan(2);
 });
 
 test('closed as it filled its display, the window comes back filling it, and can go back to a size of its own', async () => {
