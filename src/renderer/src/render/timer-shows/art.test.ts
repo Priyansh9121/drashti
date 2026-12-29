@@ -93,6 +93,69 @@ describe('the rendered pictures of an animated timer', () => {
     expect(closed).toEqual([]);
   });
 
+  it('whose chip was taken away is made ready with it again, its own pictures there all the while', async () => {
+    vi.useFakeTimers();
+    let lost = false;
+    const ready = vi.fn(() => {
+      lost = false;
+      return Promise.resolve();
+    });
+    const letGo = vi.fn();
+    const own = art.art(
+      a,
+      { clouds: 'clouds.webp', still: 'still.webp' },
+      { ready, letGo, lost: () => lost },
+      ['still'],
+    );
+    const come = vi.fn();
+    art.holdArt(a, come);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(ready).toHaveBeenCalledOnce();
+    lost = true;
+    for (let frame = 0; frame < 60; frame++) {
+      expect(art.artHere(a)).toBe(true);
+      expect(own.still).toMatchObject({ src: 'still.webp' });
+      await vi.advanceTimersByTimeAsync(16);
+    }
+    expect(ready).toHaveBeenCalledTimes(2);
+    expect(letGo).not.toHaveBeenCalled();
+    // Drawn anew where it stands still too; and what was here before is closed, once.
+    expect(come).toHaveBeenCalledTimes(2);
+    expect(closed).toEqual(['clouds.webp', 'clouds.webp', 'still.webp']);
+  });
+
+  it('whose chip is taken away again and again is left at its still after the third time', async () => {
+    vi.useFakeTimers();
+    const ready = vi.fn(() => Promise.resolve());
+    art.art(a, { still: 'still.webp' }, { ready, letGo: vi.fn(), lost: () => true });
+    art.holdArt(a, vi.fn());
+    for (let second = 0; second < 60; second++) {
+      art.artHere(a);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(ready).toHaveBeenCalledTimes(4);
+    expect(art.artHere(a)).toBe(true);
+  });
+
+  it('let go while it is made ready again, it is not here, and comes whole the next time', async () => {
+    let lost = false;
+    let done = (): void => undefined;
+    const ready = vi.fn(() => (lost ? new Promise<void>((resolve) => (done = resolve)) : Promise.resolve()));
+    art.art(a, { still: 'still.webp' }, { ready, letGo: vi.fn(), lost: () => lost });
+    await art.loadArt(a);
+    lost = true;
+    art.artHere(a);
+    await vi.waitFor(() => expect(ready).toHaveBeenCalledTimes(2));
+    art.letGoArt(() => false);
+    lost = false;
+    done();
+    await vi.waitFor(() => expect(closed.filter((file) => file === 'still.webp')).toHaveLength(2));
+    expect(art.artHere(a)).toBe(false);
+    await art.loadArt(a);
+    expect(art.artHere(a)).toBe(true);
+    expect(ready).toHaveBeenCalledTimes(3);
+  });
+
   it('a show without any can always be drawn', async () => {
     await art.loadArt(a);
     expect(art.artHere(a)).toBe(true);

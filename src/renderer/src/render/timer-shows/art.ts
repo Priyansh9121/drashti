@@ -16,11 +16,17 @@ interface Art {
   /** Told as the pictures come: every place where the show is up. */
   readonly up: Set<() => void>;
   readonly also: Also | undefined;
+  /** How often they were let go; and made ready again under the show, which is so for AGAIN_MS after each time. */
+  gone: number;
+  anew: number;
+  renews: boolean;
 }
 /** What else a show is drawn with and that takes time to make ready: given its pictures once they are here, in the order of their names; let go with them. */
 interface Also {
   ready: (pictures: readonly ImageBitmap[]) => Promise<void>;
   letGo: () => void;
+  /** The chip was taken away from it: its driver began anew, or the process that draws for Drashti did. */
+  lost?: () => boolean;
 }
 /** Every show that has pictures, the last one used last. */
 const arts = new Map<TimerShow, Art>();
@@ -28,6 +34,8 @@ const arts = new Map<TimerShow, Art>();
 const KEPT = 2;
 /** How long after files that did not come (a phone out of reach, a broken file) they are asked for again. */
 const AGAIN_MS = 5000;
+/** So often on a page a show gets the chip again that was taken from it: more, and it may be the show that the chip fails at. */
+const MOST_ANEW = 3;
 /** What stands for a picture that is not there: nobody ever sees it. */
 const NOTHING = { width: 1, height: 1 } as ImageBitmap;
 
@@ -49,6 +57,9 @@ export function art<K extends string>(
     coming: null,
     up: new Set(),
     also,
+    gone: 0,
+    anew: 0,
+    renews: false,
   };
   arts.set(show, own);
   const pictures = {} as Record<K, ImageBitmap>;
@@ -68,7 +79,22 @@ function used(show: TimerShow): Art | null {
 }
 
 /** Whether a show can be drawn: its pictures are here, or it has none. */
-export const artHere = (show: TimerShow): boolean => used(show)?.made !== null;
+export function artHere(show: TimerShow): boolean {
+  const own = used(show);
+  if (own?.made && own.also?.lost?.()) renew(own);
+  return own?.made !== null;
+}
+/** Its chip was taken away, and what that had is gone with it: all is asked for again, and its still stands until then. */
+function renew(own: Art): void {
+  if (own.renews || own.anew >= MOST_ANEW) return;
+  own.renews = true;
+  own.anew++;
+  own.coming = load(own);
+  // eslint-disable-next-line no-restricted-syntax -- when the chip is asked for again: it decides no frame
+  setTimeout(() => {
+    own.renews = false;
+  }, AGAIN_MS);
+}
 
 /**
  * From its bytes a picture is decoded beside the page's own work; from an `<img>` in it, and an old computer's Next waited
@@ -103,11 +129,15 @@ export function layNext(on: CanvasRenderingContext2D, show: TimerShow): boolean 
   return true;
 }
 
+/** Closes those the page itself draws: the chip's went as it had them. */
+const closeDrawn = ({ chips }: Art, made: readonly ImageBitmap[] | null): void =>
+  made?.forEach((picture, i) => {
+    if (!chips.includes(i)) picture.close();
+  });
 function close(own: Art): void {
   if (own.made !== null) own.also?.letGo();
-  own.made?.forEach((picture, i) => {
-    if (!own.chips.includes(i)) picture.close();
-  });
+  closeDrawn(own, own.made);
+  own.gone++;
   own.made = own.coming = null;
 }
 /** Lets go of the pictures over the number kept, those not used for longest first; none of a show that is up. */
@@ -127,12 +157,16 @@ export function letGoArt(stays: (show: TimerShow) => boolean): void {
 }
 
 async function load(own: Art): Promise<void> {
+  const { gone } = own;
   const files = await Promise.allSettled(own.files.map(decoded));
   const made = files.flatMap((file) => (file.status === 'fulfilled' ? [file.value] : []));
   if (made.length === files.length) {
     await own.also?.ready(made);
     // The chip has them now: 20 to 40 MB for each show on every page, and once more on the chip as they were laid ahead.
     for (const i of own.chips) made[i]?.close();
+    // Let go while they were made ready again: these are not wanted any more.
+    closeDrawn(own, gone === own.gone ? own.made : made);
+    if (gone !== own.gone) return;
     own.made = made;
     letGoOldest();
     for (const tell of own.up) tell();
@@ -141,6 +175,7 @@ async function load(own: Art): Promise<void> {
   for (const picture of made) picture.close();
   // eslint-disable-next-line no-restricted-syntax -- when files are asked for again: it decides no frame
   setTimeout(() => {
+    if (gone !== own.gone) return;
     own.coming = null;
     if (own.up.size > 0) own.coming = load(own);
   }, AGAIN_MS);

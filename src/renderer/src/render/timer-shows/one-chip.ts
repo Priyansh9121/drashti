@@ -58,16 +58,22 @@ export const giveBack = (gl: WebGL2RenderingContext, canvas: HTMLCanvasElement):
   });
 };
 
-/** One drawing of a show on a page; `ready` and `letGo` are for its pictures (art.ts), `here` is null where only its still can be shown. */
+/** One drawing of a show on a page; all but `here` are for its pictures (art.ts); `here` is null where only its still can be shown. */
 export function oneChip<T extends ChipDrawing>(
   name: string,
   make: () => T,
-): { ready: (pictures: readonly ImageBitmap[]) => Promise<void>; letGo: () => void; here: () => T | null } {
+): {
+  ready: (pictures: readonly ImageBitmap[]) => Promise<void>;
+  letGo: () => void;
+  lost: () => boolean;
+  here: () => T | null;
+} {
   let one: T | null = null;
   /** Which making is the last asked for: one that was let go meanwhile is given back at once. */
   let asked = 0;
   return {
     here: () => one,
+    lost: () => one?.lost === true,
     ready: async (pictures) => {
       // Where there is no chip, nothing has failed: the still is what is shown there.
       if (drawsWithoutChip() || typeof WebGL2RenderingContext === 'undefined') return;
@@ -76,8 +82,10 @@ export function oneChip<T extends ChipDrawing>(
       try {
         made = make();
         await made.ready(pictures);
-        if (mine === asked) one = made;
-        else made.dispose();
+        if (mine === asked) {
+          one?.dispose();
+          one = made;
+        } else made.dispose();
       } catch (error) {
         // Its still is shown instead, and the log says why.
         reportAnimation(name, error);

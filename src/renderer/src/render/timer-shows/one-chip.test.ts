@@ -64,6 +64,29 @@ describe('one drawing with the graphics chip for a show', () => {
     expect(made[1].dispose).not.toHaveBeenCalled();
   });
 
+  it('taken away by the chip it says so until another is ready in its place, one that fails not', async () => {
+    const made = [drawing(), drawing(), drawing()] as const;
+    let n = 0;
+    const chip = oneChip('space', () => made[n++ as 0 | 1 | 2]);
+    expect(chip.lost()).toBe(false);
+    made[0].here();
+    await chip.ready([]);
+    expect(chip.lost()).toBe(false);
+    made[0].lost = true;
+    expect(chip.lost()).toBe(true);
+    made[1].fail();
+    await chip.ready([]);
+    expect(chip.lost()).toBe(true);
+    const third = chip.ready([]);
+    // Until then the show has the one that draws nothing any more, and with it its still.
+    expect(chip.here()).toBe(made[0]);
+    made[2].here();
+    await third;
+    expect(chip.here()).toBe(made[2]);
+    expect(chip.lost()).toBe(false);
+    expect(made.map((one) => one.dispose.mock.calls.length)).toEqual([1, 1, 0]);
+  });
+
   it('that fails is told once and given back; where there is no chip nothing is made', async () => {
     const one = drawing();
     const chip = oneChip('space', () => one);
