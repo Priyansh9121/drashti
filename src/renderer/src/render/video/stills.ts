@@ -181,6 +181,7 @@ async function drawStill(mediaId: string, signal: AbortSignal, attempt: number):
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('no canvas');
+    // eslint-disable-next-line no-restricted-properties -- how long the looking has taken: not a frame of the show
     const started = performance.now();
     ctx.drawImage(v, 0, 0, width, height);
     let best = litShare(ctx, width, height);
@@ -189,6 +190,7 @@ async function drawStill(mediaId: string, signal: AbortSignal, attempt: number):
       for (const share of FURTHER_IN) {
         const place = v.duration * share;
         if (place <= at) continue;
+        // eslint-disable-next-line no-restricted-properties -- as above
         if (performance.now() - started > LOOKING_MS) break;
         const there = once(v, 'seeked', signal);
         v.currentTime = place;

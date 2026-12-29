@@ -287,7 +287,7 @@ describe('MediaStore', () => {
         editReady: true,
         captions: [],
         // The deleted row stays out of its playlist.
-        row: { deleted_at: expect.any(String) },
+        row: { deleted_at: expect.any(String) as string },
       });
       // A copy still being made for the edit that went is taken by nobody.
       expect(t.db.prepare('SELECT video_edit_revision AS r FROM media WHERE id = ?').get(id)).toEqual({

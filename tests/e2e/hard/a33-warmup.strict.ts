@@ -246,9 +246,13 @@ async function unlikeAtRest(
 ) {
   const window = await app.browserWindow(page);
   return window.evaluate(
-    async (window, { over, drawing, box }) => {
+    async (window: Electron.BrowserWindow, { over, drawing, box }) => {
       const contents = window.webContents;
-      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const wait = (ms: number) =>
+        new Promise((resolve) => {
+          // eslint-disable-next-line no-restricted-syntax -- paces the pictures Main takes of the page
+          setTimeout(resolve, ms);
+        });
       const look = async () => {
         const image = await (box ? contents.capturePage(box) : contents.capturePage());
         const { width, height } = image.getSize();

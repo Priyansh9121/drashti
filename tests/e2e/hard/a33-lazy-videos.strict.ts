@@ -74,7 +74,9 @@ test('every video of the Media list has a real picture: black at its start, just
     'Placeholder dark throughout: black',
     'Placeholder plain: real',
   ];
-  let { app, userData } = await launchApp(env);
+  const launched = await launchApp(env);
+  const { userData } = launched;
+  let { app } = launched;
   try {
     let win = await operatorPage(app);
     await operatorReady(win);

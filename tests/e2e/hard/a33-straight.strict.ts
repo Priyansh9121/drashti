@@ -391,7 +391,9 @@ const offTheLine = (root: Element): string[] => {
   const CONTROL = 'button, input:not([type="hidden"]), select, [role="switch"], [role="slider"]';
   const out: string[] = [];
   const said = (el: Element) =>
-    `${el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? (el.textContent.trim().slice(0, 24) || el.tagName)}`;
+    el.getAttribute('data-testid') ??
+    el.getAttribute('aria-label') ??
+    (el.textContent.trim().slice(0, 24) || el.tagName);
   const seen = [...root.querySelectorAll<HTMLElement>(CONTROL)].filter(
     (el) =>
       !el.closest('[inert], [aria-hidden="true"]') &&
@@ -497,9 +499,9 @@ test('a hunt through every view at five sizes and in four colours, its names lon
       await sizeOperatorWindow(app, win, OWNER);
     };
     /** A view that cannot be opened is said, and the hunt goes on. */
-    const view = async (name: string, open: () => Promise<Locator | void>, close?: () => Promise<void>) => {
+    const view = async (name: string, open: () => Promise<unknown>, close?: () => Promise<void>) => {
       try {
-        await look(name, (await open()) ?? root);
+        await look(name, ((await open()) as Locator | undefined) ?? root);
         await close?.();
       } catch (error) {
         found.set(`${name}: not looked at: ${String(error).split('\n')[0] ?? ''}`, new Set(['-']));
