@@ -48,15 +48,19 @@ export function setMidiHandler(h: ((action: MidiAction) => void) | null): void {
 }
 
 let access: MIDIAccess | null = null;
-/** Each controller's last value, so one only acts as it rises past its middle. */
-const controllers = new Map<string, number>();
+/** Each device's controllers' last values, so one only acts as it rises past its middle. */
+const controllers = new Map<string, Map<number, number>>();
 
 function attach(): void {
   if (!access) return;
   const { settings } = useMidi.getState();
   const inputs = [...access.inputs.values()];
-  for (const input of inputs)
-    input.onmidimessage = input.name === settings.deviceName ? onMessage : learnOnly;
+  for (const input of inputs) {
+    const hear = input.name === settings.deviceName ? onMessage : seen;
+    input.onmidimessage = (e) => void hear(input.id, e);
+    // Pulled out while held down, it is never heard let go.
+    if (input.state !== 'connected') controllers.delete(input.id);
+  }
   useMidi.setState({
     devices: [...new Set(inputs.filter((i) => i.state === 'connected').map((i) => i.name ?? ''))].filter(
       Boolean,
@@ -66,34 +70,33 @@ function attach(): void {
 }
 
 /** A controller value: true only as it rises past its middle. */
-function rising(data: Uint8Array): boolean {
+function rising(deviceId: string, data: Uint8Array): boolean {
   const status = data[0] ?? 0;
   if ((status & 0xf0) !== 0xb0) return true;
-  const key = `${status & 0x0f}:${data[1] ?? 0}`;
-  const before = controllers.get(key) ?? 0;
+  const key = ((status & 0x0f) << 8) | (data[1] ?? 0);
+  const its = controllers.get(deviceId) ?? new Map<number, number>();
+  controllers.set(deviceId, its);
+  const before = its.get(key) ?? 0;
   const now = data[2] ?? 0;
-  controllers.set(key, now);
+  its.set(key, now);
   return before < 64 && now >= 64;
 }
 
-function seen(e: MIDIMessageEvent): MidiInput | null {
+/** Any device's message: seen (so Learn can say what came), acted on only by onMessage. */
+function seen(deviceId: string, e: MIDIMessageEvent): MidiInput | null {
   const data = e.data;
   if (!data) return null;
   // Every controller value is kept (a low one too), so the next rise past the middle counts.
-  const up = rising(data);
+  const up = rising(deviceId, data);
   const input = inputOf(data);
   if (!input || !up) return null;
   useMidi.setState({ last: input });
   return input;
 }
 
-/** Another device's message: only seen (so Learn can say what came), never acted on. */
-function learnOnly(e: MIDIMessageEvent): void {
-  seen(e);
-}
-
-function onMessage(e: MIDIMessageEvent): void {
-  const input = seen(e);
+/** The chosen device's. */
+function onMessage(deviceId: string, e: MIDIMessageEvent): void {
+  const input = seen(deviceId, e);
   if (!input) return;
   const s = useMidi.getState();
   if (s.learning) {
