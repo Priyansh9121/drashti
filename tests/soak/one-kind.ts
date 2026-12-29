@@ -318,6 +318,19 @@ export const KINDS: Record<string, Kind> = {
       await sleep(1500);
     },
   },
+  /** The long playlist's six videos by Next, each loaded ahead while the one before plays. */
+  nextVideos: {
+    times: 60,
+    warm: 6,
+    anHour: 10,
+    once: async (h, n) => {
+      const first = h.rows.length - h.pictures.length - h.videos.length;
+      if (n % h.videos.length === 0)
+        await must(h.win, { type: 'playItem', playlistId: h.playlist, itemId: pick(h.rows, first) });
+      else await must(h.win, { type: 'next' });
+      await sleep(1500);
+    },
+  },
   lowerThirds: {
     times: 45,
     warm: 12,
