@@ -148,6 +148,12 @@ export class BatchWriter {
       result = write();
       this.db.exec(`RELEASE ${name}`);
     } catch (error) {
+      // No room left on the drive: SQLite has rolled the whole group back by itself, its savepoints gone too.
+      if (!this.db.inTransaction) {
+        this.commit();
+        callbacks.failed?.(error);
+        return undefined;
+      }
       this.db.exec(`ROLLBACK TO ${name}`);
       this.db.exec(`RELEASE ${name}`);
       callbacks.failed?.(error);

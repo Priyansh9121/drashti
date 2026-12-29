@@ -132,6 +132,28 @@ describe('BatchWriter', () => {
     expect(db.inTransaction).toBe(false);
   });
 
+  it('when an item fills the drive, SQLite rolls the whole group back: the others are written again, once each (alpha.33)', () => {
+    const { db, batch, insert, names } = setup();
+    const said: string[] = [];
+    const tell = (name: string) => ({
+      committed: () => said.push(`${name} is in`),
+      failed: (error: unknown) => said.push(`${name}: ${String((error as { code?: unknown }).code)}`),
+    });
+    batch.write(insert('one'), tell('one'));
+    batch.write(insert('two'), tell('two'));
+    // SQLite's own limit answers as a full drive does.
+    db.pragma(`max_page_count = ${String(Number(db.pragma('page_count', { simple: true })) + 3)}`);
+    batch.write(() => {
+      insert('too big')();
+      db.prepare("UPDATE presentations SET notes = ? WHERE id = 'too big'").run('x'.repeat(200_000));
+    }, tell('too big'));
+    batch.write(insert('three'), tell('three'));
+    batch.commit();
+    expect(said).toEqual(['one is in', 'two is in', 'too big: SQLITE_FULL', 'three is in']);
+    expect(names()).toEqual(['one', 'three', 'two']);
+    expect(db.inTransaction).toBe(false);
+  });
+
   it('commits failure records written during the retries too', () => {
     const { db, batch, insert, names } = setup();
     db.pragma('defer_foreign_keys = ON');

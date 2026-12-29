@@ -121,6 +121,26 @@ describe('runImport', () => {
     expect(t.db.prepare('SELECT playable FROM media WHERE id = ?').pluck().get(originalId)).toBe(1);
   });
 
+  it('a song that fills the drive is said so, and costs the songs beside it nothing: each in once, as the report says (alpha.33)', async () => {
+    const t = setup();
+    t.write('A.txt', SONG_A);
+    t.write('B.txt', 'Placeholder line of a very long song\n\n'.repeat(1500));
+    t.write('C.txt', SONG_B);
+    t.db.pragma('cache_size = 10');
+    // SQLite's own limit answers as a full drive does.
+    const pages = () => Number(t.db.pragma('page_count', { simple: true }));
+    t.db.pragma(`max_page_count = ${String(pages() + 60)}`);
+    const { report, summary } = await t.run([t.source], {}, { batchBudgetMs: 60_000 });
+    expect(names(t.db)).toEqual(['A', 'C']);
+    expect(report?.items.map((i) => [i.name, i.outcome])).toEqual([
+      ['A', 'imported'],
+      ['B', 'failed'],
+      ['C', 'imported'],
+    ]);
+    expect(report?.items[1]?.message).toMatch(/^Could not write this presentation\. .*(?:room|full|space)/u);
+    expect(summary.totals.presentations).toBe(2);
+  });
+
   it('gives way between files when the main process waits to write, its group committed (Session 16)', async () => {
     const t = setup();
     for (let i = 1; i <= 4; i++)
