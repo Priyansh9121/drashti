@@ -148,7 +148,9 @@ export function saveThenGo(): void {
   if (!asking) return;
   useStudio.setState({ asking: null });
   void save().then((kept) => {
-    if (kept) asking.then();
+    // Changed while it saved: asked about that too, before it goes.
+    if (kept !== null && isDirty(useStudio.getState())) useStudio.setState({ asking });
+    else if (kept !== null) asking.then();
     else keptOpen(asking);
   });
 }
@@ -160,7 +162,11 @@ export function throwAway(): void {
   asking?.then();
 }
 
+/** Goes up as another is opened: a save answered since was not of the one open now. */
+let loads = 0;
+
 function load(lt: LowerThird | null): void {
+  loads++;
   const draft = lt ? inputOf(lt) : fresh();
   useStudio.setState((s) => ({
     id: lt?.id ?? null,
@@ -209,18 +215,20 @@ export function playAgain(): void {
   useStudio.setState((s) => ({ play: s.play + 1 }));
 }
 
-/** Save what is open: true when it was kept. */
-export async function save(): Promise<boolean> {
+/** Save what is open: its id when it was kept, else null. */
+export async function save(): Promise<string | null> {
   const s = useStudio.getState();
+  const load = loads;
   useStudio.setState({ saving: true });
   const result = await window.drashti.lowerThirds.save(s.id, s.draft);
   useStudio.setState({ saving: false });
   if (!result.ok) {
     useStudio.setState({ problem: result.message });
-    return false;
+    return null;
   }
-  useStudio.setState({ id: result.id, saved: s.draft, problem: null });
-  return true;
+  // Another opened meanwhile stays itself: with this one's id, its next Save went over this one.
+  if (load === loads) useStudio.setState({ id: result.id, saved: s.draft, problem: null });
+  return result.id;
 }
 
 /** Show the one open on the screens (saved first when it has changes), or hide it when it is up. */
@@ -231,8 +239,7 @@ export async function showOrHide(up: boolean): Promise<void> {
     return;
   }
   const s = useStudio.getState();
-  if ((isDirty(s) || s.id === null) && !(await save())) return;
-  const id = useStudio.getState().id;
+  const id = isDirty(s) || s.id === null ? await save() : s.id;
   if (id === null) return;
   const shown = await window.drashti.lowerThirds.show(id);
   if (!shown.ok) useStudio.setState({ problem: shown.message });
