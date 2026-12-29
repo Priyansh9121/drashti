@@ -359,6 +359,7 @@ function Thumb({ picture, size }: { picture: Shown | undefined; size: 'card' | '
     >
       {picture?.kind === 'slide' ? (
         <PlacedInParent
+          sameFrame
           content={picture.slide}
           mode={card && ground === null ? 'fill' : 'fit'}
           className={ground === null ? 'absolute inset-0' : 'today-whole'}

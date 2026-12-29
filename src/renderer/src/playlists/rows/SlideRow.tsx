@@ -397,7 +397,7 @@ function useRowBody({
           data-slide-preview
         >
           {background && behind?.kind === 'media' && <CueBackground cue={background} background={behind} />}
-          <PlacedInParent content={info.slide} mode="fit" className="absolute inset-0">
+          <PlacedInParent sameFrame content={info.slide} mode="fit" className="absolute inset-0">
             <OversetWatch onChange={setOver}>
               <SlideView slide={info.slide} media="still" />
             </OversetWatch>

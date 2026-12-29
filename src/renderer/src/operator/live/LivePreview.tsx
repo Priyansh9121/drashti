@@ -236,7 +236,7 @@ export function LivePreview({
       {/* The same scene as the outputs: if it fails as it draws, the preview is black (the rest of
             the window carries on) and tries again with the next change (Session 23). */}
       <SceneBoundary resetKey={rev} fallbackClassName={cx(pictureBox, 'bg-black')}>
-        <PlacedInParent content={canvas} mode="fit" className={pictureBox}>
+        <PlacedInParent sameFrame content={canvas} mode="fit" className={pictureBox}>
           {/* Marked as to come meanwhile: the opening never holds for it. */}
           {warming && !asked && <div hidden data-warm-up={LIVE_WAITS} />}
           {warming && asked && (

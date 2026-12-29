@@ -72,6 +72,7 @@ export function PlacedInParent({
   style,
   clip = true,
   wholePixels = false,
+  sameFrame = false,
 }: {
   content: Size;
   mode: ScalingMode;
@@ -83,9 +84,11 @@ export function PlacedInParent({
   clip?: boolean;
   /** A screen's whole picture on whole pixels (Placed). */
   wholePixels?: boolean;
+  /** The operator window's: never behind its box while that window is made larger or smaller (useElementSize). */
+  sameFrame?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const box = useElementSize(ref, fractional);
+  const box = useElementSize(ref, fractional, sameFrame);
   return (
     <div
       ref={ref}

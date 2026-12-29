@@ -49,7 +49,7 @@ export function NextPicture({ next }: { next: UpNext | null }) {
               fit={next.background.fit}
             />
           )}
-          <PlacedInParent content={next.slide} mode="fit" className="absolute inset-0">
+          <PlacedInParent sameFrame content={next.slide} mode="fit" className="absolute inset-0">
             {/* A deck's slide (Session 54, C2): as the step Next shows ends. */}
             <SlideView
               slide={languageView(deckSlideAt(next.slide, next.step ?? 0), shownAs?.languages ?? null)}

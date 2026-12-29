@@ -254,7 +254,7 @@ export function ItemPicture({ item }: { item: PlaylistItemInfo }) {
   if (item.kind === 'presentation' && slide)
     return (
       <span className={PICTURE_BOX} data-item-preview data-a11y-picture aria-hidden="true">
-        <PlacedInParent content={slide} mode="fit" className="absolute inset-0">
+        <PlacedInParent sameFrame content={slide} mode="fit" className="absolute inset-0">
           <SlideView slide={slide} media="still" />
         </PlacedInParent>
       </span>
