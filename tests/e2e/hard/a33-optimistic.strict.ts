@@ -164,7 +164,7 @@ interface Seen {
   lostAt: number;
   on: boolean;
 }
-type Watch = typeof globalThis & { a33seen?: Seen };
+type Watch = typeof globalThis & { a33seen?: Seen; a33values?: string[] };
 
 const watch = (win: Page, wanted: Wanted) =>
   win.evaluate((wanted) => {
@@ -471,7 +471,7 @@ test('the operator’s lists and switches change at once, and go back when Main 
     const values = win.evaluate(
       () =>
         new Promise<string[]>((done) => {
-          const seen: string[] = [];
+          const seen: string[] = ((globalThis as Watch).a33values = []);
           const from = performance.now();
           const step = () => {
             const at = document.querySelector<HTMLInputElement>('[data-testid="sound-level-audio-slider"]');
@@ -482,6 +482,8 @@ test('the operator’s lists and switches change at once, and go back when Main 
           step();
         }),
     );
+    // Looked at from before the press: a quick computer had moved it by the first look.
+    await win.waitForFunction(() => ((globalThis as Watch).a33values?.length ?? 0) > 0);
     await win.keyboard.press('Home');
     const moved = await values;
     await meet(app, null);
