@@ -1,4 +1,5 @@
-import type { DragEvent } from 'react';
+import { memo, type DragEvent } from 'react';
+import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
 import { formatDuration } from '../../../../shared/words/format';
 import { actionFor, LIBRARY_KEYMAP } from '../../../../shared/controls/keymap';
 import { fileMenuProps } from '../../files/FileMenu';
@@ -27,6 +28,116 @@ const takes = (event: DragEvent): boolean => {
   return hasFiles(event) || (kind !== null && kind !== 'slide');
 };
 
+const markBeforeMenu = (id: string) => {
+  if (!usePlaylists.getState().marked.includes(id)) clickItem(id, { toggle: false, range: false });
+};
+
+/** What is dropped on the playlist `openId`: before its row `at`, or after them all. */
+const dropAt = (event: DragEvent, openId: string, at: number | null) => {
+  if (!takes(event)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (hasFiles(event)) {
+    void importIntoPlaylist(openId, at, droppedPaths(event));
+  } else if (dragKind(event) === 'items') {
+    void moveItems(droppedIds(event, 'items'), at ?? usePlaylists.getState().items.length);
+  } else {
+    void addFromLibrary(openId, at, droppedItems(event));
+  }
+};
+
+/** One of its rows, drawn again only when it changed: each choice and each row out had drawn all 2,000 (alpha.33). */
+const QueueRow = memo(function QueueRow({
+  item,
+  openId,
+  platform,
+  marked,
+  shown,
+}: {
+  item: PlaylistItemInfo;
+  openId: string;
+  platform: string;
+  marked: boolean;
+  shown: boolean;
+}) {
+  const identity = playlistIdentity(item);
+  const duration = item.kind === 'media' ? (item.playingMs ?? item.durationMs) : null;
+  const description =
+    item.kind === 'presentation'
+      ? `${item.deck ? 'Deck' : 'Presentation'}${item.slideCount === undefined ? '' : ` · ${plural(item.slideCount, 'slide')}`}`
+      : item.kind === 'media'
+        ? item.media
+        : item.kind === 'shastra'
+          ? 'Books'
+          : item.kind === 'input'
+            ? 'Video input'
+            : item.kind === 'placeholder'
+              ? 'Slot'
+              : 'Header';
+  const menu = fileMenuProps(
+    () => playlistRow(item, openId),
+    () => {
+      markBeforeMenu(item.id);
+    },
+  );
+  return (
+    <li>
+      <button
+        {...menu}
+        type="button"
+        draggable
+        data-show-control
+        data-queue-item={item.id}
+        data-item-kind={item.kind}
+        aria-current={shown ? 'true' : undefined}
+        aria-pressed={marked}
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+        title={`${itemName(item)} · ${description}`}
+        onClick={(event) => {
+          clickCard(item, event, platform);
+        }}
+        onKeyDown={(event) => {
+          menu.onKeyDown(event);
+          if (event.defaultPrevented) return;
+          if (isRemoveKey(event, platform)) {
+            event.preventDefault();
+            markBeforeMenu(item.id);
+            requestRemoveMarkedItems();
+            return;
+          }
+          const action = actionFor(event.nativeEvent, platform, LIBRARY_KEYMAP);
+          if (action === 'moveItemUp' || action === 'moveItemDown') {
+            event.preventDefault();
+            void moveItemBy(item.id, action === 'moveItemUp' ? -1 : 1);
+          }
+        }}
+        onDragStart={(event) => {
+          const ours = usePlaylists.getState().marked.includes(item.id);
+          startDrag(event, 'items', ours ? markedItems().map((row) => row.id) : [item.id]);
+          if (!ours)
+            afterDrag(() => {
+              clickItem(item.id, { toggle: false, range: false });
+            });
+        }}
+        onDrop={(event) => {
+          dropAt(
+            event,
+            openId,
+            usePlaylists.getState().items.findIndex((i) => i.id === item.id),
+          );
+        }}
+      >
+        {identity !== null && <PlaylistIdentityDot id={identity} />}
+        <span className="arrangement-queue-name">{itemName(item)}</span>
+        <span className="sr-only"> · {description}</span>
+        {duration !== null && duration !== undefined && (
+          <span className="arrangement-queue-duration">{formatDuration(duration)}</span>
+        )}
+      </button>
+    </li>
+  );
+});
+
 /** An added view of the same open playlist; the middle keeps its complete commands and slide surface. */
 export function PlaylistQueue({ platform }: { platform: string }) {
   const openId = usePlaylists((state) => state.openId);
@@ -37,22 +148,7 @@ export function PlaylistQueue({ platform }: { platform: string }) {
   const marked = usePlaylists((state) => state.marked);
   const selected = useLibrary((state) => (state.item?.playlistId === openId ? state.item.id : null));
   if (openId === null) return null;
-
-  const markBeforeMenu = (id: string) => {
-    if (!usePlaylists.getState().marked.includes(id)) clickItem(id, { toggle: false, range: false });
-  };
-  const dropAt = (event: DragEvent, at: number | null) => {
-    if (!takes(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (hasFiles(event)) {
-      void importIntoPlaylist(openId, at, droppedPaths(event));
-    } else if (dragKind(event) === 'items') {
-      void moveItems(droppedIds(event, 'items'), at ?? items.length);
-    } else {
-      void addFromLibrary(openId, at, droppedItems(event));
-    }
-  };
+  const chosen = new Set(marked);
 
   return (
     <section
@@ -65,7 +161,7 @@ export function PlaylistQueue({ platform }: { platform: string }) {
         event.stopPropagation();
       })}
       onDrop={(event) => {
-        dropAt(event, null);
+        dropAt(event, openId, null);
       }}
     >
       <div data-list-band="playlist" className="arrangement-list-band sr-only">
@@ -81,80 +177,16 @@ export function PlaylistQueue({ platform }: { platform: string }) {
         <span>{plural(items.length, 'item')}</span>
       </div>
       <ul aria-label={`Items in ${node?.name ?? 'the playlist'}`}>
-        {items.map((item, index) => {
-          const identity = playlistIdentity(item);
-          const duration = item.kind === 'media' ? (item.playingMs ?? item.durationMs) : null;
-          const description =
-            item.kind === 'presentation'
-              ? `${item.deck ? 'Deck' : 'Presentation'}${item.slideCount === undefined ? '' : ` · ${plural(item.slideCount, 'slide')}`}`
-              : item.kind === 'media'
-                ? item.media
-                : item.kind === 'shastra'
-                  ? 'Books'
-                  : item.kind === 'input'
-                    ? 'Video input'
-                    : item.kind === 'placeholder'
-                      ? 'Slot'
-                      : 'Header';
-          const menu = fileMenuProps(
-            () => playlistRow(item, openId),
-            () => {
-              markBeforeMenu(item.id);
-            },
-          );
-          return (
-            <li key={item.id}>
-              <button
-                {...menu}
-                type="button"
-                draggable
-                data-show-control
-                data-queue-item={item.id}
-                data-item-kind={item.kind}
-                aria-current={selected === item.id ? 'true' : undefined}
-                aria-pressed={marked.includes(item.id)}
-                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                title={`${itemName(item)} · ${description}`}
-                onClick={(event) => {
-                  clickCard(item, event, platform);
-                }}
-                onKeyDown={(event) => {
-                  menu.onKeyDown(event);
-                  if (event.defaultPrevented) return;
-                  if (isRemoveKey(event, platform)) {
-                    event.preventDefault();
-                    markBeforeMenu(item.id);
-                    requestRemoveMarkedItems();
-                    return;
-                  }
-                  const action = actionFor(event.nativeEvent, platform, LIBRARY_KEYMAP);
-                  if (action === 'moveItemUp' || action === 'moveItemDown') {
-                    event.preventDefault();
-                    void moveItemBy(item.id, action === 'moveItemUp' ? -1 : 1);
-                  }
-                }}
-                onDragStart={(event) => {
-                  const ours = usePlaylists.getState().marked.includes(item.id);
-                  startDrag(event, 'items', ours ? markedItems().map((row) => row.id) : [item.id]);
-                  if (!ours)
-                    afterDrag(() => {
-                      clickItem(item.id, { toggle: false, range: false });
-                    });
-                }}
-                onDrop={(event) => {
-                  dropAt(event, index);
-                }}
-              >
-                {identity !== null && <PlaylistIdentityDot id={identity} />}
-                <span className="arrangement-queue-name">{itemName(item)}</span>
-                <span className="sr-only"> · {description}</span>
-                {duration !== null && duration !== undefined && (
-                  <span className="arrangement-queue-duration">{formatDuration(duration)}</span>
-                )}
-              </button>
-            </li>
-          );
-        })}
+        {items.map((item) => (
+          <QueueRow
+            key={item.id}
+            item={item}
+            openId={openId}
+            platform={platform}
+            marked={chosen.has(item.id)}
+            shown={selected === item.id}
+          />
+        ))}
       </ul>
     </section>
   );
