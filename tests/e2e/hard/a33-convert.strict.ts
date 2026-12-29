@@ -13,6 +13,7 @@ import {
   type PageGlobals,
   relaunchApp,
 } from '../helpers/helpers';
+import { CONVERTING_DIR } from '../../../src/main/import/media/media-store';
 import { logText } from '../helpers/log-lines';
 import { type Proc, stillRunning, under } from '../helpers/processes';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
@@ -62,12 +63,25 @@ const conversions = (win: Page) =>
 const mainOf = (app: ElectronApplication) => app.evaluate(() => process.pid);
 /** The FFmpegs under this Drashti: the shell that starts one counts once it has become it. */
 const ffmpegs = (root: number): Proc[] => under(root).filter((p) => /ffmpeg/iu.test(p.name));
-/** The threads each FFmpeg was given, by its own command (not told on Windows). */
-const threadsOf = (procs: Proc[]): string[][] =>
-  procs.map(({ pid }) => {
-    const said = spawnSync('ps', ['-ww', '-o', 'args=', '-p', String(pid)], { encoding: 'utf8' }).stdout;
-    return [...said.matchAll(/ -(?:filter_)?threads (\d+)/gu)].map(([, n]) => n ?? '');
-  });
+/** The command a process was started with. */
+function commandOf({ pid }: Proc): string {
+  if (process.platform !== 'win32')
+    return spawnSync('ps', ['-ww', '-o', 'args=', '-p', String(pid)], { encoding: 'utf8' }).stdout;
+  const env = { ...process.env };
+  delete env['PSModulePath'];
+  const ask = `(Get-CimInstance Win32_Process -Filter 'ProcessId=${String(pid)}').CommandLine`;
+  return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ask], {
+    ...{ encoding: 'utf8', env },
+  }).stdout;
+}
+/** The conversion's own FFmpeg: a song's or a video's loudness is measured after an import by another. */
+const converters = (root: number) =>
+  ffmpegs(root)
+    .map((p) => ({ ...p, command: commandOf(p) }))
+    .filter(({ command }) => command.includes(CONVERTING_DIR));
+/** The threads its reading, its filters and its encoding were given. */
+const threadsOf = (procs: { command: string }[]): string[][] =>
+  procs.map(({ command }) => [...command.matchAll(/ -(?:filter_)?threads (\d+)/gu)].map(([, n]) => n ?? ''));
 /** How long ago somebody touched this computer, as Drashti is told (s). */
 const idleFor = (app: ElectronApplication, seconds: number) =>
   app.evaluate(({ powerMonitor }, s) => {
@@ -106,17 +120,18 @@ test('a long video an import converts: one core while somebody is there, a save 
   const [, clipId = '', ...pictureIds] = await importAndGetIds(win, [old, clip, ...pictures]);
   const progress = async () => (await conversions(win))[0]?.progress ?? 0;
   await expect.poll(progress, { timeout: 60_000 }).toBeGreaterThan(0.001);
-  const [first] = ffmpegs(main);
+  const [first, ...more] = converters(main);
   expect(first).toBeDefined();
-  if (process.platform !== 'win32') expect(threadsOf(ffmpegs(main))[0]).not.toContain('1');
+  expect(more).toEqual([]);
+  expect(threadsOf(first ? [first] : [])[0]).not.toContain('1');
 
   // Somebody comes back: on one, begun again once.
   await idleFor(app, 0);
   await expect
-    .poll(() => ffmpegs(main).filter((p) => p.pid !== first?.pid).length, { timeout: 20_000 })
-    .toBe(1);
+    .poll(() => converters(main).map(({ pid }) => pid !== first?.pid), { timeout: 20_000 })
+    .toEqual([true]);
   await expect.poll(progress, { timeout: 60_000 }).toBeGreaterThan(0.001);
-  if (process.platform !== 'win32') expect(threadsOf(ffmpegs(main))).toEqual([['1', '1', '1']]);
+  expect(threadsOf(converters(main))).toEqual([['1', '1', '1']]);
 
   // Save as MP4… is done long before the conversion could be.
   const out = join(dir, 'Saved');
@@ -175,7 +190,7 @@ test('a long video an import converts: one core while somebody is there, a save 
   // Cleared, it goes on; Drashti stopped dead then, and started again: none left, and it begins again by itself.
   await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
   await expect.poll(progress, { timeout: 60_000 }).toBeGreaterThan(0.001);
-  const running = ffmpegs(main);
+  const running = converters(main);
   expect(running).toHaveLength(1);
   await killMainOnly(app);
   const again = await relaunchApp(userData, env);
