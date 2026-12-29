@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { controls30 } from '../../../../../shared/lower-thirds/templates/lower-third-controls';
 import {
   lowerThirdDesign30,
@@ -8,6 +8,7 @@ import {
 import type { LowerThirdLook } from '../../../../../shared/lower-thirds/lower-thirds';
 import { useFontArrivals } from '../../letters/font-arrivals';
 import { textLang } from '../../letters/lang';
+import { letGoWhenGone } from '../max/gpu-release';
 import { ltFontArrivals29 } from '../motion/lt-motion-overlay-29';
 import { ReadingPlane } from '../ReadingPlane';
 import { clamp, easeInOut, easeOut, mix, part, smooth, type FilmColours, type FilmFrame } from './film';
@@ -76,6 +77,14 @@ export function FilmLowerThird({
   const design = lowerThirdDesign30(id);
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const drawnOn = useCallback((el: HTMLCanvasElement | null) => {
+    canvas.current = el;
+    const gone = letGoWhenGone(el);
+    return () => {
+      canvas.current = null;
+      gone?.();
+    };
+  }, []);
   const card = useRef<HTMLDivElement>(null);
   const stage = useRef<ReturnType<typeof takeFilmStage>>(null);
   const typed = look.designTypography === false;
@@ -333,7 +342,7 @@ export function FilmLowerThird({
       >
         <div style={{ position: 'relative', flex: 'none', width: u(wide), height: u(high) }}>
           <canvas
-            ref={canvas}
+            ref={drawnOn}
             style={{
               position: 'absolute',
               left: u(-ahead),

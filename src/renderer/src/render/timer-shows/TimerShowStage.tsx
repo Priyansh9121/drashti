@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { drawsWithoutChip } from '../lower-third/chipless';
+import { letGoWhenGone } from '../lower-third/max/gpu-release';
 import { clockHeld, engineNow, onClockJump } from '../timer/clock';
 import { usePageReducedMotion } from '../slide/page-reduced-motion';
 import { hidden } from '../warm-up/when-still';
@@ -285,6 +286,7 @@ export function TimerShowStage({
       cancelAnimationFrame(frame);
     };
   }, [show, paint, frameAt, still, covered]);
+  useEffect(() => letGoWhenGone(ref.current), []);
   return (
     <canvas ref={ref} data-timer-show={show} aria-hidden="true" style={{ display: 'block', width, height }} />
   );
