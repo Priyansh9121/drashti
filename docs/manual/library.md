@@ -129,9 +129,11 @@ Good to know about it:
 **How:**
 
 1. Right-click the row (on a Mac, Control-click it too). With the keyboard, press **Shift+F10** (**Fn+Shift+F10** on a Mac laptop); on a touch screen, hold a finger on it.
-2. Choose what you need, such as **Rename…** or **Show in Finder** (**Show in Explorer** on Windows). It shows the file you imported while that is still there, else a copy with its real name in the folder **Files to take**: copy or move it where you like, the library keeps its own. Drashti empties that folder when it next starts, but for a copy you have changed.
+2. Choose what you need, such as **Rename…** or **Show in Finder** (**Show in Explorer** on Windows).
 3. **Delete…** asks first only when the file is on the screens or used.
 4. Press **Cmd+Z** (Ctrl+Z) to undo it.
+
+**Show in Finder** shows the file you imported while that is still there, else a copy with its real name in the folder **Files to take**. Copy or move it where you like: the library keeps its own. Drashti empties that folder when it next starts, but for a copy you have changed.
 
 A presentation's menu in the library also has **Print words…** and **Save words as PDF…** (Pro Mode): a sheet for the singers with its words group by group (Verse, Chorus…), each slide's lines in its languages in its own order, and a kirtan's kavi and raag under its name. Use them when nothing is up, on air or recording.
 

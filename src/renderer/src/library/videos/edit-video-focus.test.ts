@@ -45,6 +45,7 @@ vi.mock('react', async (original) => ({
       state.value = typeof update === 'function' ? (update as (v: unknown) => unknown)(state.value) : update;
     return [state.value, (value: unknown) => state.updates.push(value)];
   },
+  useId: () => (current.slots[current.cursor++] ??= 'an id'),
   useRef: (initial: unknown) => (current.slots[current.cursor++] ??= { current: initial }),
   useEffect: (run: Effect, deps?: readonly unknown[]) => effect('passive', run, deps),
   useLayoutEffect: (run: Effect, deps?: readonly unknown[]) => effect('layout', run, deps),

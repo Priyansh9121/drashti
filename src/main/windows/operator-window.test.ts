@@ -145,6 +145,7 @@ describe('its first show', () => {
       });
       const { win, ready } = made();
       ready();
+      operatorDrawn(win.webContents as never);
       expect(win.show).not.toHaveBeenCalled();
       win.gone = gone;
       show();
