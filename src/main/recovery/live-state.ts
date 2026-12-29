@@ -1,7 +1,7 @@
 import { type SavedVideoCue, savedVideoCueSchema, savedVideoCue } from './video-cue';
 import { pipLayoutSchema } from '../../shared/pip/pip-layouts';
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { z } from 'zod';
@@ -499,6 +499,12 @@ export interface StartupRecovery {
   tooOld: SavedLive | null;
 }
 
+/**
+ * The time a saved show is given (s; in 2001) by a quit on purpose whose mark could not be written (alpha.33): a full
+ * drive, or a scanner holding the mark on Windows, still takes that, and the next start put the show back in the hall.
+ */
+const QUIT_TIME = 1e9;
+
 type Saved = z.infer<typeof savedSchema>;
 
 /** The show as saved last, or as kept before it where that save was torn (a power cut); null when neither can be read. */
@@ -518,6 +524,7 @@ function readSaved(files: RecoveryFiles): Saved | null {
  * Drashti always saved a show it put back after a crash, so the show's own run had quit cleanly too.
  */
 function quitCleanly(files: RecoveryFiles, saved: Saved): boolean {
+  if (statSync(files.state, { throwIfNoEntry: false })?.mtimeMs === QUIT_TIME * 1000) return true;
   const mark = markSchema.safeParse(readJson(files.cleanMark));
   if (!mark.success) return false;
   if (mark.data.session === saved.session) return true;
@@ -917,6 +924,11 @@ export class LiveStateWriter {
       renameThroughLock(partial, this.files.cleanMark);
     } catch (error) {
       this.options.log?.(`Could not mark a clean quit: ${(error as Error).message}`);
+      try {
+        utimesSync(this.files.state, QUIT_TIME, QUIT_TIME);
+      } catch {
+        // The next start takes it for a crash, as it did before.
+      }
     }
   }
 }

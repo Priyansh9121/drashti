@@ -1289,6 +1289,21 @@ describe('how the last run ended', () => {
     expect(readdirSync(dir).sort()).toEqual(['live-state.clean', 'live-state.json']);
   });
 
+  it('a quit on purpose whose mark cannot be written (a full drive) is no crash: nothing comes back; the next run’s crash is one (alpha.33)', async () => {
+    const full = { ...files, cleanMark: join(dir, 'no room', 'live-state.clean') };
+    const writer = new LiveStateWriter(full, { throttleMs: 5 });
+    writer.start(live());
+    await saved(writer, live());
+    writer.markClean();
+    expect(startupRecovery(full)).toMatchObject({ cleanQuit: true, putBack: null });
+    const next = new LiveStateWriter(full, { throttleMs: 5 });
+    next.start(live());
+    await saved(next, live());
+    next.stop();
+    expect(startupRecovery(full)).toMatchObject({ cleanQuit: false, recentStop: true });
+    expect(startupRecovery(full).putBack?.slide?.slideIndex).toBe(2);
+  });
+
   it('cannot put back a show whose time it cannot read', async () => {
     const first = await begin();
     await saved(first, live());
