@@ -44,6 +44,7 @@ import {
   fileNameOf,
   isNetworkPath,
   mayLookAt,
+  nameKey,
   notOpenedShare,
   pathFromReference,
   resolveMedia,
@@ -662,7 +663,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   const pointed = new Set<string>();
   const remember = (where: Where, file: ScannedFile, id: string) => {
     written.byPath.set(normalizePath(where.sourcePath), id);
-    written.byName.set(basename(file.path).toLowerCase(), id);
+    written.byName.set(nameKey(basename(file.path)), id);
   };
 
   // ---- media ------------------------------------------------------------------
@@ -1863,7 +1864,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       if (item.path) {
         const byPath = written.byPath.get(normalizePath(item.path));
         if (byPath) return byPath;
-        const byName = written.byName.get(fileNameOf(item.path).toLowerCase());
+        const byName = written.byName.get(nameKey(fileNameOf(item.path)));
         if (byName) return byName;
         return presentations.findBySourceFile(kind, item.path);
       }
@@ -1872,7 +1873,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const id = known();
     if (id || !item.path) return id;
     // Not imported yet: look for the file (its original path, then by name in the imported folders).
-    const name = fileNameOf(item.path).toLowerCase();
+    const name = nameKey(fileNameOf(item.path));
     // A presentation on another computer is never opened (security PATH-3), nor one in a folder macOS mounts from
     // another computer outside the playlist's own, the one chosen and their shares (sec27c SHOULD-2, O19 A): only one of
     // its name found here.
@@ -2252,7 +2253,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const map = new Map<string, ScannedFile[]>();
     for (const f of files) {
       if (f.format !== 'pp6' && f.format !== 'pp7' && f.format !== 'text') continue;
-      const key = basename(f.path).toLowerCase();
+      const key = nameKey(basename(f.path));
       map.set(key, [...(map.get(key) ?? []), f]);
     }
     return map;

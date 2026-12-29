@@ -2,6 +2,7 @@ import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nfc } from '../../../shared/words/nfc';
 
 /*
  * Finding the media file a presentation names (PLAN.md 4.4). In order:
@@ -16,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 export interface MediaLookup {
   /** Folders to try for a file of the same name, nearest first. */
   nearby: readonly string[];
-  /** Lower-case file name -> paths, from scanning the imported folders. */
+  /** File name (nameKey) -> paths, from scanning the imported folders. */
   byName: ReadonlyMap<string, readonly string[]>;
   isFile?: (path: string) => boolean;
   /** Folders the operator opened besides `nearby` (the folder chosen to import): a mount there is already open. */
@@ -176,10 +177,17 @@ export function fileNameOf(reference: string): string {
   return path.split(/[\\/]/u).pop() ?? path;
 }
 
+/**
+ * A file's name as it is looked up: in any case and, as a Mac's drive has it, an accent in either of Unicode's two
+ * spellings: a file unzipped or copied over may be spelled one way, and the presentation naming it the other.
+ */
+export const nameKey = (name: string, platform: NodeJS.Platform = process.platform): string =>
+  (platform === 'darwin' ? nfc(name) : name).toLowerCase();
+
 /** The folder name just above the file, to break ties between files with the same name. */
 function parentNameOf(path: string): string {
   const parts = path.split(/[\\/]/u);
-  return (parts[parts.length - 2] ?? '').toLowerCase();
+  return nameKey(parts[parts.length - 2] ?? '');
 }
 
 export function resolveMedia(reference: string, lookup: MediaLookup): Resolved | null {
@@ -198,7 +206,7 @@ export function resolveMedia(reference: string, lookup: MediaLookup): Resolved |
     const candidate = join(dir, name);
     if (isFile(candidate)) return { path: candidate, how: 'nearby', alternatives: 0 };
   }
-  const found = lookup.byName.get(name.toLowerCase()) ?? [];
+  const found = lookup.byName.get(nameKey(name)) ?? [];
   if (found.length === 0) return null;
   const parent = parentNameOf(original);
   const best = found.find((p) => parentNameOf(p) === parent) ?? found[0];

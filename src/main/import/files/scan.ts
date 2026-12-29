@@ -7,6 +7,7 @@ import { IMAGE_EXTENSIONS, SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from '../../../s
 import { PICTURE_EXTENSIONS, pictureSourceOf } from '../../../shared/slides/pictures';
 import { folderEntries, type FolderEntry } from '../../files/folder-entries';
 import { fileProblem } from '../../plain-errors';
+import { nameKey } from '../media/media-resolver';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
 
 export type MediaKind = 'image' | 'video' | 'audio';
@@ -90,7 +91,7 @@ export interface ScanResult {
   missing: { path: string; message: string }[];
   /** Folder entries refused at the containment boundary, named in the import report. */
   skipped: { path: string; message: string }[];
-  /** Lower-case file name -> paths, for every media file found (for relinking by name). */
+  /** File name (nameKey) -> paths, for every media file found (for relinking by name). */
   mediaByName: Map<string, string[]>;
   /** True when the scan stopped at the file limit. */
   truncated: boolean;
@@ -140,7 +141,7 @@ export async function scanPaths(paths: readonly string[], options: ScanOptions =
     const format = formatOf(path);
     result.files.push({ path, size, format, ...(folderRoot === undefined ? {} : { folderRoot }) });
     if (format === 'media') {
-      const key = basename(path).toLowerCase();
+      const key = nameKey(basename(path));
       const list = result.mediaByName.get(key) ?? [];
       list.push(path);
       result.mediaByName.set(key, list);

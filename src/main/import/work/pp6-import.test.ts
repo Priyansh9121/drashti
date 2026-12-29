@@ -560,6 +560,37 @@ describe('importing ProPresenter 6 files', () => {
     ]);
   });
 
+  it('on a Mac, finds a file whose name spells its accents in Unicode’s other way, as its drive does (alpha.33)', async () => {
+    const t = setup();
+    const here = (name: string) => name.normalize('NFD');
+    const named = (name: string) => name.normalize('NFC');
+    const slide = {
+      background: { path: `/Volumes/OldMac/${named('Namūnā Loop.mov')}`, kind: 'video' as const, loop: true },
+    };
+    t.write(here('Songs/Namūnā.pro6'), hymn({ groups: [{ name: 'Verse', uuid: 'G', slides: [slide] }] }));
+    t.write(here('Films/Namūnā Loop.mov'), 'placeholder video');
+    t.write(
+      'Lists/Default.pro6pl',
+      pp6Playlist([
+        {
+          name: 'Sunday',
+          entries: [{ document: `/Users/mandir/${named('Namūnā.pro6')}`, name: 'Placeholder' }],
+        },
+      ]),
+    );
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' });
+    try {
+      const { report } = await t.run([t.source]);
+      const codes = report?.items.flatMap((i) => i.issues.map((issue) => issue.code));
+      expect(codes).not.toContain('missing-media');
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
+    }
+    const sunday = t.playlists.list().find((p) => p.name === 'Sunday');
+    expect(t.playlists.items(sunday?.id ?? '')).toMatchObject([{ kind: 'presentation' }]);
+  });
+
   it('unpacks a bundle, imports what is inside with its media, and cleans up', async () => {
     const t = setup();
     const bundle = t.write(
