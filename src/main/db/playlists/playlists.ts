@@ -1119,6 +1119,17 @@ export class PlaylistRepo {
     return gone.length;
   }
 
+  /** Every playlist's and folder's id, never a template's or a deleted one's: what the log says is there. */
+  idsNow(): { id: string; isFolder: boolean }[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT id, is_folder FROM playlists WHERE deleted_at IS NULL AND is_template = 0 ORDER BY position, rowid',
+        )
+        .all() as { id: string; is_folder: number }[]
+    ).map((r) => ({ id: r.id, isFolder: r.is_folder === 1 }));
+  }
+
   /** Mark a plain playlist as made from a folder (Session 44: a Dropbox folder link's), so it is shown a folder at a time. */
   markFromFolder(id: string): void {
     this.db

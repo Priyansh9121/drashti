@@ -17,8 +17,8 @@ export const playlistLine = (what: string, ids: readonly string[]): string =>
   `Playlists: ${what}: ${playlistIds(ids)}`;
 
 /** What the library holds as Drashti starts, so a later log shows whether one that was deleted is there again. */
-export function playlistsAtStart(tree: readonly { id: string; isFolder: boolean }[]): string {
-  if (tree.length === 0) return 'Playlists at the start: none';
-  const lists = tree.filter((n) => !n.isFolder);
-  return `Playlists at the start: ${String(lists.length)} and ${String(tree.length - lists.length)} folder(s): ${playlistIds(tree.map((n) => n.id))}`;
+export function playlistsAtStart(all: readonly { id: string; isFolder: boolean }[]): string {
+  if (all.length === 0) return 'Playlists at the start: none';
+  const lists = all.filter((n) => !n.isFolder);
+  return `Playlists at the start: ${String(lists.length)} and ${String(all.length - lists.length)} folder(s): ${playlistIds(all.map((n) => n.id))}`;
 }

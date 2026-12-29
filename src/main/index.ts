@@ -2545,7 +2545,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   const unused = playlists.removeUnused(namedForItsDay);
   if (unused > 0)
     log.info(`Playlists: ${unused} empty one(s) Simple Mode had made by itself went (never used)`);
-  log.info(playlistsAtStart(playlists.tree()));
+  log.info(playlistsAtStart(playlists.idsNow()));
 
   const transport = new IpcTransport((error, target) => {
     log.warn(`Could not send an engine message to window ${target.id}`, error);
@@ -5432,7 +5432,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     save: (id) => {
       laterSetting('simplePlaylist', id);
     },
-    usable: (id) => playlists.tree().some((n) => n.id === id && !n.isFolder),
+    usable: (id) => playlists.activePlaylist(id),
     log: (line) => {
       log.info(line);
     },

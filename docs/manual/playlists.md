@@ -19,7 +19,7 @@ The left column holds the playlists, in folders, and under them the wallpapers. 
 
 In Pro Mode and Simple Mode, dropping files or library rows onto a library folder makes one playlist inside it, named after the folder, and opens it ready to use. Later drops add to that same playlist, leaving out items already in it. Right-click the folder (or press Shift+F10 on it) for **Import files here…** or **Import a folder here…** Renaming the folder keeps its playlist and gives it the new name. **Undo** takes out only the rows just added; deleting the folder still asks first, and Undo brings it and its playlists back.
 
-Files dropped onto the window or the Library sheet go into the playlist already open. With no playlist open, they use the selected folder; with neither, Drashti asks where to create a playlist or folder. Drop directly onto another playlist or folder to choose it instead.
+Files dropped onto the window or the Library sheet go into the playlist already open. With no playlist open, they use the selected folder; with neither, Drashti asks where to create a playlist or folder (in Simple Mode, with no playlist open, the first file makes the day's playlist and nothing is asked). Drop directly onto another playlist or folder to choose it instead.
 
 **Playlist view.**
 

@@ -234,7 +234,7 @@ export function registerPlaylistIpc({
     const id = playlistIdSchema.safeParse(folderId);
     const list = newItemsSchema.safeParse(items);
     if (!id.success || !list.success) return failed('Those items cannot be added to the folder.');
-    const there = new Set(repo.tree().map((n) => n.id));
+    const there = new Set(repo.idsNow().map((n) => n.id));
     const added = repo.addToFolder(id.data, list.data);
     if (!added) return failed('That folder, or something added, no longer exists.');
     if (!there.has(added.playlistId))

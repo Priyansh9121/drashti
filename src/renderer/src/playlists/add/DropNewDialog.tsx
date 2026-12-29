@@ -28,8 +28,8 @@ import {
  * holds a new playlist named after the first file (a folder holds playlists, never files). Create (Enter) makes it,
  * opens the new playlist in the middle and brings the files in there, in the order dragged; Cancel (Esc) brings
  * nothing in. Whatever a playlist takes, one or several, dropped from the Finder or Explorer anywhere on the window
- * while no playlist is open, and Media's rows dragged from the library onto the middle or the playlists column; the
- * same in Simple Mode. Unchanged: a drop on a playlist's name, on the open library, the wallpapers or Audio, a folder
+ * while no playlist is open, and Media's rows dragged from the library onto the middle or the playlists column. Pro
+ * Mode's (alpha.33: in Simple Mode the first thing makes the day's playlist, playlist-store.ts dayDestination). Unchanged: a drop on a playlist's name, on the open library, the wallpapers or Audio, a folder
  * (a smart playlist at once), and any drop while a playlist is open (into it).
  */
 

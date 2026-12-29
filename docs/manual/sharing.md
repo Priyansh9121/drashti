@@ -32,7 +32,7 @@ Files come into Drashti by **Import…**, **Add files…**, a drop, **From a Lin
 5. MP3 offers **Best**, **192 kbps** or **128 kbps**. MP3 is compressed audio; Best uses the highest encoding quality.
 6. Press **Download** (Enter). A status card shows how it goes and the quality, with **Stop**.
 
-MP3 uses the ordinary playlist that was open when **Download** was pressed; with no ordinary playlist open, Drashti makes one named after the download. From **Audio**, YouTube uses MP3 and the sound goes into its Audio playlist. Dropbox keeps the shared file’s original type, and an Audio import keeps its Audio destination.
+MP3 uses the ordinary playlist that was open when **Download** was pressed; with no ordinary playlist open, Drashti makes one named after the download (in Simple Mode, the day's playlist). From **Audio**, YouTube uses MP3 and the sound goes into its Audio playlist. Dropbox keeps the shared file’s original type, and an Audio import keeps its Audio destination.
 
 ![From a Link…: a placeholder YouTube link with MP3 audio and Best chosen](../screenshots/import-link-youtube-explicit-mp3-best.png)
 

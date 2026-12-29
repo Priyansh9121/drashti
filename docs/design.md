@@ -812,7 +812,8 @@ The owner, 19 Nov 2026, using alpha.19 (Session 60, x36):
   one line each (**A new playlist**, chosen first; **A new folder**, which holds a new playlist named after the first
   file), a **Name** field with the first file's name chosen to type over, and **Cancel** and **Create** (the primary;
   Enter). Create opens the new playlist in the middle and brings the files in there, in the order dragged; Cancel (Esc)
-  brings nothing in. Simple Mode has the same window. A drop on a playlist's name, on the open library, the wallpapers or
+  brings nothing in. Pro Mode's alone since alpha.33: in Simple Mode with none open the first file makes the
+  day's playlist, with nothing asked. A drop on a playlist's name, on the open library, the wallpapers or
   Audio, a folder (a smart playlist at once), and every drop while a playlist is open are as before.
 - `tests/e2e/library/library-and-tools.spec.ts` and `tests/e2e/import/drop-new-playlist.spec.ts` check them at CI's 1024 × 645, with axe.
 

@@ -19,7 +19,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 ## Switching to Simple Mode
 
-**What it is.** One double-click on the **Pro / Simple** switch at the top right, with nothing to type. Its knob slides to the mode you are in. Simple Mode opens the playlist that was open.
+**What it is.** One double-click on the **Pro / Simple** switch at the top right, with nothing to type. Its knob slides to the mode you are in. Simple Mode opens the playlist that was open. With none open it makes none: the first file you add or drop there makes a new playlist, named “Sabha, ” and the day's date.
 
 **When you would use it.** When handing the computer to a volunteer.
 
