@@ -329,6 +329,42 @@ describe('a list, line by line, in the text editor (Session 55, Part 17a)', () =
     ]);
   });
 
+  it('takes the line breaks of Word, PowerPoint and the web as line breaks (alpha.33)', () => {
+    const pasted = stateOf([{ text: 'x' }], undefined, 2);
+    expect(runsOf(pasted.apply(pasteText(pasted, 'a\vb\u2028c\u2029d\u0085e\ff')).doc)).toEqual([
+      { text: 'xa\nb\nc\nd\ne\nf' },
+    ]);
+  });
+
+  it('leaves the chosen words where a picture is pasted, which has no words (alpha.33)', () => {
+    const state = stateOf([{ text: 'Placeholder words' }], undefined, 1, 12);
+    expect(runsOf(state.apply(pasteText(state, '')).doc)).toEqual([{ text: 'Placeholder words' }]);
+  });
+
+  it('pastes in the middle of a numbered line as one step, the caret after what was pasted (alpha.33)', () => {
+    const paragraph = { align: 'left' as const, startAt: 4 };
+    const state = stateOf([{ text: 'onetwo\nlast', list: '1', color: '#ffcc00', paragraph }], undefined, 4);
+    const tr = pasteText(state, 'A\nB\nC');
+    expect(tr.steps).toHaveLength(1);
+    const { startAt: _startAt, ...rest } = paragraph;
+    const look = { list: '1', color: '#ffcc00' };
+    expect(runsOf(state.apply(tr).doc)).toEqual([
+      { text: 'oneA\n', ...look, paragraph },
+      { text: 'B\nCtwo\n', ...look, paragraph: rest },
+      { text: 'last', ...look, paragraph },
+    ]);
+    const typed = state.apply(tr);
+    expect(runsOf(typed.apply(typed.tr.insertText('!')).doc)[1]?.text).toBe('B\nC!two\n');
+  });
+
+  it('takes 10,000 lines at once: a step a line held a copy of all of them each, and ended the page (alpha.33)', () => {
+    const state = stateOf(undefined, '', 1);
+    const text = Array.from({ length: 10_000 }, (_, i) => String(i % 10)).join('\n');
+    const tr = pasteText(state, text);
+    expect(tr.steps.length).toBeLessThan(5);
+    expect(state.apply(tr).doc.childCount).toBe(10_000);
+  });
+
   it('styles the selected words with the Words group’s new looks', () => {
     const state = stateOf([{ text: 'Placeholder words here', size: 70 }], undefined, 13, 18);
     const styled = state.apply(

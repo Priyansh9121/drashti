@@ -89,7 +89,7 @@ function slidesThatFit(lines: readonly string[]): string[][] {
 /** `fit`: words too many for one slide go on in the next. Without, a slide's words stay together, however many. */
 export function parseLyrics(text: string, maxSlides = SLIDES_MOST, fit = false): ParsedLyrics {
   const lines = text
-    .replace(/\r\n?/gu, '\n')
+    .replace(/\r\n?|[\v\u0085\u2028\u2029]/gu, '\n')
     .split('\n')
     .map((l) => l.replace(/\t/gu, ' ').trim());
   const written: LyricsGroup[] = [];

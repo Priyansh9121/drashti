@@ -54,4 +54,11 @@ describe('lyrics as plain text', () => {
     });
     expect(parseLyrics(`${half}\n${half}`).groups[0]?.slides).toHaveLength(1);
   });
+
+  it('takes the line breaks of Word, PowerPoint and the web as line breaks (alpha.33)', () => {
+    expect(parseLyrics('one\vtwo\u2028three\u2029\u2029four\u0085five').groups[0]?.slides).toEqual([
+      ['one', 'two', 'three'],
+      ['four', 'five'],
+    ]);
+  });
 });

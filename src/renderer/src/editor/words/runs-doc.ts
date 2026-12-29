@@ -1,5 +1,5 @@
 import type { Mark, Node as PMNode, NodeType } from 'prosemirror-model';
-import { Schema } from 'prosemirror-model';
+import { Fragment, Schema } from 'prosemirror-model';
 import { type Command, type EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { Lang, ListMark, TextElement, TextParagraph, TextRun } from '../../../../shared/slides/model';
 import { clampLevel } from '../../../../shared/words/text-lists';
@@ -385,18 +385,37 @@ const brkLook = (marks: readonly Mark[]): Look | null => {
   return Object.keys(look).length > 0 ? structuredClone(look) : null;
 };
 
-/** Cut the line at `pos` in two (in a transaction): the new line goes on with its list, the break in `brk`'s look. */
-function cutLine(tr: Transaction, pos: number, brk: Look | null): void {
+/** The line at `pos` cut there (in a transaction), these words between: its list goes on, each break in `brk`'s look. */
+function cutLine(
+  tr: Transaction,
+  pos: number,
+  brk: Look | null,
+  between: readonly PMNode[][] = [[], []],
+): void {
   const $pos = tr.doc.resolve(pos);
-  const attrs = $pos.parent.attrs as LineAttrs;
-  const start = $pos.before();
+  const line = $pos.parent;
+  const attrs = line.attrs as LineAttrs;
   let next = attrs;
   if (attrs.paragraph?.startAt !== undefined) {
     const { startAt: _startAt, ...paragraph } = attrs.paragraph;
     next = { ...attrs, paragraph };
   }
-  tr.split(pos, 1, [{ type: $pos.parent.type, attrs: next }]);
-  tr.setNodeMarkup(start, undefined, { ...attrs, brk });
+  const last = between.length - 1;
+  const after = line.content.cut($pos.parentOffset);
+  // In one step: one a line kept a copy of every line for each, and thousands of lines ended the page.
+  const lines = between.map((words, i) => {
+    const own = i === 0 ? attrs : next;
+    const content = Fragment.from(words);
+    return line.type.create(
+      i < last ? { ...own, brk } : own,
+      (i === 0 ? line.content.cut(0, $pos.parentOffset) : Fragment.empty)
+        .append(content)
+        .append(i === last ? after : Fragment.empty),
+    );
+  });
+  tr.replaceWith($pos.before(), $pos.after(), lines);
+  const end = $pos.before() + lines.reduce((size, made) => size + made.nodeSize, 0);
+  tr.setSelection(TextSelection.create(tr.doc, end - 1 - after.size));
 }
 
 /**
@@ -453,18 +472,18 @@ export const outdentLine: Command = shiftLevel(-1);
 
 /**
  * Words pasted at the caret as plain text, their lines as lines (a list going on through them), in the look at the
- * caret.
+ * caret. With no words (a picture, a file) what is chosen stays.
  */
 export function pasteText(state: EditorState, text: string): Transaction {
+  if (text === '') return state.tr;
   const marks = marksAt(state);
   const tr = state.tr.deleteSelection();
-  text
-    .replace(/\r\n?/gu, '\n')
-    .split('\n')
-    .forEach((part, i) => {
-      if (i > 0) cutLine(tr, tr.selection.from, brkLook(marks));
-      if (part !== '') tr.insert(tr.selection.from, state.schema.text(part, marks));
-    });
+  // Word and PowerPoint end a line within a paragraph with \v, and a page with \f.
+  const lines = text
+    .split(/\r\n?|[\n\v\f\u0085\u2028\u2029]/u)
+    .map((part) => (part === '' ? [] : [state.schema.text(part, marks)]));
+  if (lines.length > 1) cutLine(tr, tr.selection.from, brkLook(marks), lines);
+  else tr.insert(tr.selection.from, lines[0] ?? []);
   return tr.scrollIntoView();
 }
 
