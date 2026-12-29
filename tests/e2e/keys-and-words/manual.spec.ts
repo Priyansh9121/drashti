@@ -123,10 +123,18 @@ test('Help › Drashti Manual…: first under Help, every chapter offline, a pic
   const shown = manual.locator('[data-passage][data-current="true"]');
   await expect(shown).toContainText('Black-out');
   await expect(shown).toBeInViewport();
-  // Still in view once the pictures above it have loaded.
+  // Still in view once the pictures above it have loaded: each waits until it comes near (alpha.33), so all are asked
+  // for here at once, the page not scrolled, as the worst that a reader's scrolling could bring.
+  await manual.locator('img').evaluateAll((imgs) => {
+    for (const img of imgs) (img as HTMLImageElement).loading = 'eager';
+  });
   await expect
     .poll(() =>
-      manual.locator('img').evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete)),
+      manual
+        .locator('img')
+        .evaluateAll((imgs) =>
+          imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0),
+        ),
     )
     .toBe(true);
   await expect(shown).toBeInViewport();
