@@ -367,6 +367,16 @@ others(
       await expect
         .poll(() => rowsOf(win, id), { timeout: 120_000, intervals: [1000] })
         .toEqual(Array.from({ length: 6 }, (_, n) => `Placeholder reel ${String(n + 1)}.mp4`));
+      // Its rows are there long before its films are copied: until none says that it still is.
+      await expect
+        .poll(
+          () =>
+            win.evaluate(() =>
+              (globalThis as PageGlobals).drashti.library.comingNotes().then((n) => n.length),
+            ),
+          { timeout: 120_000, intervals: [1000] },
+        )
+        .toBe(0);
       await nothingHalf(11);
     } finally {
       await app.close();
