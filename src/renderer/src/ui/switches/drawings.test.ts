@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { SWITCH_STYLES, type DrawnSwitch } from '../../../../shared/appearance/switches/switches';
-import { canvasSize, drawFace, onward, type Size } from './face';
+import { canvasSize, drawFace, drawStill, onward, type Size } from './face';
 import type { Drawing } from './kit';
 // Here before the stand-in window is: what it brings looks at the page as it comes.
 import './SwitchFace';
@@ -98,6 +98,25 @@ describe.each(DRAWN)('%s', (style) => {
       ] as const)
         expect(data[(y * w + x) * 4 + 3], `corner ${String(x)} ${String(y)} at ${String(p)}`).toBe(0);
     }
+  });
+
+  // A picture of another canvas had the browser style and lay out the whole window first: once for every switch that came
+  // into it, in the middle of Pro and Simple changing (alpha.33).
+  it('is put at rest as it is drawn, and never as a picture of another canvas', () => {
+    const drawing = drawings.get(style);
+    const node = fresh();
+    const g = node.getContext('2d');
+    if (!drawing || !g) throw new Error(`${style} did not come`);
+    const pictures = vi.spyOn(g, 'drawImage');
+    for (const p of [0, 1]) {
+      drawStill(node, style, drawing, { large: false, h: 24, dpr: 2, dark: true }, p === 1);
+      const still = drawn(style, p);
+      expect([node.width, node.height]).toEqual([still.w, still.h]);
+      expect(Buffer.from(g.getImageData(0, 0, still.w, still.h).data).equals(Buffer.from(still.data))).toBe(
+        true,
+      );
+    }
+    expect(pictures).not.toHaveBeenCalled();
   });
 
   it('is the same picture each time it stands in one place, large and small', () => {

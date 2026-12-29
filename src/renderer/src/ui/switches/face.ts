@@ -104,8 +104,11 @@ function room(f: Face, drawing: Drawing): void {
   g.restore();
 }
 
-const stills = new Map<string, HTMLCanvasElement>();
-/** One of the two places at rest, from its kept picture. */
+const stills = new Map<string, ImageData>();
+/**
+ * One of the two places at rest, from its kept picture: its points alone. To draw another canvas into one that is in the
+ * window, the browser first styles and lays out all that has changed there (alpha.33).
+ */
 export function drawStill(
   canvas: HTMLCanvasElement,
   name: string,
@@ -116,13 +119,17 @@ export function drawStill(
   const key = [name, size.large, size.h, size.dpr, size.dark, on].join(' ');
   let still = stills.get(key);
   if (!still) {
-    still = canvas.ownerDocument.createElement('canvas');
-    drawFace(still, drawing, size, on ? 1 : 0, on ? 1 : -1);
+    const sheet = canvas.ownerDocument.createElement('canvas');
+    drawFace(sheet, drawing, size, on ? 1 : 0, on ? 1 : -1);
+    still = sheet
+      .getContext('2d', { willReadFrequently: true })
+      ?.getImageData(0, 0, sheet.width, sheet.height);
+    if (!still) return;
     // As many as one window shows at one size, both ways; another screen's or size's take their place.
     if (stills.size > 64) stills.clear();
     stills.set(key, still);
   }
   canvas.width = still.width;
   canvas.height = still.height;
-  canvas.getContext('2d', { willReadFrequently: true })?.drawImage(still, 0, 0);
+  canvas.getContext('2d', { willReadFrequently: true })?.putImageData(still, 0, 0);
 }
