@@ -3,6 +3,7 @@ import { shortcutText } from '../../../shared/controls/keymap';
 import { useKeymapNow } from '../operator/keys/single-keys-store';
 import { PlacedInParent } from '../render/slide/Placed';
 import { SlideView } from '../render/slide/SlideView';
+import { PictureBox } from '../ui/Near';
 import { Button } from '../ui/buttons/Button';
 import { cx } from '../ui/drawing/cx';
 import { LogOut } from '../ui/drawing/icons';
@@ -164,14 +165,14 @@ function PracticeSlides() {
                   on ? 'border-live-edge shadow-live-thumb' : 'border-line shadow-thumb hover:border-field',
                 )}
               >
-                <span
+                <PictureBox
                   className="pointer-events-none relative block aspect-video w-full bg-black"
                   data-a11y-picture
                 >
                   <PlacedInParent content={slide} mode="fit" className="absolute inset-0">
                     <SlideView slide={slide} media="still" />
                   </PlacedInParent>
-                </span>
+                </PictureBox>
                 <span
                   className={cx(
                     'flex h-7 items-center gap-2 px-2 text-xs',

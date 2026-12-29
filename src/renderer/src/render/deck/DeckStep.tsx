@@ -41,6 +41,7 @@ import { PreviewPicture, usePreviewsOnly } from '../slide/previews';
 import { SlideMovementContext } from '../timer/slide-timers';
 import { transitionFrame } from '../transition/transition-frame';
 import { wakeAt } from '../timer/wake-at';
+import { useListPicture } from '../../ui/Near';
 import { type StageStill, stageStill } from '../stage-screen/stage-deck';
 
 /*
@@ -908,6 +909,7 @@ export function DeckStepStill({
   const previews = usePreviewsOnly();
   const attempt = useMediaAttempt(deckStep(deck, index)?.lastId ?? '');
   const urlOf = useMediaUrl();
+  const given = useListPicture();
   const id = deckStep(deck, index)?.lastId;
   if (!id) return null;
   return (
@@ -917,8 +919,8 @@ export function DeckStepStill({
       ) : (
         <img
           key={attempt}
+          {...given(urlOf(id, attempt))}
           data-media-id={id}
-          src={urlOf(id, attempt)}
           alt=""
           draggable={false}
           style={filling('contain')}

@@ -7,8 +7,9 @@ export type Watching31 = (part: Element, say: (inSight: boolean) => void) => () 
  * One watcher for all the parts of a grid, `ahead` of the part of it that is in sight (px). `grid` is the selector of
  * what scrolls round them, each such list in the window with a watcher of its own; null, the window. A busy page says
  * all that has been since it said last in one go, the oldest first: only the last word of each part is so now.
+ * `ahead` as `screenfuls`: of whatever list scrolls round the part, none of them named.
  */
-export function watching31(grid: string | null, ahead = 0): Watching31 {
+export function watching31(grid: string | null, ahead: number | { screenfuls: number } = 0): Watching31 {
   const lists = new Map<
     Element | null,
     { watched: Map<Element, (inSight: boolean) => void>; watcher: IntersectionObserver }
@@ -19,7 +20,13 @@ export function watching31(grid: string | null, ahead = 0): Watching31 {
       for (const [part, inSight] of new Map(said.map((one) => [one.target, one.isIntersecting])))
         watched.get(part)?.(inSight);
     };
-    const watcher = new IntersectionObserver(say, { root, rootMargin: `${String(ahead)}px 0px` });
+    const margin =
+      typeof ahead === 'number' ? `${String(ahead)}px 0px` : `${String(ahead.screenfuls * 100)}% 0px`;
+    const watcher = new IntersectionObserver(say, {
+      root,
+      rootMargin: margin,
+      ...(typeof ahead === 'number' ? {} : { scrollMargin: margin }),
+    });
     lists.set(root, { watched, watcher });
     return { watched, watcher };
   };
@@ -41,7 +48,7 @@ export function watching31(grid: string | null, ahead = 0): Watching31 {
 /** Says once when `part` has come near, and is asked no more. What comes back leaves off waiting for it. */
 export type Nearing31 = (part: Element, near: () => void) => () => void;
 /** `watching31` for tiles that draw their picture as they come near, and not three thousand of them as the grid opens. */
-export function nearing31(grid: string | null, ahead = 0): Nearing31 {
+export function nearing31(grid: string | null, ahead?: Parameters<typeof watching31>[1]): Nearing31 {
   const watching = watching31(grid, ahead);
   return (part, near) => {
     const leave = watching(part, (isNear) => {

@@ -37,6 +37,7 @@ import { takeOff31 } from '../../motion/cards/fly';
 import { settleRow, useLivelyArrival } from '../../ui/movement/motion';
 import { newMotionNow } from '../../ui/panels/fold';
 import { useFarRows } from '../../ui/lists/far-rows';
+import { PictureBox } from '../../ui/Near';
 import { useListMotion } from '../../ui/panels/structure-motion';
 import { useCascade31 } from '../../motion/cards/cascade';
 import {
@@ -253,17 +254,17 @@ export function ItemPicture({ item }: { item: PlaylistItemInfo }) {
   const slide = ownFirst ?? first;
   if (item.kind === 'presentation' && slide)
     return (
-      <span className={PICTURE_BOX} data-item-preview data-a11y-picture aria-hidden="true">
+      <PictureBox className={PICTURE_BOX} data-item-preview data-a11y-picture aria-hidden="true">
         <PlacedInParent sameFrame content={slide} mode="fit" className="absolute inset-0">
           <SlideView slide={slide} media="still" />
         </PlacedInParent>
-      </span>
+      </PictureBox>
     );
   if (item.kind === 'media' && item.media !== 'audio' && !item.missing)
     return (
-      <span className={PICTURE_BOX} data-item-preview data-a11y-picture aria-hidden="true">
+      <PictureBox className={PICTURE_BOX} data-item-preview data-a11y-picture aria-hidden="true">
         <MediaStill mediaId={item.mediaId} media={item.media} />
-      </span>
+      </PictureBox>
     );
   const KindIcon =
     item.kind === 'media'

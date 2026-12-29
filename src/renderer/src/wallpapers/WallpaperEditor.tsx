@@ -6,6 +6,7 @@ import {
   WALLPAPER_SECONDS_MIN,
 } from '../../../shared/wallpapers/wallpapers';
 import { MediaStill } from '../render/video/MediaStill';
+import { PictureBox } from '../ui/Near';
 import { Button, IconButton } from '../ui/buttons/Button';
 import { Dialog } from '../ui/dialogs/Dialog';
 import { Field, NumberInput } from '../ui/panels/Field';
@@ -96,9 +97,9 @@ export function WallpaperEditor() {
               className="flex min-w-0 items-center gap-2 rounded-md border border-line px-2 py-1"
             >
               <span className="text-xs text-muted tabular-nums">{i + 1}</span>
-              <span className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded-sm bg-black">
+              <PictureBox className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded-sm bg-black">
                 {!p.missing && <MediaStill mediaId={p.mediaId} media="image" />}
-              </span>
+              </PictureBox>
               <span className="min-w-0 flex-1">
                 <Truncate text={p.name} className="block text-sm" />
                 {p.missing && (

@@ -1,29 +1,100 @@
-import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
-import type { Nearing31 } from './lists/in-sight';
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { type Nearing31, watching31 } from './lists/in-sight';
+
+/*
+ * The pictures of lists and grids (alpha.33): asked for a screenful before they are in sight, decoded off the page's own
+ * thread, and let go once three screenfuls away, their boxes staying as they are. A picture in none of these boxes (the
+ * screens, Next, what prints) is asked for at once, as ever.
+ */
+const coming = watching31(null, { screenfuls: 1 });
+const leaving = watching31(null, { screenfuls: 3 });
+
+/** Whether the pictures of the box round this are wanted now; null in no such box. */
+const Wanted = createContext<boolean | null>(null);
+
+/** Whether the pictures in `box` are wanted now. */
+function useWanted(box: RefObject<Element | null>): boolean {
+  const [wanted, setWanted] = useState(false);
+  // In the window as its list opens: with the list's first frame, not one after it.
+  useLayoutEffect(() => {
+    const at = box.current?.getBoundingClientRect();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- in the same frame: a list drawn anew never blinks
+    if (at && at.height > 0 && at.bottom > 0 && at.top < window.innerHeight) setWanted(true);
+  }, [box]);
+  useEffect(() => {
+    const part = box.current;
+    if (!part) return;
+    if (!wanted)
+      return coming(part, (near) => {
+        if (near) setWanted(true);
+      });
+    return leaving(part, (near) => {
+      // In a list that is hidden and not scrolled away, its pictures stay, for when it is shown again.
+      if (!near && part.getClientRects().length > 0) setWanted(false);
+    });
+  }, [box, wanted]);
+  return wanted;
+}
+
+/** Whether a picture's copies (sharpened, blurred) may be loaded now. */
+export const usePictureWanted = (): boolean => useContext(Wanted) !== false;
+
+/** What an <img> is given for its address, by whether it is in a list, and wanted there. */
+export function useListPicture(): (
+  src: string,
+  decoding?: 'sync',
+) => { decoding?: 'sync' | 'async'; src?: string } {
+  const wanted = useContext(Wanted);
+  return (src, decoding) =>
+    wanted === null ? { decoding, src } : { decoding: 'async', src: wanted ? src : undefined };
+}
+
+/** The box of a list's picture: what is in it is drawn at once, words and all, and its pictures come when wanted. */
+export function PictureBox({ children, ...box }: Omit<ComponentProps<'span'>, 'ref'>): ReactNode {
+  const place = useRef<HTMLSpanElement>(null);
+  const wanted = useWanted(place);
+  return (
+    <span ref={place} {...box}>
+      <Wanted value={wanted}>{children}</Wanted>
+    </span>
+  );
+}
 
 /**
  * A picture's box in a tile: its size and its place are there from the first, and what is costly in it is drawn once it
- * is near, as its grid's one watcher says, and kept from then on.
+ * is near, as its grid's one watcher says, and kept from then on, but for its pictures.
  */
 export function Near31({
   nearing,
+  atOnce = false,
   children,
   ...box
-}: { nearing: Nearing31 } & Omit<ComponentProps<'span'>, 'ref'>): ReactNode {
+}: { nearing: Nearing31; atOnce?: boolean } & Omit<ComponentProps<'span'>, 'ref'>): ReactNode {
   const place = useRef<HTMLSpanElement>(null);
-  const [near, setNear] = useState(false);
+  const [near, setNear] = useState(atOnce);
+  const wanted = useWanted(place);
   useEffect(
     () =>
-      place.current
+      !near && place.current
         ? nearing(place.current, () => {
             setNear(true);
           })
         : undefined,
-    [nearing],
+    [near, nearing],
   );
   return (
     <span ref={place} data-picture-wanted={near ? undefined : ''} {...box}>
-      {near && children}
+      {near && <Wanted value={wanted}>{children}</Wanted>}
     </span>
   );
 }

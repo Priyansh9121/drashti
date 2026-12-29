@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/video-and-sound/video-copies';
 import { formatDuration } from '../../../../shared/words/format';
 import { MediaStill } from '../../render/video/MediaStill';
+import { PictureBox } from '../../ui/Near';
 import { insetCard } from '../../ui/lists/cards';
 import { Button, IconButton } from '../../ui/buttons/Button';
 import { Dialog } from '../../ui/dialogs/Dialog';
@@ -207,13 +208,13 @@ export function Combine({
               <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums" aria-hidden="true">
                 {at + 1}
               </span>
-              <span
+              <PictureBox
                 aria-hidden="true"
                 data-a11y-picture
                 className="relative aspect-video h-9 shrink-0 overflow-hidden rounded-sm bg-black"
               >
                 <MediaStill mediaId={video.id} media="video" />
-              </span>
+              </PictureBox>
               <Truncate text={video.name} className="min-w-0 flex-1 text-sm" />
               {video.durationMs ? (
                 <span className="shrink-0 text-xs text-muted tabular-nums">

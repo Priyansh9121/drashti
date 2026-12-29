@@ -28,6 +28,7 @@ import { shapedClip, shapeFor, useVideoShapes } from '../video/video-shape';
 import { type Playback, startPlayback } from '../video/playback';
 import { hasNoPicture, sayAgain, tellCannotPlay, tellNoPicture, watchFirstFrame } from '../video/no-picture';
 import { requestStill, useStill } from '../video/stills';
+import { useListPicture } from '../../ui/Near';
 import { clockHeld, engineFrameNow, engineNow, onClockJump } from '../timer/clock';
 import { hasElementMotion, motionFrame } from '../../../../shared/decks/element-motion';
 import { wakeAt } from '../timer/wake-at';
@@ -1084,15 +1085,15 @@ function WindowVideoStill({
   imageDecoding?: 'sync';
 }) {
   const still = useStill(mediaId);
+  const given = useListPicture();
   if (still.failed) {
     return <div data-media-id={mediaId} data-still="none" style={{ ...style, background: '#1f2937' }} />;
   }
   return (
     <img
-      decoding={imageDecoding}
+      {...given(stillUrl(mediaId, still.version), imageDecoding)}
       data-media-id={mediaId}
       data-still={still.version}
-      src={stillUrl(mediaId, still.version)}
       alt=""
       draggable={false}
       onError={() => {
@@ -1177,6 +1178,7 @@ function SlidePicture({
   imageDecoding?: 'sync';
 }) {
   const urlOf = useMediaUrl();
+  const given = useListPicture();
   const crop = el.crop;
   const width = el.frame.width / (crop?.width ?? 1);
   const height = el.frame.height / (crop?.height ?? 1);
@@ -1205,11 +1207,10 @@ function SlidePicture({
           <PreviewPicture mediaId={copy?.id ?? el.mediaId} style={paint} />
         ) : (
           <img
-            decoding={imageDecoding}
             key={attempt}
+            {...given(copy?.url ?? urlOf(el.mediaId, attempt), imageDecoding)}
             data-element={crop ? undefined : el.id}
             data-media-id={el.mediaId}
-            src={copy?.url ?? urlOf(el.mediaId, attempt)}
             alt=""
             draggable={false}
             style={paint}

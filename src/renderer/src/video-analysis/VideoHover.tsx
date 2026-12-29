@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { markerTime } from '../../../shared/markers';
 import { STORY_FRAMES, storyFrame } from '../../../shared/video-and-sound/video-analysis';
+import { VideoStill } from '../render/slide/SlideView';
+import { PictureBox } from '../ui/Near';
 import { Film } from '../ui/drawing/icons';
 import { useAnalysis } from './use-analysis';
+
+const STILL = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } as const;
 
 /** One JPEG strip, never a hidden video or a seek into a live player. */
 export function VideoHover({ mediaId, name, active }: { mediaId: string; name: string; active: boolean }) {
@@ -29,7 +33,7 @@ export function VideoHover({ mediaId, name, active }: { mediaId: string; name: s
         aria-valuenow={time / 1000}
         aria-valuetext={words}
         title={words}
-        className="grid h-9 w-16 place-items-center rounded border border-line bg-panel-3 outline-offset-2 forced-colors:outline-offset-0 @max-[17rem]/arrangement-list:h-6 @max-[17rem]/arrangement-list:w-10"
+        className="relative grid h-9 w-16 place-items-center overflow-hidden rounded border [&_[data-still=none]]:hidden border-line bg-panel-3 outline-offset-2 forced-colors:outline-offset-0 @max-[17rem]/arrangement-list:h-6 @max-[17rem]/arrangement-list:w-10"
         style={
           analysis?.storyboard
             ? {
@@ -65,7 +69,15 @@ export function VideoHover({ mediaId, name, active }: { mediaId: string; name: s
           }
         }}
       >
-        {!analysis?.storyboard && <Film size={14} aria-hidden="true" className="text-muted" />}
+        {!analysis?.storyboard && (
+          <>
+            <Film size={14} aria-hidden="true" className="text-muted" />
+            {/* Its still, as a playlist's row has it: a list of films was one of dark squares (alpha.33). */}
+            <PictureBox className="absolute inset-0">
+              <VideoStill mediaId={mediaId} style={STILL} />
+            </PictureBox>
+          </>
+        )}
       </div>
       {(active || focused) && (analysis?.state === 'failed' || (result && !result.ok)) && (
         <button

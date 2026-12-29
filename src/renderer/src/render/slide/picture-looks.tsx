@@ -30,6 +30,7 @@ import { useMediaAttempt } from '../video/media-attempts';
 import { PreviewPicture, PreviewsContext } from './previews';
 import { useElementSize } from './useElementSize';
 import { decodeSlideImage } from './slide-image-decoding';
+import { usePictureWanted } from '../../ui/Near';
 
 /*
  * A picture drawn with its look (Session 26e, shared/slides/picture-look.ts): zoomed
@@ -202,7 +203,8 @@ export function useSharpCopy(mediaId: string, look: PictureLook | null): SharpCo
   const previews = useContext(PreviewsContext) !== null;
   // On a node, a copy that landed after it was first asked for: asked again (a new URL).
   const attempt = useMediaAttempt(id ?? '');
-  const url = id && !previews ? sharpenedUrl(mediaId, step, attempt) : null;
+  const wanted = usePictureWanted();
+  const url = id && !previews && wanted ? sharpenedUrl(mediaId, step, attempt) : null;
   const loaded = useLoadedCopy(url);
   const previewLoaded = usePreviewLoaded(previews ? id : null);
   if (!id) return null;
@@ -286,7 +288,8 @@ function useBlurredFill(
   const id = on ? blurMediaId(mediaId) : null;
   // On a node, a copy that landed after it was first asked for: asked again (a new URL).
   const attempt = useMediaAttempt(id ?? '');
-  const url = on && !previews ? blurredUrl(mediaId, attempt) : null;
+  const near = usePictureWanted();
+  const url = on && !previews && near ? blurredUrl(mediaId, attempt) : null;
   const loaded = useLoadedCopy(url);
   // Its shape is the picture's (FFmpeg keeps it): where that is the box's, the picture fills it and needs none.
   const size = loadedCopies((s) => (url ? (s[url] ?? null) : null));

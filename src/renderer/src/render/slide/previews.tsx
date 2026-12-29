@@ -64,8 +64,8 @@ export function drawnWidth(
   return Math.ceil(across * ratio);
 }
 
-/** One watcher for every picture on the page. */
-const nearing = nearing31(null);
+/** One watcher for every picture on the page: those in sight, and the next screenful of its list. */
+const nearing = nearing31(null, { screenfuls: 1 });
 
 /**
  * A media item's picture filling its box: grey until it is on the screen and has loaded, then at the width it is

@@ -43,6 +43,13 @@ describe('the tiles of a grid', () => {
     expect(watchers[0]?.watched.size).toBe(2997);
   });
 
+  it('are told screenfuls ahead of whatever list they are in, none of them named', () => {
+    const watching = watching31(null, { screenfuls: 3 });
+    const [tile] = tiles(1) as [Element];
+    watching(tile, () => undefined);
+    expect(watchers[0]?.how).toEqual({ root: null, rootMargin: '300% 0px', scrollMargin: '300% 0px' });
+  });
+
   it('go by the last word of a busy page, which says in one go all that has been', () => {
     const watching = watching31(null);
     const [one, other] = tiles(2) as [Element, Element];

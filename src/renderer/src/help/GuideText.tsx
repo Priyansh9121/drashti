@@ -66,6 +66,12 @@ function Inlines({
         alt={n.alt}
         width={size?.[0]}
         height={size?.[1]}
+        loading="lazy"
+        decoding="async"
+        // As a Sabha flow's page: the copy of a window that leaves has it at once.
+        onLoad={(e) => {
+          e.currentTarget.loading = 'eager';
+        }}
         className="my-2 inline-block h-auto max-w-full rounded-md border border-line align-top"
       />
     ) : (
