@@ -63,7 +63,9 @@ export const cueStillPending = (cueId: string | undefined): boolean =>
  * a picture of 3840 × 2160 pixels or more (`width`, `height`: the element's own), not a cued video until its start was
  * shown (`cued`: cueStillPending), while one of this computer's screens shows it: a screen here is up and
  * the show's own background is this file (`onScreens`: the engine's, so never a practice show's that only LIVE draws).
- * Every other copy and every screen play as before.
+ * Every other copy and every screen play as before. On a slow computer a Screens card's copy is held whatever its size
+ * (`slowCard`, alpha.33): each was one more decoder, and had the graphics chip draw the whole list of screens anew for
+ * every frame of the video. LIVE's own goes on.
  *
  * A copy held as its picture begins to leave (`leaving`: a dissolve or a crossfade to the next background, which the
  * screens draw out too; `held`: as its last check found) stays held until it is gone (mount S1): let go then, it would
@@ -79,6 +81,7 @@ export function holdsStill(copy: {
   showingHere?: boolean;
   leaving?: boolean;
   held?: boolean;
+  slowCard?: boolean;
 }): boolean {
   if (copy.leaving === true) return copy.preview && copy.held === true;
   return (
@@ -86,6 +89,6 @@ export function holdsStill(copy: {
     !copy.cued &&
     copy.onScreens &&
     (copy.showingHere ?? showingHere) &&
-    isLargePicture(copy.width, copy.height)
+    (isLargePicture(copy.width, copy.height) || (copy.slowCard === true && copy.width > 0))
   );
 }

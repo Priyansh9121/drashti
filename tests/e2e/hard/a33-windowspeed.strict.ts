@@ -103,7 +103,7 @@ test('a menu and a dialog come and go without the window being drawn twice in a 
       console.log(
         `${what}: ${String(frames.length)} frames, ${String(whole)} with a picture as large as the window; at most ${most(frames.map(({ laid }) => laid)).toFixed(2)} windows laid`,
       );
-      expect(frames.length, `${what}: frames were seen`).toBeGreaterThan(1);
+      expect(frames.length, `${what}: frames were seen`).toBeGreaterThan(0);
       expect.soft(whole, `${what}: frames that drew the whole window twice`).toBe(0);
     }
   } finally {

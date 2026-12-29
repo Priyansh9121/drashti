@@ -162,6 +162,14 @@ describe('an operator preview held still', () => {
     expect(holdsStill({ ...held, width: 2560, height: 1440 }), '1440p').toBe(false);
     expect(holdsStill({ ...held, width: 0, height: 0 }), 'its size not known yet').toBe(false);
   });
+  it('holds a Screens card’s copy on a slow computer whatever its size, once that is known, and no screen’s', () => {
+    const card = { ...held, width: 1920, height: 1080, slowCard: true };
+    expect(holdsStill(card)).toBe(true);
+    expect(holdsStill({ ...card, slowCard: false })).toBe(false);
+    expect(holdsStill({ ...card, width: 0, height: 0 })).toBe(false);
+    expect(holdsStill({ ...card, preview: false })).toBe(false);
+    expect(holdsStill({ ...card, showingHere: false })).toBe(false);
+  });
   it("follows what the screens store says, false until it says so (every page but the operator window's)", () => {
     const { showingHere: _, ...asked } = held;
     expect(holdsStill(asked)).toBe(false);

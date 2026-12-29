@@ -83,6 +83,12 @@ function style(fit: MediaFit, visible: boolean) {
   } as const;
 }
 
+/** Main's word that this computer is a slow one, or that it was seen to be (motion/showpieces/brisk.ts). */
+const drawsSlowly = (): boolean => {
+  const { brisk, plain } = document.documentElement.dataset;
+  return brisk === 'true' || plain === 'true';
+};
+
 /**
  * A background video: it says it is ready once its first frame (at the right point) is decoded. One whose picture this
  * computer cannot draw (Session 60, x36: Chromium plays it as sound only, at 0 × 0) is never ready, so the picture
@@ -182,6 +188,7 @@ function VideoSlot({
         height: v.videoHeight,
         leaving: leavingNow.current,
         held: heldNow,
+        slowCard: !tellStart && drawsSlowly(),
       });
       if (now !== heldNow) {
         heldNow = now;
