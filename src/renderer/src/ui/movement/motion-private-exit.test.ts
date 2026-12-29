@@ -444,7 +444,7 @@ describe('the styles of what leaves (alpha.33)', () => {
     Object.assign(document, { styleSheets: [first, later] });
     leave(page.node as unknown as HTMLElement, 'dialog');
     const styles = (page.hosts()[1]?.closed?.adoptedStyleSheets ?? []) as Sheet[];
-    expect(styles.map(({ cssText }) => cssText).join(' ')).toMatch(/^p .* b /su);
+    expect(styles.map(({ cssText }) => cssText).join(' ')).toMatch(/^p .*\sb /su);
     expect([first.read, later.read]).toEqual([1, 1]);
   });
 
