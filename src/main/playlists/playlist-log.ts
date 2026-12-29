@@ -20,5 +20,5 @@ export const playlistLine = (what: string, ids: readonly string[]): string =>
 export function playlistsAtStart(all: readonly { id: string; isFolder: boolean }[]): string {
   if (all.length === 0) return 'Playlists at the start: none';
   const lists = all.filter((n) => !n.isFolder);
-  return `Playlists at the start: ${String(lists.length)} and ${String(all.length - lists.length)} folder(s): ${playlistIds(all.map((n) => n.id))}`;
+  return `Playlists at the start: ${String(lists.length)}, folders: ${String(all.length - lists.length)}: ${playlistIds(all.map((n) => n.id))}`;
 }

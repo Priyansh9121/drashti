@@ -23,6 +23,6 @@ describe('playlists in the log', () => {
       { id: id(1), isFolder: true, name: 'Placeholder folder' },
       { id: id(2), isFolder: false, name: 'Placeholder Sunday' },
     ];
-    expect(playlistsAtStart(tree)).toBe('Playlists at the start: 1 and 1 folder(s): 00000001, 00000002');
+    expect(playlistsAtStart(tree)).toBe('Playlists at the start: 1, folders: 1: 00000001, 00000002');
   });
 });
