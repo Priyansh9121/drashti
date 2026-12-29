@@ -49,7 +49,7 @@
   gap: 0;
   align-content: end;
   padding: 0 8px;
-  @media (height >= 760px) {
+  @media (height >= 700px) {
     padding-bottom: 8px;
   }
   @media (height >= 860px) {

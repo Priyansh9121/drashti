@@ -10,7 +10,7 @@
   --sound-desk-playing: 51px;
   --sound-desk-tall: 116px;
   /* 8 px between Video's keys and the bar's line (the owner, 29 Dec 2026: "very close to the line"). */
-  @media (height >= 760px) {
+  @media (height >= 700px) {
     --sound-desk-tall: 124px;
   }
   @media (height >= 860px) {
