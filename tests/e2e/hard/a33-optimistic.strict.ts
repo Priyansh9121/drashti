@@ -298,7 +298,12 @@ test('the operator’s lists and switches change at once, and go back when Main 
       await watch(win, there);
       await press();
       const refused = await seen(there, 3000);
-      await expect(win.getByText(REASON).first(), `${what}: why it was refused is said`).toBeVisible();
+      const said = win.getByText(REASON).first();
+      const why = await said.waitFor({ timeout: 5000 }).then(
+        () => true,
+        () => false,
+      );
+      if (!why) wrong.push(`${what}: refused, and not said why`);
       await meet(app, null);
       await watch(win, was);
       await win.keyboard.press('Shift');
