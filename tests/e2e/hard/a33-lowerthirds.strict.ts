@@ -301,7 +301,8 @@ for (const kind of [
       await holdClock(app, 0);
       expect(await goLive(win, id, 1)).toMatchObject({ ok: true });
       const at = (await engineState(win)).layers.slide?.shownAt ?? 0;
-      await holdClock(app, at + 700);
+      // The words of a WebGL change are the page's own again after 600 ms.
+      await holdClock(app, at + (kind === 'gl-ripple' ? 300 : 700));
       await expect(hall.locator('canvas[data-transition-shader]')).toBeVisible({ timeout: 15_000 });
       const before = await standing(hall);
       await stopGraphics(app);
