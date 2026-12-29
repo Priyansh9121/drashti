@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MAX_STAGE_BOXES, newStageBox } from '../../../shared/stage/stage-layouts';
 import type { StageLayout } from '../../../shared/stage/stage-layouts';
 import {
@@ -8,11 +8,13 @@ import {
   closeStageLayouts,
   deleteBox,
   duplicate,
+  isDirty,
   lastStep,
   remove,
   save,
   show,
   STANDARD,
+  startLayout,
   templateMade,
   undoStage,
   useStageLayouts,
@@ -223,6 +225,85 @@ describe('Undo in the stage layout editor (Session 55)', () => {
     } finally {
       delete (globalThis as { window?: unknown }).window;
     }
+  });
+});
+
+describe('a layout changed while it is being saved (alpha.33)', () => {
+  const kept: StageLayout = {
+    id: 'placeholder-layout',
+    name: 'Placeholder stage',
+    background: '#112233',
+    boxes: [newStageBox('clock', 'clock')],
+  };
+  const other: StageLayout = { ...kept, id: 'placeholder-other', name: 'Placeholder other' };
+  let answer: () => void;
+  beforeEach(() => {
+    let listed = [kept, other];
+    (globalThis as { window?: unknown }).window = {
+      drashti: {
+        stageLayouts: {
+          save: (id: string | null, definition: Omit<StageLayout, 'id'>) =>
+            new Promise((done) => {
+              answer = () => {
+                const saved = { id: id ?? 'placeholder-new', ...definition };
+                listed = [...listed.filter((l) => l.id !== saved.id), saved];
+                done({ ok: true, layouts: listed, id: saved.id });
+              };
+            }),
+        },
+      },
+    };
+    useStageLayouts.setState({ layouts: listed, open: true, steps: [], problem: null });
+    show(kept.id);
+  });
+  afterEach(() => {
+    delete (globalThis as { window?: unknown }).window;
+    closeStageLayouts();
+  });
+  const shown = () => useStageLayouts.getState();
+
+  it('keeps the change made meanwhile, to be saved, with its own Undo and then the save’s', async () => {
+    change((e) => ({ ...e, background: '#000000' }), 'Changed the background');
+    const saving = save();
+    addBox('current');
+    const meanwhile = shown().editing;
+    answer();
+    expect(await saving).toBe(true);
+    expect(shown().editing).toEqual(meanwhile);
+    expect(shown().saved?.boxes).toHaveLength(1);
+    expect(isDirty(shown())).toBe(true);
+    expect(shown().steps.map((x) => x.kind)).toEqual(['saved', 'draft']);
+    await undoStage();
+    expect(shown().editing).toEqual(shown().saved);
+    // The save itself, taken back as before.
+    const undone = undoStage();
+    answer();
+    expect(await undone).toBe(true);
+    expect(shown().editing?.background).toBe('#112233');
+  });
+
+  it('gives a new one its id, the change made meanwhile kept', async () => {
+    startLayout('Placeholder new', [newStageBox('clock', 'clock')]);
+    const saving = save();
+    addBox('current');
+    answer();
+    await saving;
+    expect(shown().shownId).toBe('placeholder-new');
+    expect(shown().editing).toMatchObject({ id: 'placeholder-new' });
+    expect(shown().editing?.boxes).toHaveLength(2);
+    await undoStage();
+    expect(shown().editing).toMatchObject({ id: 'placeholder-new' });
+    expect(shown().editing?.boxes).toHaveLength(1);
+  });
+
+  it('leaves another layout shown since as it is, its changes too', async () => {
+    change((e) => ({ ...e, background: '#000000' }));
+    const saving = save();
+    show(other.id);
+    change((e) => ({ ...e, background: '#445566' }));
+    answer();
+    await saving;
+    expect(shown().editing).toMatchObject({ id: other.id, background: '#445566' });
   });
 });
 

@@ -827,7 +827,9 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
             void save()
               .then((ok) => {
                 if (!ok) return;
-                if (was.why === 'close') closeStageLayouts();
+                // Changed while it saved: asked about that too, before it goes.
+                if (isDirty(useStageLayouts.getState())) setAsk(was);
+                else if (was.why === 'close') closeStageLayouts();
                 else if (was.why === 'template') setTemplates(true);
                 else if (was.why === 'new') void newLayout();
                 else if (was.why === 'duplicate') void duplicate();

@@ -321,24 +321,43 @@ export async function save(): Promise<boolean> {
   );
   if (!result.ok) return false;
   const id = result.id;
-  show(id);
-  if (before?.id)
-    pushStep({
-      kind: 'saved',
-      text: `Saved “${e.name}”`,
-      undo: async () => {
-        const back = await answer(() =>
-          window.drashti.stageLayouts.save(id, {
-            name: before.name,
-            background: before.background,
-            ...(before.backgroundMedia ? { backgroundMedia: before.backgroundMedia } : {}),
-            boxes: before.boxes,
-          }),
-        );
-        if (back.ok && useStageLayouts.getState().shownId === id) show(id);
-        return back;
-      },
-    });
+  const step: StageStep | null = before?.id
+    ? {
+        kind: 'saved',
+        text: `Saved “${e.name}”`,
+        undo: async () => {
+          const back = await answer(() =>
+            window.drashti.stageLayouts.save(id, {
+              name: before.name,
+              background: before.background,
+              ...(before.backgroundMedia ? { backgroundMedia: before.backgroundMedia } : {}),
+              boxes: before.boxes,
+            }),
+          );
+          if (back.ok && useStageLayouts.getState().shownId === id) show(id);
+          return back;
+        },
+      }
+    : null;
+  const now = useStageLayouts.getState();
+  if (now.editing === e) {
+    show(id);
+    if (step) pushStep(step);
+    return true;
+  }
+  if (!now.open) return true;
+  // Changed while it saved: still a change to save, each step of it taken back before the save itself.
+  const same = now.saved === before && now.editing?.id === e.id;
+  const kept = result.layouts.find((l) => l.id === id);
+  const drafts = now.steps.flatMap((x) =>
+    x.kind === 'draft' && !s.steps.includes(x) ? [same ? { ...x, before: { ...x.before, id } } : x] : [],
+  );
+  useStageLayouts.setState({
+    ...(same && kept && now.editing
+      ? { shownId: id, editing: { ...now.editing, id }, saved: editingOf(kept) }
+      : {}),
+    steps: [...savedSteps(now.steps), ...(step ? [step] : []), ...drafts],
+  });
   return true;
 }
 
