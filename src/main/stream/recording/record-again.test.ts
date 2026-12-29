@@ -53,6 +53,7 @@ const storage: SecureStorage = {
 interface Worker {
   sent: ToStreamWorker[];
   exit: () => void;
+  says: (message: FromStreamWorker) => void;
 }
 
 /** The stream service recording to `dir`: each worker it starts, what it was sent, and its going. */
@@ -87,8 +88,12 @@ function service() {
     ffmpegPath: () => join(dir, 'ffmpeg'),
     spawnWorker: () => {
       const gone: (() => void)[] = [];
+      const heard: ((message: FromStreamWorker) => void)[] = [];
       const worker: Worker = {
         sent: [],
+        says: (message) => {
+          for (const listener of heard) listener(message);
+        },
         exit: () => {
           for (const listener of gone) listener();
         },
@@ -97,7 +102,7 @@ function service() {
       return {
         send: (message: ToStreamWorker) => worker.sent.push(message),
         sendFrames: vi.fn(),
-        onMessage: (_listener: (message: FromStreamWorker) => void) => undefined,
+        onMessage: (listener: (message: FromStreamWorker) => void) => heard.push(listener),
         onExit: (listener: () => void) => gone.push(listener),
         kill: vi.fn(),
       };
@@ -166,6 +171,38 @@ describe('a worker that stops before its first word', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(workers).toHaveLength(2);
     expect(records(workers[1])).toHaveLength(1);
+    stream.close();
+  });
+});
+
+describe('a worker that stops while it is on air and records', () => {
+  it('neither is said to go on until the next worker says so', async () => {
+    vi.useFakeTimers();
+    const { stream, workers } = service();
+    expect(stream.setKey(profile.id, 'made-up-key-for-this-test')).toMatchObject({ ok: true });
+    expect(stream.goLive()).toMatchObject({ ok: true });
+    expect(stream.startRecording()).toMatchObject({ ok: true });
+    const place = {
+      ...{ state: 'live', since: 1, health: 'good', bitrateKbps: 3000, speed: 1, backlogBytes: 0 },
+      ...{ reconnects: 0, retryAt: null, message: null },
+    } as const;
+    workers[0]?.says({
+      type: 'status',
+      status: {
+        ...{ encoder: null, encoding: true, fps: 30, droppedFrames: 0, live: place, error: null, quietMs: 0 },
+        destinations: [{ id: '', name: 'YouTube', ...place }],
+        recording: {
+          ...{ state: 'recording', file: join(dir, 'Placeholder.mkv'), since: 1, bytes: 50_000 },
+          ...{ rate: 1, freeBytes: 9 * GB, message: null, ask: 1 },
+        },
+      },
+    });
+    expect(stream.status()).toMatchObject({ live: { state: 'live' }, recording: { state: 'recording' } });
+    workers[0]?.exit();
+    expect(stream.status()).toMatchObject({
+      live: { state: 'reconnecting', health: 'reconnecting', destinations: [{ state: 'reconnecting' }] },
+      recording: { state: 'starting', since: null, bytes: 0 },
+    });
     stream.close();
   });
 });

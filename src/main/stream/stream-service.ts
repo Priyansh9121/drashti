@@ -1237,6 +1237,7 @@ export class StreamService {
       if (this.videoInUse()) {
         // It stopped by itself: start it again with what was wanted.
         this.deps.log('warn', 'The stream worker stopped; starting it again');
+        this.untilNextWorker();
         setTimeout(() => {
           this.restartWorker();
         }, 1000);
@@ -1261,6 +1262,18 @@ export class StreamService {
     this.updateProgram();
     this.pairEncoder();
     return worker;
+  }
+
+  /** Nothing goes out and nothing is recorded until the next worker says so: never shown as going on. */
+  private untilNextWorker(): void {
+    if (this.liveWanted) {
+      const away = { state: 'reconnecting', health: 'reconnecting', bitrateKbps: null } as const;
+      const destinations = this.live.destinations.map((d) => ({ ...d, ...away }));
+      this.live = { ...this.live, ...away, destinations };
+    }
+    if (this.recordWanted)
+      this.recording = { ...this.recording, state: 'starting', since: null, bytes: 0, secondsLeft: null };
+    this.changed();
   }
 
   private restartWorker(): void {
