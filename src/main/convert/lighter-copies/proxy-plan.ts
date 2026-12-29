@@ -123,7 +123,7 @@ export function proxyArgs(
       : plan.target === 'webm-alpha' && info.video?.codec === 'vp8'
         ? ['-c:V:0', 'libvpx']
         : [];
-  args.splice(input, 0, '-nostdin', '-threads', '1', '-filter_threads', '1', ...decoder);
+  args.splice(input, 0, '-nostdin', ...decoder);
   const filter = args.indexOf('-vf') + 1;
   const normalize = "scale=w='trunc(iw*if(gt(sar,0),sar,1)/2)*2':h=trunc(ih/2)*2,setsar=1";
   const bound =
@@ -133,8 +133,6 @@ export function proxyArgs(
   args.splice(
     args.length - 1,
     0,
-    '-threads',
-    '1',
     '-metadata:s:v:0',
     'rotate=0',
     '-f',

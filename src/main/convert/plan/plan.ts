@@ -503,6 +503,9 @@ export function keyframeGapArgs(fps: number | null | undefined): string[] {
   ];
 }
 
+/** Every command is written for one thread; what has the computer to itself gets more (making/pieces.ts manyThreads). */
+const ONE_THREAD = ['-threads', '1'] as const;
+
 /**
  * FFmpeg's arguments to make `output` from `input` (progress on stderr). `maxHeight` (Session 25b): a
  * video taller than that is made that tall, keeping its shape (a downloaded 2160p video becomes 1080p).
@@ -524,6 +527,9 @@ export function convertArgs(
     '-progress',
     'pipe:2',
     '-y',
+    ...ONE_THREAD,
+    '-filter_threads',
+    '1',
     ...libraryInput(...TARGET_READS[target]),
     '-i',
     input,
@@ -548,6 +554,7 @@ export function convertArgs(
           'copy',
           '-movflags',
           '+faststart',
+          ...ONE_THREAD,
           output,
         ];
       return [
@@ -568,6 +575,7 @@ export function convertArgs(
         ...(info.audio ? ['-c:a', 'aac', '-b:a', '192k'] : []),
         '-movflags',
         '+faststart',
+        ...ONE_THREAD,
         output,
       ];
     case 'webm-alpha':
@@ -595,13 +603,14 @@ export function convertArgs(
         '-auto-alt-ref',
         '0',
         ...(info.audio ? ['-c:a', 'libopus', '-b:a', '160k'] : []),
+        ...ONE_THREAD,
         output,
       ];
     case 'jpeg':
-      return [...head, '-frames:v', '1', '-q:v', '2', output];
+      return [...head, '-frames:v', '1', '-q:v', '2', ...ONE_THREAD, output];
     case 'png':
-      return [...head, '-frames:v', '1', output];
+      return [...head, '-frames:v', '1', ...ONE_THREAD, output];
     case 'm4a':
-      return [...head, '-vn', '-map', '0:a:0', '-c:a', 'aac', '-b:a', '192k', output];
+      return [...head, '-vn', '-map', '0:a:0', '-c:a', 'aac', '-b:a', '192k', ...ONE_THREAD, output];
   }
 }

@@ -101,10 +101,35 @@ export interface ImportedLines {
 }
 
 /**
- * The longest a conversion or a Save as MP4 may take, each time it is tried: four times the file's length,
- * and 5 minutes more (a file whose length is not known gets the 5 minutes). Longer, FFmpeg is stuck.
+ * How long a conversion or a Save as MP4 may take, each time it is tried: four times the file's length, and 5 minutes
+ * more (a file whose length is not known gets the 5 minutes). Longer, it goes on only while it gets further (overTime).
  */
 export const workMsFor = (lengthMs: number | null): number => 4 * (lengthMs ?? 0) + 5 * 60_000;
+
+/** Past that, how long FFmpeg may stand still: an old computer on one core is slow, not stuck, while it gets on. */
+const STILL_MS = 5 * 60_000;
+
+/** Told how far FFmpeg has got; once its time is up, `stuck` when it gets no further. */
+function overTime(limitMs: number, stuck: () => void): { got(ms: number): void; end(): void } {
+  const far = { ms: 0, looked: 0 };
+  const look = (): void => {
+    if (far.ms <= far.looked) {
+      stuck();
+      return;
+    }
+    far.looked = far.ms;
+    timer = setTimeout(look, Math.min(limitMs, STILL_MS));
+  };
+  let timer = setTimeout(look, limitMs);
+  return {
+    got: (ms) => {
+      far.ms = Math.max(far.ms, ms);
+    },
+    end: () => {
+      clearTimeout(timer);
+    },
+  };
+}
 
 /** A time limit said plainly: "30 seconds", "1 second", "13 minutes". */
 function spoken(ms: number): string {
@@ -249,6 +274,8 @@ interface Running {
   stop: Stop | null;
   /** The time limit this attempt had (ms), once it started. */
   limitMs: number;
+  /** It has every core, and nobody asked for it: `back` once somebody came, so it begins again on one. */
+  alone?: { back: boolean };
 }
 
 /** Making a file no taller than a height (Session 25b): a downloaded video above 1080p, before its import. */
@@ -855,7 +882,11 @@ export class ConvertService {
 
   /** Stop an attempt as soon as the show, stream or recording starts. */
   activityChanged(): void {
-    if (this.running) this.pauseForActivity(this.running, true);
+    const { running } = this;
+    if (running && this.pauseForActivity(running, true) === null && running.alone && this.deps.gently?.()) {
+      running.alone.back = true;
+      if (running.child) letGo(running.child);
+    }
     const file = this.runningFile;
     if (file && this.pauseForActivity(file, file.job.waitForShow) === null && this.onOne(file.job))
       file.showUp?.();
@@ -914,8 +945,8 @@ export class ConvertService {
       if (
         file.children.size > 0 &&
         !file.stop &&
-        [file.job.dest, file.job.copy?.pieces?.folder ?? file.job.dest].some(
-          (made) => this.deps.freeBytes(dirname(made)) < KEEP_FREE_BYTES,
+        [file.job.dest, file.job.copy?.pieces?.folder ?? file.job.dest].some((made) =>
+          this.fills(dirname(made)),
         )
       ) {
         file.stop = 'space';
@@ -925,7 +956,7 @@ export class ConvertService {
     }
     const running = this.running;
     if (running) {
-      if (running.child && !running.stop && this.deps.freeBytes(this.deps.mediaDir) < KEEP_FREE_BYTES) {
+      if (running.child && !running.stop && this.fills(this.deps.mediaDir)) {
         running.stop = 'space';
         letGo(running.child);
       }
@@ -947,7 +978,35 @@ export class ConvertService {
     const ready = this.readyJob();
     if (!ready) return;
     this.heldUntil.delete(ready.id);
-    void this.run(ready);
+    void this.run(ready).catch((error: unknown) => {
+      this.lost(ready, error);
+    });
+  }
+
+  /** Whether the drive has less than 2 GB free. One pulled out says nothing here: FFmpeg's own writing fails then. */
+  private fills(dir: string): boolean {
+    try {
+      return this.deps.freeBytes(dir) < KEEP_FREE_BYTES;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Whatever breaks as a file is converted ends that one, in plain words and in the log: the next goes on. */
+  private lost(job: ConversionJob, error: unknown): void {
+    this.deps.log('warn', `A conversion broke: ${errorLine(error)}`);
+    const { running } = this;
+    if (running?.job === job) {
+      if (running.child) letGo(running.child);
+      if (running.tmp) removeQuietly(running.tmp);
+      this.running = null;
+    }
+    job.state = 'failed';
+    job.retryable = true;
+    job.progress = null;
+    job.message = `Drashti could not convert this file. ${fileProblem(error, 'own')}`;
+    this.changed();
+    this.watch();
   }
 
   /** Convert one file; false when it failed. */
@@ -1028,17 +1087,18 @@ export class ConvertService {
     mkdirSync(work, { recursive: true });
     const tmp = join(work, `${job.id}.${TARGET_EXT[target]}`);
     running.tmp = tmp;
-    const child = spawn(ffmpeg, convertArgs(target, source, tmp, info, { maxHeight }), {
-      windowsHide: true,
-      env: ffmpegEnv(),
-    });
+    const args = convertArgs(target, source, tmp, info, { maxHeight });
+    // One an import found, or kept from the last run, goes on one core while somebody is there (onOne's for files).
+    const one = job.byItself === true && this.deps.gently?.() === true;
+    if (job.byItself && !one) running.alone = { back: false };
+    const child = spawn(ffmpeg, one ? args : manyThreads(args), { windowsHide: true, env: ffmpegEnv() });
     running.child = child;
     this.deps.children?.started(child.pid, tmp);
     running.limitMs = this.workMs(info.durationMs);
-    const limit = setTimeout(() => {
+    const limit = overTime(running.limitMs, () => {
       running.stop ??= 'time';
       child.kill('SIGKILL');
-    }, running.limitMs);
+    });
     try {
       if (child.pid !== undefined) setPriority(child.pid, constants.priority.PRIORITY_LOW);
     } catch {
@@ -1047,6 +1107,7 @@ export class ConvertService {
     const lines: string[] = [];
     const reader = new ProgressReader(
       (p) => {
+        limit.got(p.outTimeMs ?? 0);
         if (info.durationMs && p.outTimeMs !== null) {
           job.progress = Math.max(0, Math.min(1, p.outTimeMs / info.durationMs));
           this.changed();
@@ -1068,10 +1129,11 @@ export class ConvertService {
       // last words yet, the reason a failure gives (a21, after x58).
       child.on('close', resolve);
     });
-    clearTimeout(limit);
+    limit.end();
     this.deps.children?.ended(child.pid);
     running.child = null;
-    const stopped = this.pauseForActivity(running, true);
+    const stopped =
+      this.pauseForActivity(running, true) ?? (code !== 0 && running.alone?.back ? 'wait' : null);
     if (code !== 0 || stopped) {
       removeQuietly(tmp);
       if (stopped) return this.stopped(running, stopped);
@@ -1491,12 +1553,12 @@ export class ConvertService {
     const end: FfmpegEnd = { code: null, said: '', priorityFailed, outputFailed: false };
     running.children.add(child);
     this.deps.children?.started(child.pid, part);
-    const limit = setTimeout(() => {
+    const limit = overTime(limitMs, () => {
       running.stop ??= 'time';
       running.limitMs = limitMs;
       endAll(running);
       child.kill('SIGKILL');
-    }, limitMs);
+    });
     if (!copy?.strictPriority) {
       try {
         if (child.pid !== undefined) setPriority(child.pid, constants.priority.PRIORITY_LOW);
@@ -1521,7 +1583,9 @@ export class ConvertService {
     this.pauseForActivity(running, waitForShow);
     const reader = new ProgressReader(
       ({ outTimeMs }) => {
-        if (outTimeMs !== null) told(outTimeMs);
+        if (outTimeMs === null) return;
+        limit.got(outTimeMs);
+        told(outTimeMs);
       },
       // What FFmpeg says when it fails (a stream an MP4 cannot hold, say), for the log's reason.
       (line) => {
@@ -1537,7 +1601,7 @@ export class ConvertService {
       });
       child.on('close', resolve);
     }).then((code) => {
-      clearTimeout(limit);
+      limit.end();
       if (guarded && code === PRIORITY_FAILURE_EXIT) end.priorityFailed = true;
       this.deps.children?.ended(child.pid);
       running.children.delete(child);
@@ -1604,7 +1668,10 @@ export class ConvertService {
         if (stopping() || up()) return null;
         const { stop, ended } = this.ffmpegFor(running, ffmpeg, args, tmp, TRY_MS, () => undefined);
         running.showUp = stop;
+        // A chip that is slow over it is no use, though it gets on.
+        const slow = setTimeout(stop, TRY_MS);
         const tried = await ended;
+        clearTimeout(slow);
         running.showUp = null;
         if (running.stop === 'time') running.stop = null;
         return stopping() || (tried.code !== 0 && up()) ? null : tried.code === 0;
