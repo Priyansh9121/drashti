@@ -172,22 +172,30 @@ async function comesBack(show: TimerShow, moment: number, before: readonly numbe
   return far;
 }
 
-test('A show whose WebGL is taken away is drawn with it again by itself, not left at its still', async () => {
-  await holdContexts(hall);
-  const stay: Record<string, number> = {};
-  for (const show of some(EACH_WAY)) {
-    const moment = await up(show);
-    const before = await settled(moment);
-    const lost = await loseContexts(hall);
-    const far = await comesBack(show, moment, before);
-    note({ show, lost });
-    if ((far.at(-1) ?? 1) >= 0.005) stay[show] = far.at(-1) ?? 1;
-  }
-  expect(stay, 'shows that never came back').toEqual({});
-});
+/** A31_COST=1 measures what each show costs, and does nothing else. */
+const COST = process.env['A31_COST'] === '1';
+const lossTest = COST ? test.skip : test;
+
+lossTest(
+  'A show whose WebGL is taken away is drawn with it again by itself, not left at its still',
+  async () => {
+    await holdContexts(hall);
+    const stay: Record<string, number> = {};
+    for (const show of some(EACH_WAY)) {
+      const moment = await up(show);
+      const before = await settled(moment);
+      const lost = await loseContexts(hall);
+      const far = await comesBack(show, moment, before);
+      note({ show, lost });
+      if ((far.at(-1) ?? 1) >= 0.005) stay[show] = far.at(-1) ?? 1;
+    }
+    expect(stay, 'shows that never came back').toEqual({});
+  },
+);
 
 for (const show of some(EACH_WAY))
   test(`The graphics process stops under ${show}: its time and its picture are there again`, async () => {
+    test.skip(COST, 'only the cost is asked for');
     // What the browser says of the canvases this page makes.
     await hall.evaluate(() => {
       const page = globalThis as { a33Lost?: Record<string, number> };
@@ -240,7 +248,7 @@ for (const show of some(EACH_WAY))
   });
 
 test('What a frame of each show costs', async () => {
-  test.skip(process.env['A31_COST'] !== '1', 'asked for by A31_COST=1');
+  test.skip(!COST, 'asked for by A31_COST=1');
   test.setTimeout(600_000);
   for (const show of some(process.env['A31_ALL'] === '1' ? TIMER_SHOWS : NEW.split(','))) {
     const moment = await up(show);
