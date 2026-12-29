@@ -52,6 +52,8 @@ export interface PipelineHooks {
   connectionLine?(line: string): void;
   /** Free bytes on the disk holding this folder (a stand-in in tests; the disk's own figure otherwise). */
   freeBytes?(dir: string): number | null;
+  /** The same, answered when the disk does: the worker's look each second while it records (lookAtRoom). */
+  freeBytesLater?(dir: string): Promise<number | null>;
   /** Tests: every cluster the encoder gives, before it is handed on (to count what a recording must hold). */
   cluster?(cluster: MkvCluster): void;
   /** Tests: ask the disk to keep what is written (fdatasync otherwise), to see how often it is asked. */
@@ -427,6 +429,8 @@ export class StreamPipeline {
   private programSinceStart = false;
   /** A fresh source picture, rather than only sound or a repeated held picture. */
   private pictureSinceStart = false;
+  /** The drive has been asked for its room and has not answered yet. */
+  private askingRoom = false;
   private keepFree = 2 * 1024 ** 3;
   private recording: WorkerRecording = {
     state: 'off',
@@ -1226,6 +1230,25 @@ export class StreamPipeline {
     }
   }
 
+  /** The room left, each second: never waited for, since a drive that has gone or spins up answers late or never. */
+  private lookAtRoom(file: string): void {
+    if (!this.hooks.freeBytesLater) {
+      this.room(this.freeBytes(file));
+      return;
+    }
+    if (this.askingRoom) return;
+    this.askingRoom = true;
+    void this.hooks.freeBytesLater(dirname(file)).then((free) => {
+      this.askingRoom = false;
+      if (this.recordFile && this.recording.file === file) this.room(free);
+    });
+  }
+
+  private room(free: number | null): void {
+    this.recording = { ...this.recording, freeBytes: free };
+    if (free !== null && free < this.keepFree) this.stopRecording(this.lowSpace(free));
+  }
+
   private lowSpace(free: number): string {
     const gb = (Math.floor((Math.max(0, free) * 10) / 1024 ** 3) / 10).toFixed(1);
     return `The recording stopped: only ${gb} GB is free on that drive, and Drashti keeps 2 GB free. The stream goes on.`;
@@ -1701,7 +1724,8 @@ export class StreamPipeline {
       };
     }
     // The recording: how fast it grows (across parts), the disk's free space, and the time left.
-    if (this.recordFile && this.recording.file) {
+    const { file } = this.recording;
+    if (this.recordFile && file) {
       const now = Date.now();
       this.keepOnDisk(now);
       this.bytesSeen.push({ at: now, bytes: this.recordedBytes });
@@ -1709,9 +1733,8 @@ export class StreamPipeline {
       const first = this.bytesSeen[0];
       const rate =
         first && now > first.at ? ((this.recordedBytes - first.bytes) * 1000) / (now - first.at) : null;
-      const free = this.freeBytes(this.recording.file);
-      this.recording = { ...this.recording, rate, freeBytes: free };
-      if (free !== null && free < this.keepFree) this.stopRecording(this.lowSpace(free));
+      this.recording = { ...this.recording, rate };
+      this.lookAtRoom(file);
     }
     this.report();
   }

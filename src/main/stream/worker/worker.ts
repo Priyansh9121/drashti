@@ -1,3 +1,4 @@
+import { freeBytesOf } from '../recording/recording-drive';
 import { monotonic } from './encoder-watch';
 import { STOP_EXIT_MS, StreamPipeline } from './pipeline';
 import type { FromProgram, FromStreamWorker, ToStreamWorker } from './protocol';
@@ -25,6 +26,7 @@ const pipeline = new StreamPipeline({
   drained: (id) => {
     send({ type: 'drained', id });
   },
+  freeBytesLater: freeBytesOf,
   recordClosed: (file, elapsedMs) => send({ type: 'recordClosed', file, elapsedMs }),
   // The encoder watchdog, on the monotonic clock (alpha.27 encwatch, ./encoder-watch.ts).
   encoderWatch: { now: monotonic },
