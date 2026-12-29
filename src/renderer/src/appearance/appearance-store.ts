@@ -10,7 +10,8 @@ import type {
   InterfaceMotion,
   OwnAppearance,
 } from '../../../shared/appearance/colours/appearances';
-import type { ChosenSwitches } from '../../../shared/appearance/switches/switches';
+import { AS_THE_COLOUR, type ChosenSwitches } from '../../../shared/appearance/switches/switches';
+import { atOnce } from '../library/undo/at-once';
 import { revealColours31 } from '../motion/showpieces/window-change';
 
 /*
@@ -52,6 +53,30 @@ export function useArrangementSelection(): ArrangementSelection {
   return { arrangement, chooseArrangement };
 }
 
+/**
+ * The view as Main has it, and laid over it what is on its way there: a star, a tick. Never a colour: its card's own way
+ * over the window shows it, and what the windows are drawn in is Main's word.
+ */
+const views = atOnce<AppearanceView | null>(
+  () => useAppearance.getState().view,
+  (view) => useAppearance.setState({ view }),
+);
+type Answered = { ok: true } | { ok: false; message: string };
+/** One setting of it changed, shown at once. */
+async function set(
+  change: (view: AppearanceView) => AppearanceView,
+  ask: () => Promise<Answered>,
+): Promise<void> {
+  const { answer, over } = views.change((view) => view && change(view), ask, {
+    read: refresh,
+    refused: (problem) => {
+      useAppearance.setState({ problem });
+    },
+  });
+  if ((await answer).ok) useAppearance.setState({ problem: null });
+  await over;
+}
+
 const snapshotProblem = 'Drashti couldn’t read the appearances. Close this and open it again.';
 let refreshTicket = 0;
 async function refresh(): Promise<void> {
@@ -59,8 +84,8 @@ async function refresh(): Promise<void> {
   try {
     const view = await window.drashti.appearance.view();
     if (ticket !== refreshTicket) return;
+    views.told(view);
     useAppearance.setState((state) => ({
-      view,
       problem: state.problem === snapshotProblem ? null : state.problem,
     }));
   } catch {
@@ -121,31 +146,39 @@ export async function removeAppearance(id: string): Promise<void> {
 }
 
 /** Moving: On or Off (Session 60): whether a live appearance's touch moves at all, in every window at once. */
-export async function chooseMoving(on: boolean): Promise<void> {
-  const result = await window.drashti.appearance.setMoving(on);
-  useAppearance.setState({ problem: result.ok ? null : result.message });
-  await refresh();
+export function chooseMoving(on: boolean): Promise<void> {
+  return set(
+    (view) => ({ ...view, moving: on }),
+    () => window.drashti.appearance.setMoving(on),
+  );
 }
 
 /** Star or unstar an appearance (Session 60): kept on this computer, shown first in the window. */
-export async function starAppearance(id: string, on: boolean): Promise<void> {
-  const result = await window.drashti.appearance.setFavourite(id, on);
-  useAppearance.setState({ problem: result.ok ? null : result.message });
-  await refresh();
+export function starAppearance(id: string, on: boolean): Promise<void> {
+  return set(
+    (view) => {
+      const others = view.favourites.filter((f) => f !== id);
+      if (!on) return { ...view, favourites: others };
+      return others.length < view.favourites.length ? view : { ...view, favourites: [...others, id] };
+    },
+    () => window.drashti.appearance.setFavourite(id, on),
+  );
 }
 
 /** How the on/off switches are drawn (alpha.31), in every one of Drashti's own windows at once. */
-export async function chooseSwitches(choice: ChosenSwitches): Promise<void> {
-  const result = await window.drashti.appearance.setSwitches(choice);
-  useAppearance.setState({ problem: result.ok ? null : result.message });
-  await refresh();
+export function chooseSwitches(choice: ChosenSwitches): Promise<void> {
+  return set(
+    ({ switches: _, ...view }) => (choice === AS_THE_COLOUR ? view : { ...view, switches: choice }),
+    () => window.drashti.appearance.setSwitches(choice),
+  );
 }
 
 /** Interface motion (Session 40): Calm, Lively or Off, in every one of Drashti's own windows at once. */
-export async function chooseMotion(motion: InterfaceMotion): Promise<void> {
-  const result = await window.drashti.appearance.setMotion(motion);
-  useAppearance.setState({ problem: result.ok ? null : result.message });
-  await refresh();
+export function chooseMotion(motion: InterfaceMotion): Promise<void> {
+  return set(
+    (view) => ({ ...view, motion }),
+    () => window.drashti.appearance.setMotion(motion),
+  );
 }
 
 let connected = false;
