@@ -46,6 +46,8 @@ export interface CopyFiles {
 export const RECENT_DAYS = 7;
 /** A list read ahead holds the main process this long at a time (as playlists/point-ahead.ts does). */
 const PORTION_MS = 3;
+/** So often a list read ahead begins again for a changed library; then it goes on to its end: its node reads it once more. */
+const MOST_BEGUN = 3;
 
 export class WantedMedia {
   /** Files by media id (null: not a picture or video that can be copied). */
@@ -251,15 +253,18 @@ export class WantedMedia {
     if (sizes !== this.sizes) this.whole.clear();
     this.sizes = sizes;
     const live = state?.live.playlist?.playlistId ?? null;
-    if (this.base?.live !== live) {
-      const ids: string[] = [];
+    let ids = this.base?.live === live ? this.base.ids : null;
+    if (!ids) {
+      const { changes } = this;
+      ids = [];
       if (live) ids.push(...(yield* this.playlist(live)));
       for (const id of this.recentPlaylists(live)) ids.push(...(yield* this.playlist(id)));
       ids.push(...this.extra());
-      this.base = { live, ids };
+      // Read across a change of the library, it is this list's alone.
+      if (changes === this.changes) this.base = { live, ids };
     }
     const shown = state ? mediaInState(state) : { now: [], next: [] };
-    const order = [...shown.now, ...shown.next, ...this.base.ids, ...(everything ? this.everything() : [])];
+    const order = [...shown.now, ...shown.next, ...ids, ...(everything ? this.everything() : [])];
     const out: MediaWant[] = [];
     for (const id of new Set(order)) {
       out.push(...this.withCopies(id));
@@ -281,13 +286,16 @@ export class WantedMedia {
   async listSoon(state: EngineState | null, everything: boolean): Promise<MediaWant[]> {
     let read = this.read(state, everything);
     let { changes } = this;
+    let begun = 1;
     let since = performance.now();
     for (;;) {
       const next = read.next();
       if (next.done) return next.value;
       if (performance.now() - since < PORTION_MS) continue;
       await new Promise(setImmediate);
-      if (changes !== this.changes) {
+      // Always from the start, no node was told of a new picture until a long import had ended.
+      if (changes !== this.changes && begun < MOST_BEGUN) {
+        begun += 1;
         ({ changes } = this);
         read = this.read(state, everything);
       }

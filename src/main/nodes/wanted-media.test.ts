@@ -448,4 +448,25 @@ describe('a list for a node while a show runs (alpha.33)', () => {
     expect(ids).toContain('more-1');
     expect(ids).not.toContain('more-0');
   });
+
+  it('comes to its end though the library changes all the while (an import, copies made one after another)', async () => {
+    const { db, wanted } = week(200, 0.2);
+    let changing = true;
+    const change = () => {
+      wanted.invalidate();
+      if (changing) setTimeout(change, 15);
+    };
+    change();
+    const given = await Promise.race([
+      wanted.listSoon(initialEngineState(), false),
+      new Promise((done) => setTimeout(done, 3000, 'no list')),
+    ]);
+    changing = false;
+    expect(given).not.toBe('no list');
+    expect(given).toHaveLength(2 * 201);
+    // What was read across a change is not kept as the library's.
+    db.prepare("UPDATE playlist_items SET deleted_at = 'x' WHERE id = 'more-item-0'").run();
+    wanted.invalidate();
+    expect(wanted.list(initialEngineState(), false).map((w) => w.id)).not.toContain('more-0');
+  });
 });
