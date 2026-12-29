@@ -25,6 +25,52 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
+describe('asked with the main thread never waiting (alpha.33)', () => {
+  /** The same seal, asked the new way only: the old way throws. */
+  const asyncOnly = (more: Partial<SecureStorage> = {}): SecureStorage => {
+    const seal = fakeStorage();
+    const never = () => {
+      throw new Error('asked at once');
+    };
+    return {
+      isEncryptionAvailable: never,
+      encryptString: never,
+      decryptString: never,
+      isAsyncEncryptionAvailable: () => Promise.resolve(true),
+      encryptStringAsync: (s) => Promise.resolve(seal.encryptString(s)),
+      decryptStringAsync: (b) => Promise.resolve({ result: seal.decryptString(b) }),
+      ...more,
+    };
+  };
+
+  it('keys are never written as they are, and those an older Drashti kept still open', async () => {
+    const file = join(dir, 'stream-keys.json');
+    new StreamKeyStore(file, fakeStorage()).set('old', KEY);
+    const store = new StreamKeyStore(file, asyncOnly());
+    expect(await store.getLater('old')).toBe(KEY);
+    expect(await store.setLater('new', KEY)).toEqual({ ok: true });
+    expect(await store.getLater('new')).toBe(KEY);
+    expect(await store.getLater('old'), 'the other keys stay').toBe(KEY);
+    const written = readFileSync(file, 'utf8');
+    for (const plain of [KEY, Buffer.from(KEY).toString('base64')]) expect(written).not.toContain(plain);
+  });
+
+  it('refused, or with no keyring, nothing is written and the words say why', async () => {
+    const file = join(dir, 'stream-keys.json');
+    const no = { ok: false, message: NO_SECURE_STORAGE };
+    const denied = () => Promise.reject(new Error('denied'));
+    for (const refusal of [
+      { isAsyncEncryptionAvailable: () => Promise.resolve(false) },
+      { isAsyncEncryptionAvailable: denied },
+      { encryptStringAsync: denied },
+      { getSelectedStorageBackend: () => 'basic_text' },
+    ]) {
+      expect(await new StreamKeyStore(file, asyncOnly(refusal)).setLater('p1', KEY)).toEqual(no);
+      expect(existsSync(file)).toBe(false);
+    }
+  });
+});
+
 describe('stream keys', () => {
   it('are kept encrypted, read back in the main process only, and removed', () => {
     const file = join(dir, 'stream-keys.json');

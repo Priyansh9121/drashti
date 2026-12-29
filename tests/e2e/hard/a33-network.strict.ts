@@ -1,6 +1,8 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
+import { join } from 'node:path';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode } from '../helpers/shows/devices';
 import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals } from '../helpers/helpers';
 import { addPhoneDeck } from '../helpers/shows/phone-deck';
@@ -92,6 +94,69 @@ test('the first phone paired while the Mac’s keychain takes seconds: Next answ
   }
 });
 
+test('the Mac’s own keychain: what an older Drashti sealed opens, and the authority’s key is on the disk only sealed', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await show();
+  try {
+    const ways = await app.evaluate(async ({ safeStorage }) => {
+      const text = 'Placeholder secret';
+      const older = safeStorage.encryptString(text);
+      const newer = await safeStorage.encryptStringAsync(text);
+      let back = 'does not open';
+      try {
+        back = safeStorage.decryptString(newer) === text ? 'opens' : 'opens wrong';
+      } catch {
+        // Said below: going back to an older Drashti is not promised by Electron.
+      }
+      return {
+        older: (await safeStorage.decryptStringAsync(older)).result === text,
+        newer: (await safeStorage.decryptStringAsync(newer)).result === text,
+        clear: older.includes(text) || newer.includes(text),
+        back,
+      };
+    });
+    console.log(`A33 sealed the new way, asked the old way: ${ways.back}`);
+    expect(ways).toMatchObject({ older: true, newer: true, clear: false });
+    await networkOn(win);
+    await pairingCode(win, 'remote', 'Placeholder phone');
+    const kept = join(await app.evaluate(({ app }) => app.getPath('userData')), 'phone-tls');
+    const { keys } = JSON.parse(readFileSync(join(kept, 'authority-key.json'), 'utf8')) as {
+      keys: Record<string, string>;
+    };
+    const sealed = Object.values(keys);
+    expect(sealed).toHaveLength(1);
+    for (const key of sealed) expect(Buffer.from(key, 'base64').toString('latin1')).not.toContain('PRIVATE');
+  } finally {
+    await app.close();
+  }
+});
+
+test('a keychain that is refused at its password box: the code comes on the plain address, Phones says why, nothing is kept', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await show();
+  try {
+    await app.evaluate(({ safeStorage }) => {
+      const denied = () => Promise.reject(new Error('denied'));
+      Object.assign(safeStorage, {
+        isAsyncEncryptionAvailable: () => Promise.resolve(true),
+        encryptStringAsync: denied,
+        decryptStringAsync: denied,
+      });
+    });
+    await networkOn(win);
+    expect(await pairingCode(win, 'remote', 'Placeholder phone')).toMatch(/^\d{6}$/u);
+    const status = await win.evaluate(() => (globalThis as PageGlobals).drashti.network.status());
+    expect(status.pairing?.url).toMatch(/^http:/u);
+    expect(status.secure).toMatchObject({ state: 'unavailable' });
+    expect(status.secure?.message).toContain('secure storage for passwords is not available');
+    const kept = join(await app.evaluate(({ app }) => app.getPath('userData')), 'phone-tls');
+    for (const name of ['authority-key.json', 'certificate.json'])
+      expect(existsSync(join(kept, name)), name).toBe(false);
+  } finally {
+    await app.close();
+  }
+});
+
 /** One greedy or broken client after another, until told to stop. */
 function crowd(port: number): { stop(): void; connections(): number } {
   const host = `Host: 127.0.0.1:${port}\r\n`;
@@ -175,9 +240,9 @@ test('a phone that asks for many files at once and goes away: the next one’s p
     const { port, base } = await networkOn(win);
     const page = await (await fetch(`${base}/remote`)).text();
     const files = [...page.matchAll(/(?:src|href)="\.?(\/assets\/[^"]+)"/gu)].map((m) => m[1] ?? '');
-    const sizes = await Promise.all(
-      files.map(async (file) => (await (await fetch(base + file)).arrayBuffer()).byteLength),
-    );
+    // One after another: all at once is more connections than Drashti gives one address (32; a browser makes 6).
+    const sizes: number[] = [];
+    for (const file of files) sizes.push((await (await fetch(base + file)).arrayBuffer()).byteLength);
     const big = files[sizes.indexOf(Math.max(...sizes))] ?? '';
     for (let phone = 0; phone < 2; phone++) {
       const socket = connect(port, '127.0.0.1').pause();

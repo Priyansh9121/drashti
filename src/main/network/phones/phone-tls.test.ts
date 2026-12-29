@@ -1,5 +1,5 @@
 import { X509Certificate } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer, connect } from 'node:tls';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -348,6 +348,36 @@ describe('PhoneTlsStore: where the keys are kept', () => {
     expect(moved.made).toBe('renewed');
     expect(moved.files.fingerprint, 'phones trust nothing new').toBe(older.files.fingerprint);
     expect(asked(atOnce)).toBe(0);
+  });
+
+  it('a keychain that says no, at once or at the password box: said in words, and nothing on the disk changes (alpha.33)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'drashti-phone-tls-'));
+    const { slow, atOnce } = slowKeychain(1);
+    const denied = () => Promise.reject(new Error('denied'));
+    const refusals: SecureStorage[] = [
+      { ...slow, isAsyncEncryptionAvailable: () => Promise.resolve(false) },
+      { ...slow, isAsyncEncryptionAvailable: denied },
+      { ...slow, encryptStringAsync: denied, decryptStringAsync: denied },
+    ];
+    const no = { ok: false, message: NO_SECURE_PHONES };
+    const kept = () =>
+      ['authority-key.json', 'certificate.json'].map((name) =>
+        existsSync(join(dir, PHONE_TLS_DIR, name))
+          ? readFileSync(join(dir, PHONE_TLS_DIR, name), 'utf8')
+          : null,
+      );
+    for (const refused of refusals)
+      expect(await new PhoneTlsStore(dir, refused).prepare(phoneNames(['10.1.2.3'], null), NOW)).toEqual(no);
+    expect(kept(), 'no key, sealed or not').toEqual([null, null]);
+    const made = await new PhoneTlsStore(dir, slow).prepare(phoneNames(['192.168.1.20'], null), NOW);
+    if (!made.ok) throw new Error(made.message);
+    const before = kept();
+    for (const refused of refusals)
+      expect(await new PhoneTlsStore(dir, refused).prepare(phoneNames(['10.1.2.3'], null), NOW)).toEqual(no);
+    expect(kept(), 'the authority phones trust is still there').toEqual(before);
+    expect(asked(atOnce), 'never asked the old way instead').toBe(0);
+    const later = await new PhoneTlsStore(dir, slow).prepare(phoneNames(['10.1.2.3'], null), NOW);
+    expect(later.ok && later.files.fingerprint).toBe(made.files.fingerprint);
   });
 
   it('asked again while the keychain is slow (another press, a new address): one authority for all of them', async () => {
