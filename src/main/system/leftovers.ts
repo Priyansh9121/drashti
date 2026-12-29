@@ -361,7 +361,7 @@ export class Leftovers {
       try {
         await writeFile(tmp, this.text(), { mode: 0o600, flush: true });
         // Quitting meanwhile: the record saved since is the newer. Moved on this thread, so never under way as that is saved.
-        if (goesOn()) renameThroughLock(tmp, this.deps.file, [25]);
+        if (goesOn()) renameThroughLock(tmp, this.deps.file);
       } catch (error) {
         this.notKept(error);
       }
@@ -375,7 +375,7 @@ export class Leftovers {
       // Beside a save still under way, never in its file.
       const tmp = `${this.deps.file}.quitting`;
       writeFileSync(tmp, this.text(), { mode: 0o600, flush: true });
-      renameThroughLock(tmp, this.deps.file, [25]);
+      renameThroughLock(tmp, this.deps.file);
     } catch (error) {
       this.notKept(error);
     }

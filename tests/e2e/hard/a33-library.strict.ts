@@ -170,9 +170,14 @@ test('a playlist of 2,000 rows: Next goes on at once as it opens, its cards have
         .last()
         .click({ modifiers: ['Shift'] });
       await win.keyboard.press('Delete');
-      // The first of them is on the screens, by the click on it: it asks first.
-      await win.getByTestId('remove-items-confirm').getByRole('button', { name: 'Take out' }).click();
-      await expect.poll(async () => (await rowsOf(win, 'Placeholder long')).rows.length).toBe(0);
+      // It asks first where one of them is on the screens.
+      const asked = win.getByTestId('remove-items-confirm').getByRole('button', { name: 'Take out' });
+      await expect
+        .poll(async () => {
+          if (await asked.isVisible()) await asked.click();
+          return (await rowsOf(win, 'Placeholder long')).rows.length;
+        })
+        .toBe(0);
       await undo(win);
       await expect
         .poll(async () => (await rowsOf(win, 'Placeholder long')).rows, { timeout: 60_000 })

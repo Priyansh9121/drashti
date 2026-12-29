@@ -269,15 +269,15 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
   }
 }
 
-/** Something of a backup is read, on a stick perhaps: no other backup or restore meanwhile. */
-async function reading<T>(ui: BackupUi, read: () => Promise<T>): Promise<T> {
+/** Something of a backup is read, on a stick perhaps: no other backup or restore meanwhile. Its note alone is read unsaid. */
+async function reading<T>(ui: BackupUi, read: () => Promise<T>, said = true): Promise<T> {
   busy = true;
-  ui.progress({ label: 'Reading the backup…', fraction: 0 });
+  if (said) ui.progress({ label: 'Reading the backup…', fraction: 0 });
   try {
     return await read();
   } finally {
     busy = false;
-    ui.progress(null);
+    if (said) ui.progress(null);
   }
 }
 
@@ -303,7 +303,7 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
       buttons: ['OK'],
     });
   };
-  const check = await reading(ui, () => ui.check(from));
+  const check = await reading(ui, () => ui.check(from), false);
   if (!check.ok) return refused(check);
   const made = new Date(check.note.createdAt);
   const when = Number.isNaN(made.getTime())

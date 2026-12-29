@@ -190,7 +190,13 @@ describe('the node link', () => {
         ]);
         expect(said).toEqual({
           ok: false,
-          message: `Main could not be reached at 127.0.0.1:${String(port)}.`,
+          // On a Mac the broken answer is a reset connection, and named so.
+          message: expect.stringMatching(
+            new RegExp(
+              `^Main could not be reached at 127\\.0\\.0\\.1:${String(port)}(?: \\(ECONNRESET\\))?\\.$`,
+              'u',
+            ),
+          ) as string,
         });
         // What the sockets hold on their way, and no more.
         expect(sent).toBeLessThan(16 * 1024 * 1024);
