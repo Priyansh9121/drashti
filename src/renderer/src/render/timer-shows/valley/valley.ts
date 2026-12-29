@@ -68,7 +68,8 @@ export function valleyView(f: ShowFrame): Omit<ValleySeen, 'from' | 'time'> {
     const own = left === null ? -1 : (10 - n) * 1000 - left;
     const rise = left === null ? 0 : smooth(unit(own / 420));
     const swell = rise * (1 - smooth(unit((own - 420) / 560)));
-    const trembles = 1 + 0.035 * Math.sin((age / ROUND) * 2 * Math.PI * (37 + 11 * home) + 9 * chance(home, 3));
+    const trembles =
+      1 + 0.035 * Math.sin((age / ROUND) * 2 * Math.PI * (37 + 11 * home) + 9 * chance(home, 3));
     homes[home] =
       (LOW * smooth(unit(since / 1600)) + (left === null ? 0.3 : (1 - LOW) * rise) + 0.35 * swell) *
       (since <= 0 && own <= 0 ? 0 : trembles);
