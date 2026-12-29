@@ -11,6 +11,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from '../helpers/helpers';
+import { openPlaylist, row } from '../helpers/seeing/hall-looks';
 import { dispatch, snapshot } from '../helpers/seeing/time-bar-helpers';
 import { device, networkOn, pairByQr, pairingCode } from '../helpers/shows/devices';
 import { launchMain, launchNode, pairNode } from '../helpers/shows/nodes';
@@ -35,6 +36,14 @@ const slideOf = async (win: Page) => {
   return { index: slide?.slideIndex ?? -1, id: slide?.slide.id ?? '' };
 };
 
+/** The playlist open in the middle and its first row up, as a person does it: the window's own Next goes by what is open. */
+async function putUp(win: Page, name: string, list: { playlistId: string; rows: string[] }): Promise<void> {
+  const itemId = list.rows[0] ?? '';
+  await openPlaylist(win, name);
+  await row(win, itemId).click();
+  await dispatch(win, { type: 'playItem', playlistId: list.playlistId, itemId });
+}
+
 test('the keyboard, a phone and a second computer press Next at once: no press counts twice, none is lost, all show the same', async () => {
   test.setTimeout(300_000);
   const main = await launchMain(PDF_ENV);
@@ -58,7 +67,7 @@ test('the keyboard, a phone and a second computer press Next at once: no press c
     await setUpScreen(win, 'Placeholder Hall', 1);
     const hall = await outputPage(main.app);
     await outputReady(hall);
-    await dispatch(win, { type: 'playItem', playlistId: list.playlistId, itemId: list.rows[0] ?? '' });
+    await putUp(win, 'Placeholder everyone', list);
 
     const { base } = await networkOn(win);
     await pairByQr(phone.page, base, await pairingCode(win, 'remote', 'Placeholder phone'), '/remote');
@@ -188,7 +197,8 @@ test('Pro to Simple and back, again and again, while Next is pressed: every pres
       })),
       { kind: 'cut', durationMs: 0 },
     );
-    await dispatch(win, { type: 'goLive', presentationId: deck, slideIndex: 0 });
+    const list = await playlistOf(win, 'Placeholder words', [{ kind: 'presentation', presentationId: deck }]);
+    await putUp(win, 'Placeholder words', list);
     await expect(hall.locator('[data-layer="slide"]')).toContainText('Placeholder 1');
     // Every frame of the hall from here on: does it have a slide, and which.
     await hall.evaluate(() => {
