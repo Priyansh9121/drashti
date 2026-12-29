@@ -47,6 +47,7 @@ import { generatedPdf } from '../pdf/pdf-tools-fixtures';
 import { dispatch } from '../helpers/seeing/time-bar-helpers';
 import { LIST, writeFlows } from '../sabha-flow/sabha-flow-fixtures';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * alpha.31, the owner: "basically all other windows should be fast and efficient as well." Every window, dialog, sheet,
@@ -625,7 +626,10 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
     },
     {
       name: 'media information',
-      before: mediaMenu(/katha video/u),
+      before: async () => {
+        await mediaMenu(/katha video/u)();
+        await openMore(win);
+      },
       open: item('Media information…'),
       root: id('media-info'),
       after: toSongs,
@@ -633,7 +637,7 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
     {
       name: 'edit video',
       before: mediaMenu(/katha video/u),
-      open: item('Edit Video…'),
+      open: item('Edit video…'),
       root: id('edit-video'),
       after: toSongs,
     },
@@ -653,7 +657,10 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
     },
     {
       name: 'sound and picture',
-      before: mediaMenu(/katha video/u),
+      before: async () => {
+        await mediaMenu(/katha video/u)();
+        await openMore(win);
+      },
       open: item('Sound and picture…'),
       root: id('sound-picture'),
       after: toSongs,

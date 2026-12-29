@@ -122,7 +122,7 @@ test('the first film and the third, the third before it, joined into one', async
 
 test('a film’s start and end, by its timeline and typed', async () => {
   const [id = ''] = await media('Placeholder A');
-  await choose('Edit Video…');
+  await choose('Edit video…');
   const dialog = win.getByTestId('edit-video');
   const line = dialog.getByRole('slider').first();
   await expect(line).toBeEnabled();

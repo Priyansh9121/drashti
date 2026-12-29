@@ -397,7 +397,8 @@ test('Edit Video…, a video’s Media information… and Sound and picture…, 
     const row = sheet.getByTestId('media-item').filter({ hasText: LONG_VIDEO });
     const fileTool = (name: string) => async () => {
       await row.click({ button: 'right' });
-      await win.getByRole('menuitem', { name, exact: true }).click();
+      if (name !== 'Edit video…') await openMore(win);
+      await win.getByRole('menuitem', { name }).click();
     };
     const dialog = operatorSweep(app, win, sizes);
     const editor = win.getByTestId('edit-video');
@@ -405,7 +406,7 @@ test('Edit Video…, a video’s Media information… and Sound and picture…, 
       'Edit Video…, Trim',
       editor,
       async () => {
-        await fileTool('Edit Video…')();
+        await fileTool('Edit video…')();
         await expect(editor.getByTestId('timeline-waveform')).toBeVisible();
         await editor.getByRole('button', { name: 'Trim', exact: true }).click();
       },

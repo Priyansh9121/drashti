@@ -23,6 +23,7 @@ import { dispatch } from '../helpers/seeing/time-bar-helpers';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 import { goLive, makeSlides } from '../helpers/shows/placeholder-slides';
 import { makeTestImage, makeTestVideo } from '../helpers/shows/test-media';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Nothing in the operator window stands crooked (alpha.33; the owner on alpha.32: "why is there misalignment in video
@@ -192,6 +193,7 @@ test('the playlist’s cards: those of a row on one top line, their pictures too
     ).toBe(true);
     const card = (id: string) => win.locator(`[data-testid="playlist-item"][data-item-id="${id}"]`);
     await card(first).click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
     const trim = win.getByTestId('markers-dialog');
     await trim.getByTestId('markers-start').fill('0:01');
@@ -260,7 +262,7 @@ async function openEdit(win: Page, name: string) {
   await openLibrary(win);
   await win.getByTestId('library-tab-media').click();
   await win.getByTestId('media-item').filter({ hasText: name }).click({ button: 'right' });
-  await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+  await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
   const dialog = win.getByTestId('edit-video');
   await expect(dialog).toBeVisible();
   return dialog;

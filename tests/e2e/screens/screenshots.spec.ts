@@ -3890,6 +3890,7 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
     const row = win.getByTestId('media-item').filter({ hasText: 'Placeholder video editing' });
     const openFileTool = async (name: string) => {
       await row.click({ button: 'right' });
+      if (name !== 'Edit video…') await openMore(win);
       await win.getByRole('menuitem', { name, exact: true }).click();
     };
     /** One open dialog, pictured with its title and buttons, then closed as x37's captures do. */
@@ -3901,7 +3902,7 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
       await expect(dialog).toBeHidden();
     };
 
-    await openFileTool('Edit Video…');
+    await openFileTool('Edit video…');
     const editor = win.getByTestId('edit-video');
     await expect(editor.getByTestId('timeline-waveform')).toBeVisible();
     await expect(editor.getByRole('button', { name: /Keep scene at 0:04/u })).toBeVisible();
