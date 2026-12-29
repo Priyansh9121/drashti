@@ -515,6 +515,12 @@ body.web {
     outline-offset: -2px;
   }
 
+  /* The scrollers themselves, a Tab stop each: a frame round so much is seen in the words' own colour. In the accent,
+     red in some colours, it looked like LIVE (the owner, 30 Dec 2026). */
+  :is([data-testid='live-scroll'], .arrangement-tool-body):focus-visible {
+    outline-color: var(--color-muted);
+  }
+
   /* Any other scroller whose things stand at its own edge has room round them for the whole ring, the things where they
      were: in the media picker and the lists of layouts its edge cut the ring on two or three sides. */
   .ring-room {
@@ -580,6 +586,11 @@ body.web {
 [data-focus-kept]:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
+}
+
+/* A whole part of the window that has the focus for the mouse (operator/layout/focus-origin.ts). */
+[data-focus-quiet]:focus-visible {
+  outline-style: none;
 }
 
 /* In a contrast theme an edge is as strong as the ring, and a ring lying on that edge only gave it another colour (in a
@@ -1434,9 +1445,24 @@ body.web [data-notice] {
 [data-playlist-layout='grid']
   [data-item-row]:not([data-item-group]):not([data-item-kind='header'])
   > [data-testid='playlist-item'] {
-  height: 100%;
   min-width: 0;
   padding: 0.5rem;
+}
+[data-playlist-layout='grid'] [data-testid='slide-thumb'] {
+  height: 100%;
+}
+/* A card is as tall as its line, less what stands under it (Up and Down): 100 % of the line pushed those over the next
+   row. And it begins at its top, where a button has its words in its middle: the pictures of a line are one line. */
+[data-playlist-layout='grid'] [data-item-row]:not([data-item-group]):not([data-item-kind='header']) {
+  display: flex;
+  flex-direction: column;
+  & > [data-testid='playlist-item'] {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
 }
 [data-playlist-layout='grid'] [data-testid='slide-thumb'],
 [data-playlist-layout='grid']
