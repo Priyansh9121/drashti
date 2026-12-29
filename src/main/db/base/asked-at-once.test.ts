@@ -91,4 +91,17 @@ describe('one question for them all', () => {
     expect(there).toHaveLength(2);
     expect(book.passagesThere(keys)).toEqual(new Set(there.map((key) => JSON.stringify(key))));
   });
+
+  it('the rows of every playlist that shuffles, repeats or crossfades, asked with the tree', () => {
+    library.playlists.forEach((id, i) => {
+      playlists.setPlayOptions(id, { shuffle: i % 2 === 0, repeatAll: i % 3 === 0, crossfadeMs: 1000 });
+    });
+    playlists.removeItems(['list-002-004', 'list-004-009']);
+    playlists.tree();
+    let tree: ReturnType<PlaylistRepo['tree']> = [];
+    expect(asked(() => (tree = playlists.tree())).most).toBe(1);
+    const played = tree.filter((node) => node.playback !== undefined);
+    expect(played).toHaveLength(library.playlists.length);
+    for (const node of played) expect(node.playback).toEqual(playlists.playOptions(node.id));
+  });
 });

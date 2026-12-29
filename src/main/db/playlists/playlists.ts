@@ -228,6 +228,38 @@ function itemInfo(
   }
 }
 
+interface PlaybackRow {
+  shuffle: number;
+  repeat_all: number;
+  play_order: string | null;
+  settings: string | null;
+}
+
+/** A playlist's playback as stored, over its rows as they are now. */
+function playbackOf(row: PlaybackRow | undefined, current: string[]): PlaylistPlayback {
+  let saved: string[] = [];
+  try {
+    const value: unknown = JSON.parse(row?.play_order ?? '[]');
+    if (Array.isArray(value) && value.every((id): id is string => typeof id === 'string')) saved = value;
+  } catch {
+    /* Keep the visible order when a saved record does not read. */
+  }
+  const playOrder =
+    row?.shuffle === 1
+      ? orderedPlaylistItems(
+          current.map((id) => ({ id })),
+          saved,
+        ).map((i) => i.id)
+      : current;
+  const crossfadeMs = storedCrossfadeMs(row?.settings ?? null);
+  return {
+    shuffle: row?.shuffle === 1,
+    repeatAll: row?.repeat_all === 1,
+    playOrder,
+    ...(crossfadeMs > 0 ? { crossfadeMs } : {}),
+  };
+}
+
 /** An item copied into a template, or from one into a new playlist. */
 type CopyItem = (
   | { kind: 'header'; label: string; color: string | null }
@@ -546,7 +578,7 @@ export class PlaylistRepo {
     // with no hint (Session 55: a playlist from a template counted its slots as missing).
     const rows = this.db
       .prepare(
-        `SELECT p.id, p.name, p.is_folder, p.parent_id, p.source_kind, p.kind, p.settings, p.shuffle, p.repeat_all,
+        `SELECT p.id, p.name, p.is_folder, p.parent_id, p.source_kind, p.kind, p.settings, p.shuffle, p.repeat_all, p.play_order,
                 (SELECT COUNT(*) FROM playlist_items i WHERE i.playlist_id = p.id AND i.deleted_at IS NULL) AS item_count,
                 (SELECT COUNT(*) FROM playlist_items i
                   WHERE i.playlist_id = p.id AND i.deleted_at IS NULL AND i.kind = 'placeholder'
@@ -563,9 +595,15 @@ export class PlaylistRepo {
       settings: string | null;
       shuffle: number;
       repeat_all: number;
+      play_order: string | null;
       item_count: number;
       placeholders: number;
     }[];
+    const played = (r: (typeof rows)[number]) =>
+      !templates &&
+      r.is_folder === 0 &&
+      (r.shuffle === 1 || r.repeat_all === 1 || storedCrossfadeMs(r.settings) > 0);
+    const orders = this.orders(rows.filter(played).map((r) => r.id));
     const children = new Map<string | null, typeof rows>();
     for (const r of rows) {
       const inside = children.get(r.parent_id) ?? [];
@@ -580,11 +618,7 @@ export class PlaylistRepo {
           name: r.name,
           isFolder: r.is_folder === 1,
           kind: r.kind,
-          ...(!templates &&
-          r.is_folder === 0 &&
-          (r.shuffle === 1 || r.repeat_all === 1 || storedCrossfadeMs(r.settings) > 0)
-            ? { playback: this.playOptions(r.id) }
-            : {}),
+          ...(played(r) ? { playback: playbackOf(r, orders.get(r.id) ?? []) } : {}),
           ...(r.kind === 'repeat' ? { repeat: repeatSettingsOf(r.settings) } : {}),
           parentId: r.parent_id,
           itemCount: r.item_count,
@@ -667,30 +701,8 @@ export class PlaylistRepo {
   playOptions(playlistId: string): PlaylistPlayback {
     const row = this.db
       .prepare('SELECT shuffle, repeat_all, play_order, settings FROM playlists WHERE id = ?')
-      .get(playlistId) as
-      { shuffle: number; repeat_all: number; play_order: string | null; settings: string | null } | undefined;
-    const current = this.order(playlistId);
-    let saved: string[] = [];
-    try {
-      const value: unknown = JSON.parse(row?.play_order ?? '[]');
-      if (Array.isArray(value) && value.every((id): id is string => typeof id === 'string')) saved = value;
-    } catch {
-      /* Keep the visible order when a saved record does not read. */
-    }
-    const playOrder =
-      row?.shuffle === 1
-        ? orderedPlaylistItems(
-            current.map((id) => ({ id })),
-            saved,
-          ).map((i) => i.id)
-        : current;
-    const crossfadeMs = storedCrossfadeMs(row?.settings ?? null);
-    return {
-      shuffle: row?.shuffle === 1,
-      repeatAll: row?.repeat_all === 1,
-      playOrder,
-      ...(crossfadeMs > 0 ? { crossfadeMs } : {}),
-    };
+      .get(playlistId) as PlaybackRow | undefined;
+    return playbackOf(row, this.order(playlistId));
   }
 
   /** Reconcile during the edit that adds or removes rows, never during a show read. */
@@ -1557,6 +1569,21 @@ export class PlaylistRepo {
       for (const id of restored) folders.run(id);
       return restored;
     })();
+  }
+
+  /** The same (`order`) of several playlists in one read: the tree's, asked again at every change (alpha.33). */
+  private orders(playlistIds: readonly string[]): Map<string, string[]> {
+    const out = new Map(playlistIds.map((id): [string, string[]] => [id, []]));
+    if (out.size === 0) return out;
+    const rows = this.db
+      .prepare(
+        `SELECT playlist_id, id FROM playlist_items
+          WHERE playlist_id IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL
+          ORDER BY playlist_id, position, rowid`,
+      )
+      .all(JSON.stringify(playlistIds)) as { playlist_id: string; id: string }[];
+    for (const r of rows) out.get(r.playlist_id)?.push(r.id);
+    return out;
   }
 
   /** The ids of a playlist's items that are not removed, in order. */
