@@ -19,7 +19,12 @@ import type {
   PlaylistKind,
   PlaylistNode,
 } from '../../../shared/playlists/playlists';
-import { SHASTRA_SLOT, timerCuesSchema, type TimerCue } from '../../../shared/playlists/playlists';
+import {
+  POSITION_MAX,
+  SHASTRA_SLOT,
+  timerCuesSchema,
+  type TimerCue,
+} from '../../../shared/playlists/playlists';
 import type { RepeatSettings } from '../../../shared/playlists/repeat';
 import { DEFAULT_REPEAT, REPEAT_REFUSES, repeatSettingsOf } from '../../../shared/playlists/repeat';
 import type { PassageKey } from '../../../shared/library/shastra';
@@ -1376,9 +1381,7 @@ export class PlaylistRepo {
       const id = randomUUID();
       // Right after it: the ones after it move down a place.
       this.db
-        .prepare(
-          'UPDATE playlists SET position = position + 1 WHERE parent_id IS ? AND position > ? AND deleted_at IS NULL',
-        )
+        .prepare('UPDATE playlists SET position = position + 1 WHERE parent_id IS ? AND position > ?')
         .run(row.parent_id, row.position);
       const smart = row.kind === 'smart';
       this.db
@@ -1436,12 +1439,12 @@ export class PlaylistRepo {
       const id = randomUUID();
       this.db
         .prepare(
-          "INSERT INTO playlist_items (id, playlist_id, position, kind, label, category) VALUES (?, ?, 0, 'placeholder', ?, ?)",
+          "INSERT INTO playlist_items (id, playlist_id, position, kind, label, category) VALUES (?, ?, ?, 'placeholder', ?, ?)",
         )
-        .run(id, playlistId, label, category);
+        .run(id, playlistId, POSITION_MAX, label, category);
       const current = this.order(playlistId).filter((x) => x !== id);
       const where = at === null ? current.length : Math.max(0, Math.min(at, current.length));
-      this.renumber([...current.slice(0, where), id, ...current.slice(where)]);
+      this.renumber(playlistId, [...current.slice(0, where), id, ...current.slice(where)]);
       return id;
     })();
   }
@@ -1537,11 +1540,28 @@ export class PlaylistRepo {
     ).map((r) => r.id);
   }
 
-  private renumber(ids: readonly string[]): void {
+  /**
+   * A playlist's rows, in the order `ids` gives. The rows taken out are numbered too, each after the row it stood behind
+   * (the first ones first): left with their old numbers, Undo put them back among rows numbered since (alpha.33).
+   */
+  private renumber(playlistId: string, ids: readonly string[]): void {
+    const rows = this.db
+      .prepare(
+        'SELECT id, position, deleted_at IS NOT NULL AS gone FROM playlist_items WHERE playlist_id = ? ORDER BY position, rowid',
+      )
+      .all(playlistId) as { id: string; position: number; gone: number }[];
+    const first: string[] = [];
+    const withGone = new Map(ids.map((id) => [id, [id]]));
+    let behind = first;
+    for (const r of rows)
+      if (r.gone === 0) behind = withGone.get(r.id) ?? behind;
+      else behind.push(r.id);
+    const was = new Map(rows.map((r) => [r.id, r.position]));
     const stmt = this.db.prepare('UPDATE playlist_items SET position = ? WHERE id = ?');
-    ids.forEach((id, i) => stmt.run(i, id));
-    const playlistId = ids[0] ? this.playlistOf(ids[0]) : null;
-    if (playlistId) this.keepPlayOrder(playlistId);
+    [...first, ...[...withGone.values()].flat()].forEach((id, i) => {
+      if (was.get(id) !== i) stmt.run(i, id);
+    });
+    this.keepPlayOrder(playlistId);
   }
 
   /**
@@ -1562,7 +1582,7 @@ export class PlaylistRepo {
     // Never media deleted from the library (Session 26a).
     const mediaName = this.db.prepare('SELECT name FROM media WHERE id = ? AND deleted_at IS NULL');
     const insert = this.db.prepare(
-      'INSERT INTO playlist_items (id, playlist_id, position, kind, presentation_id, media_id, label, passage, input_name) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO playlist_items (id, playlist_id, position, kind, presentation_id, media_id, label, passage, input_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
     // Every item must exist before anything is written: a video input on this computer (Session 51), named as
     // Media names it.
@@ -1593,6 +1613,7 @@ export class PlaylistRepo {
         insert.run(
           id,
           playlistId,
+          POSITION_MAX,
           item.kind,
           item.kind === 'presentation' ? item.presentationId : null,
           item.kind === 'media' ? item.mediaId : null,
@@ -1602,24 +1623,36 @@ export class PlaylistRepo {
         );
         return id;
       });
-      const current = this.order(playlistId).filter((id) => !ids.includes(id));
+      const added = new Set(ids);
+      const current = this.order(playlistId).filter((id) => !added.has(id));
       // Looked at while it was empty, it says now whether it came from a folder (fromFolderIds).
       if (current.length === 0) this.lookedAt.delete(playlistId);
       const where = at === null ? current.length : Math.max(0, Math.min(at, current.length));
-      this.renumber([...current.slice(0, where), ...ids, ...current.slice(where)]);
+      this.renumber(playlistId, [...current.slice(0, where), ...ids, ...current.slice(where)]);
       return ids;
     })();
   }
 
-  /** Move items within their playlist, so the first lands at `to` among the others. */
-  moveItems(playlistId: string, ids: readonly string[], to: number): boolean {
+  /**
+   * Move items within their playlist, so the first lands at `to` among the others; or (Undo of a move) each to its own
+   * place in the whole list, in one write: Next never meets an order half put back (alpha.33).
+   */
+  moveItems(playlistId: string, ids: readonly string[], to: number | readonly number[]): boolean {
     return this.db.transaction(() => {
       const current = this.order(playlistId);
-      const moving = current.filter((id) => ids.includes(id));
+      const chosen = new Set(ids);
+      const moving = current.filter((id) => chosen.has(id));
       if (moving.length !== ids.length) return false;
-      const rest = current.filter((id) => !ids.includes(id));
-      const where = Math.max(0, Math.min(to, rest.length));
-      this.renumber([...rest.slice(0, where), ...moving, ...rest.slice(where)]);
+      const rest = current.filter((id) => !chosen.has(id));
+      if (typeof to === 'number') {
+        const where = Math.max(0, Math.min(to, rest.length));
+        this.renumber(playlistId, [...rest.slice(0, where), ...moving, ...rest.slice(where)]);
+        return true;
+      }
+      const order: string[] = [];
+      for (const { id, at } of ids.map((id, i) => ({ id, at: to[i] ?? 0 })).sort((a, b) => a.at - b.at))
+        order.push(...rest.splice(0, at - order.length), id);
+      this.renumber(playlistId, [...order, ...rest]);
       return true;
     })();
   }

@@ -272,6 +272,9 @@ const id = idSchema;
 export const playlistIdSchema = id;
 export const PLAYLIST_IDS_MAX = 1000;
 export const idListSchema = z.array(id).min(1).max(PLAYLIST_IDS_MAX);
+/** The most rows of one playlist moved, taken out or put back at once: all of a long one (alpha.33). */
+export const ROW_IDS_MAX = 10_000;
+export const rowIdsSchema = z.array(id).min(1).max(ROW_IDS_MAX);
 /** A playlist's, a folder's or a header's name, cleaned as Rename… cleans a file's (Session 58, X3). */
 export const playlistNameSchema = cleanNameSchema(200);
 /** The most items one request adds: the operator window sends more in parts. */
@@ -294,8 +297,10 @@ export const newItemsSchema: z.ZodType<NewItem[]> = z
 /** The furthest place a position can name: past the end, which is where it lands. */
 export const POSITION_MAX = 100_000;
 export const positionSchema = z.number().int().min(0).max(POSITION_MAX);
+/** Where moved rows go: the first of them, or each its own place in the list (Undo of a move). */
+export const movedToSchema = z.union([positionSchema, z.array(positionSchema).min(1).max(ROW_IDS_MAX)]);
 export const templateRequestSchema: z.ZodType<TemplateRequest> = z
-  .object({ name: playlistNameSchema, slots: z.array(id).max(1000) })
+  .object({ name: playlistNameSchema, slots: z.array(id).max(ROW_IDS_MAX) })
   .strict();
 export const timerCuesSchema: z.ZodType<TimerCue[]> = z
   .array(z.object({ timerId: id, action: z.enum(TIMER_CUE_ACTIONS) }).strict())

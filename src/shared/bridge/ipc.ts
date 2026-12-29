@@ -1823,7 +1823,7 @@ export interface InvokeContract {
     result: FolderPlaylistResult;
   };
   [IPC.playlists.moveItems]: {
-    args: [playlistId: string, ids: string[], to: number];
+    args: [playlistId: string, ids: string[], to: number | number[]];
     result: PlaylistResult;
   };
   [IPC.playlists.removeItems]: { args: [ids: string[]]; result: PlaylistResult };

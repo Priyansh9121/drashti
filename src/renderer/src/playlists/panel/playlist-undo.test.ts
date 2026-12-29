@@ -18,15 +18,24 @@ import {
  */
 
 let order: string[] = [];
+/** How many rows each move asked of main named. */
+let asked: number[] = [];
 
 const fake = {
   items: () =>
     Promise.resolve(
       order.map((id): PlaylistItemInfo => ({ id, kind: 'header', label: `Placeholder ${id}`, color: null })),
     ),
-  moveItems: (_playlistId: string, ids: readonly string[], to: number) => {
+  moveItems: (_playlistId: string, ids: readonly string[], to: number | readonly number[]) => {
+    asked.push(ids.length);
     const moving = order.filter((id) => ids.includes(id));
     const rest = order.filter((id) => !ids.includes(id));
+    if (typeof to !== 'number') {
+      order = rest;
+      for (const [at, id] of ids.map((id, n) => [to[n] ?? 0, id] as const).sort((a, b) => a[0] - b[0]))
+        order.splice(at, 0, id);
+      return Promise.resolve({ ok: true as const, ids: [...ids] });
+    }
     const where = Math.max(0, Math.min(to, rest.length));
     order = [...rest.slice(0, where), ...moving, ...rest.slice(where)];
     return Promise.resolve({ ok: true as const, ids: [...ids] });
@@ -53,6 +62,7 @@ const fake = {
 beforeEach(async () => {
   (globalThis as { window?: unknown }).window = { drashti: { playlists: fake } };
   order = ['A', 'B', 'C', 'D', 'E'];
+  asked = [];
   useUndo.setState({ stack: [] });
   usePlaylists.setState({
     openId: 'P',
@@ -90,6 +100,18 @@ describe('undoing a move in a playlist', () => {
     expect(order).toEqual(['B', 'D', 'E', 'A', 'C']);
     await undoRemoval();
     expect(order).toEqual(['A', 'B', 'C', 'D', 'E']);
+  });
+
+  it('is one write however many were moved: Next never meets an order half put back (alpha.33)', async () => {
+    order = Array.from({ length: 600 }, (_, n) => `R${String(n)}`);
+    const before = [...order];
+    usePlaylists.setState({ items: await fake.items() });
+    const every2nd = before.filter((_, n) => n % 2 === 1);
+    await moveItems(every2nd, 0);
+    expect(order.slice(0, 300)).toEqual(every2nd);
+    await undoRemoval();
+    expect(order).toEqual(before);
+    expect(asked).toEqual([300, 300]);
   });
 
   it('takes back Up and Down one at a time', async () => {

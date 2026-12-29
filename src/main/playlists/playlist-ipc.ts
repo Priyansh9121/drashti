@@ -13,10 +13,12 @@ import type { ContinueAt, TodayFacts } from '../../shared/calendar/today';
 import {
   idListSchema,
   itemOrderSchema,
+  movedToSchema,
   newItemsSchema,
   playlistIdSchema,
   playlistNameSchema,
   positionSchema,
+  rowIdsSchema,
   slotSchema,
   timerCuesSchema,
   templateRequestSchema,
@@ -173,19 +175,21 @@ export function registerPlaylistIpc({
     },
     moveItems: (playlistId, ids, to) => {
       const id = playlistIdSchema.safeParse(playlistId);
-      const list = idListSchema.safeParse(ids);
-      const where = positionSchema.safeParse(to);
+      const list = rowIdsSchema.safeParse(ids);
+      const where = movedToSchema.safeParse(to);
       if (!id.success || !list.success || !where.success) return failed('Those items cannot be moved.');
+      if (typeof where.data !== 'number' && where.data.length !== list.data.length)
+        return failed('Those items cannot be moved.');
       return repo.moveItems(id.data, list.data, where.data)
         ? { ok: true, ids: list.data }
         : failed('Those items are not all in that playlist.');
     },
     removeItems: (ids) => {
-      const list = idListSchema.safeParse(ids);
+      const list = rowIdsSchema.safeParse(ids);
       return list.success ? { ok: true, ids: repo.removeItems(list.data) } : failed('Nothing was removed.');
     },
     restoreItems: (ids) => {
-      const list = idListSchema.safeParse(ids);
+      const list = rowIdsSchema.safeParse(ids);
       if (!list.success) return failed('Nothing was restored.');
       const restored = repo.restoreItems(list.data);
       // A smart playlist's missing items taken out and brought back: missing again.

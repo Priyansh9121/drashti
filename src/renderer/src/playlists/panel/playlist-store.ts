@@ -12,7 +12,7 @@ import type {
   SmartFromDrop,
   TimerCue,
 } from '../../../../shared/playlists/playlists';
-import { NEW_ITEMS_MAX, PLAYLIST_IDS_MAX, POSITION_MAX } from '../../../../shared/playlists/playlists';
+import { NEW_ITEMS_MAX, PLAYLIST_IDS_MAX } from '../../../../shared/playlists/playlists';
 import { getCurrentEngineState, useEngine } from '../../engine/engine-store';
 import { showImportNotice } from '../../library/import/import-notices';
 import { importPaths, type ImportDestination } from '../../library/import/import-store';
@@ -1025,22 +1025,20 @@ export async function addToOpenPlaylist(items: NewItem[]): Promise<string[]> {
   );
 }
 
-/**
- * Undo a move: every moved item first goes after the rest (which are then in their old order), then
- * each back to its old place, from the top down, and chosen again. Put back one at a time from where
- * they were dropped instead, an item still above its old place would push one already back down.
- */
+/** Undo a move: every moved item back to its old place in one write, and chosen again. */
 async function putBack(
   playlistId: string,
   places: readonly { id: string; at: number }[],
 ): Promise<PlaylistResult> {
   const ids = places.map((p) => p.id);
-  let back = await api().moveItems(playlistId, ids, POSITION_MAX);
-  for (const { id, at } of [...places].sort((a, b) => a.at - b.at))
-    if (back.ok) back = await api().moveItems(playlistId, [id], at);
+  const back = await api().moveItems(
+    playlistId,
+    ids,
+    places.map((p) => p.at),
+  );
   if (usePlaylists.getState().openId !== playlistId) await openPlaylist(playlistId);
   else await loadItems();
-  usePlaylists.setState({ marked: places.map((p) => p.id), anchorId: places[0]?.id ?? null });
+  usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
   return back;
 }
 
