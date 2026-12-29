@@ -16,7 +16,11 @@ it('reads the first at once and the others one a turn, in their order, with what
   expect(seen).toEqual(['A']);
   await turn();
   seen.push('Next');
-  expect(await Promise.all(others)).toEqual(['slides of B', 'slides of C', 'slides of D']);
+  expect(await Promise.all(others.map(async (one) => one))).toEqual([
+    'slides of B',
+    'slides of C',
+    'slides of D',
+  ]);
   expect(seen).toEqual(['A', 'B', 'Next', 'C', 'D']);
   // Nothing waits any more: at once again.
   await turn();

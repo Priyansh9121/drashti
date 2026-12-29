@@ -131,6 +131,7 @@ test('a playlist of 2,000 rows: Next goes on at once as it opens, its cards have
           const done = await engine.dispatch({ type: 'next' });
           took.push(performance.now() - from);
           if (!done.ok) throw new Error(done.message);
+          // eslint-disable-next-line no-restricted-syntax -- the presses' own pace, as a person's
           await new Promise((go) => setTimeout(go, 40));
         }
         return took;
