@@ -32,6 +32,7 @@ import {
 } from '../../../../shared/playlists/repeat';
 import { keepList, keepSame } from '../../library/undo/keep-same';
 import { libraryTold, mediaAfterChange } from '../../library/list/library-store';
+import { atOnce } from '../../library/undo/at-once';
 import { changesMade, describeSome, inParts, pushRemoval, type UndoAnswer } from '../../library/undo/undo';
 import { dustAway31, gatherBack31 } from '../../motion/showpieces/dust';
 import { flyToPlaylist31, flyToRows31, type TakeOff31, takeOff31 } from '../../motion/cards/fly';
@@ -190,6 +191,60 @@ function settled(result: PlaylistResult): result is { ok: true; ids: string[] } 
   return result.ok;
 }
 
+/** The open playlist's rows as Main has them, and laid over them what is on its way there (at-once.ts). */
+interface Rows {
+  of: string | null;
+  items: PlaylistItemInfo[];
+}
+const rows = atOnce<Rows>(
+  () => {
+    const { openId, items } = usePlaylists.getState();
+    return { of: openId, items };
+  },
+  ({ of, items }) => {
+    // Read again as they were (a library change: every 2 s during an import), the items and what is chosen stay the
+    // very same, so the open playlist does not draw all its rows again (responsiveness, item 7); a row that only stands
+    // elsewhere, as others were put in or taken out, is the same row (alpha.33).
+    usePlaylists.setState((s) => {
+      if (s.openId !== of) return s;
+      const ids = new Set(items.map((i) => i.id));
+      return {
+        items: keepList(s.items, items),
+        marked: keepSame(
+          s.marked,
+          s.marked.filter((id) => ids.has(id)),
+        ),
+        anchorId: s.anchorId && ids.has(s.anchorId) ? s.anchorId : null,
+      };
+    });
+  },
+);
+/** A change to the rows of this playlist, while it is the one shown. */
+const inPlaylist =
+  (playlistId: string, edit: (items: PlaylistItemInfo[]) => PlaylistItemInfo[]) =>
+  (now: Rows): Rows =>
+    now.of === playlistId ? { ...now, items: edit(now.items) } : now;
+
+/** `rows.change`, for this playlist's rows, with why it was put back said where the playlists say it. */
+function changeRows(
+  playlistId: string,
+  edit: (items: PlaylistItemInfo[]) => PlaylistItemInfo[],
+  ask: () => Promise<PlaylistResult>,
+  then: Omit<Parameters<typeof rows.change>[2] & object, 'refused'> & { refused?: () => void },
+) {
+  const change = rows.change(inPlaylist(playlistId, edit), ask, {
+    ...then,
+    refused: (problem) => {
+      usePlaylists.setState({ problem });
+      then.refused?.();
+    },
+  });
+  void change.answer.then((said) => {
+    if (said.ok) usePlaylists.setState({ problem: null });
+  });
+  return change;
+}
+
 /** An Undo asked of main: put back, the window follows (`then`); the answer goes on to Undo, which says a refusal. */
 async function undone(asked: Promise<PlaylistResult>, then: () => Promise<unknown>): Promise<PlaylistResult> {
   const back = await asked;
@@ -242,6 +297,10 @@ function closedGone(): void {
     .catch(() => undefined);
 }
 
+/** How often the rows have been asked for, and which of those readings is shown. */
+let reading = 0;
+let lastRead = 0;
+
 export async function loadItems(): Promise<void> {
   const { openId } = usePlaylists.getState();
   if (!openId) {
@@ -249,6 +308,7 @@ export async function loadItems(): Promise<void> {
     return;
   }
   let items: PlaylistItemInfo[];
+  const read = ++reading;
   try {
     items = await api().items(openId);
   } catch {
@@ -256,22 +316,11 @@ export async function loadItems(): Promise<void> {
       usePlaylists.setState((s) => ({ opening: false, unread: { ...s.unread, itemsOf: openId } }));
     return;
   }
-  // Ignore a slow answer for a playlist that is no longer open.
-  if (usePlaylists.getState().openId !== openId) return;
-  const ids = new Set(items.map((i) => i.id));
-  // Read again as they were (a library change: every 2 s during an import), the items and what is chosen stay the very
-  // same, so the open playlist does not draw all its rows again (responsiveness, item 7); a row that only stands
-  // elsewhere, as others were put in or taken out, is the same row (alpha.33).
-  usePlaylists.setState((s) => ({
-    opening: false,
-    items: keepList(s.items, items),
-    marked: keepSame(
-      s.marked,
-      s.marked.filter((id) => ids.has(id)),
-    ),
-    anchorId: s.anchorId && ids.has(s.anchorId) ? s.anchorId : null,
-    unread: { ...s.unread, itemsOf: null },
-  }));
+  // Ignore a slow answer for a playlist that is no longer open, or one that a later reading has overtaken.
+  if (usePlaylists.getState().openId !== openId || read < lastRead) return;
+  lastRead = read;
+  rows.told({ of: openId, items });
+  usePlaylists.setState((s) => ({ opening: false, unread: { ...s.unread, itemsOf: null } }));
   // The item in the slide grid follows its changes (a new order, a filled placeholder); gone, the grid lets it go. Gone
   // while it is live (another helper took it out), it stays until the show moves on (watchPlaylists): let go, Next would
   // start the presentation last chosen instead of going on.
@@ -527,7 +576,9 @@ export async function addSlot(label: string, category: string | null): Promise<b
   const { openId, items, marked } = usePlaylists.getState();
   if (!openId) return false;
   const last = items.findLastIndex((i) => marked.includes(i.id));
-  const result = await api().addSlot(openId, last >= 0 ? last + 1 : null, { label, category });
+  const result = await rows.inTurn(() =>
+    api().addSlot(openId, last >= 0 ? last + 1 : null, { label, category }),
+  );
   if (!settled(result)) return false;
   usePlaylists.setState({ addingSlot: false });
   await reload();
@@ -854,7 +905,15 @@ const partsOf = <T>(all: readonly T[], most: number): T[][] =>
 
 /** Undo of items added: all of them out again. */
 const takenOut = (ids: readonly string[]) =>
-  inParts(partsOf(ids, PLAYLIST_IDS_MAX).map((part) => () => undone(api().removeItems(part), reload)));
+  inParts(
+    partsOf(ids, PLAYLIST_IDS_MAX).map(
+      (part) => () =>
+        undone(
+          rows.inTurn(() => api().removeItems(part)),
+          reload,
+        ),
+    ),
+  );
 
 /** Add presentations, media or a header to a playlist, at a position or at the end; `added` as soon as they are in it. */
 export async function addItems(
@@ -868,7 +927,9 @@ export async function addItems(
   let readAgain = reload;
   for (const part of partsOf(items, NEW_ITEMS_MAX)) {
     readAgain = readAfterChange();
-    const result = await api().addItems(playlistId, at === null ? null : at + ids.length, part);
+    const result = await rows.inTurn(() =>
+      api().addItems(playlistId, at === null ? null : at + ids.length, part),
+    );
     if (!settled(result)) break;
     ids.push(...result.ids);
   }
@@ -1271,14 +1332,18 @@ export async function slideOut(itemId: string, row: SlideRowAt, at: number): Pro
   }
   const name = slideRowName(item, doc, position);
   const before = item.order;
-  const result = await api().splitItem(itemId, taken.rest, taken.alone, at);
+  const result = await rows.inTurn(() => api().splitItem(itemId, taken.rest, taken.alone, at));
   if (!settled(result)) return null;
   const [made] = result.ids;
   await loadItems();
   if (made === undefined) return null;
   pushRemoval({
     text: `Took “${name}” out of “${itemName(item)}”`,
-    restore: () => undone(api().undoSplit(itemId, before, made), loadItems),
+    restore: () =>
+      undone(
+        rows.inTurn(() => api().undoSplit(itemId, before, made)),
+        loadItems,
+      ),
   });
   return made;
 }
@@ -1387,18 +1452,38 @@ export async function createSmartPlaylist(): Promise<void> {
   await openPlaylist(id);
 }
 
+/** The rows `all` had that are gone from `now`, each back after the one it followed. */
+function backIn(all: readonly PlaylistItemInfo[], gone: ReadonlySet<string>) {
+  return (now: PlaylistItemInfo[]): PlaylistItemInfo[] => {
+    const there = new Set(now.map((i) => i.id));
+    const list = [...now];
+    let before: string | null = null;
+    for (const row of all) {
+      if (gone.has(row.id) && !there.has(row.id)) {
+        list.splice(list.findIndex((i) => i.id === before) + 1, 0, row);
+        there.add(row.id);
+      }
+      if (there.has(row.id)) before = row.id;
+    }
+    return list;
+  };
+}
+
 /** Undo of rows taken out: back in their playlist, which opens again. */
 const rowsBack = (playlistId: string, ids: string[]): Promise<PlaylistResult> => {
   const readAgain = readAfterChange();
-  return undone(api().restoreItems(ids), async () => {
-    if (usePlaylists.getState().openId !== playlistId) await openPlaylist(playlistId);
-    await readAgain();
-  });
+  return undone(
+    rows.inTurn(() => api().restoreItems(ids)),
+    async () => {
+      if (usePlaylists.getState().openId !== playlistId) await openPlaylist(playlistId);
+      await readAgain();
+    },
+  );
 };
 
 /** A smart playlist's missing items out (their files are gone from its folder); Undo brings them back. */
 export async function removeMissingItems(playlistId: string): Promise<void> {
-  const result = await api().removeMissing(playlistId);
+  const result = await rows.inTurn(() => api().removeMissing(playlistId));
   if (!settled(result) || result.ids.length === 0) return;
   const removed = result.ids;
   const playlist = nodeOf(playlistId)?.name ?? 'the playlist';
@@ -1541,13 +1626,13 @@ async function requestRemoveWithVideos(openId: string, items: PlaylistItemInfo[]
  */
 async function removeRowsAndVideos(openId: string, names: string[], plan: RowRemoval): Promise<void> {
   const playlist = nodeOf(openId)?.name ?? 'the playlist';
-  const rows = [...plan.rows];
+  const taking = [...plan.rows];
   const kept: { name: string; why: string }[] = [...plan.kept];
   let leaving = plan.library;
   let deleted: string[] = [];
   let readAgain = readAfterChange();
   const mediaAgain = mediaAfterChange();
-  dustAway31([...rows, ...leaving.flatMap((v) => v.rows)]);
+  dustAway31([...taking, ...leaving.flatMap((v) => v.rows)]);
   if (leaving.length > 0) {
     let result: Awaited<ReturnType<typeof window.drashti.media.remove>>;
     try {
@@ -1561,15 +1646,15 @@ async function removeRowsAndVideos(openId: string, names: string[], plan: RowRem
     deleted = result.ok ? result.ids : [];
     for (const v of leaving)
       if (!deleted.includes(v.mediaId)) {
-        rows.push(...v.rows);
+        taking.push(...v.rows);
         kept.push({ name: v.name, why: result.ok ? 'it was not in the Library any more' : result.message });
       }
     leaving = leaving.filter((v) => deleted.includes(v.mediaId));
   }
   let taken: string[] = [];
-  if (rows.length > 0) {
+  if (taking.length > 0) {
     readAgain = readAfterChange();
-    const result = await api().removeItems(rows);
+    const result = await rows.inTurn(() => api().removeItems(taking));
     if (settled(result)) taken = result.ids;
   }
   const gone = leaving.flatMap((v) => v.rows);
@@ -1618,7 +1703,7 @@ export async function confirmRemoveItems(): Promise<void> {
   }
   if (!openId) return;
   const readAgain = readAfterChange();
-  const result = await api().removeItems(pending.ids);
+  const result = await rows.inTurn(() => api().removeItems(pending.ids));
   if (!settled(result) || result.ids.length === 0) return;
   const removed = result.ids;
   // Out of it: the middle shows the folder above it.
@@ -1657,44 +1742,61 @@ export async function duplicatePlaylist(id: string): Promise<void> {
   });
 }
 
-/** Rows the main process has taken out leave the page at once: the lists read again for the rest come after. */
-function takeOut(playlistId: string, ids: readonly string[]): void {
-  const gone = new Set(ids);
-  usePlaylists.setState((s) =>
-    s.openId === playlistId && s.items.some((i) => gone.has(i.id))
-      ? { items: s.items.filter((i) => !gone.has(i.id)), marked: s.marked.filter((id) => !gone.has(id)) }
-      : s,
-  );
-}
-
 /** Remove the marked items; Undo brings them back where they were. */
 export async function removeMarkedItems(): Promise<void> {
-  const { openId } = usePlaylists.getState();
+  const { openId, items: all } = usePlaylists.getState();
   const items = markedItems();
   if (!openId || items.length === 0) return;
   const ids = items.map((i) => i.id);
-  const readAgain = readAfterChange();
-  const asked = api().removeItems(ids);
+  const gone = new Set(ids);
   dustAway31(ids);
-  const result = await asked;
-  if (!settled(result) || result.ids.length === 0) return;
-  const removed = result.ids;
-  takeOut(openId, removed);
-  const playlist = nodeOf(openId)?.name ?? 'the playlist';
-  pushRemoval({
-    text: `Removed ${describeSome(
-      items.map((i) => i.label),
-      removed.length,
-      'item',
-    )} from “${playlist}”`,
-    restore: async () => {
-      gatherBack31(removed);
-      const back = await rowsBack(openId, removed);
-      if (back.ok) usePlaylists.setState({ marked: removed, anchorId: removed[0] ?? null });
-      return back;
+  const out = changeRows(
+    openId,
+    (now) => now.filter((i) => !gone.has(i.id)),
+    () => api().removeItems(ids),
+    {
+      read: readAfterChange(),
+      refused: () => {
+        // Chosen again, as they were, unless something else has been since.
+        usePlaylists.setState((s) =>
+          s.openId === openId && s.marked.length === 0 ? { marked: ids, anchorId: ids[0] ?? null } : s,
+        );
+      },
+      undo: {
+        text: `Removed ${describeSome(
+          items.map((i) => i.label),
+          items.length,
+          'item',
+        )} from “${nodeOf(openId)?.name ?? 'the playlist'}”`,
+        restore: async () => {
+          gatherBack31(ids);
+          const readAgain = readAfterChange();
+          const back = rows.change(
+            inPlaylist(openId, backIn(all, gone)),
+            async (): Promise<PlaylistResult> => {
+              const removed = await out.answer;
+              return removed.ok ? api().restoreItems([...removed.ids]) : { ok: true, ids: [] };
+            },
+            {
+              read: async () => {
+                if (usePlaylists.getState().openId !== openId) await openPlaylist(openId);
+                await readAgain();
+              },
+            },
+          );
+          const choose = () => {
+            if (usePlaylists.getState().openId === openId)
+              usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
+          };
+          choose();
+          const answer = await back.over;
+          if (answer.ok) choose();
+          return answer;
+        },
+      },
     },
-  });
-  await readAgain();
+  );
+  await out.over;
 }
 
 /**
@@ -1705,7 +1807,7 @@ export async function fillPlaceholder(itemId: string, presentationIds: string[])
   const { openId, items } = usePlaylists.getState();
   const [first, ...rest] = presentationIds;
   if (!openId || !first) return;
-  if (!settled(await api().fillPlaceholder(itemId, first))) return;
+  if (!settled(await rows.inTurn(() => api().fillPlaceholder(itemId, first)))) return;
   const at = items.findIndex((i) => i.id === itemId);
   if (rest.length > 0)
     await addItems(

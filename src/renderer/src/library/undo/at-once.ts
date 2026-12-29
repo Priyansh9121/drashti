@@ -1,0 +1,136 @@
+import { dropRemoval, pushRemoval, type Removal } from './undo';
+
+/*
+ * A change to one of the operator's own lists or settings, shown in the next frame (alpha.33; the owner, 29 Dec 2026:
+ * "Update the screen before the server even answers and roll back if fails"). What Main said last is kept as it is, and
+ * the changes still on their way are laid over it, in their order. So one that is refused only has to be taken off to
+ * leave all as it was; a list told anew meanwhile has them laid over it again; and what Main says is what stays.
+ *
+ * Never for what the hall sees: what is live, a cleared screen, the stream and the recording show only what is true.
+ */
+
+export interface Answer {
+  ok: boolean;
+  message?: string;
+  ids?: readonly string[];
+}
+interface Refused {
+  ok: false;
+  message: string;
+}
+
+/** Laid over a list that has it already, it changes nothing: Main tells of a change before it answers. */
+type Edit<T> = (now: T) => T;
+
+/** After so long with no answer it is put back. Main never stood still a second on the slowest computer seen. */
+export const ANSWER_MS = 15_000;
+export const NO_ANSWER = 'Drashti did not answer, so this was put back. Try again.';
+
+interface Change<R> {
+  /** Main's answer, as soon as it is there. */
+  answer: Promise<R | Refused>;
+  /** The same, once what it changed has been read again. */
+  over: Promise<R | Refused>;
+}
+
+export interface AtOnce<T> {
+  /** What Main says it is now. */
+  told: (truth: T) => void;
+  /** What Main is asked for, after what was asked for before it. */
+  inTurn: <R>(ask: () => Promise<R>) => Promise<R>;
+  /**
+   * Shows `edit`, and asks Main for it. `read`: the list read again after it. `refused`: says why it was put back.
+   * `undo`: its Undo, there at once; it waits its turn behind the change it takes back.
+   */
+  change: <R extends Answer>(
+    edit: Edit<T>,
+    ask: () => Promise<R>,
+    then?: { read?: () => Promise<unknown>; refused?: (message: string) => void; undo?: Removal },
+  ) => Change<R>;
+}
+
+/** `now`: what is shown; `show`: shows this instead. */
+export function atOnce<T>(now: () => T, show: (list: T) => void): AtOnce<T> {
+  const over: Edit<T>[] = [];
+  let truth: T;
+  let last: Promise<unknown> | null = null;
+  const lay = () => {
+    show(over.reduce((list, edit) => edit(list), truth));
+  };
+  const inTurn = <R>(ask: () => Promise<R>): Promise<R> => {
+    const asked = last === null ? ask() : last.then(ask);
+    const ended = () => {
+      if (last === turn) last = null;
+    };
+    const turn: Promise<unknown> = asked.then(ended, ended);
+    last = turn;
+    return asked;
+  };
+  return {
+    inTurn,
+    told: (told) => {
+      truth = told;
+      lay();
+    },
+    change: <R extends Answer>(
+      given: Edit<T>,
+      ask: () => Promise<R>,
+      {
+        read,
+        refused,
+        undo,
+      }: { read?: () => Promise<unknown>; refused?: (message: string) => void; undo?: Removal } = {},
+    ) => {
+      // One of its own, for the same change made twice.
+      const edit: Edit<T> = (list) => given(list);
+      const asked = inTurn(ask).catch((): Refused => ({ ok: false, message: NO_ANSWER }));
+      if (over.length === 0) truth = now();
+      over.push(edit);
+      show(edit(now()));
+      let step = undo && pushRemoval(undo);
+      const off = () => {
+        const at = over.indexOf(edit);
+        if (at < 0) return;
+        over.splice(at, 1);
+        lay();
+      };
+      const back = (message: string) => {
+        off();
+        if (step) dropRemoval(step);
+        step = undefined;
+        refused?.(message);
+      };
+      const late = setTimeout(() => {
+        // What comes after it waits for it no longer.
+        last = null;
+        back(NO_ANSWER);
+      }, ANSWER_MS);
+      const answer = asked.then((said) => {
+        clearTimeout(late);
+        const inTime = over.includes(edit);
+        if (!said.ok) {
+          if (inTime) back(said.message ?? NO_ANSWER);
+          return said;
+        }
+        // Should reading it again fail, it stays as Main has it.
+        if (inTime) truth = edit(truth);
+        // Done after all, once it had been put back: the list is read again, and its Undo is there.
+        else if (undo) step = pushRemoval(undo);
+        // Another helper had done it already: nothing to undo.
+        if (step && said.ids?.length === 0) dropRemoval(step);
+        return said;
+      });
+      return {
+        answer,
+        over: answer.then(async (said) => {
+          try {
+            if (said.ok) await read?.();
+          } finally {
+            off();
+          }
+          return said;
+        }),
+      };
+    },
+  };
+}

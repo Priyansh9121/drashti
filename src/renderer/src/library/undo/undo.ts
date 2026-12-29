@@ -137,7 +137,7 @@ export const changesMade = (): number => made;
  * dropped files came in had an Undo that took the files out again (alpha.31). The line gone, it is the last as any is,
  * and so is each of several files asked for together (Convert all).
  */
-export function pushRemoval(removal: Removal, since?: number): void {
+export function pushRemoval(removal: Removal, since?: number): Removal {
   const mode = useMode.getState().mode ?? 'pro';
   if (since !== undefined && (lineRemoval(useUndo.getState(), mode)?.asked ?? 0) > since) {
     useUndo.setState(({ stack }) => {
@@ -147,15 +147,26 @@ export function pushRemoval(removal: Removal, since?: number): void {
       };
     });
     say(removal.text, mode);
-    return;
+    return removal;
   }
   const asked = since ?? ++made;
-  useUndo.setState((s) => ({ stack: [...s.stack.slice(1 - KEEP), { ...removal, mode, asked }], line: true }));
+  const step = { ...removal, mode, asked };
+  useUndo.setState((s) => ({ stack: [...s.stack.slice(1 - KEEP), step], line: true }));
   lineDue = lineNow() + LINE_MS;
   // Made while the pointer or keyboard holds the line: its whole time, from when they leave.
   heldLeft = LINE_MS;
   timeLine();
   say(removal.text, mode);
+  return step;
+}
+
+/** A change shown before Main's answer (at-once.ts) was refused: its Undo goes, and never leaves the one before it there to be pressed. */
+export function dropRemoval(step: Removal): void {
+  useUndo.setState(({ stack, line }) =>
+    stack.some((one) => one === step)
+      ? { stack: stack.filter((one) => one !== step), line: line && stack.at(-1) !== step }
+      : {},
+  );
 }
 
 /**
