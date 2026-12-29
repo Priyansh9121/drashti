@@ -57,20 +57,6 @@ export function freeName(repo: PlaylistRepo, name: string, removedToo = false): 
   }
 }
 
-/** The items for `made` in folder order, a header before each subfolder's part. */
-export function folderItems(made: ReadonlyMap<string, NewItem>): NewItem[] {
-  const parts = partsInFolderOrder([...made.keys()], (p) => p, kindRank);
-  const out: NewItem[] = [];
-  for (const part of parts) {
-    if (part.title !== '') out.push({ kind: 'header', label: part.title });
-    for (const relative of part.entries) {
-      const item = made.get(relative);
-      if (item) out.push(item);
-    }
-  }
-  return out;
-}
-
 /**
  * Make the folder's playlist at the top of the list: its id and name, or null when the import made nothing
  * (no playlist is made then).
@@ -81,20 +67,19 @@ export function makeFolderPlaylist(
   items: readonly ImportItemReport[],
   files: readonly FolderFile[],
 ): { id: string; name: string } | null {
-  const ordered = folderItems(madeFrom(items, files));
-  if (ordered.length === 0) return null;
+  if (madeFrom(items, files).size === 0) return null;
   const free = freeName(repo, name);
   const id = repo.createAtTop(free);
   // Shown a folder at a time (Session 44): the playlist says it came from one.
   repo.markFromFolder(id);
-  repo.addItems(id, null, ordered);
+  addToFolderParts(repo, id, items, files);
   return { id, name: free };
 }
 
 /**
- * Add files later (the PDFs and pictures, one button): each at the end of its folder's part, found by its
- * header ("Week 1 › Videos"); a folder that had no part gets one at the end, with its header. How many
- * went in.
+ * Add files, a new playlist's or later ones (the PDFs and pictures, one button): each at the end of its
+ * folder's part, found by its header ("Week 1 › Videos"); a folder that had no part gets one at the end,
+ * with its header. How many went in.
  */
 export function addToFolderParts(
   repo: PlaylistRepo,
@@ -102,53 +87,61 @@ export function addToFolderParts(
   items: readonly ImportItemReport[],
   files: readonly FolderFile[],
 ): number {
-  return intoParts(repo, playlistId, madeFrom(items, files));
+  const made = madeFrom(items, files);
+  const parts = partsInFolderOrder([...made.keys()], (p) => p, kindRank).map((part) => ({
+    title: partTitle(part.folder),
+    given: part.entries.flatMap((relative) => made.get(relative) ?? []),
+  }));
+  const rows = repo
+    .itemsOf(playlistId)
+    .map((i) => ({ id: i.id, header: i.kind === 'header' ? i.label : null }));
+  // All at the end first, then each to its place in one write: read and numbered again for each file, or for each of
+  // hundreds of parts, a long playlist held the main process, and so Next, up for seconds (alpha.33).
+  const ids = addThoseThere(
+    repo,
+    playlistId,
+    parts.flatMap((part) => part.given),
+  );
+  const came = parts
+    .map(({ title, given }) => ({ title, ids: ids.splice(0, given.length).filter((id) => id !== null) }))
+    .filter((part) => part.ids.length > 0);
+  const titles = new Set(rows.map((r) => r.header));
+  const without = came.filter(({ title }) => title !== '' && !titles.has(title));
+  const headers = repo.addItems(
+    playlistId,
+    null,
+    without.map(({ title }) => ({ kind: 'header', label: title })),
+  );
+  rows.push(...without.flatMap(({ title }, n) => (headers[n] ? [{ id: headers[n], header: title }] : [])));
+  for (const { title, ids } of came) {
+    // The part: from its header (the top folder's: from the start) to the next header.
+    const from = title === '' ? 0 : rows.findIndex((r) => r.header === title) + 1;
+    const next = rows.findIndex((r, index) => index >= from && r.header !== null);
+    rows.splice(next < 0 ? rows.length : next, 0, ...ids.map((id) => ({ id, header: null })));
+  }
+  const fresh = new Set([...headers, ...came.flatMap((part) => part.ids)]);
+  const placed = rows.flatMap(({ id }, at) => (fresh.has(id) ? [{ id, at }] : []));
+  if (placed.length > 0)
+    repo.moveItems(
+      playlistId,
+      placed.map((p) => p.id),
+      placed.map((p) => p.at),
+    );
+  return came.reduce((sum, part) => sum + part.ids.length, 0);
 }
 
 /**
- * All of them in two writes, however many: read and numbered again for each file, 500 more in a playlist of 2,000 held
- * the main process, and so Next, up for seconds (alpha.33).
+ * Add items at the end, together: the id of each, or null for one the operator deleted as it came in. It costs only
+ * itself, where addItems adds none of them.
  */
-function intoParts(repo: PlaylistRepo, playlistId: string, made: ReadonlyMap<string, NewItem>): number {
-  const parts = partsInFolderOrder([...made.keys()], (p) => p, kindRank);
-  // The rows as they will be: each header's words, and which of `fresh` each new one is.
-  const rows = repo
-    .itemsOf(playlistId)
-    .map((i): { header: string | null; fresh?: number } => ({
-      header: i.kind === 'header' ? i.label : null,
-    }));
-  const fresh: NewItem[] = [];
-  for (const part of parts) {
-    const title = partTitle(part.folder);
-    // The part: from its header (the top folder's: from the start) to the next header. No part yet: a new one at the end.
-    const from = title === '' ? 0 : rows.findIndex((r) => r.header === title) + 1;
-    const given = part.entries.flatMap((relative) => made.get(relative) ?? []);
-    const missing = title !== '' && from === 0;
-    if (missing) given.unshift({ kind: 'header', label: title });
-    const next = missing ? -1 : rows.findIndex((r, index) => index >= from && r.header !== null);
-    rows.splice(
-      next < 0 ? rows.length : next,
-      0,
-      ...given.map((item) => ({
-        header: item.kind === 'header' ? item.label : null,
-        fresh: fresh.push(item) - 1,
-      })),
-    );
-  }
-  if (fresh.length === 0) return 0;
-  const ids = repo.addItems(playlistId, null, fresh);
-  if (ids.length > 0) {
-    const places: number[] = [];
-    for (const [at, r] of rows.entries()) if (r.fresh !== undefined) places[r.fresh] = at;
-    repo.moveItems(playlistId, ids, places);
-    return made.size;
-  }
-  if (made.size === 1) return 0;
-  // One of them left the library meanwhile: the others go in without it.
-  let added = 0;
-  for (const relative of parts.flatMap((part) => part.entries)) {
-    const item = made.get(relative);
-    if (item) added += intoParts(repo, playlistId, new Map([[relative, item]]));
-  }
-  return added;
+function addThoseThere(repo: PlaylistRepo, playlistId: string, items: readonly NewItem[]): (string | null)[] {
+  if (items.length === 0) return [];
+  const ids = repo.addItems(playlistId, null, items);
+  if (ids.length > 0) return ids;
+  if (items.length === 1) return [null];
+  const half = Math.ceil(items.length / 2);
+  return [
+    ...addThoseThere(repo, playlistId, items.slice(0, half)),
+    ...addThoseThere(repo, playlistId, items.slice(half)),
+  ];
 }

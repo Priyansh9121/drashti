@@ -18,7 +18,7 @@ import { extOf, formatOf } from '../import/files/scan';
 import { type FolderImport, ImportStops, type Taken } from '../import/files/import-stops';
 import type { CutSeen } from '../import/files/whole-file';
 import { UNFINISHED_MS, wholeNow } from '../import/files/whole-file';
-import { addToFolderParts, folderItems, freeName, madeFrom, type FolderFile } from './folder-playlist';
+import { addToFolderParts, freeName, madeFrom, type FolderFile } from './folder-playlist';
 
 /*
  * A smart playlist follows a folder on the computer (Session 26c; PLAN §7):
@@ -790,19 +790,8 @@ export class SmartFolders {
     };
     const fresh = came.filter((g) => !known(g));
     const changed = came.filter(known);
-    const before = this.deps.playlists.itemsOf(playlistId);
-    const had = new Set(before.map((i) => i.id));
-    const freshMade = new Map(
-      fresh.flatMap((g) => {
-        const m = made.get(g.relative);
-        return m ? [[g.relative, m] as const] : [];
-      }),
-    );
-    if (before.length === 0) {
-      // An empty playlist (just made): everything in the folder's order, headers and all.
-      const ordered = folderItems(freshMade);
-      if (ordered.length > 0) this.deps.playlists.addItems(playlistId, null, ordered);
-    } else if (freshMade.size > 0) addToFolderParts(this.deps.playlists, playlistId, items, fresh);
+    const had = new Set(this.deps.playlists.itemsOf(playlistId).map((i) => i.id));
+    addToFolderParts(this.deps.playlists, playlistId, items, fresh);
     // Each file remembers its item: the new items, matched by what they point at.
     const added = this.deps.playlists.itemsOf(playlistId).filter((i) => !had.has(i.id));
     const itemFor = (m: NewItem | undefined): string | null => {

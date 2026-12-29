@@ -146,7 +146,7 @@ describe('a Dropbox folder as one playlist', () => {
     ]);
   });
 
-  it('puts hundreds of files into their folders’ parts in two writes, one gone from the library left out (alpha.33)', () => {
+  it('puts hundreds of files into their folders’ parts in a few writes, one gone from the library left out (alpha.33)', () => {
     const { repo, media } = setup();
     const id = repo.create('Placeholder folder', null, false) ?? '';
     const names = Array.from({ length: 300 }, (_, n) => String(n).padStart(3, '0'));
@@ -175,7 +175,8 @@ describe('a Dropbox folder as one playlist', () => {
     const add = vi.spyOn(repo, 'addItems');
     const read = vi.spyOn(repo, 'itemsOf');
     expect(addToFolderParts(repo, id, reports, files)).toBe(300);
-    expect([add.mock.calls.length, read.mock.calls.length]).toEqual([1, 1]);
+    // The files, and the new folders’ headers.
+    expect([add.mock.calls.length, read.mock.calls.length]).toEqual([2, 1]);
     expect(shown(repo, id)).toEqual(expected());
 
     repo.removeItems(repo.itemsOf(id).flatMap((i) => (i.kind === 'media' ? [i.id] : [])));
@@ -183,6 +184,69 @@ describe('a Dropbox folder as one playlist', () => {
     const gone = reports.map((r, n) => (n === 150 ? report(r.sourcePath, { kind: 'media', id: 'gone' }) : r));
     expect(addToFolderParts(repo, id, gone, files)).toBe(299);
     expect(shown(repo, id)).toEqual(expected('150'));
+  });
+
+  it('a file deleted from the library as the folder came in costs only itself, in a new playlist and in one there already (alpha.33)', () => {
+    const { db, repo, media } = setup();
+    const root = '/saved/F';
+    const some = (names: string[]) => {
+      for (const name of names) media(name, 'image', name);
+      return [
+        names.map((name) => report(`${root}/${name}`, { kind: 'media', id: name })),
+        names.map((name) => ({ path: `${root}/${name}`, relative: name })),
+      ] as const;
+    };
+    const gone = (name: string) =>
+      db.prepare("UPDATE media SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE id = ?").run(name);
+    const first = some(['A.png', 'B.png', 'C.png', 'D.png', 'E.png']);
+    gone('B.png');
+    const id = makeFolderPlaylist(repo, 'F', ...first)?.id ?? '';
+    expect(shown(repo, id)).toEqual(['A.png', 'C.png', 'D.png', 'E.png']);
+    const later = some(['F.png', 'G.png', 'H.png']);
+    gone('H.png');
+    expect(addToFolderParts(repo, id, ...later)).toBe(2);
+    expect(shown(repo, id)).toEqual(['A.png', 'C.png', 'D.png', 'E.png', 'F.png', 'G.png']);
+  });
+
+  it('writes a large folder’s files a part at a time, never one by one: Next waits behind each write (alpha.33)', () => {
+    const { repo, media } = setup();
+    const root = '/saved/F';
+    media('v1', 'video', 'Opening.mp4');
+    const files = Array.from({ length: 300 }, (_, i) => `Week ${String(i % 10)}/${String(i)}.png`);
+    files.forEach((relative) => media(relative, 'image', relative));
+    const items = files.map((relative) => report(`${root}/${relative}`, { kind: 'media', id: relative }));
+    const given = files.map((relative) => ({ path: `${root}/${relative}`, relative }));
+    const id = repo.create('F', null, false) ?? '';
+    repo.addItems(id, null, [
+      { kind: 'media', mediaId: 'v1' },
+      { kind: 'header', label: 'Week 3' },
+    ]);
+    const writes = vi.spyOn(repo, 'addItems');
+    expect(addToFolderParts(repo, id, items, given)).toBe(300);
+    expect(writes.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(shown(repo, id).filter((row) => row.startsWith('#'))).toHaveLength(10);
+  });
+
+  it('puts files into hundreds of parts at once, one gone from the library too, and makes no header for a folder with none left (alpha.33)', () => {
+    const { repo, media } = setup();
+    const id = repo.create('F', null, false) ?? '';
+    const weeks = Array.from({ length: 200 }, (_, n) => `Week ${String(n)}`);
+    repo.addItems(
+      id,
+      null,
+      weeks.map((label) => ({ kind: 'header', label })),
+    );
+    const files = [...weeks, 'New', 'Empty'].map((week) => ({
+      path: `/saved/${week}/A.png`,
+      relative: `${week}/A.png`,
+    }));
+    for (const f of files) if (f.relative !== 'Empty/A.png') media(f.relative, 'image', f.relative);
+    const moves = vi.spyOn(repo, 'moveItems');
+    const reads = vi.spyOn(repo, 'itemsOf');
+    const reports = files.map((f) => report(f.path, { kind: 'media', id: f.relative }));
+    expect(addToFolderParts(repo, id, reports, files)).toBe(201);
+    expect([moves.mock.calls.length, reads.mock.calls.length]).toEqual([1, 1]);
+    expect(shown(repo, id)).toEqual([...weeks, 'New'].flatMap((week) => [`# ${week}`, `${week}/A.png`]));
   });
 
   it('names a playlist made by itself apart from one the operator deleted, when asked (alpha.15: Simple Mode’s)', () => {
