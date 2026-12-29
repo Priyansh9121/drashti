@@ -512,7 +512,7 @@ import { openGalleryWindow } from './windows/gallery-window';
 import { createConsoleAppearanceService, NATIVE_AFTER_MS } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
-import { moveControls, placeWindow } from './windows/place-window';
+import { fitControls, moveControls, placeWindow } from './windows/place-window';
 import { gpuInfoUpdated, renderingGpuNow } from './windows/rendering-gpu';
 import { performanceMode, profileHere } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
@@ -12623,10 +12623,20 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // screen to open reads once the operator window has drawn (alpha.31).
   manager.reconcile();
   displaysRead(readAtOnce(saved !== null, screenRepo.screens()) ? undefined : afterFirstWindow.wait());
+  /** The room there is where the controls are. */
+  const controlsRoom = () =>
+    operatorWindow && !operatorWindow.isDestroyed()
+      ? electronScreen.getDisplayMatching(operatorWindow.getBounds()).workArea
+      : null;
+  let room = controlsRoom();
   watchDisplays((sameDisplays) => {
     // A display change noticed as Drashti quits (QA24-QUITRACE-1), or after the library has closed: nothing to do.
     if (db === null || quitStarted) return;
     manager.reconcile();
+    const now = controlsRoom();
+    if (operatorWindow && now && (now.width !== room?.width || now.height !== room.height))
+      fitControls(operatorWindow, now);
+    room = now;
     if (!sameDisplays) displaysRead();
   });
 }

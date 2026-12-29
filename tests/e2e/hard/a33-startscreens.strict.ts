@@ -235,6 +235,33 @@ test('the taskbar’s room changing thirty times in a sabha: no display read aga
   await app.close();
 });
 
+test('the laptop’s own display goes down to 1093 × 566 as a projector comes: the controls stand whole on it, and a hand can size them', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const small = { width: 1093, height: 566 };
+  const now = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((o) => o.webContents.getURL().includes('index.html'));
+      const { x = 0, y = 0, width = 0, height = 0 } = w?.getBounds() ?? {};
+      return { at: { x, y, width, height }, least: w?.getMinimumSize() ?? [] };
+    });
+  const before = await now();
+  await app.evaluate(({ screen }, size) => {
+    const p = screen.getPrimaryDisplay();
+    const to = { ...p, bounds: { ...p.bounds, ...size }, workArea: { ...p.workArea, ...size } };
+    screen.getDisplayMatching = () => to;
+    screen.emit('display-metrics-changed', {}, to, ['bounds', 'workArea']);
+  }, small);
+  await expect.poll(async () => (await now()).least[1], { timeout: 10_000 }).toBe(small.height);
+  const after = await now();
+  console.log(`ROOM GONE ${JSON.stringify({ before, after })}`);
+  expect(after.at.width).toBeLessThanOrEqual(small.width);
+  expect(after.at.height).toBeLessThanOrEqual(small.height);
+  await app.close();
+});
+
 /** Asks Drashti to quit in `after` ms, and gives how long its main process took to go then; none of its processes is left. */
 async function quits(app: ElectronApplication, what: string, after = 0): Promise<number> {
   const pid = app.process().pid ?? 0;
