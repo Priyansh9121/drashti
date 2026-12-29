@@ -42,8 +42,9 @@ function open(): void {
     reads: startupReads(undefined, () => undefined),
   });
 }
-const ask = <R = PlaylistResult>(channel: string, ...args: unknown[]): R =>
-  handlers.get(channel)?.({}, ...args) as R;
+const ask = (channel: string, ...args: unknown[]): PlaylistResult =>
+  handlers.get(channel)?.({}, ...args) as PlaylistResult;
+const start = (items: unknown) => ask(IPC.playlists.startWith, items) as FolderPlaylistResult;
 const idsOf = (r: PlaylistResult): string[] => (r.ok ? r.ids : []);
 const header = (n: number) => [{ kind: 'header', label: `Placeholder ${String(n)}` }];
 
@@ -85,7 +86,7 @@ describe('playlists as they were left', () => {
         const [id = ''] = idsOf(pick(2) ? ask(IPC.playlists.create, ...args) : phone.create(...args));
         there.set(id, { parent, folder, rows: 0 });
       } else if (what === 3) {
-        const made = ask<FolderPlaylistResult>(IPC.playlists.startWith, header(n));
+        const made = start(header(n));
         if (made.ok) there.set(made.playlistId, { parent: null, folder: false, rows: 1 });
       } else if (what === 4 && one !== undefined && kept && !kept.folder) {
         const [id = ''] = idsOf(ask(IPC.playlists.duplicate, one));
@@ -129,17 +130,17 @@ describe('playlists as they were left', () => {
 
   it('the first thing added in Simple Mode makes one playlist with it in, never named as one deleted', () => {
     const day = simplePlaylistName(new Date());
-    const made = ask<FolderPlaylistResult>(IPC.playlists.startWith, header(1));
+    const made = start(header(1));
     expect(made).toMatchObject({ ok: true });
     expect(repo.tree()).toMatchObject([{ name: day, itemCount: 1 }]);
     if (made.ok) ask(IPC.playlists.remove, [made.playlistId]);
-    ask(IPC.playlists.startWith, header(2));
+    start(header(2));
     expect(repo.tree()).toMatchObject([{ name: `${day} (2)`, itemCount: 1 }]);
   });
 
   it('nothing is made for what is no longer there, for nothing, or for another window', () => {
     for (const items of [[], 'bad', [{ kind: 'media', mediaId: 'gone' }]])
-      expect(ask(IPC.playlists.startWith, items)).toMatchObject({ ok: false });
+      expect(start(items)).toMatchObject({ ok: false });
     expect(repo.tree()).toEqual([]);
     expect(db.prepare('SELECT COUNT(*) AS n FROM playlists').get()).toEqual({ n: 0 });
   });
