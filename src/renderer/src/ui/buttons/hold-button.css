@@ -58,9 +58,15 @@ html:not([data-console-motion='on']) [data-hold-fill],
 body[data-by-key] [data-hold-fill] {
   display: none;
 }
-/* The bin's lid is its last two lines (icons.test.tsx). It opens as the key is nearly full. */
+/* The bin's lid is its last two lines (icons.test.tsx). It opens as the key is nearly full. How long it takes is said on the
+   key, below: a rule that waits for the mouse and ends in a `path` had every line of every icon in the window styled
+   again as a hand went from the mouse to the keys, 10,000 of them in a long playlist (alpha.33). */
 [data-hold] svg > path:nth-child(n + 4) {
   transform-origin: 4px 6px;
+  transition:
+    rotate var(--hold-lid, 0s) var(--a30-out, ease),
+    translate var(--hold-lid, 0s) var(--a30-out, ease);
+  transition-delay: var(--hold-lid-waits, 0s);
 }
 [data-hold]:is([data-hold='held'], [data-hold='done']) svg > path:nth-child(n + 4) {
   rotate: -24deg;
@@ -68,19 +74,15 @@ body[data-by-key] [data-hold-fill] {
 }
 @media (prefers-reduced-motion: no-preference) {
   html[data-console-motion='on'] body:not([data-by-key]) [data-hold] {
+    --hold-lid: var(--a30-hover);
     & [data-hold-moves] {
       transition: translate var(--a30-move) var(--a30-out);
-    }
-    & svg > path:nth-child(n + 4) {
-      transition:
-        rotate var(--a30-hover) var(--a30-out),
-        translate var(--a30-hover) var(--a30-out);
     }
     &[data-hold='held'] [data-hold-moves] {
       transition: translate var(--a30-hold) linear;
     }
-    &[data-hold='held'] svg > path:nth-child(n + 4) {
-      transition-delay: calc(var(--a30-hold) - 2 * var(--a30-hover));
+    &[data-hold='held'] {
+      --hold-lid-waits: calc(var(--a30-hold) - 2 * var(--a30-hover));
     }
   }
 }

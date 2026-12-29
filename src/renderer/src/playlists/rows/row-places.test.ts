@@ -75,7 +75,7 @@ describe('the places of a long playlist’s rows', () => {
       listOf(rows, 0),
       placesOf(ids).map((p) => ({ ...p, number: (p.number ?? 0) + 7 })),
     );
-    vi.advanceTimersToNextTimer();
+    vi.advanceTimersByTime(0);
     stop();
     writePlaces(listOf(rows, 0), placesOf(ids));
     vi.runAllTimers();

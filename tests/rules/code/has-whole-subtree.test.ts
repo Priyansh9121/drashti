@@ -329,3 +329,47 @@ describe('no rule is for a tag that follows a tag', () => {
     expect(found).toEqual([]);
   });
 });
+
+/** Whether a selector waits for the mouse or the keys on the whole window, and then names no class, id or attribute. */
+const bareForHand = (selector: string): boolean => {
+  const before = selector.replace(/[^\s>+~]*$/u, '');
+  if (!before.includes('[data-by-key]')) return false;
+  const tag = bare(lastPart(selector).replace(/::?(?:before|after)$/u, ''));
+  return tag !== null && !FEW_FOR_HAND.includes(tag);
+};
+/** The last part of a selector, its brackets whole. */
+function lastPart(selector: string): string {
+  let depth = 0;
+  let part = '';
+  for (const ch of selector.trim()) {
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    part = depth === 0 && /[\s>+~]/u.test(ch) ? '' : part + ch;
+  }
+  return part;
+}
+/** A dialog's header, and the window's few whole paragraphs. */
+const FEW_FOR_HAND = [...FEW, 'p'];
+
+/*
+ * The same fault from the window's own mark of a hand on the keys (alpha.33): <body data-by-key> changes as a hand goes
+ * from the mouse to the keys and back. `body:not([data-by-key]) [data-hold] svg > path` had every line of every icon
+ * styled again each time: 12,000 in a playlist of 2,000 rows, a tenth of a second on an older Mac before the key did
+ * anything.
+ */
+describe('a hand that goes from the mouse to the keys has no tag of the window styled again', () => {
+  it('reads the selectors this guard is about', () => {
+    expect(bareForHand('body:not([data-by-key]) [data-hold] svg > path:nth-child(n + 4)')).toBe(true);
+    expect(bareForHand('body:not([data-by-key]) svg:is([aria-haspopup] .a, select + .a)')).toBe(true);
+    expect(bareForHand('body:not([data-by-key]) :is([aria-haspopup] svg.a, select + svg.a)')).toBe(false);
+    expect(bareForHand('body:not([data-by-key]) [data-hold]')).toBe(false);
+    expect(bareForHand('body[data-by-key]')).toBe(false);
+  });
+
+  it('in every stylesheet of the window', () => {
+    const found = windowStyleRules().flatMap(({ file, selectors }) =>
+      selectors.filter(bareForHand).map((selector) => `${file}: ${selector}`),
+    );
+    expect(found).toEqual([]);
+  });
+});
