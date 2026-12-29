@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, type WriteStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -117,13 +117,16 @@ const records = (worker: Worker | undefined) => (worker?.sent ?? []).filter((m) 
 
 const pipelines: StreamPipeline[] = [];
 afterEach(async () => {
+  closed.mockClear();
   for (const p of pipelines.splice(0)) {
     p.stop();
     await p.allGone();
   }
 });
+const closed = vi.fn<(file: string, elapsedMs: number) => void>();
 const pipeline = () => {
   const p = new StreamPipeline({
+    recordClosed: closed,
     status: () => undefined,
     log: () => undefined,
     freeBytes: () => 9 * GB,
@@ -164,5 +167,46 @@ describe('a worker that stops before its first word', () => {
     expect(workers).toHaveLength(2);
     expect(records(workers[1])).toHaveLength(1);
     stream.close();
+  });
+});
+
+/** The file the pipeline writes its recording to now. */
+const fileOf = (p: StreamPipeline) => (p as unknown as { recordFile: WriteStream }).recordFile;
+
+describe('the files a recording leaves', () => {
+  it('a finished one is told by its name, so the operator is offered it', async () => {
+    const p = pipeline();
+    const file = join(dir, 'Placeholder recording.mkv');
+    p.record(file, 2 * GB);
+    const out = fileOf(p);
+    out.write('Placeholder');
+    p.stopRecording();
+    await new Promise((r) => out.once('close', r));
+    expect(closed.mock.calls.map(([told]) => told)).toEqual([file]);
+  });
+
+  it('none when it was stopped before its first picture: an empty one plays nowhere', async () => {
+    const p = pipeline();
+    const file = join(dir, 'Placeholder recording.mkv');
+    p.record(file, 2 * GB);
+    expect(existsSync(file)).toBe(true);
+    const out = fileOf(p);
+    p.stopRecording();
+    await new Promise((r) => out.once('close', r));
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('one that fails as its last bytes are written never stops the recording begun since', async () => {
+    const p = pipeline();
+    p.record(join(dir, 'Placeholder first.mkv'), 2 * GB);
+    const before = fileOf(p);
+    before.write('Placeholder');
+    p.stopRecording();
+    const next = join(dir, 'Placeholder second.mkv');
+    p.record(next, 2 * GB);
+    before.destroy(Object.assign(new Error('Placeholder: the drive is gone.'), { code: 'EIO' }));
+    await new Promise((r) => before.once('close', r));
+    expect(p.status().recording).toMatchObject({ state: 'recording', file: next, message: null });
+    expect(readFileSync(next)).toHaveLength(0);
   });
 });

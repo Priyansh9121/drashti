@@ -1,6 +1,6 @@
 import { onRecordClosed30 } from './record-closed';
 import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { createWriteStream, fdatasync, openSync, type WriteStream } from 'node:fs';
+import { createWriteStream, fdatasync, openSync, unlinkSync, type WriteStream } from 'node:fs';
 import { setPriority } from 'node:os';
 import { dirname } from 'node:path';
 import { placeName, RECORD_PART_BYTES, type StreamPreset } from '../../../shared/stream/stream';
@@ -1035,10 +1035,13 @@ export class StreamPipeline {
   }
 
   private openOn(file: string, fd: number): void {
-    const out = createWriteStream(file, { fd });
+    // Given a descriptor, Node leaves its path out: whoever hears it close needs it (onRecordClosed30).
+    const out = Object.assign(createWriteStream(file, { fd }), { path: file });
+    const first = this.firstFile;
     out.on('error', (error) => {
       this.log('warn', `The recording could not be written: ${error.message}`);
-      this.stopRecording(this.recordingWriteFailure(error));
+      // A recording before this one, its last bytes still on their way: this one goes on.
+      if (this.firstFile === first) this.stopRecording(this.recordingWriteFailure(error));
     });
     this.recordFile = out;
     this.recordFd = fd;
@@ -1128,9 +1131,19 @@ export class StreamPipeline {
         );
       out.once('close', () => {
         this.endingFiles.delete(out);
+        if (out.bytesWritten === 0) this.removeEmpty(String(out.path));
       });
     }
     out.end();
+  }
+
+  /** Stopped before its first picture: the file made for it holds nothing, and plays nowhere. */
+  private removeEmpty(file: string): void {
+    try {
+      unlinkSync(file);
+    } catch {
+      // It stays, empty.
+    }
   }
 
   private writeRecording(parts: Buffer[]): void {
