@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { showUpNow31 } from '../../engine/show-up';
+import { forgetMovements31, picturesSeen31 } from './brisk';
 import { tellShow31 } from './show-asked';
 import { flourish31, showpiece31, useBuilding31 } from './showpiece';
 
@@ -38,6 +39,14 @@ it('keeps the big ones off a computer that draws slowly (the owner: “older PCs
     expect(showpiece31(), perf).toBe(false);
     expect(flourish31(), perf).toBe(true);
   }
+});
+
+it('keeps them off a computer that was seen to draw them in jumps too', () => {
+  computer('capable');
+  picturesSeen31([16, 55, 55, 73, 55]);
+  expect([showpiece31(), flourish31()]).toEqual([false, true]);
+  forgetMovements31();
+  expect(showpiece31()).toBe(true);
 });
 
 it('plays neither while anything is live, for the keyboard, or with movement off', () => {

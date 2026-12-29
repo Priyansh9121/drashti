@@ -52,7 +52,7 @@ export function rootFacts(): RootFacts {
     chip: d['chip'] === 'yes',
     opened: d['opened'] !== undefined,
     visible: d['windowVisible'] !== 'no',
-    weak: d['perf'] === 'light' || d['perf'] === 'minimal',
+    weak: d['perf'] === 'light' || d['perf'] === 'minimal' || d['plain'] === 'true',
   };
 }
 
@@ -74,6 +74,7 @@ function useRootFacts(): RootFacts {
         'data-chip',
         'data-slow',
         'data-perf',
+        'data-plain',
         'data-opened',
         'data-window-visible',
       ],

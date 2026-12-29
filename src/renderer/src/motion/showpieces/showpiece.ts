@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { livelyNow } from '../../ui/movement/motion';
 import { consolePointerMotion30 } from '../../ui/buttons/use-console-motion';
 import { moving31 } from '../answers/answers';
+import { plain31 } from './brisk';
 import { showAsked31 } from './show-asked';
 
 /**
@@ -26,9 +27,9 @@ export function flourish31(): boolean {
  * Whether a showpiece may play now: gold dust off a deleted row, confetti, a change of the whole window (the big effects
  * of the owner's photos). As a flourish, and never on a computer that draws slowly (<html data-perf>, render/warm-up/capability.ts:
  * Intel's own graphics, few cores, little memory, or no chip): these draw a large part of the window anew at every frame,
- * and there the work itself would wait for them.
+ * and there the work itself would wait for them. Nor on one that was seen to draw them in jumps (brisk.ts, plain31).
  */
 export function showpiece31(): boolean {
   const perf = typeof document === 'undefined' ? undefined : document.documentElement.dataset['perf'];
-  return perf !== 'light' && perf !== 'minimal' && flourish31();
+  return perf !== 'light' && perf !== 'minimal' && !plain31() && flourish31();
 }

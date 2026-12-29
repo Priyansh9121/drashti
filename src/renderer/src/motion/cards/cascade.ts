@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { MORPH31 } from '../answers/answers';
 import { trackConsoleAnimation30 } from '../console/console-transition';
 import { followShow31 } from '../showpieces/show-asked';
-import { paced31 } from '../showpieces/brisk';
+import { paced31, plain31 } from '../showpieces/brisk';
 import { flourish31 } from '../showpieces/showpiece';
 import './cascade.css';
 
@@ -104,7 +104,7 @@ export function cascadeRows31(
   rise: number = CASCADE31.rise,
   after = 0,
 ): boolean {
-  if (rows.length === 0 || !flourish31()) return false;
+  if (rows.length === 0 || plain31() || !flourish31()) return false;
   const plan = rows.map(({ row, stays = false }, i) => ({
     row,
     shows: row.matches(SHOW) || row.querySelector(SHOW) !== null,
@@ -145,7 +145,7 @@ const CARDS31 = '.today-card, .today-recent > li, .today-quick > li';
 export const bentoDelay31 = (card: number): number => Math.min(card, BENTO31.cards - 1) * BENTO31.step;
 export function layToday31(after = 0): boolean {
   const cards = document.querySelectorAll(`[data-today] :is(${CARDS31})`);
-  if (cards.length === 0 || !flourish31()) return false;
+  if (cards.length === 0 || plain31() || !flourish31()) return false;
   cards.forEach((card, i) => {
     const { cards: most, over, near, turn, ms } = BENTO31;
     const transform = `translateY(-${String(over)}px) scale(${String(near)}) rotate(${String(i % 2 === 0 ? -turn : turn)}deg)`;
@@ -180,7 +180,7 @@ export function seenRows31(list: HTMLElement): { row: Element; stays: boolean }[
 
 /** A list has opened: its rows come in, now or as soon as they are read. Returns what gives up waiting for them. */
 export function openList31(list: HTMLElement): () => void {
-  if (!flourish31() || cascadeRows31(seenRows31(list))) return () => undefined;
+  if (plain31() || !flourish31() || cascadeRows31(seenRows31(list))) return () => undefined;
   const doc = list.ownerDocument;
   const observer = new MutationObserver(() => {
     if (cascadeRows31(seenRows31(list)) || !flourish31()) stop();

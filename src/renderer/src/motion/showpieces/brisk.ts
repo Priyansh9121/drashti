@@ -1,3 +1,5 @@
+import { readPersisted, writePersisted } from '../../ui/panels/persist';
+
 /*
  * The window's larger movements at half their time (alpha.32, the owner: "shorten the bold movements for older and non
  * faster laptops"): the same movements, over sooner. On an Intel Mac, while the computer is held back (both are Main's
@@ -5,6 +7,9 @@
  *
  * What is seen here is only how a movement went that was played anyway, and one alone says nothing, for a capable
  * computer may be busy for a moment. The look itself never changes by it.
+ *
+ * A computer that shows a movement as a few pictures far apart is not given large ones at all (alpha.33; the owner's iMac
+ * of 2019 drew Pro turning into Simple in eight jumps): see plain31.
  */
 
 /** What part of its time a movement takes then. */
@@ -22,6 +27,7 @@ let felt = false;
 
 /** A movement was played: how long each of its frames took. Its first is its press's own and is left out. */
 export function movementSeen31(frames: readonly number[]): void {
+  picturesSeen31(frames);
   const own = frames.slice(1);
   const whole = own.reduce((sum, ms) => sum + ms, 0);
   // Ended at once, by a press or something going live: nothing to judge.
@@ -42,8 +48,75 @@ export const brisk31 = (): boolean =>
 /** How long a movement of `ms` takes on this computer now. */
 export const paced31 = (ms: number): number => (brisk31() ? ms * PART : ms);
 
+/**
+ * Half of a movement's pictures stood this long (ms) or longer: some 22 a second, and what is seen is jumps. The middle one
+ * is asked, so that one long wait, which any computer has, says nothing.
+ */
+const APART_MS = 45;
+/** Seen in so many starts, it is known before the first movement of the next. */
+const KNOWN = 2;
+/** And tried again after so long: a newer Drashti, or macOS, may draw it. */
+const AGAIN_MS = 30 * 86_400_000;
+interface Kept {
+  starts: number;
+  at: number;
+}
+const kept = (): Kept | null =>
+  readPersisted<Kept | null>(
+    'movements-apart',
+    null,
+    (v): v is Kept | null =>
+      v === null || (typeof v === 'object' && 'starts' in v && 'at' in v && typeof v.at === 'number'),
+  );
+
+let plain: boolean | null = null;
+/**
+ * This computer was seen to draw a movement as a few pictures far apart: until Drashti starts again it has no large one
+ * (showpiece.ts), what is asked for simply stands there, as on a computer without a graphics chip. The small answers stay.
+ */
+export function plain31(): boolean {
+  if (plain === null) {
+    const known = kept();
+    plain = known !== null && known.starts >= KNOWN && Date.now() - known.at < AGAIN_MS;
+    if (plain) say();
+  }
+  return plain;
+}
+/** The lights behind a colour rest too (appearance/LookMotion.tsx). */
+const say = (): void => {
+  const root = (globalThis as { document?: Root }).document?.documentElement;
+  if (root?.dataset) root.dataset['plain'] = 'true';
+};
+
+/** How long each picture of a movement stood, its first left out (its press's own). */
+export function picturesSeen31(frames: readonly number[]): void {
+  const own = frames.slice(1).sort((a, b) => a - b);
+  if (plain31() || own.length < 3 || own.reduce((sum, ms) => sum + ms, 0) < 100) return;
+  const known = kept();
+  if ((own[(own.length - 1) >> 1] ?? 0) < APART_MS) {
+    if (known) writePersisted('movements-apart', null);
+    return;
+  }
+  plain = true;
+  say();
+  writePersisted('movements-apart', { starts: (known?.starts ?? 0) + 1, at: Date.now() });
+}
+/** Looks on while `move` plays. */
+export function watchPictures31(move: Pick<Animation, 'playState'>): void {
+  const frames: number[] = [];
+  let before = performance.now();
+  const look = (at: number): void => {
+    frames.push(at - before);
+    before = at;
+    if (move.playState === 'running') requestAnimationFrame(look);
+    else picturesSeen31(frames);
+  };
+  if (!plain31()) requestAnimationFrame(look);
+}
+
 /** Tests: as at a new start. */
 export function forgetMovements31(): void {
   last = [];
   felt = false;
+  plain = null;
 }

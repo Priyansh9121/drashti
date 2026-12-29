@@ -13,7 +13,7 @@ import {
   type Look31,
 } from '../answers/press';
 import { dimIn31 } from '../cards/stage';
-import { paced31 } from './brisk';
+import { paced31, watchPictures31 } from './brisk';
 import { showpiece31 } from './showpiece';
 import { backgroundOf, clipInside, seenOf } from '../../ui/panels/fold';
 import { leave } from '../../ui/movement/motion';
@@ -176,6 +176,7 @@ function faceOver31(
 function clearOver31(page: HTMLElement, frames: Keyframe[], duration: number, gone?: () => void): void {
   const time = { duration, easing: MORPH31 };
   const { goes: clears } = faceOver31(page, backgroundOf(page), frames, time, gone);
+  watchPictures31(clears);
   const end = () => end31(clears);
   const unhear = onShowChanged(end);
   const over = () => {
@@ -443,6 +444,7 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
     if (slab && !stays) end31(slab.goes);
     for (const fade of fades) end31(fade);
   });
+  watchPictures31(opens);
   // Something goes live while it opens: it is there.
   const unhear = onShowChanged(end);
   pouring.set(node, end);
