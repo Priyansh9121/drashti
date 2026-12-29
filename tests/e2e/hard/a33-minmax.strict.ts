@@ -10,9 +10,11 @@ import {
   operatorReady,
   outputPage,
   outputReady,
+  type PageGlobals,
   setUpScreen,
 } from '../helpers/helpers';
 import { oldComputer } from '../helpers/old-computer';
+import { chooseView, type ViewLayout } from '../helpers/seeing/playlist-view';
 import { engineState, goLive, makeSlides } from '../helpers/shows/placeholder-slides';
 
 /*
@@ -28,6 +30,8 @@ import { engineState, goLive, makeSlides } from '../helpers/shows/placeholder-sl
  *   lost      time in frames over 25 ms, frame the longest, task the longest piece of work (ms)
  *   layouts, styles, script: the page's work, each step's share; canvases: drawing buffers made anew, each step
  *   flips     parts of the page that grew and shrank again within one movement in one direction
+ *   behind    frames drawn with a slide's picture, or LIVE's, not yet as large as its box, and by how much at most (px)
+ * With a playlist of A31_ROWS presentations of 12 slides open (60), in the view A31_VIEW says (grid).
  * A31_PROFILE=1 says where the time went, too.
  *
  * Quiet, the system's zoom, the Dock and full screen are played: the same sizes, one each 16 ms, and the same events. The
@@ -44,6 +48,8 @@ const [WIDE = 2048, HIGH = 1152] = (process.env['A31_SIZE'] ?? '2048x1152').spli
 const OUT = process.env['A31_OUT'];
 const PROFILE = process.env['A31_PROFILE'] === '1';
 const JUDGED = process.env['A31_JUDGE'] !== '0';
+const ROWS = Number(process.env['A31_ROWS'] ?? '60');
+const VIEW = (process.env['A31_VIEW'] ?? 'grid') as ViewLayout;
 
 const SMALL: Rectangle = { x: 60, y: 60, width: 1440, height: 900 };
 const LARGE: Rectangle = { x: 0, y: 25, width: WIDE, height: HIGH - 25 };
@@ -63,6 +69,8 @@ type PageWatch = typeof globalThis & {
     frames: number[];
     tasks: number[];
     canvases: number;
+    behind: number;
+    behindBy: number;
     sizes: Map<string, number[]>;
   };
 };
@@ -134,6 +142,8 @@ const watchPage = (win: Page) =>
       frames: [],
       tasks: [],
       canvases: 0,
+      behind: 0,
+      behindBy: 0,
       sizes: new Map(),
     };
     (globalThis as PageWatch).minmax33 = seen;
@@ -179,6 +189,33 @@ const watchPage = (win: Page) =>
         }
     });
     for (const el of parts) sizes.observe(el);
+    // Heard after the page's own watchers, which are older, and before the frame is drawn: what it finds is drawn.
+    const pictures = [...document.querySelectorAll<HTMLElement>('[data-box]')]
+      .filter((el) => {
+        const { top, bottom, width } = el.getBoundingClientRect();
+        return width > 0 && top < innerHeight && bottom > 0 && !el.parentElement?.closest('[data-box]');
+      })
+      .slice(0, 40);
+    const drawn = new ResizeObserver((entries, own) => {
+      if (!seen.on) {
+        own.disconnect();
+        return;
+      }
+      let by = 0;
+      for (const { target } of entries) {
+        const box = target.getBoundingClientRect();
+        const picture = target.firstElementChild?.getBoundingClientRect();
+        if (picture)
+          by = Math.max(
+            by,
+            Math.min(Math.abs(picture.width - box.width), Math.abs(picture.height - box.height)),
+          );
+      }
+      if (by <= 1.5) return;
+      seen.behind++;
+      seen.behindBy = Math.max(seen.behindBy, by);
+    });
+    for (const el of pictures) drawn.observe(el);
     let last = 0;
     const step = (at: number) => {
       if (!seen.on) return;
@@ -213,6 +250,8 @@ const readPage = (win: Page) =>
       task: most(seen.tasks),
       tasks: Math.round(seen.tasks.reduce((sum, ms) => sum + ms, 0)),
       canvases: seen.canvases,
+      behind: seen.behind,
+      behindBy: Math.round(seen.behindBy),
       flips,
     };
   });
@@ -342,6 +381,30 @@ for (const name of wanted) {
         Array.from({ length: 12 }, (_, i) => ({ words: `Placeholder words ${String(i + 1)}` })),
         { kind: 'dissolve', durationMs: 300 },
       );
+      if (ROWS > 0) {
+        await win.evaluate(
+          async ({ deck, rows }) => {
+            const { playlists } = (globalThis as PageGlobals).drashti;
+            const made = await playlists.create('Placeholder long sabha', null, false);
+            if (!made.ok) throw new Error(made.message);
+            const added = await playlists.addItems(
+              made.ids[0] ?? '',
+              null,
+              Array.from({ length: rows }, () => ({ kind: 'presentation' as const, presentationId: deck })),
+            );
+            if (!added.ok) throw new Error(added.message);
+          },
+          { deck, rows: ROWS },
+        );
+        await win
+          .getByTestId('playlist-tree')
+          .getByTestId('playlist-node')
+          .filter({ hasText: 'Placeholder long sabha' })
+          .click();
+        await expect(win.locator('[data-item-row]')).toHaveCount(ROWS);
+        if (VIEW !== 'list') await chooseView(win.getByTestId('open-playlist'), VIEW);
+        await expect.poll(() => win.getByTestId('slide-thumb').count(), { timeout: 60_000 }).toBe(ROWS * 12);
+      }
       await watchMain(running);
       await drive(running, [SMALL]);
       await letTimePass(win, 10_000, 'the start is over');
