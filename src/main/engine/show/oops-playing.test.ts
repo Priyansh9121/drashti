@@ -599,6 +599,33 @@ describe('a track that ends by itself is nobody’s change', () => {
 });
 
 describe('the last changes Oops keeps', () => {
+  it('a Next that ended the music, then Quit: nothing of it is asked of the library once that is closed (a33)', () => {
+    let clock = 1_000;
+    let closed = false;
+    const waits: (() => void)[] = [];
+    const slides = makeSource();
+    const library = {
+      order: (id: string, arrangementId?: string | null) => {
+        if (closed) throw new Error('The database connection is not open');
+        return slides.order(id, arrangementId);
+      },
+    };
+    const engine = new ShowEngine(library, new RecordingTransport(), () => clock, undefined, {
+      mediaLength: (id) => LENGTHS[id] ?? null,
+      schedule: (_ms, run) => {
+        waits.push(run);
+        return () => waits.splice(waits.indexOf(run), 1);
+      },
+    });
+    engine.dispatch(play(2));
+    engine.dispatch(slide(0, 'p1'));
+    engine.dispatch({ type: 'musicNext' });
+    engine.dispose();
+    closed = true;
+    clock += 120_000;
+    for (const run of [...waits]) expect(run).not.toThrow();
+  });
+
   it('the last thing done comes first: a wrong slide after six times Pause and Play goes with one press', () => {
     for (const what of [VIDEO, SOUND]) {
       const { press, oops, words, at, elapse } = setup();

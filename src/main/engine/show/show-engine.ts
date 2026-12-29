@@ -4402,7 +4402,11 @@ export class ShowEngine {
         this.keepOops(prev, next, { played });
         // Taken back no more, its light goes out by itself.
         const over = overAt(played);
-        if (over !== null) this.wait(over - played.at, () => this.atOnce(() => this.apply([])));
+        if (over !== null)
+          this.wait(over - played.at, () => {
+            // Nor at quit: the library is closed by then (a33).
+            if (!this.disposed) this.atOnce(() => this.apply([]));
+          });
       }
       return this.offersOops(next);
     }
