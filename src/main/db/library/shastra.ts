@@ -642,6 +642,33 @@ export class ShastraRepo {
     };
   }
 
+  /**
+   * Which of these passages `passage` has (each as its JSON): one question for a playlist's rows, read again at every
+   * change of it, where each passage read all its items' words in every language (alpha.33).
+   */
+  passagesThere(keys: readonly PassageKey[]): Set<string> {
+    if (keys.length === 0) return new Set();
+    const asked = keys.map((key) => ({
+      text: key.text,
+      // Its section, and each one that is in.
+      paths: key.sections.map((_, i) => key.sections.slice(0, i + 1).join('/')),
+      path: key.sections.join('/'),
+      from: key.from,
+      to: key.to,
+    }));
+    const there = this.stmt(
+      `SELECT k.key FROM json_each(?) k JOIN shastra_texts x ON x.key = k.value ->> '$.text'
+        WHERE EXISTS (SELECT 1 FROM shastra_items i
+                WHERE i.text_id = x.id AND i.section_path = k.value ->> '$.path'
+                  AND i.number BETWEEN k.value ->> '$.from' AND k.value ->> '$.to')
+          AND NOT EXISTS (SELECT 1 FROM json_each(k.value, '$.paths') p
+                WHERE NOT EXISTS (SELECT 1 FROM shastra_sections s WHERE s.text_id = x.id AND s.path = p.value))`,
+    )
+      .pluck()
+      .all(JSON.stringify(asked)) as number[];
+    return new Set(there.map((i) => JSON.stringify(keys[i])));
+  }
+
   /** What a passage reads as ("Satsang Diksha 14–16"), or null when no loaded text has it. */
   display(key: PassageKey): string | null {
     const content = this.passage(key);

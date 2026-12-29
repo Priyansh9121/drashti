@@ -627,10 +627,9 @@ export class PlaylistRepo {
 
   /** A playlist's items that are not removed, in order, with what they point at. */
   itemsOf(playlistId: string): PlaylistItemInfo[] {
-    return (
-      this.db
-        .prepare(
-          `SELECT i.id, i.kind, i.label, i.color, i.hint, i.category, i.presentation_id, i.media_id, i.order_mode, i.arrangement_id,
+    const rows = this.db
+      .prepare(
+        `SELECT i.id, i.kind, i.label, i.color, i.hint, i.category, i.presentation_id, i.media_id, i.order_mode, i.arrangement_id,
                   i.own_order, i.passage, i.timers, i.input_name, i.when_ends,
                   p.name AS presentation_name, p.deleted_at AS presentation_deleted, a.name AS arrangement_name,
                   m.name AS media_name, m.kind AS media_kind, m.missing AS media_missing, m.playable AS media_playable, m.format AS media_format,
@@ -643,12 +642,15 @@ export class PlaylistRepo {
              LEFT JOIN media m ON m.id = i.media_id
             WHERE i.playlist_id = ? AND i.deleted_at IS NULL
             ORDER BY i.position, i.rowid`,
-        )
-        .all(playlistId) as ItemRow[]
-    ).map((r) =>
+      )
+      .all(playlistId) as ItemRow[];
+    const passages = this.shastra.passagesThere(
+      rows.flatMap((r) => (r.kind === 'shastra' ? (keyOf(r.passage) ?? []) : [])),
+    );
+    return rows.map((r) =>
       itemInfo(
         r,
-        (key) => this.shastra.passage(key) !== null,
+        (key) => passages.has(JSON.stringify(key)),
         (name) => this.input(name),
       ),
     );

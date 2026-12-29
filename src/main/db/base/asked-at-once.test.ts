@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mayBeUsed, moveMedia } from '../../convert/plan/relink';
 import { syncFolderAudios } from '../../music/folder-audios';
 import { AudioPlaylistRepo } from '../media/audio-playlists';
+import { ShastraRepo } from '../library/shastra';
 import { PlaylistRepo } from '../playlists/playlists';
 import { countStatements } from '../testing/count-statements';
 import { fillLargeLibrary, type LargeLibrary } from '../testing/large-library';
@@ -64,5 +65,30 @@ describe('one question for them all', () => {
     );
     expect(moves.filter((id) => !used.has(id))).toEqual([]);
     expect(moves.length).toBeLessThan(library.media.length);
+  });
+
+  it('the passages of an open playlist: there or not as each one’s own reading says', () => {
+    const passage = JSON.stringify({ text: 'placeholder', sections: ['part-1'], from: 4, to: 6 });
+    db.prepare(
+      "UPDATE playlist_items SET kind = 'shastra', presentation_id = NULL, arrangement_id = NULL, passage = ? WHERE playlist_id = 'list-001' AND kind = 'presentation'",
+    ).run(passage);
+    let rows: ReturnType<PlaylistRepo['itemsOf']> = [];
+    const { statements } = asked(() => (rows = playlists.itemsOf('list-001')));
+    expect(statements).toBe(2);
+    expect(rows.filter((r) => r.kind === 'shastra' && !r.missing).length).toBeGreaterThan(50);
+    const book = new ShastraRepo(db);
+    const keys = ['placeholder', 'nowhere'].flatMap((text) =>
+      [[], ['part-1'], ['nowhere'], ['part-1', 'nowhere']].flatMap((sections) =>
+        [
+          [0, 0],
+          [1, 1],
+          [50, 60],
+          [51, 60],
+        ].map(([from = 0, to = 0]) => ({ text, sections, from, to })),
+      ),
+    );
+    const there = keys.filter((key) => book.passage(key) !== null);
+    expect(there).toHaveLength(2);
+    expect(book.passagesThere(keys)).toEqual(new Set(there.map((key) => JSON.stringify(key))));
   });
 });
