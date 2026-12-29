@@ -125,7 +125,7 @@ describe('Now and Next up in the operator window’s Sabha flow panel (QA23-FLOW
     expect(live?.[1]).toContain('data-testid="flow-next"');
     expect(live?.[1]).not.toContain('<button');
     // Names of their own, never the show's Next or Next item, each holding the word it shows.
-    expect(button(html, 'flow-back-button')).toContain('aria-label="Sabha flow: Back"');
+    expect(button(html, 'flow-back-button')).toContain('aria-label="Sabha flow: Back in list"');
     expect(button(html, 'flow-next-button')).toContain('aria-label="Sabha flow: Next"');
     expect(
       words(/<button[^>]*data-testid="flow-back-button"[^>]*>(.*?)<\/button>/u.exec(html)?.[1] ?? ''),

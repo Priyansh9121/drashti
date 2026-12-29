@@ -44,6 +44,9 @@ const HASH = 'ab12'.repeat(16);
 const rows = (win: Page) => win.getByTestId('open-playlist').getByTestId('playlist-item');
 const mediaList = (win: Page) => win.evaluate(() => (globalThis as PageGlobals).drashti.library.listMedia());
 const names = async (win: Page) => (await mediaList(win)).map((m) => m.name).sort();
+/** The library's names, once the copies are in: a file has its row before Drashti knows it is one it has already. */
+const comeIn = (win: Page, want: string[]) =>
+  expect.poll(() => names(win), { timeout: 20_000 }).toEqual(want);
 const markers = (win: Page, id: string) =>
   win.evaluate((m) => (globalThis as PageGlobals).drashti.media.markers(m), id);
 const edit = (win: Page, id: string) =>
@@ -155,8 +158,9 @@ test('a trimmed video deleted and added again plays whole at once by its new nam
 
   await drop(win, [again]);
   await expect(rows(win)).toHaveText([/Placeholder new name/u]);
-  expect(await names(win)).toEqual([NEW]);
-  expect(stored(userData)).toHaveLength(1);
+  await comeIn(win, [NEW]);
+  await expect.poll(() => stored(userData)).toHaveLength(1);
+  await expect.poll(async () => (await edit(win, (await mediaList(win))[0]?.id ?? '')).ok).toBe(true);
   const now = (await mediaList(win))[0]?.id ?? '';
   expect(await markers(win, now)).toMatchObject({ startMs: null, endMs: null, markers: [] });
   expect(await edit(win, now)).toMatchObject({
@@ -202,7 +206,7 @@ test('the same video under another name is one file, its row by the name just ad
   await expect(rows(win)).toHaveText([/Placeholder first/u]);
   await drop(win, [second]);
   await expect(rows(win)).toHaveText([/Placeholder first/u, /Placeholder second/u]);
-  expect(await names(win)).toEqual(['Placeholder first.mp4']);
+  await comeIn(win, ['Placeholder first.mp4']);
   expect(stored(userData)).toHaveLength(1);
 
   // From another computer, by its hash; then by its real name.
@@ -228,7 +232,7 @@ test('the same video under another name is one file, its row by the name just ad
     /Placeholder real/u,
     /Placeholder real/u,
   ]);
-  expect(await names(win)).toEqual(['Placeholder first.mp4', 'Placeholder real.mp4']);
+  await comeIn(win, ['Placeholder first.mp4', 'Placeholder real.mp4']);
   await app.close();
 });
 

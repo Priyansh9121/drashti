@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from '../helpers/a11y';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from '../helpers/helpers';
 import { PHONE_REFUSAL } from '../../../src/shared/phones/phone-rule';
@@ -11,6 +11,15 @@ import { PHONE_REFUSAL } from '../../../src/shared/phones/phone-rule';
 
 const menuHas = (app: Awaited<ReturnType<typeof launchApp>>['app'], id: string) =>
   app.evaluate(({ Menu }, itemId) => Menu.getApplicationMenu()?.getMenuItemById(itemId) != null, id);
+
+/**
+ * A guide's pictures wait until they come near (alpha.33): all are asked for at once, the page not scrolled, as the worst
+ * that a reader's scrolling could bring.
+ */
+const askForAllPictures = (guides: Locator) =>
+  guides.locator('img').evaluateAll((imgs) => {
+    for (const img of imgs) (img as HTMLImageElement).loading = 'eager';
+  });
 
 test('Help › Guides…: the four guides offline, "black" finds the Black-out row, pictures from beside the app, and nothing goes out', async () => {
   test.setTimeout(90_000);
@@ -65,9 +74,14 @@ test('Help › Guides…: the four guides offline, "black" finds the Black-out r
   await expect(shown).toContainText('Black-out');
   // In view, and still in view once the pictures above it have loaded.
   await expect(shown).toBeInViewport();
+  await askForAllPictures(guides);
   await expect
     .poll(() =>
-      guides.locator('img').evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete)),
+      guides
+        .locator('img')
+        .evaluateAll((imgs) =>
+          imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0),
+        ),
     )
     .toBe(true);
   await expect(shown).toBeInViewport();
@@ -187,9 +201,14 @@ test('the bundled editor guide finds crop, master, timed motion and the slide st
     await expect(shown).toContainText(topic.lead);
     await expect(shown).toContainText(topic.detail);
     await expect(shown).toBeInViewport();
+    await askForAllPictures(guides);
     await expect
       .poll(() =>
-        guides.locator('img').evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete)),
+        guides
+          .locator('img')
+          .evaluateAll((imgs) =>
+            imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0),
+          ),
       )
       .toBe(true);
     await expect(shown).toBeInViewport();

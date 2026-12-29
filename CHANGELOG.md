@@ -8,6 +8,8 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - After a start, the hall’s screens and LIVE show what is live at once. What Drashti draws ahead comes afterwards, while nobody presses.
 - Drashti opens straight into its window, with no opening before it. The sign-in page keeps the Earth and the mandir’s doors: File, then Sign-In Page.
 - A video, picture or sound can be used the moment you add it, whatever its size: it plays from where it is while Drashti copies it.
+- Edit video… is one window now, and its first page is the trim. A trimmed video plays at once, from the original.
+- What you delete, rename, move or add in a list shows at once, and only the rows that changed are drawn again.
 - Right-click menus are short, with the rare entries behind More. One click anywhere else closes the menu and does what you clicked.
 - Menus and dialogs come and go with far less to draw. A computer that shows the big movements in jumps leaves them out and tries them again after a week at the latest.
 - On an older Mac the sun switch changes the colours with a short fade. An Intel Mac’s window takes a new size at once. A window that filled the display as you quit fills it again.
@@ -17,7 +19,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - A video deleted and added again comes in as new, with its new name and no old trim. Show in Finder shows a file by its real name.
 - A look at Simple Mode no longer makes an empty playlist: the first thing you add makes it.
 - Next no longer waits: not for the check of the access list, a large folder joining its playlist, a long playlist opening, or a backup’s sleeping drive.
-- A video Drashti converts by itself leaves the computer free while somebody works at it, and a Trim, a Combine or a Save as MP4 goes first.
+- A video Drashti converts by itself leaves the computer free while somebody works at it, and a Combine or a Save as MP4 goes first.
 - Next right after Drashti has started again goes on with the presentation that is live. A phone’s Next is no longer lost as a message, a timer or a lower third goes by itself.
 - A video you cue while a background fades in stays private until Go, and Next pressed just as a video fails brings the next one.
 - When the graphics chip starts again during a show, animated timers keep their numbers and lower thirds the plate behind their words.
