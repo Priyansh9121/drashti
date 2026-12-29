@@ -64,7 +64,7 @@ test('a dialog and a menu come and go without the window being drawn twice in a 
     await operatorReady(win);
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     await setUpScreen(win, 'Main Hall', 0);
-    await makeSlides(win, 'Placeholder slides', [{}, {}], { kind: 'none', durationMs: 0 });
+    await makeSlides(win, 'Placeholder slides', [{}, {}], { kind: 'dissolve', durationMs: 300 });
     await letTimePass(win, 10_000, 'the start is over');
     const node = win.getByTestId('playlist-node').first();
     const acts: [string, () => Promise<unknown>][] = [
