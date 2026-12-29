@@ -324,7 +324,9 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
           const style = getComputedStyle(node);
           const ink = document.createElement('canvas').getContext('2d');
           if (!ink || style.visibility !== 'visible') continue;
-          ink.fillStyle = style.backgroundColor;
+          // What fades holds the dark as a part of it (alpha.33).
+          const dark = node.matches('[data-operator-motion-paint]') ? node.firstElementChild : null;
+          ink.fillStyle = dark ? getComputedStyle(dark).backgroundColor : style.backgroundColor;
           ink.fillRect(0, 0, 1, 1);
           const [r = 0, g = 0, b = 0, alpha = 0] = ink.getImageData(0, 0, 1, 1).data;
           if (r + g + b < 12) light *= 1 - (alpha / 255) * Number(style.opacity);

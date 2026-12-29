@@ -12,6 +12,7 @@ import {
   whatOpened31,
   type Look31,
 } from '../answers/press';
+import { dimIn31 } from '../cards/stage';
 import { paced31 } from './brisk';
 import { showpiece31 } from './showpiece';
 import { backgroundOf, clipInside, seenOf } from '../../ui/panels/fold';
@@ -494,8 +495,11 @@ export function foldsBack31(
         easing: CONSOLE_LINEAR30,
       });
     for (const dim of copy.querySelectorAll<HTMLElement>('[data-dim31]')) {
-      dim.style.visibility = 'visible';
-      play31(dim, [{ opacity: 1 }, { opacity: 0 }], { ...plan, easing: CONSOLE_LINEAR30 });
+      const fades = copy.ownerDocument.createElement('span');
+      Object.assign(fades.style, { position: 'absolute', inset: '0' });
+      dimIn31(fades, dim);
+      dim.replaceWith(fades);
+      play31(fades, [{ opacity: 1 }, { opacity: 0 }], { ...plan, easing: CONSOLE_LINEAR30 });
     }
   };
 }

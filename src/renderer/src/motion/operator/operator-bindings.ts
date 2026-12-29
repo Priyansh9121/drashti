@@ -8,6 +8,7 @@ import { isPillNotice31 } from '../notices/notice';
 import { pours31, pourTool31 } from '../showpieces/pour';
 import { ownOperatorMotion } from './operator-owner';
 import { CASCADE31, comingIn31, openList31 } from '../cards/cascade';
+import { dimIn31 } from '../cards/stage';
 import { operatorChannels, type OperatorChannel } from './operator-items';
 import {
   operatorSpringProgress,
@@ -562,9 +563,9 @@ export function installOperatorMotion(doc: Document): () => void {
                 inset: '0',
                 border: '0',
                 borderRadius: '0',
-                backgroundColor: win.getComputedStyle(dim).backgroundColor,
-                clipPath: dim.style.clipPath,
+                backgroundColor: 'transparent',
               });
+              dimIn31(paint, dim);
               dim.style.visibility = 'hidden';
             }
           : undefined,

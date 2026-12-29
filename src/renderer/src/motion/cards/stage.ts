@@ -68,6 +68,17 @@ export function keepClear31(
   };
 }
 
+/**
+ * The dim as a part of what fades it (alpha.33). Its holes on the very thing that fades had the graphics chip draw all of
+ * the window into a picture of its own and cut that, in every frame of the fade; in a part, they are cut out once.
+ */
+export function dimIn31(fades: HTMLElement, dim: HTMLElement): void {
+  const paint = fades.ownerDocument.createElement('span');
+  paint.className = dim.className;
+  paint.style.clipPath = dim.style.clipPath;
+  fades.append(paint);
+}
+
 /** How dark it gets round a menu or a dragged card: enough to be felt, and every word is still read. */
 export const STAGE31 = { menu: 0.16, drag: 0.2, in: 160, out: 140 } as const;
 /** A dark window needs more of it to be seen than pale paper does. */
@@ -79,9 +90,17 @@ export function stage31(over: Element, dark: number, light: readonly Element[]):
   const doc = over.ownerDocument;
   const dim = layer31('stage', over);
   const share = doc.documentElement.dataset['base'] === 'light' ? dark : dark * DARKER;
-  Object.assign(dim.style, { inset: '0', zIndex: '39', background: `rgb(0 0 0 / ${String(share)})` });
+  Object.assign(dim.style, { inset: '0', zIndex: '39' });
+  // Its holes on a part of it, as dimIn31 says.
+  const paint = doc.createElement('span');
+  Object.assign(paint.style, {
+    position: 'absolute',
+    inset: '0',
+    background: `rgb(0 0 0 / ${String(share)})`,
+  });
+  dim.append(paint);
   doc.body.append(dim);
-  const free = keepClear31(dim, light);
+  const free = keepClear31(paint, light);
   play31(dim, [{ opacity: 0 }, { opacity: 1 }], { duration: STAGE31.in, easing: CONSOLE_LINEAR30 });
   let over31 = false;
   return () => {

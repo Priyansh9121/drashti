@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { holedCut31 } from './holed-cut';
-import { keepClear31 } from './stage';
+import { dimIn31, keepClear31 } from './stage';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -69,4 +69,17 @@ it('the tools’ round key, half on LIVE’s edge, is dimmed whole: its half on 
   const key = { left: 1012, top: 70, width: 24, height: 24, round: 12 };
   const cuts = holedCut31(1080, 645, [live], 10, [key]).match(/M[^M]*/gu) ?? [];
   expect(cuts.slice(2)).toEqual(['M1024 70h0v24h0a12 12 0 0 1 -12 -12v0a12 12 0 0 1 12 -12z")']);
+});
+
+it('what fades a dim has neither its holes nor its dark itself, only a part in it that has both (alpha.33)', () => {
+  const parts: { className: string; style: { clipPath: string } }[] = [];
+  const fades = {
+    style: { clipPath: '' },
+    ownerDocument: { createElement: () => ({ className: '', style: { clipPath: '' } }) },
+    append: (part: (typeof parts)[number]) => parts.push(part),
+  };
+  const holes = holedCut31(1280, 720, [{ left: 825, top: 57, width: 371, height: 610 }]);
+  dimIn31(fades as never, { className: 'dark', style: { clipPath: holes } } as never);
+  expect(fades.style.clipPath).toBe('');
+  expect(parts).toEqual([{ className: 'dark', style: { clipPath: holes } }]);
 });
