@@ -1,6 +1,7 @@
 import type { DeckEffect } from '../../../../shared/decks/deck';
 import { deckBackgroundTarget } from '../../../../shared/decks/deck-motion';
 import { pptxFormula, pptxFormulaMeasured, type ShapePlace } from '../../../../shared/decks/pptx-formula';
+import { MAX_AUTO_ADVANCE_MS } from '../../../../shared/slides/model';
 import type { XmlNode } from '../../files/xml';
 import { type NativePptxTransition, nativePptxTransition } from './pptx-native-transition';
 
@@ -244,6 +245,7 @@ function readTransition(sld: XmlNode, rels: ReadonlyMap<string, SlideRel>): Pptx
   const p14 = num(t.attrs['p14:dur']) ?? num(t.attrs['dur']);
   const durationMs = effect ? Math.round(p14 ?? SPEED_MS[t.attrs['spd'] ?? 'fast'] ?? 500) : 0;
   const native = nativePptxTransition(effect, durationMs);
+  const advance = num(t.attrs['advTm']);
   const stSnd = kid(kid(t, 'p:sndAc'), 'p:stSnd');
   const snd = kid(stSnd, 'p:snd');
   const rel = snd ? rels.get(snd.attrs['r:embed'] ?? '') : undefined;
@@ -251,7 +253,7 @@ function readTransition(sld: XmlNode, rels: ReadonlyMap<string, SlideRel>): Pptx
     name: effect?.name ?? '',
     durationMs,
     sound: rel && !rel.external ? { part: rel.target, loop: stSnd?.attrs['loop'] === '1' } : null,
-    advanceMs: num(t.attrs['advTm']),
+    advanceMs: advance === null ? null : Math.min(MAX_AUTO_ADVANCE_MS, Math.max(0, Math.round(advance))),
     ...(native ? { native } : {}),
   };
 }

@@ -1,5 +1,6 @@
 import type { ImportIssue } from '../../../../shared/library/import';
 import { plural } from '../../../../shared/words/text';
+import { MAX_AUTO_ADVANCE_MS } from '../../../../shared/slides/model';
 import type { ParsedPresentation, ParsedSlide } from '../../work/model';
 import { parseXml, type XmlNode } from '../../files/xml';
 import { readZipEntries } from '../../files/zip';
@@ -87,7 +88,9 @@ export function withDeckShow(
     .flatMap((group) => group.slides)
     .flatMap((slide) => {
       const ms = advanceOf(slide);
-      return ms !== null && ms !== undefined && ms > 0 ? [{ slide, ms: Math.round(ms) }] : [];
+      return ms !== null && ms !== undefined && ms > 0
+        ? [{ slide, ms: Math.min(MAX_AUTO_ADVANCE_MS, Math.max(100, Math.round(ms))) }]
+        : [];
     });
   if (timed.length === 0) return;
   if (show.timings) for (const { slide, ms } of timed) slide.autoAdvanceMs ??= ms;
