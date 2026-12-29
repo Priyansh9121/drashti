@@ -166,6 +166,9 @@ export function MovingLowerThird({
         engineNow(),
       ),
     );
+  } else if (key !== null && run.lines !== lines) {
+    // Its words mended while it is up: those go when it changes or leaves, never the ones before.
+    setRun((was) => ({ ...was, lines }));
   }
   // Drawn again when the clock jumps (a test holding it, the warm-up, a node's or a phone's clock set) and at the
   // frame its motion is over (below). Every drawing, whatever asked for it, draws what the engine's time says now.
