@@ -103,10 +103,14 @@ function heard(news: readonly ChatMessage[], live: boolean): void {
 function withWhatCame(view: ChatPhoneView, after: string | undefined): ChatPhoneView {
   // What was deleted for everyone meanwhile (alpha.27) goes from what this page has.
   const gone = new Set(view.deleted);
-  const had = (useChat.getState().chat?.messages ?? []).filter((m) => !gone.has(m.id));
+  const had = useChat.getState().chat?.messages ?? [];
   if (after === undefined || view.since !== after) return view;
-  const known = new Set(had.map((m) => m.id));
-  return { ...view, messages: newest([...had, ...view.messages.filter((m) => !known.has(m.id))]) };
+  // What the feed told while the answer was on its way comes after it.
+  const upTo = had.findIndex((m) => m.id === after) + 1 || had.length;
+  const came = new Set(view.messages.map((m) => m.id));
+  const others = (some: ChatMessage[]) => some.filter((m) => !came.has(m.id));
+  const all = [...others(had.slice(0, upTo)), ...view.messages, ...others(had.slice(upTo))];
+  return { ...view, messages: newest(all.filter((m) => !gone.has(m.id))) };
 }
 
 /** A message deleted for everyone (alpha.27): out of the list, unread and banner, wherever it was. */
@@ -131,22 +135,25 @@ function took(view: ChatPhoneView): void {
   heard(news, false);
 }
 
+/**
+ * How many events the feed has told. One told while an answer was on its way may be newer than it, on a connection of
+ * its own: a message would be lost with the list put in its place, a deleted one be back. So the chat is read once more.
+ */
+let events = 0;
+
 /** Give Drashti this phone's name; null when taken, or why not in Drashti's words. */
 async function giveName(name: string): Promise<string | null> {
+  const before = events;
   const answer = await api<{ chat: ChatPhoneView }>(CHAT_API.name, { method: 'POST', body: { name } });
   if (!answer.ok) return answer.message;
   took(answer.chat);
+  if (events !== before) void read();
   return null;
 }
 
-/** Events told before the first read is in (the read may have been answered before them): read once more. */
-const early = { told: false };
-// Read as it is after the awaits (set by told() meanwhile).
-const toldEarly = () => early.told;
-
 /** One read at a time, and one more if asked meanwhile (one-at-a-time.ts). */
 const read = oneAtATime(async () => {
-  early.told = false;
+  const before = events;
   // Only what came after the last message this page has (review M4); none yet, the whole day.
   const after = useChat.getState().chat?.messages.at(-1)?.id;
   const answer = await api<{ chat: ChatPhoneView }>(
@@ -164,16 +171,14 @@ const read = oneAtATime(async () => {
     const wrong = await giveName(name);
     if (wrong) useChat.setState({ problem: wrong });
   }
-  if (toldEarly()) void read();
+  if (events !== before) void read();
 });
 
 /** A chat event from the feed, as it happens. */
 function told(event: ChatEvent): void {
+  events += 1;
   const { chat } = useChat.getState();
-  if (!chat) {
-    early.told = true;
-    return;
-  }
+  if (!chat) return;
   switch (event.kind) {
     case 'message': {
       const m = event.message;

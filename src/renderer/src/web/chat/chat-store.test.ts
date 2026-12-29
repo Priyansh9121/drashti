@@ -452,6 +452,85 @@ describe('catching up after the phone wakes or its connection comes back', () =>
   });
 });
 
+describe('an answer that the feed overtakes, on a bad Wi-Fi (alpha.33)', () => {
+  /** The next request's answer, as Drashti gives it now, comes only when it is let go. */
+  const late = (is: (url: string) => boolean) => {
+    const usual = fetcher.getMockImplementation();
+    let come: () => void = () => undefined;
+    let held = false;
+    fetcher.mockImplementation(async (url, init) => {
+      const answer = await usual?.(url, init);
+      if (!answer) throw new Error('no answer');
+      if (held || !is(hrefOf(url))) return answer;
+      held = true;
+      await new Promise<void>((go) => (come = go));
+      return answer;
+    });
+    return { asked: () => vi.waitFor(() => expect(held).toBe(true)), comes: () => come() };
+  };
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 30));
+  const shownIds = () => store.useChat.getState().chat?.messages.map((m) => m.id);
+
+  it('the day’s first message, told while the empty chat was being read, stays', async () => {
+    drashti.messages = [];
+    await started();
+    const read = late((url) => url === CHAT_API.read);
+    for (const l of feed.online) l();
+    await read.asked();
+    arrives(message('9', 'other'));
+    expect(shownIds()).toEqual(['9']);
+    read.comes();
+    await settled();
+    expect(shownIds()).toEqual(['9']);
+  });
+
+  it('a message deleted for everyone while the chat was being read never comes back', async () => {
+    await started();
+    drashti.messages.push(message('3', 'other'));
+    const read = late((url) => url.startsWith(CHAT_API.read));
+    for (const l of feed.online) l();
+    await read.asked();
+    drashti.messages = drashti.messages.filter((m) => m.id !== '3');
+    drashti.deleted.push('3');
+    tell({ kind: 'deleted', id: '3' });
+    read.comes();
+    await settled();
+    expect(shownIds()).toEqual(['1', '2']);
+  });
+
+  it('a message told before the ones missed meanwhile came is shown after them', async () => {
+    await started();
+    drashti.messages.push(message('3', 'other'), message('4', 'other'));
+    const read = late((url) => url.startsWith(CHAT_API.read));
+    for (const l of feed.online) l();
+    await read.asked();
+    arrives(message('5', 'other'));
+    read.comes();
+    await settled();
+    expect(shownIds()).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('a message told while this phone gave its name stays', async () => {
+    await started();
+    const name = late((url) => url === CHAT_API.name);
+    const giving = store.setChatName('Placeholder Volunteer');
+    await name.asked();
+    arrives(message('9', 'other'));
+    name.comes();
+    expect(await giving).toBeNull();
+    await settled();
+    expect(shownIds()).toEqual(['1', '2', '9']);
+  });
+
+  it('a quiet chat is read once on a new connection, not twice', async () => {
+    await started();
+    const before = reads();
+    for (const l of feed.online) l();
+    await settled();
+    expect(reads()).toBe(before + 1);
+  });
+});
+
 describe('sending', () => {
   it('needs the name first, and words, in Drashti’s words, and sends nothing until then', async () => {
     await started();
