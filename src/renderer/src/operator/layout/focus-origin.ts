@@ -20,6 +20,8 @@ export interface FocusOrigin {
   focusIn(el: unknown, ringed: boolean): void;
   /** Whether `el` has a focus the keyboard gave. */
   byKeyboard(el: unknown): boolean;
+  /** The mouse was used last, and not Tab: what has the focus now has it for the mouse. */
+  byPointer(): boolean;
 }
 
 /**
@@ -32,9 +34,11 @@ export function focusOrigin(later: (fn: () => void) => void): FocusOrigin {
   let owned: unknown = null;
   let tabbing = false;
   let pointing = false;
+  let mouse = false;
   return {
     keyDown(key) {
       if (key !== 'Tab') return;
+      mouse = false;
       // A press before it is over, whether or not its timer has run: on a slow computer the next keys go before it.
       pointing = false;
       if (tabbing) return;
@@ -45,6 +49,7 @@ export function focusOrigin(later: (fn: () => void) => void): FocusOrigin {
     },
     pointerDown() {
       owned = null;
+      mouse = true;
       if (pointing) return;
       pointing = true;
       later(() => {
@@ -58,12 +63,25 @@ export function focusOrigin(later: (fn: () => void) => void): FocusOrigin {
     byKeyboard(el) {
       return el !== null && el === owned;
     },
+    byPointer: () => mouse,
   };
 }
 
 const record = focusOrigin((fn) => {
   setTimeout(fn, 0);
 });
+/** A part of the window that holds others: a list that scrolls, a column, a row the focus keeper gave the keyboard to. */
+const PLACE =
+  ':is(main, aside, section, nav, header, footer, ul, li, pre, div:not([role]), [role="group"], [role="region"]):not([aria-modal], [contenteditable])';
+/**
+ * A frame round a whole part of the window says where Tab is. After the mouse it says nothing, and where the accent is
+ * red it looks like LIVE (the owner, 30 Dec 2026): clicked, or given the focus after a click, the part has none, whatever
+ * key comes next (styles/app.css). A button keeps its ring at the next key.
+ */
+const quietPlace = (el: unknown): void => {
+  if (el instanceof HTMLElement && el.matches(PLACE))
+    el.toggleAttribute('data-focus-quiet', record.byPointer());
+};
 let connections = 0;
 let disconnect: (() => void) | null = null;
 
@@ -78,12 +96,16 @@ export function connectFocusOrigin(win: Window): () => void {
     const onKey = (e: KeyboardEvent) => {
       record.keyDown(e.key);
     };
-    const onPointer = () => {
+    const onPointer = (e: Event) => {
       record.pointerDown();
+      // It has the focus already, from Tab, and keeps it: no focusin comes.
+      const now = win.document.activeElement;
+      if (e.target instanceof Node && now?.contains(e.target)) quietPlace(now);
     };
     const onFocus = (e: FocusEvent) => {
       const el = e.target;
       record.focusIn(el, el instanceof Element && el.matches(':focus-visible'));
+      quietPlace(el);
     };
     win.addEventListener('keydown', onKey, true);
     win.addEventListener('pointerdown', onPointer, true);

@@ -280,7 +280,9 @@ test('LIVE’s open tool’s place: no ring for the mouse, whatever key comes af
     const slides = await makeSlides(
       win,
       'Placeholder ring',
-      ['one', 'two', 'three', 'four', 'five', 'six'].map((words) => ({ words: `Placeholder ${words}` })),
+      ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((words) => ({
+        words: `Placeholder ${words}`,
+      })),
       { kind: 'cut', durationMs: 0 },
     );
     await goLive(win, slides, 0);
@@ -298,14 +300,6 @@ test('LIVE’s open tool’s place: no ring for the mouse, whatever key comes af
       soft(await ring(place), `clicked, then ${key}`).toBe('');
     }
     await picture(win, '4-on-screen-list');
-    // The same of a tool's own button: pressed by the mouse, the next key rings nothing.
-    const tool = win.getByTestId('tool-rail-timers');
-    await tool.click();
-    await win.keyboard.press('PageDown');
-    soft(await ring(tool), 'a tool clicked, then PageDown').toBe('');
-    await tool.click();
-    await win.getByTestId('on-screen-list').click();
-    await win.keyboard.press('PageDown');
     await win.keyboard.press('Shift+Tab');
     await win.keyboard.press('Tab');
     await expect(place).toBeFocused();

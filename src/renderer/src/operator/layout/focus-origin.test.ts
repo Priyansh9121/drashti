@@ -145,4 +145,16 @@ describe('where the focus came from', () => {
     expect(o.byKeyboard(row)).toBe(false);
     expect(o.byKeyboard(null)).toBe(false);
   });
+
+  it('is the mouse’s from a press until Tab, whatever other key comes (alpha.33: no frame round a whole list for it)', () => {
+    const { o, endTask } = origin();
+    expect(o.byPointer()).toBe(false);
+    o.pointerDown();
+    endTask();
+    o.keyDown('PageDown');
+    o.keyDown('ArrowRight');
+    expect(o.byPointer()).toBe(true);
+    o.keyDown('Tab');
+    expect(o.byPointer()).toBe(false);
+  });
 });
