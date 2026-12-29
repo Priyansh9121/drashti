@@ -1283,19 +1283,28 @@ export class NetworkServer {
   }
 
   private async pair(req: IncomingMessage, res: ServerResponse, address: string): Promise<void> {
-    if (!this.wrongCodes.allowed(address))
-      throw new HttpError(429, 'Too many wrong codes. Wait a minute, then ask the operator for a new code.');
+    // Not every refusal is a wrong code (an ended Chat QR's), and each is the main process's to say.
+    if (!this.perAddress.take(address)) throw new HttpError(429, 'Too many requests: wait a moment.');
+    const tooMany = () =>
+      new HttpError(429, 'Too many wrong codes. Wait a minute, then ask the operator for a new code.');
+    if (!this.wrongCodes.allowed(address)) throw tooMany();
     const body = await readJson(req);
     const code = typeof body['code'] === 'string' ? body['code'].replace(/\s+/gu, '') : '';
     if (!/^\d{4,10}$/u.test(code)) {
       this.wrongCodes.failed(address);
       throw new HttpError(400, 'Type the code Drashti shows.');
     }
-    const answer = await this.host.pair(code, address);
-    if (!answer.ok) {
-      if (answer.status === 403) this.wrongCodes.failed(address);
-      throw new HttpError(answer.status, answer.message);
+    // Asked again: others of this address's may have been tried while this one's body came.
+    if (!this.wrongCodes.allowed(address)) throw tooMany();
+    const tried = this.wrongCodes.begin(address);
+    let answer: PairAnswer;
+    try {
+      answer = await this.host.pair(code, address);
+      if (!answer.ok && answer.status === 403) this.wrongCodes.failed(address);
+    } finally {
+      tried();
     }
+    if (!answer.ok) throw new HttpError(answer.status, answer.message);
     this.addDevice(answer.device);
     // Never a chat phone's (security NET-2), as for its later requests.
     if (answer.device.kind !== 'chat') this.protectConnection(req, answer.device.id);

@@ -55,10 +55,13 @@ export class RateLimiter {
  * Wrong pairing codes: each address may get `perAddress` wrong in a minute,
  * and everyone together `overall`; past that, every try is refused until the
  * minute has passed (the right code too), so guessing a code is hopeless.
+ * A try not answered yet counts as a wrong one of its address's: many sent at
+ * once are no more than one after another.
  */
 export class WrongCodeLimiter {
   private readonly wrong = new Map<string, number[]>();
   private all: number[] = [];
+  private readonly trying = new Map<string, number>();
 
   constructor(
     private readonly perAddress = 5,
@@ -76,7 +79,18 @@ export class WrongCodeLimiter {
   allowed(address: string): boolean {
     const mine = this.recent(this.wrong.get(address) ?? []);
     this.all = this.recent(this.all);
-    return mine.length < this.perAddress && this.all.length < this.overall;
+    const trying = this.trying.get(address) ?? 0;
+    return mine.length + trying < this.perAddress && this.all.length < this.overall;
+  }
+
+  /** This address's try is on its way until what this returns is called. */
+  begin(address: string): () => void {
+    this.trying.set(address, (this.trying.get(address) ?? 0) + 1);
+    return () => {
+      const left = (this.trying.get(address) ?? 1) - 1;
+      if (left > 0) this.trying.set(address, left);
+      else this.trying.delete(address);
+    };
   }
 
   failed(address: string): void {
