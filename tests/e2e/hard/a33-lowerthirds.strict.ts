@@ -27,7 +27,7 @@ import {
  *   mended   words mended while they are up over the stream's camera: what goes at Next is what was up, in every frame
  *   twice    a change the chip draws takes its pictures again part-way: its last one never stands over the words
  *   chip     the graphics process stops while a lower third with a story of its own stands, and in the middle of slide
- *            changes: the words keep a ground, no frame is empty, and the next slides come
+ *            changes: the words keep a ground, a slide is there, and the next ones come; after two stops too
  *   storm    many quick presses through every change the chip draws, with names taken over one another: what stays drawn
  *            and held afterwards is no more than before it, and the last press is what the hall shows
  * Placeholder content only. A31_ONLY=CL,LG-02 takes the lower thirds whose names begin so.
@@ -213,8 +213,12 @@ const ground = (page: Page) =>
   page.evaluate(() => {
     const root = document.querySelector<HTMLElement>('[data-film]');
     const canvas = root?.querySelector('canvas');
-    if (!root || !canvas) return -1;
-    if (root.dataset['film'] === 'card') return 255;
+    const plate = canvas?.nextElementSibling;
+    if (!root || !canvas || !(plate instanceof HTMLElement)) return -1;
+    if (root.dataset['film'] === 'card') {
+      const { visibility, opacity } = getComputedStyle(plate);
+      return visibility === 'visible' && plate.offsetWidth > 0 ? Math.round(255 * Number(opacity)) : 0;
+    }
     const copy = document.createElement('canvas');
     [copy.width, copy.height] = [64, 16];
     const pen = copy.getContext('2d', { willReadFrequently: true });
@@ -222,79 +226,144 @@ const ground = (page: Page) =>
     return Math.max(...(pen?.getImageData(0, 0, 64, 16).data.filter((_, i) => i % 4 === 3) ?? [0]));
   });
 
-test('chip: the graphics process stops under a lower third that stands: its words keep their ground', async () => {
-  test.setTimeout(120_000 + FILMS.length * 30_000);
-  const { app, win, hall } = await up();
-  try {
-    for (const d of FILMS) {
-      expect(await dispatch(win, film(`placeholder-${d.id}`, `lt30-${d.id}`)), d.id).toMatchObject({
-        ok: true,
-      });
+// A fresh Drashti each: after two stops within minutes Chromium gives no page WebGL for a while.
+for (const d of FILMS)
+  test(`chip: the graphics process stops under ${d.id} that stands: its words keep their ground`, async () => {
+    test.setTimeout(120_000);
+    const { app, win, hall } = await up();
+    try {
+      expect(await dispatch(win, film(`placeholder-${d.id}`, `lt30-${d.id}`))).toMatchObject({ ok: true });
       await expect(hall.locator(`[data-lt30="${d.id}"]`)).toHaveAttribute('data-lt-phase', 'still', {
         timeout: 15_000,
       });
-      const before = await ground(hall);
-      const by = await hall.locator('[data-film]').getAttribute('data-film');
+      const by = () => hall.locator('[data-film]').getAttribute('data-film');
+      const before = [await by(), await ground(hall)];
       await stopGraphics(app);
       await letTimePass(win, 2500, 'Chromium has its graphics back');
-      const after = await ground(hall);
-      console.log(`${d.id} (${by ?? ''}): its ground ${String(before)} of 255, then ${String(after)}`);
-      expect.soft(before, `${d.id}: before`).toBeGreaterThan(120);
-      expect.soft(after, `${d.id}: after`).toBeGreaterThan(120);
-      await dispatch(win, { type: 'hideLowerThird' });
-      await expect(hall.locator('[data-film]')).toHaveCount(0);
+      const after = [await by(), await ground(hall)];
+      console.log(`${d.id}: its ground ${JSON.stringify(before)}, then ${JSON.stringify(after)}`);
+      expect(before[0], 'drawn by the chip').toBe('graphics');
+      expect(before[1], 'before').toBeGreaterThan(120);
+      expect(after[1], 'after').toBeGreaterThan(120);
+      await expect(hall.locator('[data-film]')).toContainText('Placeholder name');
+    } finally {
+      await app.close();
     }
-  } finally {
-    await app.close();
-  }
-});
+  });
 
-test('chip: it stops in the middle of a slide change: something of a slide in every frame, and the next ones come', async () => {
-  test.setTimeout(300_000);
-  const { app, win, hall } = await up({ DRASHTI_TEST_CLOCK_HOLD: '1' });
-  try {
-    const id = await slides(win, 4, CUT);
-    for (const kind of [
-      'liquid',
-      'whirlwind',
-      'universes',
-      'gl-ripple',
-      'gold-dust',
-    ] satisfies TransitionKind[]) {
-      await holdClock(app, null);
-      await setTransition(win, id, CUT);
+/** What stands in the hall within a slide change: how solid the change's own drawing is, 0 to 1, and its slides. */
+const standing = (page: Page) =>
+  page.evaluate(() => {
+    const seen = (el: Element | null) =>
+      el instanceof HTMLElement ? Number(getComputedStyle(el).opacity) : 0;
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-transition-shader]');
+    let drawn = 0;
+    if (canvas && canvas.style.display !== 'none') {
+      const gl = canvas.getContext('webgl2');
+      if (gl) drawn = gl.isContextLost() ? 0 : 1;
+      else {
+        const copy = document.createElement('canvas');
+        [copy.width, copy.height] = [64, 36];
+        const pen = copy.getContext('2d', { willReadFrequently: true });
+        pen?.drawImage(canvas, 0, 0, 64, 36);
+        const ink = pen?.getImageData(0, 0, 64, 36).data ?? [];
+        let sum = 0;
+        for (let i = 3; i < ink.length; i += 4) sum += ink[i] ?? 0;
+        drawn = sum / (255 * 64 * 36);
+      }
+    }
+    const slides =
+      seen(document.querySelector('[data-slide-in]')) + seen(document.querySelector('[data-slide-out]'));
+    return { drawn: Number(drawn.toFixed(2)), slides };
+  });
+
+for (const kind of [
+  'liquid',
+  'whirlwind',
+  'universes',
+  'gl-ripple',
+  'gold-dust',
+  'letter-portal',
+  'line-drawing',
+  'photo-tunnel',
+] satisfies TransitionKind[])
+  test(`chip: it stops in the middle of ${kind}: a slide is in the hall all the same, and the next ones come`, async () => {
+    test.setTimeout(180_000);
+    const { app, win, hall } = await up({ DRASHTI_TEST_CLOCK_HOLD: '1' });
+    try {
+      const id = await slides(win, 4, CUT);
       expect(await goLive(win, id, 0)).toMatchObject({ ok: true });
       await expect(hall.locator('[data-fading="true"]')).toHaveCount(0);
       await setTransition(win, id, { kind, durationMs: 2000 });
-      if (kind === 'universes')
-        await expect(hall.locator('html')).toHaveAttribute('data-worlds', 'ready', { timeout: 60_000 });
+      const worlds = () =>
+        expect(hall.locator('html')).toHaveAttribute('data-worlds', 'ready', { timeout: 60_000 });
+      if (kind === 'universes') await worlds();
       await holdClock(app, 0);
       expect(await goLive(win, id, 1)).toMatchObject({ ok: true });
       const at = (await engineState(win)).layers.slide?.shownAt ?? 0;
       await holdClock(app, at + 700);
-      await expect(hall.locator('canvas[data-transition-shader]'), kind).toBeVisible({ timeout: 15_000 });
+      await expect(hall.locator('canvas[data-transition-shader]')).toBeVisible({ timeout: 15_000 });
+      const before = await standing(hall);
       await stopGraphics(app);
       await letTimePass(win, 2500, 'Chromium has its graphics back');
-      const mid = await hall.evaluate(() => {
-        const solid = (el: Element | null) =>
-          el instanceof HTMLElement ? Number(getComputedStyle(el).opacity) : 0;
-        const canvas = document.querySelector<HTMLElement>('canvas[data-transition-shader]');
-        return {
-          canvas: canvas !== null && canvas.style.display !== 'none',
-          slides:
-            solid(document.querySelector('[data-slide-in]')) +
-            solid(document.querySelector('[data-slide-out]')),
-        };
-      });
-      console.log(`${kind}: once the graphics are back ${JSON.stringify(mid)}`);
-      expect.soft(mid.canvas || mid.slides > 0.9, `${kind}: a slide is there`).toBe(true);
+      const after = await standing(hall);
+      console.log(
+        `${kind}: ${JSON.stringify(before)}, and once the graphics are back ${JSON.stringify(after)}`,
+      );
+      expect(before.drawn, 'drawn by the chip').toBeGreaterThan(0.5);
+      expect.soft(Math.max(after.drawn, after.slides), 'a slide is there').toBeGreaterThan(0.9);
       await holdClock(app, null);
       await expect(hall.locator('[data-fading="true"]')).toHaveCount(0, { timeout: 15_000 });
       await expect(hall.locator('[data-layer="slide"]')).toContainText('Placeholder 2');
+      if (kind === 'universes') await worlds();
       expect(await goLive(win, id, 2)).toMatchObject({ ok: true });
       await expect(hall.locator('[data-layer="slide"]')).toContainText('Placeholder 3');
       await expect(hall.locator('[data-fading="true"]')).toHaveCount(0, { timeout: 15_000 });
+    } finally {
+      await app.close();
     }
+  });
+
+test('chip: it stops twice, and Chromium gives no page WebGL for a while: each change is a Fade, a slide in every frame', async () => {
+  test.setTimeout(180_000);
+  const { app, win, hall } = await up();
+  try {
+    const id = await slides(win, 4, CUT);
+    expect(await goLive(win, id, 0)).toMatchObject({ ok: true });
+    for (let stop = 0; stop < 2; stop++) {
+      await stopGraphics(app);
+      await letTimePass(win, 2500, 'Chromium has its graphics back');
+    }
+    const given = await hall.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    console.log(`after two stops a canvas of the page's own ${given ? 'has' : 'is refused'} WebGL`);
+    await watch(hall, () => {
+      const seen = (el: Element | null) =>
+        el instanceof HTMLElement ? Number(getComputedStyle(el).opacity) : 0;
+      const canvas = document.querySelector<HTMLElement>('canvas[data-transition-shader]');
+      return {
+        fades: document.querySelector('[data-fading="true"]') !== null,
+        drawn: canvas !== null && canvas.style.display !== 'none',
+        slides:
+          seen(document.querySelector('[data-slide-in]')) + seen(document.querySelector('[data-slide-out]')),
+      };
+    });
+    for (const [i, kind] of (['universes', 'liquid', 'gl-ripple'] as const).entries()) {
+      await setTransition(win, id, { kind, durationMs: 1500 });
+      await letTimePass(win, 1500, 'what the change needs is asked for');
+      expect(await goLive(win, id, i + 1)).toMatchObject({ ok: true });
+      await expect(hall.locator('[data-layer="slide"]')).toContainText(`Placeholder ${String(i + 2)}`);
+      await changeOver(win);
+      await expect(hall.locator('[data-fading="true"]')).toHaveCount(0, { timeout: 15_000 });
+    }
+    const frames = await seen<{ fades: boolean; drawn: boolean; slides: number }>(hall);
+    const fading = frames.filter((frame) => frame.fades);
+    const least = Math.min(...fading.filter((frame) => !frame.drawn).map((frame) => frame.slides));
+    console.log(
+      `${String(fading.length)} frames of changes, ${String(fading.filter((f) => f.drawn).length)} drawn by the chip; the slides together at their least ${String(least)}`,
+    );
+    expect(fading.length).toBeGreaterThan(20);
+    expect(least).toBeGreaterThan(0.9);
+    if (!given) expect(fading.filter((frame) => frame.drawn)).toEqual([]);
   } finally {
     await app.close();
   }
