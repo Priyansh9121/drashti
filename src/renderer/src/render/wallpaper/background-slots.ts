@@ -128,6 +128,10 @@ export function retryAfterLanding(slots: Slots, landed: number): string | null {
   return failed !== null && landed > (failed.failedAt ?? failed.attempt ?? 0) ? failed.key : null;
 }
 
+/** A cued video, private until its Go, or gone and waiting for Go's moment: only 'activate' puts it on the screens. */
+const waitsForGo = (slot: Slot): boolean =>
+  slot.cued === true || (slot.layer.kind === 'media' && slot.layer.cueId !== undefined);
+
 /**
  * A background that is ready goes on screen: dissolving in over the one there, when it came with a slide
  * that dissolves and that dissolve is not over at `at` (from where the slide began, or from `at` if it was
@@ -271,15 +275,15 @@ export function slotsReducer(slots: Slots, event: SlotEvent): Slots {
       const ready: Slot = { ...incoming, state: 'ready' };
       // A dissolve still on screen finishes first (the picture part-way through never jumps back up);
       // this one follows it ('faded').
-      if (slots.fade || incoming.cued || (incoming.layer.kind === 'media' && incoming.layer.cueId))
-        return { ...slots, incoming: ready };
+      if (slots.fade || waitsForGo(incoming)) return { ...slots, incoming: ready };
       return arrive(slots, ready, event.at);
     }
     case 'faded': {
       if (slots.fade?.start !== event.start) return slots;
       const done = { ...slots, leaving: null, fade: null };
-      // A background that became ready meanwhile comes now, from where that dissolve ended.
-      return done.incoming?.state === 'ready'
+      // A background that became ready meanwhile comes now, from where that dissolve ended. Never a cued video: put on
+      // the screens here, the hall saw it held still in place of what was live (a33).
+      return done.incoming?.state === 'ready' && !waitsForGo(done.incoming)
         ? arrive(done, done.incoming, slots.fade.start + slots.fade.ms)
         : done;
     }

@@ -665,3 +665,50 @@ describe('a cued video Go’d, then put up again going round before its Go momen
     expect(plain.incoming?.layer).toEqual({ ...old, fit: 'fit' });
   });
 });
+
+describe('a video cued while a background is still fading in over nothing (a33)', () => {
+  // The camera over an empty screen fades in for a second, a slide's background as long as its slide does: with nothing
+  // going out, a video cued then is prepared during that fade.
+  const camera: InputBackground = {
+    kind: 'input',
+    inputId: 'camera',
+    name: 'Placeholder camera',
+    device: 'camera',
+    fit: 'fit',
+    startedAt: 100,
+    fade: { at: 100, durationMs: 1000 },
+  };
+  const background = {
+    ...video('cued', 200, { loop: false }),
+    media: 'video' as const,
+    cueId: 'cue',
+    seek: { at: 200, toMs: 0, paused: true },
+  };
+  const cue = { id: 'cue', label: 'Placeholder', background, playlist: null, required: [], ready: [] };
+  const key = slotKey(background);
+  const fading = run(
+    { type: 'layer', layer: camera },
+    { type: 'ready', key: slotKey(camera), at: 120 },
+    { type: 'cue', cue },
+    { type: 'ready', key, at: 300 },
+  );
+
+  it('stays private once the fade is over: the hall keeps what is live, never the cued video before its Go', () => {
+    expect(fading).toMatchObject({ fade: { start: 120, ms: 1000 }, leaving: null });
+    const faded = slotsReducer(fading, { type: 'faded', start: 120 });
+    expect(onScreen(faded)).toBe(slotKey(camera));
+    expect(faded.incoming).toMatchObject({ key, state: 'ready', cued: true });
+  });
+
+  it('its Go pressed during the fade: it waits for its moment, and comes then', () => {
+    const go = { ...background, seek: { at: 1500, toMs: 0 } };
+    const armed = after(
+      fading,
+      { type: 'layer', layer: go },
+      { type: 'cue', cue: null },
+      { type: 'faded', start: 120 },
+    );
+    expect(onScreen(armed)).toBe(slotKey(camera));
+    expect(onScreen(slotsReducer(armed, { type: 'activate', key, at: 1500 }))).toBe(key);
+  });
+});
