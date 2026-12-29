@@ -70,11 +70,14 @@ import {
  * playlists and folders, and the items of the open playlist.
  */
 
+/** `leaving`: deleted here, before Main has said so. It is out of the list; the middle has it until it is gone. */
+type ShownNode = PlaylistNode & { leaving?: true };
+export const staying = (tree: readonly ShownNode[]): PlaylistNode[] => tree.filter((n) => !n.leaving);
 interface PlaylistView {
   /** The week's playlists, or the sabha templates (kept apart, never run). */
   view: 'playlists' | 'templates';
-  tree: PlaylistNode[];
-  templates: PlaylistNode[];
+  tree: ShownNode[];
+  templates: ShownNode[];
   /** Folders shut in the tree. */
   closed: string[];
   /** The playlist or folder the tree's actions apply to. */
@@ -243,7 +246,7 @@ const nodes = atOnce<Nodes>(
   },
 );
 const inNodes =
-  (edit: (nodes: PlaylistNode[]) => PlaylistNode[]) =>
+  (edit: (nodes: ShownNode[]) => ShownNode[]) =>
   ({ tree, templates }: Nodes): Nodes => ({ tree: edit(tree), templates: edit(templates) });
 
 type Then = Omit<Parameters<typeof rows.change>[2] & object, 'refused'> & { refused?: () => void };
@@ -892,32 +895,58 @@ export function cancelRemoveNode(): void {
 }
 
 export async function confirmRemoveNode(): Promise<void> {
-  const { confirmRemove: pending, openId } = usePlaylists.getState();
+  const {
+    confirmRemove: pending,
+    openId,
+    tree,
+    templates,
+    markedNodes,
+    nodeAnchor,
+  } = usePlaylists.getState();
   if (!pending) return;
-  usePlaylists.setState({ confirmRemove: null });
-  const readAgain = readAfterChange();
-  const asked = api().remove(pending.ids);
-  dustAway31(pending.ids);
-  const result = await asked;
-  if (!settled(result) || result.ids.length === 0) return;
-  const removed = result.ids;
-  // The open one deleted (itself, or with its folder): the middle closes it as the list is read again (loadTree), and
-  // Undo brings it back open, as Undo brings rows back into the playlist they were in (Session 56, item 3).
-  const reopen = openId !== null && removed.includes(openId) ? openId : null;
-  usePlaylists.setState({ markedNodes: [], nodeAnchor: null });
-  pushRemoval({
-    text: `Deleted ${removingWhat(pending)}`,
-    restore: () => {
-      gatherBack31(removed);
-      const back = readAfterChange();
-      return undone(api().restore(removed), async () => {
-        await back();
-        if (reopen !== null) await openPlaylist(reopen);
-        else usePlaylists.setState({ selectedNodeId: removed[0] ?? null });
-      });
+  const { ids } = pending;
+  const gone = new Set(ids.flatMap((id) => [id, ...inside(tree, id).map((n) => n.id)]));
+  dustAway31(ids);
+  usePlaylists.setState({ confirmRemove: null, markedNodes: [], nodeAnchor: null });
+  const out = change(
+    nodes,
+    inNodes((all) => all.map((n) => (gone.has(n.id) ? { ...n, leaving: true } : n))),
+    () => api().remove(ids),
+    {
+      read: readAfterChange(),
+      refused: () => {
+        usePlaylists.setState((s) => (s.markedNodes.length === 0 ? { markedNodes, nodeAnchor } : s));
+      },
+      undo: {
+        text: `Deleted ${removingWhat(pending)}`,
+        restore: async () => {
+          gatherBack31(ids);
+          const back = nodes.change(
+            // Back in the list at once; and the open one stays open, where Main has not said yet that it is gone.
+            (now) => ({
+              tree: backIn(tree, gone)(staying(now.tree)),
+              templates: backIn(templates, gone)(staying(now.templates)),
+            }),
+            async (): Promise<PlaylistResult> => {
+              const removed = await out.answer;
+              return removed.ok ? api().restore([...removed.ids]) : { ok: true, ids: [] };
+            },
+            { read: readAfterChange() },
+          );
+          const answer = await back.over;
+          // The open one deleted (itself, or with its folder): the middle closes it as the list is read again
+          // (loadTree), and Undo brings it back open, as Undo brings rows back into the playlist they were in (Session
+          // 56, item 3).
+          if (!answer.ok) await loadTree();
+          else if (openId === null || !gone.has(openId))
+            usePlaylists.setState({ selectedNodeId: ids[0] ?? null });
+          else if (usePlaylists.getState().openId !== openId) await openPlaylist(openId);
+          return answer;
+        },
+      },
     },
-  });
-  await readAgain();
+  );
+  await out.over;
 }
 
 // ---- the open playlist's items ----------------------------------------------------
@@ -1509,9 +1538,9 @@ export async function createSmartPlaylist(): Promise<void> {
   await openPlaylist(id);
 }
 
-/** The rows `all` had that are gone from `now`, each back after the one it followed. */
-function backIn(all: readonly PlaylistItemInfo[], gone: ReadonlySet<string>) {
-  return (now: PlaylistItemInfo[]): PlaylistItemInfo[] => {
+/** What `all` had that is `gone`, and is not in `now`, each back after the one it followed. */
+function backIn<T extends { id: string }>(all: readonly T[], gone: ReadonlySet<string>) {
+  return (now: T[]): T[] => {
     const there = new Set(now.map((i) => i.id));
     const list = [...now];
     let before: string | null = null;

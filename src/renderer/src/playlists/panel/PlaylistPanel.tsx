@@ -85,12 +85,14 @@ import {
   stopRenaming,
   toggleFolder,
   usePlaylists,
+  staying,
 } from './playlist-store';
 
 // ---- the tree of playlists and folders ------------------------------------------------
 
 function PlaylistTree({ platform, simple }: { platform: string; simple: boolean }) {
-  const tree = usePlaylists((s) => s.tree);
+  const all = usePlaylists((s) => s.tree);
+  const tree = useMemo(() => staying(all), [all]);
   const unread = usePlaylists((s) => s.unread.playlists);
   const closed = usePlaylists((s) => s.closed);
   const selectedNodeId = usePlaylists((s) => s.selectedNodeId);
@@ -811,7 +813,8 @@ function ViewTabs({ simple }: { simple: boolean }) {
 
 /** The sabha templates: running orders to make playlists from. */
 function TemplateList() {
-  const templates = usePlaylists((s) => s.templates);
+  const all = usePlaylists((s) => s.templates);
+  const templates = useMemo(() => staying(all), [all]);
   const [menu, setMenu] = useState<{ at: MenuPlace; node: PlaylistNode } | null>(null);
   return (
     <>

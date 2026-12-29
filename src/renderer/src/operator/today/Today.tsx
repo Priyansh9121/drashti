@@ -6,7 +6,7 @@ import { CardFan31 } from '../layout/CardFan';
 import { WordReveal31 } from '../../motion/showpieces/WordReveal';
 import { LinkWords31 } from '../../ui/drawing/LinkWords';
 import { RollNumber30 } from '../../ui/numbers/RollNumber';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import type { RenderSlide } from '../../../../shared/slides/model';
 import { samvatLine } from '../../../../shared/calendar/calendar';
 import { useEngine } from '../../engine/engine-store';
@@ -15,7 +15,7 @@ import { openLibrary, useLibrary } from '../../library/list/library-store';
 import { newFromWords } from '../../library/words/words-store';
 import { openLinkDialog } from '../../links/link-store';
 import { useNetwork } from '../../network/network-store';
-import { createNode, itemName, usePlaylists } from '../../playlists/panel/playlist-store';
+import { createNode, itemName, staying, usePlaylists } from '../../playlists/panel/playlist-store';
 import { MediaStill } from '../../render/video/MediaStill';
 import { PlacedInParent } from '../../render/slide/Placed';
 import { SlideView } from '../../render/slide/SlideView';
@@ -69,7 +69,8 @@ import './layout-today.css';
 export function Today() {
   const facts = useToday((s) => s.facts);
   const shown = useToday((s) => s.shown);
-  const tree = usePlaylists((s) => s.tree);
+  const all = usePlaylists((s) => s.tree);
+  const tree = useMemo(() => staying(all), [all]);
   const presentations = useLibrary((s) => s.presentations.length);
   // Relative dates advance at local midnight, without redrawing the whole welcome every minute.
   const clock = useTimeOfDay(60_000, (at) => dateLine(new Date(at)));

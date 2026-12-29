@@ -9,6 +9,7 @@ import {
   selectNode,
   toggleFolder,
   usePlaylists,
+  staying,
 } from '../../../playlists/panel/playlist-store';
 import { setFlowPanelOpen } from '../../../sabha-flow/flow-store';
 import { GlideTip } from '../../../ui/panels/GlideTip';
@@ -34,7 +35,8 @@ import { railLetters } from './rail-letters';
  * (left-fold.ts).
  */
 export function LeftRail({ foot }: { foot: ReactNode }) {
-  const tree = usePlaylists((s) => s.tree);
+  const all = usePlaylists((s) => s.tree);
+  const tree = useMemo(() => staying(all), [all]);
   const closed = usePlaylists((s) => s.closed);
   const chosen = usePlaylists((s) => s.selectedNodeId);
   const unread = usePlaylists((s) => s.unread.playlists);

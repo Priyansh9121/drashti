@@ -9,6 +9,7 @@ import { undoRemoval, useUndo } from '../../library/undo/undo';
 import { useMode } from '../../operator/top-bar/mode-store';
 import {
   chooseItemOrder,
+  confirmRemoveNode,
   loadItems,
   loadTree,
   moveItemBy,
@@ -16,6 +17,8 @@ import {
   removeMarkedItems,
   renameHeader,
   renameNode,
+  requestRemoveNode,
+  staying,
   usePlaylists,
   watchPlaylists,
 } from './playlist-store';
@@ -245,7 +248,16 @@ describe('rows of the open playlist', () => {
 });
 
 describe('playlists and folders', () => {
+  const listed = () =>
+    staying(usePlaylists.getState().tree)
+      .map((n) => n.id)
+      .join('');
   const nameOf = (id: string) => usePlaylists.getState().tree.find((n) => n.id === id)?.name;
+  const remove = (id: string) => {
+    requestRemoveNode(id);
+    void confirmRemoveNode();
+  };
+
   it('and headers have their new name at once; refused, the one they had', async () => {
     void renameNode('Q', ' Placeholder new ');
     void renameHeader('B', 'Placeholder part');
@@ -263,5 +275,57 @@ describe('playlists and folders', () => {
     expect(nameOf('Q')).toBe('Placeholder new');
     expect(usePlaylists.getState().items[1]?.label).toBe('Placeholder part');
     expect(usePlaylists.getState().problem).toBeNull();
+  });
+
+  it('leave the list at once with what they hold; refused, they are back in their places', async () => {
+    remove('W');
+    expect(listed()).toBe('OPR');
+    await answer('Placeholder reason');
+    expect(listed()).toBe('OPWQR');
+    expect(useUndo.getState().stack).toEqual([]);
+    expect(usePlaylists.getState().problem).toBe('Placeholder reason');
+  });
+
+  it('the open one stays in the middle until it is really gone, and through a refusal', async () => {
+    remove('P');
+    expect(listed()).toBe('OWQR');
+    expect(usePlaylists.getState()).toMatchObject({ openId: 'P' });
+    expect(nameOf('P')).toBe('Placeholder P');
+    expect(shown()).toBe('ABCDEF');
+    await answer('Placeholder reason');
+    expect(listed()).toBe('OPWQR');
+    expect(usePlaylists.getState().openId).toBe('P');
+    remove('P');
+    await answer();
+    expect(usePlaylists.getState()).toMatchObject({ openId: null, items: [] });
+  });
+
+  it('come back at once by Undo before Main has answered, the open one never shut', async () => {
+    remove('P');
+    let shut = false;
+    const stop = usePlaylists.subscribe((s) => {
+      if (s.openId === null) shut = true;
+    });
+    const undone = undoRemoval('pro');
+    expect(listed()).toBe('OPWQR');
+    await answer();
+    expect(tree.map((n) => n.id)).toEqual(['O', 'W', 'Q', 'R']);
+    expect(listed()).toBe('OPWQR');
+    await answer();
+    expect(await undone).toBe(true);
+    stop();
+    expect(listed()).toBe('OPWQR');
+    expect(shut).toBe(false);
+  });
+
+  it('whose Undo is refused are gone, and the middle with them', async () => {
+    remove('P');
+    const undone = undoRemoval('pro');
+    await answer();
+    await answer('Placeholder reason');
+    expect(await undone).toBe(false);
+    await settle();
+    expect(listed()).toBe('OWQR');
+    expect(usePlaylists.getState().openId).toBeNull();
   });
 });
