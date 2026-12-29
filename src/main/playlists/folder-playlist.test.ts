@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { NO_COUNTS, type ImportItemReport } from '../../shared/library/import';
 import { openDatabase } from '../db/base/database';
 import { PlaylistRepo } from '../db/playlists/playlists';
@@ -144,6 +144,45 @@ describe('a Dropbox folder as one playlist', () => {
       '# Week 3',
       'Later.png',
     ]);
+  });
+
+  it('puts hundreds of files into their folders’ parts in two writes, one gone from the library left out (alpha.33)', () => {
+    const { repo, media } = setup();
+    const id = repo.create('Placeholder folder', null, false) ?? '';
+    const names = Array.from({ length: 300 }, (_, n) => String(n).padStart(3, '0'));
+    for (const n of names) media(n, 'image', `${n}.jpg`);
+    // Every third in the top folder, in Week 1 (there already, with a row after it) and in Week 2 (new).
+    const folderOf = (n: string) => ['', 'Week 1/', 'Week 2/'][Number(n) % 3] ?? '';
+    const files = names.map((n) => ({
+      path: `/saved/${folderOf(n)}${n}.jpg`,
+      relative: `${folderOf(n)}${n}.jpg`,
+    }));
+    const reports = files.map((f, n) => report(f.path, { kind: 'media', id: names[n] ?? '' }));
+    repo.addItems(id, null, [
+      { kind: 'header', label: 'Week 1' },
+      { kind: 'header', label: 'Placeholder part of the operator’s' },
+    ]);
+    const jpgs = (rest: number, but?: string) =>
+      names.filter((n) => Number(n) % 3 === rest && n !== but).map((n) => `${n}.jpg`);
+    const expected = (but?: string) => [
+      ...jpgs(0, but),
+      '# Week 1',
+      ...jpgs(1, but),
+      '# Placeholder part of the operator’s',
+      '# Week 2',
+      ...jpgs(2, but),
+    ];
+    const add = vi.spyOn(repo, 'addItems');
+    const read = vi.spyOn(repo, 'itemsOf');
+    expect(addToFolderParts(repo, id, reports, files)).toBe(300);
+    expect([add.mock.calls.length, read.mock.calls.length]).toEqual([1, 1]);
+    expect(shown(repo, id)).toEqual(expected());
+
+    repo.removeItems(repo.itemsOf(id).flatMap((i) => (i.kind === 'media' ? [i.id] : [])));
+    repo.removeItems(repo.itemsOf(id).flatMap((i) => (i.label === 'Week 2' ? [i.id] : [])));
+    const gone = reports.map((r, n) => (n === 150 ? report(r.sourcePath, { kind: 'media', id: 'gone' }) : r));
+    expect(addToFolderParts(repo, id, gone, files)).toBe(299);
+    expect(shown(repo, id)).toEqual(expected('150'));
   });
 
   it('names a playlist made by itself apart from one the operator deleted, when asked (alpha.15: Simple Mode’s)', () => {

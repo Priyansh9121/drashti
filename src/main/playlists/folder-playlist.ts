@@ -102,26 +102,53 @@ export function addToFolderParts(
   items: readonly ImportItemReport[],
   files: readonly FolderFile[],
 ): number {
-  const made = madeFrom(items, files);
-  let added = 0;
-  // In folder order, so each part's new ones keep their own order at its end.
-  for (const part of partsInFolderOrder([...made.keys()], (p) => p, kindRank)) {
+  return intoParts(repo, playlistId, madeFrom(items, files));
+}
+
+/**
+ * All of them in two writes, however many: read and numbered again for each file, 500 more in a playlist of 2,000 held
+ * the main process, and so Next, up for seconds (alpha.33).
+ */
+function intoParts(repo: PlaylistRepo, playlistId: string, made: ReadonlyMap<string, NewItem>): number {
+  const parts = partsInFolderOrder([...made.keys()], (p) => p, kindRank);
+  // The rows as they will be: each header's words, and which of `fresh` each new one is.
+  const rows = repo
+    .itemsOf(playlistId)
+    .map((i): { header: string | null; fresh?: number } => ({
+      header: i.kind === 'header' ? i.label : null,
+    }));
+  const fresh: NewItem[] = [];
+  for (const part of parts) {
     const title = partTitle(part.folder);
-    for (const relative of part.entries) {
-      const item = made.get(relative);
-      if (!item) continue;
-      const now = repo.itemsOf(playlistId);
-      // The part: from its header (the top folder's: from the start) to the next header.
-      const start = title === '' ? 0 : now.findIndex((i) => i.kind === 'header' && i.label === title);
-      if (start < 0) {
-        // No part yet: a new one at the end.
-        if (repo.addItems(playlistId, null, [{ kind: 'header', label: title }, item]).length > 0) added++;
-        continue;
-      }
-      const from = title === '' ? 0 : start + 1;
-      const next = now.findIndex((i, index) => index >= from && i.kind === 'header');
-      if (repo.addItems(playlistId, next < 0 ? null : next, [item]).length > 0) added++;
-    }
+    // The part: from its header (the top folder's: from the start) to the next header. No part yet: a new one at the end.
+    const from = title === '' ? 0 : rows.findIndex((r) => r.header === title) + 1;
+    const given = part.entries.flatMap((relative) => made.get(relative) ?? []);
+    const missing = title !== '' && from === 0;
+    if (missing) given.unshift({ kind: 'header', label: title });
+    const next = missing ? -1 : rows.findIndex((r, index) => index >= from && r.header !== null);
+    rows.splice(
+      next < 0 ? rows.length : next,
+      0,
+      ...given.map((item) => ({
+        header: item.kind === 'header' ? item.label : null,
+        fresh: fresh.push(item) - 1,
+      })),
+    );
+  }
+  if (fresh.length === 0) return 0;
+  const ids = repo.addItems(playlistId, null, fresh);
+  if (ids.length > 0) {
+    const places: number[] = [];
+    for (const [at, r] of rows.entries()) if (r.fresh !== undefined) places[r.fresh] = at;
+    repo.moveItems(playlistId, ids, places);
+    return made.size;
+  }
+  if (made.size === 1) return 0;
+  // One of them left the library meanwhile: the others go in without it.
+  let added = 0;
+  for (const relative of parts.flatMap((part) => part.entries)) {
+    const item = made.get(relative);
+    if (item) added += intoParts(repo, playlistId, new Map([[relative, item]]));
   }
   return added;
 }
