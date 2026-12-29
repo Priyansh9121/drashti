@@ -1,11 +1,12 @@
 import { create } from 'zustand';
-import type { LowerThird, StudioOpen } from '../../../shared/lower-thirds/lower-thirds';
+import type { LowerThird, LowerThirdsResult, StudioOpen } from '../../../shared/lower-thirds/lower-thirds';
 import {
   lowerThirdName,
   STUDIO_CLOSED_PRACTICE,
   STUDIO_KEPT_PRACTICE,
 } from '../../../shared/lower-thirds/lower-third-words';
-import { describeSome, pushRemoval } from '../library/undo/undo';
+import { atOnce, backIn } from '../library/undo/at-once';
+import { describeSome } from '../library/undo/undo';
 import { dispatch, useNotice } from '../operator/actions';
 import { stopPractice, usePractice } from '../practice/practice-store';
 import { dustAway31, gatherBack31 } from '../motion/showpieces/dust';
@@ -32,9 +33,17 @@ export const useLowerThirds = create<LowerThirdsState>(() => ({
 
 /** Their styles are kept for the screens' own pages, which make those ready first (render/lower-third/films/ahead.ts). */
 function heard(list: LowerThird[]): void {
-  useLowerThirds.setState({ list });
+  lists.told(list);
   writePersisted(SAVED_STYLES, [...new Set(list.map((l) => l.look.style))]);
 }
+
+/** The list as Main has it, and laid over it what is on its way there (library/undo/at-once.ts). */
+const lists = atOnce<LowerThird[] | null>(
+  () => useLowerThirds.getState().list,
+  (list) => {
+    useLowerThirds.setState({ list });
+  },
+);
 
 let connected = false;
 /** Read the list, and follow it as it changes (once per window). */
@@ -90,23 +99,35 @@ export function showOrHide(lowerThird: LowerThird, up: boolean): Promise<void> {
 
 /** Delete several at once; one Undo brings them all back. */
 export async function deleteLowerThirds(ids: readonly string[]): Promise<void> {
-  const list = useLowerThirds.getState().list ?? [];
-  const names = ids.map((id) => lowerThirdName(list.find((l) => l.id === id)?.lines ?? []));
-  const asked = window.drashti.lowerThirds.remove([...ids]);
+  const { list: all, marked, anchor } = useLowerThirds.getState();
+  const names = ids.map((id) => lowerThirdName(all?.find((l) => l.id === id)?.lines ?? []));
+  const gone = new Set(ids);
   dustAway31(ids);
-  const result = await asked;
   useLowerThirds.setState({ marked: [], anchor: null });
-  if (!result.ok) {
-    useNotice.setState({ text: result.message });
-    return;
-  }
-  if (result.ids.length === 0) return;
-  const done = result.ids;
-  pushRemoval({
-    text: `Deleted ${describeSome(names, done.length, 'lower third')}`,
-    restore: () => {
-      gatherBack31(done);
-      return window.drashti.lowerThirds.restore(done);
+  const out = lists.change(
+    (list) => list?.filter((l) => !gone.has(l.id)) ?? null,
+    () => window.drashti.lowerThirds.remove([...ids]),
+    {
+      refused: (text) => {
+        useNotice.setState({ text });
+        useLowerThirds.setState((s) => (s.marked.length === 0 ? { marked, anchor } : s));
+      },
+      undo: {
+        text: `Deleted ${describeSome(names, ids.length, 'lower third')}`,
+        restore: () => {
+          gatherBack31(ids);
+          return lists.change(
+            (list) => list && backIn(all ?? [], gone)(list),
+            async (): Promise<LowerThirdsResult> => {
+              const removed = await out.answer;
+              return removed.ok
+                ? window.drashti.lowerThirds.restore([...removed.ids])
+                : { ok: true, ids: [] };
+            },
+          ).answer;
+        },
+      },
     },
-  });
+  );
+  await out.answer;
 }
