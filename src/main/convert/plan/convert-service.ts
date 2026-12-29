@@ -42,7 +42,7 @@ import {
 } from '../making/pieces';
 import { removeAtQuit } from '../lighter-copies/quit-removal';
 import { PROBE_MS, readInfo } from './read-info';
-import { copyFinder, moveBack, moveMedia, type Moved, presentationsMoved } from './relink';
+import { copyFinder, mayBeUsed, moveBack, moveMedia, type Moved, presentationsMoved } from './relink';
 import { Reread, type RereadDeps } from './reread';
 import { freeFileName } from '../trim/trim';
 import { type Listed, Written } from '../making/written';
@@ -545,11 +545,18 @@ export class ConvertService {
           WHERE mc.undone_at IS NULL AND c.deleted_at IS NULL ORDER BY mc.created_at DESC, mc.rowid DESC`,
       )
       .all() as { id: string; original_id: string; converted_id: string; moved: string }[];
+    const used = mayBeUsed(
+      this.deps.db,
+      standing.map((done) => done.original_id),
+    );
     const followed = new Set<string>();
     for (const done of standing) {
       // The newest conversion of each original, as copyFinder takes it.
       if (followed.has(done.original_id)) continue;
       followed.add(done.original_id);
+      if (!used.has(done.original_id)) continue;
+      // What moves to a copy converted itself since moves on with it.
+      used.add(done.converted_id);
       this.followCopy(
         done.original_id,
         done,

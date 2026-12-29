@@ -150,6 +150,36 @@ function swapDecks(db: Db, from: string, to: string, only?: readonly string[]): 
   return done;
 }
 
+/**
+ * Which of these media items moveMedia might find something of to move: one look at the library for them all. At every
+ * start each file converted before is asked for, and one at a time each read every slide there is (alpha.33). A deck's,
+ * a prop's or a theme's words that only look like one count too: moveMedia itself decides.
+ */
+export function mayBeUsed(db: Db, ids: readonly string[]): Set<string> {
+  return new Set(
+    db
+      .prepare(
+        `WITH asked(id) AS MATERIALIZED (SELECT value FROM json_each(?))
+         SELECT id FROM asked WHERE EXISTS (SELECT 1 FROM slide_cues WHERE media_id = asked.id)
+           OR EXISTS (SELECT 1 FROM playlist_items WHERE media_id = asked.id)
+           OR EXISTS (SELECT 1 FROM audio_playlist_tracks WHERE media_id = asked.id)
+           OR EXISTS (SELECT 1 FROM kirtans WHERE audio_media_id = asked.id)
+           OR EXISTS (SELECT 1 FROM wallpaper_pictures WHERE media_id = asked.id)
+           OR EXISTS (SELECT 1 FROM video_caption_tracks WHERE media_id = asked.id)
+         UNION SELECT json_extract(props, '$.mediaId') FROM elements
+          WHERE kind IN ('image', 'video') AND json_extract(props, '$.mediaId') IN (SELECT id FROM asked)
+         UNION SELECT asked.id FROM (
+             SELECT deck AS words FROM slides WHERE deck IS NOT NULL
+             UNION ALL SELECT definition FROM props
+             UNION ALL SELECT definition FROM themes
+             UNION ALL SELECT definition FROM stage_layouts) CROSS JOIN asked
+          WHERE instr(words, asked.id) > 0`,
+      )
+      .pluck()
+      .all(JSON.stringify(ids)) as string[],
+  );
+}
+
 /** Point everything that uses `from` at `to` (one transaction); returns what moved. */
 export function moveMedia(db: Db, from: string, to: string): Moved {
   return db.transaction((): Moved => {

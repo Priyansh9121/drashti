@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mayBeUsed, moveMedia } from '../../convert/plan/relink';
 import { syncFolderAudios } from '../../music/folder-audios';
 import { AudioPlaylistRepo } from '../media/audio-playlists';
 import { PlaylistRepo } from '../playlists/playlists';
@@ -37,5 +38,31 @@ describe('one question for them all', () => {
     });
     expect(most).toBe(1);
     expect(statements).toBeLessThan(10);
+  });
+
+  it('the files converted before, looked for at every start: none is left out that anything still uses', () => {
+    const named = (n: number) => `{"placeholder":[{"mediaId":"${library.media[n] ?? ''}"}]}`;
+    db.prepare('UPDATE slides SET deck = ? WHERE rowid = 3').run(`{"steps":[],"media":[${named(3)}]}`);
+    const definition = "(id, name, definition) VALUES ('placeholder', 'Placeholder', ?)";
+    db.prepare(`INSERT INTO themes ${definition}`).run(named(4));
+    db.prepare(`INSERT INTO props ${definition}`).run(named(8));
+    db.prepare(`INSERT INTO stage_layouts ${definition}`).run(named(9));
+    db.exec(`INSERT INTO wallpapers (id, name, position) VALUES ('placeholder', 'Placeholder', 0);
+      INSERT INTO wallpaper_pictures (wallpaper_id, position, media_id) VALUES ('placeholder', 0, 'media-00013')`);
+    let used = new Set<string>();
+    const { statements } = asked(() => (used = mayBeUsed(db, library.media)));
+    expect(statements).toBe(1);
+    // What moves, one at a time, each put back as it was.
+    const moves = library.media.filter((id) => {
+      db.exec('SAVEPOINT one');
+      const moved = Object.values(moveMedia(db, id, 'media-00499')).flat();
+      db.exec('ROLLBACK TO one; RELEASE one');
+      return moved.length > 0;
+    });
+    expect(moves).toEqual(
+      expect.arrayContaining(['media-00003', 'media-00004', 'media-00008', 'media-00009', 'media-00013']),
+    );
+    expect(moves.filter((id) => !used.has(id))).toEqual([]);
+    expect(moves.length).toBeLessThan(library.media.length);
   });
 });
