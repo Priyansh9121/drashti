@@ -327,6 +327,9 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   let startFrom = 0;
   // How many times in a row it has been aimed again, out of step once it played on.
   let reaims = 0;
+  // A picture that began a little late is making it up by speed (alpha.33). A jump put it right until then: on a busy
+  // or an older computer every video put up stood still again, 0.2 to 0.5 s, a third of a second after it had come.
+  let makingUp = false;
   // A file the engine has sent somewhere new (Session 51: resync(); pictures too since 52), not yet checked.
   let sent = false;
   const lead = () => seekLead + settleLead;
@@ -657,13 +660,21 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     // S2). A crossfade's easing (ease) goes first.
     // A turn round to its first frame that landed later than its jump point counts as one (R13, roundLate).
     const slow = slowLanding() ?? roundLate();
+    // eslint-disable-next-line no-restricted-properties -- a length of time: how long it has played on since it landed or began
+    const now = performance.now();
+    const faster = makingUp;
+    // Not a sound (heard), nor a cue's picture, whose start is shared with its sound to the frame.
+    if (startFrom > 0 && !audible && options.prepareScheduledStart !== true && now - startFrom >= SETTLE_MS)
+      makingUp = offset < -IN_STEP;
+    // What is left is within what any picture is eased by.
+    else if (offset > -limits.maxRateChange / 2) makingUp = false;
     const correction = playbackCorrection(
       offset,
       ease ??
-        (slow === null
+        (slow === null && !makingUp
           ? limits
           : {
-              jumpOver: limits.jumpOver + slow,
+              jumpOver: limits.jumpOver + (slow ?? 0),
               maxRateChange: Math.max(limits.maxRateChange, slowRateChange()),
             }),
     );
@@ -681,8 +692,6 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       !correction.seek &&
       !nearLoopEnd &&
       offset > (heldAhead ? HOLD_AHEAD_UNTIL : limits.jumpOver);
-    // eslint-disable-next-line no-restricted-properties -- a length of time: how long it has played on since it landed or began
-    const now = performance.now();
     // Once it has played on a moment after landing (or before it jumps again, or is held ahead): where it plays says
     // how much further (or less far) to aim next time; after its start, whether it began in step. Still out of step
     // then, it is aimed again at once (Sessions 31–36): catching up at 2% a second, a sound 0.3 s behind
@@ -710,7 +719,7 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     // jumps land slowly (s60-video4k): another landing would stand it still longer than it is off; brought back by
     // speed instead.
     if (measured !== null && !correction.seek) {
-      reaim = ease === null && slow === null && Math.abs(measured) > IN_STEP && reaims < REAIMS;
+      reaim = ease === null && slow === null && !makingUp && Math.abs(measured) > IN_STEP && reaims < REAIMS;
       reaims = reaim ? reaims + 1 : 0;
     } else if (ease === null && slow === null && moved && !correction.seek && Math.abs(offset) > IN_STEP) {
       // Sent a little way (Session 51), less than the half second that makes a sound jump: it lands there by a
@@ -723,9 +732,10 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       // A slow picture's catching-up speed (s60-video4k, up to SLOW_PICTURE_RATE_CHANGE) is not carried across its
       // jump: it lands at its own speed, as a picture whose speed changes by its own few percent does near enough.
       // Held ahead (rate 0) alike.
-      if ((slow !== null || heldAhead) && Math.abs(v.playbackRate - 1) > limits.maxRateChange)
+      if ((slow !== null || heldAhead || faster) && Math.abs(v.playbackRate - 1) > limits.maxRateChange)
         v.playbackRate = 1;
       heldAhead = false;
+      makingUp = false;
       jump(c.loop && span > 0 ? start + ((at - start + lead()) % span) - lead() : at);
     } else if (holdAhead) {
       // HOLD_AHEAD (alpha.27): a slow picture that landed further ahead than its jump point (its jump aimed by a slower
