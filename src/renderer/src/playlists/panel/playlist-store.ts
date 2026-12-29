@@ -1208,7 +1208,9 @@ function importDestination(
     const index =
       openId !== playlistId
         ? -1
-        : items.findIndex((i) => (before !== undefined ? i.kind === 'media' && i.mediaId === before : i.id === beforeId));
+        : items.findIndex((i) =>
+            before !== undefined ? i.kind === 'media' && i.mediaId === before : i.id === beforeId,
+          );
     const given = addHeader && header !== null ? [{ kind: 'header' as const, label: header }, ...made] : made;
     const ids = await addFromLibrary(playlistId, index >= 0 ? index : null, given, from, since);
     if (ids.length === 0)

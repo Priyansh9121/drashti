@@ -113,11 +113,17 @@ export async function addWallpaperFiles(
     if (message !== null) showImportNotice(message);
   }
   const placement = { succeeded: false };
-  const imported = await importPaths(sorted.pictures, undefined, async (made) => {
-    const jobs = useConvert.getState().jobs;
-    const ids = made.flatMap((item) => (item.kind === 'media' ? [copyFor(item.mediaId, jobs)] : []));
-    placement.succeeded = await addWallpapers(ids, into, since);
-  }, undefined, true);
+  const imported = await importPaths(
+    sorted.pictures,
+    undefined,
+    async (made) => {
+      const jobs = useConvert.getState().jobs;
+      const ids = made.flatMap((item) => (item.kind === 'media' ? [copyFor(item.mediaId, jobs)] : []));
+      placement.succeeded = await addWallpapers(ids, into, since);
+    },
+    undefined,
+    true,
+  );
   return placement.succeeded && sorted.refused.length === 0 && importSucceeded30(imported);
 }
 
