@@ -539,3 +539,82 @@ for (const name of wanted) {
     }
   });
 }
+
+/** The operator window's place, whether it fills its display, and the sizes its page has been drawn at. */
+const placeOf = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow, screen }) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
+    if (!w) throw new Error('no operator window');
+    return { at: w.getBounds(), filled: w.isMaximized(), room: screen.getPrimaryDisplay().workArea };
+  });
+
+test('the system’s own zoom, on an Intel Mac: the window takes its new size at once, no dozen sizes on the way', async () => {
+  test.skip(process.platform !== 'darwin', 'a Mac’s own movement of a window');
+  const { app } = await launchApp({ ...CHIP });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const zoom = (how: 'maximize' | 'unmaximize') =>
+      app.evaluate(async ({ BrowserWindow }, how) => {
+        const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
+        if (!w) throw new Error('no operator window');
+        const sizes = new Set<string>();
+        const took = () => sizes.add(JSON.stringify(w.getSize()));
+        w.on('resize', took);
+        const from = performance.now();
+        w[how]();
+        const held = Math.round(performance.now() - from);
+        // eslint-disable-next-line no-restricted-syntax -- longer than macOS's own movement takes
+        await new Promise((over) => setTimeout(over, 1000));
+        w.off('resize', took);
+        return { sizes: sizes.size, held };
+      }, how);
+    const there = await zoom('maximize');
+    const back = await zoom('unmaximize');
+    console.log(JSON.stringify({ build: process.env['A31_BUILD'] ?? 'this', there, back }));
+    expect(there.sizes, 'sizes on the way to filling the display').toBe(1);
+    expect(back.sizes, 'sizes on the way back').toBe(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('closed as it filled its display, the window comes back filling it, and can go back to a size of its own', async () => {
+  const first = await launchApp();
+  let { app } = first;
+  try {
+    await operatorReady(await operatorPage(app));
+    const small = await placeOf(app);
+    expect(small.filled).toBe(false);
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find((b) => b.webContents.getURL().includes('index.html'))
+        ?.maximize();
+    });
+    await expect.poll(async () => (await placeOf(app)).filled).toBe(true);
+    const large = await placeOf(app);
+    await app.close();
+    ({ app } = await launchApp({}, first.userData));
+    const win = await operatorPage(app);
+    // The first size its page has is the one it keeps: nothing is laid out for a small window first.
+    const began = await win.evaluate(() => innerWidth);
+    await operatorReady(win);
+    const again = await placeOf(app);
+    console.log(JSON.stringify({ small, large, began, again }));
+    expect(again.filled).toBe(true);
+    expect(again.at).toEqual(large.at);
+    expect(began).toBe(again.at.width);
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find((b) => b.webContents.getURL().includes('index.html'))
+        ?.unmaximize();
+    });
+    await expect.poll(async () => (await placeOf(app)).at.width).toBe(small.at.width);
+    await app.close();
+    ({ app } = await launchApp({}, first.userData));
+    await operatorReady(await operatorPage(app));
+    expect((await placeOf(app)).filled, 'closed small, it fills its display').toBe(false);
+  } finally {
+    await app.close();
+  }
+});
