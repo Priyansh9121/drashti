@@ -8,6 +8,7 @@ import {
   type SoundLevel,
 } from '../../../shared/video-and-sound/sound';
 import { useEngine } from '../engine/engine-store';
+import { ANSWER_MS } from '../library/undo/at-once';
 import { useNotice } from '../operator/actions';
 import { cx } from '../ui/drawing/cx';
 import { ConsoleIcon30 } from '../ui/buttons/ConsoleButtonPaint';
@@ -33,9 +34,17 @@ const NAMES: Readonly<Record<SoundKind, string>> = { audio: 'Audio', video: 'Vid
 /** How long a level just moved shows where the hand left it, before the engine's word on it (ms). */
 const SETTLE_MS = 600;
 
+/** Levels sent and not answered yet. */
+const onTheWay: Record<SoundKind, number> = { audio: 0, video: 0 };
+
 async function sendLevel(kind: SoundKind, level: number): Promise<void> {
-  const result = await window.drashti.sound.setLevel(kind, level);
-  if (!result.ok) useNotice.setState({ text: result.message });
+  onTheWay[kind] += 1;
+  try {
+    const result = await window.drashti.sound.setLevel(kind, level);
+    if (!result.ok) useNotice.setState({ text: result.message });
+  } finally {
+    onTheWay[kind] -= 1;
+  }
 }
 
 /** Each level as it moves: a few a second at most, ending where it is let go (latest-sender.ts). */
@@ -137,10 +146,14 @@ function LevelLine({
     setMoving(value);
     senders[kind](value / 100);
     if (settle.current) clearTimeout(settle.current);
-    settle.current = setTimeout(() => {
-      settle.current = null;
-      setMoving(null);
-    }, SETTLE_MS);
+    const since = performance.now();
+    // Main at other work: the thumb never goes back to the old level while the new one is still on its way (alpha.33).
+    const settled = () => {
+      const waits = onTheWay[kind] > 0 && performance.now() - since < ANSWER_MS;
+      settle.current = waits ? setTimeout(settled, SETTLE_MS) : null;
+      if (!waits) setMoving(null);
+    };
+    settle.current = setTimeout(settled, SETTLE_MS);
   };
   const { row, by, rail } = useLevelHands(shown, turn);
   const name = (

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { SoundView } from '../../../shared/video-and-sound/sound';
 import { addFileMenuItems, type FileTarget } from '../files/file-menu';
+import { atOnce } from '../library/undo/at-once';
 import { pushRemoval } from '../library/undo/undo';
 import { useNotice } from '../operator/actions';
 import type { MenuEntry } from '../ui/dialogs/Menu';
@@ -19,27 +20,39 @@ import { evenWords, soundMenuEntries, trimmedWords } from './sound-words';
 
 export const useSound = create<{ view: SoundView | null }>(() => ({ view: null }));
 
+/** The view as Main has it, and laid over it a switch on its way there. */
+const views = atOnce<SoundView | null>(
+  () => useSound.getState().view,
+  (view) => {
+    useSound.setState({ view });
+  },
+);
+
 let connected = false;
 
 /** Load Audio's switch and the files played as they are, follow their changes, and add the menus' items (once). */
 export function connectSound(): void {
   if (connected) return;
   connected = true;
-  void window.drashti.sound.view().then((view) => {
-    useSound.setState({ view });
-  });
-  window.drashti.sound.onChanged((view) => {
-    useSound.setState({ view });
-  });
+  void window.drashti.sound.view().then(views.told);
+  window.drashti.sound.onChanged(views.told);
   // Simple Mode's menu has them too (Session 56: the owner's Trim, as in Pro Mode).
   addFileMenuItems(soundMenuItems, { simple: true, at: 'more' });
 }
 
 /** Audio's Music steps aside switch (K). */
 export async function setStepsAside(on: boolean): Promise<void> {
-  const result = await window.drashti.sound.setStepsAside(on);
-  if (result.ok) useSound.setState({ view: result.view });
-  else useNotice.setState({ text: result.message });
+  const { answer } = views.change(
+    (view) => view && { ...view, stepsAside: on },
+    () => window.drashti.sound.setStepsAside(on),
+    {
+      refused: (text) => {
+        useNotice.setState({ text });
+      },
+    },
+  );
+  const result = await answer;
+  if (result.ok) views.told(result.view);
 }
 
 /** Turn a file's Even loudness on or off, saying what it plays at now. */
