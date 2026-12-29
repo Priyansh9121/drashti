@@ -18,16 +18,47 @@ function scrollerOf(part: Element): Element | null {
   return null;
 }
 
+/** Says, through `jumped`, which of the `watched` are in sight each time `list` has gone on by a screenful. */
+function followJumps(
+  list: Element,
+  watched: ReadonlyMap<Element, (inSight: boolean) => void>,
+  jumped: (say: () => void) => void,
+): () => void {
+  let was = list.scrollTop;
+  const scrolled = () => {
+    if (Math.abs(list.scrollTop - was) < list.clientHeight) return;
+    was = list.scrollTop;
+    const { top, bottom } = list.getBoundingClientRect();
+    const seen = [...watched].filter(([part]) => {
+      const at = part.getBoundingClientRect();
+      return at.height > 0 && at.bottom > top && at.top < bottom;
+    });
+    if (seen.length > 0)
+      jumped(() => {
+        for (const [, tell] of seen) tell(true);
+      });
+  };
+  list.addEventListener('scroll', scrolled, { passive: true });
+  return () => {
+    list.removeEventListener('scroll', scrolled);
+  };
+}
+
 /**
  * One watcher for all the parts of a grid, `ahead` of the part of it that is in sight (px). `grid` is the selector of
  * what scrolls round them, each such list in the window with a watcher of its own; null, the window. A busy page says
  * all that has been since it said last in one go, the oldest first: only the last word of each part is so now.
- * `ahead` as `screenfuls`: of whatever scrolls round the part, found by itself.
+ * `ahead` as `screenfuls`: of whatever scrolls round the part, found by itself. With `jumped`, a list that has gone on by
+ * more than a screenful at once says what is in sight in that very frame, through `jumped`: the watcher itself is a
+ * frame late.
  */
-export function watching31(grid: string | null, ahead: number | { screenfuls: number } = 0): Watching31 {
+export function watching31(
+  grid: string | null,
+  ahead: number | { screenfuls: number; jumped?: (say: () => void) => void } = 0,
+): Watching31 {
   const lists = new Map<
     Element | null,
-    { watched: Map<Element, (inSight: boolean) => void>; watcher: IntersectionObserver }
+    { watched: Map<Element, (inSight: boolean) => void>; watcher: IntersectionObserver; end?: () => void }
   >();
   const watch = (root: Element | null) => {
     const watched = new Map<Element, (inSight: boolean) => void>();
@@ -37,7 +68,11 @@ export function watching31(grid: string | null, ahead: number | { screenfuls: nu
     };
     const margin = typeof ahead === 'number' ? `${String(ahead)}px` : `${String(ahead.screenfuls * 100)}%`;
     const watcher = new IntersectionObserver(say, { root, rootMargin: `${margin} 0px` });
-    lists.set(root, { watched, watcher });
+    const end =
+      root !== null && typeof ahead === 'object' && ahead.jumped
+        ? followJumps(root, watched, ahead.jumped)
+        : undefined;
+    lists.set(root, { watched, watcher, ...(end && { end }) });
     return { watched, watcher };
   };
   return (part, tell) => {
@@ -50,6 +85,7 @@ export function watching31(grid: string | null, ahead: number | { screenfuls: nu
       watcher.unobserve(part);
       if (watched.size > 0) return;
       watcher.disconnect();
+      lists.get(root)?.end?.();
       lists.delete(root);
     };
   };

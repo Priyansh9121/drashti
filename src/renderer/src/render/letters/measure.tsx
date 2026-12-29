@@ -38,6 +38,13 @@ export function OversetWatch({
   useLayoutEffect(() => {
     latest.current = onChange;
   });
+  // A picture let go of far out of sight says nothing of its words: what was last known of them stands.
+  useLayoutEffect(
+    () => () => {
+      latest.current = () => undefined;
+    },
+    [],
+  );
   const report = useCallback<MeasureReport>((id, measured) => {
     const had = over.current.size > 0;
     if (measured?.over) over.current.add(id);

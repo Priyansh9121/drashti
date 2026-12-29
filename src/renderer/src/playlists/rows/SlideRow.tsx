@@ -26,7 +26,7 @@ import { PreparingMark, preparingWords } from './PreparingMark';
 import { givenHandlers, rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
 import { cx } from '../../ui/drawing/cx';
 import '../../ui/lists/drop-line.css';
-import { PictureBox } from '../../ui/Near';
+import { SlideBox } from '../../ui/Near';
 import { AlertTriangle, Music, Video } from '../../ui/drawing/icons';
 import { useInputNamed } from '../../video-inputs/video-inputs-store';
 
@@ -391,7 +391,9 @@ function useRowBody({
         >
           <RowNumber number={number} />
         </span>
-        <PictureBox
+        <SlideBox
+          up={live || isNext || found}
+          folded={hidden}
           // A deck's slides under its name are nested by their picture, never their number (--slide-indent, M5).
           className="pointer-events-none relative ml-(--slide-indent,0px) block aspect-video w-20 shrink-0 overflow-hidden rounded-sm border border-line bg-black"
           data-a11y-picture
@@ -406,7 +408,7 @@ function useRowBody({
           <OperatorSkeleton30 identity={`slide-${info.id}`} />
           {over && <OversetMark />}
           {sound?.missing === true && <SoundMissingBadge cue={sound} />}
-        </PictureBox>
+        </SlideBox>
         <span className={cx('min-w-0 flex-1', wordsFirst && 'grid grid-cols-1')}>
           <span
             className={cx(

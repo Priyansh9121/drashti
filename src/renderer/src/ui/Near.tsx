@@ -3,12 +3,14 @@ import {
   createContext,
   type ReactNode,
   type RefObject,
+  startTransition,
   useContext,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { type Nearing31, watching31 } from './lists/in-sight';
 
 /*
@@ -18,31 +20,55 @@ import { type Nearing31, watching31 } from './lists/in-sight';
  */
 const coming = watching31(null, { screenfuls: 1 });
 const leaving = watching31(null, { screenfuls: 3 });
+/** Whether the list has just gone somewhere else at once: what is in sight there is drawn in the same frame. */
+let jumps = false;
+const comingWhole = watching31(null, {
+  screenfuls: 1,
+  jumped: (say) => {
+    jumps = true;
+    try {
+      flushSync(say);
+    } finally {
+      jumps = false;
+    }
+  },
+});
 
 /** Whether the pictures of the box round this are wanted now; null in no such box. */
 const Wanted = createContext<boolean | null>(null);
 
-/** Whether the pictures in `box` are wanted now. */
-function useWanted(box: RefObject<Element | null>): boolean {
+/**
+ * Whether the pictures in `box` are wanted now. `whole`: all that is in it comes and goes with them, between the page's
+ * other work. `folded`: its row is not shown; looked at again as it is.
+ */
+function useWanted(box: RefObject<Element | null>, whole = false, folded = false): boolean {
   const [wanted, setWanted] = useState(false);
   // In the window as its list opens: with the list's first frame, not one after it.
   useLayoutEffect(() => {
+    if (folded) return;
     const at = box.current?.getBoundingClientRect();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- in the same frame: a list drawn anew never blinks
     if (at && at.height > 0 && at.bottom > 0 && at.top < window.innerHeight) setWanted(true);
-  }, [box]);
+  }, [box, folded]);
   useEffect(() => {
     const part = box.current;
     if (!part) return;
+    const set = (now: boolean) => {
+      if (!whole || jumps) setWanted(now);
+      else
+        startTransition(() => {
+          setWanted(now);
+        });
+    };
     if (!wanted)
-      return coming(part, (near) => {
-        if (near) setWanted(true);
+      return (whole ? comingWhole : coming)(part, (near) => {
+        if (near) set(true);
       });
     return leaving(part, (near) => {
       // In a list that is hidden and not scrolled away, its pictures stay, for when it is shown again.
-      if (!near && part.getClientRects().length > 0) setWanted(false);
+      if (!near && part.getClientRects().length > 0) set(false);
     });
-  }, [box, wanted]);
+  }, [box, wanted, whole]);
   return wanted;
 }
 
@@ -69,6 +95,27 @@ export function PictureBox({ children, ...box }: Omit<ComponentProps<'span'>, 'r
   return (
     <span ref={place} {...box}>
       <Wanted value={wanted}>{children}</Wanted>
+    </span>
+  );
+}
+
+/**
+ * The box of a slide's small picture in a list, its size its own and its words beside it too: a screenful before it is in
+ * sight all of it is drawn, and three screenfuls away all of it goes. An open playlist of sixty songs held 780 slides
+ * drawn, each with its boxes measured, for the twenty in sight (alpha.33). `up`: drawn wherever it is, for it comes into
+ * view in the very frame it is live.
+ */
+export function SlideBox({
+  up,
+  folded,
+  children,
+  ...box
+}: { up: boolean; folded: boolean } & Omit<ComponentProps<'span'>, 'ref'>): ReactNode {
+  const place = useRef<HTMLSpanElement>(null);
+  const wanted = useWanted(place, true, folded);
+  return (
+    <span ref={place} {...box}>
+      {(wanted || up) && <Wanted value={true}>{children}</Wanted>}
     </span>
   );
 }
