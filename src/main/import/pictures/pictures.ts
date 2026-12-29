@@ -166,7 +166,8 @@ export async function readPptxDeck(path: string, readPageText = false): Promise<
     const timing = root ? descendants(root, (n) => n.name === 'p:timing') : [];
     const pageText = root && readPageText ? textOfSlide(root) : undefined;
     return {
-      hidden: root?.attrs['show'] === '0',
+      // Office writes "0"; other programs that make decks write "false".
+      hidden: ['0', 'false'].includes(root?.attrs['show'] ?? ''),
       ...(pageText ? { pageText } : {}),
       notes: notesPath ? notesOf(parts.get(notesPath)) : '',
       animated: timing.some((t) => descendants(t, (n) => ANIMATIONS.has(n.name)).length > 0),
