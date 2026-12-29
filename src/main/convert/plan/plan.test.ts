@@ -462,6 +462,14 @@ describe('what Drashti’s player plays, and what is converted at import (Sessio
     expect(at('video', 'hevcAc3')).toBe('convert');
   });
 
+  it('converts one that does not say how long it is (a recording cut off): it cannot be moved about in, nor go round', () => {
+    for (const file of ['mp4', 'webm', 'hevc'] as const) {
+      const cutOff = FILES[file].replace(/Duration: [\d:.]+/u, 'Duration: N/A');
+      expect(parseFfmpegInfo(cutOff).durationMs).toBeNull();
+      expect(atImport('video', parseFfmpegInfo(cutOff), true)).toBe('convert');
+    }
+  });
+
   it('converts HEVC where this computer cannot play it (Session 51); where it can, or before it is known, as before', () => {
     const hevc = parseFfmpegInfo(FILES.hevc);
     // Windows without Microsoft's HEVC extension, say.

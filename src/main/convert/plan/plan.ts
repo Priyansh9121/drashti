@@ -279,7 +279,8 @@ export function atImport(
   const heard = info.audio === null || PLAYER.audio.has(info.audio.codec);
   const hevcCannot =
     shown === 'hevc' && picture !== null && hevcPlays(picture, playsHevc, hevcKinds) === false;
-  if (!opens || shown === 'no' || !heard || hevcCannot) return 'convert';
+  // No length (a recording cut off, or a browser's): the player cannot jump in it, send it round or say when it ends.
+  if (!opens || shown === 'no' || !heard || hevcCannot || info.durationMs === null) return 'convert';
   return shown === 'hevc' ? 'hevc' : 'plays';
 }
 

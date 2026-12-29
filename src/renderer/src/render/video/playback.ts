@@ -420,6 +420,11 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
   // A sound player whose file has no sound (pip10): let go of at once, nothing more to do.
   let noSound = false;
   const expected = () => playbackPosition(clock(), v.duration, engineNow());
+  /**
+   * A file that does not say how long it is (a recording cut off, or a browser's): Chromium says Infinity until it has
+   * played to its end once, and may never land a jump in it. It plays on from its start, never put anywhere.
+   */
+  const lengthUnsaid = () => v.duration === Infinity;
   const frame = () => {
     if (framed) return;
     framed = true;
@@ -508,12 +513,12 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
     // A file that has already played to its end (or end point) holds its last frame, and one the time bar has paused
     // (Session 54) waits where it is: neither plays.
     const c = clock();
-    if (!c.seek?.paused && (c.loop || at < playbackBounds(c.clip, v.duration).end))
+    if (!c.seek?.paused && (c.loop || lengthUnsaid() || at < playbackBounds(c.clip, v.duration).end))
       void v.play().catch(() => undefined);
   };
   /** Played once, an end point before the file's own end (seconds); null when it loops or plays to the end. */
   const endPoint = (c: ReturnType<typeof clock>): number | null => {
-    if (c.loop) return null;
+    if (c.loop || lengthUnsaid()) return null;
     const { end } = playbackBounds(c.clip, v.duration);
     return end < v.duration - 0.01 ? end : null;
   };
@@ -617,6 +622,10 @@ export function startPlayback(v: HTMLMediaElement, options: PlaybackOptions): Pl
       return;
     }
     heldStill = false;
+    if (lengthUnsaid()) {
+      if (v.paused && !v.ended) void v.play().catch(() => undefined);
+      return;
+    }
     const { start, end } = playbackBounds(c.clip, v.duration);
     const point = endPoint(c);
     // An end point is held once the clock gets there, or once the element has (a moment ahead of the

@@ -914,6 +914,61 @@ describe('a file played once to an end point', () => {
   });
 });
 
+describe('a file that does not say how long it is (a recording cut off, or made by a browser)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+    });
+    vi.setSystemTime(new Date('2026-10-06T10:00:00Z'));
+    vi.stubGlobal('HTMLMediaElement', { HAVE_CURRENT_DATA: 2 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  /** Chromium says Infinity for it until it has played to its end once. */
+  const unsaid = (length: number): FakeMedia => {
+    const v = new FakeMedia(length);
+    v.addEventListener('loadedmetadata', () => {
+      v.duration = Infinity;
+    });
+    return v;
+  };
+  for (const audible of [false, true])
+    it(`plays from its start, never sent back there (${audible ? 'its sound' : 'its picture'})`, () => {
+      for (const loop of [false, true]) {
+        const v = unsaid(60);
+        const stop = startPlayback(v as unknown as HTMLMediaElement, {
+          mediaId: 'placeholder',
+          startedAt: Date.now(),
+          audible,
+          limits: audible ? SOUND_LIMITS : PICTURE_LIMITS,
+          timing: () => ({ loop }),
+        });
+        vi.advanceTimersByTime(5000);
+        expect(v.currentTime).toBeGreaterThan(4.9);
+        expect(v.seeks).toBe(0);
+        stop();
+      }
+    });
+  it('waits where it is told to wait, and plays once it is played', () => {
+    const v = unsaid(60);
+    let seek: PlaybackSeek | undefined = { at: 0, toMs: 0, paused: true };
+    const play = startPlayback(v as unknown as HTMLMediaElement, {
+      mediaId: 'placeholder',
+      startedAt: Date.now(),
+      timing: () => ({ loop: false, seek }),
+    });
+    vi.advanceTimersByTime(2000);
+    expect(v.currentTime).toBe(0);
+    seek = { at: Date.now(), toMs: 0 };
+    play.resync();
+    vi.advanceTimersByTime(2000);
+    expect(v.currentTime).toBeGreaterThan(1.9);
+    play();
+  });
+});
+
 describe('a file that loops, and a sound that starts late', () => {
   beforeEach(() => {
     vi.useFakeTimers({
