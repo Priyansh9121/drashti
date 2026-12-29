@@ -1,0 +1,41 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { syncFolderAudios } from '../../music/folder-audios';
+import { AudioPlaylistRepo } from '../media/audio-playlists';
+import { PlaylistRepo } from '../playlists/playlists';
+import { countStatements } from '../testing/count-statements';
+import { fillLargeLibrary, type LargeLibrary } from '../testing/large-library';
+import { type Db, openDatabase } from './database';
+import { SettingsRepo } from './settings';
+
+/*
+ * What is asked for many things at once is read in one question, not in one for each (alpha.33). Each count here grew
+ * with the library before; what the answers are is held by each thing's own tests.
+ */
+
+let db: Db;
+let library: LargeLibrary;
+let playlists: PlaylistRepo;
+beforeEach(() => {
+  db = openDatabase(':memory:');
+  library = fillLargeLibrary(db, 0.1);
+  playlists = new PlaylistRepo(db);
+});
+afterEach(() => {
+  db.close();
+});
+
+const asked = (work: () => unknown) => countStatements(db, work).asked;
+
+describe('one question for them all', () => {
+  it('the sounds of every followed folder, asked at each change of a playlist', () => {
+    db.exec("UPDATE playlists SET kind = 'smart' WHERE is_folder = 0");
+    const deps = { playlists, audio: new AudioPlaylistRepo(db), settings: new SettingsRepo(db) };
+    expect(syncFolderAudios(deps)).toBe(true);
+    expect(library.playlists).toHaveLength(20);
+    const { most, statements } = asked(() => {
+      expect(syncFolderAudios(deps)).toBe(false);
+    });
+    expect(most).toBe(1);
+    expect(statements).toBeLessThan(10);
+  });
+});

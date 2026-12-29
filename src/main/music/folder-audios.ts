@@ -49,24 +49,28 @@ export function syncFolderAudios(deps: FolderAudiosDeps): boolean {
   const links = linksOf(deps.settings);
   const before = JSON.stringify(links);
   let changed = false;
-  for (const node of deps.playlists.tree()) {
-    if (node.fromFolder !== true) continue;
-    const sounds = [
-      ...new Set(
-        deps.playlists
-          .itemsOf(node.id)
-          .flatMap((i) => (i.kind === 'media' && i.media === 'audio' ? [i.mediaId] : [])),
-      ),
-    ];
+  // Every change of any playlist comes here: all their sounds in one read, and all their audio playlists (alpha.33).
+  const folders = deps.playlists.tree().filter((node) => node.fromFolder === true);
+  const soundsIn = deps.playlists.soundsIn(folders.map((node) => node.id));
+  const audios = deps.audio.some(
+    folders.flatMap((node) => {
+      const link = links[node.id];
+      return link ? [link.audio] : [];
+    }),
+  );
+  for (const node of folders) {
+    const sounds = soundsIn.get(node.id) ?? [];
     let link = links[node.id];
     if (link === undefined) {
       if (sounds.length === 0) continue;
       link = { audio: deps.audio.create(`${node.name}${AUDIOS_SUFFIX}`), offered: [] };
       links[node.id] = link;
+      const made = deps.audio.get(link.audio);
+      if (made) audios.set(link.audio, made);
       changed = true;
     }
     // Deleted by the operator (or gone for good): it stays so; Undo brings it back into step.
-    const audio = deps.audio.get(link.audio);
+    const audio = audios.get(link.audio);
     if (!audio) continue;
     const now = new Set(sounds);
     for (const track of audio.tracks)

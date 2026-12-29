@@ -78,12 +78,19 @@ export class AudioPlaylistRepo {
     );
   }
 
-  /** One playlist, read alone: a folder's sounds ask for each folder's own (music/folder-audios.ts). */
+  /** One playlist, read alone. */
   get(id: string): MusicPlaylist | null {
+    return this.some([id]).get(id) ?? null;
+  }
+
+  /** These playlists by id, in one read: a folder's sounds ask for each folder's own (music/folder-audios.ts). */
+  some(ids: readonly string[]): Map<string, MusicPlaylist> {
     const rows = this.db
-      .prepare('SELECT id, name, loop, shuffle FROM audio_playlists WHERE id = ? AND deleted_at IS NULL')
-      .all(id) as PlaylistRow[];
-    return this.whole(rows)[0] ?? null;
+      .prepare(
+        'SELECT id, name, loop, shuffle FROM audio_playlists WHERE id IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL',
+      )
+      .all(JSON.stringify(ids)) as PlaylistRow[];
+    return new Map(this.whole(rows).map((p) => [p.id, p]));
   }
 
   private whole(rows: readonly PlaylistRow[]): MusicPlaylist[] {

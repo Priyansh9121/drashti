@@ -610,6 +610,21 @@ export class PlaylistRepo {
       .all(playlistId) as string[];
   }
 
+  /** The sounds in each of these playlists, each once, in its order: one read for them all (alpha.33). */
+  soundsIn(playlistIds: readonly string[]): Map<string, string[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT i.playlist_id, i.media_id FROM playlist_items i JOIN media m ON m.id = i.media_id
+          WHERE i.playlist_id IN (SELECT value FROM json_each(?)) AND i.deleted_at IS NULL AND i.kind = 'media'
+            AND m.kind = 'audio'
+          ORDER BY i.playlist_id, i.position, i.rowid`,
+      )
+      .all(JSON.stringify(playlistIds)) as { playlist_id: string; media_id: string }[];
+    const out = new Map(playlistIds.map((id) => [id, new Set<string>()]));
+    for (const r of rows) out.get(r.playlist_id)?.add(r.media_id);
+    return new Map([...out].map(([id, sounds]) => [id, [...sounds]]));
+  }
+
   /** A playlist's items that are not removed, in order, with what they point at. */
   itemsOf(playlistId: string): PlaylistItemInfo[] {
     return (
