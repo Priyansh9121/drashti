@@ -2,7 +2,7 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
-## Unreleased
+## 1.0.0-alpha.32 (29 Dec 2026)
 
 - New timers and openings, and faults mended. Nothing has moved.
 - On a Mac with two graphics chips (an iMac with an AMD and an Intel one) the big movements play again: Pro and Simple turning over, the colours changing, a playlist going as dust.
