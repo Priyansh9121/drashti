@@ -203,10 +203,7 @@ test('a stage box added while the layout is being saved stays, to be saved', asy
       await d.stageLayouts.choose(made.id);
     });
     await openSection(win, 'stage');
-    await win
-      .getByRole('button', { name: /Edit stage layouts|Stage layouts/u })
-      .first()
-      .click();
+    await win.getByTestId('stage-edit-layout').click();
     const editor = win.getByTestId('stage-layout-editor');
     await editor.getByTestId('stage-layout-list').getByRole('button', { name: 'Placeholder stage' }).click();
     const boxes = editor.getByTestId('stage-box-list').getByRole('button');
