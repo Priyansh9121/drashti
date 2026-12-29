@@ -198,13 +198,12 @@ test('nothing a volunteer does asks the library the same thing over and over', a
     say('after the start', await taken(app));
     for (const [what, act] of Object.entries(ACTIONS)) {
       await taken(app);
-      const said = await win.evaluate(async (act) => {
-        const go = (0, eval)(`(${act})`) as (d: Drashti) => Promise<unknown>;
-        const answer = await go((globalThis as PageGlobals).drashti);
-        return typeof answer === 'object' && answer !== null && 'ok' in answer && answer.ok === false
+      // As text: the action comes from here, and the page's own rules allow no code made in it.
+      const answer: unknown = await win.evaluate(`(${act.toString()})(globalThis.drashti)`);
+      const said =
+        typeof answer === 'object' && answer !== null && 'ok' in answer && answer.ok === false
           ? JSON.stringify(answer)
           : null;
-      }, act.toString());
       if (said !== null) wrong.push(`${what}: ${said}`);
       await letTimePass(win, 1200, 'the lists read again');
       say(what, await taken(app));
