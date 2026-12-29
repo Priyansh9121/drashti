@@ -8,7 +8,7 @@ import {
 } from '../../../shared/appearance/colours/approved-look';
 import type * as LookMotionModule from './LookMotion';
 import { rootFacts } from './LookMotion';
-import { BLAZE, MovingLight31, poolAt31, POOLS } from './MovingLight';
+import { BLAZE, MovingLight31, poolAt31, POOLS, restingLight31 } from './MovingLight';
 
 /*
  * The owner's "rich movable colours" (23 Dec 2026): pools of a colour's own light drift behind the panels. Here they are
@@ -167,6 +167,20 @@ describe('the moving light’s own layers', () => {
       expect(tag).toContain('aria-hidden="true"');
       expect(tag).toMatch(/\binert\b/u);
     }
+  });
+
+  it('rests as one ground where its pools stood, the last on top, each as strong as it was', () => {
+    const { x, y } = poolAt31(POOLS[1], 7, 1);
+    const inks = [
+      { ink: 'rgb(10, 20, 30)', seen: 1 },
+      { ink: 'rgba(40, 50, 60, 0.5)', seen: 0.6 },
+    ];
+    const ground = restingLight31(POOLS, 7, inks).split(/, (?=radial)/u);
+    expect(ground).toHaveLength(2);
+    expect(ground[0]).toBe(
+      `radial-gradient(circle 36vmax at ${x.toFixed(2)}vw ${y.toFixed(2)}vh, rgba(40, 50, 60, 0.3000), rgba(40, 50, 60, 0))`,
+    );
+    expect(ground[1]).toContain('rgba(10, 20, 30, 1.0000)');
   });
 
   it('knows a computer that draws slowly', () => {

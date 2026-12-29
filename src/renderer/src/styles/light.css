@@ -31,6 +31,14 @@
     color: var(--console-p5);
   }
 }
+/* At rest they are drawn into the window's ground (MovingLight.tsx). */
+.light31[data-rests] > [data-pool] {
+  display: none;
+}
+.light31 > [data-still] {
+  position: absolute;
+  inset: 0;
+}
 /* The light that runs along the metal under the top bar, set there by MovingLight.tsx. */
 .light31[data-run31] {
   z-index: 2;
@@ -41,7 +49,7 @@
     width: 40vw;
     height: 2px;
     background: linear-gradient(90deg, var(--console-run));
-    :root[data-chip='yes'] & {
+    :root[data-chip='yes'] .light31:not([data-rests]) > & {
       will-change: transform;
     }
   }

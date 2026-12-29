@@ -22,6 +22,10 @@ import '../styles/light.css';
  *
  * A pool is a picture of 128 × 128 drawn once in its colour and stretched by the graphics chip, not a gradient the size
  * of the window: five of those took some 120 MB of its memory on a sharp screen, this a third of one.
+ *
+ * At rest it is no layers at all (alpha.33): the pools are drawn into the window's ground, where they stand. As layers five
+ * of them had the graphics chip put the window together from seven pictures its size and not from one, at every frame of
+ * whatever else moved: a video in LIVE, a dialog, a word typed.
  */
 const STEP_MS = 84;
 /**
@@ -77,6 +81,25 @@ function place(el: HTMLElement, at: number, pool: Pool, n: number): void {
   el.style.transform = `translate(${x.toFixed(2)}vw, ${y.toFixed(2)}vh)`;
 }
 
+/** The pools as they stand, as one ground: the last of them on top. `inks`: each one's colour, and how strong it is now. */
+export function restingLight31(
+  pools: readonly Pool[],
+  at: number,
+  inks: readonly { ink: string; seen: number }[],
+): string {
+  return pools
+    .flatMap((pool, n) => {
+      const { ink, seen } = inks[n] ?? {};
+      const [r, g, b, a = '1'] = ink?.match(/[\d.]+/gu) ?? [];
+      if (r === undefined || g === undefined || b === undefined || seen === undefined) return [];
+      const { x, y } = poolAt31(pool, at, n);
+      const colour = `${r}, ${g}, ${b}`;
+      return `radial-gradient(circle ${String(pool.r)}vmax at ${x.toFixed(2)}vw ${y.toFixed(2)}vh, rgba(${colour}, ${(Number(a) * seen).toFixed(4)}), rgba(${colour}, 0))`;
+    })
+    .reverse()
+    .join(', ');
+}
+
 /** `bar`: which top bar stands over it now (the practice show draws its own): the run along the metal follows the new one. */
 export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
   const { now, look, weak } = useLookMoving();
@@ -88,8 +111,25 @@ export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
   const moving = now === 'moving' && !weak;
   useEffect(() => {
     const pools = [...(host.current?.querySelectorAll('canvas') ?? [])];
+    const still = host.current?.querySelector<HTMLElement>('[data-still]');
+    let pace = 0;
     const paintAll = () => {
       pools.forEach(paint);
+      rest();
+    };
+    /** Drawn into the ground while it rests, layers again as it moves on. */
+    const rest = () => {
+      const rests = pace === 0;
+      host.current?.toggleAttribute('data-rests', rests);
+      run.current?.parentElement?.toggleAttribute('data-rests', rests);
+      if (!still) return;
+      still.style.backgroundImage = rests
+        ? restingLight31(
+            blaze ? BLAZE : POOLS,
+            seconds.current,
+            pools.map((el) => ({ ink: el.dataset['ink'] ?? '', seen: Number(el.style.opacity || 1) })),
+          )
+        : '';
     };
     const draw = () => {
       const at = seconds.current;
@@ -102,8 +142,8 @@ export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
       if (run.current)
         run.current.style.transform = `translate(${(((at / RUN_S) % 1) * 140 - 40).toFixed(2)}vw, 0)`;
     };
-    paintAll();
     draw();
+    paintAll();
     if (!lit) return;
     // Another colour chosen: its values come with or just after the root's own attributes.
     let later = 0;
@@ -126,11 +166,12 @@ export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
       metal.style.top = `${String(Math.round(foot) - 2)}px`;
     });
     if (bar && metal) sized.observe(bar);
-    let pace = 0;
     let timer = 0;
     const leave = moving
       ? followPace31((now) => {
+          const rested = pace === 0;
           pace = now;
+          if (rested !== (pace === 0)) rest();
           if (pace === 0) {
             window.clearInterval(timer);
             timer = 0;
@@ -164,6 +205,7 @@ export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
             style={{ left: `${-r}vmax`, top: `${-r}vmax`, width: `${2 * r}vmax`, height: `${2 * r}vmax` }}
           />
         ))}
+        <span data-still="" />
       </div>
       {blaze && (
         <div aria-hidden="true" inert className="light31" data-run31="">
