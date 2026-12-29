@@ -488,12 +488,13 @@ export interface Reading {
   allocators: Record<string, Record<string, number>>;
 }
 
-/** Everything off, collected, settled: what each process and page still holds. */
+/** Everything off, collected (not with A31_COLLECT=0), settled: what each process and page still holds. */
 export async function held(h: Hall, out: string, label: string, settle = 20_000): Promise<Reading> {
   for (const type of ['hideAudienceTimer', 'hideLowerThird', 'clearStageMessage', 'clearAll'] as const)
     await dispatch(h.win, { type });
   await sleep(settle);
   const collect = async () => {
+    if (process.env['A31_COLLECT'] === '0') return;
     for (const cdp of Object.values(h.cdps)) await cdp.send('HeapProfiler.collectGarbage');
   };
   await collect();
@@ -558,10 +559,14 @@ export function toldOf(name: string, times: number, readings: Reading[]): string
   const kind = KINDS[name];
   const names = Object.keys(readings.at(-1)?.mb ?? {}).filter((p) => (readings.at(-1)?.mb[p] ?? 0) > 40);
   const all = readings.map((x) => Object.values(x.mb).reduce((a, b) => a + b, 0));
+  const each = (v: number[]) => (((v.at(-1) ?? 0) - (v[0] ?? 0)) / Math.max(1, v.length - 1) / times) * 100;
   const lines = [
     `KIND ${name}, ${String(times)} times a block: all ${all.map(r).join(' ')} MB; the last block ${r((all.at(-1) ?? 0) - (all.at(-2) ?? 0))} MB, ${((((all.at(-1) ?? 0) - (all.at(-2) ?? 0)) / times) * (kind?.anHour ?? 0)).toFixed(0)} an hour of an evening`,
   ];
-  for (const p of names) lines.push(`  ${p}: ${readings.map((x) => r(x.mb[p] ?? 0)).join(' ')} MB`);
+  for (const p of names) {
+    const mb = readings.map((x) => x.mb[p] ?? 0);
+    lines.push(`  ${p}: ${mb.map(r).join(' ')} MB, ${each(mb).toFixed(1)} per 100`);
+  }
   for (const page of Object.keys(readings[0]?.pages ?? {})) {
     const of = (f: (p: PageReading) => number) =>
       readings.map((x) => (x.pages[page] ? r(f(x.pages[page])) : '-')).join('/');

@@ -18,6 +18,7 @@ import {
   relaunchApp,
   setUpScreen,
 } from '../helpers/helpers';
+import { setMovement } from '../helpers/shows/placeholder-slides';
 
 /*
  * What a page has taken off and still holds (alpha.33, hard testing). A video or a canvas that is only taken off the
@@ -141,6 +142,9 @@ test('each video that was loaded ahead for Next lets go of its file once Next ha
 test('a lower third with a light lets go of its films when it goes', async () => {
   test.setTimeout(300_000);
   const { app, win, hall } = await hallOpen();
+  // Since session 55 every screen moves Calm: only Bold, which tests alone can ask for, plays a light on a hall.
+  await setMovement(app, 'bold');
+  await expect(hall.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
   let seen = 0;
   await said(app, 'before the lower thirds', { hall, win });
   for (let n = 0; n < 12; n++) {
@@ -254,9 +258,9 @@ test('the opening’s film is let go once the opening has gone', async () => {
   expect(left, 'films off the page that are still held').toEqual([]);
 });
 
-/* By hand: A33_REST=1. What stands in memory with a hall open and nothing up, by what holds it; what a clearing-up takes. */
+/* By hand: A31_REST=1. What stands in memory with a hall open and nothing up, by what holds it; what a clearing-up takes. */
 test('what stands at rest', async () => {
-  test.skip(process.env['A33_REST'] !== '1', 'started by hand: A33_REST=1');
+  test.skip(process.env['A31_REST'] !== '1', 'started by hand: A31_REST=1');
   test.setTimeout(600_000);
   const { app, win, hall } = await hallOpen();
   const out = mkdtempSync(join(tmpdir(), 'drashti-a33-'));
