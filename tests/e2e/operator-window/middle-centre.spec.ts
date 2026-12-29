@@ -14,6 +14,7 @@ import {
 import { KIRTAN, PICTURE, PLAYLIST, setUpPlaceholderShow, WELCOME } from '../helpers/shows/placeholder-show';
 import { openPanel } from '../sabha-flow/sabha-flow';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openPlaylistDoor } from '../helpers/menu-more';
 
 /*
  * The middle's places lined up (alpha.27, ui-centre11, the owner's "i still see a lot of UI mis-center in the app" of 9
@@ -517,6 +518,7 @@ test('an open playlist’s Shuffled line starts under its name, as its timing li
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   await win.getByRole('button', { name: 'Playlist actions' }).click();
+  await openPlaylistDoor(win, 'How it plays');
   await win.getByRole('menuitemcheckbox', { name: 'Shuffle', exact: true }).click();
   const options = win.getByTestId('playlist-play-options');
   await expect(options).toHaveText('Shuffled');

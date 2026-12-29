@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launchApp, openSection, operatorPage, operatorReady } from '../helpers/helpers';
 import { makeTestImage, makeTestTone } from '../helpers/shows/test-media';
+import { openPlaylistDoor } from '../helpers/menu-more';
 
 test('M3U imports local files in order, lists a web entry without fetching it, exports UTF-8 and imports into Audio', async () => {
   test.setTimeout(120_000);
@@ -53,6 +54,7 @@ test('M3U imports local files in order, lists a web entry without fetching it, e
       dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: file });
     }, output);
     await win.getByRole('button', { name: 'Playlist actions' }).click();
+    await openPlaylistDoor(win, 'Running order');
     await win.getByRole('menuitem', { name: 'Export as M3U…', exact: true }).click();
     await expect
       .poll(() => {

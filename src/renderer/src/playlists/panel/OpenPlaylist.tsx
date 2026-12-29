@@ -48,6 +48,8 @@ import {
   BookOpen,
   BookTemplate,
   Copy,
+  Repeat,
+  ListOrdered,
   CopyPlus,
   FilePlus,
   FileText,
@@ -72,6 +74,7 @@ import {
   X,
 } from '../../ui/drawing/icons';
 import { MenuButton } from '../../ui/dialogs/Menu';
+import { menuGroup } from '../../ui/dialogs/menu-group';
 import { Field, Select } from '../../ui/panels/Field';
 import { PlaylistIdentityDot } from '../../ui/drawing/Identity';
 import { playlistIdentity } from '../../ui/drawing/identity-colours';
@@ -1848,44 +1851,58 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               ...(!isTemplate && !isRepeat
                 ? [
                     {
-                      label: 'Shuffle',
+                      ...menuGroup(
+                        'How it plays',
+                        Repeat,
+                        [
+                          {
+                            label: 'Shuffle',
+                            checked: node?.playback?.shuffle ?? false,
+                            onSelect: () => void setPlayOptions('shuffle'),
+                          },
+                          {
+                            label: 'Repeat all',
+                            checked: node?.playback?.repeatAll ?? false,
+                            onSelect: () => void setPlayOptions('repeatAll'),
+                          },
+                          { label: 'Crossfade…', icon: Blend, onSelect: () => setCrossfadeOpen(true) },
+                        ],
+                        node?.playback?.shuffle
+                          ? 'Shuffle'
+                          : node?.playback?.repeatAll
+                            ? 'Repeat all'
+                            : undefined,
+                      ),
                       separatorBefore: true,
-                      checked: node?.playback?.shuffle ?? false,
-                      onSelect: () => void setPlayOptions('shuffle'),
                     },
-                    {
-                      label: 'Repeat all',
-                      checked: node?.playback?.repeatAll ?? false,
-                      onSelect: () => void setPlayOptions('repeatAll'),
-                    },
-                    { label: 'Crossfade…', icon: Blend, onSelect: () => setCrossfadeOpen(true) },
                   ]
                 : []),
               ...(!isTemplate
                 ? [
                     // Its running order (alpha.22): plain lines for the team's group chat, or on paper (refused while
                     // the show is live, saying so: the main process decides).
-                    {
-                      label: 'Copy running order',
-                      icon: Copy,
-                      separatorBefore: true,
-                      onSelect: () => void copyRunningOrder(openId),
-                    },
-                    {
-                      label: 'Print running order…',
-                      icon: Printer,
-                      onSelect: () => void printRunningOrder(openId, 'print'),
-                    },
-                    {
-                      label: 'Save running order as PDF…',
-                      icon: FileText,
-                      onSelect: () => void printRunningOrder(openId, 'pdf'),
-                    },
-                    {
-                      label: 'Export as M3U…',
-                      icon: Upload,
-                      onSelect: () => void exportPlaylistFile(openId),
-                    },
+                    menuGroup('Running order', ListOrdered, [
+                      {
+                        label: 'Copy running order',
+                        icon: Copy,
+                        onSelect: () => void copyRunningOrder(openId),
+                      },
+                      {
+                        label: 'Print running order…',
+                        icon: Printer,
+                        onSelect: () => void printRunningOrder(openId, 'print'),
+                      },
+                      {
+                        label: 'Save running order as PDF…',
+                        icon: FileText,
+                        onSelect: () => void printRunningOrder(openId, 'pdf'),
+                      },
+                      {
+                        label: 'Export as M3U…',
+                        icon: Upload,
+                        onSelect: () => void exportPlaylistFile(openId),
+                      },
+                    ]),
                   ]
                 : []),
               ...(isTemplate

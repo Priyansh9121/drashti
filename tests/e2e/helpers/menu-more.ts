@@ -9,3 +9,8 @@ export async function openMore(win: Page | Locator): Promise<void> {
 export async function openWhenEnds(win: Page | Locator): Promise<void> {
   await win.getByRole('menuitem', { name: /^When it ends/u }).click();
 }
+
+/** Behind an entry of the open playlist's ⋯ (alpha.33): How it plays, or Running order. */
+export async function openPlaylistDoor(win: Page, name: 'How it plays' | 'Running order'): Promise<void> {
+  await win.getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') }).click();
+}

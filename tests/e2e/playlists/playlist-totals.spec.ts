@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { PageGlobals } from '../helpers/helpers';
 import { importAndGetIds, launchApp, operatorPage, operatorReady } from '../helpers/helpers';
 import { makeTestVideo } from '../helpers/shows/test-media';
+import { openPlaylistDoor } from '../helpers/menu-more';
 
 test('playlist totals add 0:10 and 0:20; Ends at follows the remaining automatic chain and is absent with Repeat all', async () => {
   test.setTimeout(120_000);
@@ -46,6 +47,7 @@ test('playlist totals add 0:10 and 0:20; Ends at follows the remaining automatic
     });
     expect(Math.abs(times.shown - times.expected)).toBeLessThanOrEqual(1000);
     await win.getByRole('button', { name: 'Playlist actions' }).click();
+    await openPlaylistDoor(win, 'How it plays');
     await win.getByRole('menuitemcheckbox', { name: 'Repeat all', exact: true }).click();
     await expect(panel.getByTestId('playlist-ends-at')).toHaveCount(0);
   } finally {

@@ -28,6 +28,7 @@ import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { makeTestVideo } from '../helpers/shows/test-media';
 import { snapshot } from '../helpers/seeing/time-bar-helpers';
 import { cueFacts, setupVideoCue } from '../helpers/shows/video-cue-helpers';
+import { openPlaylistDoor } from '../helpers/menu-more';
 
 /*
  * The hall's sound plays on, unbroken and unskipped, through alpha.29's new work while a video plays (the alpha.29 bug
@@ -507,6 +508,7 @@ async function crossfadePlaylist(win: Page, ids: string[]): Promise<{ id: string
   }, ids);
   await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder crossfade' }).click();
   await win.getByRole('button', { name: 'Playlist actions' }).click();
+  await openPlaylistDoor(win, 'How it plays');
   await win.getByRole('menuitem', { name: 'Crossfade…', exact: true }).click();
   await win.getByLabel('Crossfade seconds', { exact: true }).fill('2');
   await win.getByRole('button', { name: 'Save crossfade', exact: true }).click();

@@ -19,6 +19,7 @@ import {
 import { dispatch, snapshot } from '../helpers/seeing/time-bar-helpers';
 import { makeTestVideo } from '../helpers/shows/test-media';
 import { cueReady } from '../helpers/shows/video-cue-helpers';
+import { openPlaylistDoor } from '../helpers/menu-more';
 
 /*
  * Next in the middle of a sabha (alpha.31), as the helper at the keyboard and the hall see it: the playlist's next video
@@ -70,6 +71,7 @@ async function twoVideos() {
   );
   await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder crossfade' }).click();
   await win.getByRole('button', { name: 'Playlist actions' }).click();
+  await openPlaylistDoor(win, 'How it plays');
   await win.getByRole('menuitem', { name: 'Crossfade…', exact: true }).click();
   await win.getByLabel('Crossfade seconds', { exact: true }).fill('2');
   await win.getByRole('button', { name: 'Save crossfade', exact: true }).click();

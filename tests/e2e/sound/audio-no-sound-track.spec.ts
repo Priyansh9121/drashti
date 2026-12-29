@@ -13,6 +13,7 @@ import { pEvidencePrint } from '../helpers/p-evidence';
 import { makeTestVideo } from '../helpers/shows/test-media';
 import { audioPage, backgroundTiming, dispatch, snapshot } from '../helpers/seeing/time-bar-helpers';
 import { cueReady, recordEngineCrossfades } from '../helpers/shows/video-cue-helpers';
+import { openPlaylistDoor } from '../helpers/menu-more';
 
 /*
  * pip10 (alpha.27, the owner's review item 3 and the Intel Mac's lag): the sound window plays every video's sound with
@@ -303,6 +304,7 @@ test('A crossfade from a video with no sound track into one with sound, and back
     );
     await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder silent and sound' }).click();
     await win.getByRole('button', { name: 'Playlist actions' }).click();
+    await openPlaylistDoor(win, 'How it plays');
     await win.getByRole('menuitem', { name: 'Crossfade…', exact: true }).click();
     await win.getByLabel('Crossfade seconds', { exact: true }).fill('2');
     await win.getByRole('button', { name: 'Save crossfade', exact: true }).click();

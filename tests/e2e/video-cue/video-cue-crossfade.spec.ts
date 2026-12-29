@@ -10,6 +10,7 @@ import { dispatch, snapshot } from '../helpers/seeing/time-bar-helpers';
 import { setupVideoCue, cueReady } from '../helpers/shows/video-cue-helpers';
 import { decodePng } from '../helpers/seeing/png-decode';
 import { streamWarmedUp } from '../stream/stream-warmed-up';
+import { openPlaylistDoor } from '../helpers/menu-more';
 
 const video = (page: Page, id: string) => page.locator(`video[data-media-id="${id}"]`).first();
 /** The cued video's trim (its start point): the frame Cue holds and Go starts from. */
@@ -361,6 +362,7 @@ test('Crossfade in the playlist blends both pictures and sounds without black on
     }, ids);
     await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder crossfade' }).click();
     await win.getByRole('button', { name: 'Playlist actions' }).click();
+    await openPlaylistDoor(win, 'How it plays');
     await win.getByRole('menuitem', { name: 'Crossfade…', exact: true }).click();
     await win.getByLabel('Crossfade seconds', { exact: true }).fill('2');
     await win.getByRole('button', { name: 'Save crossfade', exact: true }).click();

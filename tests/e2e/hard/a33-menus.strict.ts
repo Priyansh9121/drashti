@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from '../helpers/a11y';
 import {
+  chooseMenuItem,
   holdStill,
   importAndGetIds,
   launchApp,
@@ -241,10 +242,10 @@ test('one click outside shuts the menu and does what it pressed; on a row it onl
 
   // Black-out and its undoing act at once, as with no menu.
   await row(VIDEO).first().click({ button: 'right' });
-  await win.getByRole('button', { name: /^Black-out/u }).click();
+  await win.getByTestId('blackout-button').click();
   await expect(menu()).toHaveCount(0);
   await expect.poll(async () => (await up()).black).toBe(true);
-  await win.getByRole('button', { name: /^Black-out/u }).click();
+  await win.getByTestId('blackout-button').click();
 
   // The Library, in the top bar: one click.
   await row(VIDEO).first().click({ button: 'right' });
@@ -253,9 +254,64 @@ test('one click outside shuts the menu and does what it pressed; on a row it onl
   await expect(menu()).toHaveCount(0);
   await win.keyboard.press('Escape');
 
-  // The window itself made larger with the menu open: the menu goes, and nothing holds the window.
+  // A tool on the right, a tab of the Library, and another row's bin: one click each.
   await row(VIDEO).first().click({ button: 'right' });
+  const tool = win.locator('button[data-testid^="tool-rail-"]').first();
+  const pressed = await tool.getAttribute('aria-pressed');
+  const open = await tool.getAttribute('aria-expanded');
+  await tool.click();
+  await expect(menu()).toHaveCount(0);
+  await expect
+    .poll(async () => [await tool.getAttribute('aria-pressed'), await tool.getAttribute('aria-expanded')])
+    .not.toEqual([pressed, open]);
+  await openLibrary(win);
+  await win.getByTestId('library-tab-media').click();
+  await win.getByTestId('media-item').first().click({ button: 'right' });
   await expect(menu()).toBeVisible();
+  await win.getByTestId('library-tab-presentations').click();
+  await expect(menu()).toHaveCount(0);
+  await expect(win.getByTestId('library-tab-presentations')).toHaveAttribute('aria-selected', 'true');
+  await win.getByTestId('library-tab-media').click();
+  const files = win.getByTestId('media-item');
+  const many = await files.count();
+  await files.first().click({ button: 'right' });
+  await win.getByRole('button', { name: /^Delete “Placeholder tone/u }).click();
+  await expect(menu()).toHaveCount(0);
+  // Its bin answers at once: it asks, as the sound is in the playlist.
+  await expect(win.getByRole('alertdialog').or(win.getByRole('dialog', { name: /^Delete/u }))).toBeVisible();
+  expect(await files.count()).toBe(many);
+  await win.keyboard.press('Escape');
+  await win.keyboard.press('Escape');
+});
+
+test('the window’s own buttons and the menu bar, with a menu open: they act, and no menu is left standing', async () => {
+  const opened = async () => {
+    await row(VIDEO).first().click({ button: 'right' });
+    await expect(menu()).toBeVisible();
+  };
+  // Zoom.
+  await opened();
   await sizeOperatorWindow(app, win, { width: CI_WINDOW.width + 160, height: CI_WINDOW.height + 80 });
+  await expect(menu()).toHaveCount(0);
+  // Minimised, and back.
+  await opened();
+  const minimised = await app.evaluate(async ({ BrowserWindow }) => {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
+    w?.minimize();
+    return w !== undefined;
+  });
+  expect(minimised).toBe(true);
+  await expect(menu()).toHaveCount(0);
+  await app.evaluate(async ({ BrowserWindow }) => {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    BrowserWindow.getAllWindows()
+      .find((b) => b.webContents.getURL().includes('index.html'))
+      ?.restore();
+  });
+  // The menu bar: Help › Keyboard Shortcuts….
+  await opened();
+  await chooseMenuItem(app, 'keyboard-shortcuts');
+  await expect(win.getByTestId('keys-sheet')).toBeVisible();
   await expect(menu()).toHaveCount(0);
 });

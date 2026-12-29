@@ -8,6 +8,7 @@ import { SIMPLE_MODE_REFUSAL } from '../../../src/shared/controls/mode';
 import type { PageGlobals } from '../helpers/helpers';
 import { importAndGetIds, launchApp, operatorPage, operatorReady } from '../helpers/helpers';
 import { makeTestVideo } from '../helpers/shows/test-media';
+import { openPlaylistDoor } from '../helpers/menu-more';
 
 /*
  * A playlist's running order (alpha.22, from PLAN §7's "Print": seen, not added; the owner's "Yes, build them"),
@@ -56,6 +57,7 @@ function pdfPages(file: string): number {
 /** The open playlist's ⋯, then one of its entries. */
 async function playlistAction(win: Page, name: string): Promise<void> {
   await win.getByRole('button', { name: 'Playlist actions' }).click();
+  await openPlaylistDoor(win, 'Running order');
   await win.getByRole('menuitem', { name, exact: true }).click();
 }
 
@@ -75,6 +77,7 @@ test('Copy running order puts the open playlist’s plain lines on the clipboard
     const { id, labels } = await placeholderSabha(win, dir);
     await app.evaluate(({ clipboard }) => clipboard.writeText('Placeholder clipboard'));
     await win.getByRole('button', { name: 'Playlist actions' }).click();
+    await openPlaylistDoor(win, 'Running order');
     await win.getByRole('menuitem', { name: 'Copy running order', exact: true }).click();
     await expect(win.getByTestId('operator-notice')).toContainText(
       'Copied the running order (2 rows): paste it where you need it.',

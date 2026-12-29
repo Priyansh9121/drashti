@@ -7,6 +7,7 @@ import type { PageGlobals } from '../helpers/helpers';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, relaunchApp } from '../helpers/helpers';
 import { makeTestVideo } from '../helpers/shows/test-media';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openPlaylistDoor } from '../helpers/menu-more';
 
 const state = (win: Page) =>
   win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state);
@@ -42,8 +43,10 @@ test('Shuffle keeps one order after restart; Repeat all and automatic Next follo
     }, media);
     await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder shuffle' }).click();
     await win.getByRole('button', { name: 'Playlist actions' }).click();
+    await openPlaylistDoor(win, 'How it plays');
     await win.getByRole('menuitemcheckbox', { name: 'Shuffle', exact: true }).click();
     await win.getByRole('button', { name: 'Playlist actions' }).click();
+    await openPlaylistDoor(win, 'How it plays');
     await win.getByRole('menuitemcheckbox', { name: 'Repeat all', exact: true }).click();
     await expect(win.getByTestId('playlist-play-options')).toHaveText('Shuffled · Repeat all');
     const draw = await win.evaluate(

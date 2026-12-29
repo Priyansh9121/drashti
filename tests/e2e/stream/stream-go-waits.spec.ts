@@ -11,6 +11,7 @@ import { decodePng } from '../helpers/seeing/png-decode';
 import { letTimePass, type PageGlobals } from '../helpers/helpers';
 import { dispatch, snapshot } from '../helpers/seeing/time-bar-helpers';
 import { cueReady, setupVideoCue } from '../helpers/shows/video-cue-helpers';
+import { openPlaylistDoor } from '../helpers/menu-more';
 
 /*
  * A Go pressed while the stream's page re-primes a cue (alpha.30, the lead's ruling on U4's stream half, 17 Dec). The
@@ -278,6 +279,7 @@ test('automatic private priming retains the outgoing hall and stream picture unt
     }, ids);
     await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder automatic priming' }).click();
     await win.getByRole('button', { name: 'Playlist actions' }).click();
+    await openPlaylistDoor(win, 'How it plays');
     await win.getByRole('menuitem', { name: 'Crossfade…', exact: true }).click();
     await win.getByLabel('Crossfade seconds', { exact: true }).fill('2');
     await win.getByRole('button', { name: 'Save crossfade', exact: true }).click();

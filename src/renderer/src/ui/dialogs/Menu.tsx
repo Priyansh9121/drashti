@@ -231,15 +231,24 @@ export function Menu({
     };
     window.addEventListener('keydown', keys, true);
     window.addEventListener('blur', blur);
-    // The window made larger or smaller (its own buttons, never a press on the page): it is no longer beside its thing.
+    // The window's own buttons and the menu bar give the page no press: it is made larger or smaller, or put away, or a
+    // dialog comes over this menu.
     window.addEventListener('resize', blur);
+    document.addEventListener('visibilitychange', blur);
+    const focused = ({ target }: FocusEvent) => {
+      const over = target instanceof Element ? target.closest('[aria-modal="true"]') : null;
+      if (over && !over.contains(opener) && !ref.current?.contains(target as Node)) close.current();
+    };
+    document.addEventListener('focusin', focused);
     return () => {
       stopHearing();
       window.removeEventListener('keydown', keys, true);
       window.removeEventListener('blur', blur);
       window.removeEventListener('resize', blur);
+      document.removeEventListener('visibilitychange', blur);
+      document.removeEventListener('focusin', focused);
     };
-  }, [button]);
+  }, [button, opener]);
 
   const move = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Tab') {
