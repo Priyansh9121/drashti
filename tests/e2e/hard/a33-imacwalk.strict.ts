@@ -165,7 +165,8 @@ async function slowProcessor(app: ElectronApplication, times: number): Promise<v
       }
       setTimeout(hold, busy + 1);
     };
-    if (busy > 0) setTimeout(hold, 0);
+    // On Main's own turn, never in the middle of its timers.
+    if (busy > 0) setImmediate(hold);
   }, times - 1);
 }
 
