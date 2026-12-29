@@ -8,6 +8,7 @@ import {
   type WebFrameMain,
 } from 'electron';
 import { randomUUID } from 'node:crypto';
+import { rename, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import type { EventChannel, EventContract } from '../../shared/bridge/ipc';
 import { IPC } from '../../shared/bridge/ipc';
@@ -162,6 +163,9 @@ class NotSaved extends Error {
 export const KEEP_FREE_BYTES = 2 * 1024 ** 3;
 /** After an unexpected stop, Drashti goes live again by itself only if it starts again this soon. */
 export const RESUME_WITHIN_MS = 5 * 60 * 1000;
+/** Where what is going on is kept a second time (keepToo), and how often with nothing changed: its time matters. */
+const keptBeside = (stateFile: string) => stateFile.replace(/\.json$/u, '.kept.json');
+const KEPT_EVERY_MS = 60_000;
 /**
  * A stop yet to come by this computer's clock (alpha.31): the clock was put back since, after a power cut on a computer
  * whose battery is flat, say. This much is a clock put right; more, and nobody knows how long ago it stopped.
@@ -301,6 +305,10 @@ export class StreamService {
   private savedProfileId: string | null = null;
   /** The sound recording's file as last kept on disk. */
   private savedSound: string | null = null;
+  /** What was kept a second time (keepToo), without its time, and that time; and the writes of it, in order. */
+  private keptWhat = '';
+  private keptAt = 0;
+  private keeping = Promise.resolve();
   private profilesVersion = 0;
   /** Inside together's transaction (one inside it is part of it). */
   private keysTogether = false;
@@ -1763,9 +1771,44 @@ export class StreamService {
       const tmp = `${this.deps.stateFile}.tmp`;
       writeFileSync(tmp, JSON.stringify(state));
       renameThroughLock(tmp, this.deps.stateFile, lockWaits);
+      this.keepToo(state);
     } catch (error) {
       this.deps.log('warn', `The stream's state could not be kept: ${String(error)}`);
     }
+  }
+
+  /**
+   * The same a second time, on the disk itself before it takes its place, and off Main's thread (alpha.33; live-state.ts
+   * does so too): saveState does not wait for the disk, so the power going leaves its file empty or full of zeros, and
+   * the stream did not go on and nothing was said. Every change, and once a minute for its time.
+   */
+  private keepToo(state: SavedStream): void {
+    const { at, ...going } = state;
+    const what = JSON.stringify(going);
+    if (what === this.keptWhat && Math.abs(at - this.keptAt) < KEPT_EVERY_MS) return;
+    this.keptWhat = what;
+    this.keptAt = at;
+    const kept = keptBeside(this.deps.stateFile);
+    this.keeping = this.keeping.then(async () => {
+      try {
+        await writeFile(`${kept}.tmp`, JSON.stringify(state), { flush: true });
+        await rename(`${kept}.tmp`, kept);
+      } catch {
+        // The next look, 5 s away, keeps it.
+        this.keptWhat = '';
+      }
+    });
+  }
+
+  /** What the last run kept: its file, or, where that was torn, the one kept beside it. */
+  private lastKept(): SavedStream | null {
+    for (const file of [this.deps.stateFile, keptBeside(this.deps.stateFile)])
+      try {
+        return savedStreamSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+      } catch {
+        // None, or torn.
+      }
+    return null;
   }
 
   /**
@@ -1778,12 +1821,8 @@ export class StreamService {
    * is said once that it ended, and where it is (alpha.31).
    */
   resumeAfterStop(options: { cleanQuit: boolean }): string | null {
-    let saved: SavedStream;
-    try {
-      saved = savedStreamSchema.parse(JSON.parse(readFileSync(this.deps.stateFile, 'utf8')));
-    } catch {
-      return null;
-    }
+    const saved = this.lastKept();
+    if (!saved) return null;
     if (!saved.live && !saved.recording && saved.sound === null) return null;
     if (options.cleanQuit) {
       this.deps.log(
@@ -1805,6 +1844,7 @@ export class StreamService {
   private rewriteState(saved: SavedStream): void {
     try {
       writeFileSync(this.deps.stateFile, JSON.stringify(saved));
+      this.keepToo(saved);
     } catch {
       // Said, or read as a clean quit, next time too.
     }

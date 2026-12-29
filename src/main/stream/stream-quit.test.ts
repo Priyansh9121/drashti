@@ -414,4 +414,30 @@ describe('a start after a stop on air or recording (alpha.31: a clock set back t
       workers[0]?.exit();
     },
   );
+
+  it.each([
+    ['nothing', ''],
+    ['only zeros', '\0'.repeat(90)],
+  ])(
+    'the power went, and the disk has %s of what it saved last: on air again all the same (alpha.33)',
+    async (_what, left) => {
+      const before = service();
+      expect(before.stream.goLive()).toMatchObject({ ok: true });
+      const kept = join(dir, 'stream-state.kept.json');
+      await vi.waitFor(() => {
+        expect(JSON.parse(readFileSync(kept, 'utf8'))).toMatchObject(ON_AIR);
+      });
+      writeFileSync(join(dir, 'stream-state.json'), left);
+      const { stream, workers } = service();
+      expect(stream.resumeAfterStop({ cleanQuit: false })).toContain('It went live again by itself');
+      expect(workers).toHaveLength(1);
+      // Ended, that is kept too: a stop after it never goes on air again.
+      void stream.end();
+      await vi.waitFor(() => {
+        expect(JSON.parse(readFileSync(kept, 'utf8'))).toMatchObject({ live: false });
+      });
+      for (const worker of [...workers, ...before.workers]) worker.exit();
+      void before.stream.endForQuit();
+    },
+  );
 });
