@@ -1,13 +1,27 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type * as NodeFs from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ChildEntry, Leftovers, parsePs, parseWindows, type ProcessFacts } from './leftovers';
 
 /*
  * Programs left running by a crash (Session 31, ROB-3): only the very one written down is stopped at the
  * next start (the same id, start time and program), never a process that got its id since, never Drashti.
  */
+
+/** The files Main's thread stood still for until they were on the disk. */
+const waitedFor = vi.hoisted(() => [] as string[]);
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof NodeFs>();
+  return {
+    ...fs,
+    writeFileSync: (...args: Parameters<typeof fs.writeFileSync>) => {
+      if ((args[2] as { flush?: boolean } | undefined)?.flush === true) waitedFor.push(String(args[0]));
+      fs.writeFileSync(...args);
+    },
+  };
+});
 
 let dir = '';
 afterEach(() => {
@@ -141,6 +155,40 @@ describe('programs left running by the last run', () => {
     // Not running at all: nothing written.
     await leftovers.started(999, 'conversion');
     expect(leftovers.entries()).toEqual([]);
+  });
+
+  /** The pids another Drashti would find on the disk. */
+  const onDisk = () =>
+    (
+      JSON.parse(readFileSync(join(dir, 'started-programs.json'), 'utf8')) as { children: ChildEntry[] }
+    ).children.map((e) => e.pid);
+
+  it('never holds Main for the disk as one starts or ends: a conversion ends as a show goes up (alpha.33)', async () => {
+    const many = Array.from({ length: 40 }, (_, i) => 5000 + i);
+    const { leftovers } = setUp(new Map(many.map((pid) => [pid, { startedAt: 1_000, path: FFMPEG }])));
+    waitedFor.length = 0;
+    await Promise.all(many.map((pid) => leftovers.started(pid, 'conversion')));
+    expect(onDisk().sort()).toEqual(many);
+    // All but the last end in the same moment.
+    for (const pid of many.slice(0, -1)) leftovers.forget(pid);
+    expect(waitedFor).toEqual([]);
+    await leftovers.settled();
+    expect(onDisk()).toEqual(many.slice(-1));
+  });
+
+  it('is on the disk before Drashti has quit, whatever was still being saved', async () => {
+    const running = new Map([1, 2, 3].map((n) => [4700 + n, { startedAt: 1_000, path: FFMPEG }]));
+    const { leftovers } = setUp(running);
+    await leftovers.started(4701, 'conversion');
+    await leftovers.started(4702, 'yt-dlp');
+    leftovers.forget(4701);
+    leftovers.quitting();
+    expect(onDisk()).toEqual([4702]);
+    // Its own end comes once Drashti is quitting: nothing waits for a later moment then.
+    leftovers.forget(4702);
+    expect(onDisk()).toEqual([]);
+    await leftovers.settled();
+    expect(onDisk()).toEqual([]);
   });
 
   it('reads what macOS’s ps and Windows PowerShell say', () => {

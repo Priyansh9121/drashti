@@ -1,5 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readlinkSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { SYSTEM_HELPERS, windowsRoot } from './helper-paths';
@@ -300,10 +301,19 @@ export interface LeftoversDeps {
 export class Leftovers {
   /** Ids that ended before the system had said their start time: never written down late. */
   private readonly ended = new Set<number>();
+  /** The record, once read: the disk's follows it a moment later. */
+  private children: ChildEntry[] | null = null;
+  private unsaved = false;
+  private saving: Promise<void> | null = null;
+  private quits = false;
 
   constructor(private readonly deps: LeftoversDeps) {}
 
   private read(): ChildEntry[] {
+    return (this.children ??= this.fromDisk());
+  }
+
+  private fromDisk(): ChildEntry[] {
     try {
       if (!existsSync(this.deps.file)) return [];
       const parsed = fileSchema.safeParse(JSON.parse(readFileSync(this.deps.file, 'utf8')));
@@ -313,15 +323,64 @@ export class Leftovers {
     }
   }
 
-  private write(children: ChildEntry[]): void {
+  /**
+   * On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b). Off Main's
+   * thread (alpha.33): a conversion ends as a show goes up, and its first slide waited for the disk. One save at a time,
+   * the newest record last; as Drashti quits it is saved there and then (quitting).
+   */
+  private write(children: ChildEntry[]): Promise<void> {
+    this.children = children;
+    this.unsaved = true;
+    if (this.quits) this.writeNow();
+    else this.saving ??= this.save();
+    return this.saving ?? Promise.resolve();
+  }
+
+  private async save(): Promise<void> {
+    const tmp = `${this.deps.file}.tmp`;
+    const goesOn = () => !this.quits;
+    while (this.unsaved && goesOn()) {
+      this.unsaved = false;
+      try {
+        await writeFile(tmp, this.text(), { mode: 0o600, flush: true });
+        // Quitting meanwhile: the record saved since is the newer.
+        if (goesOn()) await rename(tmp, this.deps.file);
+      } catch (error) {
+        this.notKept(error);
+      }
+    }
+    this.saving = null;
+  }
+
+  private writeNow(): void {
+    this.unsaved = false;
     try {
-      const tmp = `${this.deps.file}.tmp`;
-      // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
-      writeFileSync(tmp, JSON.stringify({ version: 1, children }), { mode: 0o600, flush: true });
+      // Beside a save still under way, never in its file.
+      const tmp = `${this.deps.file}.quitting`;
+      writeFileSync(tmp, this.text(), { mode: 0o600, flush: true });
       renameSync(tmp, this.deps.file);
     } catch (error) {
-      this.deps.log('warn', `The list of programs Drashti started could not be kept: ${String(error)}`);
+      this.notKept(error);
     }
+  }
+
+  private text(): string {
+    return JSON.stringify({ version: 1, children: this.children ?? [] });
+  }
+
+  private notKept(error: unknown): void {
+    this.deps.log('warn', `The list of programs Drashti started could not be kept: ${String(error)}`);
+  }
+
+  /** Drashti quits: what is not on the disk yet is saved now, and so is each change after it. */
+  quitting(): void {
+    this.quits = true;
+    if (this.unsaved || this.saving) this.writeNow();
+  }
+
+  /** The saves under way, done (tests). */
+  async settled(): Promise<void> {
+    await this.saving;
   }
 
   /** The record as it is (tests). */
@@ -353,7 +412,7 @@ export class Leftovers {
       group: options.group ?? false,
       ...(options.partFile ? { partFile: options.partFile } : {}),
     };
-    this.write([...this.read().filter((e) => e.pid !== pid), entry]);
+    await this.write([...this.read().filter((e) => e.pid !== pid), entry]);
   }
 
   /** It ended (or was stopped by Drashti): forgotten. */
@@ -361,7 +420,7 @@ export class Leftovers {
     if (pid === null || pid === undefined) return;
     this.ended.add(pid);
     const children = this.read();
-    if (children.some((e) => e.pid === pid)) this.write(children.filter((e) => e.pid !== pid));
+    if (children.some((e) => e.pid === pid)) void this.write(children.filter((e) => e.pid !== pid));
   }
 
   /**
@@ -405,7 +464,8 @@ export class Leftovers {
           // Still held: the next start tries again only if it is written down again.
         }
       }
-    this.write([]);
+    this.children = [];
+    this.writeNow();
     return stopping.length;
   }
 }

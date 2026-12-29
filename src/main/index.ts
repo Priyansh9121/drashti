@@ -5914,6 +5914,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     },
   });
   leftovers.stopLeft();
+  // After everything that starts one has stopped (the stops run the last made first).
+  stops.add('programs written down', () => {
+    leftovers.quitting();
+  });
   // A deck's import cut short last time (Session 54, C review): its copies in PowerPoint's folder and its work folders.
   // Tests only (never a packaged Drashti): PowerPoint's folder is this one instead, and what the start does in it is
   // counted (globalThis.drashtiTestOfficeFolder), so a test can see a start leave it alone (Session 56).

@@ -150,6 +150,7 @@ describe('a file written rarely beside itself is on the disk before it is moved 
     expect(leftovers.entries().map((e) => e.pid)).toEqual([4242]);
     seen.steps.length = 0;
     leftovers.forget(4242);
+    await leftovers.settled();
     flushedBeforeMove(file);
     expect(leftovers.entries()).toEqual([]);
   });
