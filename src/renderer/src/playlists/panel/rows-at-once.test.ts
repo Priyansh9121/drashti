@@ -195,7 +195,8 @@ describe('rows of the open playlist', () => {
     // The two Main did can be undone, back to where it began.
     expect(useUndo.getState().stack).toHaveLength(2);
     void undoRemoval('pro');
-    expect(shown()).toBe('BCADEF');
+    // To where Main had it before that move, not to where the refused one would have put it.
+    expect(shown()).toBe('BACDEF');
     void undoRemoval('pro');
     expect(shown()).toBe('ABCDEF');
     await answer();
@@ -365,6 +366,27 @@ describe('what is added from the library', () => {
 });
 
 describe('a row moved right after another change', () => {
+  it('that added one, counts that one in, and Undo has each back in its place', async () => {
+    useLibrary.setState({
+      presentations: [{ id: 'p-X', name: 'X', slideCount: 1 } as unknown as PresentationSummary],
+    });
+    mark('B');
+    void addToOpenPlaylist([{ kind: 'presentation', presentationId: 'p-X' }]);
+    void moveItemBy('D', 1);
+    // Asked for before the list has been read again with the new row in it.
+    await answer();
+    await answer();
+    expect(main.join('')).toBe('ABXCEDF');
+    expect(shown()).toBe('ABXCEDF');
+    void undoRemoval('pro');
+    await answer();
+    expect(main.join('')).toBe('ABXCDEF');
+    void undoRemoval('pro');
+    await answer();
+    expect(main.join('')).toBe('ABCDEF');
+    expect(shown()).toBe('ABCDEF');
+  });
+
   it('that is refused, stays under the row it was put under', async () => {
     mark('A');
     void removeMarkedItems();

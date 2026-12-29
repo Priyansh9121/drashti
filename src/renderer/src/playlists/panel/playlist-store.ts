@@ -48,7 +48,7 @@ import {
 } from '../rows/row-removal';
 import { useDocs } from './docs-store';
 import { groupName, itemOrder, rowName } from '../rows/rows';
-import { addedAs, type Adding, layAdding, newAdding, placeOf, withoutAdding } from '../rows/adding';
+import { addedAs, type Adding, landed, layAdding, newAdding, placeOf, withoutAdding } from '../rows/adding';
 import {
   moveSlideWithin,
   type OwnOrder,
@@ -1069,16 +1069,14 @@ function addAtOnce(
   if (add === null) return null;
   const { key, made } = add;
   let ids: string[] = [];
+  let place = at;
   let flown = false;
   const out = change(
     rows,
     inRows(playlistId, (now) => layAdding(now, add)),
     async (truth) => {
-      const said = await api().addItems(
-        playlistId,
-        truth.of === playlistId ? placeOf(add, truth.items) : at,
-        items,
-      );
+      if (truth.of === playlistId) place = placeOf(add, truth.items);
+      const said = await api().addItems(playlistId, place, items);
       if (!said.ok) return said;
       ({ ids } = said);
       addedAs(add, ids);
@@ -1086,6 +1084,7 @@ function addAtOnce(
       return said;
     },
     {
+      done: inRows(playlistId, (now) => landed(now, add, place)),
       read: readAfterChange(),
       undo: {
         text: `Added ${describeSome(made.map(itemName), made.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`,
@@ -1373,30 +1372,36 @@ const placed =
 
 /** Items of the open playlist moved to `to` (`placed`), as one Undo step: every one back to its old place in one write. */
 function moveRows(openId: string, ids: string[], to: number, text: string) {
-  const places = usePlaylists
-    .getState()
-    .items.flatMap((i, at) => (ids.includes(i.id) ? [{ id: i.id, at }] : []));
-  const from = places.map((p) => p.at);
-  const moved = places.map((p) => p.id);
+  /** Where they stood, for Undo: as shown now, and as Main has them once it is asked. */
+  const standing = (now: readonly PlaylistItemInfo[]) =>
+    now.flatMap((i, at) => (chosen.has(i.id) ? [{ id: i.id, at }] : []));
   // Under the row it was put under, should a change made before this one be refused and its rows be back above.
   const chosen = new Set(ids);
-  const under = usePlaylists.getState().items.filter((i) => !chosen.has(i.id))[to - 1]?.id;
+  const { items } = usePlaylists.getState();
+  let places = standing(items);
+  const under = items.filter((i) => !chosen.has(i.id))[to - 1]?.id;
   const place = (now: readonly PlaylistItemInfo[]): number => {
     const at = to === 0 ? 0 : now.filter((i) => !chosen.has(i.id)).findIndex((i) => i.id === under) + 1;
     return at === 0 ? to : at;
   };
   const edit = inPlaylist(openId, (now) => placed(ids, place(now))(now));
-  const ask = (truth: Rows) => api().moveItems(openId, ids, truth.of === openId ? place(truth.items) : to);
+  const ask = (truth: Rows) => {
+    if (truth.of !== openId) return api().moveItems(openId, ids, to);
+    places = standing(truth.items);
+    return api().moveItems(openId, ids, place(truth.items));
+  };
   const move = change(rows, edit, ask, {
     read: readAfterChange(),
     undo: {
       text,
       restore: async () => {
         const readAgain = readAfterChange();
+        const from = () => places.map((p) => p.at);
+        const moved = places.map((p) => p.id);
         const back = rows.change(
-          inPlaylist(openId, placed(moved, from)),
+          inPlaylist(openId, (now) => placed(moved, from())(now)),
           async (): Promise<PlaylistResult> =>
-            (await move.answer).ok ? api().moveItems(openId, moved, from) : { ok: true, ids: [] },
+            (await move.answer).ok ? api().moveItems(openId, moved, from()) : { ok: true, ids: [] },
           {
             read: async () => {
               if (usePlaylists.getState().openId !== openId) await openPlaylist(openId);

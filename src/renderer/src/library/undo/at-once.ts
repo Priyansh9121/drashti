@@ -35,6 +35,13 @@ interface Change<R> {
   over: Promise<R | Refused>;
 }
 
+interface Then<T> {
+  done?: Edit<T>;
+  read?: () => Promise<unknown>;
+  refused?: (message: string) => void;
+  undo?: Removal;
+}
+
 export interface AtOnce<T> {
   /** What Main says it is now. */
   told: (truth: T) => void;
@@ -43,13 +50,10 @@ export interface AtOnce<T> {
   /**
    * Shows `edit`, and asks Main for it. `read`: the list read again after it. `refused`: says why it was put back.
    * `undo`: its Undo, there at once; it waits its turn behind the change it takes back. `ask` is given the list as Main
-   * has it by then, whatever became of the changes before it: a place among its rows is counted there.
+   * has it by then, whatever became of the changes before it: a place among its rows is counted there. `done`: the list
+   * once Main has done it, where Main's answer says more than `edit` knew.
    */
-  change: <R extends Answer>(
-    edit: Edit<T>,
-    ask: (truth: T) => Promise<R>,
-    then?: { read?: () => Promise<unknown>; refused?: (message: string) => void; undo?: Removal },
-  ) => Change<R>;
+  change: <R extends Answer>(edit: Edit<T>, ask: (truth: T) => Promise<R>, then?: Then<T>) => Change<R>;
 }
 
 /** `now`: what is shown; `show`: shows this instead. */
@@ -78,11 +82,7 @@ export function atOnce<T>(now: () => T, show: (list: T) => void): AtOnce<T> {
     change: <R extends Answer>(
       given: Edit<T>,
       ask: (truth: T) => Promise<R>,
-      {
-        read,
-        refused,
-        undo,
-      }: { read?: () => Promise<unknown>; refused?: (message: string) => void; undo?: Removal } = {},
+      { done, read, refused, undo }: Then<T> = {},
     ) => {
       // One of its own, for the same change made twice.
       const edit: Edit<T> = (list) => given(list);
@@ -122,7 +122,7 @@ export function atOnce<T>(now: () => T, show: (list: T) => void): AtOnce<T> {
           return said;
         }
         // Should reading it again fail, it stays as Main has it.
-        if (inTime) truth = edit(truth);
+        if (inTime) truth = (done ?? edit)(truth);
         // Done after all, once it had been put back: the list is read again, and its Undo is there.
         else if (undo) step = pushRemoval(undo);
         // Another helper had done it already: nothing to undo.

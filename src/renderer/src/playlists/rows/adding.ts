@@ -43,9 +43,7 @@ export function placeOf(add: Adding, items: readonly PlaylistItemInfo[]): number
   if (last > 0) return last;
   const under = items.findIndex((i) => i.id === add.under) + 1;
   // The row it was put under is gone meanwhile: at the end, as it is shown.
-  if (under === 0 && add.under !== null) return null;
-  // Main has those before it already, though the list has not been read again since.
-  return under + first.length;
+  return under === 0 && add.under !== null ? null : under;
 }
 
 let count = 0;
@@ -115,6 +113,19 @@ export function layAdding<T extends Laid>(now: T, add: Adding): T {
   const last = before(add).findLast((id) => there.has(id));
   const under = last ?? others.find((a) => a.key === add.follows?.key)?.under ?? add.under;
   return { ...now, adding: [...others, { ...add, under, left, has }] };
+}
+
+/** Main has them: rows like any other, before the list is read again, so a place asked for next is counted with them. */
+export function landed<T extends Laid>(now: T, add: Adding, at: number | null): T {
+  const there = new Set(now.items.map((i) => i.id));
+  const ids = idsOf.get(add.key) ?? [];
+  const rows = add.made.flatMap((row, i) => {
+    const id = ids[i];
+    return id === undefined || there.has(id) ? [] : [{ ...row, id }];
+  });
+  const items = [...now.items];
+  items.splice(at ?? items.length, 0, ...rows);
+  return { ...now, items, adding: now.adding.filter((a) => a.key !== add.key) };
 }
 
 /** Taken out again: what of it was on its way, and its rows. */
