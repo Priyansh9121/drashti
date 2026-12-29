@@ -101,6 +101,33 @@ describe('the stream worker (worker.ts)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('exits once Main has heard that the recording closed, else its last word went with it (alpha.33)', async () => {
+    const pipeline = built[0];
+    if (!pipeline) throw new Error('no pipeline');
+    vi.useFakeTimers();
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+    try {
+      port.emit('message', { data: { type: 'stop' }, ports: [] });
+      pipeline.hooks.recordClosed?.('/made-up/Placeholder.mkv', 1000);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(exit).not.toHaveBeenCalled();
+      port.emit('message', { data: { type: 'recordHeard' }, ports: [] });
+      expect(exit).toHaveBeenCalledTimes(1);
+      expect(exit).toHaveBeenCalledWith(0);
+      // Never heard (Main hangs): it exits at STOP_EXIT_MS all the same.
+      exit.mockClear();
+      port.emit('message', { data: { type: 'stop' }, ports: [] });
+      pipeline.hooks.recordClosed?.('/made-up/Placeholder.mkv', 1000);
+      await vi.advanceTimersByTimeAsync(STOP_EXIT_MS - 1);
+      expect(exit).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(exit).toHaveBeenCalled();
+    } finally {
+      exit.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('the stream service (stream-service.ts)', () => {

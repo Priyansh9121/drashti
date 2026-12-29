@@ -48,6 +48,8 @@ export type ToStreamWorker =
   | { type: 'stopRecording'; message?: string }
   /** The computer woke from sleep: the encoder watchdog's wait starts afresh (alpha.27 encwatch). */
   | { type: 'resume' }
+  /** Main has heard a `recordClosed`: the worker, stopping, exits only then. */
+  | { type: 'recordHeard' }
   /** Stop everything and exit. */
   | { type: 'stop' };
 

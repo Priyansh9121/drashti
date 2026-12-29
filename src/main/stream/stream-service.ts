@@ -1214,6 +1214,7 @@ export class StreamService {
     this.pictureWatch.newWorker();
     worker.onMessage((m) => {
       if (m.type === 'recordClosed') {
+        worker.send({ type: 'recordHeard' });
         if (this.alive.has(worker) && this.completions.closed(m.file, m.elapsedMs, worker)) this.changed();
         return;
       }

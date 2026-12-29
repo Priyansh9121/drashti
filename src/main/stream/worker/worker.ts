@@ -16,6 +16,10 @@ const send = (message: FromStreamWorker) => {
   port.postMessage(message);
 };
 
+/** Recordings closed that Main has not said it heard of: a process that exits takes what it said last with it. */
+let unheard = 0;
+let allHeard: (() => void) | null = null;
+
 const pipeline = new StreamPipeline({
   status: (status) => {
     send({ type: 'status', status });
@@ -27,7 +31,10 @@ const pipeline = new StreamPipeline({
     send({ type: 'drained', id });
   },
   freeBytesLater: freeBytesOf,
-  recordClosed: (file, elapsedMs) => send({ type: 'recordClosed', file, elapsedMs }),
+  recordClosed: (file, elapsedMs) => {
+    unheard += 1;
+    send({ type: 'recordClosed', file, elapsedMs });
+  },
   // The encoder watchdog, on the monotonic clock (alpha.27 encwatch, ./encoder-watch.ts).
   encoderWatch: { now: monotonic },
 });
@@ -65,13 +72,18 @@ port.on('message', (event) => {
     case 'resume':
       pipeline.resumed();
       return;
+    case 'recordHeard':
+      unheard -= 1;
+      if (unheard === 0) allHeard?.();
+      return;
     case 'stop':
       pipeline.stop();
       // FFmpeg gets a moment to finish. The worker exits once every FFmpeg it started has gone and the recording's file
-      // has closed, and at STOP_EXIT_MS whatever happens: by then the pipeline has killed any still running (robust27
-      // R27-1).
+      // has closed and Main has heard that it did, and at STOP_EXIT_MS whatever happens: by then the pipeline has killed
+      // any still running (robust27 R27-1).
       void pipeline.allGone().then(() => {
-        process.exit(0);
+        allHeard = () => process.exit(0);
+        if (unheard === 0) allHeard();
       });
       setTimeout(() => {
         process.exit(0);
