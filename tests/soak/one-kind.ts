@@ -444,7 +444,7 @@ export const KINDS: Record<string, Kind> = {
 };
 
 /** Chromium's own account of each process, four names deep, what is over half a megabyte. */
-async function allocated(
+export async function allocated(
   app: ElectronApplication,
   file: string,
   pids: Record<string, number>,

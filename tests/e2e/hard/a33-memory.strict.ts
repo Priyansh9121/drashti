@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_TIMER_LOOK, type TimerShow } from '../../../src/shared/messages-and-timers/timer-look';
 import { readProcesses } from '../../soak/meters';
+import { allocated } from '../../soak/one-kind';
 import { dispatch, makeClip } from '../helpers/seeing/hall-looks';
 import {
   importAndGetIds,
@@ -228,4 +229,45 @@ test('an animated timer that has gone leaves no picture of the whole screen behi
   const { canvases } = await held(hall);
   await app.close();
   expect(canvases, 'canvases off the page that still hold their picture').toEqual([]);
+});
+
+/* By hand: A33_REST=1. What stands in memory with a hall open and nothing up, by what holds it; what a clearing-up takes. */
+test('what stands at rest', async () => {
+  test.skip(process.env['A33_REST'] !== '1', 'started by hand: A33_REST=1');
+  test.setTimeout(600_000);
+  const { app, win, hall } = await hallOpen();
+  const out = mkdtempSync(join(tmpdir(), 'drashti-a33-'));
+  const look = async (what: string) => {
+    const all = await readProcesses(app);
+    console.log(
+      `REST ${what}: ${String(Math.round(all.reduce((sum, p) => sum + p.mb, 0)))} MB, ${all.map((p) => `${p.name} ${String(Math.round(p.mb))}`).join(', ')}`,
+    );
+    const big = Object.fromEntries(all.filter((p) => p.mb > 20).map((p) => [p.name, p.pid]));
+    for (const [name, parts] of Object.entries(await allocated(app, join(out, 'rest.json'), big)))
+      console.log(
+        `  ${name}: ${Object.entries(parts)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 45)
+          .map(([part, mb]) => `${part} ${mb.toFixed(1)}`)
+          .join(', ')}`,
+      );
+  };
+  await letTimePass(win, 60_000, 'all that is made ready at the start is made');
+  console.log(
+    await app.evaluate(({ webContents }) =>
+      webContents
+        .getAllWebContents()
+        .map((c) => `${String(c.getOSProcessId())} ${c.getURL().split('/').at(-1)?.split('?')[0] ?? ''}`)
+        .join('; '),
+    ),
+  );
+  await look('a minute after the hall is there');
+  const lines = await Promise.all([hall, win].map((page) => page.context().newCDPSession(page)));
+  for (const line of lines) await line.send('HeapProfiler.collectGarbage');
+  await letTimePass(win, 5000, 'cleared up');
+  await look('cleared up');
+  for (const line of lines) await line.send('Memory.simulatePressureNotification', { level: 'critical' });
+  await letTimePass(win, 10_000, 'told that memory is short');
+  await look('told that memory is short');
+  await app.close();
 });
