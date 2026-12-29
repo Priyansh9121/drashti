@@ -5,8 +5,22 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as MediaStore from '../../import/media/media-store';
 import { DisplayCopies, type DisplayDeps } from './display-copies';
 import { PLAIN, type PixelSize } from '../../../shared/slides/picture-look';
+
+/** The copies read through, whole, on Main's thread. */
+const readThrough = vi.hoisted(() => [] as string[]);
+vi.mock('../../import/media/media-store', async (original) => {
+  const store = await original<typeof MediaStore>();
+  return {
+    ...store,
+    sha256File: (path: string, signal?: AbortSignal) => {
+      readThrough.push(path);
+      return store.sha256File(path, signal);
+    },
+  };
+});
 
 const SHA = 'aa'.repeat(32);
 const png = (width: number, height: number, animated = false) => {
@@ -387,6 +401,49 @@ describe('original-preserving display copies', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it('reads each copy through once: not again at each Clear, nor at each change of the library (alpha.33)', async () => {
+    const t = setup();
+    mkdirSync(join(t.dir, 'display'));
+    const copyOf = (sha256: string) => join(t.dir, `display/v1-${sha256}-1920x1080.png`);
+    const old = ['aa', 'bb', 'cc', 'dd'].map((two) => {
+      const sha256 = two.repeat(32);
+      const path = `aa/${sha256}.png`;
+      writeFileSync(join(t.dir, path), png(6144, 3456));
+      writeFileSync(copyOf(sha256), png(1920, 1080));
+      return { path, sha256 };
+    });
+    readThrough.length = 0;
+    // An import that finishes file after file, then an evening of Clear.
+    await Promise.all(Array.from({ length: 20 }, () => t.copies.refresh(old)));
+    for (let i = 0; i < 20; i++) await t.copies.refresh(old);
+    expect(readThrough.length).toBe(4);
+    // One written over since, its size the same, is read again; so what it holds now is what a node is told.
+    const again = png(1920, 1080);
+    again[24] = 16;
+    writeFileSync(copyOf(SHA), again);
+    await t.copies.refresh(old);
+    expect(readThrough.slice(4)).toEqual([expect.stringContaining(SHA)]);
+    expect(t.copies.ready(SHA)?.hash).toBe(createHash('sha256').update(again).digest('hex'));
+  });
+  it('goes through the pictures once for all that asked meanwhile, by the newest list (alpha.33)', async () => {
+    const t = setup(png(640, 480));
+    const through: number[] = [];
+    const listOf = (count: number) => {
+      const list = Array.from({ length: count }, () => t.candidate);
+      const each = list[Symbol.iterator].bind(list);
+      list[Symbol.iterator] = () => {
+        through.push(count);
+        return each();
+      };
+      return list;
+    };
+    const first = t.copies.refresh(listOf(200));
+    await vi.waitFor(() => expect(through).toEqual([200]));
+    for (let count = 1; count <= 30; count++) void t.copies.refresh(listOf(count));
+    await first;
+    await t.copies.idle();
+    expect(through).toEqual([200, 30]);
   });
   it('will not read a candidate outside the owned media folder', async () => {
     const t = setup();

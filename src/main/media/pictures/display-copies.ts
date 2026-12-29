@@ -111,6 +111,13 @@ export class DisplayCopies {
   } | null = null;
   private stopped = false;
   private sweeping: Promise<void> = Promise.resolve();
+  /** What the next sweep goes through, while one waits its turn: the newest list, once for all that asked (alpha.33). */
+  private toSweep: readonly DisplayCandidate[] | null = null;
+  /**
+   * What the disk said of each copy as it was read through. Every Clear and every change of the library asks for a sweep,
+   * and each read every copy through again on Main's thread: hundreds of megabytes, for nothing (alpha.33).
+   */
+  private readonly checked = new WeakMap<DisplayFile, string>();
   /**
    * The screens' sizes, read once for the sweeps (alpha.31): asked again for each of 2,000 pictures, they took the main
    * process 0.7 s on a fast Mac. Every change of a screen asks for a sweep, and that forgets them: the sweep under way
@@ -166,6 +173,12 @@ export class DisplayCopies {
       if (!place?.inside) return null;
       const info = await stat(place.path);
       if (!info.isFile() || info.size > MAX_COPY_BYTES) return null;
+      const known = this.files.get(`${candidate.sha256}/${key}`);
+      const asRead = [info.ino, info.size, info.mtimeMs, info.ctimeMs].join(' ');
+      if (known && this.checked.get(known) === asRead) {
+        valid = true;
+        return known;
+      }
       const actual = await readPictureHeader(place.path);
       if (
         !actual ||
@@ -177,13 +190,13 @@ export class DisplayCopies {
         return null;
       const { sha256: hash, bytes } = await sha256File(place.path);
       const file = { key, ...size, path: relative, hash, bytes, ext: header.type };
-      const previous = this.files.get(`${candidate.sha256}/${key}`);
       this.files.set(`${candidate.sha256}/${key}`, file);
+      this.checked.set(file, asRead);
       const largest = this.latest.get(candidate.sha256);
       if (!largest || file.width * file.height >= largest.width * largest.height)
         this.latest.set(candidate.sha256, file);
       valid = true;
-      if (previous?.hash !== file.hash) {
+      if (known?.hash !== file.hash) {
         if (swept) this.foundOne();
         else this.deps.changed();
       }
@@ -567,9 +580,14 @@ export class DisplayCopies {
   refresh(candidates: readonly DisplayCandidate[]): Promise<void> {
     this.warm();
     this.sweepTargets = null;
+    const waits = this.toSweep !== null;
+    this.toSweep = candidates;
+    if (waits) return this.sweeping;
     this.sweeping = this.sweeping
       .then(async () => {
-        for (const candidate of candidates) {
+        const now = this.toSweep ?? [];
+        this.toSweep = null;
+        for (const candidate of now) {
           if (this.stopped || this.deps.canWork?.() === false) break;
           await this.prepare(candidate, undefined, true, (this.sweepTargets ??= this.deps.targets()));
         }
