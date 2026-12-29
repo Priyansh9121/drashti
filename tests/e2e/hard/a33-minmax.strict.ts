@@ -281,6 +281,7 @@ async function whereTo(
       included_categories: [
         'devtools.timeline',
         'disabled-by-default-devtools.timeline',
+        'disabled-by-default-devtools.timeline.invalidationTracking',
         'cc',
         'viz',
         'gpu',
@@ -334,7 +335,19 @@ async function whereTo(
       .map((e) => [`${String(e.pid)}/${String(e.tid)}`, String(e.args['name'])]),
   );
   const traced = new Map<string, number>();
+  /** Why parts of the page were styled or laid out anew, and how many parts at each. */
+  const why = new Map<string, number>();
+  let styled = 0;
   for (const e of traceEvents) {
+    const data = (e.args['data'] ?? e.args['beginData'] ?? {}) as Record<string, unknown>;
+    if (e.name.endsWith('InvalidationTracking')) {
+      const key = [e.name, data['reason'], data['extraData'], data['nodeName']]
+        .map(String)
+        .join(' | ')
+        .slice(0, 170);
+      why.set(key, (why.get(key) ?? 0) + 1);
+    }
+    if (e.name === 'UpdateLayoutTree') styled += Number(e.args['elementCount'] ?? 0);
     if (e.ph !== 'X') continue;
     const key = `${e.name} [${threads.get(`${String(e.pid)}/${String(e.tid)}`) ?? '?'}]`;
     traced.set(key, (traced.get(key) ?? 0) + (e.dur ?? 0) / 1000);
@@ -344,6 +357,11 @@ async function whereTo(
     ...top(own, 22),
     '  with what it called:',
     ...top(whole, 45),
+    `  parts styled anew: ${String(styled)}, and why:`,
+    ...[...why]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 40)
+      .map(([name, n]) => `${String(n)} ${name}`),
     '  the browser:',
     ...top(traced, 45),
   ];
@@ -445,6 +463,8 @@ for (const name of wanted) {
           if (next < 0) unasked++;
           else at = next;
         }
+        if (unasked > 0)
+          console.log(`took ${JSON.stringify(seen.slice(0, 3))} asked ${JSON.stringify(places.slice(0, 3))}`);
         const by = (key: string) => (done[key] ?? 0) - (before[key] ?? 0);
         const steps = Math.max(1, places.length);
         const line = {
