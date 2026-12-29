@@ -61,24 +61,38 @@ export interface Hall {
   close: () => Promise<void>;
 }
 
+/** Another room than the longest sabha's: no stage, a window of another size at so many pixels to a point. */
+export interface Room {
+  stage?: boolean;
+  window?: { width: number; height: number };
+  scale?: number;
+}
+
 /** The app with its hall, its stage and its stream, and a small library of `media` (x3's evening's files). */
-export async function smallHall(media: string, stream: boolean): Promise<Hall> {
+export async function smallHall(media: string, stream: boolean, room: Room = {}): Promise<Hall> {
   const ffmpeg = testFfmpeg();
   if (ffmpeg === null) throw new Error('no FFmpeg');
   const port = await freePort();
   const receiver = youtube(ffmpeg, port);
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_EXTRA_DISPLAYS: '2',
-    DRASHTI_TEST_NETWORK_LOCAL: '1',
-    DRASHTI_TEST_MOTION_AT_START: 'lively',
-  });
+  const roles = room.stage === false ? (['audience'] as const) : (['audience', 'stage'] as const);
+  const { app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_EXTRA_DISPLAYS: '2',
+      DRASHTI_TEST_NETWORK_LOCAL: '1',
+      DRASHTI_TEST_MOTION_AT_START: 'lively',
+      ...(room.scale ? { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' } : {}),
+    },
+    undefined,
+    {},
+    room.scale ? [`--force-device-scale-factor=${String(room.scale)}`] : [],
+  );
   const win = await operatorPage(app);
   await operatorReady(win);
-  await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+  await sizeOperatorWindow(app, win, room.window ?? { width: 1440, height: 860 });
   win.setDefaultTimeout(15_000);
   const displays = await testDisplays(win);
-  for (const [i, role] of (['audience', 'stage'] as const).entries())
+  for (const [i, role] of roles.entries())
     await win.evaluate(
       async ({ role, display }) => {
         const d = (globalThis as PageGlobals).drashti;
@@ -92,7 +106,7 @@ export async function smallHall(media: string, stream: boolean): Promise<Hall> {
       },
       { role, display: displays[i]?.id ?? -1 },
     );
-  for (let i = 0; i < 120 && outputPages(app).length < 2; i++) await sleep(250);
+  for (let i = 0; i < 120 && outputPages(app).length < roles.length; i++) await sleep(250);
   const pages: Record<string, Page> = { operator: win };
   for (const page of outputPages(app)) {
     await outputReady(page);
