@@ -32,7 +32,7 @@ import {
 } from '../../../../shared/playlists/repeat';
 import { keepList, keepSame } from '../../library/undo/keep-same';
 import { libraryTold, mediaAfterChange, shownEarly } from '../../library/list/library-store';
-import { type AtOnce, atOnce, backIn, NO_ANSWER } from '../../library/undo/at-once';
+import { type AtOnce, atOnce, backIn, NO_ANSWER, type Then } from '../../library/undo/at-once';
 import { changesMade, describeSome, inParts, pushRemoval, type UndoAnswer } from '../../library/undo/undo';
 import { dustAway31, gatherBack31 } from '../../motion/showpieces/dust';
 import { flyToPlaylist31, flyToRows31, type TakeOff31, takeOff31 } from '../../motion/cards/fly';
@@ -263,13 +263,13 @@ const inNodes =
   (edit: (nodes: ShownNode[]) => ShownNode[]) =>
   ({ tree, templates }: Nodes): Nodes => ({ tree: edit(tree), templates: edit(templates) });
 
-type Then = Omit<Parameters<typeof rows.change>[2] & object, 'refused'> & { refused?: () => void };
+type After<T> = Omit<Then<T>, 'refused'> & { refused?: () => void };
 /** `list.change`, with why it was put back said where the playlists say it. */
 function change<T>(
   list: AtOnce<T>,
   edit: (now: T) => T,
   ask: (truth: T) => Promise<PlaylistResult>,
-  { refused, ...then }: Then,
+  { refused, ...then }: After<T>,
 ) {
   const made = list.change(edit, ask, {
     ...then,

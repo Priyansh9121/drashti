@@ -35,7 +35,8 @@ interface Change<R> {
   over: Promise<R | Refused>;
 }
 
-interface Then<T> {
+/** What goes with a change: see `change`. */
+export interface Then<T> {
   done?: Edit<T>;
   read?: () => Promise<unknown>;
   refused?: (message: string) => void;
