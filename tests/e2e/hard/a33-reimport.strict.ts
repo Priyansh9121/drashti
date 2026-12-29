@@ -188,7 +188,8 @@ test('a trimmed video deleted and added again plays whole at once by its new nam
   await chooseMenuItem(app, 'undo');
   await expect(rows(win)).toHaveText([/Placeholder old name/u]);
   expect(await names(win)).toEqual([OLD]);
-  expect(await markers(win, now)).toMatchObject(trim);
+  // One trim for a video wherever it is set (alpha.33): Edit video's was the last.
+  expect(await markers(win, now)).toMatchObject({ ...trim, startMs: 3000, endMs: 8000 });
   expect(await edit(win, now)).toMatchObject({
     ok: true,
     edit: { recipe: { trim: { startMs: 3000, endMs: 8000 } } },

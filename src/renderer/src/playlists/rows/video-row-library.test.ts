@@ -291,7 +291,7 @@ describe('Delete on a video row', () => {
   it('has the rows out of the list before the Library has answered, and Undo has them back as soon (alpha.33)', async () => {
     let answer = () => undefined as unknown;
     const { media } = window.drashti;
-    const { remove } = media;
+    const remove = media.remove.bind(media);
     media.remove = (ids) =>
       new Promise((resolve) => {
         answer = () => void remove(ids).then(resolve);
