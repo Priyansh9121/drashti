@@ -137,3 +137,29 @@ describe('an answer on its way (F5’s NIT 3)', () => {
     expect(shown()['F']).toEqual(first('F'));
   });
 });
+
+describe('a long playlist (alpha.33)', () => {
+  // More than 500 in one request are refused (main/playlists/playlist-ipc.ts), and every card had its icon alone.
+  const LONG = Array.from({ length: 1200 }, (_, n) => `L${String(n)}`);
+
+  it('has every card’s picture, main never asked to read more than a few in one request', async () => {
+    wantSlides(LONG);
+    for (let n = 0; n < 1200 && Object.keys(shown()).length < LONG.length; n++) await settle();
+    expect(Object.keys(shown())).toHaveLength(1200);
+    expect(shown()['L1199']).toEqual(first('L1199'));
+    expect(Math.max(...asks.map((ids) => ids.length))).toBeLessThanOrEqual(10);
+    expect(new Set(asks.flat()).size, 'each asked for once').toBe(asks.flat().length);
+  });
+
+  it('left for another playlist, asks for no more of its own, and for all that are left once it is open again', async () => {
+    held = [];
+    wantSlides(LONG);
+    wantSlides(['A', 'Z']);
+    await letGo();
+    expect(asks.flat().filter((id) => id.startsWith('L')).length).toBe(10);
+    expect(Object.keys(shown()).sort()).toEqual(['A', 'Z']);
+    wantSlides(LONG.slice(0, 30));
+    for (let n = 0; n < 10; n++) await settle();
+    expect(Object.keys(shown())).toHaveLength(30);
+  });
+});

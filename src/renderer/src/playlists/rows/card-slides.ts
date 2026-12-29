@@ -30,16 +30,23 @@ function take(found: Record<string, RenderSlide | null>): void {
   if (next) useCardSlides.setState({ slides: next });
 }
 
-function ask(ids: string[]): void {
-  if (ids.length === 0) return;
+/**
+ * As many as one request names: main reads each one's slides for it, and a press of Next waits for the request to end.
+ * More than 500 were refused, and every card of a long playlist had its icon alone (alpha.33).
+ */
+const AT_ONCE = 10;
+
+async function ask(ids: string[]): Promise<void> {
   for (const id of ids) asking.add(id);
-  const done = () => {
-    for (const id of ids) asking.delete(id);
-  };
-  void window.drashti.playlists.firstSlides(ids).then((found) => {
-    done();
-    take(found);
-  }, done);
+  for (let at = 0; at < ids.length; at += AT_ONCE) {
+    const part = ids.slice(at, at + AT_ONCE);
+    // Let go meanwhile (another playlist opened): not read.
+    const shown = part.filter((id) => wanted.has(id));
+    const found =
+      shown.length > 0 ? await window.drashti.playlists.firstSlides(shown).catch(() => null) : null;
+    for (const id of part) asking.delete(id);
+    if (found) take(found);
+  }
 }
 
 /** The open playlist's cards: their pictures read, those of a playlist no longer open let go. */
@@ -48,7 +55,7 @@ export function wantSlides(ids: readonly string[]): void {
     watching = true;
     window.drashti.library.onChanged((what, named) => {
       if (what !== 'presentations') return;
-      ask([...wanted].filter((id) => !asking.has(id) && (named === undefined || named.includes(id))));
+      void ask([...wanted].filter((id) => !asking.has(id) && (named === undefined || named.includes(id))));
     });
   }
   wanted = new Set(ids);
@@ -57,5 +64,5 @@ export function wantSlides(ids: readonly string[]): void {
     useCardSlides.setState({
       slides: Object.fromEntries(Object.entries(slides).filter(([id]) => wanted.has(id))),
     });
-  ask([...wanted].filter((id) => !Object.hasOwn(slides, id) && !asking.has(id)));
+  void ask([...wanted].filter((id) => !Object.hasOwn(slides, id) && !asking.has(id)));
 }
