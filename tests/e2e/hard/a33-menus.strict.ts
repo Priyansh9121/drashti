@@ -110,14 +110,14 @@ test('a video’s row by the mouse: six entries, everything else one step behind
   await expect.poll(entries).toEqual(FIRST);
   await expect(menu().getByRole('menuitem', { name: /^When it ends/u })).toContainText('Wallpaper');
   await inWindow(menu());
-  await picture('video-row');
   await expectNoSeriousA11yIssues(win, 'a video row’s menu', '[role="menu"]');
+  await picture('video-row');
 
   await openMore(win);
   await expect.poll(async () => (await entries()).toSorted()).toEqual(RARE.toSorted());
   await inWindow(menu());
-  await picture('video-row-more');
   await expectNoSeriousA11yIssues(win, 'a video row’s More', '[role="menu"]');
+  await picture('video-row-more');
   await menu().getByTestId('menu-back').click();
   await expect.poll(entries).toEqual(FIRST);
 
