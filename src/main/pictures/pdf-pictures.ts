@@ -310,6 +310,9 @@ export class PdfPictures {
     // A flow's page is the whole of each page, drawn as a part is (its own shape, on its own white).
     const part: PagePart | undefined = flow ? { x: 0, y: 0, w: 1, h: 1 } : onePart;
     const started = Date.now();
+    // One copy in Main for all the windows (each is sent its own), by itself: a small file's buffer shares its memory.
+    const whole = data.byteLength === data.buffer.byteLength;
+    const bytes = whole ? new Uint8Array(data.buffer) : new Uint8Array(data);
     // Several at once only while nothing is on the screens or the stream (Session 56), and a document not too big.
     // A part of a page (Make a slide…) and a reading's few pages: one window.
     const atOnce =
@@ -345,7 +348,7 @@ export class PdfPictures {
         finish({ ok: false, message: 'Cancelled.' });
       };
       const jobFor = (share?: PageShare): PictureJob => ({
-        data: new Uint8Array(data),
+        data: bytes,
         width,
         height,
         maxPages: flow ? flow.maxPages : part ? 1 : MAX_PICTURE_PAGES,
