@@ -281,6 +281,9 @@ function clipOf(m: PptxMedia, durationMs: number | null): { startMs: number; end
   return { startMs: m.trim.startMs, endMs };
 }
 
+/** The furthest a stored box may be off its slide (deck-schema.ts): one parked past it never costs its slide's clicks. */
+const near = (share: number) => Math.min(10, Math.max(-10, share));
+
 /** A deck's own media retains the same trims, poster, fades and across-slide rules in either playback path. */
 function sourceMedia(
   m: PptxMedia,
@@ -302,7 +305,7 @@ function sourceMedia(
   return {
     kind: m.kind,
     mediaId,
-    box: m.box,
+    box: { x: near(m.box.x), y: near(m.box.y), w: near(m.box.w), h: near(m.box.h) },
     ...(poster ? { posterId: refs.ref(poster, 'image', `${sourcePath}#${m.poster ?? ''}`) } : {}),
     ...(clip ? { clip } : {}),
     loop: m.loop,

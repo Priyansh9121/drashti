@@ -212,6 +212,12 @@ describe('one part of a deck gone wrong costs that part, never the deck', () => 
     expect(made.slides.map((s) => s.slide.deck?.motion?.stepsMs.length)).toEqual([4, 1]);
   });
 
+  it('a video parked far off its slide never costs the slide its clicks', async () => {
+    const far = video.replace('<a:off x="0" y="0"/>', '<a:off x="1000000000" y="-1000000000"/>');
+    const made = await importDeck(zip(await deck(far)));
+    expect(made.slides[1]?.slide.deck).toMatchObject({ media: [{ box: { x: 10, y: -10 } }] });
+  });
+
   it('a slide hidden with show="false", as other programs write it, is never shown', async () => {
     for (const hidden of ['show="0"', 'show="false"']) {
       const made = await importDeck(zip(await deck('', hidden)));
