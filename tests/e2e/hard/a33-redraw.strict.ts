@@ -377,12 +377,17 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
       () => tab.click(),
       () => expect(win.getByTestId('presentation-row').first()).toBeVisible(),
     );
-    const deck = win.getByTestId('presentation-row').first();
+    // By its name: the list draws those near sight alone, and the first of them is another once it has moved.
+    const called =
+      /Placeholder deck \d+/u.exec(
+        (await win.getByTestId('presentation-row').allTextContents()).join(' '),
+      )?.[0] ?? '';
+    const deck = win.getByTestId('presentation-row').filter({ hasText: called });
     await act(
       'a presentation opened',
       { drawn: 1500, styled: 6000 },
       () => deck.click(),
-      () => expect(deck.first()).toBeVisible(),
+      () => expect(deck).toHaveAttribute('aria-current', 'true'),
     );
     await act(
       'a presentation added to the playlist',
