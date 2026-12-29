@@ -9,12 +9,14 @@ import type {
   ImportResult,
   ImportRunSummary,
 } from '../../../../shared/library/import';
+import type { RemoveResult } from '../../../../shared/library/library';
 import { itemsMadeBy } from '../../../../shared/playlists/import-items';
 import { onRowsGiven } from './coming-store';
 import type { NewItem } from '../../../../shared/playlists/playlists';
 import type { UsedIn } from '../../../../shared/video-and-sound/media-removal';
 import { getCurrentEngineState } from '../../engine/engine-store';
 import { somethingLive } from '../../engine/something-live';
+import { useNotice } from '../../operator/actions';
 import { leaveToday } from '../../operator/today/today-store';
 import { openImportDestination, usePlaylists } from '../../playlists/panel/playlist-store';
 import { showImportFailures, showImportNotice, showRefusedImports } from './import-notices';
@@ -23,12 +25,14 @@ import {
   chooseNothing,
   clickPresentation,
   leaveItem,
+  listedPresentations,
   loadLibrary,
   selectPresentation,
   showItem,
   useLibrary,
 } from '../list/library-store';
-import { describeSome, pushRemoval, type UndoAnswer } from '../undo/undo';
+import { backIn } from '../undo/at-once';
+import { describeSome } from '../undo/undo';
 import { dustAway31, gatherBack31 } from '../../motion/showpieces/dust';
 import { burst31 } from '../../motion/showpieces/burst';
 import { flownSince31, takeOff31 } from '../../motion/cards/fly';
@@ -398,21 +402,45 @@ export function cancelRemoval(): void {
 export async function confirmRemoval(): Promise<void> {
   const pending = useImports.getState().confirmRemove;
   if (!pending) return;
+  const { ids, names, fromItem } = pending;
+  const { presentations: all, marked, anchorId } = useLibrary.getState();
+  const gone = new Set(ids);
   useImports.setState({ confirmRemove: null });
-  const asked = window.drashti.library.removePresentations(pending.ids);
-  dustAway31(pending.ids);
-  const result = await asked;
-  if (result.ok && result.ids.length > 0) {
-    const ids = result.ids;
-    const { fromItem } = pending;
-    pushRemoval({
-      text: `Deleted ${describeSome(pending.names, ids.length, 'presentation')}`,
-      restore: () => restorePresentations(ids, fromItem),
-    });
-    // Deleted from the middle (Session 50): it shows nothing chosen, as before anything is picked.
-    if (pending.closes && ids.includes(useLibrary.getState().selectedId ?? '')) chooseNothing();
-  }
-  await loadLibrary();
+  dustAway31(ids);
+  const out = listedPresentations.change(
+    (now) => now.filter((p) => !gone.has(p.id)),
+    () => window.drashti.library.removePresentations(ids),
+    {
+      read: loadLibrary,
+      refused: (text) => {
+        useNotice.setState({ text });
+        useLibrary.setState((s) => (s.marked.length === 0 ? { marked, anchorId } : s));
+      },
+      undo: {
+        text: `Deleted ${describeSome(names, ids.length, 'presentation')}`,
+        restore: async () => {
+          gatherBack31(ids);
+          const back = await listedPresentations.change(
+            backIn(all, gone),
+            async (): Promise<RemoveResult> => {
+              const removed = await out.answer;
+              return removed.ok
+                ? window.drashti.library.restorePresentations([...removed.ids])
+                : { ok: true, ids: [] };
+            },
+            { read: loadLibrary },
+          ).over;
+          if (back.ok) await chooseRestored([...back.ids], fromItem);
+          else await loadLibrary();
+          return back;
+        },
+      },
+    },
+  );
+  const said = await out.answer;
+  // Deleted from the middle (Session 50): it shows nothing chosen, as before anything is picked.
+  if (pending.closes && said.ok && said.ids.includes(useLibrary.getState().selectedId ?? '')) chooseNothing();
+  await out.over;
 }
 
 /** Is this card in the playlist open now (not closed, nor taken out of it, since)? */
@@ -422,23 +450,18 @@ function cardOpen(card: PresentationCard): boolean {
 }
 
 /**
- * Undo for a removal: bring the presentations back and select them. Deleted from a playlist's card (Session 51),
- * the middle shows that card again while its playlist is open with it, so a slide clicked there plays in the
- * playlist, as before; otherwise the presentation, as the library's trash leaves it.
+ * After Undo of a removal: the presentations back are chosen. Deleted from a playlist's card (Session 51), the middle
+ * shows that card again while its playlist is open with it, so a slide clicked there plays in the playlist, as before;
+ * otherwise the presentation, as the library's trash leaves it.
  */
-async function restorePresentations(ids: string[], fromItem?: PresentationCard): Promise<UndoAnswer> {
-  gatherBack31(ids);
-  const result = await window.drashti.library.restorePresentations(ids);
-  if (!result.ok) return result;
-  await loadLibrary();
-  const [first] = result.ids;
-  if (first === undefined) return result;
+async function chooseRestored(ids: string[], fromItem?: PresentationCard): Promise<void> {
+  const [first] = ids;
+  if (first === undefined) return;
   if (fromItem && cardOpen(fromItem)) {
     await showItem(fromItem);
-    return result;
+    return;
   }
   leaveItem();
-  useLibrary.setState({ marked: result.ids, anchorId: first });
+  useLibrary.setState({ marked: ids, anchorId: first });
   await selectPresentation(first);
-  return result;
 }

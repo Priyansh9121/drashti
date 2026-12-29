@@ -134,3 +134,20 @@ export function atOnce<T>(now: () => T, show: (list: T) => void): AtOnce<T> {
     },
   };
 }
+
+/** What `all` had that is `gone`, and is not in `now`, each back after the one it followed. */
+export function backIn<T extends { id: string }>(all: readonly T[], gone: ReadonlySet<string>) {
+  return (now: T[]): T[] => {
+    const there = new Set(now.map((i) => i.id));
+    const list = [...now];
+    let before: string | null = null;
+    for (const row of all) {
+      if (gone.has(row.id) && !there.has(row.id)) {
+        list.splice(list.findIndex((i) => i.id === before) + 1, 0, row);
+        there.add(row.id);
+      }
+      if (there.has(row.id)) before = row.id;
+    }
+    return list;
+  };
+}

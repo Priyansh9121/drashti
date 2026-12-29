@@ -1,11 +1,13 @@
 import { create } from 'zustand';
+import type { RemoveResult } from '../../../../shared/library/library';
 import type { MediaUsage } from '../../../../shared/video-and-sound/media-removal';
 import { usageLines } from '../../../../shared/video-and-sound/media-removal';
 import { useNotice } from '../../operator/actions';
 import { readAfterChange } from '../../playlists/panel/playlist-store';
 import { ConfirmDialog } from '../../ui/dialogs/Dialog';
-import { mediaAfterChange, useMedia } from './library-store';
-import { describeSome, pushRemoval } from '../undo/undo';
+import { listedMedia, mediaAfterChange, useMedia } from './library-store';
+import { backIn } from '../undo/at-once';
+import { describeSome } from '../undo/undo';
 import { dustAway31, gatherBack31 } from '../../motion/showpieces/dust';
 import { ownNames } from '../../ui/own-names';
 
@@ -45,41 +47,42 @@ function readAllAfter(): () => Promise<unknown> {
   return () => Promise.all([media(), playlists()]);
 }
 
-async function confirm(pending: Pending): Promise<void> {
+async function confirm({ ids, names }: Pending): Promise<void> {
   usePending.setState({ pending: null });
-  const readAgain = readAllAfter();
-  const asked = window.drashti.media.remove(pending.ids);
-  dustAway31(pending.ids);
-  const result = await asked;
-  if (!result.ok) {
-    useNotice.setState({ text: result.message });
-    return;
-  }
-  // They leave the list at once: what is read again for the rest comes after.
-  const gone = new Set(result.ids);
-  useMedia.setState((s) => {
-    const marked = s.marked.filter((id) => !gone.has(id));
-    // The one last clicked, while it is one of the chosen ones left: no longer "just taken out" of those that went.
-    const media = s.media.filter((m) => !gone.has(m.id));
-    return {
-      media,
-      marked,
-      anchorId: s.anchorId !== null && marked.includes(s.anchorId) ? s.anchorId : null,
-    };
-  });
-  const { ids } = result;
-  // Before the lists are read again: an Undo pressed meanwhile took back the change before this one (alpha.31).
-  pushRemoval({
-    text: `Deleted ${describeSome(pending.names, ids.length, 'media file')}`,
-    restore: async () => {
-      gatherBack31(ids);
-      const again = readAllAfter();
-      const back = await window.drashti.media.restore(ids);
-      await again();
-      return back;
+  const { media: all, marked, anchorId } = useMedia.getState();
+  const gone = new Set(ids);
+  dustAway31(ids);
+  // They leave the list at once, and Undo is there at once: pressed meanwhile, it took back the change before (alpha.31).
+  const out = listedMedia.change(
+    (now) => now.filter((m) => !gone.has(m.id)),
+    () => window.drashti.media.remove(ids),
+    {
+      read: readAllAfter(),
+      refused: (text) => {
+        useNotice.setState({ text });
+        useMedia.setState((s) => (s.marked.length === 0 ? { marked, anchorId } : s));
+      },
+      undo: {
+        text: `Deleted ${describeSome(names, ids.length, 'media file')}`,
+        restore: () => {
+          gatherBack31(ids);
+          return listedMedia.change(
+            backIn(all, gone),
+            async (): Promise<RemoveResult> => {
+              const removed = await out.answer;
+              return removed.ok ? window.drashti.media.restore([...removed.ids]) : { ok: true, ids: [] };
+            },
+            { read: readAllAfter() },
+          ).over;
+        },
+      },
     },
-  });
-  await readAgain();
+  );
+  // The one last clicked, while it is one of the chosen ones left: no longer "just taken out" of those that went.
+  useMedia.setState((s) => ({
+    anchorId: s.anchorId !== null && s.marked.includes(s.anchorId) ? s.anchorId : null,
+  }));
+  await out.over;
 }
 
 export function cancelMediaRemoval(): void {

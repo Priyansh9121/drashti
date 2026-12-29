@@ -31,8 +31,8 @@ import {
   type RepeatSettings,
 } from '../../../../shared/playlists/repeat';
 import { keepList, keepSame } from '../../library/undo/keep-same';
-import { libraryTold, mediaAfterChange } from '../../library/list/library-store';
-import { type AtOnce, atOnce } from '../../library/undo/at-once';
+import { libraryTold, mediaAfterChange, shownEarly } from '../../library/list/library-store';
+import { type AtOnce, atOnce, backIn } from '../../library/undo/at-once';
 import { changesMade, describeSome, inParts, pushRemoval, type UndoAnswer } from '../../library/undo/undo';
 import { dustAway31, gatherBack31 } from '../../motion/showpieces/dust';
 import { flyToPlaylist31, flyToRows31, type TakeOff31, takeOff31 } from '../../motion/cards/fly';
@@ -414,7 +414,7 @@ export function watchPlaylists(): void {
     if (selectedId !== null && isRepeatId(selectedId)) void selectPresentation(selectedId);
   });
   useLibrary.subscribe((s, before) => {
-    if (s.presentations === before.presentations) return;
+    if (s.presentations === before.presentations || shownEarly()) return;
     // Read again already since the change that brought this list: the playlists' own word of it came first.
     if (
       libraryTold() > 0 &&
@@ -1536,23 +1536,6 @@ export async function createSmartPlaylist(): Promise<void> {
   if (!id) return;
   await loadTree();
   await openPlaylist(id);
-}
-
-/** What `all` had that is `gone`, and is not in `now`, each back after the one it followed. */
-function backIn<T extends { id: string }>(all: readonly T[], gone: ReadonlySet<string>) {
-  return (now: T[]): T[] => {
-    const there = new Set(now.map((i) => i.id));
-    const list = [...now];
-    let before: string | null = null;
-    for (const row of all) {
-      if (gone.has(row.id) && !there.has(row.id)) {
-        list.splice(list.findIndex((i) => i.id === before) + 1, 0, row);
-        there.add(row.id);
-      }
-      if (there.has(row.id)) before = row.id;
-    }
-    return list;
-  };
 }
 
 /** Undo of rows taken out: back in their playlist, which opens again. */

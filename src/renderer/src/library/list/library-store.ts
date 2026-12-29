@@ -4,6 +4,7 @@ import type { MediaSummary, PlaylistItemInfo } from '../../../../shared/playlist
 import type { SearchHit, SearchResult } from '../../../../shared/library/search';
 import { isRepeatId } from '../../../../shared/playlists/repeat';
 import { isPassageId } from '../../../../shared/library/shastra';
+import { atOnce } from '../undo/at-once';
 import { keepList, keepRows, keepSame } from '../undo/keep-same';
 import { keepSlides } from '../undo/keep-slides';
 import { applyFilters, useFilters } from './kirtan-filter';
@@ -197,16 +198,34 @@ export function clickPresentation(id: string, mods: { toggle: boolean; range: bo
   void selectPresentation(id);
 }
 
+/** Whether the list changes now only for what is on its way to Main (at-once.ts): nothing need be read again for that. */
+let early = false;
+let telling = false;
+export const shownEarly = (): boolean => early;
+
+/** The presentations as Main has them, and laid over them what is on its way there. */
+export const listedPresentations = atOnce<PresentationSummary[]>(
+  () => useLibrary.getState().presentations,
+  (presentations) => {
+    early = !telling;
+    // The rows that are as they were stay the same objects (keep-same.ts).
+    useLibrary.setState((s) => ({ presentations: keepRows(s.presentations, presentations) }));
+    early = false;
+  },
+);
+
 export async function loadLibrary(): Promise<void> {
   try {
-    const presentations = await window.drashti.library.listPresentations();
-    const ids = new Set(presentations.map((p) => p.id));
-    const { selectedId, marked, anchorId, presentations: had } = useLibrary.getState();
+    const read = await window.drashti.library.listPresentations();
+    telling = true;
+    listedPresentations.told(read);
+    telling = false;
+    const { selectedId, marked, anchorId, presentations } = useLibrary.getState();
+    // One on its way out is still there until Main says so, and one on its way back is there already.
+    const ids = new Set([...read, ...presentations].map((p) => p.id));
     useLibrary.setState({
       // List readiness is independent of the selected presentation's later document read.
       initialReadSettled: true,
-      // The rows that are as they were stay the same objects (keep-same.ts).
-      presentations: keepRows(had, presentations),
       marked: marked.filter((id) => ids.has(id)),
       anchorId: anchorId && ids.has(anchorId) ? anchorId : null,
     });
@@ -319,15 +338,22 @@ export async function showInMedia(mediaId: string): Promise<void> {
   });
 }
 
-export async function loadMedia(): Promise<void> {
-  try {
-    const media = await window.drashti.library.listMedia();
+/** The media as Main has it, and laid over it what is on its way there (at-once.ts). */
+export const listedMedia = atOnce<MediaSummary[]>(
+  () => useMedia.getState().media,
+  (media) => {
     const ids = new Set(media.map((m) => m.id));
     useMedia.setState((s) => ({
       media: keepList(s.media, media),
-      loaded: true,
       marked: s.marked.filter((id) => ids.has(id)),
     }));
+  },
+);
+
+export async function loadMedia(): Promise<void> {
+  try {
+    listedMedia.told(await window.drashti.library.listMedia());
+    useMedia.setState({ loaded: true });
   } finally {
     useMedia.setState({ initialReadSettled: true });
   }
