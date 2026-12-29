@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import type { PageGlobals } from '../helpers/helpers';
 import {
   launchApp,
+  letTimePass,
   operatorPage,
   operatorReady,
   outputPage,
@@ -137,7 +138,7 @@ test('Next is not held up by a scheduled backup whose drive is asleep, and the b
         timeout: 30_000,
       });
       took.push(Date.now() - pressed);
-      await win.waitForTimeout(250);
+      await letTimePass(win, 250, 'a volunteer presses Next at a singer’s pace');
     }
     const last = async () =>
       (await win.evaluate(() => (globalThis as PageGlobals).drashti.backups.view())).last ?? null;

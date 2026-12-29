@@ -414,7 +414,6 @@ import {
   restoreNotShown,
   restoreSettled,
   rollBackRestore,
-  sameDisk,
   withdrawRestore,
 } from './library/backup/backup';
 import { openInOrder } from './library/backup/in-order';
@@ -7689,6 +7688,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   let eventsBackupsWas: ScheduledBackupsView | null = null;
   const scheduledBackups = new ScheduledBackups({
     settings,
+    keepLater: (key, value) => {
+      later.write(key, () => {
+        settings.set(key, value);
+      });
+    },
     now: scheduleNow,
     engineNow: Date.now,
     onAir: () => streaming.inUse(),
@@ -7699,7 +7703,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     userData: userDataDir,
     app: app.getVersion(),
     schema: LATEST_VERSION,
-    sameDisk,
     changed: (view) => {
       sendToOperator(IPC.backups.changed, view);
       eventsOut.emit(backupEvents(eventsBackupsWas, view));

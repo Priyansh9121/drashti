@@ -9,7 +9,7 @@ import type { PooledOptions, PooledResult } from './pooled';
 export const HURRY = '--hurry';
 
 export type ToBackupWorker =
-  | ({ type: 'start'; now: string; bytesPerSecond: number } & Omit<PooledOptions, 'now'>)
+  | ({ type: 'start'; now: string; bytesPerSecond: number } & Omit<PooledOptions, 'now' | 'reserveBytes'>)
   /** The stream went on air or started recording: wait; and when it is over, go on. */
   | { type: 'pause' }
   | { type: 'resume' }

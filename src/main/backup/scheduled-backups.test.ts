@@ -16,11 +16,14 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
   const workers: { sent: ToBackupWorker[]; reply: (m: FromBackupWorker) => void; killed: boolean }[] = [];
   const views: ScheduledBackupsView[] = [];
   const logs: string[] = [];
-  const state = { onAir: false, busy: false, held: false };
+  const state = { onAir: false, busy: false, held: false, full: false };
   let indexesDamaged = 0;
   const drive = mkdtempSync(join(tmpdir(), 'drashti-sched-'));
   const service = new ScheduledBackups({
     settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
+    keepLater: (k, v) => {
+      if (!state.full) settings.set(k, v);
+    },
     now: () => clock.now,
     engineNow: () => clock.now,
     onAir: () => state.onAir,
@@ -45,7 +48,6 @@ function setup(start = new Date(2026, 9, 6, 20, 0).getTime()) {
     userData: '/placeholder',
     app: '1.0',
     schema: 31,
-    sameDisk: () => false,
     changed: (v) => views.push(v),
     log: (level, message) => {
       logs.push(`${level}: ${message}`);
@@ -325,13 +327,31 @@ describe('scheduled backups', () => {
     const t = setup();
     t.service.save(t.schedule({ folder: join(t.drive, 'USB drive taken out') }));
     t.tick(61 * 60_000);
-    expect(t.workers).toHaveLength(0);
+    // The worker looks (alpha.33): a drive asleep, or a network folder gone, is never waited for in Main.
+    t.workers[0]?.reply({ type: 'failed', code: 'no-folder', message: 'Placeholder' });
+    expect(t.workers).toHaveLength(1);
     const view = t.service.view();
     expect(view.last?.outcome).toBe('skipped');
     expect(view.warning).toContain('Backup at 21:00 skipped');
     expect(view.warning).toContain('is the drive connected');
     t.service.dismiss();
     expect(t.service.view().warning).toBeNull();
+  });
+
+  it('how it went is told though it cannot be kept (a full drive), and the next day’s is made (alpha.33)', () => {
+    const t = setup();
+    t.service.save(t.schedule());
+    t.tick(61 * 60_000);
+    t.state.full = true;
+    t.workers[0]?.reply({ type: 'failed', code: 'no-room', message: 'Placeholder: no room.' });
+    expect(t.workers[0]?.killed).toBe(true);
+    expect(t.service.view()).toMatchObject({
+      state: 'idle',
+      last: { outcome: 'failed' },
+      warning: 'Backup at 21:00 stopped: Placeholder: no room.',
+    });
+    t.tick(24 * 3600_000);
+    expect(t.workers).toHaveLength(2);
   });
 
   it('wait while the stream is on air, before and in the middle; pause and go on', () => {

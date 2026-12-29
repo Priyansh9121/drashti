@@ -1,9 +1,10 @@
 import Database from 'better-sqlite3';
 import { constants, setPriority } from 'node:os';
+import { dirname } from 'node:path';
 import { RateGate } from '../app/rate-gate';
 import { diskFreeBytes } from '../logs/disk-free';
 import { indexesAnew } from '../db/library/background-rebuild';
-import { restoreInTurn } from '../library/backup/backup';
+import { restoreInTurn, sameDisk } from '../library/backup/backup';
 import { mendLibrary, readPages } from '../library/pdf/pages';
 import { driveFull, errorCode, isFull } from '../plain-errors';
 import { BackupStopped, pooledBackup } from './pooled';
@@ -16,6 +17,7 @@ import { type FromBackupWorker, HURRY, type ToBackupWorker } from './protocol';
  * on air or recording the main process pauses it, and it waits.
  */
 
+const GiB = 1024 ** 3;
 const port = process.parentPort;
 try {
   // One that somebody waits for goes at its full speed.
@@ -107,7 +109,11 @@ async function run(message: Extract<ToBackupWorker, { type: 'start' }>): Promise
   let lastProgress = 0;
   try {
     const result = await pooledBackup(
-      { ...message, now: new Date(message.now) },
+      {
+        ...message,
+        now: new Date(message.now),
+        reserveBytes: sameDisk(message.root, dirname(message.dbFile)) ? 2 * GiB : 64 * 1024 * 1024,
+      },
       {
         gate,
         throttle: async (bytes) => {

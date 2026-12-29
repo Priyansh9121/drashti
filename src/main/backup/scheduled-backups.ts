@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import type {
   BackupRun,
@@ -23,7 +22,8 @@ import { isInsideOrSame } from '../media/contained';
  * Scheduled backups (shared/library/backups.ts) as the main process runs them: the
  * schedule from the library's settings, the times as they come (by the
  * schedules' clock, like the arti's), and one backup worker at a time. A
- * time with no folder there is skipped, with a warning; while the stream is
+ * time with no folder there is skipped, with a warning (the worker looks: a
+ * drive asleep or a network folder gone holds up whoever asks, alpha.33); while the stream is
  * on air or recording the backup waits (before it starts, or paused in the
  * middle). A time that passed while Drashti was closed is not run late.
  */
@@ -35,10 +35,11 @@ const DISMISSED = 'scheduledBackupWarningDismissed';
 const RECHECK_MS = 30_000;
 /** While waiting or running: how often to look at the stream. */
 const WATCH_MS = 2000;
-const GiB = 1024 ** 3;
 
 export interface ScheduledBackupDeps {
   settings: { get(key: string): unknown; set(key: string, value: unknown): void };
+  /** A setting written once the library is free, or dropped with a line in the log (LaterWrites): never throws. */
+  keepLater(key: string, value: unknown): void;
   /** The schedules' clock (this computer's; a test moves it). */
   now(): number;
   /** The engine's clock, which the windows count with. */
@@ -53,7 +54,6 @@ export interface ScheduledBackupDeps {
   userData: string;
   app: string;
   schema: number;
-  sameDisk(a: string, b: string): boolean;
   changed(view: ScheduledBackupsView): void;
   log(level: 'info' | 'warn', message: string): void;
   /** The backup found one of the library's search indexes damaged, and all the rest whole. */
@@ -76,6 +76,8 @@ export class ScheduledBackups {
   private cancelTimer: (() => void) | null = null;
   private disposed = false;
   private lastSent = '';
+  /** How the last one of this run of Drashti went. */
+  private ended: BackupRun | null = null;
 
   constructor(private readonly deps: ScheduledBackupDeps) {
     this.checkedUpTo = deps.now();
@@ -87,6 +89,7 @@ export class ScheduledBackups {
   }
 
   private last(): BackupRun | null {
+    if (this.ended) return this.ended;
     const raw = this.deps.settings.get(LAST) as BackupRun | undefined;
     return raw && typeof raw.at === 'number' && typeof raw.message === 'string' ? raw : null;
   }
@@ -180,7 +183,9 @@ export class ScheduledBackups {
     leftOutCount = 0,
   ): void {
     const run: BackupRun = { at, endedAt: this.deps.now(), outcome, message, ...extra };
-    this.deps.settings.set(LAST, run);
+    this.ended = run;
+    // Never waited for, and a full drive never keeps the next backup away (alpha.33).
+    this.deps.keepLater(LAST, run);
     this.deps.log(
       outcome === 'done' && !extra.leftOut ? 'info' : 'warn',
       `Scheduled backup for ${hhmm(at)}: ${outcome}${extra.copied !== undefined ? ` (${String(extra.copied)} of ${String(extra.files ?? 0)} media file(s) copied)` : ''}${leftOutCount ? `; ${String(leftOutCount)} original document(s) missing or damaged, left out` : ''}`,
@@ -209,11 +214,6 @@ export class ScheduledBackups {
     const folder = s.folder;
     if (!folder) {
       this.pending = null;
-      return;
-    }
-    if (!existsSync(folder)) {
-      this.pending = null;
-      this.finish(at, 'skipped', 'the backup folder was not there (is the drive connected?).');
       return;
     }
     if (this.deps.onAir()) {
@@ -283,7 +283,9 @@ export class ScheduledBackups {
         // Last: it writes to the library, and one that is held for a moment must not keep the next backup away.
         if (message.indexesDamaged) this.deps.indexesDamaged?.();
       } else if (message.type === 'failed') {
-        this.finish(at, message.code === 'no-folder' ? 'skipped' : 'failed', message.message);
+        if (message.code === 'no-folder')
+          this.finish(at, 'skipped', 'the backup folder was not there (is the drive connected?).');
+        else this.finish(at, 'failed', message.message);
         end();
       }
     });
@@ -303,7 +305,6 @@ export class ScheduledBackups {
       keep: s.keep,
       app: this.deps.app,
       schema: this.deps.schema,
-      reserveBytes: this.deps.sameDisk(folder, this.deps.userData) ? 2 * GiB : 64 * 1024 * 1024,
     });
     this.deps.log('info', `Scheduled backup for ${hhmm(at)}: started`);
   }
