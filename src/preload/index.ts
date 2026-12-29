@@ -410,6 +410,7 @@ const bridge: DrashtiBridge = {
     restore: (ids) => invoke(IPC.playlists.restore, ids),
     addItems: (playlistId, at, items) => invoke(IPC.playlists.addItems, playlistId, at, items),
     addToFolder: (folderId, items) => invoke(IPC.playlists.addToFolder, folderId, items),
+    startWith: (items) => invoke(IPC.playlists.startWith, items),
     moveItems: (playlistId, ids, to) => invoke(IPC.playlists.moveItems, playlistId, ids, to),
     removeItems: (ids) => invoke(IPC.playlists.removeItems, ids),
     restoreItems: (ids) => invoke(IPC.playlists.restoreItems, ids),

@@ -720,6 +720,8 @@ export interface DrashtiBridge {
     addItems(playlistId: string, at: number | null, items: NewItem[]): Promise<PlaylistResult>;
     /** Add unseen items to the folder’s one same-name playlist, creating it when first needed. */
     addToFolder(folderId: string, items: NewItem[]): Promise<FolderPlaylistResult>;
+    /** Simple Mode's playlist for the day, made with the first things added where none is open (alpha.33). */
+    startWith(items: NewItem[]): Promise<FolderPlaylistResult>;
     /** Move items so the first lands at `to` among the others, or each to its own place in the list (Undo of a move). */
     moveItems(playlistId: string, ids: string[], to: number | number[]): Promise<PlaylistResult>;
     removeItems(ids: string[]): Promise<PlaylistResult>;

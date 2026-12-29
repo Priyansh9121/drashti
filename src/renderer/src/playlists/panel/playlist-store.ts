@@ -32,7 +32,7 @@ import {
 } from '../../../../shared/playlists/repeat';
 import { keepSame } from '../../library/undo/keep-same';
 import { loadMedia } from '../../library/list/library-store';
-import { changesMade, describeSome, inParts, pushRemoval } from '../../library/undo/undo';
+import { changesMade, describeSome, inParts, pushRemoval, type UndoAnswer } from '../../library/undo/undo';
 import { dustAway31, gatherBack31 } from '../../motion/showpieces/dust';
 import { flyToPlaylist31, flyToRows31, type TakeOff31, takeOff31 } from '../../motion/cards/fly';
 import { pulsePressed31 } from '../../motion/showpieces/pulse';
@@ -385,7 +385,13 @@ export function addingAt(): { at: number | null; header: string | null } {
 
 /** Open the playlist being played and show its live item. */
 async function followItem(cursor: PlaylistCursor): Promise<void> {
-  if (usePlaylists.getState().openId !== cursor.playlistId) await openPlaylist(cursor.playlistId);
+  if (usePlaylists.getState().openId !== cursor.playlistId) {
+    // Deleted while it was up: the show goes on from it, and the middle never opens it again (alpha.33: it did as the
+    // window opened on that show, after a stop, or came back from Simple Mode).
+    if (!nodeOf(cursor.playlistId)) await loadTree();
+    if (!nodeOf(cursor.playlistId) && !usePlaylists.getState().unread.playlists) return;
+    await openPlaylist(cursor.playlistId);
+  }
   const find = () => usePlaylists.getState().items.find((i) => i.id === cursor.itemId);
   // A row another helper put in a moment ago may not have been read yet.
   if (!find()) await loadItems();
@@ -591,7 +597,7 @@ export async function clickPlaylist(id: string): Promise<void> {
 
 export function closePlaylist(): void {
   usePlaylists.setState({ openId: null, items: [], folder: '', marked: [], anchorId: null, renaming: null });
-  // None open now: Simple Mode would take a new playlist (Session 55, Part 18).
+  // None open now: the next switch to Simple Mode opens none either (Session 55, Part 18; alpha.33).
   void api()
     .opened(null)
     .catch(() => undefined);
@@ -955,6 +961,73 @@ function importDestination(
         usePlaylists.getState().problem ?? 'The imported files couldn’t be added to the playlist.',
       );
     addHeader = false;
+  };
+}
+
+/** The playlist the first thing added in Simple Mode made last (startDay). */
+let dayMade: string | null = null;
+/** One start at a time: two drops that end together make one playlist. */
+let starting: Promise<unknown> = Promise.resolve();
+
+/** Simple Mode's playlist for the day, made with `items`, opened when none is, as one Undo step that takes it away too. */
+async function startDay(items: NewItem[], from: TakeOff31 | null, since: number): Promise<string> {
+  const [first = [], ...rest] = partsOf(items, NEW_ITEMS_MAX);
+  const made = await api().startWith(first);
+  if (!made.ok) throw new Error(made.message);
+  const { playlistId } = made;
+  dayMade = playlistId;
+  const ids = [...made.ids];
+  for (const part of rest) {
+    const result = await api().addItems(playlistId, null, part);
+    if (!settled(result)) break;
+    ids.push(...result.ids);
+  }
+  await loadTree();
+  const name = nodeOf(playlistId)?.name;
+  if (usePlaylists.getState().openId === null) await openPlaylist(playlistId);
+  if (usePlaylists.getState().openId === playlistId) {
+    flyToRows31(from, items, ids);
+    usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
+  }
+  const added = new Set(ids);
+  const undo = async (): Promise<UndoAnswer> => {
+    // With nothing else in it, and its name its own, it goes with what made it; used since, only the rows go.
+    const alone =
+      nodeOf(playlistId)?.name === name && (await api().items(playlistId)).every((i) => added.has(i.id));
+    return alone
+      ? undone(api().remove([playlistId]), reload)
+      : takenOut(ids)();
+  };
+  pushRemoval(
+    { text: `Added ${describeSome([], ids.length, 'item')} to “${name ?? 'the playlist'}”`, restore: undo },
+    since,
+  );
+  return playlistId;
+}
+
+/**
+ * Where something added in Simple Mode with no playlist open goes (alpha.33, the owner: no playlist comes into being
+ * unless a person puts something in it): the day's playlist, made with it. What comes later of the same import, or of
+ * another asked for beside it, goes in there too; never into one deleted meanwhile, which stays deleted.
+ */
+export function dayDestination(from: TakeOff31 | null = null): ImportDestination {
+  const since = changesMade();
+  let into: string | null = null;
+  return (items) => {
+    const run = starting.then(async () => {
+      if (into === null && dayMade !== null && usePlaylists.getState().openId === dayMade) into = dayMade;
+      if (into === null) {
+        into = await startDay(items, from, since);
+        return;
+      }
+      const ids = await addFromLibrary(into, null, items, from, since);
+      if (ids.length === 0)
+        throw new Error(
+          usePlaylists.getState().problem ?? 'The imported files couldn’t be added to the playlist.',
+        );
+    });
+    starting = run.catch(() => undefined);
+    return run;
   };
 }
 

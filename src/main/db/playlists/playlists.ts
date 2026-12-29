@@ -1078,6 +1078,47 @@ export class PlaylistRepo {
     return id;
   }
 
+  /**
+   * A new playlist at the top of the list with its first things in it (alpha.33: Simple Mode's, made with the first
+   * thing added), in one write: a stop half way leaves no empty one. Null, and nothing made, when none of them is there.
+   */
+  startWith(name: string, items: readonly NewItem[]): { playlistId: string; ids: string[] } | null {
+    const nothing = new Error('Nothing to start the playlist with.');
+    try {
+      return this.db.transaction(() => {
+        const playlistId = this.createAtTop(name);
+        const ids = this.addItems(playlistId, null, items);
+        if (ids.length === 0) throw nothing;
+        return { playlistId, ids };
+      })();
+    } catch (error) {
+      if (error === nothing) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * The empty playlists an older Drashti made by itself at each look at Simple Mode, and nobody used, go for good
+   * (alpha.33): at the top of the list (a person's are made at its end), `itsOwn` by name, never holding a row, renamed,
+   * shared or changed. How many.
+   */
+  removeUnused(itsOwn: (name: string, made: Date) => boolean): number {
+    const rows = this.db
+      .prepare(
+        `SELECT id, name, created_at FROM playlists p
+          WHERE parent_id IS NULL AND position < 0 AND is_folder = 0 AND is_template = 0 AND kind = 'normal'
+            AND settings IS NULL AND source_kind IS NULL AND shared_at IS NULL AND deleted_at IS NULL
+            AND updated_at = created_at AND NOT EXISTS (SELECT 1 FROM playlist_items WHERE playlist_id = p.id)`,
+      )
+      .all() as { id: string; name: string; created_at: string }[];
+    const gone = rows.filter((r) => itsOwn(r.name, new Date(r.created_at)));
+    const drop = this.db.prepare('DELETE FROM playlists WHERE id = ?');
+    this.db.transaction(() => {
+      for (const { id } of gone) drop.run(id);
+    })();
+    return gone.length;
+  }
+
   /** Mark a plain playlist as made from a folder (Session 44: a Dropbox folder link's), so it is shown a folder at a time. */
   markFromFolder(id: string): void {
     this.db

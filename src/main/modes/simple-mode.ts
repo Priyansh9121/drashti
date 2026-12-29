@@ -509,6 +509,7 @@ export const SIMPLE_MODE_BOUNDED: ReadonlyMap<InvokeChannel, SimpleBound> = new 
   // dragged about, taken out (Delete) and put back (Undo). Never a template's.
   [IPC.playlists.addItems, ([playlistId, , items], scope) => aPlaylist(scope, playlistId) && itsAdds(items)],
   [IPC.playlists.addToFolder, ([folderId, items], scope) => aFolder(scope, folderId) && itsAdds(items)],
+  [IPC.playlists.startWith, ([items]) => itsAdds(items)],
   [IPC.playlists.moveItems, ([playlistId], scope) => aPlaylist(scope, playlistId)],
   [IPC.playlists.removeItems, ([ids], scope) => playlistsItems(scope, ids)],
   [IPC.playlists.restoreItems, ([ids], scope) => playlistsItems(scope, ids)],

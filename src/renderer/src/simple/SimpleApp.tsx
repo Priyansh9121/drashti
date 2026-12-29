@@ -1,6 +1,7 @@
 import { ConsoleBrandTile, ConsoleModeGroup } from '../ui/buttons/ConsoleHeaderParts';
 import { LivePreviewSlot } from '../operator/live/PersistentLive';
 import { ChatPopup } from '../chat/ChatPop';
+import { FilePlus, Link2 } from '../icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppInfo } from '../../../shared/help/app-info';
 import type { OperatorAction } from '../../../shared/controls/keymap';
@@ -13,11 +14,13 @@ import { GuidesDialog } from '../help/GuidesDialog';
 import { ManualDialog } from '../help/ManualDialog';
 import { AboutDialog } from '../help/AboutDialog';
 import { ReportDialog } from '../help/LazyReportDialog';
-import { askWhereFilesGo, DropNewDialog } from '../playlists/add/DropNewDialog';
 import { useLibrary } from '../library/list/library-store';
 import { RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/list/RemoveConfirm';
 import { UndoBar } from '../library/undo/UndoBar';
 import { LinkDialog } from '../links/LinkDialog';
+import { openLinkDialog } from '../links/link-store';
+import { importPaths, importWithDialog } from '../library/import/import-store';
+import { takeOff31 } from '../motion/cards/fly';
 import { MediaInfoDialog } from '../library/list/MediaInfoDialog';
 import { ResumeOffers } from '../markers/ResumeOffers';
 import { PlayingBars } from '../markers/PlayingBars';
@@ -54,8 +57,10 @@ import { PlaylistPanel } from '../playlists/panel/PlaylistPanel';
 import {
   chooseLive,
   closePlaylist,
+  dayDestination,
   dropFolders,
   importIntoPlaylist,
+  nodeOf,
   loadTree,
   openPlaylist,
   playlistsUnread,
@@ -90,8 +95,8 @@ import { useFlowPanel } from '../sabha-flow/flow-store';
  * Simple Mode (PLAN.md section 3; Session 55, Part 18: for a small sabha in the hall, or anywhere with one projector):
  * Pro Mode's window with everything taken out but what such a sabha needs, so a volunteer who has seen Pro Mode finds
  * everything where it was.
- * - The middle: the open playlist (as it comes, the one open when Drashti switched to Simple Mode, or the day's new
- *   one when there was none: the main process says which, main/playlists/simple-playlist.ts), as Pro Mode's middle shows it:
+ * - The middle: the open playlist (as it comes, the one open when Drashti switched to Simple Mode; with none open, an
+ *   empty place whose first thing added makes the day's: the main process says which, main/playlists/simple-playlist.ts), as Pro Mode's middle shows it:
  *   PDFs and decks as rows, pictures, videos and sounds; one click puts a row up; rows dragged about, with Undo; Add
  *   files… and From a Link… above it, and files dropped on it (or anywhere on the window: at its end) bring things
  *   in; a folder dropped becomes a smart playlist (Session 56); a row's right-click menu has Rename and Delete, and
@@ -133,8 +138,8 @@ const playable = (i: PlaylistItemInfo) =>
 const useSimpleAccess = (): boolean => useAccess((s) => s.view?.mode === 'simple');
 
 /**
- * The playlist Simple Mode opens as it comes (Session 56, the owner's item 14): what Pro Mode had open, else the day's
- * "Sabha, <date>" playlist, as the main process says (main/playlists/simple-playlist.ts), opened in the middle once. After that
+ * The playlist Simple Mode opens as it comes (Session 56, the owner's item 14): what Pro Mode had open, or none
+ * (alpha.33), as the main process says (main/playlists/simple-playlist.ts), opened in the middle once. After that
  * the volunteer opens any playlist on the left, as in Pro Mode, and none is forced back (until Session 56 the one
  * playlist was kept open there). True while that first answer is still to come.
  */
@@ -154,9 +159,10 @@ function useComingPlaylist(): boolean {
       const id = await window.drashti.app.simplePlaylist().catch(() => null);
       if (!asked()) return;
       cameWith.current = id;
-      // A day's new playlist is made as Simple Mode comes: read the list again when it is not in it yet.
       if (id !== null && !usePlaylists.getState().tree.some((n) => n.id === id)) await loadTree();
       if (asked() && id !== null && usePlaylists.getState().openId !== id) await openPlaylist(id);
+      // None: never what Pro Mode had there that is no playlist (a template).
+      if (asked() && id === null && usePlaylists.getState().openId !== null) closePlaylist();
       if (asked()) setComing(false);
     })();
     return () => {
@@ -164,12 +170,14 @@ function useComingPlaylist(): boolean {
     };
   }, []);
   // Leaving Simple Mode with the playlist it came with still empty (nothing brought in), Pro Mode shows what it had open
-  // before rather than an empty new playlist; any other stays open there, what the volunteer worked on.
+  // before rather than an empty one; any other stays open there, what the volunteer worked on.
   useEffect(
     () => () => {
       chooseLive();
       const { openId: open, items, unread } = usePlaylists.getState();
       const had = proHad.current;
+      // Pro Mode's template, which Simple Mode does not open, shows there again.
+      if (open === null && cameWith.current === null && nodeOf(had)?.template) void openPlaylist(had ?? '');
       if (open === null || open !== cameWith.current || open === had) return;
       if (items.length > 0 || unread.itemsOf === open) return;
       if (had === null) closePlaylist();
@@ -182,7 +190,8 @@ function useComingPlaylist(): boolean {
 
 /**
  * Files dropped anywhere on the window (not on a row, or on the wallpapers, which take their own): at the end of the
- * open playlist; with none open, the small window for a new playlist or folder (Session 60, x36). A folder (Session
+ * open playlist; with none open, the first makes the day's playlist (alpha.33; until then the small window of Session
+ * 60's x36, which Pro Mode has). A folder (Session
  * 56, the owner's item 5): a smart playlist following it, at once, nothing asked.
  */
 function useDropsIntoPlaylist(): void {
@@ -200,11 +209,9 @@ function useDropsIntoPlaylist(): void {
       const paths = Array.from(e.dataTransfer.files)
         .map((f) => window.drashti.files.pathFor(f))
         .filter((p) => p !== '');
-      // With none open, a small window asks for a new playlist or folder for them (Session 60, x36), as in Pro Mode.
       void dropFolders(paths, (files) => {
         if (playlistId !== null) return importIntoPlaylist(playlistId, null, files);
-        askWhereFilesGo(files);
-        return undefined;
+        return importPaths(files, undefined, dayDestination());
       });
     };
     window.addEventListener('dragenter', over);
@@ -423,8 +430,31 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
               ) : (
                 // None open (Session 56: its open one deleted, or the last one): empty, never a stale one.
                 <CentredPlace data-testid="no-playlist-open">
-                  <EmptyState figure={<LineFigure name="shelf" />} title="No playlist open">
-                    Open one on the left, or drop files here to start one.
+                  <EmptyState
+                    figure={<LineFigure name="shelf" />}
+                    title="No playlist open"
+                    action={
+                      <span className="flex flex-wrap justify-center gap-2">
+                        <Button
+                          size="sm"
+                          icon={FilePlus}
+                          data-testid="empty-add-files"
+                          onClick={() => void importWithDialog('files', dayDestination(takeOff31()))}
+                        >
+                          Add files…
+                        </Button>
+                        <Button
+                          size="sm"
+                          icon={Link2}
+                          data-testid="empty-from-link"
+                          onClick={openLinkDialog}
+                        >
+                          From a Link…
+                        </Button>
+                      </span>
+                    }
+                  >
+                    Drop files here: the first makes a new playlist. Or open one on the left.
                   </EmptyState>
                 </CentredPlace>
               )}
@@ -495,8 +525,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       />
       <NoticeArea platform={platform} onOpenScreens={null} />
       <LinkDialog />
-      {/* Files dropped with no playlist open: a new playlist or folder for them (Session 60, x36). */}
-      <DropNewDialog />
       {/* A chat message's popup (alpha.24): over the middle column's foot, just above Simple Mode's show buttons. */}
       <ChatPopup />
       <LayerBar platform={platform} run={run} simple />

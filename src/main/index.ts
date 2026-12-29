@@ -131,7 +131,8 @@ import {
 import { ModeKeeper } from './modes/mode-keeper';
 import { SimpleFeaturesKeeper } from './modes/simple-features';
 import type { SimpleFeature } from '../shared/controls/simple-features';
-import { SimplePlaylist, simplePlaylistName } from './playlists/simple-playlist';
+import { playlistLine, playlistsAtStart } from './playlists/playlist-log';
+import { namedForItsDay, SimplePlaylist } from './playlists/simple-playlist';
 import type { SimplePhoneScope } from './modes/simple-mode-phones';
 import { groupLookIn, type Movement, NO_LOOK } from '../shared/controls/looks';
 import { hallPicture, type StageLayout } from '../shared/stage/stage-layouts';
@@ -2540,6 +2541,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   if (purged > 0) log.info(`Purged ${purged} presentation(s) removed more than 30 days ago`);
   const purgedLists = playlists.purgeRemoved(new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString());
   if (purgedLists > 0) log.info(`Purged ${purgedLists} playlist(s) or item(s) removed more than 30 days ago`);
+  // Made by an older Drashti at a look at Simple Mode, and never used.
+  const unused = playlists.removeUnused(namedForItsDay);
+  if (unused > 0)
+    log.info(`Playlists: ${unused} empty one(s) Simple Mode had made by itself went (never used)`);
+  log.info(playlistsAtStart(playlists.tree()));
 
   const transport = new IpcTransport((error, target) => {
     log.warn(`Could not send an engine message to window ${target.id}`, error);
@@ -5420,22 +5426,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   let drainPdfCopies: () => Promise<void> = () => Promise.resolve();
   let drainKirtanExports: () => Promise<void> = () => Promise.resolve();
   // Simple Mode's playlist (Session 55, Part 18): the playlist open in Pro Mode when Drashti switched to Simple Mode, or
-  // a new one when there was none; since Session 56 whichever its window opens after that (simple-playlist.ts).
+  // none (alpha.33); since Session 56 whichever its window opens after that (simple-playlist.ts).
   const simplePlaylist = new SimplePlaylist({
     saved: settings.get('simplePlaylist'),
     save: (id) => {
       laterSetting('simplePlaylist', id);
     },
     usable: (id) => playlists.tree().some((n) => n.id === id && !n.isFolder),
-    empty: (id) => playlists.tree().find((n) => n.id === id)?.itemCount === 0,
-    create: () => {
-      // Never named as a playlist the operator deleted (alpha.15): "Sabha, 30 Oct 2026 (2)" after the day's own was
-      // deleted, so the new, empty one is never taken for the deleted one come back after a restart.
-      const id = playlists.createAtTop(freeName(playlists, simplePlaylistName(new Date()), true));
-      sendToOperator(IPC.playlists.changed, { at: Date.now() });
-      network?.hint('playlists');
-      return id;
-    },
     log: (line) => {
       log.info(line);
     },
@@ -6074,6 +6071,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       // Its report is read once here: of an import of thousands of files, each reading holds this process a while.
       const report = run ? importRepo.report(run.id) : null;
       const items = report?.items ?? [];
+      const lists = items.flatMap(({ target }) => (target?.kind === 'playlist' ? [target.id] : []));
+      if (lists.length > 0) log.info(playlistLine('brought in or kept by an import', lists));
       if (loadedBooks(report)) {
         sendToOperator(IPC.playlists.changed, { at: Date.now() });
         network?.hint('playlists');
@@ -7816,6 +7815,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     folderPlaylist: ({ name, runId, files }) => {
       const made = makeFolderPlaylist(playlists, name, importRepo.report(runId)?.items ?? [], files);
       if (made) {
+        log.info(playlistLine('made for a folder brought in from a link', [made.id]));
         sendToOperator(IPC.playlists.changed, { at: Date.now() });
         syncAudios();
       }
@@ -9538,6 +9538,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
               }
               const made = playlists.create(freeName(playlists, cutText(name, 180)), null, false);
               if (!made) throw new M3uError('The playlist could not be made: try importing the file again.');
+              log.info(playlistLine('made from a playlist file (M3U)', [made]));
               const added = playlists.addItems(
                 made,
                 null,
@@ -9859,6 +9860,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     continueAt: () => continueKeeper.view(),
     firstSlide: (presentationId) => slides.order(presentationId)?.slides[0]?.slide ?? null,
     changed: playlistsChanged,
+    log: (line) => {
+      log.info(line);
+    },
     smart: {
       pickFolder: async () => {
         if (!operatorWindow) return null;

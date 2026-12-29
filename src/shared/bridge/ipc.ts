@@ -875,6 +875,7 @@ export const IPC = {
     restore: 'playlists:restore',
     addItems: 'playlists:add-items',
     addToFolder: 'playlists:add-to-folder',
+    startWith: 'playlists:start-with',
     moveItems: 'playlists:move-items',
     removeItems: 'playlists:remove-items',
     restoreItems: 'playlists:restore-items',
@@ -1823,6 +1824,10 @@ export interface InvokeContract {
   };
   [IPC.playlists.addToFolder]: {
     args: [folderId: string, items: NewItem[]];
+    result: FolderPlaylistResult;
+  };
+  [IPC.playlists.startWith]: {
+    args: [items: NewItem[]];
     result: FolderPlaylistResult;
   };
   [IPC.playlists.moveItems]: {

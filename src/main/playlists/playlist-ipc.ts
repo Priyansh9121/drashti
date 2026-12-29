@@ -27,6 +27,9 @@ import { whenEndsSchema } from '../../shared/wallpapers/wallpapers';
 import type { PlaylistRepo } from '../db/playlists/playlists';
 import { handle } from '../ipc/handle';
 import type { StartupReads } from '../ipc/startup-reads';
+import { freeName } from './folder-playlist';
+import { playlistLine } from './playlist-log';
+import { simplePlaylistName } from './simple-playlist';
 
 /*
  * The playlist requests: anyone of Drashti's pages may read playlists;
@@ -38,6 +41,8 @@ export interface PlaylistIpcDeps {
   fromOperator: (event: IpcMainInvokeEvent) => boolean;
   /** Tell the operator window (and the engine) that playlists changed. */
   changed: () => void;
+  /** The log's line for each playlist made, deleted or put back, and by whom (playlist-log.ts). */
+  log?: (line: string) => void;
   /**
    * The operator opened a playlist (Session 14: it counts as this week's for nodes), or closed it (null: Session 55,
    * Part 18, for Simple Mode's one playlist).
@@ -90,19 +95,23 @@ export function registerPlaylistIpc({
   repo,
   fromOperator,
   changed,
+  log = () => undefined,
   opened,
   firstSlide,
   smart,
   reads,
   continueAt = () => null,
 }: PlaylistIpcDeps): PlaylistChanges {
-  /** Run a change for the operator window, then tell everyone when something changed. */
-  const change = (event: IpcMainInvokeEvent, run: () => PlaylistResult): PlaylistResult => {
-    if (!fromOperator(event)) return refused;
-    const result = run();
-    if (result.ok && result.ids.length > 0) changed();
+  /** Tell everyone when something changed; `what`, for the log, when playlists were made, deleted or put back. */
+  const tell = (result: PlaylistResult, what?: string): PlaylistResult => {
+    if (!result.ok || result.ids.length === 0) return result;
+    if (what !== undefined) log(playlistLine(what, result.ids));
+    changed();
     return result;
   };
+  /** Run a change for the operator window. */
+  const change = (event: IpcMainInvokeEvent, run: () => PlaylistResult, what?: string): PlaylistResult =>
+    fromOperator(event) ? tell(run(), what) : refused;
 
   handle(IPC.playlists.tree, () => reads.read('playlists', () => repo.tree()));
   handle(IPC.playlists.items, (_e, playlistId) => {
@@ -206,11 +215,17 @@ export function registerPlaylistIpc({
     },
   };
   handle(IPC.playlists.create, (e, name, parentId, isFolder) =>
-    change(e, () => changes.create(name, parentId, isFolder)),
+    change(
+      e,
+      () => changes.create(name, parentId, isFolder),
+      `made by the operator (a new ${isFolder === true ? 'folder' : 'playlist'})`,
+    ),
   );
   handle(IPC.playlists.rename, (e, playlistId, name) => change(e, () => changes.rename(playlistId, name)));
-  handle(IPC.playlists.remove, (e, ids) => change(e, () => changes.remove(ids)));
-  handle(IPC.playlists.restore, (e, ids) => change(e, () => changes.restore(ids)));
+  handle(IPC.playlists.remove, (e, ids) => change(e, () => changes.remove(ids), 'deleted by the operator'));
+  handle(IPC.playlists.restore, (e, ids) =>
+    change(e, () => changes.restore(ids), 'put back by the operator (Undo)'),
+  );
   handle(IPC.playlists.addItems, (e, playlistId, at, items) =>
     change(e, () => changes.addItems(playlistId, at, items)),
   );
@@ -219,10 +234,25 @@ export function registerPlaylistIpc({
     const id = playlistIdSchema.safeParse(folderId);
     const list = newItemsSchema.safeParse(items);
     if (!id.success || !list.success) return failed('Those items cannot be added to the folder.');
+    const there = new Set(repo.tree().map((n) => n.id));
     const added = repo.addToFolder(id.data, list.data);
     if (!added) return failed('That folder, or something added, no longer exists.');
+    if (!there.has(added.playlistId))
+      log(playlistLine('made for what the operator put in a folder', [added.playlistId]));
     if (added.ids.length > 0) changed();
     return { ok: true, ...added };
+  });
+  // Simple Mode with none open (alpha.33): its playlist for the day, made with the first things added there. Never
+  // named as one the operator deleted (alpha.15), so it is never taken for the deleted one come back.
+  handle(IPC.playlists.startWith, (e, items): FolderPlaylistResult => {
+    if (!fromOperator(e)) return refused;
+    const list = newItemsSchema.safeParse(items);
+    if (!list.success) return failed('Those items cannot be added.');
+    const made = repo.startWith(freeName(repo, simplePlaylistName(new Date()), true), list.data);
+    if (!made) return failed('What was added is no longer in the library.');
+    log(playlistLine('made for the first thing the operator added in Simple Mode', [made.playlistId]));
+    changed();
+    return { ok: true, ...made };
   });
   handle(IPC.playlists.moveItems, (e, playlistId, ids, to) =>
     change(e, () => changes.moveItems(playlistId, ids, to)),
@@ -264,25 +294,33 @@ export function registerPlaylistIpc({
 
   handle(IPC.playlists.templates, () => reads.read('playlists', () => repo.tree(true)));
   handle(IPC.playlists.saveAsTemplate, (e, playlistId, request) =>
-    change(e, () => {
-      const id = playlistIdSchema.safeParse(playlistId);
-      const r = templateRequestSchema.safeParse(request);
-      if (!id.success || !r.success) return failed('A template needs a name (1 to 200 characters).');
-      if (repo.isTemplate(id.data)) return failed('That is a template already.');
-      const made = repo.saveAsTemplate(id.data, r.data.name, r.data.slots);
-      return made ? { ok: true, ids: [made] } : failed('That playlist no longer exists.');
-    }),
+    change(
+      e,
+      () => {
+        const id = playlistIdSchema.safeParse(playlistId);
+        const r = templateRequestSchema.safeParse(request);
+        if (!id.success || !r.success) return failed('A template needs a name (1 to 200 characters).');
+        if (repo.isTemplate(id.data)) return failed('That is a template already.');
+        const made = repo.saveAsTemplate(id.data, r.data.name, r.data.slots);
+        return made ? { ok: true, ids: [made] } : failed('That playlist no longer exists.');
+      },
+      'made by the operator (a template)',
+    ),
   );
   handle(IPC.playlists.newFromTemplate, (e, templateId, name, parentId) =>
-    change(e, () => {
-      const id = playlistIdSchema.safeParse(templateId);
-      const n = playlistNameSchema.safeParse(name);
-      const parent = playlistIdSchema.nullable().safeParse(parentId);
-      if (!id.success || !n.success || !parent.success)
-        return failed('A playlist needs a name (1 to 200 characters).');
-      const made = repo.newFromTemplate(id.data, n.data, parent.data);
-      return made ? { ok: true, ids: [made] } : failed('That template, or the folder, no longer exists.');
-    }),
+    change(
+      e,
+      () => {
+        const id = playlistIdSchema.safeParse(templateId);
+        const n = playlistNameSchema.safeParse(name);
+        const parent = playlistIdSchema.nullable().safeParse(parentId);
+        if (!id.success || !n.success || !parent.success)
+          return failed('A playlist needs a name (1 to 200 characters).');
+        const made = repo.newFromTemplate(id.data, n.data, parent.data);
+        return made ? { ok: true, ids: [made] } : failed('That template, or the folder, no longer exists.');
+      },
+      'made by the operator (from a template)',
+    ),
   );
   handle(IPC.playlists.editSlot, (e, itemId, slot) =>
     change(e, () => {
@@ -310,14 +348,18 @@ export function registerPlaylistIpc({
   );
   // Duplicate (Session 55, Part 4): "<name> copy" beside it, with its rows in their order.
   handle(IPC.playlists.duplicate, (e, playlistId) =>
-    change(e, () => {
-      const id = playlistIdSchema.safeParse(playlistId);
-      if (!id.success) return failed('That playlist no longer exists.');
-      const made = repo.duplicate(id.data);
-      return made
-        ? { ok: true, ids: [made] }
-        : failed('Only a playlist (not a folder or a template) can be duplicated.');
-    }),
+    change(
+      e,
+      () => {
+        const id = playlistIdSchema.safeParse(playlistId);
+        if (!id.success) return failed('That playlist no longer exists.');
+        const made = repo.duplicate(id.data);
+        return made
+          ? { ok: true, ids: [made] }
+          : failed('Only a playlist (not a folder or a template) can be duplicated.');
+      },
+      'made by the operator (Duplicate)',
+    ),
   );
   // A slide's row dragged out of its deck (Session 55, Part 4b): an item of its own, the deck keeping the rest.
   handle(IPC.playlists.splitItem, (e, itemId, rest, alone, at) =>
@@ -345,12 +387,16 @@ export function registerPlaylistIpc({
   );
   // ---- Repeat Slides (Session 26d) --------------------------------------------------------
   handle(IPC.playlists.createRepeat, (e, parentId) =>
-    change(e, () => {
-      const parent = playlistIdSchema.nullable().safeParse(parentId);
-      if (!parent.success) return failed('That folder no longer exists.');
-      const id = repo.createRepeat('Repeat Slides', parent.data);
-      return id ? { ok: true, ids: [id] } : failed('That folder no longer exists.');
-    }),
+    change(
+      e,
+      () => {
+        const parent = playlistIdSchema.nullable().safeParse(parentId);
+        if (!parent.success) return failed('That folder no longer exists.');
+        const id = repo.createRepeat('Repeat Slides', parent.data);
+        return id ? { ok: true, ids: [id] } : failed('That folder no longer exists.');
+      },
+      'made by the operator (Repeat Slides)',
+    ),
   );
   handle(IPC.playlists.setRepeat, (e, playlistId, settings) =>
     change(e, () => {
@@ -406,17 +452,14 @@ export function registerPlaylistIpc({
 
   // A phone's (Session 54): the same changes, the windows and the engine told when something changed.
   const told =
-    <A extends unknown[]>(run: (...args: A) => PlaylistResult) =>
-    (...args: A): PlaylistResult => {
-      const result = run(...args);
-      if (result.ok && result.ids.length > 0) changed();
-      return result;
-    };
+    <A extends unknown[]>(run: (...args: A) => PlaylistResult, what?: string) =>
+    (...args: A): PlaylistResult =>
+      tell(run(...args), what);
   return {
-    create: told(changes.create),
+    create: told(changes.create, 'made from a phone'),
     rename: told(changes.rename),
-    remove: told(changes.remove),
-    restore: told(changes.restore),
+    remove: told(changes.remove, 'deleted from a phone'),
+    restore: told(changes.restore, 'put back from a phone (Undo)'),
     addItems: told(changes.addItems),
     moveItems: told(changes.moveItems),
     removeItems: told(changes.removeItems),

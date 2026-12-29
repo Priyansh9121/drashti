@@ -19,6 +19,7 @@ import { type FolderImport, ImportStops, type Taken } from '../import/files/impo
 import type { CutSeen } from '../import/files/whole-file';
 import { UNFINISHED_MS, wholeNow } from '../import/files/whole-file';
 import { addToFolderParts, freeName, madeFrom, type FolderFile } from './folder-playlist';
+import { playlistIds } from './playlist-log';
 
 /*
  * A smart playlist follows a folder on the computer (Session 26c; PLAN §7):
@@ -310,7 +311,7 @@ export class SmartFolders {
     const id = this.deps.playlists.createSmart(freeName(this.deps.playlists, basename(folder)), folder);
     this.deps.log(
       'info',
-      `Smart playlists: one made, following a folder of ${String(found.files.size)} file(s)`,
+      `Smart playlists: one made by the operator, following a folder of ${String(found.files.size)} file(s): ${playlistIds([id])}`,
     );
     this.follow(id, folder);
     this.deps.changed(id);

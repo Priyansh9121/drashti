@@ -17,7 +17,8 @@ import { importPaths, relinkMedia } from '../library/import/import-store';
 import { changesMade } from '../library/undo/undo';
 import { addSoundsMade } from '../music/audio-actions';
 import { nameAfter } from '../playlists/add/add-made';
-import { importIntoPlaylist, loadTree, openPlaylist, usePlaylists } from '../playlists/panel/playlist-store';
+import { useMode } from '../operator/top-bar/mode-store';
+import { dayDestination, importIntoPlaylist, loadTree, openPlaylist, usePlaylists } from '../playlists/panel/playlist-store';
 import { landInPlaylist, linkPlaylistId } from './link-playlist';
 
 interface AudioTarget {
@@ -107,6 +108,11 @@ async function takeImported(view: LinkView, request: LinkRequest): Promise<void>
     if (usePlaylists.getState().unread.playlists) await loadTree();
     if (usePlaylists.getState().unread.playlists) {
       showImportNotice('Drashti couldn’t read the playlists. The download is in the library.', add);
+      return;
+    }
+    // Simple Mode with none open: the day's playlist, as anything else added there (alpha.33).
+    if (request.playlistId === null && useMode.getState().mode === 'simple') {
+      await dayDestination()(items);
       return;
     }
     const name = await landInPlaylist(
