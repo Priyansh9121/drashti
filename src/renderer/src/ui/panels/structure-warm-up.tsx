@@ -1,5 +1,6 @@
 import { ToolLine } from './ToolLauncherLine';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { WindowTilesUnder } from './window-tiles-under';
+import { useContext, useId, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { TextInput } from './Field';
@@ -356,6 +357,7 @@ export function makeStructurePicture(): string {
 
 /** Generated RGBA drawing, plus a separately covered window tile that exercises partial raster and resolve-load. */
 function Picture({ picture }: { picture: string }) {
+  const under = useContext(WindowTilesUnder);
   const canvas = useRef<HTMLCanvasElement>(null);
   const curves = useRef<HTMLCanvasElement>(null);
   const id = useId();
@@ -430,9 +432,10 @@ function Picture({ picture }: { picture: string }) {
       const area = source.closest<HTMLElement>('[data-warm-structure]')?.getBoundingClientRect();
       if (!area) return;
       const { left, top, width, height } = nativeWindowBox(area, box);
+      const from = under?.getBoundingClientRect() ?? { left: -window.scrollX, top: -window.scrollY };
       const place = {
-        left: String(left + window.scrollX) + 'px',
-        top: String(top + window.scrollY) + 'px',
+        left: String(left - from.left) + 'px',
+        top: String(top - from.top) + 'px',
         width: String(width) + 'px',
         height: String(height) + 'px',
         visibility: width > 0 && height > 0 ? 'visible' : 'hidden',
@@ -449,7 +452,7 @@ function Picture({ picture }: { picture: string }) {
       stop();
       nativePictures.delete(source);
     };
-  }, [picture]);
+  }, [picture, under]);
   return (
     <>
       {picture &&
@@ -585,7 +588,7 @@ function Picture({ picture }: { picture: string }) {
               />
             </div>
           </>,
-          document.body,
+          under ?? document.body,
         )}
       <canvas
         ref={canvas}

@@ -1,3 +1,4 @@
+import { WindowTilesUnder } from '../../ui/panels/window-tiles-under';
 import { PreparedTranslationStatus } from '../tools/PreparedTranslationStatus';
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePractice, useShowRev, useShowState } from '../../practice/practice-store';
@@ -174,6 +175,7 @@ export function LivePreview({
   // Nor before the opening has gone (opening/opening-order.ts), nor while somebody is at work in the window: it gives way
   // to them to its end (render/warm-up/still-turn.ts).
   const box = useRef<HTMLDivElement>(null);
+  const [tilesUnder, setTilesUnder] = useState<HTMLElement | null>(null);
   const scene = useCallback(
     () => box.current?.querySelector<HTMLElement>('[data-testid="scene"]') ?? null,
     [],
@@ -258,20 +260,22 @@ export function LivePreview({
           {warming && asked && (
             // Its covers in a box of their own, under the show.
             <div className="absolute inset-0 isolate">
-              <WarmUp
-                page="live"
-                canvas={canvas}
-                scaling={scaling}
-                hold={HOLD_WARM_UP}
-                stop={noGpu}
-                chipless={chipless}
-                gives={!HOLD_WARM_UP}
-                show={scene}
-                onNative={panelWarmUpComes}
-                onDone={warmedUp}
-                onEnded={panelWarmUpEnded}
-                onStopped={warmUpStopped}
-              />
+              <WindowTilesUnder.Provider value={tilesUnder}>
+                <WarmUp
+                  page="live"
+                  canvas={canvas}
+                  scaling={scaling}
+                  hold={HOLD_WARM_UP}
+                  stop={noGpu}
+                  chipless={chipless}
+                  gives={!HOLD_WARM_UP}
+                  show={scene}
+                  onNative={panelWarmUpComes}
+                  onDone={warmedUp}
+                  onEnded={panelWarmUpEnded}
+                  onStopped={warmUpStopped}
+                />
+              </WindowTilesUnder.Provider>
             </div>
           )}
           {state && showing && (
@@ -352,6 +356,9 @@ export function LivePreview({
             (Session 60, X21: operator/start/PanelWarmUp.tsx); gone at once where Chromium draws without a graphics chip
             (nothing to warm: the warm-up's last step there draws nothing but black), and before that last step. */}
           {!HOLD_WARM_UP && warming && asked && panelWarmUp === 'drawn' && !chipless && <PanelWarmUp />}
+          {!HOLD_WARM_UP && warming && asked && (
+            <div ref={setTilesUnder} className="absolute inset-0 isolate" />
+          )}
           {practising ? (
             picture
           ) : (
