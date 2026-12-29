@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { SimpleFeature } from '../../../shared/controls/simple-features';
 import {
   SIMPLE_FEATURES,
   SIMPLE_FEATURES_FULL,
@@ -11,7 +10,7 @@ import { Button } from '../ui/buttons/Button';
 import { Dialog } from '../ui/dialogs/Dialog';
 import { Notice } from '../ui/dialogs/Notice';
 import { Toggle } from '../ui/buttons/Toggle';
-import { closeSimpleFeatures, commitChosen, useSimpleFeatures } from './simple-features-store';
+import { chooseFeature, closeSimpleFeatures, useSimpleFeatures } from './simple-features-store';
 import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
@@ -30,13 +29,6 @@ export function SimpleFeaturesDialog() {
   const close = () => {
     setProblem(null);
     closeSimpleFeatures();
-  };
-  const turn = async (feature: SimpleFeature, on: boolean) => {
-    const result = await window.drashti.app.setSimpleFeature(feature, on);
-    if (result.ok) {
-      setProblem(null);
-      commitChosen(result.chosen);
-    } else setProblem(result.message);
   };
   return (
     <Dialog
@@ -68,7 +60,7 @@ export function SimpleFeaturesDialog() {
                   disabled={full && !on}
                   data-testid={`simple-feature-${f.id}`}
                   onChange={(next) => {
-                    void turn(f.id, next);
+                    void chooseFeature(f.id, next, setProblem);
                   }}
                 />
               </li>

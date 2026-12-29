@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import { create } from 'zustand';
 import type { SimpleFeature } from '../../../shared/controls/simple-features';
+import { atOnce } from '../library/undo/at-once';
 import { useMode } from '../operator/top-bar/mode-store';
 
 /*
@@ -32,6 +33,26 @@ export function commitChosen(chosen: readonly SimpleFeature[]): void {
   useSimpleFeatures.setState({ chosen });
 }
 
+/** The tools as Main has them, and laid over them a switch on its way there. */
+const tools = atOnce<readonly SimpleFeature[]>(() => useSimpleFeatures.getState().chosen, commitChosen);
+
+/** One tool's switch, shown at once; `refused` says why it went back. */
+export async function chooseFeature(
+  feature: SimpleFeature,
+  on: boolean,
+  refused: (why: string | null) => void,
+): Promise<void> {
+  const { answer } = tools.change(
+    (chosen) => [...chosen.filter((f) => f !== feature), ...(on ? [feature] : [])],
+    () => window.drashti.app.setSimpleFeature(feature, on),
+    { refused },
+  );
+  const result = await answer;
+  if (!result.ok) return;
+  refused(null);
+  tools.told(result.chosen);
+}
+
 let connected = false;
 
 /** Read the tools once and follow their changes, and open the window when the menu asks (once per window). */
@@ -42,7 +63,7 @@ export function connectSimpleFeatures(): void {
   let told = false;
   window.drashti.app.onSimpleFeaturesChanged((chosen) => {
     told = true;
-    commitChosen(chosen);
+    tools.told(chosen);
   });
   window.drashti.app.onShowSimpleFeatures(() => {
     useSimpleFeatures.setState({ open: true });
@@ -53,7 +74,7 @@ export function connectSimpleFeatures(): void {
   });
   void window.drashti.app.simpleFeatures().then(
     (chosen) => {
-      if (!told) commitChosen(chosen);
+      if (!told) tools.told(chosen);
     },
     () => undefined,
   );
