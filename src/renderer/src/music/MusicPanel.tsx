@@ -2,11 +2,10 @@ import { Words31 } from '../ui/movement/Answers31';
 import { ConsoleIcon30 } from '../ui/buttons/ConsoleButtonPaint';
 import { useWorkProps30 } from '../operator/start/operator-work';
 import { useMode } from '../operator/top-bar/mode-store';
-import { useMemo } from 'react';
 import { PlaylistFind, useRowFind } from '../playlists/panel/PlaylistFind';
 import { dragsOver } from '../playlists/rows/drag';
 import { exportPlaylistFile, importPlaylistFile } from '../playlists/add/m3u-actions';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDuration } from '../../../shared/words/format';
 import type { MusicPlaylist } from '../../../shared/video-and-sound/music';
@@ -525,7 +524,7 @@ function Tracks({
   const calm = useShowBesideMusic();
   const sounds = playing !== null && playing.pausedAtMs === undefined && !calm;
   const listRef = useRef<HTMLOListElement>(null);
-  const findRows = useMemo(
+  const findRows = useCallback(
     () => playlist.tracks.map((track) => ({ key: track.id, words: `${track.name} ${track.fileName ?? ''}` })),
     [playlist.tracks],
   );

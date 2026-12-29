@@ -1481,7 +1481,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     if (isRepeat) return repeatRows(items, docs[repeatId], folded);
     return playlistRows(items, new Map(Object.entries(docs)), folded);
   }, [items, docs, foldedIds, isRepeat, repeatId]);
-  const findRows = useMemo(
+  const findRows = useCallback(
     () =>
       middle.map((row) => ({
         key: row.key,

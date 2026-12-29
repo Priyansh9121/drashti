@@ -14,9 +14,14 @@ export interface FindRow {
   words: string;
 }
 
-/** Find owns only its highlight and scroll position, never the library’s choice or the show. */
-export function useRowFind<T extends FindRow>(rows: readonly T[]) {
+/**
+ * Find owns only its highlight and scroll position, never the library’s choice or the show. `read`, the same function while
+ * the rows are the same: it is asked only while Find is open. Every word of every slide was put together and held at each
+ * change of a long playlist (alpha.33).
+ */
+export function useRowFind<T extends FindRow>(read: () => readonly T[]) {
   const [open, setOpen] = useState(false);
+  const rows = useMemo(() => (open ? read() : []), [open, read]);
   const [query, setQuery] = useState('');
   const [position, setPosition] = useState(0);
   const matches = useMemo(() => {
