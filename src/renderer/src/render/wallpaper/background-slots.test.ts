@@ -410,6 +410,30 @@ describe('background slots', () => {
     expect(retryAfterLanding(loading, 4)).toBe(slotKey(b));
   });
 
+  it('never tries one that failed again in the place of the next background coming in (a GPU process gone as Next was pressed)', () => {
+    // The one up failed as it played; Next was pressed, and its video still loads as another GPU process starts.
+    const pressed = run(
+      { type: 'layer', layer: b },
+      { type: 'ready', key: slotKey(b) },
+      { type: 'failed', key: slotKey(b), landed: 0 },
+      { type: 'layer', layer: c },
+    );
+    expect(drawnKeyOf(pressed)).toBe(slotKey(b));
+    const tried = retryAfterLanding(pressed, 1);
+    expect(tried).toBeNull();
+    const s = after(
+      slotsReducer(pressed, { type: 'retry', key: slotKey(b) }),
+      { type: 'loaded', key: slotKey(c) },
+      { type: 'ready', key: slotKey(c), at: 10 },
+    );
+    expect(drawnKeyOf(s)).toBe(slotKey(c));
+    // Failed with that GPU process too: it is the one tried again.
+    const both = slotsReducer(pressed, { type: 'failed', key: slotKey(c), landed: 0 });
+    expect(retryAfterLanding(both, 1)).toBe(slotKey(c));
+    // Back to the one that failed: it is tried again then.
+    expect(retryAfterLanding(slotsReducer(pressed, { type: 'layer', layer: b }), 1)).toBe(slotKey(b));
+  });
+
   it('treats the same file started again as a new playback', () => {
     const again = video('A', 9);
     const s = run(

@@ -104,12 +104,12 @@ export const drawnKeyOf = (slots: Slots): string | null =>
 
 /**
  * A file that failed (as it loaded: the one coming in; or while it played: the one on screen), if one did; none while
- * the one on screen is being tried again (out of sight).
+ * another is coming in, that one tried again (out of sight) or the next background, whose place it would take.
  */
 const failedFile = (slots: Slots): Slot | null => {
   const coming = slots.incoming;
   if (coming?.state === 'failed' && coming.layer.kind === 'media') return coming;
-  if (coming !== null && coming.key === slots.shown?.key) return null;
+  if (coming !== null && !coming.cued) return null;
   return slots.shown?.state === 'failed' && slots.shown.layer.kind === 'media' ? slots.shown : null;
 };
 
@@ -289,8 +289,8 @@ export function slotsReducer(slots: Slots, event: SlotEvent): Slots {
       if (coming?.key === event.key && coming.state === 'failed')
         return { ...slots, incoming: { ...coming, state: 'loading', attempt: (coming.attempt ?? 0) + 1 } };
       const failed = slots.shown?.key === event.key && slots.shown.state === 'failed' ? slots.shown : null;
-      // Not failed, or already being tried again.
-      if (!failed || coming?.key === event.key) return slots;
+      // Not failed, already being tried again, or the next background is coming in.
+      if (!failed || (coming && !coming.cued)) return slots;
       const retry: Slot = {
         key: failed.key,
         layer: failed.layer,
