@@ -254,6 +254,12 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
     await holds(ROWS);
     await expect(rows).toHaveCount(ROWS, { timeout: 60_000 });
     await letTimePass(win, 8000, 'the start and what was brought in are over');
+    // The warm-up draws by itself between two presses: none of it is what an act below cost.
+    await win
+      .waitForFunction(() => !document.querySelector('[data-warm-up]'), null, { timeout: 90_000 })
+      .catch(() => {
+        console.log('the warm-up was not over after 90 s');
+      });
     await old?.slow(app);
 
     const act = async (
@@ -264,6 +270,7 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
     ) => {
       // The test's own searches through 2,000 rows would count as the window's work: where to press is found before, and
       // what came of it is looked at once all is measured.
+      if (typeof by !== 'function') await by.scrollIntoViewIfNeeded();
       const box = typeof by === 'function' ? null : await by.boundingBox();
       const go = () =>
         typeof by === 'function'
