@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -88,5 +88,28 @@ it('is never kept as it stood in a change that was taken back', () => {
     })(),
   ).toThrow('taken back');
   expect(repo.tree()).toEqual(before);
+  asRead();
+});
+
+it('is never one library’s for another: a backup put back in its place, or a second library open beside it', () => {
+  const file = join(dir, 'drashti.sqlite');
+  const backup = join(dir, 'backup.sqlite');
+  db.prepare('VACUUM INTO ?').run(backup);
+  const was = repo.tree();
+  repo.rename('list-001', 'Placeholder since the backup');
+  const since = repo.tree();
+  expect(since).not.toEqual(was);
+  // Beside it, open at once.
+  const other = openDatabase(backup);
+  expect(new PlaylistRepo(other).tree()).toEqual(was);
+  other.close();
+  expect(repo.tree()).toEqual(since);
+  // As a restore does: this library closed, the backup in its place, and Drashti's start opens that.
+  db.close();
+  for (const left of [file, `${file}-wal`, `${file}-shm`]) rmSync(left, { force: true });
+  renameSync(backup, file);
+  db = openDatabase(file);
+  repo = new PlaylistRepo(db);
+  expect(repo.tree()).toEqual(was);
   asRead();
 });
