@@ -1,4 +1,6 @@
+// eslint-disable-next-line no-restricted-imports -- only this test: a style sheet comes empty to a unit test any other way
 import { readdirSync, readFileSync } from 'node:fs';
+// eslint-disable-next-line no-restricted-imports -- as above
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 

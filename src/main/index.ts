@@ -10042,7 +10042,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       ? importPaths(paths, options)
       : { ok: false as const, message: 'Only the operator window can import.' },
   );
-  handle(IPC.library.comingNotes, (e) => (fromOperator(e) ? (coming?.views() ?? []) : []));
+  handle(IPC.library.comingNotes, (e) => (fromOperator(e) ? comingFiles.views() : []));
   handle(IPC.library.cancelImport, (e, runId) => {
     const parsed = runIdSchema.safeParse(runId);
     return fromOperator(e) && parsed.success ? imports.cancel(parsed.data) : false;
@@ -10126,7 +10126,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (!from || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) {
       return { ok: false as const, message: 'This window cannot keep still frames.' };
     }
-    if (await coming?.keepStill(mediaId, jpeg)) return { ok: true as const };
+    if (await comingFiles.keepStill(mediaId, jpeg)) return { ok: true as const };
     const file = media.file(mediaId);
     if (!file?.sha256 || file.missing) return { ok: false as const, message: 'That media item has no file.' };
     return saveStill(mediaDir, file.sha256, jpeg);
