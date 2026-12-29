@@ -214,7 +214,7 @@ describe('the server certificate', () => {
 });
 
 describe('PhoneTlsStore: where the keys are kept', () => {
-  it('makes an authority at the first pairing, keeps its key only sealed, and starts with no keychain', () => {
+  it('makes an authority at the first pairing, keeps its key only sealed, and starts with no keychain', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-phone-tls-'));
     const { secure, asked: counts } = storage();
     const store = new PhoneTlsStore(dir, secure);
@@ -222,7 +222,7 @@ describe('PhoneTlsStore: where the keys are kept', () => {
     expect(store.kept(NOW.getTime())).toBeNull();
     expect(asked(counts)).toBe(0);
     const names = phoneNames(['192.168.1.20'], null);
-    const made = store.prepare(names, NOW);
+    const made = await store.prepare(names, NOW);
     if (!made.ok) throw new Error(made.message);
     expect(made.made).toBe('new-authority');
     expect(counts.encrypt).toBe(1);
@@ -251,25 +251,25 @@ describe('PhoneTlsStore: where the keys are kept', () => {
     expect(asked(counts)).toBe(before);
   });
 
-  it('keeps the certificate while it fits; renews it from the same authority when the address changes or it is nearly out', () => {
+  it('keeps the certificate while it fits; renews it from the same authority when the address changes or it is nearly out', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-phone-tls-'));
     const { secure, asked: counts } = storage();
     const store = new PhoneTlsStore(dir, secure);
-    const first = store.prepare(phoneNames(['192.168.1.20'], null), NOW);
+    const first = await store.prepare(phoneNames(['192.168.1.20'], null), NOW);
     if (!first.ok) throw new Error(first.message);
     const before = asked(counts);
-    const same = store.prepare(phoneNames(['192.168.1.20'], null), new Date(NOW.getTime() + DAY));
+    const same = await store.prepare(phoneNames(['192.168.1.20'], null), new Date(NOW.getTime() + DAY));
     expect(same).toMatchObject({ ok: true, made: 'kept' });
     expect(asked(counts)).toBe(before);
     // A new address (another hall's Wi-Fi): a new server certificate, the same authority (phones trust nothing new).
-    const moved = store.prepare(phoneNames(['10.1.2.3'], null), new Date(NOW.getTime() + 2 * DAY));
+    const moved = await store.prepare(phoneNames(['10.1.2.3'], null), new Date(NOW.getTime() + 2 * DAY));
     if (!moved.ok) throw new Error(moved.message);
     expect(moved.made).toBe('renewed');
     expect(moved.files.fingerprint).toBe(first.files.fingerprint);
     expect(moved.files.cert).not.toBe(first.files.cert);
     expect(counts.decrypt).toBeGreaterThan(0);
     // Less than a month left: renewed at the next pairing.
-    const late = store.prepare(
+    const late = await store.prepare(
       phoneNames(['10.1.2.3'], null),
       new Date(NOW.getTime() + (SERVER_CERTIFICATE_DAYS - 20) * DAY),
     );
@@ -277,38 +277,90 @@ describe('PhoneTlsStore: where the keys are kept', () => {
     if (late.ok) expect(late.files.fingerprint).toBe(first.files.fingerprint);
   });
 
-  it('with no secure storage, keeps nothing and says why; an authority key it cannot read gives a new authority', () => {
+  it('with no secure storage, keeps nothing and says why; an authority key it cannot read gives a new authority', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-phone-tls-'));
     const none = new PhoneTlsStore(dir, storage(false).secure);
-    expect(none.prepare(phoneNames(['192.168.1.20'], null), NOW)).toEqual({
+    expect(await none.prepare(phoneNames(['192.168.1.20'], null), NOW)).toEqual({
       ok: false,
       message: NO_SECURE_PHONES,
     });
     expect(none.kept(NOW.getTime())).toBeNull();
     const forced = new PhoneTlsStore(dir, storage(true).secure, true);
-    expect(forced.prepare(phoneNames(['192.168.1.20'], null), NOW)).toEqual({
+    expect(await forced.prepare(phoneNames(['192.168.1.20'], null), NOW)).toEqual({
       ok: false,
       message: NO_SECURE_PHONES,
     });
     // Made with one storage, then that storage cannot open its key (a new keychain, say): a new authority.
-    const first = new PhoneTlsStore(dir, storage().secure).prepare(phoneNames(['192.168.1.20'], null), NOW);
+    const first = await new PhoneTlsStore(dir, storage().secure).prepare(
+      phoneNames(['192.168.1.20'], null),
+      NOW,
+    );
     if (!first.ok) throw new Error(first.message);
     const broken = storage();
     broken.secure.decryptString = vi.fn(() => {
       throw new Error('cannot');
     });
-    const again = new PhoneTlsStore(dir, broken.secure).prepare(phoneNames(['10.9.9.9'], null), NOW);
+    const again = await new PhoneTlsStore(dir, broken.secure).prepare(phoneNames(['10.9.9.9'], null), NOW);
     if (!again.ok) throw new Error(again.message);
     expect(again.made).toBe('new-authority');
     expect(again.files.fingerprint).not.toBe(first.files.fingerprint);
   });
 
-  it('never serves a kept certificate that ran out, or one whose key or authority does not match', () => {
+  it('never serves a kept certificate that ran out, or one whose key or authority does not match', async () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-phone-tls-'));
     const store = new PhoneTlsStore(dir, storage().secure);
-    const made = store.prepare(phoneNames(['192.168.1.20'], null), NOW);
+    const made = await store.prepare(phoneNames(['192.168.1.20'], null), NOW);
     if (!made.ok) throw new Error(made.message);
     expect(store.kept(NOW.getTime() + (SERVER_CERTIFICATE_DAYS + 1) * DAY)).toBeNull();
     expect(store.kept(NOW.getTime())).not.toBeNull();
+  });
+
+  /** Electron's own: what it is asked at once holds up everything in Drashti while a Mac's keychain is slow. */
+  function slowKeychain(ms: number) {
+    const { secure, asked: atOnce } = storage();
+    const slow: SecureStorage = {
+      ...secure,
+      isAsyncEncryptionAvailable: () => wait(ms).then(() => true),
+      encryptStringAsync: (text) =>
+        wait(ms).then(() => Buffer.from(`sealed:${Buffer.from(text).toString('base64')}`)),
+      decryptStringAsync: (sealed) =>
+        wait(ms).then(() => ({
+          result: Buffer.from(sealed.toString().slice('sealed:'.length), 'base64').toString(),
+        })),
+    };
+    return { slow, atOnce };
+  }
+  const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  it('never holds the main thread for the keychain: a new authority, and one an older Drashti kept (alpha.33)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'drashti-phone-tls-'));
+    const { slow, atOnce } = slowKeychain(5);
+    const made = await new PhoneTlsStore(dir, slow).prepare(phoneNames(['192.168.1.20'], null), NOW);
+    expect(made).toMatchObject({ ok: true, made: 'new-authority' });
+    expect(asked(atOnce)).toBe(0);
+    rmSync(join(dir, PHONE_TLS_DIR), { recursive: true });
+    const older = await new PhoneTlsStore(dir, storage().secure).prepare(
+      phoneNames(['192.168.1.20'], null),
+      NOW,
+    );
+    const moved = await new PhoneTlsStore(dir, slow).prepare(phoneNames(['10.1.2.3'], null), NOW);
+    if (!older.ok || !moved.ok) throw new Error('no certificate');
+    expect(moved.made).toBe('renewed');
+    expect(moved.files.fingerprint, 'phones trust nothing new').toBe(older.files.fingerprint);
+    expect(asked(atOnce)).toBe(0);
+  });
+
+  it('asked again while the keychain is slow (another press, a new address): one authority for all of them', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'drashti-phone-tls-'));
+    const store = new PhoneTlsStore(dir, slowKeychain(5).slow);
+    const all = await Promise.all(
+      ['192.168.1.20', '192.168.1.20', '10.1.2.3'].map(async (a) =>
+        store.prepare(phoneNames([a], null), NOW),
+      ),
+    );
+    expect(all.map((p) => p.ok && p.made)).toEqual(['new-authority', 'kept', 'renewed']);
+    expect(new Set(all.map((p) => p.ok && p.files.fingerprint)).size).toBe(1);
+    // The key kept is that authority's: the next address renews from it.
+    expect(await store.prepare(phoneNames(['10.9.9.9'], null), NOW)).toMatchObject({ made: 'renewed' });
   });
 });

@@ -20,6 +20,10 @@ export interface SecureStorage {
   decryptString(encrypted: Buffer): string;
   /** Linux only: 'basic_text' means there is no keyring, and keys would be readable. */
   getSelectedStorageBackend?(): string;
+  /** The same three, asked off the main thread (getLater, setLater): Electron's own always has them. */
+  isAsyncEncryptionAvailable?(): Promise<boolean>;
+  encryptStringAsync?(plainText: string): Promise<Buffer>;
+  decryptStringAsync?(encrypted: Buffer): Promise<{ result: string }>;
 }
 
 export type KeyResult = { ok: true } | { ok: false; message: string };
@@ -85,6 +89,24 @@ export class StreamKeyStore {
     try {
       available =
         this.storage.isEncryptionAvailable() && this.storage.getSelectedStorageBackend?.() !== 'basic_text';
+    } catch {
+      available = false;
+    }
+    this.answered = available ? { available, message: null } : { available, message: this.unavailable };
+    return this.answered;
+  }
+
+  /**
+   * status(), with the main thread never waiting (alpha.33): a Mac's keychain may take seconds or ask for a password,
+   * and all that time nothing moved, Next included (10.8 s at an iMac's first pairing).
+   */
+  async statusLater(): Promise<{ available: boolean; message: string | null }> {
+    if (this.forceUnavailable || !this.storage.isAsyncEncryptionAvailable) return this.status();
+    let available: boolean;
+    try {
+      available =
+        (await this.storage.isAsyncEncryptionAvailable()) &&
+        this.storage.getSelectedStorageBackend?.() !== 'basic_text';
     } catch {
       available = false;
     }
@@ -200,6 +222,33 @@ export class StreamKeyStore {
     } catch {
       return null;
     }
+  }
+
+  /** get(), with the main thread never waiting (statusLater). It opens what encryptString kept too. */
+  async getLater(id: string): Promise<string | null> {
+    if (!(await this.statusLater()).available) return null;
+    const stored = this.read()[id];
+    if (stored === undefined) return null;
+    const sealed = Buffer.from(stored, 'base64');
+    try {
+      return (await this.storage.decryptStringAsync?.(sealed))?.result ?? this.storage.decryptString(sealed);
+    } catch {
+      return null;
+    }
+  }
+
+  /** set(), with the main thread never waiting (statusLater). */
+  async setLater(id: string, key: string): Promise<KeyResult> {
+    const status = await this.statusLater();
+    if (!status.available) return { ok: false, message: status.message ?? this.unavailable };
+    let sealed: Buffer;
+    try {
+      sealed = (await this.storage.encryptStringAsync?.(key)) ?? this.storage.encryptString(key);
+    } catch {
+      return { ok: false, message: this.unavailable };
+    }
+    this.change({ [id]: sealed.toString('base64') });
+    return { ok: true };
   }
 
   /**

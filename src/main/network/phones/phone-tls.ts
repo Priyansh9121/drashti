@@ -370,6 +370,8 @@ function checked(raw: z.infer<typeof fileSchema>, now: number): PhoneTlsFiles | 
 export class PhoneTlsStore {
   private readonly dir: string;
   private readonly keys: StreamKeyStore;
+  /** The last making, one after another: two at once would each keep an authority over the other's. */
+  private making: Promise<unknown> = Promise.resolve();
 
   constructor(userData: string, storage: SecureStorage, forceUnavailable = false) {
     this.dir = join(userData, PHONE_TLS_DIR);
@@ -396,7 +398,7 @@ export class PhoneTlsStore {
   }
 
   /** The kept authority, while it is current and outlives a new server certificate, with its key; else null. */
-  private keptAuthority(now: number): { certPem: string; keyPem: string } | null {
+  private async keptAuthority(now: number): Promise<{ certPem: string; keyPem: string } | null> {
     const record = this.record();
     if (!record) return null;
     try {
@@ -404,7 +406,7 @@ export class PhoneTlsStore {
       const from = Date.parse(cert.validFrom);
       const to = Date.parse(cert.validTo);
       if (!cert.ca || !(from <= now) || !(to - now > SERVER_CERTIFICATE_DAYS * DAY)) return null;
-      const keyPem = this.keys.get(AUTHORITY_KEY);
+      const keyPem = await this.keys.getLater(AUTHORITY_KEY);
       if (!keyPem || !cert.checkPrivateKey(createPrivateKey(keyPem))) return null;
       return { certPem: record.authority, keyPem };
     } catch {
@@ -412,19 +414,33 @@ export class PhoneTlsStore {
     }
   }
 
-  /**
-   * A certificate for these names with a month or more left: the kept one, or a new one from the authority (whose key
-   * the system's secure storage is asked for, so only when the operator pairs a Remote or Stage device). With no
-   * authority key to be had (none yet, or no longer readable), a new authority, which phones trust again.
-   */
-  prepare(names: PhoneNames, now = new Date()): PhoneTlsPrepared {
+  /** The kept certificate, for these names and with a month or more left. */
+  private fitting(names: PhoneNames, now: Date): PhoneTlsPrepared | null {
     const kept = this.kept(now.getTime());
-    if (kept && covers(kept.cert, names) && kept.expiresAt - now.getTime() >= RENEW_WITHIN_MS)
-      return { ok: true, files: kept, made: 'kept' };
-    const status = this.keys.status();
-    if (!status.available) return { ok: false, message: status.message ?? NO_SECURE_PHONES };
+    return kept && covers(kept.cert, names) && kept.expiresAt - now.getTime() >= RENEW_WITHIN_MS
+      ? { ok: true, files: kept, made: 'kept' }
+      : null;
+  }
+
+  /**
+   * A certificate for these names with a month or more left: the kept one at once, or later a new one from the
+   * authority (whose key the system's secure storage is asked for, so only when the operator pairs a Remote or Stage
+   * device). With no authority key to be had (none yet, or no longer readable), a new authority, which phones trust
+   * again.
+   */
+  prepare(names: PhoneNames, now = new Date()): PhoneTlsPrepared | Promise<PhoneTlsPrepared> {
+    const kept = this.fitting(names, now);
+    if (kept) return kept;
+    const made = this.making.then(() => this.fitting(names, now) ?? this.make(names, now));
+    this.making = made;
+    return made;
+  }
+
+  private async make(names: PhoneNames, now: Date): Promise<PhoneTlsPrepared> {
     try {
-      let authority = this.keptAuthority(now.getTime());
+      const status = await this.keys.statusLater();
+      if (!status.available) return { ok: false, message: status.message ?? NO_SECURE_PHONES };
+      let authority = await this.keptAuthority(now.getTime());
       const made: 'renewed' | 'new-authority' = authority ? 'renewed' : 'new-authority';
       if (!authority) {
         const fresh = makeAuthority(now);
@@ -433,7 +449,7 @@ export class PhoneTlsStore {
       const server = makeServerCertificate(authority, names, now);
       mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       if (made === 'new-authority') {
-        const saved = this.keys.set(AUTHORITY_KEY, authority.keyPem);
+        const saved = await this.keys.setLater(AUTHORITY_KEY, authority.keyPem);
         if (!saved.ok) return { ok: false, message: saved.message };
       }
       const record = {

@@ -30,9 +30,11 @@ import { simpleModeRefusesWhole } from '../modes/simple-mode';
 import type { OscAction } from '../osc/mapping';
 import type { SimplePhoneScope } from '../modes/simple-mode-phones';
 import type { NetworkWorker } from './network-worker';
+import type { PhoneTlsPrepared } from './phones/phone-tls';
 import {
   ADDRESS_LOOK_MS,
   NetworkService,
+  KEY_WAIT_MS,
   OFFER_SETTLE_MS,
   OP_CHANNEL,
   STAY_LOOKS,
@@ -2060,6 +2062,90 @@ describe('the secure address for Remote and Stage phones (alpha.28)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('while the system’s secure storage is slow, or asks for a password (alpha.33)', () => {
+    const slow = () => {
+      const answers: ((prepared: PhoneTlsPrepared) => void)[] = [];
+      const made = setup({
+        shown,
+        phoneTls: {
+          kept: () => null,
+          prepare: () => new Promise<PhoneTlsPrepared>((resolve) => answers.push(resolve)),
+        },
+      });
+      made.service.setOn(true);
+      made.fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+      return { ...made, answers };
+    };
+    const certificate: PhoneTlsPrepared = { ok: true, files, made: 'new-authority' };
+
+    it('Drashti goes on; the code waits, then shows once, at the secure address', async () => {
+      const { service, sent, fromWorker, answers } = slow();
+      const answer = service.startPairingReady('remote', 'Placeholder phone');
+      expect(service.status().pairing).toBeNull();
+      expect(sent.at(-1)?.type).not.toBe('secure');
+      answers[0]?.(certificate);
+      await vi.waitFor(() => {
+        expect(sent.at(-1)?.type).toBe('secure');
+      });
+      expect(service.status().pairing).toBeNull();
+      fromWorker({ type: 'secure-started', result: { ok: true, port: 8741 } });
+      const offered = await answer;
+      expect(offered.ok && offered.status.pairing?.url).toMatch(/^https:\/\/192\.168\.1\.20:8741\/pair#c=/u);
+    });
+
+    it('refused there: the code shows on the plain address, and Phones says why', async () => {
+      const { service, answers } = slow();
+      const answer = service.startPairingReady('remote', 'Placeholder phone');
+      answers[0]?.({ ok: false, message: 'No secure storage here.' });
+      const offered = await answer;
+      if (!offered.ok) throw new Error('no code');
+      expect(offered.status.pairing?.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
+      expect(offered.status.secure).toMatchObject({
+        state: 'unavailable',
+        message: 'No secure storage here.',
+      });
+    });
+
+    it('never answered: the code shows on the plain address with time left to use it', async () => {
+      vi.useFakeTimers();
+      try {
+        const { service } = slow();
+        const answer = service.startPairingReady('remote', 'Placeholder phone');
+        vi.advanceTimersByTime(KEY_WAIT_MS - 1);
+        expect(service.status().pairing).toBeNull();
+        vi.advanceTimersByTime(1);
+        const offered = await answer;
+        if (!offered.ok) throw new Error('no code');
+        expect(offered.status.pairing?.url).toMatch(/^http:\/\/192\.168\.1\.20:8740\/pair#c=/u);
+        expect(offered.status.secure?.message).toBe(SECURE_COULD_NOT);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('turned off meanwhile: the late answer opens nothing, and the operator’s press is answered', async () => {
+      const { service, sent, answers } = slow();
+      const answer = service.startPairingReady('remote', 'Placeholder phone');
+      service.setOn(false);
+      await answer;
+      answers[0]?.(certificate);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(sent.filter((m) => m.type === 'secure')).toEqual([]);
+      expect(service.status().secure?.state).toBe('waiting');
+    });
+
+    it('pressed twice: the worker hears of the certificate the first press made', async () => {
+      const { service, sent, answers } = slow();
+      void service.startPairingReady('remote', 'Placeholder phone');
+      void service.startPairingReady('stage', 'Placeholder tablet');
+      answers[0]?.(certificate);
+      answers[1]?.({ ok: true, files, made: 'kept' });
+      await vi.waitFor(() => {
+        expect(sent.filter((m) => m.type === 'secure')).toHaveLength(1);
+      });
+    });
   });
 
   it('with no secure storage, or the port taken, pairs on the plain address and says why', async () => {

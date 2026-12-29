@@ -170,7 +170,7 @@ export interface NetworkDeps {
    * network starts with it); `prepare` may (only when the operator pairs a Remote or Stage device). Left out: no secure
    * address (a test of something else).
    */
-  phoneTls?: { kept(): PhoneTlsFiles | null; prepare(): PhoneTlsPrepared };
+  phoneTls?: { kept(): PhoneTlsFiles | null; prepare(): PhoneTlsPrepared | Promise<PhoneTlsPrepared> };
   /** This computer's name on the local network as shown (name.local), or null. */
   localName(): string | null;
   /**
@@ -492,6 +492,8 @@ const nodesPort = (port: number) =>
 const nameSchema = cleanNameSchema(DEVICE_NAME_MAX);
 /** After the secure address answers, how long a waiting code holds back so Phones' new lines show first (alpha.28). */
 export const OFFER_SETTLE_MS = 150;
+/** How long a code waits for the system's secure storage: time to type a password, and some of its 2 minutes left. */
+export const KEY_WAIT_MS = 60_000;
 
 /**
  * How often Phones looks at this computer's addresses while it listens (alpha.28; the owner, 11 Dec 2026: "phone
@@ -546,6 +548,8 @@ export class NetworkService implements EngineTransport {
   private secureWaitTimer: ReturnType<typeof setTimeout> | null = null;
   /** The secure address has answered; the code waits OFFER_SETTLE_MS more, so Phones' new lines show first. */
   private offerHeld = false;
+  /** The system's secure storage was asked for the certificate's key and has not answered: the code waits for it too. */
+  private keyAsked: object | null = null;
   /** While listening (alpha.28): this computer's addresses as last looked at, and the look's timer. */
   private addressKey: string | null = null;
   private addressTimer: ReturnType<typeof setInterval> | null = null;
@@ -690,7 +694,9 @@ export class NetworkService implements EngineTransport {
     const pairAt = secure?.address ?? addresses[0] ?? `http://localhost:${port}`;
     // While the secure address opens (the first such pairing, for a moment), the code waits: it then shows once, at
     // that address, with the panel's secure lines already there, so nothing moves under it.
-    const opening = this.serverState === 'listening' && (this.secureState === 'starting' || this.offerHeld);
+    const opening =
+      this.serverState === 'listening' &&
+      (this.secureState === 'starting' || this.offerHeld || this.keyAsked !== null);
     const pairing =
       this.pairing && this.pairing.left() > 0 && !opening
         ? {
@@ -853,6 +859,7 @@ export class NetworkService implements EngineTransport {
   /** The worker stopped: so did the secure address (a storage that is not there stays said). */
   private secureClosed(): void {
     this.secureBound = null;
+    this.keyAsked = null;
     if (this.secureState !== 'unavailable') {
       this.secureState = 'waiting';
       this.secureMessage = null;
@@ -933,13 +940,34 @@ export class NetworkService implements EngineTransport {
   /**
    * Before a Remote or Stage pairing (alpha.28): a certificate for this computer's addresses now, made or renewed from
    * Drashti's authority when it is not, which asks the system's secure storage (an explicit act of the operator's,
-   * never at start). Told to the worker when it is new, or the secure address is not open yet.
+   * never at start). The show goes on while it is asked (alpha.33): it may take seconds, or ask for a password.
    */
   private readySecure(): void {
     const tls = this.deps.phoneTls;
     const worker = this.worker;
     if (!tls || !worker || this.serverState !== 'listening') return;
     const prepared = tls.prepare();
+    if (!(prepared instanceof Promise)) {
+      this.keyAsked = null;
+      this.secureReady(worker, prepared);
+      return;
+    }
+    const asked = {};
+    this.keyAsked = asked;
+    const answered = (result: PhoneTlsPrepared) => {
+      clearTimeout(timer);
+      if (this.keyAsked !== asked) return;
+      this.keyAsked = null;
+      this.secureReady(worker, result);
+      if (this.secureState !== 'starting') this.secureAnswered();
+      this.changed();
+    };
+    const timer = setTimeout(() => answered({ ok: false, message: SECURE_COULD_NOT }), KEY_WAIT_MS);
+    void prepared.then(answered);
+  }
+
+  /** The certificate, told to the worker when it is new, or the secure address is not open yet. */
+  private secureReady(worker: NetworkWorker, prepared: PhoneTlsPrepared): void {
     if (!prepared.ok) {
       this.secureState = 'unavailable';
       this.secureMessage = prepared.message;
@@ -950,7 +978,8 @@ export class NetworkService implements EngineTransport {
       this.deps.log('info', 'Network: a new authority for the secure address (phones trust it once)');
     else if (prepared.made === 'renewed')
       this.deps.log('info', 'Network: secure address certificate renewed');
-    const fresh = prepared.made !== 'kept' || this.secureFiles === null || this.secureState !== 'on';
+    const fresh =
+      prepared.made !== 'kept' || this.secureFiles?.cert !== prepared.files.cert || this.secureState !== 'on';
     this.secureFiles = prepared.files;
     if (!fresh) return;
     this.secureMessage = null;
@@ -1400,7 +1429,7 @@ export class NetworkService implements EngineTransport {
    */
   async startPairingReady(rawKind: unknown, rawName: unknown): Promise<NetworkResult> {
     const offered = this.startPairing(rawKind, rawName);
-    if (!offered.ok || this.secureState !== 'starting') return offered;
+    if (!offered.ok || (this.secureState !== 'starting' && this.keyAsked === null)) return offered;
     await new Promise<void>((go) => this.secureWaiters.push(go));
     return { ok: true, status: this.status() };
   }
