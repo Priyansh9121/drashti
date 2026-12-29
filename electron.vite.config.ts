@@ -5,7 +5,12 @@ import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { type Plugin, transformWithEsbuild } from 'vite';
-import { busyAsDisabled, groupHasAsSubject, listsApart } from './src/main/styles-build/css-group-has';
+import {
+  busyAsDisabled,
+  groupHasAsSubject,
+  linkSetApart,
+  listsApart,
+} from './src/main/styles-build/css-group-has';
 
 /**
  * React Fast Refresh injects an inline script in development only. Allow it
@@ -117,7 +122,8 @@ const LATER_PIECE =
  * The built stylesheets with Tailwind's group-has selectors written with their class last: the same selectors, so the
  * page's :has() invalidation is never "the whole subtree" (src/main/styles-build/css-group-has.ts; sc-panim, alpha.29); and each
  * rule for a disabled key is for a busy one too (there as well). Then each rule that ends in a list has it taken apart, so
- * that it is tried only on what it may be for (there too; alpha.32).
+ * that it is tried only on what it may be for (there too; alpha.32). And the fonts and the registered properties go in a
+ * sheet of their own, so that a window made larger never has the whole page styled anew (there too; alpha.33).
  */
 function groupHasSubject(): Plugin {
   return {
@@ -128,6 +134,7 @@ function groupHasSubject(): Plugin {
       for (const file of Object.values(bundle))
         if (file.type === 'asset' && file.fileName.endsWith('.css') && typeof file.source === 'string')
           file.source = listsApart(busyAsDisabled(groupHasAsSubject(file.source).css)).css;
+      linkSetApart(bundle, (fileName, source) => this.emitFile({ type: 'asset', fileName, source }));
     },
   };
 }
