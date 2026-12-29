@@ -62,7 +62,9 @@ const between = (from: Rectangle, to: Rectangle, steps = 15): Rectangle[] =>
     return { x: at('x'), y: at('y'), width: at('width'), height: at('height') };
   });
 
-type MainWatch = typeof globalThis & { minmax33?: { ours: number; seen: Rectangle[]; asking: boolean } };
+type MainWatch = typeof globalThis & {
+  minmax33?: { ours: number; seen: Rectangle[]; given: Rectangle[]; asking: boolean };
+};
 type PageWatch = typeof globalThis & {
   minmax33?: {
     on: boolean;
@@ -80,7 +82,7 @@ const watchMain = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
     if (!w) throw new Error('no operator window');
-    const seen: NonNullable<MainWatch['minmax33']> = { ours: 0, seen: [], asking: false };
+    const seen: NonNullable<MainWatch['minmax33']> = { ours: 0, seen: [], given: [], asking: false };
     (globalThis as MainWatch).minmax33 = seen;
     w.setMinimumSize(200, 200);
     const calls = [
@@ -118,9 +120,12 @@ const drive = (app: ElectronApplication, places: Rectangle[], after?: string) =>
       if (!w || !watch) throw new Error('no operator window');
       watch.ours = 0;
       watch.seen = [];
+      watch.given = [];
       for (const place of places) {
         watch.asking = true;
         w.setBounds(place);
+        // As large as this Mac's own display lets it be.
+        watch.given.push(w.getBounds());
         watch.asking = false;
         // eslint-disable-next-line no-restricted-syntax -- the system's own pace: a size each frame, whatever the page does
         await new Promise((next) => setTimeout(next, 16));
@@ -132,7 +137,7 @@ const drive = (app: ElectronApplication, places: Rectangle[], after?: string) =>
 const drove = (app: ElectronApplication) =>
   app.evaluate(() => {
     const watch = (globalThis as MainWatch).minmax33;
-    return { ours: watch?.ours ?? -1, seen: watch?.seen ?? [] };
+    return { ours: watch?.ours ?? -1, seen: watch?.seen ?? [], given: watch?.given ?? [] };
   });
 
 const watchPage = (win: Page) =>
@@ -282,6 +287,8 @@ async function whereTo(
         'devtools.timeline',
         'disabled-by-default-devtools.timeline',
         'disabled-by-default-devtools.timeline.invalidationTracking',
+        'blink',
+        'blink_style',
         'cc',
         'viz',
         'gpu',
@@ -338,6 +345,7 @@ async function whereTo(
   /** Why parts of the page were styled or laid out anew, and how many parts at each. */
   const why = new Map<string, number>();
   let styled = 0;
+  const stylings: string[] = [];
   for (const e of traceEvents) {
     const data = (e.args['data'] ?? e.args['beginData'] ?? {}) as Record<string, unknown>;
     if (e.name.endsWith('InvalidationTracking')) {
@@ -347,7 +355,11 @@ async function whereTo(
         .slice(0, 170);
       why.set(key, (why.get(key) ?? 0) + 1);
     }
-    if (e.name === 'UpdateLayoutTree') styled += Number(e.args['elementCount'] ?? 0);
+    if (e.name === 'UpdateLayoutTree') {
+      const parts = Number(e.args['elementCount'] ?? 0);
+      styled += parts;
+      stylings.push(`${((e.dur ?? 0) / 1000).toFixed(0)} ms for ${String(parts)}`);
+    }
     if (e.ph !== 'X') continue;
     const key = `${e.name} [${threads.get(`${String(e.pid)}/${String(e.tid)}`) ?? '?'}]`;
     traced.set(key, (traced.get(key) ?? 0) + (e.dur ?? 0) / 1000);
@@ -358,6 +370,7 @@ async function whereTo(
     '  with what it called:',
     ...top(whole, 45),
     `  parts styled anew: ${String(styled)}, and why:`,
+    `  ${stylings.slice(0, 60).join(', ')}`,
     ...[...why]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 40)
@@ -451,7 +464,7 @@ for (const name of wanted) {
         };
         const where = PROFILE ? await whereTo(cdp, running, go) : (await go(), []);
         const done = await work(cdp);
-        const { ours, seen } = await drove(running);
+        const { ours, seen, given } = await drove(running);
         const page = await readPage(win);
         const same = (a: Rectangle | undefined, b: Rectangle) =>
           a?.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
@@ -459,12 +472,10 @@ for (const name of wanted) {
         let at = 0;
         let unasked = 0;
         for (const took of seen) {
-          const next = places.findIndex((place, i) => i >= at && same(took, place));
+          const next = given.findIndex((place, i) => i >= at && same(took, place));
           if (next < 0) unasked++;
           else at = next;
         }
-        if (unasked > 0)
-          console.log(`took ${JSON.stringify(seen.slice(0, 3))} asked ${JSON.stringify(places.slice(0, 3))}`);
         const by = (key: string) => (done[key] ?? 0) - (before[key] ?? 0);
         const steps = Math.max(1, places.length);
         const line = {

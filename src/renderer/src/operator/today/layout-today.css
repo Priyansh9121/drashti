@@ -204,7 +204,8 @@
   mask-image: linear-gradient(90deg, var(--melt));
   /* Or it begins again in the last part of a pixel: a hairline through the words beside it. */
   mask-repeat: no-repeat;
-  & :is(img, video, canvas):not([data-box] *) {
+  /* Named by the slide, not by its box: a box says its size, and all in each was styled anew as that changed (alpha.33). */
+  & :is(img, video, canvas):not([data-slide] *) {
     object-position: 50% 15%;
   }
 }
