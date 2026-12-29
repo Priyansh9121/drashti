@@ -324,6 +324,15 @@ export function presentationRows(doc: PresentationDoc, arrangementId: string | n
 export const sameMiddleRow = (a: MiddleRow, b: MiddleRow): boolean =>
   a === b || (Object.keys(b) as (keyof MiddleRow)[]).every((k) => a[k] === b[k]);
 
+/** The same item's row, wherever it now stands: its place aside, and its number, where it has one in both. */
+export const sameRowAnywhere = (
+  was: Exclude<MiddleRow, SlideMiddleRow>,
+  now: Exclude<MiddleRow, SlideMiddleRow>,
+): boolean =>
+  was.kind === 'item' && now.kind === 'item'
+    ? was.item === now.item && (was.number === null) === (now.number === null)
+    : sameMiddleRow({ ...was, index: now.index }, now);
+
 export type SlideMiddleRow = Extract<MiddleRow, { kind: 'slide' }>;
 
 /** The same slides in the same order, wherever their deck now stands: its place and their numbers aside. */

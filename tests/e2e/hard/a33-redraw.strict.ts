@@ -413,11 +413,10 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
 });
 
 const tracing = (app: ElectronApplication) =>
-  app.evaluate(({ contentTracing }) =>
-    contentTracing.startRecording({
-      included_categories: [
-        ...['devtools.timeline', 'disabled-by-default-devtools.timeline'],
-        ...(PROFILE ? ['disabled-by-default-devtools.timeline.invalidationTracking'] : []),
-      ],
-    }),
+  app.evaluate(
+    ({ contentTracing }, included_categories) => contentTracing.startRecording({ included_categories }),
+    [
+      ...['devtools.timeline', 'disabled-by-default-devtools.timeline'],
+      ...(PROFILE ? ['disabled-by-default-devtools.timeline.invalidationTracking'] : []),
+    ],
   );

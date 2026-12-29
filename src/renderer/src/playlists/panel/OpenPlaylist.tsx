@@ -86,13 +86,14 @@ import { unfold, useFolded } from './fold-store';
 import { fromNextKey, isNextRow } from '../rows/next-row';
 import { useNextRowKey31 } from '../../operator/keys/next-puts';
 import { useRowTimes } from '../rows/row-keys';
+import { useRowPlaces } from '../rows/row-places';
 import {
   groupDocId,
   groupName,
   type MiddleRow,
   playlistRows,
   repeatRows,
-  sameMiddleRow,
+  sameRowAnywhere,
   sameSlidesAnywhere,
   type SlideMiddleRow,
 } from '../rows/rows';
@@ -825,7 +826,7 @@ interface PlaylistRowProps {
   /** How many of those moves are under way: the keyboard stops following once the last has landed. */
   slideMovesRef: RefObject<number>;
   item: PlaylistItemInfo;
-  /** Its place in the playlist. */
+  /** Its place in the playlist, as it was drawn: another alone draws nothing again (sameRow). */
   index: number;
   /** Its row in the middle's rows (Session 55): its number, or its name row; and its slides' rows. */
   own: Extract<MiddleRow, { kind: 'item' | 'group' }> | null;
@@ -861,10 +862,11 @@ interface PlaylistRowProps {
   isSlideNext: ((r: SlideMiddleRow) => boolean) | null;
 }
 
+/** The same row wherever it now stands: its place and its number are written into it by the list (row-places.ts). */
 function sameRow(was: PlaylistRowProps, now: PlaylistRowProps): boolean {
   return (Object.keys(now) as (keyof PlaylistRowProps)[]).every((k) => {
-    if (was[k] === now[k]) return true;
-    if (k === 'own') return was.own !== null && now.own !== null && sameMiddleRow(was.own, now.own);
+    if (was[k] === now[k] || k === 'index') return true;
+    if (k === 'own') return was.own !== null && now.own !== null && sameRowAnywhere(was.own, now.own);
     return (
       k === 'slides' &&
       was.slides[0]?.number === now.slides[0]?.number &&
@@ -1603,6 +1605,15 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       : (at) => 1 + Math.min(AT_ONCE, byItem.get(rows[at]?.item.id ?? '')?.slides.length ?? 0),
   );
   const rowsNow = useMemo(() => rows.slice(0, drawn), [rows, drawn]);
+  const places = useMemo(
+    () =>
+      rows.map(({ item, index }) => {
+        const own = byItem.get(item.id)?.row;
+        return { id: item.id, index, number: own?.kind === 'item' ? own.number : null };
+      }),
+    [rows, byItem],
+  );
+  useRowPlaces(listRef, places, rowsNow);
   // A download from a link, just in (Session 54): its card brought into view, never given the keyboard.
   useLandedInView(listRef, rowsNow);
   // A video's last 10 seconds (Session 55, Part 6, E): its row turns amber.
@@ -1611,7 +1622,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const spotFor = (e: DragEvent): DropSpot => {
     const row = (e.target as HTMLElement).closest<HTMLElement>('[data-item-index]');
     if (!row) return end;
-    const index = Number(row.dataset['itemIndex']);
+    // By its item, never by the place written on it, which may still be on its way (row-places.ts).
+    const id = row.dataset['itemRow'];
+    const index = id === undefined ? Number(row.dataset['itemIndex']) : items.findIndex((i) => i.id === id);
     // On a presentation's name (Session 55: its slides are rows under it), its halves are the name's own; on its
     // slides, the whole row's.
     const name = (e.target as HTMLElement).closest<HTMLElement>('[data-testid="playlist-item"]');
@@ -2102,8 +2115,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               isRepeat={isRepeat}
               marked={isMarked}
               chosen={chosen}
-              first={row === 0}
-              last={row === rows.length - 1}
+              first={chosen && row === 0}
+              last={chosen && row === rows.length - 1}
               dragging={dragging && chosen}
               live={liveItem === item.id}
               shown={shownItem === item.id}
