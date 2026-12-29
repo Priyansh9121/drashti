@@ -142,6 +142,16 @@ describe('a change shown at once', () => {
     expect(pictures.filter((p) => p.includes('b'))).toEqual([]);
   });
 
+  it('a part heard of meanwhile stays, whatever becomes of the change', async () => {
+    takeOut('b', 'a');
+    list.heard((now) => [...now, 'x']);
+    expect(shown.join('')).toBe('acdx');
+    await answer('Placeholder reason');
+    expect(shown.join('')).toBe('abcdx');
+    list.heard((now) => [...now, 'y']);
+    expect(shown.join('')).toBe('abcdxy');
+  });
+
   it('Main has it although it could not be read again', async () => {
     const over = list.change(without('b'), ask(without('b')), {
       read: () => Promise.reject(new Error('unread')),

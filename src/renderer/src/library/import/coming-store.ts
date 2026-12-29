@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { ComingMedia, ComingNote } from '../../../../shared/library/import';
 import type { MediaSummary } from '../../../../shared/playlists/playlists';
-import { useMedia } from '../list/library-store';
+import { listedMedia, useMedia } from '../list/library-store';
 
 /*
  * Files that have their row while Drashti still copies them (alpha.33): in Media at once, and what each says of itself.
@@ -22,11 +22,14 @@ function heard(notes: readonly ComingNote[]): void {
 
 const byName = new Intl.Collator('en', { sensitivity: 'accent' });
 
-/** The rows into Media's list where they will stand, before it is read again: only what is new. */
+/**
+ * The rows into Media's list where they will stand, before it is read again: only what is new. As Main's own word, so a
+ * delete on its way there, or refused, leaves them in.
+ */
 function rowsIn(rows: readonly ComingMedia[]): void {
-  useMedia.setState((s) => {
-    if (!s.loaded) return s;
-    const there = new Set(s.media.map((m) => m.id));
+  if (!useMedia.getState().loaded) return;
+  listedMedia.heard((media) => {
+    const there = new Set(media.map((m) => m.id));
     const fresh = rows
       .filter((r) => !r.in && !there.has(r.id))
       .map((r): MediaSummary => ({
@@ -38,8 +41,8 @@ function rowsIn(rows: readonly ComingMedia[]): void {
         format: r.format,
         convertedTo: null,
       }));
-    if (fresh.length === 0) return s;
-    return { media: [...s.media, ...fresh].sort((a, b) => byName.compare(a.name, b.name)) };
+    if (fresh.length === 0) return media;
+    return [...media, ...fresh].sort((a, b) => byName.compare(a.name, b.name));
   });
 }
 

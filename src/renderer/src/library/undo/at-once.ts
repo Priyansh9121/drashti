@@ -46,6 +46,8 @@ export interface Then<T> {
 export interface AtOnce<T> {
   /** What Main says it is now. */
   told: (truth: T) => void;
+  /** What Main says of a part of it, before the whole is read again. */
+  heard: (part: Edit<T>) => void;
   /** What Main is asked for, after what was asked for before it. */
   inTurn: <R>(ask: () => Promise<R>) => Promise<R>;
   /**
@@ -78,6 +80,11 @@ export function atOnce<T>(now: () => T, show: (list: T) => void): AtOnce<T> {
     inTurn,
     told: (told) => {
       truth = told;
+      lay();
+    },
+    heard: (part) => {
+      if (over.length === 0) truth = now();
+      truth = part(truth);
       lay();
     },
     change: <R extends Answer>(
