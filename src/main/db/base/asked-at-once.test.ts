@@ -104,4 +104,14 @@ describe('one question for them all', () => {
     expect(played).toHaveLength(library.playlists.length);
     for (const node of played) expect(node.playback).toEqual(playlists.playOptions(node.id));
   });
+
+  it('whose rows were taken out, and put back', () => {
+    const ids = ['list-001', 'list-002'].flatMap((id) => playlists.itemsOf(id).map((i) => i.id));
+    // Each row is one write; what else is asked does not grow with them.
+    const whole = asked(() => {
+      expect(playlists.removeItems(ids)).toEqual(ids);
+      expect(playlists.restoreItems(ids)).toEqual(ids);
+    });
+    expect(whole.statements - 2 * ids.length).toBeLessThan(20);
+  });
 });

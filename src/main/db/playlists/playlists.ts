@@ -1721,8 +1721,7 @@ export class PlaylistRepo {
     );
     return this.db.transaction(() => {
       const changed = ids.filter((id) => stmt.run(id).changes === 1);
-      for (const playlistId of new Set(changed.map((id) => this.playlistOf(id))))
-        if (playlistId) this.keepPlayOrder(playlistId);
+      for (const playlistId of this.playlistsOf(changed)) this.keepPlayOrder(playlistId);
       return changed;
     })();
   }
@@ -1733,10 +1732,17 @@ export class PlaylistRepo {
     );
     return this.db.transaction(() => {
       const changed = ids.filter((id) => stmt.run(id).changes === 1);
-      for (const playlistId of new Set(changed.map((id) => this.playlistOf(id))))
-        if (playlistId) this.keepPlayOrder(playlistId);
+      for (const playlistId of this.playlistsOf(changed)) this.keepPlayOrder(playlistId);
       return changed;
     })();
+  }
+
+  /** The playlists these items are in (removed items too): one question for a whole selection (alpha.33). */
+  private playlistsOf(itemIds: readonly string[]): string[] {
+    return this.db
+      .prepare('SELECT DISTINCT playlist_id FROM playlist_items WHERE id IN (SELECT value FROM json_each(?))')
+      .pluck()
+      .all(JSON.stringify(itemIds)) as string[];
   }
 
   /** The playlist an item is in (removed items too), or null. */
