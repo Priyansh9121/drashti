@@ -1,4 +1,13 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -106,5 +115,79 @@ describe('the way in kept', () => {
     const old = new AccessStore(dir);
     old.save(kept());
     expect(new AccessStore(dir).read(0)).toEqual({ status: 'ok', value: kept() });
+  });
+});
+
+describe('what a check brings, written off Main’s thread while a show runs (alpha.33)', () => {
+  const answer = { status: 'in' as const, owner: false, heardAt: 5_000, serverTime: 6_000, endsAt: null };
+  const inFile = () => JSON.parse(readFileSync(join(dir, ACCESS_FILE), 'utf8')) as Record<string, unknown>;
+  const failed: string[] = [];
+  const running = () => {
+    failed.length = 0;
+    const store = new AccessStore(dir, (error) => failed.push(error.message));
+    store.save(kept());
+    return store;
+  };
+
+  it('writes nothing on the thread itself, then the newest of it all, this computer’s user’s only', async () => {
+    const store = running();
+    expect(store.nextAt(5_000)).toBe(5_000);
+    store.heard(answer);
+    expect(store.add({ minutes: 2 }).minutes).toBe(2);
+    expect(store.nextAt(5_000)).toBe(5_001);
+    expect(inFile()).toMatchObject({ lastAt: 0, activity: { minutes: 0 } });
+    await store.settled();
+    expect(inFile()).toMatchObject({ lastAt: 5_001, answer, activity: { minutes: 2 } });
+    expect(readdirSync(dir)).toEqual([ACCESS_FILE]);
+    if (process.platform !== 'win32') expect(statSync(join(dir, ACCESS_FILE)).mode & 0o777).toBe(0o600);
+    expect(failed).toEqual([]);
+  });
+
+  it('never lands over a new way in, or over what was written as Drashti quit, whenever that comes', async () => {
+    for (let turns = 0; turns < 12; turns++) {
+      const store = running();
+      store.nextAt(5_000);
+      for (let i = 0; i < turns; i++) await new Promise(setImmediate);
+      store.save({ ...kept(), grantId: 'd'.repeat(32) });
+      await store.settled();
+      expect(inFile()).toMatchObject({ grantId: 'd'.repeat(32), lastAt: 0 });
+      store.nextAt(6_000);
+      for (let i = 0; i < turns; i++) await new Promise(setImmediate);
+      store.nextAt(7_000);
+      store.finish();
+      expect(inFile()).toMatchObject({ grantId: 'd'.repeat(32), lastAt: 7_000 });
+      store.nextAt(8_000);
+      expect(inFile()).toMatchObject({ lastAt: 8_000 });
+      await store.settled();
+      expect(inFile()).toMatchObject({ lastAt: 8_000 });
+      expect(readdirSync(dir)).toEqual([ACCESS_FILE]);
+    }
+  });
+
+  it('brings nothing back once it is forgotten', async () => {
+    for (let turns = 0; turns < 12; turns++) {
+      const store = running();
+      store.heard(answer);
+      for (let i = 0; i < turns; i++) await new Promise(setImmediate);
+      store.clear();
+      store.finish();
+      await store.settled();
+      expect(readdirSync(dir)).toEqual([]);
+    }
+  });
+
+  it('says why a write failed, and the next one writes all of it; before Another Gmail it is seen at once', async () => {
+    const store = running();
+    mkdirSync(join(dir, `${ACCESS_FILE}.tmp`, 'in the way'), { recursive: true });
+    store.add({ shows: 1 });
+    await store.settled();
+    expect(failed).toHaveLength(1);
+    expect(inFile()).toMatchObject({ activity: { shows: 0 } });
+    rmSync(join(dir, `${ACCESS_FILE}.tmp`), { recursive: true });
+    store.nextAt(9_000);
+    await store.settled();
+    expect(inFile()).toMatchObject({ lastAt: 9_000, activity: { shows: 1 } });
+    mkdirSync(join(dir, `${ACCESS_FILE}.writing`, 'in the way'), { recursive: true });
+    expect(() => store.add({})).toThrow();
   });
 });

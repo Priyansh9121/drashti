@@ -124,6 +124,8 @@ export interface AccessKept {
   offline(ms: number): void;
   /** Forgotten, or thrown on with nothing changed. */
   clear(): void;
+  /** Quitting: what still waits to be written is written now. */
+  finish(): void;
 }
 
 /** The Gmail of the last request made from this computer (not a secret), so the next start can say what came of it. */
@@ -714,6 +716,14 @@ export class AccessService {
     for (const cancel of this.timers.values()) cancel();
     this.timers.clear();
     this.inFlight?.give.abort();
+    try {
+      this.o.kept.finish();
+    } catch (error) {
+      this.o.log(
+        'warn',
+        `Access: the last check could not be kept in the data folder (${(error as Error).message})`,
+      );
+    }
   }
 
   // ---- the checks ------------------------------------------------------------------------------------------

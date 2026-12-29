@@ -100,7 +100,9 @@ export async function prepareTheLock(o: {
         testFolder: sw('DRASHTI_TEST_ACCESS_HOME'),
       })
     : userData;
-  const store = new AccessStore(accessDir);
+  const store = new AccessStore(accessDir, (error) => {
+    log.warn(`Access: what a check brought could not be kept in the data folder (${error.message})`);
+  });
   // Never the keychain at start (E6): the access is a file in the data folder; the computer's id is worked out.
   const computer = selfTest
     ? { ok: false as const, reason: 'a self-test asks nothing' }

@@ -1,4 +1,5 @@
 import { mkdirSync, rmSync } from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -10,7 +11,15 @@ import {
   type AccessGrant,
   type AccessMode,
 } from '../../shared/access/access-protocol';
-import { readStateTwice, type StateRead, throughLock, writePrivateState } from '../files/state-file';
+import { syncFolderOfLater } from '../files/folder-sync';
+import {
+  readStateTwice,
+  renameThroughLock,
+  type StateRead,
+  throughLock,
+  writePrivateBeside,
+  writePrivateState,
+} from '../files/state-file';
 
 /*
  * This computer's way in (Session 54, E1): the Gmail, the grant and the secret the list gave when its token
@@ -26,6 +35,10 @@ import { readStateTwice, type StateRead, throughLock, writePrivateState } from '
  * the list's own time, the end of the length and the mode) and how long Drashti has run since without one. Since
  * Session 55 the answer is kept as the list signed it too: only that is believed at a start, so editing this file
  * changes neither the answer nor its mode, and its 15 days count from the check's own time, which the list signed.
+ *
+ * What the checks bring every 15 s is written off Main's thread while Drashti runs (`late`, alpha.33): each write waits
+ * for the disk three times, a check has two or three of them, and it is the show that stood still meanwhile. A new way
+ * in, and what waits as Drashti quits, are written at once, as everything is without `late`.
  */
 
 export const ACCESS_FILE = 'access.json';
@@ -130,8 +143,15 @@ export const grantOf = (s: StoredAccess): AccessGrant => ({
 export class AccessStore {
   readonly file: string;
   private kept: StoredAccess | null = null;
+  /** What the checks brought, not in place in the file yet: the newest only. */
+  private waiting: StoredAccess | null = null;
+  private writing: Promise<void> | null = null;
 
-  constructor(userData: string) {
+  /** `late`: hears why a write off Main's thread failed; the next save writes all of it again. */
+  constructor(
+    userData: string,
+    private late: ((error: Error) => void) | null = null,
+  ) {
     this.file = join(userData, ACCESS_FILE);
   }
 
@@ -157,8 +177,57 @@ export class AccessStore {
   save(value: StoredAccess): void {
     const checked = storedSchema.parse(value);
     this.kept = checked;
+    this.waiting = null;
     mkdirSync(dirname(this.file), { recursive: true });
     writePrivateState(this.file, JSON.stringify(checked, null, 2));
+  }
+
+  /** Quitting: what still waits is written now, and all from now on at once. */
+  finish(): void {
+    this.late = null;
+    if (this.waiting) this.save(this.waiting);
+  }
+
+  /** The writes off Main's thread, done (tests). */
+  settled(): Promise<void> {
+    return this.writing ?? Promise.resolve();
+  }
+
+  /** Kept as save() does, off Main's thread while Drashti runs. */
+  private saveSoon(value: StoredAccess): void {
+    if (!this.late) {
+      this.save(value);
+      return;
+    }
+    this.kept = this.waiting = storedSchema.parse(value);
+    this.writing ??= this.write().finally(() => {
+      this.writing = null;
+    });
+  }
+
+  /** One write at a time, the newest: one that something newer follows, or that was forgotten, never lands. */
+  private async write(): Promise<void> {
+    // Its own name: a save at once has its own.
+    const beside = `${this.file}.tmp`;
+    while (this.waiting) {
+      const value = this.waiting;
+      try {
+        await mkdir(dirname(this.file), { recursive: true });
+        await writePrivateBeside(beside, JSON.stringify(value, null, 2));
+        if (this.waiting === value) {
+          // On Main's thread, at once after the look: a save at once is before it (and this one is dropped) or after it.
+          renameThroughLock(beside, this.file);
+          this.waiting = null;
+          await syncFolderOfLater(this.file);
+        }
+      } catch (error) {
+        if (this.waiting === value) {
+          this.waiting = null;
+          this.late?.(error as Error);
+        }
+      }
+      await rm(beside, { force: true }).catch(() => undefined);
+    }
   }
 
   /**
@@ -167,7 +236,8 @@ export class AccessStore {
    * antivirus reads it: such a lock is waited out.
    */
   clear(): void {
-    for (const file of [`${this.file}.writing`, this.file])
+    this.waiting = null;
+    for (const file of [`${this.file}.tmp`, `${this.file}.writing`, this.file])
       throughLock(() => {
         rmSync(file, { force: true });
       }, CLEAR_WAITS_MS);
@@ -185,30 +255,31 @@ export class AccessStore {
     const at = Math.max(Math.floor(now), (s?.lastAt ?? 0) + 1);
     // A file from before stays without it until the next answer: only its `lastAt` knows the days gone by.
     const seen = s?.clockSeen === undefined ? {} : { clockSeen: Math.max(s.clockSeen, Math.floor(now)) };
-    if (s) this.save({ ...s, lastAt: at, ...seen });
+    if (s) this.saveSoon({ ...s, lastAt: at, ...seen });
     return at;
   }
 
   /** The list's answer to a check, kept (and the time without one, back to none: run, and by this computer's clock). */
   heard(answer: KeptAnswer): void {
     const s = this.current();
-    if (s) this.save({ ...s, answer, offlineMs: 0, clockSeen: 0 });
+    if (s) this.saveSoon({ ...s, answer, offlineMs: 0, clockSeen: 0 });
   }
 
   /** How long Drashti has run since the last answer with none after it: never less than kept before. */
   offline(ms: number): void {
     const s = this.current();
-    if (s) this.save({ ...s, offlineMs: Math.max(s.offlineMs ?? 0, Math.floor(ms)) });
+    if (s) this.saveSoon({ ...s, offlineMs: Math.max(s.offlineMs ?? 0, Math.floor(ms)) });
   }
 
-  /** More shows, streams, minutes…, added to the totals kept. */
+  /** More shows, streams, minutes…, added to the totals kept. Nothing more: written at once, to see that it can be. */
   add(more: Partial<AccessActivity>): AccessActivity {
     const s = this.current();
     if (!s) return { ...NO_ACTIVITY };
     const activity = { ...s.activity };
     for (const k of Object.keys(activity) as (keyof AccessActivity)[])
       activity[k] = Math.min(1e9, activity[k] + Math.max(0, Math.floor(more[k] ?? 0)));
-    this.save({ ...s, activity });
+    if (Object.keys(more).length === 0) this.save({ ...s, activity });
+    else this.saveSoon({ ...s, activity });
     return activity;
   }
 
