@@ -115,7 +115,7 @@ test('Import… offers Files… (everything Drashti imports), A Folder… and Fr
   const importButton = win.getByTestId('library-sheet').getByRole('button', { name: 'Import…' });
   await importButton.click();
   const menu = win.getByRole('menu');
-  await expect(menu.getByRole('menuitem')).toHaveText(['Files…', 'A Folder…', 'From a Link…']);
+  await expect(menu.getByRole('menuitem')).toHaveText([/^Files…/u, /^A Folder…/u, /^From a Link…/u]);
   await expectNoSeriousA11yIssues(win, 'the Import… menu');
   await menu.getByRole('menuitem', { name: 'Files…' }).click();
   await expect.poll(async () => (await asked()).length).toBe(1);

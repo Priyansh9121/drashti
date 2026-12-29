@@ -41,7 +41,7 @@ export function VideoInputNotice({ platform }: { platform: string }) {
               data-testid="video-input-clear"
               onClick={() => void dispatch({ type: 'clearLayer', layer: 'background' })}
             >
-              Clear the input
+              Take it off
             </Button>
             {refused && (
               <Button

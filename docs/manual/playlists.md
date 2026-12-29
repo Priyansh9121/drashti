@@ -179,7 +179,7 @@ Picture in Picture and Lower Thirds work the hall's screens, so they stay off wh
 
 **How:**
 
-1. Open the playlist's menu (**⋯** in the middle, or right-click it on the left).
+1. Right-click the playlist on the left (or press its **⋯** there).
 2. Choose **Duplicate**.
 3. Rename the copy. **Undo** deletes it again.
 

@@ -14,7 +14,6 @@ import { ProgramView } from '../program/ProgramView';
 import { PlacedInParent } from '../render/slide/Placed';
 import { Scene } from '../render/Scene';
 import { SceneBoundary } from '../render/SceneBoundary';
-import { openSetup } from '../setup/setup-store';
 import { connectStageLayouts, openStageLayouts, STANDARD } from '../stage/stage-layouts-store';
 import { LAYOUT_SHOWS, LayoutSwitch } from '../stream/LayoutSwitch';
 import { usePreview } from '../stream/preview';
@@ -24,7 +23,7 @@ import { Badge } from '../ui/drawing/Badge';
 import { Button } from '../ui/buttons/Button';
 import { Field, Select } from '../ui/panels/Field';
 import type { Icon } from '../ui/drawing/icons';
-import { Camera, LayoutTemplate, Monitor, Radio, Search, Settings, Tv, Wand2 } from '../ui/drawing/icons';
+import { Camera, LayoutTemplate, Monitor, Radio, Search, Settings, Tv } from '../ui/drawing/icons';
 import { Notice } from '../ui/dialogs/Notice';
 import { Loading } from '../ui/panels/States';
 import { GroupLanguages } from './GroupLanguages';
@@ -141,22 +140,9 @@ function GroupsLine({ groups, showing }: { groups: ScreenGroupConfig[]; showing:
   );
 }
 
-function NotSetUp({ what, onClose }: { what: string; onClose: () => void }) {
-  return (
-    <>
-      <p className="text-sm text-muted">{what}</p>
-      <Button
-        size="sm"
-        icon={Wand2}
-        onClick={() => {
-          onClose();
-          void openSetup(1);
-        }}
-      >
-        Set Up Screens…
-      </Button>
-    </>
-  );
+/** What is not set up yet. Set Up Screens… is the sheet's own button, over the cards (alpha.33: once, not on each). */
+function NotSetUp({ what }: { what: string }) {
+  return <p className="text-sm text-muted">{what}</p>;
 }
 
 /** What the first audience group shows now, small, as the operator window's LIVE preview draws it. */
@@ -227,10 +213,7 @@ function ProjectorCard({
           </Button>
         </>
       ) : (
-        <NotSetUp
-          what="No projector is set up yet: Set Up Screens… gives a display to it."
-          onClose={onClose}
-        />
+        <NotSetUp what="No projector is set up yet: Set Up Screens… above gives a display to it." />
       )}
     </Card>
   );
@@ -289,10 +272,7 @@ function StageCard({
           </div>
         </>
       ) : (
-        <NotSetUp
-          what="No stage screen is set up yet: Set Up Screens… gives a display to it."
-          onClose={onClose}
-        />
+        <NotSetUp what="No stage screen is set up yet: Set Up Screens… above gives a display to it." />
       )}
     </Card>
   );

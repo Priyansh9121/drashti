@@ -241,7 +241,7 @@ test('a playlist duplicated and practised from its menu; the one right-click men
   const { app, win, playlistId, items } = await start();
   const menu = win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' });
   // Duplicate: "<name> copy", with its rows in their order.
-  await menu.click();
+  await win.getByTestId('playlist-node').and(win.locator('[aria-current="true"]')).click({ button: 'right' });
   await win.getByRole('menuitem', { name: 'Duplicate' }).click();
   await expect(win.getByTestId('playlist-node').filter({ hasText: 'Placeholder rows copy' })).toHaveCount(1);
   const copy = await win.evaluate(async () => {

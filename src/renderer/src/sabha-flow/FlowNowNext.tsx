@@ -27,8 +27,8 @@ import { ChevronLeft, ChevronRight, Film } from '../ui/drawing/icons';
  * moving Now by one item (the operator marks where the sabha is; Main keeps it). A button that cannot move (Back before
  * anything is Now, Next on the last item) stays a Tab stop, dimmed, so pressing Next from the keyboard up to the last
  * item never drops the focus out of the panel. A press always goes to the store, which steps from the Now last asked
- * of Main (a press while an ask is on its way counts) and does nothing past either end (flow-store.ts). They show Back
- * and Next, and are named "Sabha flow: Back" and "Sabha flow: Next", so a screen reader, a keyboard user or a test
+ * of Main (a press while an ask is on its way counts) and does nothing past either end (flow-store.ts). They say
+ * Back in list and Next in list (alpha.33: they move the list, never the hall), after "Sabha flow:" in their names, so a screen reader, a keyboard user or a test
  * never takes them for the show's own Next or Next item. The phone's is read only and larger. A change is said to a
  * screen reader once, Now and Next up together (not the buttons); where another copy is said instead (a phone's More
  * under its open Sabha flow sheet) `live` is false.
@@ -297,25 +297,25 @@ export function FlowNowNext({
               size="sm"
               icon={ChevronLeft}
               data-arrow-still=""
-              aria-label="Sabha flow: Back"
+              aria-label="Sabha flow: Back in list"
               aria-disabled={canBack ? undefined : true}
               className={CANNOT_MOVE}
               data-testid="flow-back-button"
               onClick={onBack}
             >
-              Back
+              Back in list
             </Button>
             <Button
               size="sm"
               iconEnd={ChevronRight}
               data-arrow-still=""
-              aria-label="Sabha flow: Next"
+              aria-label="Sabha flow: Next in list"
               aria-disabled={canNext ? undefined : true}
               className={CANNOT_MOVE}
               data-testid="flow-next-button"
               onClick={onNext}
             >
-              Next
+              Next in list
             </Button>
           </div>
         )}

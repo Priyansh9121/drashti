@@ -50,7 +50,6 @@ import {
   Copy,
   Repeat,
   ListOrdered,
-  CopyPlus,
   FilePlus,
   FileText,
   Film,
@@ -63,7 +62,6 @@ import {
   ListMusic,
   ListPlus,
   MoreHorizontal,
-  Pencil,
   Presentation,
   Printer,
   SquareDashed,
@@ -147,7 +145,6 @@ import {
   chooseItemOrder,
   clickItem,
   closePlaylist,
-  duplicatePlaylist,
   fillPlaceholder,
   dropFolders,
   importIntoPlaylist,
@@ -163,7 +160,6 @@ import {
   renameNode,
   requestRemoveMarkedItems,
   videoRowLeavesLibrary,
-  requestRemoveNode,
   showsFolders,
   slideOut,
   slideOutBelow,
@@ -1926,7 +1922,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                       },
                     ]
                   : []),
-              // Session 55, Part 4: Practise it in this window only, and Duplicate it (the owner's ideas T and P).
+              // Practised in this window only (the owner's idea T). Duplicate, Rename… and Delete… are the playlist's own on
+              // the left, by its ⋯ or a right-click (alpha.33: they were here a second time).
               ...(isTemplate
                 ? []
                 : [
@@ -1936,24 +1933,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                       separatorBefore: true,
                       onSelect: () => void practisePlaylist(openId),
                     },
-                    {
-                      label: 'Duplicate',
-                      icon: CopyPlus,
-                      onSelect: () => void duplicatePlaylist(openId),
-                    },
                   ]),
-              {
-                label: isTemplate ? 'Rename template…' : 'Rename playlist…',
-                icon: Pencil,
-                onSelect: () => startRenaming(openId, 'centre'),
-              },
-              {
-                label: isTemplate ? 'Delete template…' : 'Delete playlist…',
-                icon: Trash2,
-                danger: true,
-                separatorBefore: true,
-                onSelect: () => requestRemoveNode(openId),
-              },
             ]}
           />
         )}

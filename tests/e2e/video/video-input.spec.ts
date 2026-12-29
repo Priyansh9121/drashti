@@ -325,7 +325,7 @@ test('Add a Video Input… names the fake camera; one click puts it on the hall�
   await app.close();
 });
 
-test('a video input that stops keeps its last picture, says so with Clear the input, and comes back by itself', async () => {
+test('a video input that stops keeps its last picture, says so with Take it off, and comes back by itself', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp({ ...FAKE, DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
@@ -365,7 +365,7 @@ test('a video input that stops keeps its last picture, says so with Clear the in
   await expect(notice).toHaveCount(0, { timeout: 10_000 });
   await expect(row.getByTestId('video-input-note')).toHaveText('Video input · fitted inside');
 
-  // Unplugged again: Clear the input takes it off.
+  // Unplugged again: Take it off takes it off.
   await unplug(hall);
   await unplug(win);
   await expect(notice).toBeVisible({ timeout: 10_000 });

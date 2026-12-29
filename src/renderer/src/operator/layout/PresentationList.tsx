@@ -176,15 +176,22 @@ export function ImportMenu() {
       entries={[
         {
           label: 'Files…',
+          note: 'Into the Library only, not into a playlist.',
           icon: FileText,
           onSelect: () => void importWithDialog('files', null, 'library-import'),
         },
         {
           label: 'A Folder…',
+          note: 'With all that is in it, into the Library only.',
           icon: FolderOpen,
           onSelect: () => void importWithDialog('folder', null, 'library-import'),
         },
-        { label: 'From a Link…', icon: Link2, onSelect: openLinkDialog },
+        {
+          label: 'From a Link…',
+          note: 'Into the Library, and into the open playlist.',
+          icon: Link2,
+          onSelect: openLinkDialog,
+        },
       ]}
     >
       Import…
