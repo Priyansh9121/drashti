@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewItem, PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists/playlists';
 import { undoRemoval, useUndo } from '../../library/undo/undo';
 import { useMode } from '../../operator/top-bar/mode-store';
-import { closePlaylist, dayDestination, usePlaylists } from './playlist-store';
+import { useEngine } from '../../engine/engine-store';
+import { chooseNothing } from '../../library/list/library-store';
+import { chooseLive, closePlaylist, dayDestination, usePlaylists } from './playlist-store';
 
 /*
  * Something added in Simple Mode with no playlist open (alpha.33): it makes the day's playlist, one however many drops end
@@ -118,5 +120,28 @@ describe('the first thing added in Simple Mode with none open', () => {
   it('more things than one request takes all come in, in the one playlist', async () => {
     await dayDestination()(Array.from({ length: 1201 }, (_, n) => clip(n)).flat());
     expect(held()).toEqual([1201]);
+  });
+});
+
+describe('a show that is going from a playlist', () => {
+  const live = (playlistId: string) => {
+    useEngine.setState({
+      state: { live: { playlist: { playlistId, itemId: 'row' }, presentationId: null } },
+    } as unknown as Partial<ReturnType<typeof useEngine.getState>>);
+  };
+
+  it('is shown in the middle as the window opens on it or comes back from Simple Mode, but never once it was deleted (alpha.33)', async () => {
+    chooseNothing();
+    lists.set('there', { name: 'Placeholder there', rows: ['row'] });
+    live('there');
+    chooseLive();
+    await vi.waitFor(() => expect(usePlaylists.getState().openId).toBe('there'));
+    closePlaylist();
+    chooseNothing();
+    live('deleted');
+    chooseLive();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(usePlaylists.getState().openId).toBeNull();
+    useEngine.setState({ state: null });
   });
 });
