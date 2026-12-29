@@ -40,7 +40,7 @@ const slide = (text: string) => ({
       kind: 'text' as const,
       frame: { x: 100, y: 400, width: 1720, height: 200 },
       text,
-      lang: 'en',
+      lang: 'en' as const,
       style: {
         fontFamily: null,
         fontSize: 64,
