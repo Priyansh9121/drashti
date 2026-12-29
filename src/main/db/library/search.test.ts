@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TextElement, TextRun } from '../../../shared/slides/model';
 import { type Db, openDatabase } from '../base/database';
 import { PresentationRepo } from './presentations';
@@ -176,6 +176,32 @@ describe('library search', () => {
     repo.setContent({ ...rows, kirtan: { row: { ...rows.kirtan.row, kavi: 'Placeholder Kavi Other' } } });
     expect(names('anand')).toEqual([]);
     expect(names('other')).toEqual(['Placeholder Evening Kirtan']);
+  });
+
+  it('says where a long presentation matched without reading its lines again at every key (alpha.33)', () => {
+    add(
+      'Placeholder long talk',
+      Array.from({ length: 200 }, (_, n) => [
+        `Placeholder middle ${String(n)}\n…\nનમૂના પંક્તિ ${String(n)}`,
+        n === 190 ? 'Namūnā Śabda café tail' : 'Placeholder words',
+      ]),
+    );
+    const folded = vi.spyOn(String.prototype, 'normalize');
+    try {
+      const line = (q: string) => {
+        const match = index.search(q).hits[0]?.match;
+        return match?.kind === 'text' ? match.line : match?.kind;
+      };
+      expect(line('tail')).toBe('Namūnā Śabda café tail');
+      expect(line('cafe sabd')).toBe('Namūnā Śabda café tail');
+      // No line has both: the first that has the first word.
+      expect(line('tail middle')).toBe('Namūnā Śabda café tail');
+      expect(line('પંક્તિ 150')).toBe('નમૂના પંક્તિ 150');
+      // What was typed and the name, a few times each; the 600 lines never.
+      expect(folded.mock.calls.length).toBeLessThan(50);
+    } finally {
+      folded.mockRestore();
+    }
   });
 
   it('is rebuilt once for a library indexed by another version', () => {

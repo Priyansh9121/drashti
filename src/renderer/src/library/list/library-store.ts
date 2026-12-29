@@ -244,8 +244,8 @@ async function runSearch(): Promise<void> {
     return;
   }
   const result = await window.drashti.library.search(query);
-  // Only the answer to what is in the box now.
-  if (useSearch.getState().query === result.query) useSearch.setState({ result });
+  // Only the answer to what is in the box now (`result.query` is cut short for a long one: a verse pasted in).
+  if (useSearch.getState().query === query) useSearch.setState({ result });
 }
 
 /** What the operator typed: results follow as they type (a short pause first, so a fast typist sends one query). */

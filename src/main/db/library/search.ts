@@ -321,8 +321,9 @@ export class SearchIndex {
       .all(query, limit + 1) as number[];
     // ...then the names and lines of those shown, to say where each matched.
     const docOf = this.stmt(
-      `SELECT p.id, p.name, l.name AS library_name, d.lines
+      `SELECT p.id, p.name, l.name AS library_name, d.lines, f.body
          FROM search_docs d
+         JOIN search_fts f ON f.rowid = d.id
          JOIN presentations p ON p.id = d.presentation_id AND p.deleted_at IS NULL
          JOIN libraries l ON l.id = p.library_id
         WHERE d.id = ?`,
@@ -331,7 +332,8 @@ export class SearchIndex {
       .slice(0, limit)
       .map(
         (doc) =>
-          docOf.get(doc) as { id: string; name: string; library_name: string; lines: string } | undefined,
+          docOf.get(doc) as
+            { id: string; name: string; library_name: string; lines: string; body: string } | undefined,
       )
       .filter((r) => r !== undefined);
     const words = searchWords(input);
@@ -341,10 +343,12 @@ export class SearchIndex {
       // A kirtan's kavi or raag (or category, or an occasion) with every word typed.
       const detail = this.detailsOf(r.id).find(([, value]) => matchesAll(words, searchWords(value)));
       if (detail) return { ...base, match: { kind: 'detail', field: detail[0], value: detail[1] } };
-      const lines = JSON.parse(r.lines) as [string, string][];
-      const found =
-        lines.find(([, line]) => matchesAll(words, searchWords(line))) ??
-        lines.find(([, line]) => matchesAll(words.slice(0, 1), searchWords(line)));
+      // The index's words are these lines', folded already, line by line (indexInto): folding a long presentation's
+      // lines again for each hit held the main process up at every key (alpha.33).
+      const folded = r.body.split('\n').map((line) => ` ${line}`);
+      let at = folded.findIndex((line) => words.every((word) => line.includes(` ${word}`)));
+      if (at < 0) at = folded.findIndex((line) => line.includes(` ${words[0] ?? ''}`));
+      const found = (JSON.parse(r.lines) as [string, string][])[at];
       return found
         ? { ...base, match: { kind: 'text', line: found[1], slideId: found[0] } }
         : { ...base, match: { kind: 'title' } };
