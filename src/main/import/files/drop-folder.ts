@@ -164,6 +164,7 @@ export class DropFolder {
   private last: { at: number; taken: number } | null = null;
   private lastSent = '';
   private readonly maxBytes: number;
+  private save: ReturnType<Db['prepare']> | null = null;
 
   constructor(private readonly deps: DropFolderDeps) {
     this.maxBytes = deps.maxBytes ?? DROP_MAX_BYTES;
@@ -265,23 +266,22 @@ export class DropFolder {
     mediaId: string | null,
     reason: string | null,
   ): void {
-    this.deps.db
-      .prepare(
-        `INSERT INTO drop_files (folder, name, size, mtime_ms, state, media_id, reason, seen_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (folder, name) DO UPDATE SET size = excluded.size, mtime_ms = excluded.mtime_ms,
-           state = excluded.state, media_id = excluded.media_id, reason = excluded.reason, seen_at = excluded.seen_at`,
-      )
-      .run(
-        folder,
-        name,
-        found.size,
-        found.mtimeMs,
-        state,
-        mediaId,
-        reason,
-        new Date(this.deps.now()).toISOString(),
-      );
+    this.save ??= this.deps.db.prepare(
+      `INSERT INTO drop_files (folder, name, size, mtime_ms, state, media_id, reason, seen_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (folder, name) DO UPDATE SET size = excluded.size, mtime_ms = excluded.mtime_ms,
+         state = excluded.state, media_id = excluded.media_id, reason = excluded.reason, seen_at = excluded.seen_at`,
+    );
+    this.save.run(
+      folder,
+      name,
+      found.size,
+      found.mtimeMs,
+      state,
+      mediaId,
+      reason,
+      new Date(this.deps.now()).toISOString(),
+    );
   }
 
   /** Whether the media a file was taken as has been deleted from the library since. */
@@ -432,6 +432,8 @@ export class DropFolder {
     const now = this.deps.now();
     const ready: string[] = [];
     const refused: RefusedImport[] = [];
+    // Written together at the end: thousands of documents, each a write of its own, held up Next (alpha.33).
+    const listed: [name: string, found: Found, reason: string][] = [];
     for (const [name, found] of files) {
       const row = rows.get(name);
       const kind = mediaKindOf(name);
@@ -450,7 +452,7 @@ export class DropFolder {
         }
         const forItsType = row.state === 'not-taken' && found.size <= this.maxBytes;
         if (!forItsType || kind === null) {
-          if (forItsType && row.reason !== why) this.record(folder, name, found, 'not-taken', null, why);
+          if (forItsType && row.reason !== why) listed.push([name, found, why]);
           this.pending.delete(name);
           continue;
         }
@@ -465,7 +467,7 @@ export class DropFolder {
       // Pictures, videos and (Session 51) sounds: every media file Drashti takes.
       if (kind === null) {
         this.pending.delete(name);
-        this.record(folder, name, found, 'not-taken', null, why);
+        listed.push([name, found, why]);
         refused.push({ name, reason: unreadPicture ?? `${why} Use Import… for other supported files.` });
         continue;
       }
@@ -487,27 +489,19 @@ export class DropFolder {
           continue;
         }
         this.pending.delete(name);
-        this.record(folder, name, found, 'not-taken', null, NOT_WHOLE);
+        listed.push([name, found, NOT_WHOLE]);
         refused.push({ name, reason: NOT_WHOLE_NOTICE });
         continue;
       }
       if (found.size > this.maxBytes) {
         this.pending.delete(name);
         const limit = sizeText(this.maxBytes);
-        this.record(
-          folder,
-          name,
-          found,
-          'not-taken',
-          null,
-          `Larger than ${limit}: it can be imported anyway.`,
-        );
+        listed.push([name, found, `Larger than ${limit}: it can be imported anyway.`]);
         refused.push({ name, reason: `Larger than ${limit}. Use Import… to bring it in.` });
         continue;
       }
       ready.push(name);
     }
-    if (refused.length > 0) this.deps.importNotice({ refused });
     for (const name of this.pending.keys()) if (!files.has(name)) this.pending.delete(name);
     for (const name of this.cut.keys()) if (!files.has(name)) this.cut.delete(name);
     this.stops.keep(files);
@@ -515,8 +509,15 @@ export class DropFolder {
     const forget = this.deps.db.prepare(
       "DELETE FROM drop_files WHERE folder = ? AND name = ? AND state != 'taken'",
     );
-    for (const row of rows.values())
-      if (row.state !== 'taken' && !files.has(row.name)) forget.run(folder, row.name);
+    const gone = [...rows.values()].filter((row) => row.state !== 'taken' && !files.has(row.name));
+    // Never the library's lock for nothing: an import may hold it.
+    if (listed.length + gone.length > 0)
+      this.deps.db.transaction(() => {
+        for (const [name, found, reason] of listed)
+          this.record(folder, name, found, 'not-taken', null, reason);
+        for (const row of gone) forget.run(folder, row.name);
+      })();
+    if (refused.length > 0) this.deps.importNotice({ refused });
     if (ready.length > 0 && this.deps.onAir()) {
       // On air or recording: they wait, and are looked at again after the settle time.
       this.state = 'waiting';
@@ -567,6 +568,7 @@ export class DropFolder {
     }
     const { status, items } = this.deps.report(result.runId) ?? { status: 'done', items: [] };
     const made = madeFrom(items, given);
+    const said = new Map(items.map((i) => [i.sourcePath, i.message]));
     const at = new Date(this.deps.now()).toISOString();
     // What each file taken was stored as (a picture, a video or a sound), for the notice.
     const took: (string | null)[] = [];
@@ -581,14 +583,13 @@ export class DropFolder {
           this.record(folder, g.relative, found, 'taken', m.mediaId, null);
           took.push((storedAs.get(m.mediaId) as { kind: string } | undefined)?.kind ?? null);
         } else {
-          const item = items.find((i) => i.sourcePath === g.path);
           this.record(
             folder,
             g.relative,
             found,
             'failed',
             null,
-            item?.message ?? (status === 'cancelled' ? CANCELLED : 'It could not be imported.'),
+            said.get(g.path) ?? (status === 'cancelled' ? CANCELLED : 'It could not be imported.'),
           );
         }
       }

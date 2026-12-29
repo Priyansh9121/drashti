@@ -268,6 +268,27 @@ describe('the drop folder', () => {
     expect(JSON.stringify(h.importNotice.mock.calls).toLowerCase()).not.toContain('desktop.ini');
   });
 
+  it('lists a folder of a thousand documents in one write, and writes nothing at a look that finds nothing new (alpha.33)', async () => {
+    const db = openDatabase(join(root, 'drashti.sqlite'));
+    const { service, settings } = setup({ db });
+    for (let i = 0; i < 1000; i++) await put(`Placeholder ${String(i)}.doc`, 'text');
+    settings.set('dropFolder', { folder, on: true });
+    const written = async () => (await stat(join(root, 'drashti.sqlite-wal'))).size;
+    db.pragma('wal_checkpoint(TRUNCATE)');
+    await service.scan();
+    expect(service.view().notTaken).toHaveLength(1000);
+    // Each in a write of its own came to over 4 MB, with Next waiting behind them all.
+    expect(await written()).toBeLessThan(1024 ** 2);
+    // An import may hold the library: a look with nothing to write never waits for it.
+    const writes = vi.spyOn(db, 'transaction');
+    await service.scan();
+    expect(writes).not.toHaveBeenCalled();
+    await rm(join(folder, 'Placeholder 7.doc'));
+    await service.scan();
+    expect(service.view().notTaken).toHaveLength(999);
+    db.close();
+  });
+
   it('takes the videos and sounds Session 50 adds (MKV, MXF, TS, VOB, FLV…; MKA, AC-3…) as it takes any', async () => {
     for (const name of ['Arti.mkv', 'Katha.mxf', 'Sabha.ts', 'Old DVD.vob', 'Clip.flv', 'Phone.3gp'])
       await put(name, `placeholder ${name}`);
