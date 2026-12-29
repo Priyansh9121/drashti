@@ -39,6 +39,8 @@ export async function saveSlides({ force = false, stay = false }: Saving = {}): 
     force,
   );
   if (!result.ok && result.sendAll) result = await library.saveSlides(presentationId, s.doc, s.stamp, force);
+  // Closed meanwhile (the changes thrown away), or other slides opened: the answer is not about what is here now.
+  if (useEditor.getState().open !== s.open) return;
   if (!result.ok) {
     if (!result.changedElsewhere && (await saveTheOthers(s.doc, s.opened, force))) return;
     useEditor.setState(
@@ -48,9 +50,15 @@ export async function saveSlides({ force = false, stay = false }: Saving = {}): 
     );
     return;
   }
-  if (stay) goOnFrom(s.doc, result.now);
+  // What was changed while it saved keeps the window open: the library does not have it.
+  if (stay || changedSince()) goOnFrom(s.doc, result.now);
   else closeSlideEditor();
 }
+
+const changedSince = (): boolean => {
+  const { doc, sent, editing, typing, bringing } = useEditor.getState();
+  return doc !== sent || bringing || (editing !== null && typing.undo > 0);
+};
 
 const withSlides = (doc: EditDoc, slides: readonly EditSlide[]): EditDoc =>
   slides.reduce((all, slide) => mapSlide(all, slide.id, () => slide), doc);

@@ -8,7 +8,7 @@ import type {
   SlidesNow,
 } from '../../../shared/decks/slide-edit';
 import { canBeSaved, isWhole, slidesOf } from '../../../shared/decks/slide-edit';
-import { commit, isDirty, redo, undo, useEditor } from './editor-store';
+import { commit, isDirty, redo, setCloseWindow, undo, useEditor } from './editor-store';
 import { changeSlide, newShape, newSlide } from './ops';
 import { saveSlides } from './save-slides';
 
@@ -117,6 +117,7 @@ describe('Save, and go on', () => {
       future: [],
       selection: [],
       editing: null,
+      typing: { undo: 0, redo: 0 },
       saving: false,
       conflict: null,
     });
@@ -327,6 +328,60 @@ describe('Save, and go on', () => {
     ]);
     expect(isDirty(s)).toBe(true);
   });
+
+  /** The window's own close, told each time. */
+  const closing = () => {
+    const closed = vi.fn();
+    setCloseWindow(closed);
+    return closed;
+  };
+
+  it('stays open for what is changed while it saves to close: until alpha.33 that went with the window', async () => {
+    const closed = closing();
+    commit(withMade(first), { select: [] });
+    const saving = saveSlides();
+    commit(labelled(useEditor.getState().doc ?? first, 'two', 'Meanwhile'), {});
+    await saving;
+    const s = useEditor.getState();
+    expect(closed).not.toHaveBeenCalled();
+    expect(slidesOf(s.doc ?? first).map((x) => [x.id, x.label])).toEqual([
+      ['one', ''],
+      ['two', 'Meanwhile'],
+      ['lib-slide', ''],
+    ]);
+    expect([isDirty(s), s.saving]).toEqual([true, false]);
+    await saveSlides();
+    expect(closed).toHaveBeenCalledOnce();
+    expect(saves).toHaveLength(2);
+  });
+
+  it('stays open for words being typed as it saves to close', async () => {
+    const closed = closing();
+    commit(labelled(first, 'one', 'Changed'), {});
+    const saving = saveSlides();
+    useEditor.setState({ editing: 'words', typing: { undo: 1, redo: 0 } });
+    await saving;
+    expect(closed).not.toHaveBeenCalled();
+    expect(useEditor.getState().editing).toBe('words');
+  });
+
+  it.each([true, false])(
+    'leaves the slides opened since alone when the answer comes for those closed (stay: %s)',
+    async (stay) => {
+      const closed = closing();
+      commit(labelled(first, 'one', 'Changed'), {});
+      const saving = saveSlides({ stay });
+      // Thrown away meanwhile, and another presentation opened in the same window.
+      const other: EditDoc = { ...first, presentationId: 'q', name: 'Placeholder other' };
+      const changed = labelled(other, 'two', 'Being written');
+      const open = { presentationId: 'q', name: other.name };
+      useEditor.setState({ open, doc: changed, opened: other, sent: null, stamp: 'its own', saving: false });
+      await saving;
+      const s = useEditor.getState();
+      expect(closed).not.toHaveBeenCalled();
+      expect([s.doc, s.opened, s.stamp]).toEqual([changed, other, 'its own']);
+    },
+  );
 
   it('does nothing with nothing to save', async () => {
     await saveSlides({ stay: true });
