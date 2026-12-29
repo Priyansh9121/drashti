@@ -19,9 +19,15 @@ export function installScrollEdges30(doc: Document): () => void {
     worn = new Set<Element>();
   let queued = false,
     stopped = false;
-  const paint = (pane: HTMLElement) => {
-    const value = scrollEdges30(pane.scrollTop, pane.scrollHeight, pane.clientHeight);
-    if (pane.getAttribute('data-scroll-edges') !== value) pane.setAttribute('data-scroll-edges', value);
+  // All are read before the first is written: each size read after a change laid the window out anew, at a change of the
+  // colours once for every list in it (alpha.33).
+  const paint = (these: Iterable<HTMLElement>) => {
+    const read = [...these].map((pane) => ({
+      pane,
+      value: scrollEdges30(pane.scrollTop, pane.scrollHeight, pane.clientHeight),
+    }));
+    for (const { pane, value } of read)
+      if (pane.getAttribute('data-scroll-edges') !== value) pane.setAttribute('data-scroll-edges', value);
   };
   const isPane = (n: Element) =>
     n.isConnected && n.matches(selector) && !n.closest(excluded) && !n.matches(privateWhole);
@@ -67,7 +73,7 @@ export function installScrollEdges30(doc: Document): () => void {
     }
   };
   const resize = new ResizeObserver(() => {
-    for (const pane of panes) paint(pane);
+    paint(panes);
   });
   const mutations = new MutationObserver((records) => {
     for (const record of records) {
@@ -93,7 +99,7 @@ export function installScrollEdges30(doc: Document): () => void {
     attributeFilter: ['class'],
   });
   const scroll = (event: Event) => {
-    if (event.target instanceof HTMLElement && panes.has(event.target)) paint(event.target);
+    if (event.target instanceof HTMLElement && panes.has(event.target)) paint([event.target]);
   };
   doc.addEventListener('scroll', scroll, true);
   scan();

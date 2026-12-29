@@ -8,6 +8,9 @@ import { installScrollEdges30 } from './scroll-edges';
  */
 
 let looked = 0;
+/** How often the page was laid out for a size read after a change. */
+let laid = 0;
+let written = false;
 let frames: (() => void)[] = [];
 let changed: (records: object[]) => void = () => undefined;
 let resized: () => void = () => undefined;
@@ -22,6 +25,8 @@ class El {
   /** `pane`: it scrolls; `apart`: it, and all in it, is never faded; `own`: it alone is not. */
   constructor(public kind: '' | 'pane' | 'apart' | 'own' = '') {}
   get scrollHeight() {
+    if (written) laid++;
+    written = false;
     return this.children.length * 10;
   }
   get isConnected(): boolean {
@@ -54,6 +59,7 @@ class El {
     return this.attributes.get(name) ?? null;
   }
   setAttribute(name: string, value: string) {
+    written = true;
     this.attributes.set(name, value);
   }
   removeAttribute(name: string) {
@@ -146,6 +152,18 @@ describe('the lists that fade at an edge are found', () => {
     expect(looked, 'elements looked through as 100 rows came').toBeLessThanOrEqual(1000);
     expect(edges(list)).toBe('bottom');
     expect(list.children.every((one) => watched.has(one))).toBe(true);
+  });
+
+  it('all in one look: the page is not laid out once for each of them (alpha.33)', () => {
+    const lists = Array.from({ length: 12 }, () => new El('pane').add(...rows(20)));
+    body.add(...lists);
+    install();
+    expect(lists.map(edges)).toEqual(lists.map(() => 'bottom'));
+    for (const list of lists) list.children = list.children.slice(0, 2);
+    [laid, written] = [0, false];
+    resized();
+    expect(lists.map(edges)).toEqual(lists.map(() => ''));
+    expect(laid, 'layouts for 12 lists that changed at once').toBe(0);
   });
 
   it('as they come, alone or in something else, and as one that did not scroll begins to', () => {
