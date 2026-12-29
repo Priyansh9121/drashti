@@ -8,7 +8,7 @@ import { rampAlphas } from '../../../shared/screens/screen-geometry';
  * alpha falls from the screen's outer edge inwards, one value a canvas pixel (shared/screens/screen-geometry.ts rampAlphas):
  * the picture's values multiplied by the light's share to the power 1/gamma, so the two projectors' light adds up to
  * the picture's own across the overlap. Drawn once, in the canvas's own pixels, over everything the screen shows and
- * warped with it; nothing changes it while the show runs.
+ * warped with it; nothing changes it while the show runs, but the chip's own restart, after which it is drawn again.
  */
 
 /** Over every layer of the show (render/ uses at most 5), under the adjusting grid. */
@@ -33,12 +33,20 @@ function Ramp({
     const el = ref.current;
     const ctx = el?.getContext('2d');
     if (!el || !ctx) return;
-    const alphas = rampAlphas(columns, blend.curve, blend.gamma);
-    const image = ctx.createImageData(columns, 1);
-    // Black, its alpha the ramp's: the outer edge is this screen's own edge (the left's first, the right's last).
-    for (let j = 0; j < columns; j++)
-      image.data[j * 4 + 3] = alphas[side === 'left' ? j : columns - 1 - j] ?? 0;
-    ctx.putImageData(image, 0, 0);
+    const draw = () => {
+      const alphas = rampAlphas(columns, blend.curve, blend.gamma);
+      const image = ctx.createImageData(columns, 1);
+      // Black, its alpha the ramp's: the outer edge is this screen's own edge (the left's first, the right's last).
+      for (let j = 0; j < columns; j++)
+        image.data[j * 4 + 3] = alphas[side === 'left' ? j : columns - 1 - j] ?? 0;
+      ctx.putImageData(image, 0, 0);
+    };
+    draw();
+    // Taken from the graphics chip and given back, a canvas is empty.
+    el.addEventListener('contextrestored', draw);
+    return () => {
+      el.removeEventListener('contextrestored', draw);
+    };
   }, [columns, side, blend.curve, blend.gamma]);
   return (
     <canvas
