@@ -35,7 +35,13 @@ export function audioTrimEstimatedBytes(lengthMs: number): number {
 function trimCopyArgs(input: TrimCopyInput, target: VideoTarget, output: string, id: string): string[] {
   // Re-encode even if a whole-file conversion could copy the picture. Accurate input seeking
   // decodes from the preceding keyframe and drops frames before the requested time.
-  const args = convertArgs(target, input.path, output, { ...input.info, container: null });
+  const args = convertArgs(
+    target,
+    input.path,
+    output,
+    { ...input.info, container: null },
+    { ownTimes: true },
+  );
   const inputAt = args.indexOf('-i');
   const codec = input.info.video?.codec;
   const decoder = codec === 'vp8' ? 'libvpx' : codec === 'vp9' ? 'libvpx-vp9' : null;

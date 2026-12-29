@@ -508,14 +508,15 @@ const ONE_THREAD = ['-threads', '1'] as const;
 
 /**
  * FFmpeg's arguments to make `output` from `input` (progress on stderr). `maxHeight` (Session 25b): a
- * video taller than that is made that tall, keeping its shape (a downloaded 2160p video becomes 1080p).
+ * video taller than that is made that tall, keeping its shape (a downloaded 2160p video becomes 1080p). `ownTimes`: the
+ * caller keeps each picture's own moment (Trim).
  */
 export function convertArgs(
   target: ConvertTarget,
   input: string,
   output: string,
   info: MediaInfo,
-  options: { maxHeight?: number } = {},
+  options: { maxHeight?: number; ownTimes?: true } = {},
 ): string[] {
   // Only files may be opened (Session 31, MED-6), and only by the readers of what it is (X04): a file naming another
   // place (a playlist, concat:, a network address) or a list of other files is never followed.
@@ -541,6 +542,9 @@ export function convertArgs(
   // An interlaced picture (alpha.20, P6 (b)) is made progressive first: each frame from its two fields, at its own
   // frame rate (bwdif, FFmpeg's own).
   const smooth = info.video?.interlaced ? 'bwdif=mode=send_frame:deint=interlaced,' : '';
+  // A recorder's file that says no frame rate (a browser's, a phone's: alpha.33): FFmpeg would take its clock's, 1000 a
+  // second, and make each picture 40 times over: hours of work, and a copy no computer plays smoothly.
+  const most = !options.ownTimes && !((info.video?.fps ?? Infinity) <= 240) ? ['-fpsmax', '60'] : [];
   switch (target) {
     case 'mp4':
       // A picture that plays is copied as it is (Session 50): only the container or the sound was wrong.
@@ -572,6 +576,7 @@ export function convertArgs(
         '20',
         // A keyframe at least every 2 s (a28-seek), at its frame rate as FFmpeg read it.
         ...keyframeGapArgs(info.video?.fps),
+        ...most,
         ...(info.audio ? ['-c:a', 'aac', '-b:a', '192k'] : []),
         '-movflags',
         '+faststart',
@@ -602,6 +607,7 @@ export function convertArgs(
         '4',
         '-auto-alt-ref',
         '0',
+        ...most,
         ...(info.audio ? ['-c:a', 'libopus', '-b:a', '160k'] : []),
         ...ONE_THREAD,
         output,
