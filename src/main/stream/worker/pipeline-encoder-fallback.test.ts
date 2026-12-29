@@ -257,4 +257,27 @@ describe('an encoder that keeps stopping before it gives a picture (bh-review)',
       await r.end();
     }
   });
+
+  it('one that cannot start waits its second though pictures keep coming, never 30 programs started in it', async () => {
+    vi.useFakeTimers();
+    // A virus scanner holding FFmpeg, say: each start is told to have failed at once.
+    const r = await run(
+      'win32',
+      'libx264',
+      (_name, child) => {
+        queueMicrotask(() => child.emit('error', new Error('Placeholder: refused.')));
+      },
+      () => true,
+    );
+    try {
+      for (let ms = 0; ms < 3000; ms += 25) {
+        r.pipeline.fromProgram({ kind: 'video', data: frame.buffer });
+        await vi.advanceTimersByTimeAsync(25);
+      }
+      expect(r.started.length).toBeGreaterThanOrEqual(3);
+      expect(r.started.length).toBeLessThanOrEqual(5);
+    } finally {
+      await r.end();
+    }
+  });
 });

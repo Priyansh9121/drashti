@@ -337,6 +337,10 @@ export class StreamPipeline {
   private platform: NodeJS.Platform = process.platform;
   /** When the current encoder choice stopped before giving a picture (Date.now), within EARLY_EXITS_MS. */
   private earlyExits: number[] = [];
+  /** Encoders that stopped one after another, none giving a picture; the wait before the next (startAgain). */
+  private failedStarts = 0;
+  private startHeld = false;
+  private startTimer: NodeJS.Timeout | undefined;
   /** The encoders left for kept stopping (switchEncoder): never chosen again by this worker. */
   private readonly leftEncoders: string[] = [];
   private encodeProcess: ChildProcessWithoutNullStreams | null = null;
@@ -579,6 +583,7 @@ export class StreamPipeline {
       !this.preset ||
       !this.format ||
       !this.lastFrame ||
+      this.startHeld ||
       this.stopping
     )
       return;
@@ -652,6 +657,7 @@ export class StreamPipeline {
         if (!gave) {
           gave = true;
           this.earlyExits = [];
+          this.failedStarts = 0;
         }
         this.toConsumers(cluster);
       },
@@ -702,7 +708,11 @@ export class StreamPipeline {
       this.holdRecording();
       this.reconnectForNewEncoder();
       this.report();
-      setTimeout(() => {
+      // A fresh picture starts the next at once, but the one after it too failing, 30 pictures a second would start 30.
+      this.startHeld = !gave && ++this.failedStarts > 1;
+      clearTimeout(this.startTimer);
+      this.startTimer = setTimeout(() => {
+        this.startHeld = false;
         this.maybeStartEncoder();
       }, 1000);
     };
