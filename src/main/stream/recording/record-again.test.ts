@@ -1,4 +1,4 @@
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, type WriteStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -181,7 +181,7 @@ describe('the files a recording leaves', () => {
     const out = fileOf(p);
     out.write('Placeholder');
     p.stopRecording();
-    await new Promise((r) => out.once('close', r));
+    await once(out, 'close');
     expect(closed.mock.calls.map(([told]) => told)).toEqual([file]);
   });
 
@@ -192,7 +192,7 @@ describe('the files a recording leaves', () => {
     expect(existsSync(file)).toBe(true);
     const out = fileOf(p);
     p.stopRecording();
-    await new Promise((r) => out.once('close', r));
+    await once(out, 'close');
     expect(readdirSync(dir)).toEqual([]);
   });
 
@@ -205,7 +205,11 @@ describe('the files a recording leaves', () => {
     const next = join(dir, 'Placeholder second.mkv');
     p.record(next, 2 * GB);
     before.destroy(Object.assign(new Error('Placeholder: the drive is gone.'), { code: 'EIO' }));
-    await new Promise((r) => before.once('close', r));
+    await new Promise<void>((resolve) => {
+      before.once('close', () => {
+        resolve();
+      });
+    });
     expect(p.status().recording).toMatchObject({ state: 'recording', file: next, message: null });
     expect(readFileSync(next)).toHaveLength(0);
   });
