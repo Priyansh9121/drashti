@@ -194,6 +194,207 @@ describe('MediaStore', () => {
     expect(await store.importFile(path, { kind: 'media', path })).toMatchObject({ outcome: 'skipped' });
   });
 
+  /** A video in the library as a person leaves it: trimmed, edited, played, captioned, used on a slide's cue and in a playlist. */
+  const usedVideo = async (t: ReturnType<typeof setup>) => {
+    const path = t.file('Placeholder old name.mp4', 'placeholder katha bytes');
+    const first = await t.store.importFile(path, { kind: 'media', path });
+    if (first.outcome === 'failed') throw new Error(first.issue.message);
+    const id = first.mediaId;
+    t.db
+      .prepare(
+        `UPDATE media SET markers = '{"startMs":2000,"endMs":9000,"markers":[{"id":"m","name":"Placeholder","atMs":3000}]}',
+           playback = '{"bass":3}', even_loudness = 0, play_count = 7, last_played_at = '2026-12-01', resume_ms = 5000,
+           resume_at = '2026-12-01', video_edit = '{"placeholder":true}', video_edit_revision = 3,
+           video_edit_ready_revision = 3, video_edit_thumbnail = x'ff', dropped_at = '2026-12-01',
+           from_device = 'Placeholder phone', caption_choice = 'c', duration_ms = 10000 WHERE id = ?`,
+      )
+      .run(id);
+    t.db
+      .prepare(
+        "INSERT INTO video_caption_tracks (media_id, id, language, automatic, name, cues) VALUES (?, 'c', 'en', 0, 'Placeholder', '[]')",
+      )
+      .run(id);
+    t.db.exec(`
+      INSERT INTO libraries (id, name) VALUES ('lib', 'Placeholder');
+      INSERT INTO presentations (id, library_id, name) VALUES ('p', 'lib', 'Placeholder');
+      INSERT INTO slide_groups (id, presentation_id, name, position) VALUES ('g', 'p', 'Placeholder', 0);
+      INSERT INTO slides (id, group_id, position) VALUES ('s', 'g', 0);
+      INSERT INTO playlists (id, name) VALUES ('pl', 'Placeholder');
+    `);
+    t.db
+      .prepare(
+        "INSERT INTO slide_cues (id, slide_id, position, kind, media_id) VALUES ('cue', 's', 0, 'background', ?)",
+      )
+      .run(id);
+    t.db
+      .prepare(
+        "INSERT INTO playlist_items (id, playlist_id, position, kind, media_id, label) VALUES ('row', 'pl', 0, 'media', ?, 'Placeholder old name.mp4')",
+      )
+      .run(id);
+    t.db
+      .prepare("INSERT INTO playlist_trim_resets (item_id, original_id, start_ms) VALUES ('row', ?, 2000)")
+      .run(id);
+    return { id, removal: new MediaRemoval(t.db, { onScreens: () => new Set() }) };
+  };
+  /** Everything of the row but when it was changed and its edit's revision, which only ever goes up. */
+  const all = (t: ReturnType<typeof setup>, id: string) => {
+    const {
+      updated_at: _,
+      video_edit_revision: revision,
+      video_edit_ready_revision: ready,
+      ...rest
+    } = t.db.prepare('SELECT * FROM media WHERE id = ?').get(id) as Record<string, unknown>;
+    return {
+      ...rest,
+      editReady: revision === ready,
+      captions: t.db.prepare('SELECT id, name FROM video_caption_tracks').all(),
+      resets: t.db.prepare('SELECT * FROM playlist_trim_resets').all(),
+      row: t.db.prepare("SELECT label, deleted_at FROM playlist_items WHERE id = 'row'").get(),
+    };
+  };
+
+  it.each([false, true])(
+    'a video deleted and added again is a new item: its new name, no trim, edit or markers; what points at it finds it (purged: %s)',
+    async (purged) => {
+      const t = setup();
+      const { id, removal } = await usedVideo(t);
+      removal.remove([id]);
+      if (purged) await removal.purge(t.mediaDir, new Set());
+      const again = t.file('Placeholder new name.mp4', 'placeholder katha bytes');
+      const added = await t.store.importFile(again, { kind: 'media', path: again });
+      expect(added).toMatchObject({ outcome: 'imported', mediaId: id, name: 'Placeholder new name.mp4' });
+      expect(added).not.toHaveProperty('addedAs');
+      expect(all(t, id)).toMatchObject({
+        name: 'Placeholder new name.mp4',
+        source_path: again,
+        deleted_at: null,
+        missing: 0,
+        markers: null,
+        playback: null,
+        even_loudness: 1,
+        play_count: 0,
+        last_played_at: null,
+        resume_ms: null,
+        resume_at: null,
+        video_edit: null,
+        video_edit_copy_id: null,
+        video_edit_thumbnail: null,
+        dropped_at: null,
+        from_device: null,
+        caption_choice: null,
+        // Its bytes' own.
+        duration_ms: 10000,
+        editReady: true,
+        captions: [],
+        // The deleted row stays out of its playlist.
+        row: { deleted_at: expect.any(String) },
+      });
+      // A copy still being made for the edit that went is taken by nobody.
+      expect(t.db.prepare('SELECT video_edit_revision AS r FROM media WHERE id = ?').get(id)).toEqual({
+        r: 4,
+      });
+      // The slide's background is there again.
+      expect(t.db.prepare('SELECT media_id FROM slide_cues').get()).toEqual({ media_id: id });
+      expect(new MediaRepo(t.db).asCue(id)).toMatchObject({ missing: false });
+      expect(storedFiles(t.mediaDir)).toHaveLength(1);
+    },
+  );
+
+  it('Undo of the deletion brings everything back as it was, also once the file was added again', async () => {
+    const t = setup();
+    const { id, removal } = await usedVideo(t);
+    const was = all(t, id);
+    removal.remove([id]);
+    expect(removal.restore([id])).toEqual([id]);
+    expect(all(t, id)).toEqual(was);
+    // Added again between, twice, each time trimmed anew and deleted: each Undo gives what that deletion took.
+    removal.remove([id]);
+    const again = t.file('Placeholder new name.mp4', 'placeholder katha bytes');
+    await t.store.importFile(again, { kind: 'media', path: again });
+    t.db.prepare(`UPDATE media SET markers = '{"startMs":1,"endMs":2,"markers":[]}' WHERE id = ?`).run(id);
+    const second = all(t, id);
+    removal.remove([id]);
+    await t.store.importFile(again, { kind: 'media', path: again });
+    // One Drashti takes back by itself is no step of Undo.
+    removal.remove([id], false);
+    expect(removal.restore([id])).toEqual([id]);
+    expect(all(t, id)).toEqual(second);
+    expect(removal.restore([id])).toEqual([id]);
+    expect(all(t, id)).toEqual(was);
+    // Nothing left to undo.
+    expect(removal.restore([id])).toEqual([]);
+  });
+
+  it('a deck that holds a deleted picture brings it back without its old look, under the name it was known by', async () => {
+    const { db, store, file } = setup();
+    const path = file('Placeholder known.png', 'placeholder deck picture');
+    const first = await store.importFile(path, { kind: 'media', path });
+    if (first.outcome === 'failed') throw new Error(first.issue.message);
+    db.prepare(`UPDATE media SET look = '{"brightness":0.5}' WHERE id = ?`).run(first.mediaId);
+    new MediaRemoval(db, { onScreens: () => new Set() }).remove([first.mediaId]);
+    const inside = file('image1.png', 'placeholder deck picture');
+    expect(await store.importFile(inside, { kind: 'drashti', path: '/decks/Other.pptx' })).toMatchObject({
+      outcome: 'imported',
+      mediaId: first.mediaId,
+      name: 'Placeholder known.png',
+    });
+    expect(db.prepare('SELECT name, look, source_path, deleted_at FROM media').get()).toEqual({
+      name: 'Placeholder known.png',
+      look: null,
+      source_path: path,
+      deleted_at: null,
+    });
+  });
+
+  it('the same file under another name: one file, the library’s name kept, and the name it was added by told', async () => {
+    const { db, store, mediaDir, file } = setup();
+    const path = file('Placeholder known.mp4', 'placeholder same bytes');
+    const first = await store.importFile(path, { kind: 'media', path });
+    if (first.outcome === 'failed') throw new Error(first.issue.message);
+    db.prepare(`UPDATE media SET markers = '{"startMs":1,"endMs":2,"markers":[]}'`).run();
+    const other = file('Placeholder other.mp4', 'placeholder same bytes');
+    expect(await store.importFile(other, { kind: 'media', path: other })).toMatchObject({
+      outcome: 'skipped',
+      mediaId: first.mediaId,
+      name: 'Placeholder known.mp4',
+      addedAs: 'Placeholder other.mp4',
+    });
+    // By its own name, or by a hash: nothing else to say.
+    const hashed = file(`${'ab12'.repeat(16)}.mp4`, 'placeholder same bytes');
+    for (const same of [path, hashed])
+      expect(await store.importFile(same, { kind: 'media', path: same })).not.toHaveProperty('addedAs');
+    expect(db.prepare("SELECT name, markers <> '' AS trimmed FROM media").all()).toEqual([
+      { name: 'Placeholder known.mp4', trimmed: 1 },
+    ]);
+    expect(storedFiles(mediaDir)).toHaveLength(1);
+  });
+
+  it('a file called by a hash gets a readable name, and its real one, with its playlist rows, once it is added by that', async () => {
+    const { db, store, file } = setup();
+    const hash = 'ab12'.repeat(16);
+    const path = file(`${hash}.mp4`, 'placeholder carried bytes');
+    const first = await store.importFile(path, { kind: 'media', path });
+    if (first.outcome === 'failed') throw new Error(first.issue.message);
+    expect(first.name).toMatch(/^Video, \d{1,2} \p{L}{3,4} \d{4}\.mp4$/u);
+    // One an earlier Drashti kept by its hash.
+    db.prepare('UPDATE media SET name = ? WHERE id = ?').run(`${hash}.mp4`, first.mediaId);
+    db.exec("INSERT INTO playlists (id, name) VALUES ('pl', 'Placeholder')");
+    const row = db.prepare(
+      "INSERT INTO playlist_items (id, playlist_id, position, kind, media_id, label) VALUES (?, 'pl', 0, 'media', ?, ?)",
+    );
+    row.run('its', first.mediaId, `${hash}.mp4`);
+    row.run('own', first.mediaId, 'Placeholder own label');
+    const real = file('Placeholder real.mp4', 'placeholder carried bytes');
+    expect(await store.importFile(real, { kind: 'media', path: real })).toMatchObject({
+      outcome: 'skipped',
+      name: 'Placeholder real.mp4',
+    });
+    expect(db.prepare('SELECT label FROM playlist_items ORDER BY id').all()).toEqual([
+      { label: 'Placeholder real.mp4' },
+      { label: 'Placeholder own label' },
+    ]);
+  });
+
   it('finds deleted media gone at a start again with Find missing media…: the same item, back everywhere (QA24-WALLBLACK-1)', async () => {
     const { db, store, mediaDir, file } = setup();
     const path = file('Placeholder wallpaper.png', 'placeholder wallpaper bytes');

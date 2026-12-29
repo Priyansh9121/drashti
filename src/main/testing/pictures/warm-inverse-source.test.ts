@@ -57,8 +57,10 @@ it('preserves the entire old warm-up source outside the single four-command bord
   // to a7917e86… exactly, so nothing else changed.
   // Re-pinned 23 Dec 2026 (was 7294b435…): bcdec4f43 (alpha.31) has structuralWarmTurns count the turns it drew, and say
   // how many its cycle still lacks (`left`). Its parent hashes to 7294b435… exactly, so nothing else changed.
+  // Re-pinned 30 Dec 2026 (was 4abf3e33…): alpha.33's warm-up beside the show hangs the two window tiles under it
+  // (window-tiles-under.ts) where LIVE gives a place for them. Its parent hashes to 4abf3e33… exactly.
   expect(hash(source.replace(pattern, ''))).toBe(
-    '4abf3e33cb4c40a6e35fe04769c09fb4ab0f81c1ad2da6834f625770e71b8679',
+    '6758bbaaf822578a71f2e1efc3b95ec1087852934dabcb609ec7ce6e3d76121a',
   );
   const file = ts.createSourceFile('paint.ts', blocks[0]?.[1] ?? '', ts.ScriptTarget.Latest, true);
   expect(file.statements).toHaveLength(4);

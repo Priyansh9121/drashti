@@ -94,6 +94,7 @@ import { mediaUpNow } from '../shared/nodes/node-media';
 import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media/media-removal';
 import { hashOffMain } from './library/media/hash-off-main';
 import { FileActions } from './library/media/file-actions';
+import { NAMED_COPIES_DIR, NamedCopies } from './library/media/named-copies';
 import { extOf, importableExtensions, mediaKindOf, SOUND_EXTENSIONS } from './import/files/scan';
 import { importPickerOptions } from './import/files/import-picker';
 import { addToFolderParts, freeName, makeFolderPlaylist } from './playlists/folder-playlist';
@@ -4807,6 +4808,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     mediaDir,
     livePresentation: () => engine.current.live.presentationId,
   });
+  const namedCopies = new NamedCopies(join(userDataDir, NAMED_COPIES_DIR));
+  void namedCopies.tidy();
   const revealed = (path: string | null, what: string) => {
     if (path === null) return { ok: false as const, message: `Drashti has no file to show for ${what}.` };
     shell.showItemInFolder(path);
@@ -4832,7 +4835,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const id = idSchema.safeParse(mediaId);
     if (!fromOperator(e) || !id.success || !MEDIA_ID_PATTERN.test(id.data))
       return { ok: false as const, message: 'Only the operator window can show a file.' };
-    return revealed(fileActions.mediaFile(id.data), 'that media');
+    return fileActions.fileToTake(id.data, namedCopies).then(
+      (path) => revealed(path, 'that media'),
+      (error: unknown) => ({
+        ok: false as const,
+        message: `Drashti could not show that file. ${fileProblem(error, 'own')}`,
+      }),
+    );
   });
   handle(IPC.library.presentationUsage, (_e, ids) => {
     const parsed = idListSchema.safeParse(ids);
@@ -7211,7 +7220,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     turn: () => libraryTurns.turn(),
     takeBack: (mediaId) => {
       if (!isDeepStrictEqual(mediaRemoval.usage([mediaId]), NOT_USED)) return;
-      mediaRemoval.remove([mediaId]);
+      mediaRemoval.remove([mediaId], false);
       mediaRemovalChanged();
     },
     log: (message) => {

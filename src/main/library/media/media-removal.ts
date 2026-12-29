@@ -13,6 +13,7 @@ import { isInside, realPlaceAsync } from '../../media/contained';
 import { MEDIA_NAMED_SQL, MEDIA_USED_SQL } from './media-uses';
 import type { Db } from '../../db/base/database';
 import { MediaStore } from '../../import/media/media-store';
+import { type AsItWas, asItWas, putBack } from './fresh-media';
 import { hashOffMain } from './hash-off-main';
 
 /*
@@ -28,7 +29,8 @@ import { hashOffMain } from './hash-off-main';
  * - Once it can no longer be undone (Drashti starting again), its file,
  *   still frame and sharpened copies go, and the row stays as a missing file, so what pointed at
  *   it still loads and saves as with any missing file. Importing the same
- *   file again brings it back to life everywhere (media-store.ts).
+ *   file again brings it back to life everywhere (media-store.ts), as a new
+ *   item: Undo of the deletion then still puts back what was set on it.
  */
 
 const placeholders = (n: number) => Array.from({ length: n }, () => '?').join(', ');
@@ -133,6 +135,9 @@ const usedIn = (rows: readonly { name: string }[]): UsedIn => ({
 });
 
 export class MediaRemoval {
+  /** What each deletion of this run took, by media id, the last one last: for its Undo once the file was added again. */
+  private readonly before = new Map<string, AsItWas[]>();
+
   constructor(
     private readonly db: Db,
     private readonly deps: {
@@ -215,9 +220,14 @@ export class MediaRemoval {
     };
   }
 
-  /** Delete media (those not deleted already), taking them out of playlists and music. The ids deleted. */
-  remove(ids: readonly string[]): string[] {
-    return this.db.transaction(() => {
+  /**
+   * Delete media (those not deleted already), taking them out of playlists and music. The ids deleted. `undoable`:
+   * false for one Drashti takes back by itself, which no Undo brings back.
+   */
+  remove(ids: readonly string[], undoable = true): string[] {
+    const kept: AsItWas[] = [];
+    const removed = this.db.transaction(() => {
+      const read = asItWas(this.db);
       const stamp = new Date().toISOString();
       const mark = this.db.prepare('UPDATE media SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL');
       const items = this.db.prepare(
@@ -228,19 +238,26 @@ export class MediaRemoval {
       );
       const done: string[] = [];
       for (const id of ids) {
+        const was = undoable ? read(id, stamp) : null;
         if (mark.run(stamp, id).changes !== 1) continue;
         items.run(stamp, id);
         tracks.run(stamp, id);
         done.push(id);
+        if (was) kept.push(was);
       }
       return done;
     })();
+    for (const was of kept) this.before.set(was.id, [...(this.before.get(was.id) ?? []), was]);
+    return removed;
   }
 
-  /** Undo: media deleted (not yet gone for good) back, with the playlist items and tracks deleting took. */
+  /**
+   * Undo: media deleted (not yet gone for good) back, with the playlist items and tracks deleting took. Added again
+   * meanwhile, so a new item by now, it is as it was before it was deleted.
+   */
   restore(ids: readonly string[]): string[] {
-    return this.db.transaction(() => {
-      const row = this.db.prepare('SELECT deleted_at FROM media WHERE id = ? AND deleted_at IS NOT NULL');
+    const back = this.db.transaction(() => {
+      const row = this.db.prepare('SELECT deleted_at FROM media WHERE id = ?');
       const items = this.db.prepare(
         'UPDATE playlist_items SET deleted_at = NULL WHERE media_id = ? AND deleted_at = ?',
       );
@@ -250,16 +267,21 @@ export class MediaRemoval {
       const back = this.db.prepare("UPDATE media SET deleted_at = NULL WHERE id = ? AND path <> ''");
       const done: string[] = [];
       for (const id of ids) {
-        const found = row.get(id) as { deleted_at: string } | undefined;
-        if (!found) continue;
+        const found = row.get(id) as { deleted_at: string | null } | undefined;
+        const was = this.before.get(id)?.at(-1);
+        const stamp = was?.stamp ?? found?.deleted_at;
+        if (!found || !stamp) continue;
         // Gone for good already (its file removed): it stays a missing file.
         if (back.run(id).changes !== 1) continue;
-        items.run(id, found.deleted_at);
-        tracks.run(id, found.deleted_at);
+        if (was && found.deleted_at !== stamp) putBack(this.db, was);
+        items.run(id, stamp);
+        tracks.run(id, stamp);
         done.push(id);
       }
       return done;
     })();
+    for (const id of back) this.before.get(id)?.pop();
+    return back;
   }
 
   /**

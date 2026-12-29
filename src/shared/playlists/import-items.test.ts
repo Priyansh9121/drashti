@@ -30,6 +30,11 @@ describe('what an import made, as playlist items', () => {
     ]);
   });
 
+  it('gives the row of a file the library had already the name it was added by', () => {
+    const had = { ...item('/in/new.mp4', { kind: 'media', id: 'm' }, 'skipped'), name: 'new.mp4' };
+    expect(itemsMadeBy([had], ['/in/new.mp4'])).toEqual([{ kind: 'media', mediaId: 'm', name: 'new.mp4' }]);
+  });
+
   it('takes a folder’s files and a bundle’s, in the report’s order for each, but never a neighbour with a longer name', () => {
     const report = [
       item('/in/Folder/one.mp4', { kind: 'media', id: 'm-1' }),

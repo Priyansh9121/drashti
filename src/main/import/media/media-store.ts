@@ -23,7 +23,9 @@ import { VideoCaptionsRepo } from '../../db/media/video-captions';
 import { discoverVideoCaptions } from './video-captions';
 import { folderReadPath, OutsideImportFolder } from '../files/folder-containment';
 import { diskFreeBytes } from '../../logs/disk-free';
+import { makeFresh, renameMedia } from '../../library/media/fresh-media';
 import { markTaken } from '../../library/media/media-taken';
+import { isHashName, readableName } from '../../library/media/readable-name';
 import { copyAndHash, FILE_CHANGED, sha256File } from './copy-and-hash';
 import { wholeFile } from '../files/whole-file';
 import { throughLockLater } from '../../files/state-file';
@@ -73,6 +75,8 @@ export type MediaImportResult =
       sha256: string;
       bytes: number;
       name: string;
+      /** The file's own name, where the library has the same file under another: what a row made for it now says. */
+      addedAs?: string;
       /** What the file really is, and whether it plays. */
       probe: MediaProbe;
       /** Converted by itself (Session 50): it cannot play as it is, and FFmpeg can make a copy that does. */
@@ -758,10 +762,12 @@ export class MediaStore {
       markTaken(existing.id, copy?.id);
       // Imported as media this time (a deck's page dropped in on its own): it shows in the Media list
       // from now on (migration 37, Session 26a).
-      if (source.kind !== 'drashti')
+      const newlyListed =
+        source.kind !== 'drashti' &&
         this.db
           .prepare('UPDATE media SET listed = 1 WHERE id = ? AND listed = 0')
-          .run(copy?.id ?? existing.id);
+          .run(copy?.id ?? existing.id).changes > 0;
+      const given = readableName(this.db, staged.name, staged.kind, existing.name);
       if (copy)
         return {
           outcome: 'skipped',
@@ -769,17 +775,37 @@ export class MediaStore {
           sha256: staged.sha256,
           bytes: staged.bytes,
           name: copy.name,
+          ...(given === existing.name || given === copy.name ? {} : { addedAs: given }),
           probe: copy.probe,
           ...height,
         };
       // Deleted from the library (Session 26a), its file perhaps gone for good: brought back to life,
-      // everywhere that still pointed at it.
+      // everywhere that still pointed at it, but as a new item (alpha.33): this file's name, and nothing of what was
+      // set on the one deleted. One a deck brings back in itself keeps the name the operator knew it by.
       const revived =
         this.db
           .prepare(
             'UPDATE media SET deleted_at = NULL, path = ?, missing = 0 WHERE id = ? AND deleted_at IS NOT NULL',
           )
           .run(staged.rel, existing.id).changes > 0;
+      if (revived)
+        makeFresh(
+          this.db,
+          existing.id,
+          source.kind === 'drashti'
+            ? undefined
+            : { name: given, kind: source.kind, path: source.path, ref: source.ref ?? null },
+        );
+      // In the library still: its name there is the operator's and stays, and only the row made now says this file's
+      // (addedAs). It takes this file's name where it had none a person gave or saw: a hash, or a deck's picture that
+      // Media had not listed.
+      const renamed =
+        !revived &&
+        source.kind !== 'drashti' &&
+        given !== existing.name &&
+        (newlyListed || isHashName(existing.name));
+      if (renamed) renameMedia(this.db, existing.id, existing.name, given);
+      const name = renamed || (revived && source.kind !== 'drashti') ? given : existing.name;
       // Publishing another extension's unused file is not a repair of the path this row actually owns.
       const publication = this.publishedStages.get(staged);
       const repaired =
@@ -788,19 +814,21 @@ export class MediaStore {
         publication.path === staged.rel &&
         publication.sha256 === staged.sha256 &&
         publication.bytes === staged.bytes;
-      if (revived || repaired) this.shownChanged = true;
+      if (revived || repaired || renamed) this.shownChanged = true;
       return {
         outcome: revived ? 'imported' : 'skipped',
         ...(revived || repaired ? { recovered: true as const } : {}),
         mediaId: existing.id,
         sha256: staged.sha256,
         bytes: staged.bytes,
-        name: existing.name,
+        name,
+        ...(given === name || source.kind === 'drashti' ? {} : { addedAs: given }),
         probe: staged.probe,
         ...convert,
       };
     }
     const id = randomUUID();
+    const name = readableName(this.db, staged.name, staged.kind);
     this.db
       .prepare(
         `INSERT INTO media (id, kind, name, path, sha256, bytes, playable, format, source_kind, source_path, source_ref, source_imported_at, listed)
@@ -809,7 +837,7 @@ export class MediaStore {
       .run(
         id,
         staged.kind,
-        staged.name,
+        name,
         staged.rel,
         staged.sha256,
         staged.bytes,
@@ -832,7 +860,7 @@ export class MediaStore {
       mediaId: id,
       sha256: staged.sha256,
       bytes: staged.bytes,
-      name: staged.name,
+      name,
       probe: staged.probe,
       ...convert,
     };

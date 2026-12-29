@@ -1617,7 +1617,7 @@ export class PlaylistRepo {
                 ? (this.input(item.name) ?? undefined)
                 : { name: item.label };
       if (!row) return [];
-      labels.push(row.name);
+      labels.push(item.kind === 'media' ? (item.name ?? row.name) : row.name);
       passages.push(key ? JSON.stringify(key) : null);
     }
     return this.db.transaction(() => {

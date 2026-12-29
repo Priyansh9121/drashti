@@ -20,6 +20,7 @@ import { ffmpegEnv } from '../../stream/worker/ffmpeg-env';
 import { ProgressReader } from '../../stream/worker/progress';
 import { letGo } from '../../system/let-go';
 import { errorLine, fileProblem, noRoomTo } from '../../plain-errors';
+import { makeFresh } from '../../library/media/fresh-media';
 import {
   chooseTarget,
   convertArgs,
@@ -1244,8 +1245,8 @@ export class ConvertService {
     const base = basename(row.name, extname(row.name));
     const size = job.maxHeight === undefined ? '' : ` (${String(job.maxHeight)}p)`;
     const name = `${base}${size}.${ext}`;
-    const existing = db.prepare('SELECT id, name FROM media WHERE sha256 = ?').get(sha256) as
-      { id: string; name: string } | undefined;
+    const existing = db.prepare('SELECT id, name, deleted_at FROM media WHERE sha256 = ?').get(sha256) as
+      { id: string; name: string; deleted_at: string | null } | undefined;
     const convertedId = existing?.id ?? randomUUID();
     const conversionId = randomUUID();
     // The original's start and end points and markers, and whether it came from the drop folder (Session 50): the
@@ -1258,6 +1259,9 @@ export class ConvertService {
         db.prepare(
           "UPDATE media SET deleted_at = NULL, path = ?, missing = 0 WHERE id = ? AND (deleted_at IS NOT NULL OR path = '')",
         ).run(rel, existing.id);
+      // As a new copy (alpha.33): with nothing that was set on the one deleted.
+      if (existing && existing.deleted_at !== null)
+        makeFresh(db, existing.id, { name, kind: 'media', path: row.source_path, ref: null });
       if (existing && kept?.markers)
         db.prepare('UPDATE media SET markers = ? WHERE id = ? AND markers IS NULL').run(
           kept.markers,

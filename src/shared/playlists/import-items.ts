@@ -20,12 +20,20 @@ function from(item: ImportItemReport, path: string): boolean {
   return inside !== null && (inside.startsWith('/') || inside.startsWith('\\') || inside.startsWith('!/'));
 }
 
-/** What a report item made, as a playlist item (null for anything else, or nothing made). */
-function itemOf(item: ImportItemReport): NewItem | null {
+/**
+ * What a report item made, as a playlist item (null for anything else, or nothing made). A file the library had already
+ * gives its row the name it was added by, which the report says (alpha.33).
+ */
+export function itemOf(item: ImportItemReport): NewItem | null {
   const target = item.target;
   if (!target || !MADE.has(item.outcome)) return null;
   if (target.kind === 'presentation') return { kind: 'presentation', presentationId: target.id };
-  if (target.kind === 'media') return { kind: 'media', mediaId: target.id };
+  if (target.kind === 'media')
+    return {
+      kind: 'media',
+      mediaId: target.id,
+      ...(item.outcome === 'skipped' && item.name !== null ? { name: item.name } : {}),
+    };
   return null;
 }
 

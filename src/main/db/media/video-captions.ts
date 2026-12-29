@@ -127,12 +127,13 @@ export class VideoCaptionsRepo {
   chosen(mediaId: string): VideoCaptionTrack | null {
     const row = this.db
       .prepare(
-        `SELECT t.id, t.revision FROM media m JOIN video_caption_tracks t ON t.media_id = m.id AND t.id = m.caption_choice
+        `SELECT t.id, t.revision, m.source_imported_at AS came FROM media m JOIN video_caption_tracks t ON t.media_id = m.id AND t.id = m.caption_choice
       WHERE m.id = ? AND m.kind = 'video' AND m.deleted_at IS NULL`,
       )
-      .get(mediaId) as { id: string; revision: number } | undefined;
+      .get(mediaId) as { id: string; revision: number; came: string | null } | undefined;
     if (!row) return null;
-    const key = `${row.id}/${String(row.revision)}`;
+    // Deleted and added again, its captions are read anew: their revisions begin again.
+    const key = `${row.id}/${String(row.revision)}/${row.came ?? ''}`;
     const cached = this.cached.get(mediaId);
     if (cached?.key === key) return cached.track;
     const stored = this.db

@@ -2227,7 +2227,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           sourcePath: where.sourcePath,
           format: 'media',
           outcome: result.outcome,
-          name: result.name,
+          name: result.addedAs ?? result.name,
           target: { kind: 'media', id: result.mediaId },
           counts: result.outcome === 'imported' ? { ...NO_COUNTS, media: 1 } : NO_COUNTS,
           message: result.outcome === 'skipped' ? `Already in the media library as “${result.name}”.` : null,

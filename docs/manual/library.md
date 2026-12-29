@@ -129,7 +129,7 @@ Good to know about it:
 **How:**
 
 1. Right-click the row (on a Mac, Control-click it too). With the keyboard, press **Shift+F10** (**Fn+Shift+F10** on a Mac laptop); on a touch screen, hold a finger on it.
-2. Choose what you need, such as **Rename…** or **Show in Finder** (**Show in Explorer** on Windows).
+2. Choose what you need, such as **Rename…** or **Show in Finder** (**Show in Explorer** on Windows). It shows the file you imported while that is still there, else a copy with its real name in the folder **Files to take**: copy or move it where you like, the library keeps its own. Drashti empties that folder when it next starts, but for a copy you have changed.
 3. **Delete…** asks first only when the file is on the screens or used.
 4. Press **Cmd+Z** (Ctrl+Z) to undo it.
 

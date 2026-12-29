@@ -211,7 +211,8 @@ export type PlaylistItemInfo =
 /** What can be added to a playlist. */
 export type NewItem =
   | { kind: 'presentation'; presentationId: string }
-  | { kind: 'media'; mediaId: string }
+  /** `name`: the row's own, where the file added is called otherwise than the library has it. */
+  | { kind: 'media'; mediaId: string; name?: string | undefined }
   | { kind: 'header'; label: string }
   | { kind: 'shastra'; passageId: string }
   /** One of this computer's video inputs, by its name (Session 51). */
@@ -283,7 +284,14 @@ export const newItemsSchema: z.ZodType<NewItem[]> = z
   .array(
     z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('presentation'), presentationId: id }).strict(),
-      z.object({ kind: z.literal('media'), mediaId: id }).strict(),
+      z
+        .object({
+          kind: z.literal('media'),
+          mediaId: id,
+          // One that is no name leaves the library's.
+          name: playlistNameSchema.optional().catch(undefined),
+        })
+        .strict(),
       // A header's words as it is added, cleaned as when it is renamed (C15, FT-1).
       z.object({ kind: z.literal('header'), label: playlistNameSchema }).strict(),
       z.object({ kind: z.literal('shastra'), passageId: passageIdSchema }).strict(),

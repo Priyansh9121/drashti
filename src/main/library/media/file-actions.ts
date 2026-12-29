@@ -1,12 +1,16 @@
 import { existsSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
+import { basename, isAbsolute, resolve } from 'node:path';
 import type { PresentationUsage, UsedIn } from '../../../shared/video-and-sound/media-removal';
 import { MEDIA_ID_PATTERN } from '../../../shared/video-and-sound/media';
 import { NAME_MAX, USED_IN_NAMES } from '../../../shared/video-and-sound/media-removal';
 import { cleanRenameName, type RenameAnswer } from '../../../shared/words/rename-name';
 import type { Db } from '../../db/base/database';
 import { SearchIndex } from '../../db/library/search';
+import type { MediaKind } from '../../import/files/scan';
 import { isInside } from '../../media/contained';
+import { renameMedia } from './fresh-media';
+import type { NamedCopies } from './named-copies';
+import { isHashName, readableName } from './readable-name';
 
 /*
  * The one right-click menu's Delete, Rename and Show in Finder (Session 55, Part 14), as the main process answers
@@ -14,8 +18,8 @@ import { isInside } from '../../media/contained';
  * and says which: a presentation's playlists here (media's usage is MediaRemoval's). Rename changes the library's
  * name (a media file's playlist rows that had its name follow, one given a label of its own keeps it), and says why
  * not in words: the name, or what is no longer in the library (Session 58, X3: not the name rule then). Show in Finder
- * (Show in Explorer on Windows) shows the file it was imported from while it is still there, else Drashti's own copy,
- * never a path that leads out of Drashti's media folder.
+ * (Show in Explorer on Windows) shows the file it was imported from while it is still there, else Drashti's own copy
+ * under its real name (named-copies.ts), never a path that leads out of Drashti's media folder.
  */
 
 const placeholders = (n: number) => Array.from({ length: n }, () => '?').join(', ');
@@ -102,12 +106,7 @@ export class FileActions {
       const row = this.db.prepare('SELECT name FROM media WHERE id = ? AND deleted_at IS NULL').get(id) as
         { name: string } | undefined;
       if (!row) return gone(this.mediaWord(id));
-      this.db.prepare('UPDATE media SET name = ? WHERE id = ?').run(clean, id);
-      this.db
-        .prepare(
-          'UPDATE playlist_items SET label = ? WHERE media_id = ? AND label = ? AND deleted_at IS NULL',
-        )
-        .run(clean, id, row.name);
+      renameMedia(this.db, id, row.name, clean);
       return KEPT;
     })();
   }
@@ -135,6 +134,21 @@ export class FileActions {
     const dir = resolve(this.deps.mediaDir);
     const own = resolve(dir, row.path);
     return isInside(dir, own) && existsSync(own) ? own : null;
+  }
+
+  /**
+   * What Show in Finder shows for a media file: mediaFile's, but never the library's own nor one called by a hash
+   * alone. Those are given their real name beside the library, to take away (alpha.33).
+   */
+  async fileToTake(id: string, copies: NamedCopies): Promise<string | null> {
+    const file = this.mediaFile(id);
+    if (file === null) return null;
+    if (!isInside(resolve(this.deps.mediaDir), file) && !isHashName(basename(file))) return file;
+    const row = this.db.prepare('SELECT name, kind FROM media WHERE id = ?').get(id) as {
+      name: string;
+      kind: MediaKind;
+    };
+    return copies.of(file, readableName(this.db, row.name, row.kind));
   }
 
   /** The file a presentation was imported from, while it is there; null for one made in Drashti. */

@@ -1,5 +1,6 @@
 import type { ImportItemReport } from '../../shared/library/import';
 import type { NewItem } from '../../shared/playlists/playlists';
+import { itemOf } from '../../shared/playlists/import-items';
 import { kindRank, partsInFolderOrder, partTitle } from '../../shared/playlists/folder-order';
 import type { PlaylistRepo } from '../db/playlists/playlists';
 
@@ -20,9 +21,6 @@ export interface FolderFile {
   relative: string;
 }
 
-/** Outcomes that leave something in the library for the file. */
-const MADE = new Set(['imported', 'replaced', 'kept-both', 'skipped']);
-
 /** What each file became in the library, by its path inside the folder (files that failed are left out). */
 export function madeFrom(
   items: readonly ImportItemReport[],
@@ -33,11 +31,8 @@ export function madeFrom(
   const out = new Map<string, NewItem>();
   for (const f of files) {
     const item = byPath.get(f.path);
-    const target = item?.target;
-    if (!item || !target || !MADE.has(item.outcome)) continue;
-    if (target.kind === 'presentation')
-      out.set(f.relative, { kind: 'presentation', presentationId: target.id });
-    else if (target.kind === 'media') out.set(f.relative, { kind: 'media', mediaId: target.id });
+    const made = item ? itemOf(item) : null;
+    if (made) out.set(f.relative, made);
   }
   return out;
 }
