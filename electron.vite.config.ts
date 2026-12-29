@@ -150,6 +150,9 @@ function woff2Only(): Plugin {
   };
 }
 
+/** What goes into the build beside the pages' own code: pdf.js's data, and each font once. */
+const packed = (): Plugin[] => [pdfjsData(), woff2Only()];
+
 export default defineConfig({
   main: {
     build: {
@@ -210,15 +213,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve('src/renderer'),
-    plugins: [
-      react(),
-      tailwindcss(),
-      devInlineScripts(),
-      pdfjsData(),
-      phoneRecover(),
-      groupHasSubject(),
-      woff2Only(),
-    ],
+    plugins: [react(), tailwindcss(), devInlineScripts(), packed(), phoneRecover(), groupHasSubject()],
     // Functions and classes keep their names when minified, so an error's stack still names where it happened.
     esbuild: { keepNames: true },
     build: {
