@@ -202,7 +202,7 @@ export async function throughLockLater(
 }
 
 /** 5.7 s in all. */
-const LET_GO_MS = [25, 50, 100, 500, 1000, 2000, 2000];
+export const LET_GO_MS = [25, 50, 100, 500, 1000, 2000, 2000];
 
 /**
  * A big file just copied, moved into its place off Main's thread. A virus scanner or OneDrive may read it for seconds,
