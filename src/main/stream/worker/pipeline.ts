@@ -355,6 +355,8 @@ export class StreamPipeline {
   private header: Buffer | null = null;
   private format: { width: number; height: number; format: 'I420' | 'NV12' | 'BGRA' | 'RGBA' } | null = null;
   private lastFrame: Buffer | null = null;
+  /** lastFrame came before the Program's new size or layout: never given to an encoder told the new one. */
+  private oldFrame = false;
   private samples = 0;
   private frames = 0;
   /** By a clock nobody can set (monotonic): set on by a few seconds, that much silence was written at once (alpha.31). */
@@ -536,12 +538,15 @@ export class StreamPipeline {
     if (this.stopping) return;
     if (message.kind === 'format') {
       const next = { width: message.width, height: message.height, format: message.format };
-      if (this.format && JSON.stringify(this.format) !== JSON.stringify(next) && this.encodeProcess) {
+      const changed = this.format !== null && JSON.stringify(this.format) !== JSON.stringify(next);
+      // Before the encoder starts again: it is told how its pictures are laid out only as it starts.
+      this.format = next;
+      if (changed) this.oldFrame = true;
+      if (changed && this.encodeProcess) {
         // A new size (another preset): the encoder starts again.
         this.log('info', 'The Program changed size: the encoder starts again');
         this.restartEncoder(true);
       }
-      this.format = next;
       this.maybeStartEncoder();
       return;
     }
@@ -551,6 +556,7 @@ export class StreamPipeline {
       const expected = f ? f.width * f.height * (f.format === 'I420' || f.format === 'NV12' ? 1.5 : 4) : -1;
       if (message.data.byteLength !== expected) return;
       this.lastFrame = Buffer.from(message.data);
+      this.oldFrame = false;
       this.programSinceStart = true;
       this.maybeStartEncoder();
       // A fresh picture, also when it started the encoder just now (it is that encoder's first picture: a still slide
@@ -873,7 +879,7 @@ export class StreamPipeline {
     // One frame for every 1/fps s of sound.
     const due = Math.floor((this.samples * preset.fps) / SAMPLE_RATE);
     while (this.frames < due) {
-      const frame = this.lastFrame;
+      const frame = this.oldFrame ? null : this.lastFrame;
       if (frame && backlog(child.stdin) < ENCODER_BACKLOG) {
         for (const part of writer.block(VIDEO_TRACK, this.frames / preset.fps, frame))
           child.stdin.write(part);
