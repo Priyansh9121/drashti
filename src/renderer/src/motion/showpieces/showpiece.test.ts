@@ -43,7 +43,13 @@ it('keeps the big ones off a computer that draws slowly (the owner: “older PCs
 
 it('keeps them off a computer that was seen to draw them in jumps too', () => {
   computer('capable');
-  picturesSeen31([16, 55, 55, 73, 55]);
+  let clock = 0;
+  vi.stubGlobal('performance', { now: () => clock });
+  for (let n = 0; n < 3; n++) {
+    expect(showpiece31()).toBe(true);
+    picturesSeen31([16, 55, 55, 73, 55]);
+    clock += 6000;
+  }
   expect([showpiece31(), flourish31()]).toEqual([false, true]);
   forgetMovements31();
   expect(showpiece31()).toBe(true);

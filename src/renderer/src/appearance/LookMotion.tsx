@@ -5,6 +5,7 @@ import { movingNow, type MovingNow } from '../../../shared/appearance/drawing/mo
 import { useStream } from '../stream/stream-store';
 import { usePageReducedMotion } from '../render/slide/page-reduced-motion';
 import { easing } from '../ui/movement/motion';
+import { plain31 } from '../motion/showpieces/brisk';
 import { useMediaQuery } from '../ui/panels/use-media-query';
 import { followPace31 } from './light-pace';
 
@@ -52,7 +53,7 @@ export function rootFacts(): RootFacts {
     chip: d['chip'] === 'yes',
     opened: d['opened'] !== undefined,
     visible: d['windowVisible'] !== 'no',
-    weak: d['perf'] === 'light' || d['perf'] === 'minimal' || d['plain'] === 'true',
+    weak: d['perf'] === 'light' || d['perf'] === 'minimal' || plain31(),
   };
 }
 

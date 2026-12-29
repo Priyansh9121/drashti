@@ -45,8 +45,11 @@ describe('movements at half their time', () => {
 
 describe('a computer that draws a movement in jumps (alpha.33)', () => {
   let kept: Record<string, string> = {};
+  let clock = 0;
   const root: { dataset: Record<string, string> } = { dataset: {} };
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.stubGlobal('performance', { now: () => clock });
     kept = {};
     root.dataset = {};
     vi.stubGlobal('document', { documentElement: root });
@@ -64,41 +67,86 @@ describe('a computer that draws a movement in jumps (alpha.33)', () => {
     forgetMovements31();
   });
   const jumps = [160, 55, 55, 73, 55, 90];
-
-  it('has no more large ones from the first on, and none at all from the third start', () => {
-    expect(plain31()).toBe(false);
-    picturesSeen31(jumps);
-    expect(plain31()).toBe(true);
-    expect(root.dataset['plain']).toBe('true');
-    // The next start tries once more; the one after that knows.
+  /** One movement after another, `apart` ms between them. */
+  const plays = (apart: number, ...movements: number[][]) => {
+    for (const frames of movements) {
+      picturesSeen31(frames);
+      clock += apart;
+    }
+  };
+  const start = () => {
+    delete root.dataset['plain'];
     forgetMovements31();
+  };
+
+  it('has no more large ones from the third on, and none at all from the third start', () => {
+    plays(6000, jumps, jumps);
     expect(plain31()).toBe(false);
     movementSeen31(jumps);
     expect(plain31()).toBe(true);
-    forgetMovements31();
+    expect(root.dataset['plain']).toBe('true');
+    // The next start tries once more; the one after that knows.
+    start();
+    expect(plain31()).toBe(false);
+    plays(6000, jumps, jumps, jumps);
+    start();
+    expect(plain31()).toBe(true);
+    expect(root.dataset['plain']).toBe('true');
+  });
+
+  it('is known by its large movements though small ones between them are even', () => {
+    plays(4000, smooth, jumps, smooth, jumps, jumps);
     expect(plain31()).toBe(true);
   });
 
-  it('is tried again after a month, and is told no more once it draws them well', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    for (let start = 0; start < 2; start++) {
-      forgetMovements31();
-      picturesSeen31(jumps);
-    }
-    vi.setSystemTime(Date.now() + 31 * 86_400_000);
-    forgetMovements31();
+  it('is no quick one that was busy for a moment, however often it was pressed then', () => {
+    plays(
+      1000,
+      smooth,
+      ...Array.from({ length: 8 }, () => jumps),
+      ...Array.from({ length: 5 }, () => smooth),
+    );
     expect(plain31()).toBe(false);
-    picturesSeen31(smooth);
-    forgetMovements31();
-    picturesSeen31(jumps);
-    forgetMovements31();
-    expect(plain31(), 'once is not known yet').toBe(false);
+    // Nor one that is busy now and then.
+    for (let hour = 0; hour < 6; hour++) plays(600_000, jumps, smooth, smooth, smooth);
+    expect(plain31()).toBe(false);
+    expect(kept).toEqual({});
   });
 
   it('is no quick one that had to wait once or twice, nor one whose movement was cut short', () => {
-    picturesSeen31(stutters);
-    picturesSeen31([300, ...smooth.slice(0, 8), 236, 180]);
-    picturesSeen31([16.7, 60, 60]);
+    for (let n = 0; n < 5; n++) {
+      plays(10_000, stutters, [300, ...smooth.slice(0, 8), 236, 180], [16.7, 60, 60]);
+      // A screen of 30 pictures a second, or a laptop that saves its battery.
+      plays(
+        10_000,
+        Array.from({ length: 12 }, () => 33.4),
+      );
+    }
+    expect(plain31()).toBe(false);
+  });
+
+  it('is tried again after a week, and is told no more once it draws them well', () => {
+    for (let n = 0; n < 2; n++) {
+      start();
+      plays(6000, jumps, jumps, jumps);
+    }
+    start();
+    expect(plain31()).toBe(true);
+    vi.setSystemTime(Date.now() + 8 * 86_400_000);
+    start();
+    expect(plain31()).toBe(false);
+    plays(6000, smooth, smooth, smooth, smooth, smooth);
+    start();
+    plays(6000, jumps, jumps, jumps);
+    start();
+    expect(plain31(), 'one start is not known yet').toBe(false);
+  });
+
+  it('is not known by a clock that was set back, nor by words that are none of ours', () => {
+    kept['drashti.ui.movements-apart'] = JSON.stringify({ starts: 2, at: Date.now() + 86_400_000 });
+    expect(plain31()).toBe(false);
+    kept['drashti.ui.movements-apart'] = JSON.stringify({ starts: 'many', at: Date.now() });
+    start();
     expect(plain31()).toBe(false);
   });
 });
