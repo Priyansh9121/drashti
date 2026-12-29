@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { dropPaths } from '../import/folder-drop';
 import type { PageGlobals } from '../helpers/helpers';
+import { simpleDayPlaylist } from '../helpers/shows/day-playlist';
 import { launchApp, operatorPage, operatorReady } from '../helpers/helpers';
 import { PLAYLIST, setUpPlaceholderShow } from '../helpers/shows/placeholder-show';
 import { makeTestImage, makeTestTone } from '../helpers/shows/test-media';
@@ -133,8 +134,7 @@ test('Simple Mode: a folder dropped becomes a smart playlist following it at onc
   await win.getByTestId('app-header').getByRole('button', { name: 'Simple Mode', exact: true }).dblclick();
   const simple = win.getByTestId('simple-mode');
   await expect(simple).toBeVisible();
-  const day = await win.evaluate(() => (globalThis as PageGlobals).drashti.app.simplePlaylist());
-  await expect(simple.getByTestId('playlist-title')).toHaveText(/^Sabha, /u);
+  const day = await simpleDayPlaylist(win);
 
   // On its open playlist.
   const week = await placeholderFolder(win, 'Placeholder Simple Week', '#365314', 330);
@@ -143,7 +143,7 @@ test('Simple Mode: a folder dropped becomes a smart playlist following it at onc
   await expectDamagedDeckNotice(win, week);
   // Simple Mode's playlist is the one open now (a phone works on it); the day's is left as it was.
   expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.simplePlaylist())).toBe(made);
-  expect(await itemsOf(win, day ?? '')).toEqual([]);
+  expect(await itemsOf(win, day)).toEqual([]);
 
   // Anywhere else on the window (the live column).
   const later = await placeholderFolder(win, 'Placeholder Simple Later', '#1e3a8a', 392);

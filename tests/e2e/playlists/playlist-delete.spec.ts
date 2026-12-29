@@ -1,6 +1,7 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from '../helpers/helpers';
+import { simpleDayPlaylist } from '../helpers/shows/day-playlist';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from '../helpers/helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from '../helpers/shows/placeholder-show';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
@@ -114,10 +115,12 @@ test('Simple Mode: the open playlist, the last one, deleted leaves the middle em
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
-  // Simple Mode with nothing open: the day's new playlist, the only one.
+  // Simple Mode with nothing open makes none by itself (alpha.33); the day's, once something was put in, the only one.
   await win.getByTestId('app-header').getByRole('button', { name: 'Simple Mode', exact: true }).dblclick();
   const simple = win.getByTestId('simple-mode');
-  await expect(simple.getByTestId('playlist-title')).toHaveText(/^Sabha, /u);
+  await expect.poll(() => middleShows(win)).toBe('no playlist open');
+  await expect(win.getByTestId('playlist-node')).toHaveCount(0);
+  await simpleDayPlaylist(win);
   const day = (await simple.getByTestId('playlist-title').textContent()) ?? '';
   await deleteFromList(win, day);
   await expect.poll(() => middleShows(win)).toBe('no playlist open');

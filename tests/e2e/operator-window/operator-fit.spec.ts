@@ -1,4 +1,5 @@
 import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from '../helpers/seeing/live-tools';
+import { simpleDayPlaylist } from '../helpers/shows/day-playlist';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
@@ -350,16 +351,17 @@ interface DaysPlaylist {
 }
 
 /**
- * Simple Mode's day playlist in a new library with none open (main/playlists/simple-playlist.ts makes "Sabha, <date>" and the
- * window opens it), as the main process tells it: its name, its row in the left column, and the one exception the owner
+ * Simple Mode's day playlist in a new library with none open ("Sabha, <date>", made with the first thing added:
+ * simpleDayPlaylist), as the main process tells it: its name, its row in the left column, and the one exception the owner
  * allowed for it (QA23-STAGE8-5): that element, with exactly its name, may end in "…".
  */
 async function theDaysPlaylist(win: Page): Promise<DaysPlaylist> {
-  const day = await win.evaluate(async () => {
-    const d = (globalThis as PageGlobals).drashti;
-    const id = await d.app.simplePlaylist();
-    return (await d.playlists.tree()).find((n) => n.id === id) ?? null;
-  });
+  const made = await simpleDayPlaylist(win);
+  const day = await win.evaluate(
+    async (id) =>
+      (await (globalThis as PageGlobals).drashti.playlists.tree()).find((n) => n.id === id) ?? null,
+    made,
+  );
   expect(day?.name).toMatch(/^Sabha, \d{1,2} \p{L}{3,4} \d{4}$/u);
   const { id, name } = day ?? { id: '', name: '' };
   const row = win.getByTestId('column-left').locator(`[data-testid="playlist-node"][data-node-id="${id}"]`);
@@ -508,8 +510,7 @@ async function dayPlaylistOwnName(layout: Layout): Promise<void> {
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
-  // A new library with none open: Simple Mode makes the day's own "Sabha, <date>" playlist and opens it
-  // (main/playlists/simple-playlist.ts).
+  // A new library with none open: the day's own "Sabha, <date>" playlist.
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   const { row } = await theDaysPlaylist(win);

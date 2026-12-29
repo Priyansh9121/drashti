@@ -18,7 +18,13 @@ import { changesMade } from '../library/undo/undo';
 import { addSoundsMade } from '../music/audio-actions';
 import { nameAfter } from '../playlists/add/add-made';
 import { useMode } from '../operator/top-bar/mode-store';
-import { dayDestination, importIntoPlaylist, loadTree, openPlaylist, usePlaylists } from '../playlists/panel/playlist-store';
+import {
+  dayDestination,
+  importIntoPlaylist,
+  loadTree,
+  openPlaylist,
+  usePlaylists,
+} from '../playlists/panel/playlist-store';
 import { landInPlaylist, linkPlaylistId } from './link-playlist';
 
 interface AudioTarget {

@@ -149,7 +149,7 @@ test('files dropped with no playlist open: a small window makes a new playlist o
   await app.close();
 });
 
-test('Simple Mode: with no playlist open, files dropped ask the same small window, and the new playlist opens there', async () => {
+test('Simple Mode: with no playlist open, files dropped make the day’s playlist, open there, and nothing is asked (alpha.33)', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -159,22 +159,15 @@ test('Simple Mode: with no playlist open, files dropped ask the same small windo
   const clip = await makeTestVideo(win, join(dir, 'Placeholder simple clip.webm'), { seconds: 2, hue: 60 });
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toBeVisible();
-  // The day's playlist Simple Mode came with, taken away: no playlist open.
-  await expect.poll(async () => (await tree(win)).length).toBe(1);
-  await win.evaluate(async () => {
-    const d = (globalThis as PageGlobals).drashti;
-    const done = await d.playlists.remove((await d.playlists.tree()).map((n) => n.id));
-    if (!done.ok) throw new Error(done.message);
-  });
+  // Nothing made for a look at Simple Mode: no playlist open, and none in the list.
   const none = win.getByTestId('no-playlist-open');
   await expect(none).toBeVisible();
+  expect(await tree(win)).toEqual([]);
+  await expectNoSeriousA11yIssues(win, 'Simple Mode with none open', '[data-testid="no-playlist-open"]');
 
   await dropFiles(win, none, [clip], { overlay: false });
-  const dialog = await asked(win, /Placeholder simple clip\.webm/u, 'Placeholder simple clip');
-  await expectNoSeriousA11yIssues(win, 'the drop window in Simple Mode', '[data-testid="drop-new-dialog"]');
-  await win.keyboard.press('Enter');
-  await expect(dialog).toHaveCount(0);
-  await expect.poll(() => tree(win)).toEqual(['Placeholder simple clip (playlist)']);
   await expect(rowsOpen(win)).toHaveText([/Placeholder simple clip/u]);
+  await expect(win.getByTestId('drop-new-dialog')).toHaveCount(0);
+  expect(await tree(win)).toEqual([expect.stringMatching(/^Sabha, .* \(playlist\)$/u)]);
   await app.close();
 });

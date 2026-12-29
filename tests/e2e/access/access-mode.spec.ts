@@ -293,11 +293,11 @@ test('Simple access refuses exactly what Simple Mode refuses (Session 55, Parts 
     await operatorReady(win);
     const simple = win.getByTestId('simple-mode');
     await expect(simple).toBeVisible();
-    // Started in Simple Mode by the access: a playlist of its own (none was kept), as Simple Mode makes one.
-    const one = await win.evaluate(() => (globalThis as PageGlobals).drashti.app.simplePlaylist());
-    expect(one).not.toBeNull();
-    await expect(simple.getByTestId('playlist-title')).toHaveText(/^Sabha, /u);
-    // Add files…: a picture into it, as with Pro access.
+    // Started in Simple Mode by the access: no playlist open (none was kept), and none made (alpha.33).
+    const open = () => win.evaluate(() => (globalThis as PageGlobals).drashti.app.simplePlaylist());
+    expect(await open()).toBeNull();
+    await expect(simple.getByTestId('no-playlist-open')).toBeVisible();
+    // Add files…: a picture makes its own, as with Pro access.
     const picture = await makeTestImage(
       win,
       join(mkdtempSync(join(tmpdir(), 'drashti-simple-access-')), 'Placeholder access picture.png'),
@@ -306,8 +306,11 @@ test('Simple access refuses exactly what Simple Mode refuses (Session 55, Parts 
     await app.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [file] });
     }, picture);
-    await simple.getByTestId('playlist-add-files').click();
+    await simple.getByTestId('empty-add-files').click();
     await expect(simple.getByTestId('playlist-item')).toHaveCount(1);
+    await expect(simple.getByTestId('playlist-title')).toHaveText(/^Sabha, /u);
+    const one = await open();
+    expect(one).not.toBeNull();
     // Beyond what Simple Mode does with the playlists (Session 56: as Pro Mode's left column), refused in Simple
     // access's words, which offer no way to Pro Mode: rows of what is no playlist, a copy, a template.
     const refused = await win.evaluate(async (playlistId) => {

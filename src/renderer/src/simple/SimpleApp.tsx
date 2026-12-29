@@ -443,12 +443,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                         >
                           Add files…
                         </Button>
-                        <Button
-                          size="sm"
-                          icon={Link2}
-                          data-testid="empty-from-link"
-                          onClick={openLinkDialog}
-                        >
+                        <Button size="sm" icon={Link2} data-testid="empty-from-link" onClick={openLinkDialog}>
                           From a Link…
                         </Button>
                       </span>

@@ -994,9 +994,7 @@ async function startDay(items: NewItem[], from: TakeOff31 | null, since: number)
     // With nothing else in it, and its name its own, it goes with what made it; used since, only the rows go.
     const alone =
       nodeOf(playlistId)?.name === name && (await api().items(playlistId)).every((i) => added.has(i.id));
-    return alone
-      ? undone(api().remove([playlistId]), reload)
-      : takenOut(ids)();
+    return alone ? undone(api().remove([playlistId]), reload) : takenOut(ids)();
   };
   pushRemoval(
     { text: `Added ${describeSome([], ids.length, 'item')} to “${name ?? 'the playlist'}”`, restore: undo },

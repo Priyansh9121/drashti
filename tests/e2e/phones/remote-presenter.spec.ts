@@ -391,10 +391,8 @@ test('in Simple Mode a Remote reads only what is live: the library, a presentati
   await expect(output.locator('[data-layer="slide"]')).toHaveCount(0);
   await win.evaluate(async (presentationId) => {
     const d = (globalThis as PageGlobals).drashti;
-    const one = await d.app.simplePlaylist();
-    if (one === null) throw new Error('Simple Mode has no playlist');
-    const added = await d.playlists.addItems(one, null, [{ kind: 'presentation', presentationId }]);
-    if (!added.ok) throw new Error(added.message);
+    const made = await d.playlists.startWith([{ kind: 'presentation', presentationId }]);
+    if (!made.ok) throw new Error(made.message);
   }, talkId);
   await expectPhoneRefuses(asks, 'POST', '/api/v1/trigger/slide', slide, 'simple');
   // The window puts it up (moved from the phone): Simple Mode runs the show on the computer.

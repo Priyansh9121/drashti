@@ -228,28 +228,23 @@ test('what the operator deleted stays gone after a restart: presentations made h
   await again.app.close();
 });
 
-test('Simple Mode’s playlist deleted in Pro Mode does not come back under its name: Simple Mode next makes a new one, named apart', async () => {
+test('Simple Mode’s playlist deleted in Pro Mode does not come back: a look at Simple Mode makes none, and the next, made with the first thing added, is named apart', async () => {
   test.setTimeout(180_000);
   const work = mkdtempSync(join(tmpdir(), 'drashti-delete-simple-'));
   const { app, userData } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.setViewportSize({ width: 1280, height: 800 });
-  // Simple Mode with nothing open makes its playlist for the day, and a picture goes into it (Add files…).
+  // Simple Mode with nothing open: a picture (Add files…) makes its playlist for the day.
   await chooseMenuItem(app, 'switch-mode');
   const simple = win.getByTestId('simple-mode');
   await expect(simple).toBeVisible();
-  const day = await win.evaluate(async () => {
-    const d = (globalThis as PageGlobals).drashti;
-    const one = await d.app.simplePlaylist();
-    return (await d.playlists.tree()).find((n) => n.id === one)?.name ?? '';
-  });
-  expect(day).toMatch(/^Sabha, \d{1,2} \w{3} \d{4}$/u);
-  await dialogPicks(app, [
-    await makeTestImage(win, join(work, 'Placeholder Day Picture.png'), { color: '#14532d' }),
-  ]);
-  await simple.getByTestId('column-middle').getByTestId('playlist-add-files').click();
+  const picture = await makeTestImage(win, join(work, 'Placeholder Day Picture.png'), { color: '#14532d' });
+  await dialogPicks(app, [picture]);
+  await simple.getByTestId('empty-add-files').click();
   await expect(simple.getByTestId('playlist-item')).toHaveCount(1);
+  const [day = ''] = Object.keys((await library(win)).playlists);
+  expect(day).toMatch(/^Sabha, \d{1,2} \w{3,4} \d{4}$/u);
   // Back in Pro Mode, the day's playlist deleted; Drashti quits straight after.
   await chooseMenuItem(app, 'switch-mode');
   await expect(simple).toHaveCount(0);
@@ -260,16 +255,19 @@ test('Simple Mode’s playlist deleted in Pro Mode does not come back under its 
   const win2 = await operatorPage(again.app);
   await operatorReady(win2);
   expect(Object.keys((await library(win2)).playlists)).not.toContain(day);
-  // Simple Mode again: a new, empty playlist, never one named as the deleted one was (a run that has passed midnight
-  // since names it for the new day).
+  // Simple Mode again: none; then a new one, never named as the deleted one was (a run that has passed midnight since
+  // names it for the new day).
   await chooseMenuItem(again.app, 'switch-mode');
   const simple2 = win2.getByTestId('simple-mode');
-  await expect(simple2).toBeVisible();
+  await expect(simple2.getByTestId('no-playlist-open')).toBeVisible();
+  expect((await library(win2)).playlists).toEqual({});
+  await dialogPicks(again.app, [picture]);
+  await simple2.getByTestId('empty-add-files').click();
   const today = simplePlaylistName(new Date());
   const named = today === day ? `${day} (2)` : today;
   await expect(simple2.getByTestId('column-middle').getByTestId('playlist-title')).toHaveText(named);
-  await expect(simple2.getByTestId('playlist-item')).toHaveCount(0);
-  expect((await library(win2)).playlists).toEqual({ [named]: [] });
+  await expect(simple2.getByTestId('playlist-item')).toHaveCount(1);
+  expect((await library(win2)).playlists).toEqual({ [named]: ['Placeholder Day Picture.png'] });
   await again.app.close();
 });
 

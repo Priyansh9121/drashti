@@ -24,8 +24,8 @@ import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
 
 /*
  * Simple Mode for a one-projector sabha (Session 55, Part 18, the owner's words of 29 Oct 2026): Pro Mode's window
- * with everything taken out but one playlist (the one open when Drashti switched to Simple Mode, or a new one when
- * there was none: PDFs and decks as rows, pictures, videos and sounds, moved about by dragging), bringing things into
+ * with everything taken out but one playlist (the one open when Drashti switched to Simple Mode, or, with none open, the one
+ * its first thing added makes: PDFs and decks as rows, pictures, videos and sounds, moved about by dragging), bringing things into
  * it (Add files…, files dropped, From a Link…), the wallpapers, Next and Back, Clear all, Black-out, the Wallpaper
  * and the time bar, and a row's Rename and Delete from the right-click menu (since Session 56 also Pro Mode's
  * Audio, Slide, Background and Audio beside Clear all, and a row's Trim, When it ends and Edit slides:
@@ -205,7 +205,7 @@ test('Pro Mode’s window with only what a one-projector sabha needs: the playli
   await app.close();
 });
 
-test('none open: a new playlist; Add files… and files dropped bring in only what a sabha plays; a row dragged, Rename and Delete, each with Undo; the wallpapers; nothing of a playlist that is Pro Mode’s, whoever asks', async () => {
+test('none open: nothing made until something is added; Add files… and files dropped bring in only what a sabha plays; a row dragged, Rename and Delete, each with Undo; the wallpapers; nothing of a playlist that is Pro Mode’s, whoever asks', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -214,15 +214,11 @@ test('none open: a new playlist; Add files… and files dropped bring in only wh
   // Another playlist, never opened: Simple Mode must not take it, or change it.
   const other = await setUpPlaceholderShow(win);
   const simple = await intoSimple(win);
-  const one = await onePlaylist(win);
-  expect(one).not.toBeNull();
-  expect(one).not.toBe(other.playlistId);
-  const tree = await win.evaluate(() => (globalThis as PageGlobals).drashti.playlists.tree());
-  // Named for the day it was made, at the top of Pro Mode's list.
-  expect(tree.find((n) => n.id === one)?.name).toMatch(/^Sabha, \d{1,2} \w{3} \d{4}$/u);
+  const tree = () => win.evaluate(() => (globalThis as PageGlobals).drashti.playlists.tree());
+  const before = await tree();
   const middle = simple.getByTestId('column-middle');
-  await expect(middle.getByTestId('playlist-title')).toHaveText(/^Sabha, /u);
-  await expect(middle.getByTestId('playlist-item')).toHaveCount(0);
+  await expect(middle.getByTestId('no-playlist-open')).toBeVisible();
+  expect(await onePlaylist(win)).toBeNull();
 
   // Add files…: a picture and a sound in; lyrics left out, saying why (Simple Mode makes no presentation of words).
   const dir = mkdtempSync(join(tmpdir(), 'drashti-simple-'));
@@ -231,11 +227,21 @@ test('none open: a new playlist; Add files… and files dropped bring in only wh
   const lyrics = join(dir, 'Placeholder simple lyrics.txt');
   writeFileSync(lyrics, 'Placeholder line one\n');
   await dialogPicks(app, [picture, tone, lyrics]);
-  await middle.getByTestId('playlist-add-files').click();
+  expect(await tree()).toEqual(before);
+  await middle.getByTestId('empty-add-files').click();
   await expect(rowNames(middle)).toHaveText([
     'Placeholder simple picture.png',
     'Placeholder simple tone.wav',
   ]);
+  const one = await onePlaylist(win);
+  expect(one).not.toBeNull();
+  expect(one).not.toBe(other.playlistId);
+  // Named for the day it was made, at the top of Pro Mode's list.
+  const [top, ...rest] = await tree();
+  expect(rest).toHaveLength(before.length);
+  expect(top?.id).toBe(one);
+  expect(top?.name).toMatch(/^Sabha, \d{1,2} \w{3,4} \d{4}$/u);
+  await expect(middle.getByTestId('playlist-title')).toHaveText(/^Sabha, /u);
   const notice = win.getByTestId('import-notice').filter({ hasText: 'Placeholder simple lyrics.txt' });
   await expect(notice).toContainText(SIMPLE_IMPORT_LEFT_OUT);
   const presentations = await win.evaluate(async () =>

@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from '../helpers/a11y';
+import { simpleDayPlaylist } from '../helpers/shows/day-playlist';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode } from '../helpers/shows/devices';
 import type { PageGlobals } from '../helpers/helpers';
 import {
@@ -483,14 +484,16 @@ test('in Simple Mode a phone is refused a sound’s Pause, move and Play and put
     expect((await snapshot(win)).layers.audio?.mediaId).toBe(first);
     // A row of Simple Mode's playlist (brought in as its window brings files in): the phone's tap refused in Simple
     // Mode's words; moved to the window, one click on the row puts it up.
-    const one = await win.evaluate(async (mediaId) => {
-      const d = (globalThis as PageGlobals).drashti;
-      const id = await d.app.simplePlaylist();
-      if (id === null) throw new Error('Simple Mode has no playlist');
-      const added = await d.playlists.addItems(id, null, [{ kind: 'media', mediaId }]);
-      if (!added.ok) throw new Error(added.message);
-      return { playlistId: id, itemId: added.ids[0] ?? '' };
-    }, second);
+    const day = await simpleDayPlaylist(win);
+    const one = await win.evaluate(
+      async ({ id, mediaId }) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const added = await d.playlists.addItems(id, null, [{ kind: 'media', mediaId }]);
+        if (!added.ok) throw new Error(added.message);
+        return { playlistId: id, itemId: added.ids[0] ?? '' };
+      },
+      { id: day, mediaId: second },
+    );
     await expectPhoneRefuses(fromPhone, 'POST', '/api/v1/trigger/item', one, 'simple');
     expect((await snapshot(win)).layers.audio?.mediaId).toBe(first);
     await win
