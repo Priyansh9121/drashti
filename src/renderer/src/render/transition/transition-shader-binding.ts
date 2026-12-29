@@ -263,8 +263,8 @@ export function bindTransitionShader(
       const stays =
         !options.unseen && isHallMove(options.shader) && fadesFrom !== null && wordProgress > fadesFrom + 0.1;
       if (!images) {
-        // Taken again part-way (a Timer's next second, another size): the slides fade meanwhile, and what was drawn of
-        // them before must not stand over that.
+        // Taken again part-way (a font come, another size): the slides fade meanwhile, and what was drawn of them
+        // before must not stand over that.
         options.canvas.style.display = 'none';
         return 'pending';
       }

@@ -34,6 +34,8 @@ const escapeText = (s: string) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+/** A letter that no line has. */
+const MARK = '\uFFFF';
 const nameRecord = (lines: readonly string[], includeThirdInRole = false) => ({
   n: escapeText(lines[0] ?? ''),
   r: escapeText((includeThirdInRole ? [lines[1], lines[2]] : [lines[1]]).filter(Boolean).join('\n')),
@@ -250,22 +252,19 @@ export function AuthoredLowerThird30({
     if (!design || !geometryPhase) return [];
     const changing = geometryPhase === 'next';
     const fallback = changing && !design.nextMs;
-    const generate = (includeThird: boolean): Piece30[] => {
-      const lib = buildAuthored30(
-        { acc: 'own', met: 'own', nameSlots, tileWidths, now: wallClock, fitWidths },
-        [
-          nameRecord(
-            changing && (!fallback || !fallbackAtRender) ? (previousLines ?? lines) : lines,
-            includeThird,
-          ),
-          nameRecord(lines, includeThird),
-        ],
+    const was = changing && (!fallback || !fallbackAtRender) ? (previousLines ?? lines) : lines;
+    const generate = (names: ReturnType<typeof nameRecord>[]): Piece30[] =>
+      piecesOf(
+        buildAuthored30({ acc: 'own', met: 'own', nameSlots, tileWidths, now: wallClock, fitWidths }, names),
+        id,
+        geometryPhase,
       );
-      return piecesOf(lib, id, geometryPhase);
-    };
-    const result = generate(false);
-    const third = escapeText(lines[2] ?? '');
-    return third && !JSON.stringify(result).includes(third) ? generate(true) : result;
+    // Whether the design has a place for a third line is asked with a mark: the line's own words may stand in another
+    // line too, and one without a place goes under the second, the leaving name's as well.
+    const placed =
+      ![was, lines].some((of) => of[2]) ||
+      JSON.stringify(generate([was, lines].map((of) => ({ ...nameRecord(of), s: MARK })))).includes(MARK);
+    return generate([was, lines].map((of) => nameRecord(of, !placed)));
   }, [
     design,
     id,

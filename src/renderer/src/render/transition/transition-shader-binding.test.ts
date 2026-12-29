@@ -714,7 +714,7 @@ describe('a slide whose Timer ticks while a change runs', () => {
     legacy?.dispose();
   });
   it.each([
-    ['its digits', undefined],
+    ['its words laid out anew', undefined],
     ['a hall of another size', { width: 960, height: 540 }],
   ] as const)(
     'never leaves the last picture over the words that fade meanwhile: %s',
