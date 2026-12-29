@@ -72,6 +72,7 @@ export function WordsEditor({ platform }: { platform: string }) {
         <TextInput
           placeholder="For example the kirtan’s first line"
           value={name}
+          readOnly={saving}
           maxLength={200}
           autoFocus
           onChange={(e) => {
@@ -91,6 +92,7 @@ export function WordsEditor({ platform }: { platform: string }) {
         <Textarea
           data-testid="words-text"
           value={text}
+          readOnly={saving}
           spellCheck={false}
           onChange={(e) => {
             useWords.setState({ text: e.target.value });

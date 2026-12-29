@@ -33,13 +33,16 @@ export async function makeSlides(): Promise<void> {
   const { open, text, name, saving } = useWords.getState();
   if (!open || saving) return;
   useWords.setState({ saving: true, problem: null });
+  const making = useWords.getState();
   const result = await window.drashti.library.newFromWords(name, text);
+  // Closed meanwhile, and maybe opened again on other words: those are not what was answered.
+  const here = useWords.getState() === making;
   if (!result.ok) {
-    useWords.setState({ saving: false, problem: result.message });
+    if (here) useWords.setState({ saving: false, problem: result.message });
     return;
   }
   pulsePressed31({ mine: true });
-  closeWords();
+  if (here) closeWords();
   await loadLibrary();
   clickPresentation(result.id, { toggle: false, range: false });
 }
