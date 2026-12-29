@@ -50,12 +50,20 @@ async function laidOut(win: Page): Promise<void> {
 /**
  * Where a place's drawn parts sit in what can be seen of it: their middle against the place's (up and down, and across),
  * and whether the place scrolls (then its top must be in sight instead). A lamp's strokes count by their geometry and
- * half their width; its wisp of smoke (gone once the place has arrived) does not count.
+ * half their width; its wisp of smoke (gone once the place has arrived) does not count. Import lifts off its place and
+ * lands on it, round after round (alpha.32, floating.css): it is held where it rests while it is measured, and goes on.
  */
 const drawnIn = (win: Page, placeId: string) =>
   win.evaluate((id) => {
     const place = document.querySelector(`[data-testid="${id}"]`);
     if (!place) throw new Error(`no ${id}`);
+    const lifts = [...place.querySelectorAll('[data-floating]')]
+      .flatMap((key) => key.getAnimations({ subtree: true }))
+      .map((lift) => ({ lift, was: lift.currentTime, ran: lift.playState === 'running' }));
+    for (const { lift } of lifts) {
+      lift.pause();
+      lift.currentTime = lift.effect?.getTiming().delay ?? 0;
+    }
     const p = place.getBoundingClientRect();
     const top = Math.max(p.top, 0);
     const bottom = Math.min(p.bottom, window.innerHeight);
@@ -81,6 +89,10 @@ const drawnIn = (win: Page, placeId: string) =>
       inkBottom = Math.max(inkBottom, r.bottom + half - room('Bottom'));
       inkLeft = Math.min(inkLeft, r.left - half + room('Left'));
       inkRight = Math.max(inkRight, r.right + half - room('Right'));
+    }
+    for (const { lift, was, ran } of lifts) {
+      lift.currentTime = was;
+      if (ran) lift.play();
     }
     return {
       down: (inkTop + inkBottom) / 2 - (top + bottom) / 2,
