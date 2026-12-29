@@ -7688,11 +7688,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   let eventsBackupsWas: ScheduledBackupsView | null = null;
   const scheduledBackups = new ScheduledBackups({
     settings,
-    keepLater: (key, value) => {
-      later.write(key, () => {
-        settings.set(key, value);
-      });
-    },
+    keepLater: laterSetting,
     now: scheduleNow,
     engineNow: Date.now,
     onAir: () => streaming.inUse(),
