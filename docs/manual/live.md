@@ -14,7 +14,7 @@ The right column starts with **LIVE**: what the hall sees this moment. Under it 
 2. Read the line above it: what is live, and which slide ("slide 2 of 5").
 3. A notice under it, below **Back**, **Next** and the time bars (such as **File missing**), says what to tell whoever looks after Drashti afterwards.
 
-**A video ready to start at one press.** In Pro Mode, right-click a video's row and choose **Cue**. A status card says **Preparing first frame…**, then **Cue ready**. The hall sees nothing of it yet. Press **Go** (or **Cmd+Enter**, **Ctrl+Enter** on Windows) to start it on every screen at the same moment, or **Cancel** to put it away. Clearing the messages, the audio or the slide leaves it waiting; clearing the background, or everything, puts it away. **Space** stays **Next**.
+**A video ready to start at one press.** In Pro Mode, right-click a video's row and choose **More**, then **Cue**. A status card says **Preparing first frame…**, then **Cue ready**. The hall sees nothing of it yet. Press **Go** (or **Cmd+Enter**, **Ctrl+Enter** on Windows) to start it on every screen at the same moment, or **Cancel** to put it away. Clearing the messages, the audio or the slide leaves it waiting; clearing the background, or everything, puts it away. **Space** stays **Next**.
 
 With no tool open, **On screen** under the buttons lists **Slide**, **Background**, **Picture in Picture**, **Lower thirds**, **Messages** and **Audio**, each **Showing**, with a red dot, or **Off**. While a timer for the audience is up, **Timer** is listed too. It only tells: the buttons along the bottom clear them.
 
@@ -205,7 +205,7 @@ This is offered in Simple Mode too. For an audio playlist that carries on from i
 **How:**
 
 1. Put the caption file beside the video before importing it, such as `Placeholder.en.srt` beside `Placeholder.mp4`.
-2. Or right-click the video and choose **Captions… › Add a Caption File…**
+2. Or right-click the video and choose **More › Captions… › Add a Caption File…**
 3. While the video is up, press **CC** beside its time bar and choose a language.
 4. Choose **Off** to take them off again.
 
@@ -242,7 +242,7 @@ A video this computer cannot show is converted once the show is quiet: see **Bri
 
 **How:**
 
-1. Right-click a row and choose **Pin to the quick bar**.
+1. Right-click a row and choose **More**, then **Pin to the quick bar**.
 2. Click a pin, or press **Alt+1** to **Alt+8** (**⌥1** to **⌥8** on a Mac), to put it up.
 3. Right-click a pin for **Move left**, **Move right** and **Unpin from the quick bar**.
 

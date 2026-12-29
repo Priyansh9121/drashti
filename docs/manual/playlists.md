@@ -52,7 +52,7 @@ Under the name, the row count and the length of its videos and sounds include th
 
 Press the search button **Find in playlist** to find a row by its name, original file name or a presentation’s words. **Enter** moves to the next match; **Shift+Enter** moves back; **Esc** closes Find. The count says which match is marked. Find scrolls to a match and never chooses a row or puts anything up. **Cmd+F** (Ctrl+F on Windows) still opens the Library’s search.
 
-In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, both off to begin with. Shuffle draws the order once and keeps it through a restart. Next, Back, **When it ends › Next item**, Next’s picture and **Practise this playlist** follow that order. A presentation’s slides keep their own order. The numbered rows stay in their places: typing a row’s number still puts that row up. Added rows join the end of the draw; removed rows drop out. Repeat all goes from the last row to the first, and Back can go round the other way. Untick Shuffle to follow the numbered order again. **Crossfade…**, in the same menu, blends a video set to **When it ends › Next item** into the next video: type the **Crossfade seconds** (0 to 10; **Off** is 0, as it starts) and press **Save**. The overlap is at most half the shorter video.
+In Pro Mode, the open playlist’s **⋯** has **How it plays**, with **Shuffle** and **Repeat all**, both off to begin with. Shuffle draws the order once and keeps it through a restart. Next, Back, **When it ends › Next item**, Next’s picture and **Practise this playlist** follow that order. A presentation’s slides keep their own order. The numbered rows stay in their places: typing a row’s number still puts that row up. Added rows join the end of the draw; removed rows drop out. Repeat all goes from the last row to the first, and Back can go round the other way. Untick Shuffle to follow the numbered order again. **Crossfade…**, in the same place, blends a video set to **When it ends › Next item** into the next video: type the **Crossfade seconds** (0 to 10; **Off** is 0, as it starts) and press **Save**. The overlap is at most half the shorter video.
 
 ![The open playlist: its rows, a header, and a deck's slides as rows](../screenshots/playlist-cards.png)
 
@@ -144,7 +144,7 @@ In a narrow list of playlists, a Repeat Slides row puts its buttons on a second 
 
 **How:**
 
-1. Right-click the video's row and choose **Trim (start, end and markers)…**
+1. Right-click the video's row and choose **More**, then **Trim (start, end and markers)…**
 2. Set **Start** and **End** on its timeline.
 3. Press **Save trimmed video**. The row says **Preparing**, and under it why it waits, such as **Waiting: a video is playing**, or how far it is. A still slide, a picture, the Wallpaper or a video that has ended never holds it.
 4. When it is ready, a notice says it is in **Media**. **Show in Media** (Pro Mode) finds it; **Export…** saves a copy of its file where you choose, Downloads to begin with. **Export…** is in the row's **Trim** too.

@@ -28,7 +28,7 @@ export function MusicStepsAside() {
       </p>
       {/* Even loudness (L), said where the sound is: the level chosen, and the way to play one file as it is. */}
       <p className="text-xs text-muted" data-testid="even-loudness-note">
-        Every video and sound plays equally loud. Right-click one to play it as it is.
+        Every video and sound plays equally loud. Right-click one, then More, to play it as it is.
       </p>
     </div>
   );

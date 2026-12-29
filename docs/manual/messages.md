@@ -175,7 +175,7 @@ Good to know:
 
 **How:**
 
-1. Right-click a slide's row and choose **New Timer Slide…**
+1. Right-click a slide's row and choose **More**, then **New Timer Slide…**
 2. Choose **Timer only** or **Timer with words**.
 3. Press **Add the slide**. **Undo** takes it back.
 4. Put the slide up: only the digits that change move, once a second.

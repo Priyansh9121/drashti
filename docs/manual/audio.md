@@ -60,7 +60,7 @@ In Pro Mode, **Start, end and markers…** in Media or Audio also offers **Save 
 
 **How:**
 
-1. Right-click the video or sound (in **Media**, a playlist or **Audio**), then choose **Sound and picture…**
+1. Right-click the video or sound (in **Media**, a playlist or **Audio**), then choose **More**, then **Sound and picture…**
 2. Move **Bass** or **Treble**, or switch on **Voice boost**; it is heard at once, in the hall and on the stream.
 3. Move **Sound delay** or **Caption delay** until they match the picture; **Reset** puts everything back.
 4. For a video drawn the wrong shape, choose its **Shape**: **16:9 (wide)**, **4:3**, **1:1 (square)** or **21:9 (cinema)**. **As the file says** restores its original shape.
@@ -117,17 +117,17 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 
 ![The Audio panel with Music steps aside for a video](../screenshots/music-panel.png)
 
-## Even loudness
+## Same volume as the others
 
-**What it is.** Every video and sound plays at an even loudness, in the hall and on the stream, so one file is never much louder than the next. The file itself never changes.
+**What it is.** Every video and sound plays at about the same volume, in the hall and on the stream, so one file is never much louder than the next. The file itself never changes.
 
 **When you would use it.** Always; turn it off only for a file that must play exactly as recorded.
 
 **How:**
 
-1. Right-click the video or sound.
-2. Untick **Even loudness** to play it as it is.
-3. Tick it again to have it even.
+1. Right-click the video or sound and choose **More**.
+2. Untick **Same volume as the others** to play it as it is.
+3. Tick it again to have it as loud as the rest.
 
 ![A track playing in Audio: the player, with its time bar under the cassette](../screenshots/music-bar.png)
 

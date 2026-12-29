@@ -122,7 +122,7 @@ Good to know about it:
 
 ## The right-click menu
 
-**What it is.** Every row, file, video, sound and picture has one menu, wherever it shows. **Delete…** is always last, with **Undo**.
+**What it is.** Every row, file, video, sound and picture has one short menu, wherever it shows. What is rarely used stands behind **More**; **Delete…** is always last, with **Undo**.
 
 **When you would use it.** To rename, trim, check or remove something, or to set a video's or sound's own **Sound and picture…** (Bass, Treble, its delays, a video's shape).
 
@@ -130,12 +130,14 @@ Good to know about it:
 
 1. Right-click the row (on a Mac, Control-click it too). With the keyboard, press **Shift+F10** (**Fn+Shift+F10** on a Mac laptop); on a touch screen, hold a finger on it.
 2. Choose what you need, such as **Rename…** or **Show in Finder** (**Show in Explorer** on Windows).
+   **More** and **When it ends** show their own choices in the menu's place; their first line, or the **←** key, goes back.
 3. **Delete…** asks first only when the file is on the screens or used.
 4. Press **Cmd+Z** (Ctrl+Z) to undo it.
+5. To leave the menu, press **Esc** or click anywhere else: the menu goes, and the button you clicked does its work. A click on a row that would put it on the screens only closes the menu; click it again to put it up.
 
 **Show in Finder** shows the file you imported while that is still there, else a copy with its real name in the folder **Files to take**. Copy or move it where you like: the library keeps its own. Drashti empties that folder when it next starts, but for a copy you have changed.
 
-A presentation's menu in the library also has **Print words…** and **Save words as PDF…** (Pro Mode): a sheet for the singers with its words group by group (Verse, Chorus…), each slide's lines in its languages in its own order, and a kirtan's kavi and raag under its name. Use them when nothing is up, on air or recording.
+A presentation's menu in the library also has, behind **More**, **Print words…** and **Save words as PDF…** (Pro Mode): a sheet for the singers with its words group by group (Verse, Chorus…), each slide's lines in its languages in its own order, and a kirtan's kavi and raag under its name. Use them when nothing is up, on air or recording.
 
 ![A playlist's right-click menu](../screenshots/playlist-menu.png)
 
@@ -148,7 +150,7 @@ A presentation's menu in the library also has **Print words…** and **Save word
 **How:**
 
 1. Right-click the video or sound, in **Media**, a playlist or **Audio**.
-2. Choose **Media information…**
+2. Choose **More**, then **Media information…**
 3. Press **Copy** to put its words in a message or a problem report.
 4. Press **Esc** to close it.
 
@@ -164,7 +166,7 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 
 **How:**
 
-1. In **Media** or a playlist, right-click the video and choose **Edit Video…**
+1. In **Media** or a playlist, right-click the video and choose **Edit video…**
 2. Press **Play**, drag **Move along the video**, or type a time, such as **0:03.500**, in **Go to time** and press **Jump**. In **Trim**, **Start here** and **End here** take the time shown.
 3. In **Trim**, set **Start (seconds)** and **End (seconds)**, as seconds such as **600** or as a time such as **10:00**. **Use this frame as library thumbnail** keeps the chosen frame when you Save.
 4. In **Picture**, press **Crop** and drag the box's sides or corners, turn, flip, zoom or move the picture, adjust **Brightness**, **Contrast** or **Colour**, and choose **Frame shape** and **Blurred fill behind the video**.
@@ -205,7 +207,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 **How:**
 
-1. In **Media**, right-click the video or sound and choose **Start, end and markers…**
+1. In **Media**, right-click the sound and choose **Start, end and markers…**; for a video it is behind **More**.
 2. Set its start and end on the timeline, or while it plays.
 3. To add a marker, play to the moment, type a name, then press **Add at the time shown**.
 4. Press **Save**.
