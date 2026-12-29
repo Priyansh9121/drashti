@@ -127,3 +127,18 @@ it('a deleted playlist comes back where it was after another was duplicated', ()
   playlists.restore([c ?? '']);
   expect(top()).toEqual(['A', 'B', 'C']);
 });
+
+it('a deleted playlist comes back in its folder, also when another helper has deleted the folder since', () => {
+  const outer = playlists.create('Outer', null, true) ?? '';
+  const inner = playlists.create('Inner', outer, true) ?? '';
+  const one = playlists.create('One', inner, false) ?? '';
+  const other = playlists.create('Other', inner, false) ?? '';
+  playlists.remove([one]);
+  const withFolder = playlists.remove([outer]);
+  expect(playlists.restore([one])).toEqual([one]);
+  const shown = () => playlists.tree().map((n) => n.name);
+  expect(shown()).toEqual(['Placeholder Sabha', 'Outer', 'Inner', 'One']);
+  // The other helper's own Undo brings back the rest.
+  expect(playlists.restore(withFolder)).toEqual([other]);
+  expect(shown()).toEqual(['Placeholder Sabha', 'Outer', 'Inner', 'One', 'Other']);
+});

@@ -1521,12 +1521,25 @@ export class PlaylistRepo {
     return removed;
   }
 
-  /** Bring back removed playlists and folders (Undo). */
+  /**
+   * Bring back removed playlists and folders (Undo). A folder one was in, deleted since by another helper, comes back
+   * around it: in a deleted folder it was in no list, and went for good with it (alpha.33).
+   */
   restore(ids: readonly string[]): string[] {
     const stmt = this.db.prepare(
       'UPDATE playlists SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL',
     );
-    return this.db.transaction(() => ids.filter((id) => stmt.run(id).changes === 1))();
+    const folders = this.db.prepare(
+      `WITH RECURSIVE up(id) AS (
+         SELECT parent_id FROM playlists WHERE id = ?
+         UNION SELECT p.parent_id FROM playlists p JOIN up ON p.id = up.id
+       ) UPDATE playlists SET deleted_at = NULL WHERE id IN (SELECT id FROM up) AND deleted_at IS NOT NULL`,
+    );
+    return this.db.transaction(() => {
+      const restored = ids.filter((id) => stmt.run(id).changes === 1);
+      for (const id of restored) folders.run(id);
+      return restored;
+    })();
   }
 
   /** The ids of a playlist's items that are not removed, in order. */
