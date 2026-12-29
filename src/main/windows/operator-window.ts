@@ -20,10 +20,10 @@ export function operatorDrawn(page: WebContents): void {
 /**
  * The operator window, opening on its appearance's window colour (Sessions 39–40), so it never flashes another; or,
  * when the opening plays at this start (`opensOn`), on its warm field, which its page draws first too (alpha.28:
- * shared/wallpapers/opening-light.ts, preload/opening-start.ts), so its first frame is never black; with the photo it
- * plays, which its page paints from the first frame it can, and it shows at once. With no opening it shows as its page has
- * drawn its first whole picture (operatorDrawn): Chromium calls a page that has nothing on it yet ready
- * too, and an older iMac showed an empty black window for 0.6 s (its recording, 29 Dec 2026). With the lock window before it
+ * shared/wallpapers/opening-light.ts, preload/opening-start.ts), so its first frame is never black, with the photo it
+ * plays. It shows as its page has drawn its first whole picture (operatorDrawn), the opening's or its own: Chromium calls a
+ * page that has nothing on it yet ready too, and an older iMac showed an empty black window for 0.6 s (its recording, 29 Dec
+ * 2026), as the field came without its photo. With the lock window before it
  * (`overLock`) it takes that one's place as it is ready, which `firstShow` may hold a moment (access/lock-goes.ts). `fills`: it
  * filled its display when it was last closed, and does again; its page is laid out at that size from the start.
  */
@@ -96,7 +96,7 @@ export function createOperatorWindow(
       win.show();
     });
   };
-  if (opensOn || overLock) win.once('ready-to-show', show);
+  if (overLock) win.once('ready-to-show', show);
   else {
     waiting.set(page, show);
     win.once('ready-to-show', () => {

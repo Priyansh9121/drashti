@@ -88,11 +88,12 @@ describe('its first show', () => {
 
   const OPENS_ON = { field: '#f6ead3', photo: 'drashti-media://opening-default/photo' };
 
-  it('comes in the very moment it is ready with the opening’s photo on it', () => {
+  it('comes in the very moment the opening’s photo is on it, never with its field alone', () => {
     createOperatorWindow('#000000', OPENS_ON);
     const { win, ready } = made();
-    expect(win.show).not.toHaveBeenCalled();
     ready();
+    expect(win.show).not.toHaveBeenCalled();
+    operatorDrawn(win.webContents as never);
     expect(win.show).toHaveBeenCalledTimes(1);
   });
 

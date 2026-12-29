@@ -101,13 +101,12 @@ test('a start with the opening: the photo is on the window’s very first pictur
         const seen = { shownAt: Number.NaN, frames: [] as Frame[] };
         (globalThis as Watched).firstFrames = seen;
         electronApp.on('browser-window-created', (_event, w) => {
+          // From its making: a window may be shown before its page's code has run, and counts as unseen in a quiet test.
+          w.once('show', () => {
+            if (w.webContents.getURL().includes('/index.html')) seen.shownAt = Date.now();
+          });
           w.webContents.once('dom-ready', () => {
             if (!w.webContents.getURL().includes('/index.html')) return;
-            const shown = () => {
-              seen.shownAt = Date.now();
-            };
-            if (w.isVisible()) shown();
-            else w.once('show', shown);
             w.webContents.beginFrameSubscription(false, (image) => {
               // Blue, green, red, whole: the photo's right half is (40, 60, 110), and nothing else there is so blue.
               const at = image.resize({ width: 64 }).toBitmap();
@@ -136,6 +135,7 @@ test('a start with the opening: the photo is on the window’s very first pictur
       console.log(
         `start ${String(start)}: ${String(frames.length)} frames, ${String(goes + 1)} drawn with the photo up; the first ${String((on[0]?.t ?? NaN) - shownAt)} ms from its show, ${(on[0]?.photo ?? 0).toFixed(3)} of it the photo’s blue, whole ${whole.toFixed(3)}; the window without it ${String((on[goes + 1]?.t ?? NaN) - shownAt)} ms after its show`,
       );
+      expect.soft(shownAt, 'when it was shown').not.toBeNaN();
       expect.soft(whole, 'the photo whole').toBeGreaterThan(0.1);
       expect.soft(on[0]?.photo, 'the photo on the first picture').toBeGreaterThanOrEqual(whole * 0.95);
       expect.soft(without, 'pictures without the whole photo until it goes').toEqual([]);
