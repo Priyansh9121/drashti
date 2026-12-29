@@ -10,7 +10,14 @@ import { driveFull, isFull } from '../../plain-errors';
 import { redact } from '../redact';
 import { SilenceFill } from './silence-fill';
 import { SoundTimeline } from './sound-timeline';
-import { audioArgs, type EncoderChoice, encoderCandidates, pickEncoder, videoArgs } from './encoders';
+import {
+  audioArgs,
+  colourArgs,
+  type EncoderChoice,
+  encoderCandidates,
+  pickEncoder,
+  videoArgs,
+} from './encoders';
 import type { MkvCluster } from './mkv';
 import { AUDIO_TRACK, MkvSplitter, MkvWriter, retimeCluster, VIDEO_TRACK } from './mkv';
 import { type Progress, ProgressReader } from './progress';
@@ -628,6 +635,7 @@ export class StreamPipeline {
       '0:v:0',
       '-map',
       '0:a:0',
+      ...colourArgs(format.format),
       ...videoArgs(encoder.name, preset),
       ...audioArgs(preset),
       // Default time-sized clusters can bury a keyframe behind earlier video.

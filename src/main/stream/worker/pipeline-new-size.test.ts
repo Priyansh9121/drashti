@@ -90,5 +90,33 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
       },
       40_000,
     );
+
+    it('as red, green and blue: laid out by BT.709, as Chromium lays out its own I420 and NV12 and players read HD', async () => {
+      dir = mkdtempSync(join(tmpdir(), 'drashti-new-size-'));
+      const p = new StreamPipeline({ status: () => undefined, log: () => undefined });
+      pipeline = p;
+      await p.start({ ffmpeg, platform: 'linux', preset, encoder: 'libx264', caFile: null });
+      const file = join(dir, 'Placeholder recording.mkv');
+      p.record(file, 0);
+      p.fromProgram({ kind: 'format', width: 320, height: 180, format: 'RGBA' });
+      const green = [31, 137, 6, 255];
+      const data = Uint8Array.from({ length: 320 * 180 * 4 }, (_, i) => green[i % 4] ?? 0).buffer;
+      for (let n = 0; n < 90; n++) {
+        p.fromProgram({ kind: 'video', data });
+        p.fromProgram({ kind: 'audio', data: new Float32Array(3200).buffer, frames: 1600 });
+        await new Promise((r) => setTimeout(r, 33));
+      }
+      p.stop();
+      await p.allGone();
+      const { stdout } = spawnSync(ffmpeg, [
+        ...['-loglevel', 'error', '-ss', '1', '-i', file, '-frames:v', '1'],
+        ...['-f', 'rawvideo', 'pipe:1'],
+      ]);
+      const n = 320 * 180;
+      const yuv = [stdout[0] ?? 0, stdout[n] ?? 0, stdout[n * 1.25] ?? 0];
+      // That green by BT.709; by BT.601 it is 94, 86, 91.
+      for (const [i, wanted] of [106, 81, 87].entries())
+        expect(Math.abs((yuv[i] ?? 0) - wanted), String(yuv)).toBeLessThanOrEqual(3);
+    }, 40_000);
   },
 );

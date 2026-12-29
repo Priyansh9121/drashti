@@ -98,6 +98,13 @@ export function videoArgs(encoder: string, preset: StreamPreset): string[] {
 }
 
 /**
+ * Frames that come as red, green and blue are laid out by BT.709, as Chromium lays out its own I420 and NV12: FFmpeg
+ * alone goes by BT.601, and every colour shifted when the page's frames changed layout in the middle.
+ */
+export const colourArgs = (format: 'I420' | 'NV12' | 'BGRA' | 'RGBA'): string[] =>
+  format === 'BGRA' || format === 'RGBA' ? ['-vf', 'scale=out_color_matrix=bt709:out_range=tv'] : [];
+
+/**
  * A limiter, then AAC at the preset's rate, 48 kHz stereo. The limiter (FFmpeg's alimiter, Session 31,
  * MED-3) keeps every stream and recording under -1 dBFS, so a loud desk, or Drashti's own sound mixed in
  * with it, never clips on YouTube; its own level setting is off, so quieter sound passes as it is. It
