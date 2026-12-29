@@ -1,5 +1,5 @@
-/** The sides of displays that are not whole eights: 1366 × 768, 1440 × 900 and 1680 × 1050. */
-const OTHER_SIDES = [1366, 1050, 900];
+/** The sides of displays that are not whole eights, as 1366 × 768, 1440 × 900, 1680 × 1050 and 2880 × 1620 have. */
+const OTHER_SIDES = [1366, 900, 1050, 1100, 1300, 1620, 1700];
 
 /**
  * How many pixels long a display's side is, or that of a window that fills one, by its `points`. Windows' scales leave
