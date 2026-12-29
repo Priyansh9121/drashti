@@ -435,6 +435,10 @@ const NOTHING: Row = { first: null, there: null, last: null, pics: 0, gap: 0, pa
 async function walk(build: string, table: Table): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-a33-imacwalk-'));
   const beat = new Beat();
+  const keep = (what: string, row: Row) => {
+    table.set(what, row);
+    if (OUT) appendFileSync(join(OUT, 'imacwalk.jsonl'), `${JSON.stringify({ build, what, ...row })}\n`);
+  };
   let app: ElectronApplication | null = null;
   try {
     const userData = await made(dir);
@@ -452,13 +456,13 @@ async function walk(build: string, table: Table): Promise<void> {
     );
     const first = (await painted.jsonValue()) ?? 0;
     const window = (await win.evaluate(() => performance.timeOrigin)) + first - began;
-    table.set('Start: the window has a picture', { ...NOTHING, there: Math.round(window) });
+    keep('Start: the window has a picture', { ...NOTHING, there: Math.round(window) });
     await win
       // The middle: Home, or what was chosen or open the evening before.
       .locator('[data-testid="today"], [data-testid="open-playlist"], [data-testid="slide-list"]')
       .first()
       .waitFor({ state: 'visible', timeout: 60_000 });
-    table.set('Start: the middle', { ...NOTHING, there: since() });
+    keep('Start: the middle', { ...NOTHING, there: since() });
     const at = await win.getByTestId('live-preview').first().boundingBox();
     if (!at) throw new Error('no LIVE');
     const live = { x: at.x, y: at.y, width: at.width, height: at.height };
@@ -471,7 +475,7 @@ async function walk(build: string, table: Table): Promise<void> {
         await expect
           .poll(() => lit(drashti, page, of), { timeout: 40_000, intervals: [150], message: what })
           .toBe(true);
-        table.set(what, { ...NOTHING, there: since() });
+        keep(what, { ...NOTHING, there: since() });
       }),
     );
     await operatorReady(win);
@@ -484,13 +488,17 @@ async function walk(build: string, table: Table): Promise<void> {
     });
     const start = await recorded(drashti, dir);
     const earliest = start.reduce((at, { ts }) => (ts > 0 ? Math.min(at, ts) : at), Infinity) / 1000;
-    table.set('Start: all of it, from its first trace', reckon(start, earliest, null, pids));
+    keep('Start: all of it, from its first trace', reckon(start, earliest, null, pids));
 
     // From here the processor is slowed by the protocol, the graphics process alone by the system.
     beat.say('chip', CHIP);
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     await slowProcessor(drashti, CPU);
     await letTimePass(win, 6000, 'the start is over');
+    // A window larger than this Mac's display stays so: at the system's word of a change there it would be fitted to it.
+    await drashti.evaluate(({ screen }) => {
+      screen.removeAllListeners('display-metrics-changed');
+    });
     const sized = (width: number, height: number) =>
       drashti.evaluate(
         ({ BrowserWindow }, [width, height]) => {
@@ -553,10 +561,6 @@ async function walk(build: string, table: Table): Promise<void> {
         (names) => names.map((name) => performance.getEntriesByName(name)[0]?.startTime ?? null),
         [PRESS, ...Array.from({ length: wants }, (_, i) => `${THERE}${String(i)}`)],
       );
-    const keep = (what: string, row: Row) => {
-      table.set(what, row);
-      if (OUT) appendFileSync(join(OUT, 'imacwalk.jsonl'), `${JSON.stringify({ build, what, ...row })}\n`);
-    };
     const over = async (at: Locator) => {
       const box = await at.boundingBox();
       if (!box) throw new Error(`nothing to press: ${String(at)}`);
@@ -810,6 +814,7 @@ async function walk(build: string, table: Table): Promise<void> {
       });
       expect(nexts.filter((r) => r.hall === null).length, 'presses the hall did not answer').toBe(0);
     });
+    expect.soft(await win.evaluate(() => innerWidth), `${build}: the window as large at the end`).toBe(2048);
   } finally {
     await beat.end();
     await app?.close();
@@ -822,7 +827,7 @@ function printed(tables: ReadonlyMap<string, Table>): string {
   const FIGURES = ['first', 'there', 'last', 'pics', 'gap', 'page', 'main', 'hall'] as const;
   const names = [...new Set([...tables.values()].flatMap((t) => [...t.keys()]))];
   const line = (what: string, cells: string[]) =>
-    `${what.padEnd(40)}${cells.map((c) => c.padStart(13)).join('')}`;
+    `${what.padEnd(40)}${cells.map((c) => c.padStart(16)).join('')}`;
   return [
     `Each figure: ${[...tables.keys()].join(' > ')}`,
     line('', [...FIGURES]),
