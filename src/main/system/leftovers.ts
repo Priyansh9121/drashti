@@ -1,8 +1,10 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readlinkSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
+import { renameThroughLock } from '../files/state-file';
 import { SYSTEM_HELPERS, windowsRoot } from './helper-paths';
 import { powershellEnv, powershellPath, runPowerShell } from './powershell';
 
@@ -298,9 +300,24 @@ export interface LeftoversDeps {
   log(level: 'info' | 'warn', message: string): void;
 }
 
+/**
+ * How long a conversion's FFmpeg has run before it is written down (alpha.33): most only read a file's header and have
+ * ended by then, and asking the system about each was a PowerShell on Windows.
+ */
+const RUNS_ON_MS = 300;
+/**
+ * What starts FFmpeg on a Mac: it lowers its own priority, then becomes FFmpeg (preparation-launch.ts). Written down as
+ * this, it was not known again at the next start, and FFmpeg went on for nobody.
+ */
+const LAUNCHER = /\/(?:ba|da|z)?sh$/u;
+/** How long Windows is left before it is asked about a program just started. */
+const ASK_AFTER_MS = 1000;
+
 export class Leftovers {
-  /** Ids that ended before the system had said their start time: never written down late. */
-  private readonly ended = new Set<number>();
+  /** Those going, by id, each start its own: one that ends before the system has answered is never written down late. */
+  private readonly going = new Map<number, object>();
+  /** The next question, still open to more (Windows). */
+  private asking: { pids: Set<number>; said: Promise<Map<number, ProcessFacts>> } | null = null;
   /** The record, once read: the disk's follows it a moment later. */
   private children: ChildEntry[] | null = null;
   private unsaved = false;
@@ -344,7 +361,7 @@ export class Leftovers {
       try {
         await writeFile(tmp, this.text(), { mode: 0o600, flush: true });
         // Quitting meanwhile: the record saved since is the newer. Moved on this thread, so never under way as that is saved.
-        if (goesOn()) renameSync(tmp, this.deps.file);
+        if (goesOn()) renameThroughLock(tmp, this.deps.file, [25]);
       } catch (error) {
         this.notKept(error);
       }
@@ -358,7 +375,7 @@ export class Leftovers {
       // Beside a save still under way, never in its file.
       const tmp = `${this.deps.file}.quitting`;
       writeFileSync(tmp, this.text(), { mode: 0o600, flush: true });
-      renameSync(tmp, this.deps.file);
+      renameThroughLock(tmp, this.deps.file, [25]);
     } catch (error) {
       this.notKept(error);
     }
@@ -390,7 +407,7 @@ export class Leftovers {
 
   /**
    * A program Drashti just started: written down once the system says when it started and what it is
-   * (a moment later; nothing if it ended meanwhile).
+   * (a moment later, a conversion once it runs on; nothing if it ended meanwhile).
    */
   async started(
     pid: number | undefined,
@@ -398,12 +415,16 @@ export class Leftovers {
     options: { group?: boolean; partFile?: string } = {},
   ): Promise<void> {
     if (pid === undefined || !Number.isInteger(pid) || pid <= 0) return;
-    this.ended.delete(pid);
-    const facts = (await (this.deps.facts ?? processFacts)([pid])).get(pid);
-    if (!facts || this.ended.has(pid)) {
-      this.ended.delete(pid);
-      return;
-    }
+    const start = {};
+    this.going.set(pid, start);
+    const ended = () => this.going.get(pid) !== start;
+    let facts: ProcessFacts | undefined;
+    do {
+      if (what === 'conversion') await delay(RUNS_ON_MS);
+      if (ended()) return;
+      facts = (await this.look(pid)).get(pid);
+      if (!facts || ended()) return;
+    } while (what === 'conversion' && LAUNCHER.test(facts.path));
     const entry: ChildEntry = {
       pid,
       startedAt: facts.startedAt,
@@ -415,10 +436,31 @@ export class Leftovers {
     await this.write([...this.read().filter((e) => e.pid !== pid), entry]);
   }
 
+  /**
+   * What the system says of it. Windows starts a PowerShell for each question, a second of a small PC's processor, and a
+   * conversion starts an FFmpeg for its look at the file and for each part (alpha.33): those begun within ASK_AFTER_MS are
+   * asked about together, and one that has ended meanwhile not at all.
+   */
+  private look(pid: number): Promise<Map<number, ProcessFacts>> {
+    const facts = (pids: readonly number[]) => (this.deps.facts ?? processFacts)(pids);
+    if (process.platform !== 'win32') return facts([pid]);
+    if (!this.asking) {
+      const pids = new Set<number>();
+      const said = delay(ASK_AFTER_MS).then(() => {
+        this.asking = null;
+        const running = [...pids].filter((p) => this.going.has(p));
+        return running.length > 0 ? facts(running) : new Map<number, ProcessFacts>();
+      });
+      this.asking = { pids, said };
+    }
+    this.asking.pids.add(pid);
+    return this.asking.said;
+  }
+
   /** It ended (or was stopped by Drashti): forgotten. */
   forget(pid: number | null | undefined): void {
     if (pid === null || pid === undefined) return;
-    this.ended.add(pid);
+    this.going.delete(pid);
     const children = this.read();
     if (children.some((e) => e.pid === pid)) void this.write(children.filter((e) => e.pid !== pid));
   }
