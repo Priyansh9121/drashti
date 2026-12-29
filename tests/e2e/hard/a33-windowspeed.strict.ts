@@ -206,7 +206,7 @@ test('LIVE and a screen’s card draw one animated timer without setting its can
           from.add(this.canvas.width);
         }
         Reflect.apply(lay, this, all);
-      } as CanvasRenderingContext2D['drawImage'];
+      };
       for (let frame = 0; frame < 60; frame++) await new Promise((next) => requestAnimationFrame(next));
       Object.defineProperty(HTMLCanvasElement.prototype, 'width', own);
       CanvasRenderingContext2D.prototype.drawImage = lay;
