@@ -161,6 +161,10 @@ test('a playlist of 2,000 rows: Next goes on at once as it opens, its cards have
       const before = await rowsOf(win, 'Placeholder long');
       const first = win.getByTestId('playlist-items').getByTestId('playlist-item').first();
       await first.click();
+      // A long playlist's rows are drawn a few at a time: its last one is there once all are.
+      await expect(win.getByTestId('playlist-items').getByTestId('playlist-item')).toHaveCount(ROWS, {
+        timeout: 120_000,
+      });
       await win.evaluate(() => {
         const all = document.querySelectorAll('[data-testid="playlist-items"] [data-testid="playlist-item"]');
         all[all.length - 1]?.scrollIntoView({ block: 'center' });
