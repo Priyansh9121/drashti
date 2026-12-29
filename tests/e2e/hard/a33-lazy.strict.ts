@@ -28,8 +28,12 @@ const say = (line: string) => {
   if (OUT) appendFileSync(join(OUT, 'a33-lazy.txt'), `${line}\n`);
 };
 
-/** What the window's process holds (MB), as the system counts it. */
+/** What the window's process holds (MB), as the system counts it, once what nothing holds is cleared up. */
 async function heldMb(app: ElectronApplication, win: Page): Promise<number> {
+  const cdp = await win.context().newCDPSession(win);
+  await cdp.send('HeapProfiler.collectGarbage');
+  await cdp.detach();
+  await letTimePass(win, 2000, 'what was cleared up is given back');
   return app.evaluate(({ app: a, BrowserWindow }, url) => {
     const pid = BrowserWindow.getAllWindows()
       .find((w) => w.webContents.getURL() === url)
