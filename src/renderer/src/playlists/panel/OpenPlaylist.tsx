@@ -1265,12 +1265,12 @@ const PlaylistRow = memo(function PlaylistRow({
           shownWith={CARD_UNDER_MOUSE}
           // On the row's middle in the list (alpha.27, ui-centre11): at 8 px from its top it sat on the name's
           // line, 7.5 px above the live dot, the number and the picture in a two- or three-line row. The grid's
-          // and the cards' keep it in their corner.
+          // and the cards' keep it in their corner, in the grid on the number's line, clear of the picture under it.
           className={cx(
             'absolute right-1.5',
             item.kind === 'header'
               ? 'top-0.5'
-              : 'top-2 [[data-playlist-layout=list]_&]:top-[anchor(--item-row_center)] [[data-playlist-layout=list]_&]:-translate-y-1/2',
+              : 'top-2 [[data-playlist-layout=grid]_&]:top-1 [[data-playlist-layout=list]_&]:top-[anchor(--item-row_center)] [[data-playlist-layout=list]_&]:-translate-y-1/2',
           )}
           onDelete={() => {
             if (!usePlaylists.getState().marked.includes(item.id))

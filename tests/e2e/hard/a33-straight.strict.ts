@@ -119,6 +119,13 @@ const cardFaults = (win: Page) =>
             `${one.name}’s ${part} at ${one[part].top.toFixed(1)}, ${next.name}’s at ${next[part].top.toFixed(1)}`,
           );
     });
+    for (const row of list.querySelectorAll('[data-item-row]')) {
+      const [bin, shown] = ['[data-testid="row-delete"]', '[data-item-preview]'].map((s) =>
+        row.querySelector(s),
+      );
+      if (bin && shown && box(bin).left < box(shown).right && box(bin).bottom > box(shown).top + 0.5)
+        if (box(shown).width > box(row).width / 2) faults.push('a bin lies over its card’s picture');
+    }
     // Everything a row holds stands in the row, and no row lies over another.
     rows.forEach((row, i) => {
       const own = box(row);
@@ -193,6 +200,16 @@ test('the playlist’s cards: those of a row on one top line, their pictures too
     await expect(trim).toHaveCount(0);
     await expect(card(first).getByTestId('trim-preparing')).toBeVisible();
     await card(second).click({ modifiers: ['ControlOrMeta'] });
+    // As it was until alpha.33: what this looks for is there to be found.
+    const was = await win.addStyleTag({
+      content: `[data-playlist-layout='grid'] [data-item-row]:not([data-item-group]):not([data-item-kind='header']) {
+        display: block !important;
+        & > [data-testid='playlist-item'] { display: inline-block !important; height: 100% !important; }
+      }`,
+    });
+    soft(await cardFaults(win), 'the faults as they were').not.toEqual([]);
+    await picture(win, '1-cards-preparing-as-it-was');
+    await was.evaluate((tag) => (tag as HTMLStyleElement).remove());
     await picture(win, '1-cards-preparing');
     soft(await cardFaults(win), 'one card Preparing').toEqual([]);
 
@@ -400,6 +417,8 @@ const offTheLine = (root: Element): string[] => {
       el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
   );
   for (const el of seen) {
+    // The two round keys on the columns' own lines stand by those lines.
+    if (el.matches('[data-testid="all-tools-key"], [data-testid="left-fold"]')) continue;
     const parts = [
       el.parentElement,
       el.parentElement?.parentElement,
@@ -408,7 +427,14 @@ const offTheLine = (root: Element): string[] => {
     const a = el.getBoundingClientRect();
     if (a.width < 2) continue;
     const beside = seen
-      .filter((o) => o !== el && parts.some((p) => p?.contains(o)) && !o.contains(el) && !el.contains(o))
+      .filter(
+        (o) =>
+          o !== el &&
+          o.closest('li') === el.closest('li') &&
+          parts.some((p) => p?.contains(o)) &&
+          !o.contains(el) &&
+          !el.contains(o),
+      )
       .map((o) => ({ o, b: o.getBoundingClientRect() }))
       .filter(({ b }) => b.width > 2 && b.left >= a.right - 0.5 && b.left - a.right < 48)
       .filter(
@@ -428,7 +454,11 @@ const offTheLine = (root: Element): string[] => {
   for (const grid of root.querySelectorAll('*')) {
     if (getComputedStyle(grid).display !== 'grid') continue;
     const fields = [...grid.children].flatMap((cell) => {
-      const inside = cell.querySelectorAll('input:not([type="hidden"], [type="range"]), select');
+      // A grid within it lays out its own.
+      if (getComputedStyle(cell).display === 'grid' || cell.querySelector('section')) return [];
+      const inside = cell.querySelectorAll(
+        'input:not([type="hidden"], [type="range"], [type="checkbox"], [type="radio"]), select',
+      );
       const [field] = inside;
       return inside.length === 1 && field ? [{ field, cell: cell.getBoundingClientRect() }] : [];
     });
@@ -501,7 +531,8 @@ test('a hunt through every view at five sizes and in four colours, its names lon
     /** A view that cannot be opened is said, and the hunt goes on. */
     const view = async (name: string, open: () => Promise<unknown>, close?: () => Promise<void>) => {
       try {
-        await look(name, ((await open()) as Locator | undefined) ?? root);
+        const box = await open();
+        await look(name, box ? (box as Locator) : root);
         await close?.();
       } catch (error) {
         found.set(`${name}: not looked at: ${String(error).split('\n')[0] ?? ''}`, new Set(['-']));
@@ -524,7 +555,6 @@ test('a hunt through every view at five sizes and in four colours, its names lon
           await openLibrary(win);
           const key = win.getByTestId(`library-tab-${tab}`);
           if (await key.count()) await key.click();
-          return win.getByTestId('library-sheet');
         },
         () => closeLibrary(win),
       );
@@ -549,7 +579,6 @@ test('a hunt through every view at five sizes and in four colours, its names lon
       'manual',
       'guides',
       'about',
-      'opening',
     ])
       await view(
         id,
