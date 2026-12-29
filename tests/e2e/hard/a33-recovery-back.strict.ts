@@ -168,11 +168,14 @@ test('after a power cut that emptied what the stream saved last, the recording g
   await setUpStream(first.app, win, await freePort(), dir);
   const recording = (page: Page) =>
     page.evaluate(async () => (await (globalThis as PageGlobals).drashti.stream.status()).recording.state);
+  // It says so before its first picture; stopped then, it leaves no file (pipeline.ts removeEmpty).
+  const written = (page: Page) =>
+    page.evaluate(async () => (await (globalThis as PageGlobals).drashti.stream.status()).recording.bytes);
   await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.startRecording());
   await expect.poll(() => recording(win), { timeout: 30_000 }).toBe('recording');
   const stateFile = join(first.userData, 'stream-state.json');
   await expect.poll(() => readFileSync(stateFile, 'utf8'), { timeout: 15_000 }).toContain('"recording":true');
-  await letTimePass(win, 3000, 'the recording has a few seconds in it before the power goes');
+  await expect.poll(() => written(win), { timeout: 45_000 }).toBeGreaterThan(0);
   await killApp(first.app);
   writeFileSync(stateFile, '');
 
@@ -180,7 +183,7 @@ test('after a power cut that emptied what the stream saved last, the recording g
   const win2 = await operatorPage(second.app);
   await operatorReady(win2);
   await expect.poll(() => recording(win2), { timeout: 45_000 }).toBe('recording');
-  await letTimePass(win2, 2000, 'the new recording has a little in it');
+  await expect.poll(() => written(win2), { timeout: 45_000 }).toBeGreaterThan(0);
   await win2.evaluate(() => (globalThis as PageGlobals).drashti.stream.stopRecording());
   await expect.poll(() => recording(win2), { timeout: 30_000 }).toBe('off');
   expect(readdirSync(dir).filter((f) => f.endsWith('.mkv'))).toHaveLength(2);
