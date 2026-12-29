@@ -218,7 +218,10 @@ test('Pro to Simple and back, again and again, while Next is pressed: every pres
     const answers: unknown[] = [];
     for (let turn = 0; turn < 8; turn++) {
       const mode = turn % 2 === 0 ? 'simple' : 'pro';
-      const switching = win.evaluate((to) => (globalThis as PageGlobals).drashti.app.setMode(to), mode);
+      const switching = win.evaluate(
+        (to) => (globalThis as PageGlobals).drashti.app.setMode(to as 'pro' | 'simple'),
+        mode,
+      );
       for (let i = 0; i < 8; i++) {
         await win.keyboard.press('ArrowRight');
         pressed += 1;
