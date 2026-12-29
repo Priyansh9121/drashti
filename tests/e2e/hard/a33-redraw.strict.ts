@@ -350,6 +350,12 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
       );
       await act(`Undo of row ${String(at)} taken out`, small, undo, () => holds(ROWS));
     }
+    await act(
+      'Alt held and let go of',
+      small,
+      () => win.keyboard.press('Alt'),
+      () => holds(ROWS),
+    );
     const second = (await rows.nth(1).getAttribute('data-item-id')) ?? '';
     const stands = (at: number) => expect(rows.nth(at)).toHaveAttribute('data-item-id', second);
     await rows.nth(1).focus();

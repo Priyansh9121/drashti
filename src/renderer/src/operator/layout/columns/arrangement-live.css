@@ -144,8 +144,13 @@
 .arrangement-live-actions > button[data-testid='show-next'] > kbd {
   inset-inline: auto 2px;
 }
-:root:not([data-keys-hidden]) .arrangement-live-actions > button > :is(svg, [data-console-icon]) {
-  opacity: 0;
+/* Said on the row of buttons: a rule that waits for Alt and ends in `svg` had every icon of the window styled again as Alt
+   was held and let go of (alpha.33). */
+:root:not([data-keys-hidden]) .arrangement-live-actions {
+  --live-icons: 0;
+}
+.arrangement-live-actions > button > :is(svg, [data-console-icon]) {
+  opacity: var(--live-icons, 1);
 }
 .arrangement-live-actions > button svg {
   width: 14px;
