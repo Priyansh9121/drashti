@@ -1164,17 +1164,17 @@ export class PlaylistRepo {
 
   /**
    * Point an item at what its file became, in place (Session 26c: a smart playlist's changed file). A media
-   * item takes the new media's name; nothing changes for a different kind of item.
+   * item takes the new media's name (or its own, NewItem); nothing changes for a different kind of item.
    */
   retarget(itemId: string, to: NewItem): boolean {
     if (to.kind === 'media')
       return (
         this.db
           .prepare(
-            `UPDATE playlist_items SET media_id = @to, label = (SELECT name FROM media WHERE id = @to)
+            `UPDATE playlist_items SET media_id = @to, label = COALESCE(@name, (SELECT name FROM media WHERE id = @to))
               WHERE id = @item AND kind = 'media' AND EXISTS (SELECT 1 FROM media WHERE id = @to)`,
           )
-          .run({ to: to.mediaId, item: itemId }).changes === 1
+          .run({ to: to.mediaId, name: to.name ?? null, item: itemId }).changes === 1
       );
     if (to.kind === 'presentation')
       return (

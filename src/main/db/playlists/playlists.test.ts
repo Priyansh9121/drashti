@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYLIST_IDS_MAX, SHASTRA_SLOT, slotCategoryName } from '../../../shared/playlists/playlists';
+import {
+  newItemsSchema,
+  PLAYLIST_IDS_MAX,
+  SHASTRA_SLOT,
+  slotCategoryName,
+} from '../../../shared/playlists/playlists';
 import { type Db, openDatabase } from '../base/database';
 import { PlaylistRepo } from './playlists';
 import { PresentationRepo } from '../library/presentations';
@@ -39,6 +44,26 @@ beforeEach(() => {
 });
 
 const labels = (id: string) => playlists.itemsOf(id).map((i) => i.label);
+
+it('gives a media row the name its file was added by, where one is given, else the library’s (alpha.33)', () => {
+  const sunday = playlists.create('Placeholder Sunday', null, false) ?? '';
+  const [named = '', plain = ''] = playlists.addItems(
+    sunday,
+    null,
+    newItemsSchema.parse([
+      { kind: 'media', mediaId: 'loop', name: ' Placeholder added.mp4 ' },
+      // No name at all is no reason to refuse the file.
+      { kind: 'media', mediaId: 'loop', name: '\u200B' },
+    ]),
+  );
+  expect(labels(sunday)).toEqual(['Placeholder added.mp4', 'Placeholder loop.mp4']);
+  // A followed folder's changed file.
+  expect(playlists.retarget(named, { kind: 'media', mediaId: 'prores' })).toBe(true);
+  expect(playlists.retarget(plain, { kind: 'media', mediaId: 'prores', name: 'Placeholder new.mov' })).toBe(
+    true,
+  );
+  expect(labels(sunday)).toEqual(['Placeholder old.mov', 'Placeholder new.mov']);
+});
 
 it('says which presentations are in a playlist, and which slide changes one comes with: its decks’ steps’ too (alpha.31)', () => {
   const sunday = playlists.create('Placeholder Sunday', null, false) ?? '';
