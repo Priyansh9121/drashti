@@ -438,14 +438,14 @@ function pageSheet(words: string) {
 describe('the styles of what leaves (alpha.33)', () => {
   it('a sheet that comes later is made alone, not with all the others again', () => {
     const page = scene();
-    const [first, later] = [pageSheet('p { color: red; }'), pageSheet('b { color: blue; }')];
-    Object.assign(document, { styleSheets: [first] });
+    const sheets = ['p { color: red; }', 'i { color: tan; }', 'b { color: blue; }'].map(pageSheet);
+    Object.assign(document, { styleSheets: sheets.slice(0, 2) });
     leave(page.node as unknown as HTMLElement, 'dialog');
-    Object.assign(document, { styleSheets: [first, later] });
+    Object.assign(document, { styleSheets: sheets });
     leave(page.node as unknown as HTMLElement, 'dialog');
     const styles = (page.hosts()[1]?.closed?.adoptedStyleSheets ?? []) as Sheet[];
-    expect(styles.map(({ cssText }) => cssText).join(' ')).toMatch(/^p .*\sb /su);
-    expect([first.read, later.read]).toEqual([1, 1]);
+    expect(styles.map(({ cssText }) => cssText).join(' ')).toMatch(/^p .*\si .*\sb /su);
+    expect(sheets.map(({ read }) => read)).toEqual([1, 1, 1]);
   });
 
   it('are made before anything leaves, a little at a time while nobody presses', async () => {
