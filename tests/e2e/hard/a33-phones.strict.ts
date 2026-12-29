@@ -1,9 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
+import { execFile } from 'node:child_process';
 import { mkdtempSync, readdirSync } from 'node:fs';
-import { get } from 'node:http';
-import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { NetworkServer } from '../../../src/main/network/server/server';
 import { type PageGlobals, launchApp, letTimePass, operatorPage, operatorReady } from '../helpers/helpers';
 import {
@@ -33,6 +33,48 @@ const OTHER_PAGES: typeof PDF_PAGES = [PDF_PAGES[2], PDF_PAGES[0], PDF_PAGES[1]]
 const dispatch = (win: Page, command: unknown) =>
   win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
 
+/**
+ * Phones of a program of their own, each with a browser's six connections, asking for a file after the other. On
+ * Drashti's own thread, as here until 29 Dec 2026, they were 384 connections before it had taken in 100: it takes one at
+ * each turn, and past the 128 that macOS keeps waiting, a server with no limits at all loses them too.
+ */
+const PHONES = `
+const { get } = require('node:http');
+const { connect } = require('node:net');
+const { port, files, phones } = JSON.parse(process.argv[1]);
+const lost = [];
+Promise.all(phones.map(async (ports, phone) => {
+  const waiting = [...files];
+  await Promise.all(ports.map(async (localPort) => {
+    const socket = connect({ host: '127.0.0.1', port, localPort });
+    socket.on('error', () => undefined);
+    for (let name = waiting.shift(); name !== undefined; name = waiting.shift()) {
+      await new Promise((done) => {
+        const failed = (why) => { lost.push('phone ' + phone + ': ' + name + ' ' + why); done(); };
+        const headers = { 'Accept-Encoding': 'gzip', Connection: 'keep-alive' };
+        get({ host: '127.0.0.1', port, path: '/assets/' + name, createConnection: () => socket, headers }, (res) => {
+          res.resume();
+          if (res.statusCode === 200) res.once('end', done);
+          else failed(res.statusCode);
+          res.once('aborted', () => failed('cut off'));
+        }).once('error', (e) => failed(e.code ?? e.message));
+      });
+      if (socket.destroyed) break;
+    }
+    socket.destroy();
+  }));
+  if (waiting.length > 0) lost.push('phone ' + phone + ': ' + waiting.length + ' never asked for');
+})).then(() => console.log(JSON.stringify(lost)));
+`;
+
+async function openTogether(what: { port: number; files: string[]; phones: number[][] }): Promise<string[]> {
+  const run = promisify(execFile);
+  const { stdout } = await run(process.execPath, ['-e', PHONES, JSON.stringify(what)], {
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  return JSON.parse(stdout) as string[];
+}
+
 test('64 phones that open the remote in the same moment each get every file of it', async () => {
   test.setTimeout(120_000);
   const webDir = resolve(process.cwd(), 'out/renderer');
@@ -60,57 +102,12 @@ test('64 phones that open the remote in the same moment each get every file of i
   });
   if (!started.ok) throw new Error(started.message);
   server.setLetIn(true);
-  const lost: string[] = [];
+  let lost: string[];
   try {
-    await Promise.all(
-      Array.from({ length: 64 }, async (_, phone) => {
-        const waiting = [...files];
-        // Drashti is on this test's own thread: it takes in a phone's connections before the next phone comes.
-        for (let turn = 0; turn < phone; turn++) await new Promise((go) => setImmediate(go));
-        // A browser's six connections to one address, each asking for a file after the other.
-        await Promise.all(
-          Array.from({ length: 6 }, async () => {
-            const socket: Socket = connect({
-              host: '127.0.0.1',
-              port: started.port,
-              localPort: portAt(`192.168.1.${String(10 + phone)}`),
-            });
-            socket.on('error', nothing);
-            for (let file = waiting.shift(); file !== undefined; file = waiting.shift()) {
-              const name = file;
-              await new Promise<void>((done) => {
-                const failed = (why: string) => () => {
-                  lost.push(`phone ${String(phone)}: ${name} ${why}`);
-                  done();
-                };
-                const ask = get(
-                  {
-                    host: '127.0.0.1',
-                    port: started.port,
-                    path: `/assets/${name}`,
-                    createConnection: () => socket,
-                    headers: { 'Accept-Encoding': 'gzip', Connection: 'keep-alive' },
-                  },
-                  (res) => {
-                    res.resume();
-                    if (res.statusCode === 200) res.once('end', done);
-                    else failed(String(res.statusCode))();
-                    res.once('aborted', failed('cut off'));
-                  },
-                );
-                ask.once('error', (e: NodeJS.ErrnoException) => {
-                  failed(e.code ?? e.message)();
-                });
-              });
-              if (socket.destroyed) break;
-            }
-            socket.destroy();
-          }),
-        );
-        if (waiting.length > 0)
-          lost.push(`phone ${String(phone)}: ${String(waiting.length)} never asked for`);
-      }),
+    const phones = Array.from({ length: 64 }, (_, phone) =>
+      Array.from({ length: 6 }, () => portAt(`192.168.1.${String(10 + phone)}`)),
     );
+    lost = await openTogether({ port: started.port, files, phones });
   } finally {
     await server.stop();
   }
