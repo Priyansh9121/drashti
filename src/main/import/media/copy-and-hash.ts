@@ -17,16 +17,23 @@ export const FILE_CHANGED = 'The file changed while it was being copied: import 
 export async function sha256File(
   path: string,
   signal?: AbortSignal,
+  /** Hears after each piece how many bytes have been read, and in how many ms. */
+  told?: (bytes: number, ms: number) => void,
 ): Promise<{ sha256: string; bytes: number }> {
   const hash = createHash('sha256');
+  const from = performance.now();
   let bytes = 0;
   for await (const chunk of createReadStream(path, { highWaterMark: 1024 * 1024, signal })) {
     const buf = chunk as Buffer;
     hash.update(buf);
     bytes += buf.length;
+    told?.(bytes, performance.now() - from);
   }
   return { sha256: hash.digest('hex'), bytes };
 }
+
+/** So much of a copied file is a piece its reader may be asked to wait after. */
+const PACE_BYTES = 8 * 1024 * 1024;
 
 /** What a disk or a computer that makes no clones says. */
 export const cloneUnavailable = (error: unknown): boolean =>
@@ -76,12 +83,15 @@ async function cloneOnMac(source: string, partial: string, signal?: AbortSignal)
 export async function copyAndHash(
   source: string,
   partial: string,
-  options: { signal?: AbortSignal; maxBytes: number },
+  options: { signal?: AbortSignal; maxBytes: number; pace?: (tookMs: number) => Promise<void> },
 ): Promise<{ sha256: string; bytes: number }> {
   options.signal?.throwIfAborted();
   const output = await open(partial, 'wx', 0o600);
   const hash = createHash('sha256');
   let bytes = 0;
+  const { pace } = options;
+  let paced = 0;
+  let from = performance.now();
   const hashing = new Transform({
     transform(chunk: Buffer, _encoding, done) {
       if (bytes + chunk.length > options.maxBytes) {
@@ -90,7 +100,15 @@ export async function copyAndHash(
       }
       hash.update(chunk);
       bytes += chunk.length;
-      done(null, chunk);
+      if (!pace || bytes - paced < PACE_BYTES) {
+        done(null, chunk);
+        return;
+      }
+      paced = bytes;
+      void pace(performance.now() - from).then(() => {
+        from = performance.now();
+        done(null, chunk);
+      }, done);
     },
   });
   try {

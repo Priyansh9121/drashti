@@ -30,6 +30,7 @@ import { fileStamp } from '../../../shared/words/format';
 import { indexesAnewAtStart, searchAnewAtStart } from '../../db/library/background-rebuild';
 import type { Db } from '../../db/base/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../../import/media/media-store';
+import { COMING_DIR } from '../../db/media/coming';
 import { TRIM_RECORDS_FILE } from '../../convert/trim/trim-records';
 import { folderEntries } from '../../files/folder-entries';
 import {
@@ -242,6 +243,7 @@ const PROXY_WORK_DIR = 'video-proxy-work';
 // put in the media folder's own folders, where it is backed up.
 const LEFT_OUT = new Set([
   CONVERTING_DIR,
+  COMING_DIR,
   SHARPENED_DIR,
   BLURRED_DIR,
   DISPLAY_DIR,

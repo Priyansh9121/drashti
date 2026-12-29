@@ -16,6 +16,26 @@ function readId(raw: string): string | null {
   }
 }
 
+/**
+ * The merges of the last run, before their aliases go: a show put back after a crash may name an item merged as it
+ * played (a file whose import found it in the library already, alpha.33).
+ */
+export function lastRepoints(db: Db): (id: string) => string {
+  const rows = db
+    .prepare('SELECT key, value FROM app_meta WHERE key LIKE ?')
+    .all(`${MEDIA_REPOINT_PREFIX}%`) as { key: string; value: string }[];
+  const to = new Map(rows.map((r) => [r.key.slice(MEDIA_REPOINT_PREFIX.length), readId(r.value)]));
+  return (id) => to.get(id) ?? id;
+}
+
+/** `value` with every id in it that was merged as what it was merged into. */
+export function withRepoints<T>(value: T, now: (id: string) => string): T {
+  if (typeof value === 'string') return now(value) as T;
+  if (Array.isArray(value)) return value.map((v: unknown) => withRepoints(v, now)) as T;
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withRepoints(v as unknown, now)])) as T;
+}
+
 /** Main calls once before stage/Undo owners and the first cleanup sweep. Other settings are untouched. */
 export function beginMediaRepointSession(db: Db): void {
   db.prepare('DELETE FROM app_meta WHERE key LIKE ?').run(`${MEDIA_REPOINT_PREFIX}%`);

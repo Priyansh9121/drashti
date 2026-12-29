@@ -492,7 +492,7 @@
         width: fit-content;
       }
     }
-    & [data-testid='playlist-items'] > [data-item-index],
+    & [data-testid='playlist-items'] > [data-item-kind],
     & [data-light-ground] [data-testid='slide-grid'] {
       background-color: color-mix(
         in srgb,
@@ -522,7 +522,7 @@
     & [data-zone='middle'] [data-testid='slide-thumb']:not([aria-current]):hover {
       background-color: var(--d-hover);
     }
-    & [data-testid='playlist-items'] > [data-item-index]:not([data-item-kind='header']) {
+    & [data-testid='playlist-items'] > [data-item-kind]:not([data-item-kind='header']) {
       border-radius: 11px;
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glass-line) 46%, transparent);
     }

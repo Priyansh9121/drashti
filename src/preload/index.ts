@@ -377,6 +377,8 @@ const bridge: DrashtiBridge = {
         listener(what, ids);
       }),
     importPaths: (paths, options) => invoke(IPC.library.importPaths, paths, options),
+    comingNotes: () => invoke(IPC.library.comingNotes),
+    onComing: (listener) => on(IPC.library.coming, listener),
     cancelImport: (runId) => invoke(IPC.library.cancelImport, runId),
     onImportProgress: (listener) => on(IPC.library.importProgress, listener),
     onAutomaticImportNotice: (listener) => on(IPC.library.automaticImportNotice, listener),

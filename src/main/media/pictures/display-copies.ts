@@ -276,10 +276,11 @@ export class DisplayCopies {
         };
         this.pending.set(key, job);
         if (idleOnly) this.queue.push(job);
-        else this.queue.unshift(job);
+        else this.first(job);
       } else if (!idleOnly) {
         job.idleOnly = false;
-        this.queue = [job, ...this.queue.filter((j) => j !== job)];
+        this.queue = this.queue.filter((j) => j !== job);
+        this.first(job);
       }
       const joined = this.join(job, signal);
       this.start();
@@ -287,6 +288,12 @@ export class DisplayCopies {
     } catch {
       return failure('The picture could not be prepared.');
     }
+  }
+
+  /** Before all that waits for an idle moment, after what is waited for already: an import asks for several. */
+  private first(job: Job): void {
+    const idle = this.queue.findIndex((j) => j.idleOnly);
+    this.queue.splice(idle < 0 ? this.queue.length : idle, 0, job);
   }
 
   private join(job: Job, signal?: AbortSignal): Promise<DisplayResult> {

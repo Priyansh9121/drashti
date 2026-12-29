@@ -80,6 +80,8 @@ import type { CommandResult, EngineCommand } from '../engine/commands';
 import type { EngineMessage, EngineSnapshotMessage } from '../engine/protocol';
 import type {
   AutomaticImportNotice,
+  ComingMedia,
+  ComingNote,
   ImportOptions,
   ImportPickKind,
   ImportProgress,
@@ -667,6 +669,10 @@ export interface DrashtiBridge {
      * has ended; changed files come back as conflicts unless options say what to do.
      */
     importPaths(paths: string[], options?: ImportOptions): Promise<ImportResult>;
+    /** What the rows of files not copied yet say. */
+    comingNotes(): Promise<ComingNote[]>;
+    /** `rows`: pictures, videos and sounds of an import just asked for, each playing from where it lies already. */
+    onComing(listener: (coming: { rows: ComingMedia[]; notes: ComingNote[] }) => void): () => void;
     cancelImport(runId: string): Promise<boolean>;
     onImportProgress(listener: (progress: ImportProgress) => void): () => void;
     onAutomaticImportNotice(listener: (notice: AutomaticImportNotice) => void): () => void;

@@ -92,3 +92,9 @@ export function keepRows<T extends { id: string }>(prev: readonly T[], next: rea
     return was === undefined ? row : keepSame(was, row);
   });
 }
+
+/** As keepRows, but the very list the window had when every row is the same and in its place. */
+export function keepList<T extends { id: string }>(prev: T[], next: readonly T[]): T[] {
+  const kept = keepRows(prev, next);
+  return kept.length === prev.length && kept.every((row, i) => row === prev[i]) ? prev : kept;
+}

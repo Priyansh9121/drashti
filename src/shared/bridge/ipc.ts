@@ -132,6 +132,8 @@ import type { CommandResult, EngineCommand } from '../engine/commands';
 import type { EngineMessage, EngineSnapshotMessage } from '../engine/protocol';
 import type {
   AutomaticImportNotice,
+  ComingMedia,
+  ComingNote,
   ImportOptions,
   ImportPickKind,
   ImportProgress,
@@ -639,6 +641,9 @@ export const IPC = {
     setDefaultTransition: 'library:set-default-transition',
     /** Import files and folders (operator window only). */
     importPaths: 'library:import-paths',
+    /** What the rows of files not copied yet say (alpha.33); told with such rows as an import gives them. */
+    comingNotes: 'library:coming-notes',
+    coming: 'library:coming',
     cancelImport: 'library:cancel-import',
     listImportRuns: 'library:list-import-runs',
     getImportReport: 'library:get-import-report',
@@ -1939,6 +1944,7 @@ export interface InvokeContract {
     result: { ok: true; transition: Transition } | { ok: false; message: string };
   };
   [IPC.library.importPaths]: { args: [paths: string[], options?: ImportOptions]; result: ImportResult };
+  [IPC.library.comingNotes]: { args: []; result: ComingNote[] };
   [IPC.library.cancelImport]: { args: [runId: string]; result: boolean };
   [IPC.library.listImportRuns]: { args: []; result: ImportRunSummary[] };
   [IPC.library.getImportReport]: { args: [runId: string]; result: ImportReport | null };
@@ -2340,6 +2346,7 @@ export interface EventContract {
   [IPC.engine.message]: EngineMessage;
   [IPC.library.importProgress]: ImportProgress;
   [IPC.library.automaticImportNotice]: AutomaticImportNotice;
+  [IPC.library.coming]: { rows: ComingMedia[]; notes: ComingNote[] };
   /** `ids`: the presentations a 'presentations' change names (F1, alpha.27); left out, any may have changed. */
   [IPC.library.changed]: { at: number; what: LibraryChange; ids?: string[] };
   [IPC.library.extrasChanged]: { on: boolean };

@@ -17,13 +17,14 @@ const HASH_WORKER = `
   const hash = createHash('sha256');
   let bytes = 0;
   let told = 0;
+  const from = performance.now();
   (async () => {
-    for await (const chunk of createReadStream(file)) {
+    for await (const chunk of createReadStream(file, { highWaterMark: 1024 * 1024 })) {
       hash.update(chunk);
       bytes += chunk.length;
       if (every > 0 && bytes - told >= every) {
         told = bytes;
-        parentPort.postMessage({ read: bytes });
+        parentPort.postMessage({ read: bytes, ms: performance.now() - from });
       }
     }
     parentPort.postMessage({ sha256: hash.digest('hex'), bytes });
@@ -37,13 +38,13 @@ export interface FileHash {
 
 /**
  * The file's sha256 (hex) and length in bytes, read off Main's thread. `told`, when given, hears how many bytes have
- * been read, about every 8 MB. Rejects when `signal` aborts, once the worker has ended (its file closed): a result or
+ * been read, about every 8 MB, and in how many ms of reading (the thread's own start left out). Rejects when `signal` aborts, once the worker has ended (its file closed): a result or
  * progress arriving after the abort is not taken.
  */
 export function hashOffMain(
   file: string,
   signal?: AbortSignal,
-  told?: (bytes: number) => void,
+  told?: (bytes: number, ms: number) => void,
 ): Promise<FileHash> {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
@@ -56,12 +57,12 @@ export function hashOffMain(
       void worker.terminate();
     };
     signal?.addEventListener('abort', abort, { once: true });
-    worker.on('message', (found: FileHash | { read: number }) => {
+    worker.on('message', (found: FileHash | { read: number; ms: number }) => {
       if (over || signal?.aborted) return;
       if ('sha256' in found) {
         over = true;
         resolve({ sha256: found.sha256, bytes: found.bytes });
-      } else told?.(found.read);
+      } else told?.(found.read, found.ms);
     });
     worker.once('error', (error: Error) => {
       over = true;

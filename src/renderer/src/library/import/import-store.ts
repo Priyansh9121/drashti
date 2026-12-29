@@ -2,6 +2,7 @@ import { importSucceeded30, progressWork30, runWork30 } from '../../operator/sta
 import { create } from 'zustand';
 import type {
   AutomaticImportNotice,
+  ComingMedia,
   ImportOptions,
   ImportProgress,
   ImportReport,
@@ -9,6 +10,7 @@ import type {
   ImportRunSummary,
 } from '../../../../shared/library/import';
 import { itemsMadeBy } from '../../../../shared/playlists/import-items';
+import { onRowsGiven } from './coming-store';
 import type { NewItem } from '../../../../shared/playlists/playlists';
 import type { UsedIn } from '../../../../shared/video-and-sound/media-removal';
 import { getCurrentEngineState } from '../../engine/engine-store';
@@ -127,7 +129,8 @@ function showAutomaticImportNotice(notice: AutomaticImportNotice): void {
     .catch(() => undefined);
 }
 
-export type ImportDestination = (items: NewItem[]) => Promise<void>;
+/** Where an import's items go; `before`: a file of it that came earlier, whose place they come before. */
+export type ImportDestination = (items: NewItem[], before?: string) => Promise<void>;
 
 function finishedRun(run: ImportRunSummary): void {
   useImports.setState((s) => ({ finished: run, runs: withoutRun(s.runs, run.id) }));
@@ -155,26 +158,48 @@ export function importPaths(
   options?: ImportOptions,
   destination: ImportDestination | null = openImportDestination(),
   share?: ImportShare,
+  /** The destination takes them only once they are copied (a wallpaper's pictures). */
+  whole = false,
 ): Promise<ImportResult | null> {
   const delivered = new Set<string>();
+  /** Files given their rows at once, by path. */
+  const early = new Map<string, string>();
+  let placing = Promise.resolve();
   const before = useLibrary.getState().selectedId;
   const placeFiles = async (run: ImportRunSummary, files: string[]) => {
+    await placing;
     const report = await window.drashti.library.getImportReport(run.id).catch(() => null);
     if (!report) {
       showImportNotice('Drashti couldn’t read which files came in.', () => placeFiles(run, files));
       return;
     }
     if (destination) {
-      const made = itemsMadeBy(
-        report.items.filter((item) => !item.target || !delivered.has(item.target.id)),
-        files,
+      const late = report.items.filter(
+        (item) => !early.has(item.sourcePath) && (!item.target || !delivered.has(item.target.id)),
       );
-      if (made.length > 0) {
+      // A deck given between two videos stands between them, though they were there long before it.
+      const parts: { made: NewItem[]; before?: string }[] = [];
+      let some: string[] = [];
+      const part = (before?: string) => {
+        const made = itemsMadeBy(late, some);
+        if (made.length > 0) parts.push({ made, ...(before === undefined ? {} : { before }) });
+        some = [];
+      };
+      for (const file of files) {
+        const at = early.get(file);
+        if (at === undefined) some.push(file);
+        else part(at);
+      }
+      part();
+      if (parts.length > 0) {
         const place = async () => {
-          await destination(made);
-          for (const item of made) {
-            if (item.kind === 'presentation') delivered.add(item.presentationId);
-            if (item.kind === 'media') delivered.add(item.mediaId);
+          for (let next = parts[0]; next; next = parts[0]) {
+            await destination(next.made, next.before);
+            parts.shift();
+            for (const item of next.made) {
+              if (item.kind === 'presentation') delivered.add(item.presentationId);
+              if (item.kind === 'media') delivered.add(item.mediaId);
+            }
           }
         };
         try {
@@ -214,7 +239,30 @@ export function importPaths(
     if (importSucceeded30(result) && !flownSince31(placing)) burst31('confetti', 'main');
     return result;
   };
-  return importAgain(paths);
+  if (whole || !destination) return importAgain(paths);
+  /** Rows given and not in the list yet: all that came while the last were put there go together. */
+  let given: ComingMedia[] = [];
+  const placeRows = async () => {
+    const rows = given;
+    given = [];
+    if (rows.length === 0) return;
+    const fresh = [...new Set(rows.map((r) => r.id))].filter((id) => !delivered.has(id));
+    try {
+      await destination(fresh.map((mediaId) => ({ kind: 'media', mediaId })));
+    } catch {
+      // Placed with the rest, once they are in.
+      return;
+    }
+    for (const r of rows) {
+      early.set(r.path, r.id);
+      delivered.add(r.id);
+    }
+  };
+  const off = onRowsGiven(paths, (rows) => {
+    given.push(...rows);
+    placing = placing.then(placeRows);
+  });
+  return importAgain(paths).finally(off);
 }
 
 /** An import a button asked for: it works until the import has ended, and fills with the files done. */

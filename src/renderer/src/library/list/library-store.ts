@@ -4,7 +4,7 @@ import type { MediaSummary, PlaylistItemInfo } from '../../../../shared/playlist
 import type { SearchHit, SearchResult } from '../../../../shared/library/search';
 import { isRepeatId } from '../../../../shared/playlists/repeat';
 import { isPassageId } from '../../../../shared/library/shastra';
-import { keepRows, keepSame } from '../undo/keep-same';
+import { keepList, keepRows, keepSame } from '../undo/keep-same';
 import { keepSlides } from '../undo/keep-slides';
 import { applyFilters, useFilters } from './kirtan-filter';
 
@@ -323,7 +323,11 @@ export async function loadMedia(): Promise<void> {
   try {
     const media = await window.drashti.library.listMedia();
     const ids = new Set(media.map((m) => m.id));
-    useMedia.setState((s) => ({ media, loaded: true, marked: s.marked.filter((id) => ids.has(id)) }));
+    useMedia.setState((s) => ({
+      media: keepList(s.media, media),
+      loaded: true,
+      marked: s.marked.filter((id) => ids.has(id)),
+    }));
   } finally {
     useMedia.setState({ initialReadSettled: true });
   }
@@ -353,6 +357,19 @@ export function clickMedia(id: string, mods: { toggle: boolean; range: boolean }
 }
 
 let watching = false;
+/** How many changes of the library the main process has told of, and the media list read for the last of them. */
+let told = 0;
+let mediaHeard: Promise<void> | null = null;
+export const libraryTold = (): number => told;
+
+/**
+ * Before media is deleted or brought back, and what it gives once that is answered: the media list read again, once
+ * (alpha.33; as the playlists' readAfterChange: the main process tells of a change before it answers).
+ */
+export function mediaAfterChange(): () => Promise<void> {
+  const before = mediaHeard;
+  return () => (mediaHeard !== null && mediaHeard !== before ? mediaHeard : loadMedia());
+}
 
 /** Reload the list (and the open presentation, which an import may have replaced) when the library changes. */
 export function watchLibrary(): void {
@@ -366,6 +383,7 @@ export function watchLibrary(): void {
       return;
     }
     if (what !== 'presentations') return;
+    told += 1;
     void loadLibrary().then(async () => {
       const { selectedId, unreadId } = useLibrary.getState();
       // Read again only if this change may have changed it (F1, alpha.27): one it names, or any when it names none
@@ -377,7 +395,10 @@ export function watchLibrary(): void {
       )
         await selectPresentation(selectedId);
     });
-    if (useMedia.getState().loaded) void loadMedia();
+    if (useMedia.getState().loaded) {
+      mediaHeard = loadMedia();
+      mediaHeard.catch(() => undefined);
+    }
     // New or changed presentations show up in the results too.
     if (useSearch.getState().query.trim() !== '') void runSearch();
   });

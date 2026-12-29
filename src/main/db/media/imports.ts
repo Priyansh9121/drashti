@@ -159,10 +159,11 @@ export class ImportRepo {
     ).map(toSummary);
   }
 
-  items(runId: string): ImportItemReport[] {
+  /** What a run says of each file; `from`: only of those from this place on, as it goes. */
+  items(runId: string, from = 0): ImportItemReport[] {
     const rows = this.db
-      .prepare('SELECT * FROM import_items WHERE run_id = ? ORDER BY position, rowid')
-      .all(runId) as {
+      .prepare('SELECT * FROM import_items WHERE run_id = ? AND position >= ? ORDER BY position, rowid')
+      .all(runId, from) as {
       id: string;
       source_path: string;
       format: ImportFormat;
@@ -176,9 +177,9 @@ export class ImportRepo {
     const issues = this.db
       .prepare(
         `SELECT i.item_id, i.severity, i.code, i.message, i.fix FROM import_issues i
-           JOIN import_items t ON t.id = i.item_id WHERE t.run_id = ? ORDER BY i.id`,
+           JOIN import_items t ON t.id = i.item_id WHERE t.run_id = ? AND t.position >= ? ORDER BY i.id`,
       )
-      .all(runId) as {
+      .all(runId, from) as {
       item_id: string;
       severity: ImportIssue['severity'];
       code: string;

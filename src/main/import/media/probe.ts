@@ -339,12 +339,12 @@ function probeByMagic(head: Buffer): MediaProbe | null {
 }
 
 /** What a media file is, and whether Drashti can play it. Never throws. */
-export async function probeMedia(path: string): Promise<MediaProbe> {
+export async function probeMedia(path: string, headBytes = 256 * 1024): Promise<MediaProbe> {
   let fh: FileHandle | null = null;
   try {
     fh = await open(path, 'r');
     const { size } = await fh.stat();
-    const head = await readAt(fh, 0, Math.min(size, 256 * 1024));
+    const head = await readAt(fh, 0, Math.min(size, headBytes));
     if (head.length >= 12 && head.toString('latin1', 4, 8) === 'ftyp')
       return await probeIsoMedia(fh, size, head);
     // QuickTime files without a file-type box start straight with other boxes.

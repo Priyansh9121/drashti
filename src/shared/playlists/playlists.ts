@@ -36,6 +36,9 @@ export interface SmartFromDrop {
 }
 
 /** A smart playlist as the window shows it (Session 26c): the folder it follows, and how the following goes. */
+/** How many files on their way a smart playlist names. */
+export const SMART_COMING_MAX = 200;
+
 export interface SmartPlaylistView {
   playlistId: string;
   /** The folder it follows, on this computer. */
@@ -49,6 +52,13 @@ export interface SmartPlaylistView {
   state: 'following' | 'folder-gone' | 'too-many' | 'waiting';
   /** New or changed files waiting for their size to hold still, or being imported. */
   adding: number;
+  /**
+   * Of those, the ones that will be rows of their own (never a changed file's), by their path inside the folder, in its
+   * order: the playlist shows each at once, and it is a row as soon as it is in (alpha.33). At most SMART_COMING_MAX.
+   */
+  coming: string[];
+  /** The one being brought in now. */
+  now: string | null;
   /**
    * Files that held still but whose own structure says they are still being copied (Q60-31: an MP4 whose movie box is
    * not there yet), by their path inside the folder: they join once whole.

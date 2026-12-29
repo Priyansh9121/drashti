@@ -156,7 +156,8 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
       data-aside={aside ? 'true' : undefined}
       className={cx(
         // One seam at each edge (alpha.28 UI P2, left audit A8): its heading's own line under it, no rule of its own.
-        'absolute inset-0 z-30 flex min-h-0 flex-col bg-panel',
+        // A frame begun a little beside a list, on the words over it, chose every word of the window (alpha.33).
+        'absolute inset-0 z-30 flex min-h-0 flex-col bg-panel select-none',
         aside && 'pointer-events-none invisible',
       )}
       {...area}

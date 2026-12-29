@@ -6,6 +6,7 @@ import { ChatPopup } from '../chat/ChatPop';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import type { AppInfo } from '../../../shared/help/app-info';
 import { connectEngine } from '../engine/engine-store';
+import { watchComing } from '../library/import/coming-store';
 import { importPaths, watchImports } from '../library/import/import-store';
 import { loadLibrary, watchLibrary } from '../library/list/library-store';
 import { connectExtras } from '../library/import/extras-store';
@@ -191,6 +192,7 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     connectOsc();
     watchLibrary();
     watchImports();
+    watchComing();
     watchPlaylists();
     connectExtras();
     connectSmart();

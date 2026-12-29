@@ -4,18 +4,22 @@ import { realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative as pathInside, sep } from 'node:path';
 import type {
   AutomaticImportNotice,
+  ComingMedia,
   ImportItemReport,
   ImportOptions,
   ImportRunStatus,
 } from '../../shared/library/import';
+import { NO_COUNTS } from '../../shared/library/import';
 import { LINK_KEEP_FREE_BYTES } from '../../shared/library/links';
 import type { NewItem, SmartFromDrop, SmartPlaylistView } from '../../shared/playlists/playlists';
-import { SMART_MAX_FILES } from '../../shared/playlists/playlists';
+import { kindRank, partsInFolderOrder } from '../../shared/playlists/folder-order';
+import { SMART_COMING_MAX, SMART_MAX_FILES } from '../../shared/playlists/playlists';
 import type { Db } from '../db/base/database';
 import type { PlaylistRepo } from '../db/playlists/playlists';
 import { folderEntries } from '../files/folder-entries';
 import { extOf, formatOf } from '../import/files/scan';
 import { type FolderImport, ImportStops, type Taken } from '../import/files/import-stops';
+import type { RunFollower } from '../import/work/import-service';
 import type { CutSeen } from '../import/files/whole-file';
 import { UNFINISHED_MS, wholeNow } from '../import/files/whole-file';
 import { addToFolderParts, freeName, madeFrom, type FolderFile } from './folder-playlist';
@@ -62,8 +66,21 @@ export interface SmartFolderDeps {
   playlists: PlaylistRepo;
   /** The turn to write what the operator asked for (db/base/write-lock.ts); null or left out: at once. */
   turn?(): Promise<void> | null;
+  /**
+   * Writes what files came in while their import goes on: the import gives way, and nothing here stands still for the
+   * library's lock. Refused once `allowed` says no. Left out: at once.
+   */
+  write?(allowed: () => boolean, write: () => void): Promise<void>;
   /** The normal import. Resolves when it has ended. */
-  importFiles(paths: string[], options: ImportOptions): Promise<FolderImport>;
+  importFiles(paths: string[], options: ImportOptions, follow?: RunFollower): Promise<FolderImport>;
+  /** Rows at once for the files an import is about to bring in (import/instant/coming-media.ts). */
+  rowsAtOnce?(paths: readonly string[]): Promise<ComingMedia[]>;
+  /** Resolves once what became of the last import's rows is written. */
+  rowsSettled?(): Promise<void>;
+  /** An import comes in a moment (files that settle). */
+  importSoon?(): void;
+  /** What a run that still goes says of the files it is through with, from this place on. */
+  cameSoFar?(runId: string, from: number): ImportItemReport[];
   /** What an import run did, file by file. */
   report(runId: string): { status: ImportRunStatus; items: ImportItemReport[] } | null;
   /** What is free on the drive the library's files are on (bytes). */
@@ -144,6 +161,8 @@ interface Followed {
    */
   later: Map<string, Found & { room: number | null }>;
   view: SmartPlaylistView;
+  /** Files on their way that will be rows, by path inside the folder (SmartPlaylistView.coming). */
+  coming: Set<string>;
   /** The look going, if one is. */
   running: Promise<void> | null;
   /** One more look, asked for while one was going: it runs after it, and those who asked wait for it. */
@@ -264,6 +283,19 @@ export function folderOfSettings(json: string | null): string | null {
     return null;
   }
 }
+
+/** By path inside the folder, in the folder's own order. */
+const inFolderOrder = (relatives: Iterable<string>): string[] =>
+  partsInFolderOrder([...relatives], (r) => r, kindRank).flatMap((part) => part.entries);
+
+const NONE_COMING = { coming: [], now: null };
+
+/**
+ * A file that has lain unchanged this long is hardly being copied (what copies it gives it its own time at the end): its
+ * size need hold still for LAIN_STILL_MS only (alpha.33), as a server's clock may be behind this computer's.
+ */
+const LAIN_MS = 60_000;
+const LAIN_STILL_MS = 500;
 
 const many = (n: number) => n.toLocaleString('en');
 
@@ -521,6 +553,7 @@ export class SmartFolders {
       cut: new Map(),
       stops: new ImportStops((notice) => this.deps.importNotice(notice)),
       later: new Map(),
+      coming: new Set(),
       running: null,
       again: null,
       soon: null,
@@ -530,6 +563,8 @@ export class SmartFolders {
         folder,
         state: 'following',
         adding: 0,
+        coming: [],
+        now: null,
         copying: [],
         stalled: [],
         missing: this.missingCount(playlistId),
@@ -633,7 +668,7 @@ export class SmartFolders {
       f.cut.clear();
       f.stops.clear();
       f.later.clear();
-      this.setView(f, { state: 'folder-gone', adding: 0, copying: [], stalled: [] });
+      this.setView(f, { state: 'folder-gone', adding: 0, ...NONE_COMING, copying: [], stalled: [] });
       return;
     }
     if (f.view.state === 'folder-gone') {
@@ -646,7 +681,7 @@ export class SmartFolders {
       f.pending.clear();
       f.cut.clear();
       f.stops.clear();
-      this.setView(f, { state: 'too-many', adding: 0, copying: [], stalled: [] });
+      this.setView(f, { state: 'too-many', adding: 0, ...NONE_COMING, copying: [], stalled: [] });
       return;
     }
     const rows = this.rows(playlistId);
@@ -662,6 +697,8 @@ export class SmartFolders {
       }
     const ready: string[] = [];
     const stalled: string[] = [];
+    let lain = false;
+    const lainStill = Math.min(LAIN_STILL_MS, this.deps.settleMs);
     for (const [relative, s] of found.files) {
       // Its missing item was taken out: back, it is a new file.
       const r = rows.get(relative)?.state === 'removed' ? undefined : rows.get(relative);
@@ -699,7 +736,14 @@ export class SmartFolders {
         continue;
       }
       if (f.stops.leaves(relative, s)) continue;
-      // New, or changed: ready once its size has held still for the settle time.
+      // New, or changed: ready once its size has held still for the settle time, seen so before if it has lain there.
+      const seen = f.pending.get(relative);
+      if (seen?.size !== s.size || seen.mtimeMs !== s.mtimeMs)
+        if (now - s.mtimeMs >= LAIN_MS) {
+          f.pending.set(relative, { ...s, since: now - this.deps.settleMs + lainStill });
+          lain = true;
+          continue;
+        }
       if (heldStill(f.pending, relative, s, now, this.deps.settleMs)) ready.push(relative);
     }
     for (const relative of f.pending.keys()) if (!found.files.has(relative)) f.pending.delete(relative);
@@ -727,20 +771,25 @@ export class SmartFolders {
         stalled.push(relative);
       }
     }
+    f.coming = new Set([...f.pending.keys()].filter((relative) => !this.known(rows.get(relative))));
     // On air or recording (Session 28): what held still waits, and is looked at again after the settle time.
     const waiting = whole.length > 0 && (this.deps.onAir?.() ?? false);
     this.setView(f, {
       state: waiting ? 'waiting' : 'following',
       adding: f.pending.size,
+      ...this.onTheirWay(f),
       copying,
       stalled,
       missing: this.missingCount(playlistId),
     });
     if (marked) this.deps.changed(playlistId);
+    if (f.pending.size > 0 && !waiting) this.deps.importSoon?.();
+    // Noted in this look, and brought in by the next: whoever made the playlist waits for no import.
+    if (lain) this.soon(playlistId, f, lainStill);
     if (whole.length === 0 || waiting) return;
     const waited = new Map(f.later);
     const wentOn = await f.stops.take(
-      whole,
+      inFolderOrder(whole),
       found.files,
       (part) => this.importReady(playlistId, f, part, found.files, rows),
       () => this.followed.get(playlistId) === f && !(this.deps.onAir?.() ?? false),
@@ -760,6 +809,16 @@ export class SmartFolders {
     }
   }
 
+  /** A file with an item already is replaced in place; any other joins as a new row. */
+  private known(row: Row | undefined): boolean {
+    return row !== undefined && row.item_id !== null && row.state !== 'removed';
+  }
+
+  /** The rows to come, as the window shows them; `now`, the one being brought in. */
+  private onTheirWay(f: Followed, now: string | null = null): Pick<SmartPlaylistView, 'coming' | 'now'> {
+    return { coming: inFolderOrder(f.coming).slice(0, SMART_COMING_MAX), now };
+  }
+
   private async importReady(
     playlistId: string,
     f: Followed,
@@ -767,25 +826,109 @@ export class SmartFolders {
     files: ReadonlyMap<string, Found>,
     rows: ReadonlyMap<string, Row>,
   ): Promise<Taken> {
-    const given: FolderFile[] = ready.map((relative) => ({
-      path: join(f.folder, ...relative.split('/')),
-      relative,
-    }));
+    // The import stopped at one of them, and the others are taken again: not those that joined before it did.
+    const now = this.rows(playlistId);
+    const inAlready = (relative: string) => {
+      const [row, s] = [now.get(relative), files.get(relative)];
+      return row?.state === 'ok' && row.size === s?.size && row.mtime_ms === s.mtimeMs;
+    };
+    const given: FolderFile[] = ready
+      .filter((relative) => !inAlready(relative))
+      .map((relative) => ({ path: join(f.folder, ...relative.split('/')), relative }));
+    if (given.length === 0) return 'taken';
+    /** Those in the playlist already, as the import went on, and how far its report has been read. */
+    const joined = await this.joinAtOnce(playlistId, f, given, files, rows);
+    const early = [...joined];
+    let read = 0;
+    let again = 0;
+    let late: NodeJS.Timeout | null = null;
+    let joining: Promise<void> | null = null;
+    let more = false;
+    let over = false;
+    const joinSoFar = async (runId: string) => {
+      let [from, seen] = [0, 0];
+      let came: FolderFile[] = [];
+      try {
+        await this.write(playlistId, f, () => {
+          from = performance.now();
+          const items = this.deps.cameSoFar?.(runId, read) ?? [];
+          seen = items.length;
+          const made = madeFrom(items, given);
+          came = given.filter((g) => made.has(g.relative) && !joined.has(g.relative));
+          if (came.length > 0) this.join(playlistId, items, came, files, rows);
+        });
+      } catch {
+        // The library is held by another, or the playlist is gone: they join with the rest at the import's end.
+        return;
+      }
+      read += seen;
+      if (came.length === 0) return;
+      for (const g of came) {
+        joined.add(g.relative);
+        f.pending.delete(g.relative);
+        f.coming.delete(g.relative);
+      }
+      // The list first: the window lets go of the row on its way once it has read the one that is in.
+      this.deps.changed(playlistId);
+      this.setView(f, { adding: f.pending.size, ...this.onTheirWay(f, f.view.now) });
+      // Thousands of small files: the playlist is read and told of a small part of the time only.
+      again = performance.now() + Math.max(500, 10 * (performance.now() - from));
+    };
+    const joinSoon = (runId: string) => {
+      if (over || late) return;
+      if (joining) {
+        more = true;
+        return;
+      }
+      late = setTimeout(
+        () => {
+          late = null;
+          joining = joinSoFar(runId).finally(() => {
+            joining = null;
+            if (more) joinSoon(runId);
+            more = false;
+          });
+        },
+        Math.max(0, again - performance.now()),
+      );
+    };
+    const follow: RunFollower = {
+      at: (file) => {
+        const now = given.find((g) => !joined.has(g.relative) && basename(g.path) === file);
+        if (now && f.coming.has(now.relative)) this.setView(f, this.onTheirWay(f, now.relative));
+      },
+      came: joinSoon,
+    };
     // A changed file replaces what it was in the library: the folder is the playlist's own.
-    const result = await this.deps.importFiles(
-      given.map((g) => g.path),
-      { onConflict: 'replace', automatic: true },
-    );
+    const result = await this.deps
+      .importFiles(
+        given.map((g) => g.path),
+        { onConflict: 'replace', automatic: true },
+        follow,
+      )
+      .finally(async () => {
+        over = true;
+        if (late) clearTimeout(late);
+        await joining;
+      });
+    const rest = given.filter((g) => !joined.has(g.relative));
+    await this.deps.rowsSettled?.();
+    this.forgetDropped(playlistId, early);
     if (!result.ok && result.ended === 'cancelled') return result.ended;
-    for (const g of given) f.pending.delete(g.relative);
     if (!result.ok) {
       this.deps.log('warn', 'Smart playlists: files from a followed folder could not be imported');
-      this.setView(f, { adding: f.pending.size });
+      // Stopped at one of them: those it was through with are in, and are not tried again with the rest.
+      for (const g of rest) f.pending.delete(g.relative);
+      this.setView(f, { adding: f.pending.size, ...this.onTheirWay(f) });
       return result.ended ?? 'taken';
     }
+    for (const g of given) {
+      f.pending.delete(g.relative);
+      f.coming.delete(g.relative);
+    }
     const { status, items } = this.deps.report(result.runId) ?? { status: 'done', items: [] };
-    const made = madeFrom(items, given);
-    const later = await this.notCameTo(given, made, items, status === 'cancelled');
+    const made = madeFrom(items, rest);
+    const later = await this.notCameTo(rest, made, items, status === 'cancelled');
     // The playlist was deleted meanwhile: nothing to add them to.
     if (this.followed.get(playlistId) !== f) return 'taken';
     for (const g of given) {
@@ -794,14 +937,109 @@ export class SmartFolders {
       if (room === undefined || !s) f.later.delete(g.relative);
       else f.later.set(g.relative, { ...s, room });
     }
-    const came = given.filter((g) => !later.has(g.relative));
+    const last = rest.filter((g) => !later.has(g.relative));
+    if (last.length > 0)
+      await this.write(playlistId, f, () => {
+        this.join(playlistId, items, last, files, rows);
+      });
+    const fresh = given.filter((g) => !this.known(rows.get(g.relative))).length;
+    this.deps.log(
+      'info',
+      `Smart playlists: ${String(fresh)} new and ${String(given.length - fresh)} changed file(s) from a followed folder`,
+    );
+    this.deps.changed(playlistId);
+    this.setView(f, {
+      adding: f.pending.size,
+      ...this.onTheirWay(f),
+      missing: this.missingCount(playlistId),
+    });
+    this.deps.importNotice({ runId: result.runId });
+    return status === 'cancelled' ? status : 'taken';
+  }
+
+  /**
+   * The videos, pictures and sounds join at once, each playing from where it lies while its import goes on; the rest as
+   * they come in.
+   */
+  private async joinAtOnce(
+    playlistId: string,
+    f: Followed,
+    given: readonly FolderFile[],
+    files: ReadonlyMap<string, Found>,
+    rows: ReadonlyMap<string, Row>,
+  ): Promise<Set<string>> {
+    const at = new Map((await this.deps.rowsAtOnce?.(given.map((g) => g.path)))?.map((c) => [c.path, c]));
+    const came = given.filter((g) => at.has(g.path));
+    if (came.length === 0) return new Set();
+    const items = came.flatMap((g): ImportItemReport[] => {
+      const c = at.get(g.path);
+      return c
+        ? [
+            {
+              id: c.id,
+              sourcePath: g.path,
+              format: 'media',
+              outcome: 'imported',
+              name: c.name,
+              target: { kind: 'media', id: c.id },
+              counts: NO_COUNTS,
+              message: null,
+              issues: [],
+            },
+          ]
+        : [];
+    });
+    try {
+      await this.write(playlistId, f, () => {
+        this.join(playlistId, items, came, files, rows);
+      });
+    } catch {
+      // They join as they come in.
+      return new Set();
+    }
+    for (const g of came) {
+      f.pending.delete(g.relative);
+      f.coming.delete(g.relative);
+    }
+    this.deps.changed(playlistId);
+    this.setView(f, { adding: f.pending.size, ...this.onTheirWay(f) });
+    return new Set(came.map((g) => g.relative));
+  }
+
+  /** Rows that went again with a cancelled import: their files are ones it never came to, not taken out by hand. */
+  private forgetDropped(playlistId: string, early: readonly string[]): void {
+    const forget = this.deps.db.prepare(
+      `DELETE FROM smart_files WHERE playlist_id = ? AND relative = ?
+          AND NOT EXISTS (SELECT 1 FROM playlist_items i WHERE i.id = smart_files.item_id)`,
+    );
+    this.deps.db.transaction(() => {
+      for (const relative of early) forget.run(playlistId, relative);
+    })();
+  }
+
+  /** Writes all of it or nothing, in its turn, while the playlist is there. */
+  private write(playlistId: string, f: Followed, write: () => void): Promise<void> {
+    const allowed = () => !this.stopped && this.followed.get(playlistId) === f;
+    if (this.deps.write) return this.deps.write(allowed, write);
+    return new Promise((resolve) => {
+      if (!allowed()) throw new Error('The playlist is gone.');
+      this.deps.db.transaction(write).immediate();
+      resolve();
+    });
+  }
+
+  /** What an import made of these files, into the playlist, each file remembered with its item. */
+  private join(
+    playlistId: string,
+    items: readonly ImportItemReport[],
+    came: readonly FolderFile[],
+    files: ReadonlyMap<string, Found>,
+    rows: ReadonlyMap<string, Row>,
+  ): void {
+    const made = madeFrom(items, came);
     // Files with an item already (changed, or back changed) are replaced in place; the rest join.
-    const known = (g: FolderFile) => {
-      const r = rows.get(g.relative);
-      return r !== undefined && r.item_id !== null && r.state !== 'removed';
-    };
-    const fresh = came.filter((g) => !known(g));
-    const changed = came.filter(known);
+    const fresh = came.filter((g) => !this.known(rows.get(g.relative)));
+    const changed = came.filter((g) => this.known(rows.get(g.relative)));
     const had = new Set(this.deps.playlists.itemsOf(playlistId).map((i) => i.id));
     addToFolderParts(this.deps.playlists, playlistId, items, fresh);
     // Each file remembers its item: the new items, matched by what they point at.
@@ -833,14 +1071,6 @@ export class SmartFolders {
         save.run(playlistId, g.relative, s?.size ?? 0, s?.mtimeMs ?? 0, itemId, 'ok');
       }
     })();
-    this.deps.log(
-      'info',
-      `Smart playlists: ${String(fresh.length)} new and ${String(changed.length)} changed file(s) from a followed folder`,
-    );
-    this.setView(f, { adding: f.pending.size, missing: this.missingCount(playlistId) });
-    this.deps.changed(playlistId);
-    this.deps.importNotice({ runId: result.runId });
-    return status === 'cancelled' ? status : 'taken';
   }
 
   /**

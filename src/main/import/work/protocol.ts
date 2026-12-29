@@ -23,6 +23,15 @@ export interface ExportKirtansMessage {
   includeMedia: boolean;
 }
 
+/** A file with its row in the library already, playing from where it lies (instant/coming-media.ts). */
+export interface ComingFile {
+  id: string;
+  /** Where it lies. */
+  path: string;
+  /** Drashti's own clone of it, if one could be made. */
+  held: string | null;
+}
+
 export interface StartMessage {
   type: 'start';
   /** Import files and folders, or relink missing media from a folder (paths[0]). */
@@ -32,6 +41,8 @@ export interface StartMessage {
   options: ImportOptions;
   /** Relink: only these missing media items (default: all). */
   mediaIds?: string[];
+  /** Files of this import that have their rows already. */
+  coming?: ComingFile[];
   /** The library database (already migrated by the main process). */
   dbFile: string;
   mediaDir: string;
@@ -91,6 +102,13 @@ export interface OnAirMessage {
   onAir: boolean;
 }
 
+/** Whether files may be read several at once now, for its 'ask-wide' of this id. */
+export interface WideMessage {
+  type: 'wide';
+  requestId: string;
+  wide: boolean;
+}
+
 /**
  * The main process is about to write to the library (an operator's edit; Session 16): the import
  * gives way between files, answering 'gave-way' with its group committed, and waits for 'go-on'.
@@ -115,7 +133,8 @@ export type ToWorker =
   | DrawnMessage
   | GiveWayMessage
   | GoOnMessage
-  | OnAirMessage;
+  | OnAirMessage
+  | WideMessage;
 
 export type FromWorker =
   | { type: 'prepare-display'; requestId: string; candidate: DisplayCandidate }
@@ -128,6 +147,10 @@ export type FromWorker =
   | { type: 'quicklook'; requestId: string; file: string; outDir: string }
   /** Is the stream on air or recording (Session 54, C2: no deck's movie is made then)? The answer comes as 'on-air'. */
   | { type: 'ask-on-air'; requestId: string }
+  /** Is nothing up, on air or recording: may files be read several at once (alpha.33)? The answer comes as 'wide'. */
+  | { type: 'ask-wide'; requestId: string }
+  /** A group of an automatic import's files is in the library, with what the report says of each (alpha.33). */
+  | { type: 'came'; runId: string }
   /** A presentation committed; `mediaChanged`: media other presentations show changed with it (F1, alpha.27). */
   | { type: 'wrote'; runId: string; presentationId: string; replaced: boolean; mediaChanged?: true }
   /** Files the import gave start and end points or markers (Session 54), once their group is committed. */

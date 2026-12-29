@@ -168,6 +168,28 @@ export interface ImportProgress {
   waitingFor?: 'transitions';
 }
 
+/**
+ * A file that has its row before its import is over (alpha.33): it plays from where it lies while Drashti copies it.
+ * `in`: it is in the library already, from an earlier import.
+ */
+export interface ComingMedia {
+  id: string;
+  path: string;
+  name: string;
+  kind: 'image' | 'video' | 'audio';
+  unplayable: string | null;
+  format: string | null;
+  /** Why it is not copied yet, when something is in the way. */
+  note: string | null;
+  in?: true;
+}
+
+/** What the row of a file not copied yet says: null while nothing is in the way. */
+export interface ComingNote {
+  id: string;
+  note: string | null;
+}
+
 /** Where an import spent its time, in milliseconds (for diagnosing slow machines). */
 export interface ImportTimings {
   scan: number;

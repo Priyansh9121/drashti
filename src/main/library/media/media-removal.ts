@@ -264,7 +264,10 @@ export class MediaRemoval {
       const tracks = this.db.prepare(
         'UPDATE audio_playlist_tracks SET deleted_at = NULL WHERE media_id = ? AND deleted_at = ?',
       );
-      const back = this.db.prepare("UPDATE media SET deleted_at = NULL WHERE id = ? AND path <> ''");
+      // One with no copy yet (db/media/coming.ts) has no path, and no sha256 either.
+      const back = this.db.prepare(
+        "UPDATE media SET deleted_at = NULL WHERE id = ? AND (path <> '' OR sha256 IS NULL)",
+      );
       const done: string[] = [];
       for (const id of ids) {
         const found = row.get(id) as { deleted_at: string | null } | undefined;

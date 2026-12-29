@@ -78,10 +78,15 @@ export class MediaRepo {
     }));
   }
 
-  /** A media item's kind and where its file is (relative to the media folder), for a preview; null for an unknown id. */
+  /**
+   * A media item's kind and where its file is (relative to the media folder), for a preview; null for an unknown id.
+   * One not copied yet (coming.ts) has no file there: what reads files waits for it.
+   */
   kindAndFile(mediaId: string): { kind: 'image' | 'video' | 'audio'; path: string; missing: boolean } | null {
     const row = this.db
-      .prepare('SELECT kind, path, missing OR deleted_at IS NOT NULL AS missing FROM media WHERE id = ?')
+      .prepare(
+        "SELECT kind, path, missing OR deleted_at IS NOT NULL OR path = '' AS missing FROM media WHERE id = ?",
+      )
       .get(mediaId) as { kind: 'image' | 'video' | 'audio'; path: string; missing: number } | undefined;
     return row ? { kind: row.kind, path: row.path, missing: row.missing === 1 } : null;
   }

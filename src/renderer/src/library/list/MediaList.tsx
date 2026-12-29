@@ -1,3 +1,4 @@
+import { useComingNote, useComingNotes } from '../import/coming-store';
 import { Words31 } from '../../ui/movement/Answers31';
 import { OperatorSkeleton30 } from '../../operator/start/OperatorSkeleton';
 import { useWorkProps30 } from '../../operator/start/operator-work';
@@ -129,7 +130,21 @@ function ConvertControl({ m, job }: { m: MediaSummary; job: ConversionJob | unde
 /** A row's second line: what the file is, or how converting it is going, or what it became. */
 function MediaNote({ m, job }: { m: MediaSummary; job: ConversionJob | undefined }) {
   const playsHevc = useConvert((s) => s.playsHevc);
+  const coming = useComingNote(m.id);
   const line = 'block truncate text-xs';
+  // Not copied yet (alpha.33): what is in the way, or that it is used already.
+  if (coming !== undefined)
+    return (
+      <span
+        className={cx(line, coming === null ? 'text-muted' : 'text-warning-fg')}
+        title={coming ?? undefined}
+        data-testid="media-note"
+        data-coming=""
+      >
+        {coming ??
+          `${mediaKindLabel[m.kind]} · being copied${m.unplayable === null ? ', plays already' : ', then converted'}`}
+      </span>
+    );
   if (m.convertedTo !== null)
     return (
       <span
@@ -217,6 +232,7 @@ const MediaRow = memo(function MediaRow({
   job: ConversionJob | undefined;
 }) {
   const [hovered, setHovered] = useState(false);
+  const coming = useComingNote(m.id) !== undefined;
   const KindIcon = mediaKindIcon[m.kind];
   const pick = pickMedia(m.id);
   const remove = () => void requestMediaRemoval(m.id);
@@ -273,7 +289,7 @@ const MediaRow = memo(function MediaRow({
           </span>
           {m.missing && <MissingBadge />}
         </button>
-        <ConvertControl m={m} job={job} />
+        {!coming && <ConvertControl m={m} job={job} />}
         {(m.kind === 'video' || m.kind === 'audio') && !m.missing && m.unplayable === null && (
           <IconButton
             icon={Bookmark}
@@ -406,7 +422,10 @@ function MediaFiles({ platform }: { platform: string }) {
   const jobs = useConvert((s) => s.jobs);
   const convertError = useConvert((s) => s.error);
   const playsHevc = useConvert((s) => s.playsHevc);
-  const toConvert = media.filter((m) => convertible(m, playsHevc) && !jobBusy(jobFor(jobs, m.id)));
+  const coming = useComingNotes();
+  const toConvert = media.filter(
+    (m) => convertible(m, playsHevc) && !coming.has(m.id) && !jobBusy(jobFor(jobs, m.id)),
+  );
   const going = jobs.filter(jobBusy);
 
   useEffect(() => {

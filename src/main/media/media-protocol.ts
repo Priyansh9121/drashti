@@ -60,6 +60,11 @@ export interface MediaProtocolDeps {
   /** The media folder. */
   mediaDir: string;
   lookup: (mediaId: string) => MediaFileRow | null;
+  /** A file not in the library yet, where it lies now, and its still (import/instant/coming-media.ts). */
+  coming?: {
+    fileOf(mediaId: string): Promise<{ path: string; size: number } | null>;
+    stillOf(mediaId: string): Promise<{ path: string; size: number } | null>;
+  };
   selectedThumbnail?: (mediaId: string) => Uint8Array | null;
   /** A picture's sharpened copy at a step, relative to the media folder, if it is ready (Session 26f). */
   sharpened?: (sha256: string, step: number) => string | null;
@@ -300,6 +305,7 @@ function notMadeYet(): Response {
  */
 async function stillNotMadeYet(mediaId: string, deps: MediaProtocolDeps): Promise<boolean> {
   const found = deps.lookup(mediaId);
+  if (found && !found.missing && found.path === '' && found.sha256 === null) return true;
   const sha = found && !found.missing && found.sha256 && SHA256.test(found.sha256) ? found.sha256 : null;
   if (!sha) return false;
   const code = await lstat(join(deps.mediaDir, stillPath(sha))).then(
@@ -347,6 +353,14 @@ async function fileFor(
   const { mediaId } = asked;
   const found = deps.lookup(mediaId);
   if (!found || found.missing) return null;
+  if (found.path === '' && found.sha256 === null) {
+    if (asked.what === 'still') return (await deps.coming?.stillOf(mediaId)) ?? null;
+    const at = asked.what === 'media' ? ((await deps.coming?.fileOf(mediaId)) ?? null) : null;
+    if (at || asked.what !== 'media') return at;
+    // Its copy came in between the two looks.
+    const now = deps.lookup(mediaId);
+    return now && !now.missing && now.path !== '' ? inMediaFolder(deps, now.path, `Media ${mediaId}`) : null;
+  }
   let row: { path: string };
   const sha = found.sha256 && SHA256.test(found.sha256) ? found.sha256 : null;
   if (asked.what === 'media') row = found;
@@ -435,7 +449,7 @@ export async function handleMediaRequest(request: Request, deps: MediaProtocolDe
       : refused(404);
 
   const headers = new Headers({
-    'Content-Type': contentTypeOf(file.path),
+    'Content-Type': asked?.what === 'still' ? 'image/jpeg' : contentTypeOf(file.path),
     'Accept-Ranges': 'bytes',
     'X-Content-Type-Options': 'nosniff',
     // Readable by Drashti's own pages (the only ones that can load the scheme), for making stills.

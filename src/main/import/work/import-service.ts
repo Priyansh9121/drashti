@@ -10,7 +10,7 @@ import type { PicturesResult } from '../../../shared/slides/pictures';
 import type { HevcKinds } from '../../convert/plan/plays-hevc';
 import { finishNames } from '../../library/library-changes';
 import { errorCode, fileProblem } from '../../plain-errors';
-import type { FromWorker, StartMessage, ToWorker } from './protocol';
+import type { ComingFile, FromWorker, StartMessage, ToWorker } from './protocol';
 
 /*
  * Runs imports one at a time, each in a fresh worker process (see
@@ -45,7 +45,7 @@ export interface ImportServiceDeps {
   spawn(): WorkerProcess;
   worker: Omit<
     StartMessage,
-    'type' | 'job' | 'runId' | 'paths' | 'options' | 'mediaIds' | 'playsHevc' | 'hevcKinds'
+    'type' | 'job' | 'runId' | 'paths' | 'options' | 'mediaIds' | 'coming' | 'playsHevc' | 'hevcKinds'
   >;
   /**
    * Whether this computer plays HEVC video (Session 51), as the operator window says once it has opened: each
@@ -64,6 +64,8 @@ export interface ImportServiceDeps {
    * for quiet() while one runs says it waits for them (alpha.22, QA22-L8-1, the owner: "Keep wait, say why").
    */
   transitionsEndAt?(): number | null;
+  /** The files of a run that have their rows already (instant/coming-media.ts). */
+  coming?(runId: string, paths: readonly string[]): Promise<ComingFile[]>;
   onProgress(progress: ImportProgress): void;
   /** A presentation committed; `mediaChanged`: media other presentations show changed with it (F1, alpha.27). */
   onWrote(wrote: { presentationId: string; replaced: boolean; mediaChanged?: true }): void;
@@ -76,6 +78,8 @@ export interface ImportServiceDeps {
   onAutoMarked?(mediaIds: string[]): void;
   /** Committed recoveries from a successfully finished worker after its library connection closed. */
   onRecovered?(mediaIds: readonly string[]): void;
+  /** A run that ended with no summary: cancelled before it began or as it went, or stopped (never as Drashti quits). */
+  onUnfinished?(runId: string, paths: readonly string[], cancelled: boolean): void;
   /**
    * After every run, with its summary when it finished. `names`: the presentations its end may have changed (F6,
    * alpha.27, finishNames): none (`[]`) when its writes were each named as they came, else left out (any may have).
@@ -94,6 +98,8 @@ export interface ImportServiceDeps {
    * is converted (Session 50). Left out: never.
    */
   onAir?(): boolean;
+  /** Whether files may be read several at once now (alpha.33): nothing up, on air or recording. Left out: never. */
+  wide?(): boolean;
   /**
    * Whether a deck comes in with its animations (Session 54, C review: File › Decks With Their Animations on This
    * Computer), asked as each import starts so a change counts from the next; left out, the worker's own `baker`.
@@ -112,7 +118,17 @@ export interface ImportServiceDeps {
   children?: { started(pid: number, app: 'PowerPoint' | 'Keynote'): void; ended(pid: number): void };
 }
 
+/** Who follows one run as it goes: the file it is at, and each time some are in the library. */
+export interface RunFollower {
+  at?(file: string): void;
+  came?(runId: string): void;
+}
+
+/** How long a worker started ahead waits for the run it is for. */
+const READY_MS = 120_000;
+
 interface Job {
+  follow?: RunFollower;
   job: 'import' | 'relink';
   runId: string;
   paths: string[];
@@ -125,6 +141,8 @@ const CANCELLED = 'Cancelled before it started.';
 
 export class ImportService {
   private readonly queue: Job[] = [];
+  /** A worker process started ahead, for the next run. */
+  private spare: { worker: WorkerProcess; timer: NodeJS.Timeout } | null = null;
   /** Drashti is quitting: nothing more starts, and what the stopped worker says after is not heard. */
   private stopped = false;
   /** The next run waits for no transition on the screens before its worker process starts (Q60-60 A). */
@@ -175,8 +193,49 @@ export class ImportService {
   }
 
   /** Import files and folders. Resolves when the run has ended; `signal` cancels it. */
-  start(paths: string[], options: ImportOptions = {}, signal?: AbortSignal): Promise<ImportResult> {
-    return this.enqueue({ job: 'import', paths, options }, signal);
+  start(
+    paths: string[],
+    options: ImportOptions = {},
+    signal?: AbortSignal,
+    follow?: RunFollower,
+  ): Promise<ImportResult> {
+    return this.enqueue({ job: 'import', paths, options, follow }, signal);
+  }
+
+  /**
+   * Files are being chosen: the next run's process starts now (alpha.33). Its start was the longest part of bringing in
+   * one picture. Never while the screens change, as no run's is.
+   */
+  ready(): void {
+    if (this.stopped || this.busy || this.spare || (this.deps.transitionsEndAt?.() ?? null) !== null) return;
+    let worker: WorkerProcess;
+    try {
+      worker = this.deps.spawn();
+    } catch {
+      // The run itself tries again, and says so if it cannot.
+      return;
+    }
+    const spare = {
+      worker,
+      timer: setTimeout(() => {
+        this.spare = null;
+        worker.kill();
+      }, READY_MS),
+    };
+    this.spare = spare;
+    worker.onExit(() => {
+      if (this.spare !== spare) return;
+      clearTimeout(spare.timer);
+      this.spare = null;
+    });
+  }
+
+  private takeSpare(): WorkerProcess | null {
+    const { spare } = this;
+    if (!spare) return null;
+    clearTimeout(spare.timer);
+    this.spare = null;
+    return spare.worker;
   }
 
   /** Look for missing media in a folder (all missing items, or just these). */
@@ -209,6 +268,7 @@ export class ImportService {
     if (waiting >= 0) {
       const [job] = this.queue.splice(waiting, 1);
       job?.resolve({ ok: false, message: CANCELLED, ended: 'cancelled' });
+      if (job) this.deps.onUnfinished?.(runId, job.paths, true);
       this.sayOver(runId);
       this.checkHold();
       return true;
@@ -279,6 +339,7 @@ export class ImportService {
    */
   stop(): void {
     this.stopped = true;
+    this.takeSpare()?.kill();
     for (const job of this.queue.splice(0)) job.resolve({ ok: false, message: 'Drashti is quitting.' });
     const active = this.active;
     if (!active) return;
@@ -366,7 +427,7 @@ export class ImportService {
     if (!job) return;
     let worker: WorkerProcess;
     try {
-      worker = this.deps.spawn();
+      worker = this.takeSpare() ?? this.deps.spawn();
     } catch (error) {
       const message = 'Could not start the import. Try again; if it happens again, restart Drashti.';
       this.deps.log(
@@ -427,7 +488,10 @@ export class ImportService {
       // The result is the worker's last message (it has closed the library by then): stop it.
       worker.kill();
       job.resolve(result);
-      if (!run) this.sayOver(job.runId);
+      if (!run) {
+        this.sayOver(job.runId);
+        this.deps.onUnfinished?.(job.runId, job.paths, !result.ok && result.ended === 'cancelled');
+      }
       if (run && recoveredMediaIds?.length) this.deps.onRecovered?.(recoveredMediaIds);
       this.deps.onFinished(run, finishNames({ job: job.job, finished: run !== null, shownChanged }));
       this.next();
@@ -450,11 +514,16 @@ export class ImportService {
         case 'progress':
           if (m.progress.runId !== job.runId) break;
           this.said = m.progress;
+          if (m.progress.phase === 'importing' && m.progress.current !== null)
+            job.follow?.at?.(m.progress.current);
           // Still held for the screens' transitions: it goes on saying so (QA22-L8-1).
           if (this.told?.runId === job.runId && m.progress.phase !== 'finished') {
             this.told = { runId: job.runId, progress: m.progress };
             this.deps.onProgress({ ...m.progress, waitingFor: 'transitions' });
           } else this.deps.onProgress(m.progress);
+          break;
+        case 'came':
+          job.follow?.came?.(job.runId);
           break;
         case 'wrote':
           this.deps.onWrote({
@@ -501,6 +570,13 @@ export class ImportService {
             onAir: this.deps.onAir?.() ?? false,
           });
           break;
+        case 'ask-wide':
+          worker.postMessage({
+            type: 'wide',
+            requestId: m.requestId,
+            wide: this.deps.wide?.() ?? false,
+          });
+          break;
         case 'finished':
           if (m.run.id !== job.runId) break;
           this.deps.log(
@@ -536,7 +612,11 @@ export class ImportService {
       }
     });
     worker.onExit(active.ended);
-    const start = (playsHevc?: boolean | null) => {
+    const start = async (playsHevc?: boolean | null) => {
+      const coming =
+        job.job === 'import' && this.deps.coming
+          ? await this.deps.coming(job.runId, job.paths).catch((): ComingFile[] => [])
+          : [];
       // Stopped, or ended, while it waited for the answer: never started.
       if (settled || this.active !== active) return;
       worker.postMessage({
@@ -546,6 +626,7 @@ export class ImportService {
         paths: job.paths,
         options: job.options,
         ...(job.mediaIds ? { mediaIds: job.mediaIds } : {}),
+        ...(coming.length > 0 ? { coming } : {}),
         ...this.deps.worker,
         ...(this.deps.baker ? { baker: this.deps.baker() } : {}),
         ...(playsHevc === undefined ? {} : { playsHevc }),
@@ -554,11 +635,8 @@ export class ImportService {
     };
     // Once it is known whether this computer plays HEVC (Session 51 review: an import in the first moments after
     // the start waits for the answer, convert/plan/plays-hevc.ts, 15 s at most). No transition runs by now (next(), above).
-    if (this.deps.playsHevc)
-      void this.deps.playsHevc().then(start, () => {
-        start(null);
-      });
-    else start();
+    if (this.deps.playsHevc) void this.deps.playsHevc().then(start, () => start(null));
+    else void start();
   }
 
   private recordFailure(job: Job, message: string): void {

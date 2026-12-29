@@ -116,6 +116,15 @@ const quickLookPictures = (file: string, outDir: string): Promise<PicturesResult
     post({ type: 'quicklook', requestId, file, outDir });
   });
 
+/** The main process's answers on whether files may be read several at once, by request. */
+const widening = new Map<string, (wide: boolean) => void>();
+const wide = (): Promise<boolean> =>
+  new Promise((resolve) => {
+    const requestId = randomUUID();
+    widening.set(requestId, resolve);
+    post({ type: 'ask-wide', requestId });
+  });
+
 const displayPreparing = new Map<string, (result: DisplayResult) => void>();
 const prepareDisplay = (candidate: DisplayCandidate): Promise<DisplayResult> =>
   new Promise((resolve) => {
@@ -165,6 +174,10 @@ async function start(message: StartMessage): Promise<void> {
         // computer cannot play (Session 60, x36: Main 10, or 4:2:2, 4:4:4 and 12-bit, as Chromium said).
         playsHevc: message.playsHevc ?? null,
         hevcKinds: message.hevcKinds ?? null,
+        // Something up may be reading the same drive: it has half of the time (alpha.33).
+        pace: async (tookMs) => {
+          if (!(await wide())) await new Promise((resolve) => setTimeout(resolve, Math.min(tookMs, 1000)));
+        },
       }),
       runId: message.runId,
       skipDir: (dir: string) => dir === message.userDataDir || dir.startsWith(inside),
@@ -223,6 +236,15 @@ async function start(message: StartMessage): Promise<void> {
             standInHold: message.standInHold ?? null,
             ffmpeg,
             onAir,
+            wide,
+            ...(message.coming?.length ? { coming: message.coming } : {}),
+            ...(message.options.automatic
+              ? {
+                  onCame: () => {
+                    post({ type: 'came', runId: message.runId });
+                  },
+                }
+              : {}),
             onWrote: (wrote) => {
               post({ type: 'wrote', runId: message.runId, ...wrote });
             },
@@ -327,6 +349,9 @@ port.on('message', (event) => {
   } else if (message.type === 'on-air') {
     airing.get(message.requestId)?.(message.onAir);
     airing.delete(message.requestId);
+  } else if (message.type === 'wide') {
+    widening.get(message.requestId)?.(message.wide);
+    widening.delete(message.requestId);
   } else if (message.type === 'display-prepared') {
     displayPreparing.get(message.requestId)?.(message.result);
     displayPreparing.delete(message.requestId);

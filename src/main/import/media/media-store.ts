@@ -10,7 +10,9 @@ import type { ImportSource } from '../../../shared/library/library';
 import type { MediaInfo } from '../../convert/plan/plan';
 import { atImport, describeMedia, describePicture } from '../../convert/plan/plan';
 import type { HevcKinds } from '../../convert/plan/plays-hevc';
-import { copyFinder } from '../../convert/plan/relink';
+import { copyFinder, moveMedia } from '../../convert/plan/relink';
+import { recordMediaRepoint } from '../../library/media/media-repoints';
+import { COMING } from '../../db/media/coming';
 import type { Db } from '../../db/base/database';
 import type { MediaKind } from '../files/scan';
 import { fileNameOf } from './media-resolver';
@@ -25,8 +27,9 @@ import { folderReadPath, OutsideImportFolder } from '../files/folder-containment
 import { diskFreeBytes } from '../../logs/disk-free';
 import { makeFresh, renameMedia } from '../../library/media/fresh-media';
 import { markTaken } from '../../library/media/media-taken';
+import { hashOffMain } from '../../library/media/hash-off-main';
+import { cloneFile, cloneUnavailable, copyAndHash, FILE_CHANGED, sha256File } from './copy-and-hash';
 import { isHashName, readableName } from '../../library/media/readable-name';
-import { copyAndHash, FILE_CHANGED, sha256File } from './copy-and-hash';
 import { wholeFile } from '../files/whole-file';
 import { throughLockLater } from '../../files/state-file';
 
@@ -63,6 +66,8 @@ export interface MediaStoreOptions {
   hevcKinds?: HevcKinds | null;
   /** Main prepares a still display rendition before this new item can be announced ready. */
   prepareDisplay?: (candidate: DisplayCandidate, signal?: AbortSignal) => Promise<DisplayResult>;
+  /** Told how long a piece of a file took to read and copy: resolves once the next may be (copy-and-hash.ts). */
+  pace?: (tookMs: number) => Promise<void>;
 }
 
 export type MediaImportResult =
@@ -134,6 +139,14 @@ const GiB = 1024 ** 3;
 /** Large direct imports release the previous batch before file IO; small imports keep their existing batching. */
 export const LARGE_MEDIA_BYTES = 64 * 1024 * 1024;
 
+/**
+ * Bytes a millisecond read and hashed from which the disk takes several large files at once (200 MB/s): one that turns,
+ * asked for several at once, only goes to and fro between them.
+ */
+const QUICK_DISK = 200_000;
+/** So much of a large file says it. */
+const TELLING_BYTES = 48 * 1024 * 1024;
+
 /** A file of 0 bytes: a copy that took the name and never the file. */
 const emptyFile = (path: string): { ok: false; issue: ImportIssue } => ({
   ok: false,
@@ -144,11 +157,6 @@ const emptyFile = (path: string): { ok: false; issue: ImportIssue } => ({
     fix: { kind: 'import-again', sourcePath: path },
   },
 });
-
-const cloneUnavailable = (error: unknown): boolean =>
-  error instanceof Error &&
-  'code' in error &&
-  ['ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV', 'EINVAL'].includes(String(error.code));
 
 /** In the media folder: the part-files of conversions going on (src/main/convert), not library content. */
 export const CONVERTING_DIR = '.converting';
@@ -229,6 +237,44 @@ export class MediaStore {
   /** Whether a row plays and its format, as a presentation shows them (F1). */
   private playsAs(id: string): string {
     return JSON.stringify(this.db.prepare('SELECT playable, format FROM media WHERE id = ?').get(id) ?? null);
+  }
+
+  /** Whether the disk reads large files quickly enough for several at once; null while none has told. */
+  private quickDisk: boolean | null = null;
+
+  /** Whether a file of `bytes` may be read and copied beside others of `going` bytes together. */
+  takesBeside(bytes: number, going: number): boolean {
+    if (Math.max(bytes, going) >= LARGE_MEDIA_BYTES && this.quickDisk !== true) return false;
+    return going + bytes + this.reserve <= this.freeBytes(this.dir);
+  }
+
+  /** A stage no row will ever name: the file it put into the media folder goes again. */
+  async letGo(
+    stage: { ok: true; staged: StagedMedia } | { ok: false; issue: ImportIssue } | null,
+  ): Promise<void> {
+    if (!stage?.ok) return;
+    const { sha256, rel } = stage.staged;
+    if (this.publishedStages.get(stage.staged)?.mayRepair !== true || this.bySha(sha256)) return;
+    await rm(join(this.dir, rel), { force: true }).catch(() => undefined);
+  }
+
+  /** Large files being read whole now. */
+  private reading = 0;
+
+  /**
+   * A large file's digest; it tells how quick the disk is. Beside another it goes on a thread of its own, so that both
+   * go on at once; one alone costs no thread.
+   */
+  private async hashLarge(path: string, signal?: AbortSignal): Promise<{ sha256: string; bytes: number }> {
+    const told = (read: number, ms: number) => {
+      if (this.quickDisk === null && read >= TELLING_BYTES) this.quickDisk = read / ms >= QUICK_DISK;
+    };
+    this.reading++;
+    try {
+      return await (this.reading > 1 ? hashOffMain(path, signal, told) : sha256File(path, signal, told));
+    } finally {
+      this.reading--;
+    }
   }
 
   /** Where a stored file lives, relative to the media folder. */
@@ -433,13 +479,14 @@ export class MediaStore {
     scannedBytes: number | undefined,
     signal?: AbortSignal,
     folderRoot?: string,
+    held?: string | null,
   ): Promise<
     | { ok: true; sha256: string; bytes: number; publication: OwnedPublication | null }
     | { ok: false; issue: ImportIssue }
     | null
   > {
     if (scannedBytes === undefined || scannedBytes < LARGE_MEDIA_BYTES) return null;
-    const source = await folderReadPath({ path, folderRoot });
+    const source = held ?? (await folderReadPath({ path, folderRoot }));
     const before = await stat(source);
     if (!before.isFile() || before.size < LARGE_MEDIA_BYTES) return null;
     if (this.stagedLargeSizes.has(before.size)) return null;
@@ -453,25 +500,19 @@ export class MediaStore {
     if (possibleDuplicate !== undefined || before.size + this.reserve > this.freeBytes(this.dir)) return null;
     const name = basename(path);
     let temporary: string | null = null;
+    let stored = false;
     try {
       signal?.throwIfAborted();
       // An exclusively created private directory makes cleanup belong to this call, even if opening a file fails.
       temporary = await mkdtemp(join(this.dir, IMPORTING));
       const partial = join(temporary, 'media');
-      let cloned = true;
-      try {
-        await copyFile(source, partial, constants.COPYFILE_FICLONE_FORCE | constants.COPYFILE_EXCL);
-      } catch (error) {
-        if (!cloneUnavailable(error)) throw error;
-        await rm(partial, { force: true });
-        cloned = false;
-      }
+      const cloned = await cloneFile(source, partial, signal);
       if (cloned && (await stat(partial)).size !== before.size) throw new SaidError(FILE_CHANGED);
       const hashed = cloned
-        ? await sha256File(partial, signal)
-        : await copyAndHash(source, partial, { signal, maxBytes: before.size });
+        ? await this.hashLarge(partial, signal)
+        : await copyAndHash(source, partial, { signal, maxBytes: before.size, pace: this.options.pace });
       const after = await stat(source);
-      const stillInside = await folderReadPath({ path, folderRoot });
+      const stillInside = held ?? (await folderReadPath({ path, folderRoot }));
       if (
         stillInside !== source ||
         hashed.bytes !== before.size ||
@@ -505,6 +546,7 @@ export class MediaStore {
         // Windows: something may be reading the new file for a moment (a virus scanner).
         await throughLockLater(() => rename(partial, target));
       }
+      stored = true;
       return {
         ok: true,
         ...hashed,
@@ -522,6 +564,8 @@ export class MediaStore {
         },
       };
     } finally {
+      // Stopped as something went up, it is read again in its turn: once, not a second time for a twin it never had.
+      if (!stored) this.stagedLargeSizes.delete(before.size);
       if (temporary) await rm(temporary, { recursive: true, force: true }).catch(() => undefined);
     }
   }
@@ -537,9 +581,12 @@ export class MediaStore {
     signal?: AbortSignal,
     folderRoot?: string,
     scannedBytes?: number,
+    /** Drashti's own clone of it (instant/coming-media.ts): its bytes are read there, whatever becomes of the file. */
+    held?: string | null,
   ): Promise<{ ok: true; staged: StagedMedia } | { ok: false; issue: ImportIssue }> {
     const kind = mediaKindOf(path);
     const name = basename(path);
+    const bytesAt = () => (held ? Promise.resolve(held) : folderReadPath({ path, folderRoot }));
     if (!kind) {
       return {
         ok: false,
@@ -566,7 +613,7 @@ export class MediaStore {
     // A picture is judged before it is copied (Session 55, Part 5): one nothing can read is turned down, copied nowhere.
     let picture: Pick<StagedMedia, 'probe' | 'read' | 'convert'> | null = null;
     if (kind === 'image') {
-      const judged = await this.judgePicture(path, name, folderRoot);
+      const judged = await this.judgePicture(held ?? path, name, held ? undefined : folderRoot);
       if (!judged.ok) return { ok: false, issue: judged.issue };
       picture = judged.read;
     }
@@ -576,14 +623,14 @@ export class MediaStore {
     try {
       const fast =
         scannedBytes !== undefined && scannedBytes >= LARGE_MEDIA_BYTES
-          ? await this.stageNewLarge(path, scannedBytes, signal, folderRoot)
+          ? await this.stageNewLarge(path, scannedBytes, signal, folderRoot, held)
           : null;
       if (fast?.ok === false) return fast;
       if (fast) {
         hashed = { sha256: fast.sha256, bytes: fast.bytes };
         newlyStored = true;
         publication = fast.publication;
-      } else hashed = await sha256File(await folderReadPath({ path, folderRoot }), signal);
+      } else hashed = await sha256File(await bytesAt(), signal);
       if (hashed.bytes >= LARGE_MEDIA_BYTES) this.stagedLargeSizes.add(hashed.bytes);
     } catch (error) {
       if (error instanceof OutsideImportFolder) throw error;
@@ -628,7 +675,7 @@ export class MediaStore {
         let copied: { sha256: string; bytes: number };
         try {
           await copyFile(
-            await folderReadPath({ path, folderRoot }),
+            await bytesAt(),
             partial,
             constants.COPYFILE_FICLONE_FORCE | constants.COPYFILE_EXCL,
           );
@@ -637,9 +684,10 @@ export class MediaStore {
         } catch (error) {
           if (!cloneUnavailable(error)) throw error;
           await rm(partial, { force: true });
-          copied = await copyAndHash(await folderReadPath({ path, folderRoot }), partial, {
+          copied = await copyAndHash(await bytesAt(), partial, {
             signal,
             maxBytes: hashed.bytes,
+            pace: this.options.pace,
           });
         }
         // The source may change after hashing, even without changing length. Verify the actual unpublished copy
@@ -727,8 +775,34 @@ export class MediaStore {
    * ('skipped'), or a new one ('imported'). Only database work, so it can run
    * inside a group of writes.
    */
-  addStaged(staged: StagedMedia, source: MediaSource): Extract<MediaImportResult, { mediaId: string }> {
-    const result = this.addStagedMedia(staged, source);
+  addStaged(
+    staged: StagedMedia,
+    source: MediaSource,
+    /** The row it has had since it was given (instant/coming-media.ts). */
+    coming?: string,
+  ): Extract<MediaImportResult, { mediaId: string }> {
+    const own =
+      coming !== undefined &&
+      this.db
+        .prepare(
+          `SELECT 1 FROM media WHERE id = ? AND ((${COMING}) OR (missing = 1 AND path = '' AND sha256 IS NULL))`,
+        )
+        .get(coming) !== undefined
+        ? coming
+        : null;
+    const result = this.addStagedMedia(staged, source, own);
+    // In the library already, under another row: everything given the new one uses that, what is up included (its
+    // address goes on by the merge's own record).
+    if (own !== null && result.mediaId !== own) {
+      // Points set while it was copied stay, where the one it joins has none.
+      const points = this.db.prepare('SELECT markers FROM media WHERE id = ?').pluck();
+      const [set, had] = [points.get(own) as string | null, points.get(result.mediaId) as string | null];
+      if (set && !had) this.takeMarkers(result.mediaId, JSON.parse(set) as MediaMarkers);
+      recordMediaRepoint(this.db, own, result.mediaId);
+      moveMedia(this.db, own, result.mediaId);
+      this.db.prepare('DELETE FROM media WHERE id = ?').run(own);
+      this.shownChanged = true;
+    }
     const issues = [...(staged.notWhole ? [staged.notWhole] : []), ...(staged.captionIssues ?? [])];
     if (staged.captionTracks?.length) {
       if (!new VideoCaptionsRepo(this.db).put(result.mediaId, staged.captionTracks))
@@ -746,6 +820,7 @@ export class MediaStore {
   private addStagedMedia(
     staged: StagedMedia,
     source: MediaSource,
+    own: string | null,
   ): Extract<MediaImportResult, { mediaId: string }> {
     const existing = this.bySha(staged.sha256);
     const height = staged.maxHeight === undefined ? {} : { maxHeight: staged.maxHeight };
@@ -827,29 +902,41 @@ export class MediaStore {
         ...convert,
       };
     }
-    const id = randomUUID();
-    const name = readableName(this.db, staged.name, staged.kind);
-    this.db
-      .prepare(
-        `INSERT INTO media (id, kind, name, path, sha256, bytes, playable, format, source_kind, source_path, source_ref, source_imported_at, listed)
+    const id = own ?? randomUUID();
+    let name = readableName(this.db, staged.name, staged.kind);
+    if (own !== null) {
+      // Its name since it was given, which the operator may have changed.
+      name = this.db.prepare('SELECT name FROM media WHERE id = ?').pluck().get(own) as string;
+      const was = this.playsAs(own);
+      this.db
+        .prepare(
+          `UPDATE media SET path = ?, sha256 = ?, bytes = ?, playable = ?, format = ?, missing = 0,
+                  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
+        )
+        .run(staged.rel, staged.sha256, staged.bytes, playableValue(staged.probe), staged.probe.format, own);
+      if (this.playsAs(own) !== was) this.shownChanged = true;
+    } else
+      this.db
+        .prepare(
+          `INSERT INTO media (id, kind, name, path, sha256, bytes, playable, format, source_kind, source_path, source_ref, source_imported_at, listed)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        id,
-        staged.kind,
-        name,
-        staged.rel,
-        staged.sha256,
-        staged.bytes,
-        playableValue(staged.probe),
-        staged.probe.format,
-        source.kind,
-        source.path,
-        source.ref ?? null,
-        new Date().toISOString(),
-        // A page Drashti drew from a deck is the deck's, not the Media list's (migration 37).
-        source.kind === 'drashti' ? 0 : 1,
-      );
+        )
+        .run(
+          id,
+          staged.kind,
+          name,
+          staged.rel,
+          staged.sha256,
+          staged.bytes,
+          playableValue(staged.probe),
+          staged.probe.format,
+          source.kind,
+          source.path,
+          source.ref ?? null,
+          new Date().toISOString(),
+          // A page Drashti drew from a deck is the deck's, not the Media list's (migration 37).
+          source.kind === 'drashti' ? 0 : 1,
+        );
     // This publication created a row. Reusing it later, including via another staged duplicate, is no repair.
     const publication = this.publicationsByPath.get(staged.rel);
     if (publication) publication.mayRepair = false;

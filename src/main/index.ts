@@ -259,7 +259,7 @@ import { SoundRepo } from './db/media/sound';
 import { SoundLevelsKeeper } from './sound/levels';
 import { SoundPass } from './sound/sound-pass';
 import { automaticImportNotices, loadsOperatorPageAgain } from './import/work/automatic-notices';
-import { ImportService } from './import/work/import-service';
+import { ImportService, type RunFollower } from './import/work/import-service';
 import { spawnImportWorker } from './import/work/spawn-worker';
 import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/deck/leftovers';
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
@@ -664,7 +664,13 @@ import {
   rowAudioLive,
 } from '../shared/engine/state';
 import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/library/save-waits';
-import { beginMediaRepointSession, resolveMediaRepoint } from './library/media/media-repoints';
+import {
+  beginMediaRepointSession,
+  lastRepoints,
+  resolveMediaRepoint,
+  withRepoints,
+} from './library/media/media-repoints';
+import { ComingFiles } from './import/instant/coming-media';
 import { verifiedRecoveredMedia } from './media/playing/recovered-media';
 import { DeviceRepo } from './db/show/devices';
 import { NetworkService } from './network/network-service';
@@ -2441,6 +2447,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     }
   }
   const libraryDb: Db = db;
+  const mergedLastRun = lastRepoints(libraryDb);
   // Session Undo aliases never survive a restart or precede their owners/cleanup sweeps.
   beginMediaRepointSession(libraryDb);
   // The performance check's own throwaway library (never one DRASHTI_USER_DATA_DIR names) gets the placeholder
@@ -3102,7 +3109,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     fromOperator: (event) => fromOperator(event) && !simpleNow(),
     available: (id) => {
       const file = media.file(id);
-      return !!file && !file.missing && !file.deleted && existsSync(join(mediaDir, file.path));
+      return (
+        !!file && file.path !== '' && !file.missing && !file.deleted && existsSync(join(mediaDir, file.path))
+      );
     },
     changed: (edit) => {
       const cue = engine.current.videoCue;
@@ -3549,6 +3558,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   );
   /** The owner's openings (opening/openings.ts): null but on the computer that has their folder. */
   let openings: OpeningsHere.Openings | null = null;
+  /** Files that have their rows and play while their import goes on (import/instant): set once imports can be. */
+  let coming: ComingFiles | null = null;
   const serveMedia = async (request: Request) => {
     const started = performance.now();
     if (mediaDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, mediaDelayMs));
@@ -3556,8 +3567,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       mediaDir,
       // Deleted from the library (Session 26a): a missing file, except while it is up (it stays until changed).
       lookup: (id) => {
-        const found = media.file(id);
+        // Merged into the row that had its bytes already, as it played: its address goes on.
+        const found = media.file(id) ?? media.file(resolveMediaRepoint(libraryDb, id));
         return found?.deleted && !mediaUpNow(engine.current).has(id) ? { ...found, missing: true } : found;
+      },
+      coming: {
+        fileOf: (id) => coming?.fileOf(id) ?? Promise.resolve(null),
+        stillOf: (id) => coming?.stillOf(id) ?? Promise.resolve(null),
       },
       selectedThumbnail: (id) => videoEdits.thumbnailOf(id),
       sharpened: (sha256, step) => sharpened.relativePath(sha256, step),
@@ -4650,7 +4666,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       },
     },
   });
-  const saved = startup.putBack;
+  const saved = startup.putBack && withRepoints(startup.putBack, mergedLastRun);
   // A passage fits where the live Look shows it: audience and key and fill groups, and the stream's lower third. Before
   // the show is put back: a verse up in pieces is cut in the same pieces again, and comes back (alpha.31).
   passageTargets = () => fitTargets(engine.snapshot().state.look, screenRepo.groupIds(), streamLowerThird());
@@ -6011,6 +6027,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
             : deckAnimations,
     // No deck's movie is made while the stream is on air or recording (Session 54, C2; Session 50's rule).
     onAir: () => streaming.inUse() || testOnAir,
+    // As PDFs are drawn (pdfPictures): several files at once only while nothing is up, on air or recording.
+    wide: () => !(streaming.inUse() || testOnAir) && nothingUp(engine.current.layers),
     playsHevc: () => hevc.wait(),
     // HEVC's other kinds, as the window said with its answer (Session 60, x36), read as the import starts.
     hevcKinds: () => hevc.kinds,
@@ -6022,6 +6040,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     running: leaveCopyingToImports(libraryDb),
     onProgress: (progress) => {
       sendToOperator(IPC.library.importProgress, progress);
+    },
+    coming: (runId, paths) => coming?.forRun(runId, paths) ?? Promise.resolve([]),
+    onUnfinished: (runId, paths, cancelled) => {
+      void coming?.unfinished(runId, paths, cancelled);
     },
     onWrote: (wrote) => {
       perfWatch?.note('import wrote a presentation');
@@ -6073,6 +6095,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       const items = report?.items ?? [];
       const lists = items.flatMap(({ target }) => (target?.kind === 'playlist' ? [target.id] : []));
       if (lists.length > 0) log.info(playlistLine('brought in or kept by an import', lists));
+      if (run) void coming?.settle(run.id, items, run.status === 'cancelled');
       if (loadedBooks(report)) {
         sendToOperator(IPC.playlists.changed, { at: Date.now() });
         network?.hint('playlists');
@@ -6968,6 +6991,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return null;
   });
 
+  let rowsGiven: Promise<void> = Promise.resolve();
   const importPaths = async (rawPaths: unknown, rawOptions: unknown): Promise<ImportResult> => {
     const asked = importPathsOf(rawPaths);
     const options = importOptionsSchema.safeParse(rawOptions ?? {});
@@ -6977,7 +7001,22 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       return { ok: false, message: 'Import needs full file paths.' };
     // Simple Mode keeps its own formats and conflict policy. A retried link can carry the 1080p cap.
     const simpleOptions = { ...SIMPLE_IMPORT, maxVideoHeight: options.data.maxVideoHeight };
-    return imports.start(asked.paths, mode === 'simple' ? simpleOptions : options.data);
+    // Their rows first, a moment's work; each import begins in the order it was asked for.
+    imports.ready();
+    const rows = rowsGiven.then(() =>
+      coming?.take(asked.paths, (rows) => {
+        sendToOperator(IPC.library.coming, { rows, notes: coming?.views() ?? [] });
+      }),
+    );
+    rowsGiven = rows.then(
+      () => undefined,
+      () => undefined,
+    );
+    await rowsGiven;
+    const result = await imports.start(asked.paths, mode === 'simple' ? simpleOptions : options.data);
+    // What became of the rows given ahead is written before the window hears that it is over.
+    await coming?.settled;
+    return result;
   };
 
   // ---- IPC ----------------------------------------------------------------
@@ -9732,15 +9771,68 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
   // ---- Smart playlists (Session 26c): a playlist that follows a folder on the computer ----
   /** A folder's files, brought in by themselves: the smart playlists' and the drop folder's. */
-  const importFromFolder = async (paths: string[], options: ImportOptions): Promise<FolderImport> => {
-    const result = await imports.start(paths, options);
+  const importFromFolder = async (
+    paths: string[],
+    options: ImportOptions,
+    follow?: RunFollower,
+  ): Promise<FolderImport> => {
+    const result = await imports.start(paths, options, undefined, follow);
     return result.ok ? { ok: true, runId: result.run.id } : result;
   };
+  const smartWrite = sourceWrite(libraryDb, () => imports.giveWay(), 30_000);
+  const comingFiles = new ComingFiles({
+    db: libraryDb,
+    mediaDir,
+    write: (write) => smartWrite({ signal: new AbortController().signal, allowed: () => !quitting }, write),
+    importFiles: (paths, options) => {
+      void imports.start(paths, options).then((result) => {
+        if (result.ok) importNotice({ runId: result.run.id });
+      });
+    },
+    freeBytes: () => diskFreeBytes(mediaDir),
+    up: (mediaId) => mediaUpNow(engine.drawn).has(mediaId),
+    changed: () => {
+      engine.refreshFiles();
+      libraryChanged(true, []);
+    },
+    said: (notes) => {
+      sendToOperator(IPC.library.coming, { rows: [], notes });
+    },
+    goneWhileUp: (mediaId) => {
+      const name = media.kindAndName(mediaId)?.name ?? 'The file that is up';
+      log.warn(`A file up went away before it was copied: ${mediaId}`);
+      sendToOperator(IPC.app.notice, {
+        text: `“${name}” went away before Drashti had copied it (its drive taken out?). The screens keep its last picture until you put something else up. Put the drive back and it goes on.`,
+      });
+    },
+    readyAgain: (mediaId, failed) => {
+      engine.refreshFiles();
+      // Pages that stopped at it load it again out of sight, its last picture staying until then.
+      const ready = failed ? { mediaId } : { mediaId, kind: 'repair' as const };
+      for (const win of BrowserWindow.getAllWindows())
+        if (!win.isDestroyed()) sendToPage(win, IPC.output.mediaReady, ready);
+    },
+    log: (line) => {
+      log.info(line);
+    },
+  });
+  coming = comingFiles;
+  void comingFiles.start();
+  stops.add('files on their way', () => {
+    comingFiles.stop();
+  });
   const smartFolders = new SmartFolders({
     db: libraryDb,
     playlists,
     turn: () => libraryTurns.turn(),
+    write: (allowed, write) => smartWrite({ signal: new AbortController().signal, allowed }, write),
     importFiles: importFromFolder,
+    rowsAtOnce: (paths) => comingFiles.take(paths),
+    rowsSettled: () => comingFiles.settled,
+    importSoon: () => {
+      imports.ready();
+    },
+    cameSoFar: (runId, from) => importRepo.items(runId, from),
     report: (runId) => importRepo.report(runId),
     freeBytes: () => diskFreeBytes(mediaDir),
     importNotice,
@@ -9950,6 +10042,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       ? importPaths(paths, options)
       : { ok: false as const, message: 'Only the operator window can import.' },
   );
+  handle(IPC.library.comingNotes, (e) => (fromOperator(e) ? (coming?.views() ?? []) : []));
   handle(IPC.library.cancelImport, (e, runId) => {
     const parsed = runIdSchema.safeParse(runId);
     return fromOperator(e) && parsed.success ? imports.cancel(parsed.data) : false;
@@ -9958,7 +10051,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   handle(IPC.library.pickImportPaths, async (e, kind) => {
     if (!fromOperator(e) || !operatorWindow) return [];
     // Add files…, a folder, the Audio panel's sounds (Session 44) or Add a video…'s videos (8 Dec 2026, item 6).
-    const picked = await dialog.showOpenDialog(operatorWindow, importPickerOptions(kind, mode));
+    const picking = dialog.showOpenDialog(operatorWindow, importPickerOptions(kind, mode));
+    imports.ready();
+    const picked = await picking;
     return picked.canceled ? [] : picked.filePaths;
   });
   handle(IPC.library.relinkMedia, async (e, ids) => {
@@ -10031,6 +10126,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (!from || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) {
       return { ok: false as const, message: 'This window cannot keep still frames.' };
     }
+    if (await coming?.keepStill(mediaId, jpeg)) return { ok: true as const };
     const file = media.file(mediaId);
     if (!file?.sha256 || file.missing) return { ok: false as const, message: 'That media item has no file.' };
     return saveStill(mediaDir, file.sha256, jpeg);
@@ -10250,7 +10346,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // its sound played on, never taken off, nobody told): taken off as one whose picture cannot be drawn (its sound with
   // it; on the slide, paused; the box off), said by its name and where it failed, and logged with the error's kind,
   // after a short wait; unless a GPU process stopped then, whose videos load again by themselves.
-  handle(IPC.media.cannotPlay, (e, mediaId, startedAt, code, words) => {
+  handle(IPC.media.cannotPlay, async (e, mediaId, startedAt, code, words) => {
     const screenId = manager.screenIdFor(e.sender.id);
     const where: CannotPlayWhere | null =
       screenId !== undefined
@@ -10263,6 +10359,12 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (where === null || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) return null;
     if (typeof startedAt !== 'number' || !Number.isFinite(startedAt)) return null;
     if (typeof code !== 'number' || typeof words !== 'string') return null;
+    // Its drive taken out before it was copied: said by its row and to the operator; its last picture stays up, never
+    // black (import/instant/coming-media.ts). First: its row reads as missing by now.
+    if (await comingFiles.lostNow(mediaId)) {
+      log.warn(`A video stopped as its file went: ${mediaId}; its last picture stays up`);
+      return null;
+    }
     const file = media.kindAndName(mediaId);
     if (file?.kind !== 'video') return null;
     // A screen's new word: a drawing it said before is not this one's (a22-halldrop's re-review, MUST-4).

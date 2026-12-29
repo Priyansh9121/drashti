@@ -96,6 +96,8 @@ import {
   sameSlidesAnywhere,
   type SlideMiddleRow,
 } from '../rows/rows';
+import { ComingRows, useComing } from '../rows/ComingRows';
+import { useComingNote } from '../../library/import/coming-store';
 import { NumbersBefore, SlideRow } from '../rows/SlideRow';
 import { PresentationPreparing, TrimPreparing } from '../rows/PreparingMark';
 import { slideRowAt, type SlideRowAt } from '../rows/slide-order';
@@ -442,9 +444,20 @@ export function ItemBody({
       {/* Session 50: “Converting…” while Drashti converts it; it cannot go live until then either way. */}
       {item.kind === 'media' &&
         (item.missing ? <MissingBadge /> : problem && <CannotPlayBadge mediaId={item.mediaId} />)}
+      {item.kind === 'media' && <NotCopiedBadge mediaId={item.mediaId} />}
       {liveBadge}
     </span>
   );
+}
+
+/** A file that could not be copied yet (alpha.33), and why; nothing while its copying goes well. */
+function NotCopiedBadge({ mediaId }: { mediaId: string }) {
+  const note = useComingNote(mediaId);
+  return note ? (
+    <Badge tone="warning" data-testid="item-not-copied" title={note}>
+      Not copied
+    </Badge>
+  ) : null;
 }
 
 /** How following the folder goes, in words. */
@@ -1356,6 +1369,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       ),
     [items, byFolder, view, shownFolder],
   );
+  const onTheirWay = useComing(openId, byFolder ? shownFolder : null);
   const rowIds = useMemo(() => rows.map((r) => r.item.id), [rows]);
   useListMotion(listRef, rowIds, `${openId}:${shownFolder}`, 'data-item-row');
   useCascade31(listRef, `${openId}:${shownFolder}`);
@@ -2042,7 +2056,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             lineAt === index ? 'before' : lineAt === end.at && row === rows.length - 1 ? 'after' : undefined;
           if (renaming === item.id && item.kind === 'header')
             return (
-              <li key={item.id} data-item-index={index} className="py-0.5">
+              <li key={item.id} data-item-index={index} data-item-kind="header" className="py-0.5">
                 <RenameField
                   value={item.label}
                   label="Header"
@@ -2104,6 +2118,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             />
           );
         })}
+        <ComingRows playlistId={openId} coming={onTheirWay} />
         {/* A read that failed is said, with Try again (Session 39): never "empty" when it may not be. */}
         {items.length === 0 && itemsUnread && (
           <li>
@@ -2111,14 +2126,14 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           </li>
         )}
         {/* A folder that holds only folders (Session 44): they are listed with the playlists. */}
-        {rows.length === 0 && items.length > 0 && byFolder && (
+        {rows.length === 0 && onTheirWay.length === 0 && items.length > 0 && byFolder && (
           <li data-testid="folder-only-folders">
             <EmptyState icon={Folder} title="No files of its own here" compact>
               What this folder holds is in its folders, listed with the playlists.
             </EmptyState>
           </li>
         )}
-        {items.length === 0 && !itemsUnread && !opening && (
+        {items.length === 0 && onTheirWay.length === 0 && !itemsUnread && !opening && (
           <li
             className={cx(
               'rounded-lg border border-dashed',

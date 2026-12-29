@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { availableParallelism } from 'node:os';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { formatBytes } from '../../../shared/words/format';
@@ -72,6 +73,7 @@ import { TRANSLIT_STYLES, type TranslitStyle } from '../../../shared/words/trans
 import { unreadPictureWords } from '../../../shared/video-and-sound/media';
 import { playIssues } from '../media/probe';
 import { extOf, formatOf, type ScannedFile, scanPaths } from '../files/scan';
+import type { ComingFile } from './protocol';
 import { folderReadPath, OutsideImportFolder } from '../files/folder-containment';
 import type { DrawPdf, PicturesResult } from '../../../shared/slides/pictures';
 import { pictureSourceOf } from '../../../shared/slides/pictures';
@@ -221,6 +223,15 @@ export interface PipelineContext {
   ffmpeg?: string | null;
   /** Whether the stream is on air or recording now: then no deck's movie is made (Session 50's rule). */
   onAir?: () => Promise<boolean>;
+  /**
+   * Whether files may be read and copied several at once now (alpha.33): only while nothing is up and the stream is
+   * neither on air nor recording. Left out: one after the other, always.
+   */
+  wide?: () => Promise<boolean>;
+  /** Files that have their rows already, and play from where they lie (instant/coming-media.ts). */
+  coming?: readonly ComingFile[];
+  /** Told as files are in the library, with what the report says of each: a followed folder's join one by one. */
+  onCame?: () => void;
   /** Free space on a folder's disk, as a deck's bake sees it (tests only; default: the disk's own). */
   freeBytes?: (dir: string) => number;
   /**
@@ -415,6 +426,10 @@ export function readabilityIssues(input: NewPresentation): ImportIssue[] {
   return out;
 }
 
+/** So many files are read and copied at once where nothing is up; the disk's own speed says it of large ones. */
+const FILES_AT_ONCE = Math.min(4, Math.max(2, Math.floor(availableParallelism() / 2)));
+const LOOK_AHEAD_MS = 100;
+
 const sortForImport = (files: readonly ScannedFile[]) =>
   files
     .map((file, i) => ({ file, i }))
@@ -560,6 +575,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   const batch = new BatchWriter(ctx.db, {
     budgetMs: ctx.batchBudgetMs ?? 250,
     ...(ctx.holdingLock ? { holding: ctx.holdingLock } : {}),
+    ...(ctx.onCame ? { came: ctx.onCame } : {}),
     ...(ctx.batchClocks ?? {}),
   });
   const commit = () => {
@@ -585,6 +601,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     commit();
     await ctx.way.give();
   };
+  /** How many files may be read and copied at once now. */
+  const atOnce = async (): Promise<number> => ((await ctx.wide?.()) === true ? FILES_AT_ONCE : 1);
   const totals = emptyTotals();
   const every = ctx.progressEveryMs ?? 100;
   let lastProgress = 0;
@@ -706,44 +724,55 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
    */
   const openedFor = (where: Where) => [...where.nearby, ...chosenFolders()].map(shareOf);
 
-  /** Find each media file a document names and copy it into the media folder (no database work). */
+  /** Find a media file a document names and copy it into the media folder (no database work). */
+  const stageOne = async (ref: ParsedMediaRef, where: Where): Promise<Staged> => {
+    const found = resolveMedia(ref.originalPath, {
+      nearby: where.nearby,
+      opened: openedFor(where),
+      byName: where.mediaByName,
+    });
+    if (!found) return { ref, staged: null, issue: null };
+    const source = await referenceFile(found.path);
+    try {
+      await folderReadPath(source);
+    } catch (error) {
+      if (!(error instanceof OutsideImportFolder)) throw error;
+      skippedOutside(found.path, formatOf(found.path), error.message);
+      return {
+        ref,
+        staged: null,
+        issue: { severity: 'warning', code: 'outside-import-folder', message: error.message, fix: null },
+      };
+    }
+    const stage = await ctx.media.stage(found.path, undefined, ctx.signal, source.folderRoot);
+    // Cancelled while it was read: the song is not kept without it, nor the file called unreadable.
+    if (!stage.ok) ctx.signal?.throwIfAborted();
+    return stage.ok ? { ref, staged: stage.staged, issue: null } : { ref, staged: null, issue: stage.issue };
+  };
+
+  /**
+   * Each media file a document names, in its order; several at once where they may be (alpha.33): a deck's 67 pages one
+   * after the other took an older Mac most of its import.
+   */
   const stageMedia = async (refs: readonly ParsedMediaRef[], where: Where): Promise<Staged[]> => {
     if (refs.length === 0) return [];
     // Never keep a group of writes (and its lock) open while copying media.
     commit();
+    const t = performance.now();
     const out: Staged[] = [];
-    for (const ref of refs) {
-      const t = performance.now();
-      const found = resolveMedia(ref.originalPath, {
-        nearby: where.nearby,
-        opened: openedFor(where),
-        byName: where.mediaByName,
-      });
-      if (!found) {
-        out.push({ ref, staged: null, issue: null });
-        continue;
+    const left = refs.entries();
+    const some = async (_: unknown, nth: number) => {
+      for (const [at, ref] of left) {
+        out[at] = await stageOne(ref, where);
+        // Something went up meanwhile: the first goes on alone.
+        if (nth > 0 && (await atOnce()) === 1) return;
       }
-      const source = await referenceFile(found.path);
-      try {
-        await folderReadPath(source);
-      } catch (error) {
-        if (!(error instanceof OutsideImportFolder)) throw error;
-        skippedOutside(found.path, formatOf(found.path), error.message);
-        out.push({
-          ref,
-          staged: null,
-          issue: { severity: 'warning', code: 'outside-import-folder', message: error.message, fix: null },
-        });
-        continue;
-      }
-      const stage = await ctx.media.stage(found.path, undefined, ctx.signal, source.folderRoot);
-      // Cancelled while it was read: the song is not kept without it, nor the file called unreadable.
-      if (!stage.ok) ctx.signal?.throwIfAborted();
-      time('media', t);
-      out.push(
-        stage.ok ? { ref, staged: stage.staged, issue: null } : { ref, staged: null, issue: stage.issue },
-      );
-    }
+    };
+    const most = refs.length > 1 ? await atOnce() : 1;
+    // All have ended before a failure is told: nothing goes on copying behind the next file.
+    const ends = await Promise.allSettled(Array.from({ length: Math.min(most, refs.length) }, some));
+    time('media', t);
+    for (const end of ends) if (end.status === 'rejected') throw end.reason;
     return out;
   };
 
@@ -2206,13 +2235,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     // imports retain their batching: one commit per short file was much slower on Windows.
     if (file.size >= LARGE_MEDIA_BYTES) commit();
     const t = performance.now();
-    const stage = await ctx.media.stage(
-      file.path,
-      ctx.options.maxVideoHeight,
-      ctx.signal,
-      file.folderRoot,
-      file.size,
-    );
+    const early = ahead.get(file);
+    const read = await early?.stage;
+    ahead.delete(file);
+    const stage = read && (read.ok || !early?.stop.signal.aborted) ? read : await stageFile(file);
     if (!stage.ok) ctx.signal?.throwIfAborted();
     time('media', t);
     if (!stage.ok) {
@@ -2222,7 +2248,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const at = position++;
     batch.write(
       () => {
-        const result = ctx.media.addStaged(stage.staged, { kind: 'media', path: file.path });
+        const result = ctx.media.addStaged(
+          stage.staged,
+          { kind: 'media', path: file.path },
+          comingOf(file)?.id,
+        );
         const item: NewImportItem = {
           sourcePath: where.sourcePath,
           format: 'media',
@@ -2247,6 +2277,49 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         },
       },
     );
+  };
+
+  const coming = new Map(
+    (ctx.coming ?? []).flatMap((c) =>
+      [c.path, ...(c.held ? [c.held] : [])].map((path) => [resolve(path), c]),
+    ),
+  );
+  const comingOf = (file: ScannedFile) => coming.get(resolve(file.path));
+  const stageFile = (file: ScannedFile, signal = ctx.signal) =>
+    ctx.media.stage(
+      file.path,
+      ctx.options.maxVideoHeight,
+      signal,
+      file.folderRoot,
+      file.size,
+      comingOf(file)?.held,
+    );
+  /**
+   * Media files read and copied before their turn (alpha.33); each is written to the library in its turn. One stopped
+   * as something went up is read again then.
+   */
+  const ahead = new Map<ScannedFile, { stage: ReturnType<typeof stageFile>; stop: AbortController }>();
+  /**
+   * Begins the next of `files` after `at`, so that with the one whose turn it is as many go at once as may now; with
+   * something up, only that one goes on.
+   */
+  const lookAhead = async (files: readonly ScannedFile[], at: number, over: AbortSignal) => {
+    const most = await atOnce();
+    if (over.aborted) return;
+    if (most === 1) {
+      for (const [file, { stop }] of ahead) if (file !== files[at]) stop.abort();
+      return;
+    }
+    for (const file of files.slice(at + 1, at + most)) {
+      if (file.format !== 'media' || ahead.has(file)) continue;
+      const going = [...ahead.keys()].reduce((sum, { size }) => sum + size, files[at]?.size ?? 0);
+      if (!ctx.media.takesBeside(file.size, going)) return;
+      const stop = new AbortController();
+      const stage = stageFile(file, ctx.signal ? AbortSignal.any([ctx.signal, stop.signal]) : stop.signal);
+      // What went wrong with it is told in its turn.
+      stage.catch(() => undefined);
+      ahead.set(file, { stage, stop });
+    }
   };
 
   const docsIndex = (files: readonly ScannedFile[]) => {
@@ -2678,7 +2751,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       });
     }
 
-    const files = sortForImport(scan.files);
+    // A followed folder's files are taken in the folder's own order: each joins its playlist as soon as it is in.
+    const files =
+      ctx.options.automatic && scan.files.every(({ format }) => format === 'media' || format === 'pictures')
+        ? scan.files
+        : sortForImport(scan.files);
     // "Song.txt" beside "song.txt", as a stick from Linux has them: two files, though a playlist may name either.
     const seen = new Set<string>();
     const twins = new Set<string>();
@@ -2692,7 +2769,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     let status: ImportRunStatus = ctx.signal?.aborted ? 'cancelled' : 'done';
     progress('importing', 0, total, null, true);
     ctx.way?.loop(true);
-    for (const file of files) {
+    for (const [at, file] of files.entries()) {
       if (ctx.isCancelled?.()) {
         status = 'cancelled';
         break;
@@ -2704,6 +2781,15 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       if (written.byPath.has(key) && !twins.has(key)) {
         done++;
         continue;
+      }
+      const over = new AbortController();
+      let looking: ReturnType<typeof setInterval> | undefined;
+      if (ctx.wide && (ahead.size > 0 || files[at + 1]?.format === 'media')) {
+        const look = () => lookAhead(files, at, over.signal);
+        await look();
+        // Again as it goes: large ones join once the first of them says how fast the disk is, and stop as something
+        // goes up.
+        looking = setInterval(() => void look(), LOOK_AHEAD_MS);
       }
       try {
         await importOne(file, where);
@@ -2722,6 +2808,9 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             basename(file.path),
             `Could not import this file. ${unread(file, error)}`,
           );
+      } finally {
+        over.abort();
+        clearInterval(looking);
       }
       done++;
       if (file.format === 'kirtan-bundle' && (ctx.signal?.aborted || ctx.isCancelled?.())) {
@@ -2753,6 +2842,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     }
     progress('finished', done, total, null, true);
   } finally {
+    // Read before their turn, which never came (cancelled): nothing names them, so they do not stay on the disk.
+    for (const { stage } of ahead.values()) await ctx.media.letGo(await stage.catch(() => null));
     // Whatever happens, never leave a group of writes open: files written so far are whole
     // (each is its own savepoint), so they are kept.
     if (batch.isOpen) commit();

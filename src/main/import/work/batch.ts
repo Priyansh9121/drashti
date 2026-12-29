@@ -52,6 +52,7 @@ export class BatchWriter {
   private readonly budgetMs: number;
   private readonly now: () => number;
   private readonly holding: ((on: boolean) => void) | undefined;
+  private readonly came: (() => void) | undefined;
   /** Writes under way that hold the lock (a group, or one item's retry): said held at the first, let go at the last. */
   private holds = 0;
   private readonly cpu: () => number;
@@ -77,6 +78,8 @@ export class BatchWriter {
        * normal priority on Windows meanwhile, lock-priority.ts).
        */
       holding?: (on: boolean) => void;
+      /** Told after each group that is in the library (its items' own `committed` first). */
+      came?: () => void;
       /** This process's processor time so far (ms; tests give their own). */
       cpu?: () => number;
     } = {},
@@ -84,6 +87,7 @@ export class BatchWriter {
     this.budgetMs = options.budgetMs ?? 250;
     this.now = options.now ?? (() => performance.now());
     this.holding = options.holding;
+    this.came = options.came;
     this.cpu = options.cpu ?? processCpuMs;
     this.quietFrom = { at: this.now(), cpu: this.cpu() };
   }
@@ -225,5 +229,6 @@ export class BatchWriter {
       return;
     }
     for (const item of group) item.committed?.(item.result);
+    this.came?.();
   }
 }

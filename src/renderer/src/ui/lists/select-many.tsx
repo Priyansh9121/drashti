@@ -115,8 +115,9 @@ export function useBoxSelect({
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
     const el = list.current;
     if (!el || e.button !== 0 || !emptyPlace(el, e.target)) return;
-    // No text is selected, and the keyboard comes to the list (Cmd-A, Delete).
+    // No text is selected, nor stays so, and the keyboard comes to the list (Cmd-A, Delete).
     e.preventDefault();
+    document.getSelection()?.removeAllRanges();
     el.focus({ preventScroll: true });
     const point = (x: number, y: number) => ({
       x: Math.min(Math.max(x - el.getBoundingClientRect().left + el.scrollLeft, 0), el.scrollWidth),
