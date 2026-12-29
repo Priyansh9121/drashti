@@ -116,8 +116,8 @@ describe('the displays watched', () => {
 
 it('a 1920 × 1080 laptop at 175 %, which Chromium has as 1098 × 618 points, is named and known by its own size', () => {
   const bounds = { x: 0, y: 0, width: 1098, height: 618 };
-  const display = { id: 1, label: '', bounds, workArea: bounds, size: bounds, scaleFactor: 1.75 } as Display;
-  const d = toDisplayInfo(display, 1, 'win32');
+  const display = { id: 1, label: '', bounds, workArea: bounds, size: bounds, scaleFactor: 1.75 };
+  const d = toDisplayInfo(display as unknown as Display, 1, 'win32');
   expect([d.pixelWidth, d.pixelHeight, d.key.pixelWidth, d.key.pixelHeight]).toEqual([
     1920, 1080, 1920, 1080,
   ]);

@@ -164,7 +164,7 @@ class FillingWindow extends WindowsWindow {
     this.own = own;
     this.maximized = true;
   }
-  isMinimized = () => this.minimized;
+  override isMinimized = () => this.minimized;
   isDestroyed = () => false;
   unmaximize = () => {
     this.maximized = false;

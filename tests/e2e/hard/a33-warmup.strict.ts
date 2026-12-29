@@ -267,7 +267,11 @@ async function unlikeAtRest(
       }
       await wait(500);
       const rest = await look();
-      const wrong = taken.flatMap(({ pixels, across }, n) => {
+      type Differs = Partial<Record<'left' | 'top' | 'right' | 'bottom' | 'most', number>> & {
+        n: number;
+        size?: true;
+      };
+      const wrong = taken.flatMap(({ pixels, across }, n): Differs[] => {
         if (pixels.length !== rest.pixels.length) return [{ n, size: true }];
         let [left, top, right, bottom, most] = [Infinity, Infinity, -1, -1, 0];
         for (let i = 0; i < pixels.length; i += 1) {
