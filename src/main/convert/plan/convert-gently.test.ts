@@ -5,7 +5,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { type Db, openDatabase } from '../../db/base/database';
-import { type ConvertDeps, ConvertService } from './convert-service';
+import { type ConvertDeps, ConvertService, type CopyOptions } from './convert-service';
 import { convertArgs, type ConvertTarget, type MediaInfo } from './plan';
 
 /*
@@ -212,3 +212,36 @@ it('a drive pulled out while a part is saved to it ends that save alone: nothing
     process.off('uncaughtException', broke);
   }
 }, 15_000);
+
+it.each(['a conversion', 'a lighter copy'])(
+  'a save somebody asked for never waits for %s Drashti makes by itself, which begins again after it',
+  async (what) => {
+    const converting = start({ gently: () => true, saveBusy: () => null });
+    const copy = (name: string, more: Partial<CopyOptions>) =>
+      converting.saveCopy(join(dir, 'a.mov'), join(dir, name), INFO, {
+        args: (tmp) => ['-i', join(dir, 'a.mov'), tmp],
+        lengthMs: 1000,
+        ...more,
+      });
+    const lighter =
+      what === 'a lighter copy'
+        ? copy('Placeholder lighter.mp4', { waitForShow: true, background: true })
+        : null;
+    if (!lighter) converting.convertImported(imported('a'));
+    const long = await begun(1);
+    // An editor's waveform, say, waits its turn as before.
+    const other = copy('Placeholder other.mp4', { waitForShow: true });
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(long.kill).not.toHaveBeenCalled();
+    const trim = copy('Placeholder trim.mp4', { waitForPlaying: true });
+    await vi.waitFor(() => expect(long.kill).toHaveBeenCalledOnce(), { timeout: 3000 });
+    long.close(null);
+    (await begun(2)).close(0);
+    (await begun(3)).close(0);
+    for (const { done } of [other, trim]) await expect(done).resolves.toMatchObject({ ok: true });
+    (await begun(4)).close(0);
+    if (lighter) await expect(lighter.done).resolves.toMatchObject({ ok: true });
+    else await vi.waitFor(() => expect(converting.list()[0]?.state).toBe('done'));
+  },
+  15_000,
+);

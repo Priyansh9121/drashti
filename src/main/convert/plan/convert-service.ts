@@ -883,9 +883,15 @@ export class ConvertService {
   /** Stop an attempt as soon as the show, stream or recording starts. */
   activityChanged(): void {
     const { running } = this;
-    if (running && this.pauseForActivity(running, true) === null && running.alone && this.deps.gently?.()) {
-      running.alone.back = true;
-      if (running.child) letGo(running.child);
+    if (running && this.pauseForActivity(running, true) === null) {
+      if (running.job.byItself && this.saveReady()) {
+        running.stop = 'wait';
+        if (running.child) letGo(running.child);
+        running.preparing?.abort();
+      } else if (running.alone && this.deps.gently?.()) {
+        running.alone.back = true;
+        if (running.child) letGo(running.child);
+      }
     }
     const file = this.runningFile;
     if (file && this.pauseForActivity(file, file.job.waitForShow) === null && this.onOne(file.job))
@@ -905,11 +911,20 @@ export class ConvertService {
     return this.jobs.find((j) => j.state === 'waiting' && (this.heldUntil.get(j.id) ?? 0) <= now);
   }
 
+  /** Whether a save somebody asked for (Trim on a row, Edit Video's Save, Export clip…, Combine videos…) may go now. */
+  private saveReady(): boolean {
+    return (
+      this.files.some(({ waitForShow }) => waitForShow === 'playing') && this.waitFor('playing') === null
+    );
+  }
+
   /**
    * A song's shape is read slowly, minutes for a long recording: it gives way at once to whatever else may go now, and
-   * begins again after it. Each is asked as watch and nextFile ask it, so what stopped the song is what goes.
+   * begins again after it. Each is asked as watch and nextFile ask it, so what stopped the song is what goes. A video's
+   * lighter copy, hours on one core, gives way only to a save somebody asked for (alpha.33).
    */
   private givesWay(job: FileJob): boolean {
+    if (turnOf(job) === 1) return this.saveReady();
     return (
       turnOf(job) === 2 &&
       ((this.waitFor(true) === null && this.readyJob() !== undefined) ||
@@ -963,7 +978,9 @@ export class ConvertService {
       return;
     }
     const next = this.jobs.find((j) => j.state === 'waiting');
-    if (!next || busy) {
+    // The timer looks again for one that still waits its moment.
+    const ready = this.readyJob();
+    if (!next || busy || ((!ready || ready.byItself) && this.saveReady())) {
       if (next && next.note !== busy) {
         for (const j of this.jobs) if (j.state === 'waiting') j.note = busy;
         this.changed();
@@ -974,8 +991,6 @@ export class ConvertService {
       if (!next && !busy && !this.runningFile && now >= this.sweepFrom) void this.reread?.step(now);
       return;
     }
-    // The timer looks again.
-    const ready = this.readyJob();
     if (!ready) return;
     this.heldUntil.delete(ready.id);
     void this.run(ready).catch((error: unknown) => {
