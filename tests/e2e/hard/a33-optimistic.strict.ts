@@ -489,6 +489,8 @@ test('the operator’s lists and switches change at once, and go back when Main 
     if (moved.length !== 2) wrong.push(`a level went ${moved.join(', ')}`);
 
     await chooseMenuItem(app, 'appearance-window');
+    // One colour chosen: Follow the computer, chosen from the start, has no star.
+    await win.getByTestId('appearance-dialog').locator('[data-choice="s55"]').click();
     const star = win.getByTestId('appearance-dialog').getByTestId('appearance-favourite');
     const STAR = '[data-testid="appearance-favourite"]';
     await expect(star).toHaveAttribute('aria-pressed', 'false');
