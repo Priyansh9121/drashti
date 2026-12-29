@@ -213,6 +213,7 @@ function chipHere(): Own | null {
     chips.set('', own);
   }
   return ours(chips, own, (gone) => {
+    if ((gone as Own).lost()) tries--;
     (gone as Own).letGo();
   });
 }

@@ -15,6 +15,8 @@ let letGo: typeof LetGo;
 let store: typeof Store;
 /** What moves on the page, by the selector it is found with. */
 let moving: string | null = null;
+/** The page's canvases, each told that the graphics chip was taken from it. */
+let lost: (() => void)[] = [];
 /** The pictures made, by name, as often as they were. */
 let made: string[] = [];
 
@@ -22,9 +24,20 @@ beforeEach(async () => {
   vi.useFakeTimers();
   moving = null;
   made = [];
+  lost = [];
   vi.stubGlobal('document', {
     querySelector: (wanted: string) => (moving !== null && wanted.includes(moving) ? {} : null),
-    createElement: () => ({ width: 0, height: 0, getContext: () => ({}) }),
+    createElement: () => {
+      const canvas = {
+        width: 0,
+        height: 0,
+        getContext: () => ({}),
+        addEventListener: (what: string, tell: () => void) => {
+          if (what === 'contextlost') lost.push(tell.bind(canvas));
+        },
+      };
+      return canvas;
+    },
   });
   vi.resetModules();
   [ahead, kit, letGo, store] = await Promise.all([
@@ -195,6 +208,36 @@ describe('what an animated timer was drawn from', () => {
     down();
     vi.advanceTimersByTime(MINUTE + 10_000);
     expect(shared).toMatchObject({ width: 0, height: 0 });
+  });
+
+  it('is made anew once the graphics chip was taken away, for then every canvas is empty: once, up or not', () => {
+    letGo.holdShow(a, vi.fn());
+    const own = new Map<string, unknown>();
+    const make = vi.fn(() => ({ parts: [{ pic: kit.sheet(100, 100)[0] }] }));
+    const draw = () => {
+      frame(a, 'digit 1', 'digit 2');
+      store.drawnBy(a, () => {
+        kit.kept(own, 'one', 4, make);
+      });
+    };
+    frame(b, 'made ready');
+    draw();
+    draw();
+    expect(made).toEqual(['made ready', 'digit 1', 'digit 2']);
+    expect(make).toHaveBeenCalledOnce();
+    const [first, ...others] = lost;
+    first?.();
+    draw();
+    // The others say so only now: what was made since is whole.
+    for (const tell of others) tell();
+    draw();
+    expect(made).toEqual(['made ready', 'digit 1', 'digit 2', 'digit 1', 'digit 2']);
+    expect(make).toHaveBeenCalledTimes(2);
+    expect(has('made ready')).toEqual([]);
+    // And again, should it be taken away once more.
+    lost.at(-1)?.();
+    draw();
+    expect(make).toHaveBeenCalledTimes(3);
   });
 
   it('leaves the page alone once nothing is left to let go', () => {

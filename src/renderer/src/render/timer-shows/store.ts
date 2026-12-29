@@ -126,6 +126,23 @@ export function wholeOf<T>(name: string, steps: () => Generator<undefined, T>): 
 /** Every store there is, and what is to be done as something goes from it. */
 const stores = new Map<Map<string, unknown>, (made: unknown) => void>();
 const users = new WeakMap<object, Set<TimerShow>>();
+/** The canvases of what the stores have had since they were last emptied so. */
+let whole = new WeakSet<HTMLCanvasElement>();
+/**
+ * The graphics chip was taken away, by its driver or with the process that draws for Drashti: every canvas is empty from
+ * then on, though it can be drawn on again. A time would have no digits until its timer goes: all is made anew.
+ */
+function emptied(this: HTMLCanvasElement): void {
+  // Each of them says so, and what was made meanwhile is whole.
+  if (!whole.has(this)) return;
+  whole = new WeakSet();
+  waiting.clear();
+  for (const [store, gone] of stores)
+    for (const [key, made] of store) {
+      store.delete(key);
+      gone(made);
+    }
+}
 
 /** `made`, which `store` keeps, as one of the show's that is being drawn; `gone`: told of what is let go from it. */
 export function ours<T>(store: Map<string, T>, made: T, gone: (made: unknown) => void = () => undefined): T {
@@ -133,7 +150,14 @@ export function ours<T>(store: Map<string, T>, made: T, gone: (made: unknown) =>
   if (!stores.has(store)) stores.set(store, gone);
   const by = users.get(made);
   if (by) by.add(drawing);
-  else users.set(made, new Set([drawing]));
+  else {
+    users.set(made, new Set([drawing]));
+    for (const canvas of canvasesIn(made)) {
+      whole.add(canvas);
+      // A test's stand-in may hear nothing.
+      (canvas as Partial<HTMLCanvasElement>).addEventListener?.('contextlost', emptied);
+    }
+  }
   return made;
 }
 

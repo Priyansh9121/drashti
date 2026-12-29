@@ -86,11 +86,16 @@ class Page {
   removeAttribute(name: string): void {
     Reflect.deleteProperty(this.attributes, name);
   }
-  addEventListener(): void {
-    // Nobody presses anything here.
+  /** Nobody presses anything here; a canvas may be told that it was taken from the graphics chip. */
+  private readonly hears = new Map<string, Set<() => void>>();
+  addEventListener(what: string, tell: () => void): void {
+    this.hears.set(what, (this.hears.get(what) ?? new Set()).add(tell));
   }
-  removeEventListener(): void {
-    // The same.
+  removeEventListener(what: string, tell: () => void): void {
+    this.hears.get(what)?.delete(tell);
+  }
+  tell(what: string): void {
+    for (const tell of this.hears.get(what) ?? []) tell();
   }
   /** Seen as wide as the test says, whatever it is scaled by. */
   getBoundingClientRect(): { width: number } {
@@ -194,6 +199,8 @@ async function comes(name: string, how: 'here' | 'failed'): Promise<void> {
 }
 
 let due: Map<number, (at: number) => void>;
+/** Those the page has made: the timer's own is the first. */
+let canvases: Page[];
 let looks: { fresh: boolean; tell: () => void }[];
 let stage: typeof StageModule;
 let ahead: typeof AheadModule;
@@ -217,7 +224,12 @@ beforeEach(async () => {
   waiting.clear();
   askAgain.mockClear();
   const page = new Page(9, '#document', null);
-  const make = (tag: string) => new Page(1, tag.toUpperCase(), page);
+  canvases = [];
+  const make = (tag: string) => {
+    const made = new Page(1, tag.toUpperCase(), page);
+    if (tag === 'canvas') canvases.push(made);
+    return made;
+  };
   Object.assign(page, {
     documentElement: make('html'),
     body: Object.assign(make('body'), {
@@ -591,6 +603,38 @@ describe('an animated timer put up before its pictures are made', () => {
       // Set to another time it goes on.
       await up('volcano', chosen, { ...TIMER, durationMs: 420_000 });
       expect((await frames(300)).filter((d) => d.by === null)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['running', {}],
+    ['paused', { startedAt: null, elapsedMs: 20_000 }],
+  ])(
+    '%s, has its time at once and then its show where the graphics chip was taken away and is back',
+    async (_, run) => {
+      slowly('volcano');
+      await up('volcano', {}, { ...TIMER, ...run });
+      expect((await screens(2500)).at(-1)?.by).toBe('volcano');
+      longest = 0;
+      // Every canvas is empty, the timer's own too, and all of its pictures with them.
+      made.clear();
+      const [canvas] = canvases;
+      await act(async () => {
+        canvas?.tell('contextlost');
+        await Promise.resolve();
+      });
+      await screens(500);
+      drawings = [];
+      await act(async () => {
+        canvas?.tell('contextrestored');
+        await Promise.resolve();
+      });
+      // Drawn on it at once, and not with the next number: a paused one has none.
+      expect(drawings.at(-1)?.text).toMatch(/^[45]:/u);
+      const all = await screens(2000);
+      expect(all.filter(({ text }) => text === '')).toEqual([]);
+      expect(all.at(-1)?.by).toBe('volcano');
+      expect(longest, 'nothing stands still for its pictures').toBeLessThanOrEqual(20);
     },
   );
 

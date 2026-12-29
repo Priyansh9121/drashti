@@ -264,8 +264,18 @@ export function TimerShowStage({
     const sized = new ResizeObserver(() => {
       if (ref.current && seenOf(ref.current) !== drawn.current.seen) whole();
     });
-    if (ref.current) sized.observe(ref.current);
+    const canvas = ref.current;
+    if (canvas) sized.observe(canvas);
+    // Taken from the graphics chip it is empty, and so are its pictures (store.ts): its time first, as it goes up.
+    const anew = () => {
+      made.current = { ...NONE };
+      whole();
+    };
+    canvas?.addEventListener('contextlost', anew);
+    canvas?.addEventListener('contextrestored', anew);
     return () => {
+      canvas?.removeEventListener('contextlost', anew);
+      canvas?.removeEventListener('contextrestored', anew);
       done();
       down();
       off();

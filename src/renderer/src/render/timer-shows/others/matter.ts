@@ -186,7 +186,7 @@ export function scratch(name: string, w: number, h: number): CanvasRenderingCont
   return c.getContext('2d');
 }
 
-let cloth: CanvasPattern | null = null;
+let cloth: { from: HTMLCanvasElement; ink: CanvasPattern | null } | null = null;
 /**
  * Ink of running lava: `size` its grain, moved by `x`, `y`; within one grain, as it is the same again after it, and far
  * out (a clock that has stood for days) a graphics card has no digits left for parts of a pixel, and tears it in stripes.
@@ -197,9 +197,10 @@ export function molten(
   x: number,
   y: number,
 ): CanvasPattern | string {
-  cloth ??= ctx.createPattern(lava(), 'repeat');
-  cloth?.setTransform(new DOMMatrix([size / 256, 0, 0, size / 256, x % size, y % size]));
-  return cloth ?? '#ff8a2a';
+  const from = lava();
+  if (cloth?.from !== from) cloth = { from, ink: ctx.createPattern(from, 'repeat') };
+  cloth.ink?.setTransform(new DOMMatrix([size / 256, 0, 0, size / 256, x % size, y % size]));
+  return cloth.ink ?? '#ff8a2a';
 }
 
 /** Fire in the shape of a picture: lava's own stuff rushing up in it, cooling in these colours from its foot. */
