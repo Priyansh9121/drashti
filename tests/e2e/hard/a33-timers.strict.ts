@@ -252,14 +252,14 @@ for (const show of some(EACH_WAY))
 
 test('The graphics process stops: the edge that two projectors share is as dark as before', async () => {
   test.skip(COST, 'only the cost is asked for');
-  await win.evaluate(async () => {
+  await win.evaluate(async (plain) => {
     const { screens } = (globalThis as PageGlobals).drashti;
     const [screen] = (await screens.get()).groups.flatMap((g) => g.screens);
     const set = await screens.updateScreen(screen?.id ?? '', {
-      geometry: { ...NO_GEOMETRY, blend: { left: 0, right: 288, gamma: 2.2, curve: 2 } },
+      geometry: { ...plain, blend: { left: 0, right: 288, gamma: 2.2, curve: 2 } },
     });
     if (!set.ok) throw new Error(set.message);
-  });
+  }, NO_GEOMETRY);
   const ramp = hall.getByTestId('blend-ramp');
   await expect(ramp).toHaveCount(1);
   /** How dark it is from its inner side to the screen's edge. */
