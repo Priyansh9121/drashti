@@ -106,7 +106,7 @@ export interface ServerOptions {
   /** Tests: treat this computer as outside the local network, to see such requests refused. */
   refuseLoopback?: boolean;
   /** Tests: fewer connections at once than SOCKET_LIMITS. */
-  sockets?: { total: number; perAddress: number };
+  sockets?: { total: number; perAddress: number; paired?: number };
   /** Tests: fewer feeds that follow only the chat than CHAT_FEEDS_MAX. */
   chatFeeds?: number;
   /** The secure address for Remote and Stage phones (alpha.28, phone-tls.ts), on a port of its own; none without it. */
@@ -165,10 +165,13 @@ const MAX_CLIENTS = 100;
 const MAX_CLIENTS_PER_ADDRESS = 10;
 /**
  * Connections at once, pages, previews and feeds alike (Sessions 31–36, SEC-11), in all and from one
- * address, with places kept for paired devices. From one address there is room for 10 feeds and a browser's 6 page
+ * address, with 192 kept for paired devices. From one address there is room for 10 feeds and a browser's 6 page
  * fetches, and for the Performance check's 10 devices (each a feed and its fetches, all from this computer).
+ * A page asks for its files on 6 connections before it can say whose it is, and one closed on it leaves it blank. So the
+ * others are 6 for each of 64 phones opening a page together (alpha.33): a hall that scans the Chat QR, or every phone
+ * as Drashti comes back a newer version.
  */
-export const SOCKET_LIMITS = { total: 256, perAddress: 32 } as const;
+export const SOCKET_LIMITS = { total: 192 + 64 * 6, perAddress: 32, paired: 192 } as const;
 /** A private address the Host check does not know reads this computer's addresses again, at most this often. */
 const NAMES_AGAIN_MS = 100;
 /** The host a Host header names (no port), or undefined. */
@@ -503,7 +506,7 @@ export class NetworkServer {
   private busyNoted = false;
   private readonly socketDevices = new Map<string, { ids: Set<string>; release(): void }>();
   private sockets = new PairedSeats<string>(
-    connectionSeats(SOCKET_LIMITS.total, SOCKET_LIMITS.perAddress),
+    connectionSeats(SOCKET_LIMITS.total, SOCKET_LIMITS.perAddress, SOCKET_LIMITS.paired),
     () => this.capacityBusy(),
   );
   private readonly feeds = new PairedSeats<Duplex>(
@@ -576,9 +579,9 @@ export class NetworkServer {
     server.requestTimeout = 30_000;
     server.keepAliveTimeout = 5000;
     server.maxHeadersCount = 50;
-    const limits = options.sockets ?? SOCKET_LIMITS;
+    const { total, perAddress, paired } = options.sockets ?? SOCKET_LIMITS;
     this.busyNoted = false;
-    this.sockets = new PairedSeats<string>(connectionSeats(limits.total, limits.perAddress), () =>
+    this.sockets = new PairedSeats<string>(connectionSeats(total, perAddress, paired), () =>
       this.capacityBusy(),
     );
     server.on('connection', (socket: Socket) => {

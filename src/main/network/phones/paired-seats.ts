@@ -120,11 +120,16 @@ export class PairedSeats<T> {
   }
 }
 
-export function connectionSeats(total: number, perAddress: number): SeatLimits {
+/** `paired`: how many are kept for paired devices, three in four unless said. */
+export function connectionSeats(
+  total: number,
+  perAddress: number,
+  paired = Math.floor(total / 4) * 3,
+): SeatLimits {
   return {
     total,
     perAddress,
-    open: total - Math.floor(total / 4) * 3,
+    open: total - paired,
     openPerAddress: perAddress,
   };
 }

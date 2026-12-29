@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SOCKET_LIMITS } from '../server/server';
 import { connectionSeats, PairedSeats } from './paired-seats';
 
 describe('paired device places', () => {
@@ -62,6 +63,26 @@ describe('paired device places', () => {
     expect(seats.add(3, '127.0.0.1', () => undefined)).toBe(false);
     expect(seats.add(4, '127.0.0.2', () => undefined)).toBe(true);
   });
+});
+
+it('64 phones opening a page in the same moment lose none of its files, and 192 places stay for paired devices', () => {
+  const closed: string[] = [];
+  const { total, perAddress, paired } = SOCKET_LIMITS;
+  const seats = new PairedSeats<string>(connectionSeats(total, perAddress, paired), () => undefined);
+  const from = (phone: number, connection: number) => {
+    const key = `192.168.1.${String(phone)}:${String(connection)}`;
+    return { key, taken: seats.add(key, `192.168.1.${String(phone)}`, () => closed.push(key)) };
+  };
+  // A browser asks for a page's files on six connections at once.
+  for (let i = 0; i < 64 * 6; i++) expect(from(i % 64, i).taken).toBe(true);
+  expect(closed).toEqual([]);
+  for (let i = 0; i < 192; i++) {
+    const { key, taken } = from(100 + (i % 32), i);
+    expect(taken).toBe(true);
+    seats.protect(key);
+  }
+  // Each took a waiting one's place for the moment before it said whose it is.
+  expect(closed.every((key) => Number(/\.(\d+):/u.exec(key)?.[1]) < 64)).toBe(true);
 });
 
 it('admits paired feeds up to the address cap by giving waiting feeds their place', () => {
