@@ -214,6 +214,18 @@ describe('the primary button’s kind, kept in use', () => {
     );
   });
 
+  it('has the whole of that shade under its cover, at rest and moved: not one pixel of the window changes (alpha.33)', () => {
+    const flat = keeper().split(/(?=<span[^>]*data-testid="panel-kind-keeper")/u)[1] ?? '';
+    const [, top, height, down, soft] =
+      /top-\[(-?\d+)px\] left-1\.5 h-(px|\[\d+px\]) w-4" style="box-shadow:0 (\d+)px (\d+)px/u.exec(flat) ??
+      [];
+    const high = height === 'px' ? 1 : Number(/\d+/u.exec(height ?? '')?.[0]);
+    // In the layer, 16 high: the box stands 2 in, its cover goes from 1 to 15, and a shade is seen 1.5 times as far as it is soft.
+    const from = 2 + Number(top) + Number(down);
+    expect(from - 1.5 * Number(soft)).toBeGreaterThanOrEqual(1);
+    expect(from + high + 1 + 1.5 * Number(soft)).toBeLessThanOrEqual(15);
+  });
+
   it('keeps the picture the compositor draws under rounded corners: two clear ones in a see-through group', () => {
     const [, , picture = ''] = keeper().split(/(?=<span[^>]*data-testid="panel-kind-keeper")/u);
     expect(picture).toMatch(/^<span[^>]*aria-hidden="true"[^>]*inert=""[^>]*data-chip-warm-up=""/u);

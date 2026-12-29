@@ -447,7 +447,8 @@ export function PanelKindKeeper() {
         <span className="absolute inset-[2px]" style={move}>
           <span className="absolute inset-x-0 top-0 h-1" style={{ background: MANY_STOPS }} />
           <span
-            className="absolute -top-6 left-1.5 h-[3px] w-4"
+            // One pixel high: of three, the shade's faintest edge stood out over the cover's, and moved there every 5 s.
+            className="absolute top-[-23px] left-1.5 h-px w-4"
             style={{ boxShadow: '0 28px 4px #3c4a5a' }}
           />
         </span>
