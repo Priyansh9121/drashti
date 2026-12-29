@@ -48,6 +48,8 @@ export const RECENT_DAYS = 7;
 const PORTION_MS = 3;
 /** So often a list read ahead begins again for a changed library; then it goes on to its end: its node reads it once more. */
 const MOST_BEGUN = 3;
+/** Files read in one question: about a millisecond of it. */
+const FILES_AT_ONCE = 500;
 
 export class WantedMedia {
   /** Files by media id (null: not a picture or video that can be copied). */
@@ -79,21 +81,25 @@ export class WantedMedia {
   }
 
   private file(id: string): MediaWant | null {
-    if (this.files.has(id)) return this.files.get(id) ?? null;
-    const row = this.db
+    if (!this.files.has(id)) this.readFiles([id]);
+    return this.files.get(id) ?? null;
+  }
+
+  /** Files by id, kept: read together, as a library's thousands are asked for in one list (alpha.33). */
+  private readFiles(ids: readonly string[]): void {
+    const rows = this.db
       .prepare(
         `SELECT id, path, sha256, bytes FROM media
-          WHERE id = ? AND kind IN ('image', 'video') AND missing = 0 AND sha256 IS NOT NULL
-            AND (playable IS NULL OR playable = 1)`,
+          WHERE id IN (SELECT value FROM json_each(?)) AND kind IN ('image', 'video') AND missing = 0
+            AND sha256 IS NOT NULL AND (playable IS NULL OR playable = 1)`,
       )
-      .get(id) as { id: string; path: string; sha256: string; bytes: number | null } | undefined;
-    const ext = row ? extname(row.path).slice(1).toLowerCase() : '';
-    const want =
-      row && /^[0-9a-f]{64}$/u.test(row.sha256) && MEDIA_EXT_PATTERN.test(ext)
-        ? { id: row.id, sha256: row.sha256, bytes: row.bytes ?? 0, ext }
-        : null;
-    this.files.set(id, want);
-    return want;
+      .all(JSON.stringify(ids)) as { id: string; path: string; sha256: string; bytes: number | null }[];
+    for (const id of ids) this.files.set(id, null);
+    for (const row of rows) {
+      const ext = extname(row.path).slice(1).toLowerCase();
+      if (/^[0-9a-f]{64}$/u.test(row.sha256) && MEDIA_EXT_PATTERN.test(ext))
+        this.files.set(row.id, { id: row.id, sha256: row.sha256, bytes: row.bytes ?? 0, ext });
+    }
   }
 
   /** A file a node asked for: where it is on Main (inside the media folder), its hash, size and extension. */
@@ -265,8 +271,11 @@ export class WantedMedia {
     }
     const shown = state ? mediaInState(state) : { now: [], next: [] };
     const order = [...shown.now, ...shown.next, ...ids, ...(everything ? this.everything() : [])];
+    const wanted = [...new Set(order)];
     const out: MediaWant[] = [];
-    for (const id of new Set(order)) {
+    for (const [at, id] of wanted.entries()) {
+      // Let go by a change of the library meanwhile, they are read together again.
+      if (!this.files.has(id)) this.readFiles(wanted.slice(at, at + FILES_AT_ONCE));
       out.push(...this.withCopies(id));
       yield;
     }

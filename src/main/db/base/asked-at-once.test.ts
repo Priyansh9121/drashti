@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mayBeUsed, moveMedia } from '../../convert/plan/relink';
 import { syncFolderAudios } from '../../music/folder-audios';
+import { WantedMedia } from '../../nodes/wanted-media';
 import { AudioPlaylistRepo } from '../media/audio-playlists';
 import { ShastraRepo } from '../library/shastra';
 import { PlaylistRepo } from '../playlists/playlists';
@@ -113,5 +114,15 @@ describe('one question for them all', () => {
       expect(playlists.restoreItems(ids)).toEqual(ids);
     });
     expect(whole.statements - 2 * ids.length).toBeLessThan(20);
+  });
+
+  it('the files a paired computer copies', () => {
+    const wanted = new WantedMedia(db);
+    let list: ReturnType<WantedMedia['list']> = [];
+    const { by } = asked(() => (list = wanted.list(null, true)));
+    expect(list.length).toBeGreaterThan(300);
+    expect(by.filter(([sql]) => sql.includes('sha256, bytes FROM media')).map(([, times]) => times)).toEqual([
+      1,
+    ]);
   });
 });
