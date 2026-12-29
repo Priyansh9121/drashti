@@ -297,7 +297,13 @@ const soundLayerFields = z.object({
   startedAt: z.number(),
   durationMs: z.number().positive().optional(),
   // An audio playlist's track (Session 14): it comes back where it would be by now, or paused where it was.
-  music: musicStartSchema.extend({ index: z.number().int().min(0).max(999) }).optional(),
+  // A playlist holds as many as were put in it: past the 1,000 a page may ask for, its sound never came back (alpha.33).
+  music: musicStartSchema
+    .extend({
+      tracks: z.array(musicStartSchema.shape.tracks.element).min(1),
+      index: z.number().int().min(0),
+    })
+    .optional(),
   pausedAtMs: z.number().min(0).optional(),
   seek: seekSchema.optional(),
   round: roundSchema.optional(),

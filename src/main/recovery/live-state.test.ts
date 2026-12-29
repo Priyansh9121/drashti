@@ -394,6 +394,24 @@ describe('restart recovery', () => {
     await writer.settle();
   });
 
+  it('keeps the music of a long audio playlist, wherever it is in it (alpha.33)', async () => {
+    const engine = new ShowEngine(makeSource(), new RecordingTransport(), Date.now, undefined, {
+      mediaLength: () => 60_000,
+    });
+    const tracks = Array.from({ length: 1500 }, (_, i) => ({
+      mediaId: `t${String(i)}`,
+      title: 'Placeholder',
+    }));
+    engine.dispatch({
+      type: 'playMusic',
+      music: { playlistId: 'long', name: 'Placeholder', tracks, loop: false, shuffle: false },
+      index: 1200,
+    });
+    const writer = new LiveStateWriter(files, { throttleMs: 5 });
+    await saved(writer, engine.current);
+    expect(toRestore(files)?.audio).toMatchObject({ mediaId: 't1200', music: { index: 1200 } });
+  });
+
   it('keeps the playlist item being played, even with nothing else on screen', async () => {
     const playlist = { playlistId: 'sunday', itemId: 'item-3' };
     const state = live({ slideIndex: null, withBackground: false });
