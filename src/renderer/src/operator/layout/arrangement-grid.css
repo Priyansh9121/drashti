@@ -9,9 +9,13 @@
      window has the height. By the window alone, so nothing that comes or goes moves it. */
   --sound-desk-playing: 51px;
   --sound-desk-tall: 116px;
+  /* 8 px between Video's keys and the bar's line (the owner, 29 Dec 2026: "very close to the line"). */
+  @media (height >= 760px) {
+    --sound-desk-tall: 124px;
+  }
   @media (height >= 860px) {
     --sound-desk-playing: 68px;
-    --sound-desk-tall: 144px;
+    --sound-desk-tall: 152px;
   }
   /* A shorter window is filled, not scrolled (alpha.31): a 1920 × 1080 laptop at 150 % has 633 px inside, Drashti's least
      is 601 on Windows, and a 1366 × 768 laptop at 125 % has about 527. The page was 645 there: it scrolled, Next and Back
