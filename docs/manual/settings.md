@@ -122,7 +122,7 @@ In every one, off has the knob at the left, in the shade, and on has it at the r
 - An import in which nothing failed ends in confetti, unless its files fly to a playlist.
 - Cards lean toward the mouse, and a light goes once round a search box as you click into it.
 
-They play **only while nothing is live**: no slide, background, picture in picture, lower third, message, sound or timer, no **Black-out**, and nothing on air or recorded. (A wallpaper on its own does not count.) They play only for the mouse, never for the keyboard or a finger, and never on a computer without a graphics chip. A slow computer leaves out the biggest ones. If something goes live, they stop at once. They never hold up what you pressed, and nothing of them shows on the hall's screens. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** never have one.
+They play **only while nothing is live**: no slide, background, picture in picture, lower third, message, sound or timer, no **Black-out**, and nothing on air or recorded. (A wallpaper on its own does not count.) They play only for the mouse, never for the keyboard or a finger, and never on a computer without a graphics chip. A slow computer leaves out the biggest ones. A computer seen to show them in jumps has none: what you asked for simply stands there. It tries them again after a week at the latest. If something goes live, they stop at once. They never hold up what you pressed, and nothing of them shows on the hall's screens. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** never have one.
 
 Small answers are there in **Calm** too, and while something is live: a tick draws itself, a menu grows out of its button, and a box that needs filling in shakes once. **Reduced** has none of them.
 
