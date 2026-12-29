@@ -28,6 +28,7 @@ import {
 } from '../../../../shared/lower-thirds/designs/lower-third-animations';
 import { flareCss } from '../../../../shared/lower-thirds/designs/lower-third-choreographies';
 import { MAX_LIGHTS } from '../../../../shared/lower-thirds/designs/lower-third-max';
+import { letGoWhenGone } from './max/gpu-release';
 import { maxLightAllowed } from './max/max-light-allowed';
 import { LIGHT_CLIPS, MAX_LIGHT_CLIPS, paintLight } from './max/max-light';
 import {
@@ -1732,6 +1733,7 @@ function LowerThirdPicture({
             {LIGHT_CLIPS.map((clip) => (
               <video
                 key={clip}
+                ref={letGoWhenGone}
                 data-lt-light-clip={clip}
                 src={lightClips[clip]}
                 muted
