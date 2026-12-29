@@ -977,6 +977,7 @@ test('the operator window browsing a library of several hundred kirtans, its win
         { profile: true },
       );
       if (opened) {
+        await dialog.getByRole('button', { name: 'Picture', exact: true }).click();
         await tryStep(
           rec,
           win,

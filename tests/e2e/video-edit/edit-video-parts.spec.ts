@@ -148,22 +148,20 @@ test('Edit Video…: two parts of one video, typed as seconds and as m:ss, expor
     }, destination);
 
     const dialog = await open(win, 'Placeholder parts');
-    const start = dialog.getByLabel('Start (seconds)', { exact: true });
-    const end = dialog.getByLabel('End (seconds)', { exact: true });
-    // The video's length supplies End's first time (about 6 s): let it arrive before typing.
-    await expect(end).not.toHaveValue('0');
-    const length = await end.inputValue();
-    expect(Math.abs(Number(length) - 6), `End shows ${length}`).toBeLessThanOrEqual(0.1);
-    await expect(start).toHaveValue('0');
+    // End stands at the video's length; the parts are the export's, on its page.
+    await expect(dialog.getByTestId('timeline')).toBeVisible();
+    const length = Number(await dialog.getByTestId('markers-end').inputValue());
+    expect(Math.abs(length - 6), `End shows ${String(length)}`).toBeLessThanOrEqual(0.1);
     // Part 1: seconds, as before, and a minutes-and-seconds time.
-    await start.fill('0.5');
-    await end.fill('0:01.500');
+    await dialog.getByTestId('markers-start').fill('0.5');
+    await dialog.getByTestId('markers-end').fill('0:01.500');
+    await dialog.getByRole('button', { name: 'Export', exact: true }).click();
     await dialog.getByRole('button', { name: 'Add a part', exact: true }).click();
     const partStart = dialog.getByLabel('Part 2 start', { exact: true });
     const partEnd = dialog.getByLabel('Part 2 end', { exact: true });
     // A new part starts where the last one ends, and runs to the video's end.
-    await expect(partStart).toHaveValue('1.5');
-    await expect(partEnd).toHaveValue(length);
+    await expect(partStart).toHaveValue('0:01.5');
+    await expect(partEnd).toHaveValue(new RegExp(`^0:0${String(length).replace('.', '\\.')}(?:\\.0)?$`, 'u'));
     const check = dialog.getByTestId('clip-parts-check');
     // An overlap is refused in words, never changed to fit.
     await partStart.fill('1');
@@ -207,9 +205,8 @@ test('Edit Video…: two parts of one video, typed as seconds and as m:ss, expor
     await expect(dialog.getByTestId('clip-part')).toHaveCount(1);
     await expect(check).toHaveText(summary);
     await expectFits(dialog, 'Edit Video with a second part at the CI operator size');
-    await expectNoSeriousA11yIssues(win, 'Edit Video’s Trim with a second part');
+    await expectNoSeriousA11yIssues(win, 'Edit video’s export with a second part');
 
-    await dialog.getByRole('button', { name: 'Export', exact: true }).click();
     const exportButton = dialog.getByRole('button', { name: 'Export clip…', exact: true });
     // Saved edits cover Start and End only: joined parts take the original picture and sound.
     await expect(dialog.getByLabel('Picture and sound')).toHaveValue('edited');

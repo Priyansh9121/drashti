@@ -108,7 +108,7 @@ Simple Mode has no keys for Screens, Search, the quick bar, folding the playlist
 
 ## Every other window’s keys
 
-**What it is.** The keys of every other part of Drashti, window by window, written as your computer writes them, in the same columns as the keys for the show: lists, dialogs and menus, LIVE's time bar, Chat, the slide editor, the words editor, Trim, Edit Video…, the picture editor, Stage layouts, Adjust the picture, the Sabha flow, Picture in Picture…, the Access List, the Lower Thirds studio, the screens' own questions, the menu bar and a phone's or tablet's keyboard.
+**What it is.** The keys of every other part of Drashti, window by window, written as your computer writes them, in the same columns as the keys for the show: lists, dialogs and menus, LIVE's time bar, Chat, the slide editor, the words editor, Trim, Edit video…, the picture editor, Stage layouts, Adjust the picture, the Sabha flow, Picture in Picture…, the Access List, the Lower Thirds studio, the screens' own questions, the menu bar and a phone's or tablet's keyboard.
 
 **When you would use it.** When you work in one of them with the keyboard, or teach someone to.
 
@@ -230,18 +230,18 @@ A time can also be typed straight in: `730p` is 7:30 in the evening, and `1930` 
 | --------------- | -------------- | ---------------------- | -------------- |
 | Make the slides | **Ctrl+Enter** | **⌘↩**                 | **⌘↩**         |
 
-### Start, end and markers, and Trim
+### Edit video… and a sound’s Trim
 
-| What it does                                   | Every computer    |
-| ---------------------------------------------- | ----------------- |
-| The start, or the end, here (at the play head) | **I**, **O**      |
-| The chosen handle to the start or the end      | **Home**, **End** |
+| What it does                                    | Every computer    |
+| ----------------------------------------------- | ----------------- |
+| The start, or the end, where the picture stands | **I**, **O**      |
+| The chosen handle to the start or the end       | **Home**, **End** |
 
 | What it does                                                           | Windows                               | Mac with Apple silicon            | Mac with Intel                    |
 | ---------------------------------------------------------------------- | ------------------------------------- | --------------------------------- | --------------------------------- |
 | The chosen handle a tenth of a second back or on; with Shift, a second | **←**, **→**, **↑**, **↓**, **Shift** | **←**, **→**, **↑**, **↓**, **⇧** | **←**, **→**, **↑**, **↓**, **⇧** |
 
-### Edit Video…
+### Edit video…
 
 | What it does | Every computer |
 | ------------ | -------------- |

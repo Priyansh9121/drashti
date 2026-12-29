@@ -12,6 +12,7 @@ import { log } from '../../logs/log';
 import type { DetailsRow } from '../../media/playing/media-details';
 import { errorLine } from '../../plain-errors';
 import type { VideoEditSnapshot } from '../../../shared/video-and-sound/video-edit';
+import { insideTrim } from '../../../shared/video-and-sound/video-edit-time';
 import {
   combinedName,
   combineJoins,
@@ -47,7 +48,16 @@ export interface CombineSource {
   path: string;
   sha256: string;
   durationMs: number | null;
+  /** The part of it the hall shows (its start and end points, or its row's own trim); left out: all of it. */
+  part?: { startMs: number; endMs: number | null };
 }
+/** How long a chosen video plays in the new one, as Media knows it. */
+const playedMs = ({ durationMs, part }: CombineSource): number => {
+  const lasts = durationMs ?? 0;
+  return part ? Math.max(0, Math.min(part.endMs ?? lasts, lasts) - part.startMs) : lasts;
+};
+const inWhole = (part: CombineSource['part']) => part && { ...part, endMs: part.endMs ?? Infinity };
+
 export interface CombineDeps {
   mediaDir: string;
   /** Where the new video is made, before it is copied into Media (emptied at the start). */
@@ -56,7 +66,11 @@ export interface CombineDeps {
     mediaId: string,
   ): Pick<DetailsRow, 'name' | 'kind' | 'path' | 'sha256' | 'missing' | 'deleted' | 'durationMs'> | null;
   /** Its Edit Video changes: the copy that has them, or null while that is being made or could not be. */
-  edit?(mediaId: string): Pick<VideoEditSnapshot, 'readyMediaId'> | null;
+  edit?(
+    mediaId: string,
+  ): (Pick<VideoEditSnapshot, 'readyMediaId'> & Partial<Pick<VideoEditSnapshot, 'recipe'>>) | null;
+  /** Where that file plays, in its own time: between its points, or those of the chosen row it is in. */
+  points?(mediaId: string, fileId: string, rows: readonly string[]): CombineSource['part'] | null;
   conversions: Pick<ConvertService, 'saveCopy' | 'cancelFile'>;
   idle(): boolean;
   /** Copy the checked file into Media as a new video, not listed yet: its media id. */
@@ -186,14 +200,20 @@ export class CombineVideos {
     return { mediaId, fileId: mediaId, name, path, sha256, durationMs };
   }
   /** A chosen video to combine: as Edit Video made it, which is how the hall shows it; its own file until that is ready. */
-  private chosen(mediaId: string): { source: CombineSource; unedited: boolean } | string {
+  private chosen(
+    mediaId: string,
+    rows: readonly string[],
+  ): { source: CombineSource; unedited: boolean } | string {
     const own = this.resolve(mediaId);
     if (typeof own === 'string') return own;
     const edit = this.deps.edit?.(mediaId);
-    const made = edit?.readyMediaId ? this.resolve(edit.readyMediaId) : null;
-    return made !== null && typeof made !== 'string'
-      ? { source: { ...made, mediaId, name: own.name }, unedited: false }
-      : { source: own, unedited: !!edit };
+    // Its row's part may reach past the one that copy was made with: then its own file has all of it, as in the hall.
+    const holds = !edit?.recipe || insideTrim(this.deps.points?.(mediaId, mediaId, rows), edit.recipe.trim);
+    const made = edit?.readyMediaId && holds ? this.resolve(edit.readyMediaId) : null;
+    const edited = made !== null && typeof made !== 'string';
+    const source = edited ? { ...made, mediaId, name: own.name } : own;
+    const part = this.deps.points?.(mediaId, source.fileId, rows);
+    return { source: part ? { ...source, part } : source, unedited: !edited && !!edit };
   }
   /** Why a chosen video is no longer the very file it was when its combine was asked for, in its own words; or null. */
   private changed(sources: readonly CombineSource[]): string | null {
@@ -230,17 +250,14 @@ export class CombineVideos {
     const sources: CombineSource[] = [];
     const unedited: number[] = [];
     for (const [at, id] of parsed.data.mediaIds.entries()) {
-      const found = this.chosen(id);
+      const found = this.chosen(id, parsed.data.rows ?? []);
       if (typeof found === 'string') return { ok: false, message: found };
       sources.push(found.source);
       if (found.unedited) unedited.push(at);
     }
     const request = parsed.data;
     const choice = { transition: request.transition, transitionMs: request.transitionMs };
-    const known = combineJoins(
-      sources.map((source) => source.durationMs ?? 0),
-      choice,
-    );
+    const known = combineJoins(sources.map(playedMs), choice);
     const name = combinedName(sources.map((s) => s.name));
     // Also save a copy to a file: chosen now, before anything is made (cancelled: nothing is).
     let copyTo: string | null = null;
@@ -330,7 +347,7 @@ export class CombineVideos {
       // Its pieces and the new file made of them, both there for a moment.
       estimatedBytes: Math.ceil(bytes * 2),
       alsoRead: rest.map((s) => s.path),
-      readArgs: (file) => combineReadArgs(file),
+      readArgs: (file, at) => combineReadArgs(file, inWhole(sources[at]?.part)),
       inspect: (read, words) => {
         Object.assign(info, read);
         // A new attempt after a wait that came just after its copy into Media (the gate open again now): that copy,
@@ -346,10 +363,20 @@ export class CombineVideos {
         try {
           const none: MediaInfo = { durationMs: null, video: null, audio: null };
           const plan = video.of(
-            sources.map(({ path: file, sha256, name }, at) => ({
-              ...{ file, sha256, name, info: none, words: '' },
-              ...(at === 0 ? { ...words, info: read } : words.more[at - 1]),
-            })),
+            sources.map(({ path: file, sha256, name, part }, at) => {
+              const input = {
+                ...{ file, sha256, name, info: none, words: '' },
+                ...(at === 0 ? { ...words, info: read } : words.more[at - 1]),
+              };
+              if (!part) return input;
+              // A part is made anew, never copied: its ends lie between fresh pictures.
+              const { packets: _packets, ...made } = input;
+              const lasts = input.info.durationMs ?? 0;
+              return {
+                ...made,
+                part: { startMs: part.startMs, endMs: Math.min(part.endMs ?? lasts, lasts) },
+              };
+            }),
           );
           options.lengthMs = Math.max(knownMs, plan.lengthMs);
           job.stops = named(sources, plan.stops);

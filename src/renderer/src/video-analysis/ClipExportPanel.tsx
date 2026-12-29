@@ -47,7 +47,7 @@ export function ClipExportPanel({
           if (wanted) setJobs(all.filter((job) => job.mediaId === mediaId));
         })
         .catch(() => {
-          if (wanted) setMessage('The export list could not be read. Open Edit Video… again.');
+          if (wanted) setMessage('The export list could not be read. Open Edit video… again.');
         });
     };
     load();
@@ -72,7 +72,7 @@ export function ClipExportPanel({
           : joined || frame === 'original'
             ? null
             : dirty
-              ? 'Press Save first: the clip is made from your saved edits.'
+              ? 'Press Trim or Save first: the clip is made from your saved edits.'
               : ready
                 ? null
                 : 'Wait until your saved edits are prepared.');

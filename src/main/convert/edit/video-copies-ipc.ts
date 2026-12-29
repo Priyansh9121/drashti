@@ -13,7 +13,7 @@ import type { Switches } from '../../app/switches';
 import { AFTER_START_MS, type ConvertService } from '../plan/convert-service';
 import { ClipExports, type ExportSourceResult } from '../clips/clip-export-service';
 import { copyInto, placeCombined, type CombineIntoDeps } from '../combine/combine-into';
-import { CombineVideos } from '../combine/combine-service';
+import { CombineVideos, type CombineDeps } from '../combine/combine-service';
 import { PIECES_FOLDER } from '../making/pieced-video';
 import { DECODE_PROFILE_NAMES, decodeHardware } from '../lighter-copies/decode-hardware';
 import { judgeComputer, type ProxyComputer } from '../lighter-copies/proxy-plan';
@@ -39,6 +39,8 @@ export interface VideoCopyIpcDeps {
   sourceId?: (mediaId: string) => string;
   /** Combine videos… takes a video as Edit Video made it (VideoEditsRepo.read). */
   videoEdit?: (mediaId: string) => VideoEditSnapshot | null;
+  /** …and only the part of it that plays (CombineDeps.points). */
+  points?: CombineDeps['points'];
   editedExport?: (request: ClipExportRequest) => ExportSourceResult;
   /**
    * Combine videos…' Also save a copy to a file: Export…'s save dialog (the operator window, Downloads at `name`): the
@@ -195,6 +197,7 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
     workDir: join(deps.mediaDir, PIECES_FOLDER),
     row: (id) => deps.media.about(id),
     edit: (id) => deps.videoEdit?.(id) ?? null,
+    ...(deps.points ? { points: deps.points } : {}),
     conversions: deps.conversions,
     // The save gate (alpha.22): only what plays, the stream or a recording holds a combine the operator asked for.
     idle: () => (deps.saveIdle ?? deps.idle)(),
@@ -218,7 +221,7 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
   handle(IPC.media.clipExport, (e, request) =>
     allowed(e) && deps.proMode()
       ? clips.start(request)
-      : { ok: false as const, message: 'Open Edit Video in Pro Mode to export a clip.' },
+      : { ok: false as const, message: 'Open Edit video in Pro Mode to export a clip.' },
   );
   handle(IPC.media.clipExports, (e) => (allowed(e) ? clips.list() : []));
   handle(IPC.media.stopClipExport, (e, id) =>

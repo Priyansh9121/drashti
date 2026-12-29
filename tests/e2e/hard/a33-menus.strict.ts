@@ -92,7 +92,6 @@ const picture = async (name: string) => {
 const FIRST = ['Edit video…', 'When it ends', 'Rename…', REVEAL, 'More', 'Remove from playlist and Library'];
 const RARE = [
   'Back from More',
-  'Trim (start, end and markers)…',
   'Captions…',
   'Timers when it goes up…',
   'Cue',
@@ -176,7 +175,7 @@ test('by the keys: into More and back with the arrows, Esc shuts all of it, and 
   await expect(more).toBeFocused();
   // An arrow to the side on an entry with nothing behind it does nothing.
   await win.keyboard.press('ArrowRight');
-  await expect(menu().getByRole('menuitem', { name: 'Trim (start, end and markers)…' })).toBeFocused();
+  await expect(menu().getByRole('menuitem', { name: 'Captions…' })).toBeFocused();
   await win.keyboard.press('ArrowRight');
   await expect(menu().getByTestId('menu-back')).toBeVisible();
   await win.keyboard.press('ArrowLeft');

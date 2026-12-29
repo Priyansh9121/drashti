@@ -137,13 +137,13 @@ function Handle({
       aria-valuetext={markerTime(valueMs)}
       data-testid={testId}
       className={cx(
-        'absolute top-0 bottom-0 z-10 w-3 -translate-x-1/2 cursor-ew-resize rounded-sm bg-primary-hi outline-offset-2',
+        'group absolute top-0 bottom-0 z-10 w-4 -translate-x-1/2 cursor-ew-resize rounded-sm bg-primary-hi outline-offset-2',
         // The keyboard's ring lies on the film's own pictures: black within it and white round it, one of them is seen.
         'focus-visible:shadow-[0_0_0_2px_black,0_0_0_6px_white]',
         side === 'start' ? 'rounded-r-none' : 'rounded-l-none',
       )}
       // Whole at both ends of the strip too, which cuts what stands outside it.
-      style={{ left: `clamp(0.375rem, ${String(at(valueMs, durationMs))}%, 100% - 0.375rem)` }}
+      style={{ left: `clamp(0.5rem, ${String(at(valueMs, durationMs))}%, 100% - 0.5rem)` }}
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -155,6 +155,16 @@ function Handle({
       onKeyDown={onKey}
     >
       <span aria-hidden="true" className="mx-auto block h-4 w-0.5 rounded bg-white/80" />
+      {/* Its time, on the film beside it, while it is held or has the keyboard. */}
+      <span
+        aria-hidden="true"
+        className={cx(
+          'absolute bottom-1 hidden rounded-sm bg-black px-1.5 py-0.5 text-xs font-bold text-white tabular-nums group-hover:block group-focus:block group-active:block',
+          at(valueMs, durationMs) < 50 ? 'left-full ml-1' : 'right-full mr-1',
+        )}
+      >
+        {markerTime(valueMs)}
+      </span>
     </button>
   );
 }
@@ -187,7 +197,7 @@ export function Timeline({
     <div className="space-y-1" data-testid="timeline">
       <div
         ref={strip}
-        className="relative h-14 overflow-hidden rounded-md border border-line bg-black"
+        className="relative h-20 overflow-hidden rounded-md border border-line bg-black"
         onPointerDown={(e) => {
           // A click on the strip (not a handle) moves the preview there.
           if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset['still']) return;
@@ -260,6 +270,7 @@ export function Timeline({
       </div>
       <div className="flex justify-between text-2xs text-muted tabular-nums" aria-hidden="true">
         <span>0:00</span>
+        <span>{markerTime(playheadMs)}</span>
         <span>{markerTime(durationMs)}</span>
       </div>
     </div>

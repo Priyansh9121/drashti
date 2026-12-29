@@ -105,16 +105,24 @@ test('a video trimmed on its timeline and saved as an MP4, copied as it is from 
   await openLibrary(win);
   await win.getByRole('tab', { name: 'Media' }).click();
   await win.getByTestId('media-markers').first().click();
-  const dialog = win.getByTestId('markers-dialog');
+  const dialog = win.getByTestId('edit-video');
   await expect(dialog.getByTestId('timeline')).toBeVisible({ timeout: 30_000 });
   // Stills along it, drawn from the video.
   await expect(dialog.getByTestId('timeline').locator('img[data-still]')).not.toHaveCount(0, {
     timeout: 30_000,
   });
-  await expect(dialog.getByTestId('markers-length')).toHaveText('0:10 → 0:10');
+  await expect(dialog.getByTestId('markers-length')).toHaveText('Keeps 0:10 of 0:10');
   await dialog.getByTestId('markers-start').fill('0:02.4');
   await dialog.getByTestId('markers-end').fill('0:06.0');
-  await expect(dialog.getByTestId('markers-length')).toHaveText('0:10 → 0:03');
+  await expect(dialog.getByTestId('markers-length')).toHaveText('Keeps 0:03 of 0:10');
+  // The handles move with the keys too.
+  await dialog.getByTestId('timeline-end').focus();
+  await win.keyboard.press('ArrowRight');
+  await expect(dialog.getByTestId('markers-end')).toHaveValue('6.1');
+  await win.keyboard.press('ArrowLeft');
+  await expect(dialog.getByTestId('markers-end')).toHaveValue('6');
+  // The file is made on the Export page.
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
   // The clean frame it will begin at, shown before saving.
   await expect(dialog.getByTestId('markers-keyframe')).toContainText(
     'Saved from 0:02.0, the nearest clean frame.',
@@ -123,12 +131,6 @@ test('a video trimmed on its timeline and saved as an MP4, copied as it is from 
     },
   );
   await expect(dialog.getByTestId('timeline-keyframe')).toHaveCount(1);
-  // The handles move with the keys too.
-  await dialog.getByTestId('timeline-end').focus();
-  await win.keyboard.press('ArrowRight');
-  await expect(dialog.getByTestId('markers-end')).toHaveValue('0:06.1');
-  await win.keyboard.press('ArrowLeft');
-  await expect(dialog.getByTestId('markers-end')).toHaveValue('0:06.0');
 
   await app.evaluate(({ dialog: d }, path) => {
     d.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: path });

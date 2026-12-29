@@ -125,8 +125,15 @@ export function playlistLeftMs(
   return left;
 }
 
-/** The file’s length between its saved points, without trusting an unreadable record. */
-export function mediaLengthBetweenPoints(durationMs: number | null, markers: string | null): number | null {
+/**
+ * The file’s length between its saved points, without trusting an unreadable record; between the row's own instead,
+ * when it has any (alpha.33).
+ */
+export function mediaLengthBetweenPoints(
+  durationMs: number | null,
+  markers: string | null,
+  own?: { startMs: number | null; endMs: number | null },
+): number | null {
   if (durationMs === null || durationMs <= 0) return null;
   let clip: { startMs: number; endMs: number | null } | undefined;
   try {
@@ -135,6 +142,8 @@ export function mediaLengthBetweenPoints(durationMs: number | null, markers: str
   } catch {
     /* No readable points: play the whole file. */
   }
+  if (own && (own.startMs !== null || own.endMs !== null))
+    clip = { startMs: own.startMs ?? 0, endMs: own.endMs };
   const span = playbackSpanMs(clip, durationMs);
   return span.end - span.start;
 }

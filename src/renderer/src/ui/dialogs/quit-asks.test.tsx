@@ -50,14 +50,14 @@ const question = (): Asked | null =>
 const media: MediaSummary = {
   id: 'm1',
   name: 'Placeholder clip',
-  kind: 'video',
+  kind: 'audio',
   missing: false,
   unplayable: null,
   format: null,
   convertedTo: null,
 };
 const trim: RowTrimView = {
-  kind: 'video',
+  kind: 'audio',
   itemId: 'i1',
   mediaId: 'm1',
   sourceId: 'm1',
@@ -66,10 +66,10 @@ const trim: RowTrimView = {
   markers: { startMs: null, endMs: null, markers: [] },
 };
 const typeStart = () => {
-  const field = drawnElement(drawn.body, (el) => el.props['data-testid'] === 'markers-start') as {
-    onChange: (e: unknown) => void;
+  const fields = drawnElement(drawn.body, (el) => 'trim' in el.props && 'onSeek' in el.props) as {
+    trim: { setStart: (ms: number) => void };
   } | null;
-  field?.onChange({ target: { value: '0:01.0' } });
+  fields?.trim.setStart(1000);
 };
 /** The markers' dialog as the operator window has it (operator/LazyDialogs.tsx): there while a file is open in it. */
 function Markers() {

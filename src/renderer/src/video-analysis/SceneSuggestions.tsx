@@ -1,10 +1,12 @@
-import { useState } from 'react';
 import type { MediaMarkers } from '../../../shared/markers';
-import { markerTime } from '../../../shared/markers';
 import { keepScene, type VideoAnalysis } from '../../../shared/video-and-sound/video-analysis';
 import { Button } from '../ui/buttons/Button';
+import { Bookmark } from '../ui/drawing/icons';
 
-/** Suggestions affect only the editor draft, including a row's own trim and named points. */
+/**
+ * A marker at each change of scene Drashti found: one button (alpha.33; the owner, of a dozen rows of Keep and Drop: "why
+ * are there so many keep and drop?"). They come into the editor's draft, each taken away as any marker is.
+ */
 export function SceneSuggestions({
   analysis,
   points,
@@ -14,51 +16,28 @@ export function SceneSuggestions({
   points: MediaMarkers;
   onChange: (points: MediaMarkers) => void;
 }) {
-  const [dropped, setDropped] = useState<number[]>([]);
   if (analysis?.state !== 'ready' || analysis.scenes.length === 0) return null;
-  const suggestions = analysis.scenes.filter(
-    (atMs) => !dropped.includes(atMs) && !points.markers.some((m) => m.atMs === atMs),
-  );
+  const left = analysis.scenes.filter((atMs) => !points.markers.some((m) => m.atMs === atMs));
+  const full = points.markers.length >= 50;
   return (
-    <section aria-label="Suggested scene markers" className="space-y-2" data-testid="scene-suggestions">
+    <section aria-label="Scene changes" className="space-y-1" data-testid="scene-suggestions">
+      <Button
+        type="button"
+        icon={Bookmark}
+        disabled={full || left.length === 0}
+        onClick={() =>
+          onChange(left.reduce((all, atMs) => keepScene(all, atMs, crypto.randomUUID()), points))
+        }
+      >
+        Add a marker at each scene change
+      </Button>
       <p className="text-xs text-muted">
-        Drashti found where the picture changes. Keep makes a marker there when you save; your saved markers
-        stay.
+        {full
+          ? 'All 50 marker places are used. Remove a marker first.'
+          : left.length === 0
+            ? 'Each scene change has its marker.'
+            : `The picture changes at ${String(left.length)} ${left.length === 1 ? 'place' : 'places'}.`}
       </p>
-      {suggestions.length === 0 ? (
-        <p className="text-xs text-muted">No scene suggestions remain.</p>
-      ) : (
-        <ul className="space-y-1">
-          {suggestions.map((atMs) => (
-            <li key={atMs} className="flex items-center gap-2 text-sm">
-              <span className="flex-1 tabular-nums">Scene {markerTime(atMs)}</span>
-              <Button
-                type="button"
-                size="sm"
-                disabled={points.markers.length >= 50}
-                onClick={() => onChange(keepScene(points, atMs, crypto.randomUUID()))}
-                aria-label={`Keep scene at ${markerTime(atMs)}`}
-              >
-                Keep
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setDropped((was) => [...was, atMs])}
-                aria-label={`Drop scene at ${markerTime(atMs)}`}
-              >
-                Drop
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {points.markers.length >= 50 && (
-        <p className="text-xs text-muted">
-          All 50 marker places are used. Remove a saved marker in Start, end and markers… before keeping
-          another scene.
-        </p>
-      )}
     </section>
   );
 }

@@ -1,40 +1,51 @@
 import { expect, it } from 'vitest';
 import type { EngineState } from '../../../shared/engine/state';
-import { PLAIN_VIDEO_EDIT } from '../../../shared/video-and-sound/video-edit';
+import { PLAIN_VIDEO_EDIT, type VideoEditSnapshot } from '../../../shared/video-and-sound/video-edit';
 import { ShowEngine } from '../show/show-engine';
 import { MemoryPlaylistSource } from '../show/playlist-source';
 import { makeSource, RecordingTransport } from '../show/testing';
-import { prepareVideoEdits } from './video-edit-ready';
+import { prepareVideoEdits, type VideoEditResolution } from './video-edit-ready';
 import { prepareVideoProxies } from '../../convert/lighter-copies/proxy-showing';
 
-it('Cue refuses a preparing saved edit before loading an unedited private frame and preserves LIVE', () => {
+const recipe = { ...PLAIN_VIDEO_EDIT, speed: 2 };
+/** An edit whose made file is gone from the disk: the one an edited video is still refused for (alpha.33). */
+const gone: VideoEditSnapshot = {
+  ...{ mediaId: 'second', revision: 1, recipe, state: 'ready', readyMediaId: 'copy', message: null },
+};
+const preparing: VideoEditSnapshot = { ...gone, state: 'preparing', readyMediaId: null };
+const noFile: VideoEditResolution = {
+  renditionOf: () => null,
+  lengthOf: () => 10_000,
+  available: () => false,
+};
+
+it('Cue refuses a saved edit whose file is gone before loading an unedited private frame and preserves LIVE', () => {
   const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => 1000, undefined, {
     mediaKind: () => 'video',
     prepareVideoEdits: (previous, next, historic) =>
-      prepareVideoEdits(
-        previous,
-        next,
-        (id) =>
-          id === 'second'
-            ? {
-                mediaId: id,
-                revision: 1,
-                recipe: { ...PLAIN_VIDEO_EDIT, speed: 2 },
-                state: 'preparing',
-                readyMediaId: null,
-                message: null,
-              }
-            : null,
-        historic,
-      ),
+      prepareVideoEdits(previous, next, (id) => (id === 'second' ? gone : null), historic, noFile),
   });
   engine.dispatch({ type: 'setBackground', background: { kind: 'color', color: '#205020' } });
   const live = engine.current.layers;
   expect(engine.dispatch({ type: 'cueVideo', mediaId: 'second' })).toMatchObject({
     ok: false,
-    error: 'preparing',
   });
   expect(engine.current.videoCue).toBeFalsy();
+  expect(engine.current.layers).toBe(live);
+});
+
+it('Cue waits on the original while the edited file is being made, and preserves LIVE (alpha.33)', () => {
+  const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => 1000, undefined, {
+    schedule: () => () => undefined,
+    mediaKind: () => 'video',
+    prepareVideoEdits: (previous, next, historic) =>
+      prepareVideoEdits(previous, next, (id) => (id === 'second' ? preparing : null), historic, noFile),
+  });
+  engine.dispatch({ type: 'setBackground', background: { kind: 'color', color: '#205020' } });
+  const live = engine.current.layers;
+  expect(engine.dispatch({ type: 'cueVideo', mediaId: 'second' })).toMatchObject({ ok: true });
+  expect(engine.current.videoCue).toMatchObject({ background: { mediaId: 'second' } });
+  expect(engine.current.videoCue?.error).toBeFalsy();
   expect(engine.current.layers).toBe(live);
 });
 
@@ -113,7 +124,7 @@ it('Cue pins the resolved copy once, caps overlap using its output time, and Go 
   expect(engine.current.videoCrossfade?.durationMs).toBe(1375);
 });
 
-it('keeps a preparing automatic edit visibly unavailable and holds the current video without a source fallback', () => {
+it('keeps an automatic edit whose file is gone visibly unavailable and holds the current video without a source fallback', () => {
   const lists = new MemoryPlaylistSource();
   lists.set('pl', [
     {
@@ -146,33 +157,18 @@ it('keeps a preparing automatic edit visibly unavailable and holds the current v
       mediaKind: () => 'video',
       mediaLength: () => 10_000,
       prepareVideoEdits: (previous, next, historic) =>
-        prepareVideoEdits(
-          previous,
-          next,
-          (id) =>
-            id === 'second'
-              ? {
-                  mediaId: id,
-                  revision: 1,
-                  recipe: { ...PLAIN_VIDEO_EDIT, speed: 2 },
-                  state: 'preparing',
-                  readyMediaId: null,
-                  message: null,
-                }
-              : null,
-          historic,
-        ),
+        prepareVideoEdits(previous, next, (id) => (id === 'second' ? gone : null), historic, noFile),
     },
   );
   engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
-  expect(engine.current.videoCue?.error).toContain('preparing');
+  expect(engine.current.videoCue?.error).toContain('missing');
   const cue = engine.current.videoCue;
-  if (!cue) throw new Error('No visible preparing reason');
+  if (!cue) throw new Error('No visible reason');
   expect(engine.dispatch({ type: 'goVideoCue', cueId: cue.id })).toMatchObject({ ok: false });
   expect(engine.current.layers.background).toMatchObject({ mediaId: 'first' });
 });
 
-it('a preparing automatic edit keeps its own reason through a page’s first frame failing and coming back: only a first-frame failure is over when the pages recover (N1)', () => {
+it('an automatic edit whose file is gone keeps its own reason through a page’s first frame failing and coming back: only a first-frame failure is over when the pages recover (N1)', () => {
   const lists = new MemoryPlaylistSource();
   lists.set('pl', [
     {
@@ -203,29 +199,14 @@ it('a preparing automatic edit keeps its own reason through a page’s first fra
       mediaLength: () => 10_000,
       videoCueParticipants: () => ['hall'],
       prepareVideoEdits: (previous, next, historic) =>
-        prepareVideoEdits(
-          previous,
-          next,
-          (id) =>
-            id === 'second'
-              ? {
-                  mediaId: id,
-                  revision: 1,
-                  recipe: { ...PLAIN_VIDEO_EDIT, speed: 2 },
-                  state: 'preparing',
-                  readyMediaId: null,
-                  message: null,
-                }
-              : null,
-          historic,
-        ),
+        prepareVideoEdits(previous, next, (id) => (id === 'second' ? gone : null), historic, noFile),
     },
   );
   engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
   const cue = engine.current.videoCue;
-  if (!cue) throw new Error('No visible preparing reason');
+  if (!cue) throw new Error('No visible reason');
   const reason = cue.error;
-  expect(reason).toContain('preparing');
+  expect(reason).toContain('missing');
   engine.reportVideoCue(cue.id, 'hall', false);
   expect(engine.current.videoCue?.error, 'the edit’s reason, not replaced').toBe(reason);
   engine.reportVideoCue(cue.id, 'hall', true);

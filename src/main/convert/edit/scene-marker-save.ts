@@ -34,7 +34,7 @@ export function withSceneMarkers<T extends { ok: true } | SceneMarkerFailure>(
       if (row?.kind !== 'video' || row.deleted || row.missing)
         throw new SceneRefused({
           ok: false,
-          message: 'The original video is unavailable. Restore its file, then open Edit Video… again.',
+          message: 'The original video is unavailable. Restore its file, then open Edit video… again.',
         });
       const duration = row.durationMs;
       if (duration !== null && parsed.data.some((at) => at >= duration))
@@ -53,12 +53,14 @@ export function withSceneMarkers<T extends { ok: true } | SceneMarkerFailure>(
         });
       const result = save();
       if (!result.ok) throw new SceneRefused(result);
+      // The Save may have moved the start and end, and the named markers.
+      const kept = media.markersOf(mediaId) ?? NO_MARKERS;
       if (
         additions.length > 0 &&
         !media.setMarkers(mediaId, {
-          ...current,
+          ...kept,
           markers: [
-            ...current.markers,
+            ...kept.markers,
             ...additions.map((atMs) => ({ id: randomUUID(), name: `Scene ${markerTime(atMs)}`, atMs })),
           ].sort((a, b) => a.atMs - b.atMs),
         })

@@ -830,6 +830,8 @@ describe('not yet known good: the copy stays', () => {
   it('review row S4: an upgrade whose note cannot be written does not go through, so no upgraded library is left without it', () => {
     const file = alpha25Library();
     const was = MIGRATIONS.filter((m) => m.version <= ALPHA25_SCHEMA);
+    // An upgrade of one step: of more, each commits by itself, and the note with the last (db/base/migrate.ts).
+    const next = MIGRATIONS.filter((m) => m.version <= ALPHA25_SCHEMA + 1);
     const block = openDatabase(file, was);
     try {
       block.exec(
@@ -840,7 +842,7 @@ describe('not yet known good: the copy stays', () => {
       block.close();
     }
     expect(() => {
-      openDatabase(file).close();
+      openDatabase(file, next).close();
     }).toThrow();
     const db = openDatabase(file, was);
     try {

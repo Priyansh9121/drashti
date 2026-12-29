@@ -123,8 +123,11 @@ export function combinePlaylistItems(
         video: {
           id: row.mediaId,
           name: row.mediaName ?? row.label,
-          // As Media has it: with its Edit Video changes.
-          durationMs: media.find((m) => m.id === row.mediaId)?.durationMs ?? row.durationMs,
+          // As its row plays it: between its own start and end, or as Media has it, with its edits.
+          durationMs:
+            row.playingMs != null && row.playingMs !== row.durationMs
+              ? row.playingMs
+              : (media.find((m) => m.id === row.mediaId)?.durationMs ?? row.durationMs),
         },
         row: row.id,
       });
@@ -144,8 +147,13 @@ export function combineRequest(
   transitionMs: number,
   saveCopy: boolean,
   into: CombineInto | null,
+  /** The rows they were chosen in, in a playlist. */
+  rows: readonly string[] = [],
 ): CombineRequest {
-  const request = { mediaIds, transition, transitionMs, saveCopy };
+  const request = {
+    ...{ mediaIds, transition, transitionMs, saveCopy },
+    ...(rows.length > 0 ? { rows: [...rows] } : {}),
+  };
   return into ? { ...request, into } : request;
 }
 
@@ -245,7 +253,7 @@ export function combineJobWords(job: CombineJob): string[] {
       );
     for (const name of job.unedited)
       lines.push(
-        `“${name}” goes in as its original: its edited copy is not ready. To have the edits in, wait until it is ready in Edit Video…, then Combine again.`,
+        `“${name}” goes in as its original: its edited copy is not ready. To have the edits in, wait until it is ready in Edit video…, then Combine again.`,
       );
     for (const name of job.stops)
       lines.push(`“${name}” stops before its end: its last picture stands still from there.`);

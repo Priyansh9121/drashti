@@ -1,3 +1,4 @@
+import { mediaLengthBetweenPoints } from '../../../shared/playlists/playlist-playback';
 import {
   isPlainPlayback,
   type PlaybackSettings,
@@ -15,6 +16,19 @@ import type { MediaFileRow } from '../../media/media-protocol';
 import type { Db } from '../base/database';
 
 /** The media library, as the main process reads it (the import worker writes it). */
+/** How long a video plays, as Combine videos… says it: between its points, at its edits' speed. */
+function playedLength(row: {
+  duration_ms: number | null;
+  markers: string | null;
+  edited_ms: number | null;
+  speed: number | null;
+}): number | null {
+  const part = mediaLengthBetweenPoints(row.duration_ms, row.markers);
+  if (row.edited_ms === null || part === null) return row.edited_ms ?? part;
+  // An older file of its edits, or one with fades, holds the trim already.
+  return Math.min(row.edited_ms, Math.round(part / (row.speed ?? 1)));
+}
+
 export class MediaRepo {
   private readonly fileStmt: Statement<
     [string],
@@ -39,8 +53,9 @@ export class MediaRepo {
         .prepare(
           `SELECT m.id, m.name, m.kind, m.missing, m.playable, m.format, m.dropped_at, m.from_device, m.play_count,
                   m.last_played_at,
-                  COALESCE((SELECT e.duration_ms FROM media e WHERE e.id = m.video_edit_copy_id
-                    AND m.video_edit_ready_revision = m.video_edit_revision), m.duration_ms) AS duration_ms,
+                  (SELECT e.duration_ms FROM media e WHERE e.id = m.video_edit_copy_id
+                    AND m.video_edit_ready_revision = m.video_edit_revision) AS edited_ms, json_extract(m.video_edit, '$.speed') AS speed,
+                  m.duration_ms, m.markers,
                   (SELECT c.name FROM media_conversions mc JOIN media c ON c.id = mc.converted_id
                     WHERE mc.original_id = m.id AND mc.undone_at IS NULL AND c.deleted_at IS NULL
                     ORDER BY mc.created_at DESC LIMIT 1) AS converted_to
@@ -57,25 +72,30 @@ export class MediaRepo {
         from_device: string | null;
         play_count: number;
         last_played_at: string | null;
+        edited_ms: number | null;
+        speed: number | null;
         duration_ms: number | null;
+        markers: string | null;
         converted_to: string | null;
       }[]
-    ).map((r) => ({
-      id: r.id,
-      name: r.name,
-      kind: r.kind,
-      missing: r.missing === 1,
-      unplayable: r.playable === 0 ? (r.format ?? 'a kind of file Drashti cannot play') : null,
-      format: r.format,
-      convertedTo: r.converted_to,
-      ...(r.dropped_at === null ? {} : { fromDrop: true as const }),
-      // Added from a phone (Session 54): the device's name.
-      ...(r.from_device === null ? {} : { fromDevice: r.from_device }),
-      // Its plays (alpha.20, migration 87): how many, and when it last went up.
-      ...(r.play_count > 0 ? { playCount: r.play_count } : {}),
-      ...(r.last_played_at === null ? {} : { lastPlayedAt: r.last_played_at }),
-      ...(r.kind === 'video' && r.duration_ms ? { durationMs: r.duration_ms } : {}),
-    }));
+    )
+      .map((r) => ({ ...r, plays_ms: playedLength(r) }))
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        kind: r.kind,
+        missing: r.missing === 1,
+        unplayable: r.playable === 0 ? (r.format ?? 'a kind of file Drashti cannot play') : null,
+        format: r.format,
+        convertedTo: r.converted_to,
+        ...(r.dropped_at === null ? {} : { fromDrop: true as const }),
+        // Added from a phone (Session 54): the device's name.
+        ...(r.from_device === null ? {} : { fromDevice: r.from_device }),
+        // Its plays (alpha.20, migration 87): how many, and when it last went up.
+        ...(r.play_count > 0 ? { playCount: r.play_count } : {}),
+        ...(r.last_played_at === null ? {} : { lastPlayedAt: r.last_played_at }),
+        ...(r.kind === 'video' && r.plays_ms ? { durationMs: r.plays_ms } : {}),
+      }));
   }
 
   /**

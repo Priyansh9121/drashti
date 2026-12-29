@@ -2,6 +2,7 @@ import type { OnSlide } from '../../../shared/slides/picture-on-slide';
 import { type MenuEntry, menuGroup } from '../ui/dialogs/menu-group';
 import {
   Bookmark,
+  Film,
   FolderOpen,
   MoreHorizontal,
   Pencil,
@@ -62,7 +63,7 @@ export interface FileTarget {
   more?: MenuEntry[];
   /** Edit: the Picture editor, or Edit slides at this slide, or a wallpaper's pictures and timing (Part 6). */
   edit?: { label: 'Picture editor…' | 'Edit slides…' | 'Edit wallpaper…'; run: () => void };
-  /** Trim: a video's or sound's start, end and markers. */
+  /** Edit video…, or a sound's start, end and markers. */
   trim?: () => void;
   rename?: () => void;
   /** Show in Finder (Explorer): the file it is, shown by the main process. */
@@ -103,9 +104,8 @@ export function revealLabel(platform: string): string {
 }
 
 /**
- * The menu's entries, in one order everywhere: the place's own first; Edit, a sound's Trim and When it ends; Rename, Show
- * in Finder (Explorer) and More; and Delete last, apart. A video's Trim and captions stand behind More in Pro Mode, whose
- * Edit video… comes before them. In Simple Mode (Session 55, Part 18: "Right-click Delete and Rename"; Session 56, the
+ * The menu's entries, in one order everywhere: the place's own first; Edit, a video's one window (Edit video…, in both
+ * modes) or a sound's Trim, and When it ends; Rename, Show in Finder (Explorer) and More; and Delete last, apart. In Simple Mode (Session 55, Part 18: "Right-click Delete and Rename"; Session 56, the
  * owner: Pro Mode's Trim, When it ends and Edit slides too), in the same order: Edit slides… (Pro's slide editor; never
  * the Picture editor or a wallpaper's editor), Trim, the later Parts' items that serve Simple Mode, a file's Rename
  * (never a header's, which names a part of the playlist), and Delete; never the place's own entries or Show in Finder.
@@ -131,16 +131,16 @@ export function fileMenuEntries(
       onSelect: target.edit.run,
     });
   editing.push(...later('edit'));
-  const trim: MenuEntry[] = [];
   if (target.trim) {
+    // A video's one window (alpha.33): its trim, and every other edit.
     const label =
-      (target.kind === 'video' || target.kind === 'sound') && target.place === 'playlist'
-        ? 'Trim (start, end and markers)…'
-        : 'Start, end and markers…';
-    trim.push({ label, icon: Bookmark, onSelect: target.trim });
+      target.kind === 'video'
+        ? 'Edit video…'
+        : target.kind === 'sound' && target.place === 'playlist'
+          ? 'Trim (start, end and markers)…'
+          : 'Start, end and markers…';
+    editing.push({ label, icon: target.kind === 'video' ? Film : Bookmark, onSelect: target.trim });
   }
-  const trimBehind = target.kind === 'video' && !simple;
-  if (!trimBehind) editing.push(...trim);
   editing.push(...later('after'));
   group(editing);
 
@@ -149,12 +149,7 @@ export function fileMenuEntries(
     naming.push({ label: 'Rename…', icon: Pencil, onSelect: target.rename });
   if (target.reveal && !simple)
     naming.push({ label: revealLabel(platform), icon: FolderOpen, onSelect: target.reveal });
-  const rare = [
-    ...(trimBehind ? trim : []),
-    ...withTrim,
-    ...(simple ? [] : (target.more ?? [])),
-    ...later('more'),
-  ];
+  const rare = [...withTrim, ...(simple ? [] : (target.more ?? [])), ...later('more')];
   // One thing alone needs no door before it.
   if (rare.length > 1) naming.push(menuGroup('More', MoreHorizontal, rare));
   else naming.push(...rare);

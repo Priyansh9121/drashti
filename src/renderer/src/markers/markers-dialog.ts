@@ -1,15 +1,23 @@
 import { create } from 'zustand';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists/playlists';
 import type { RowTrimView, TrimMediaKind } from '../../../shared/video-and-sound/trim';
+import { openEditVideo } from '../library/videos/edit-video';
 import { useNotice } from '../operator/actions';
 
-/* What opens a file's start, end and markers, or a row's Trim: the dialog itself comes late (operator/LazyDialogs.tsx). */
+/*
+ * What opens a file's start, end and markers, or a row's trim: a sound's in this dialog, a video's in Edit video…
+ * (library/videos/edit-video.ts). The windows themselves come late (operator/LazyDialogs.tsx).
+ */
 export const useMarkersDialog = create<{ media: MediaSummary | null; trim: RowTrimView | null }>(() => ({
   media: null,
   trim: null,
 }));
 
 export function openMarkers(media: MediaSummary): void {
+  if (media.kind === 'video') {
+    openEditVideo(media);
+    return;
+  }
   useMarkersDialog.setState({ media, trim: null });
 }
 
@@ -22,6 +30,10 @@ export async function openPlaylistTrim(itemId: string, kind?: TrimMediaKind): Pr
           ? 'The original audio is unavailable. Add it to the playlist again.'
           : 'The original video is unavailable. Add the original video to the playlist again.',
     });
+    return;
+  }
+  if (trim.kind === 'video') {
+    openEditVideo({ id: trim.sourceId, name: trim.sourceName }, trim);
     return;
   }
   useMarkersDialog.setState({

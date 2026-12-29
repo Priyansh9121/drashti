@@ -139,21 +139,22 @@ In a narrow list of playlists, a Repeat Slides row puts its buttons on a second 
 
 ## Trimming a playlist's video
 
-**What it is.** A new video of just the part you want, in **Media** and in that row. The original file never changes.
+**What it is.** Only the part you want of a video, in that row alone. The original file never changes, and no new file is made.
 
 **When you would use it.** When only a few minutes of a long video are needed tonight.
 
 **How:**
 
-1. Right-click the video's row and choose **More**, then **Trim (start, end and markers)…**
-2. Set **Start** and **End** on its timeline.
-3. Press **Save trimmed video**. The row says **Preparing**, and under it why it waits, such as **Waiting: a video is playing**, or how far it is. A still slide, a picture, the Wallpaper or a video that has ended never holds it.
-4. When it is ready, a notice says it is in **Media**. **Show in Media** (Pro Mode) finds it; **Export…** saves a copy of its file where you choose, Downloads to begin with. **Export…** is in the row's **Trim** too.
-5. **Reset to original** puts the whole video back in that row.
+1. Right-click the video's row and choose **Edit video…** Its first page is **Trim**.
+2. Drag the two handles on the film, or type **Start** and **End** in minutes and seconds.
+3. Press **Trim**. The row plays that part from its next press, whatever is up meanwhile.
+4. **Put it back as it was**, in the same window, has the row play the whole video again.
 
-An audio row has the same **Trim** entry, with **Save trimmed audio**. It makes an AAC/M4A copy for just that row, with **Undo**, **Stop**, **Reset to original** and **Export…** See [Trimming audio](audio.md#trimming-audio).
+To have the part as a file of its own, choose **Export** in the window (Pro Mode).
 
-![The timeline of a placeholder video, with its start and end](../screenshots/markers-dialog.png)
+An audio row has **Trim (start, end and markers)…**, with **Save trimmed audio**. It makes an AAC/M4A copy for just that row, with **Undo**, **Stop**, **Reset to original** and **Export…** See [Trimming audio](audio.md#trimming-audio).
+
+![A placeholder video's window with its markers](../screenshots/markers-dialog.png)
 
 ## Practise this playlist
 

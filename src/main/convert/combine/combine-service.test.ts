@@ -104,6 +104,8 @@ async function setUp(gate: Parameters<typeof copyFixture>[0] = {}) {
      */
     placed: { into: CombineInto; mediaId: string; listed: number | undefined; state: string | undefined }[];
     place?: (into: CombineInto, mediaId: string) => Promise<void>;
+    /** The part of a chosen video that plays (CombineDeps.points). */
+    points?: (mediaId: string) => { startMs: number; endMs: number } | null;
   } = {
     publish: true,
     discards: [],
@@ -120,6 +122,7 @@ async function setUp(gate: Parameters<typeof copyFixture>[0] = {}) {
     workDir: work,
     row: (id: string) => fixture.media.about(id),
     edit: (id: string) => new VideoEditsRepo(fixture.db).read(id),
+    points: (id: string) => hooks.points?.(id) ?? null,
     conversions: {
       saveCopy: (...[source, dest, info, options]: Parameters<typeof fixture.conversions.saveCopy>) => {
         const args = options.args.bind(options);
@@ -324,7 +327,12 @@ it('takes a video as Edit Video made it; while that copy is not ready the origin
   await setUp();
   const edits = new VideoEditsRepo(fixture.db);
   const lengthOf = (id: string | null) => fixture.media.about(id ?? '')?.durationMs ?? 0;
-  const recipe = { ...PLAIN_VIDEO_EDIT, trim: { startMs: 0, endMs: 400 } };
+  // A trim alone needs no copy any more (alpha.33); one with a fade does.
+  const recipe = {
+    ...PLAIN_VIDEO_EDIT,
+    trim: { startMs: 0, endMs: 400 },
+    fades: { ...PLAIN_VIDEO_EDIT.fades, pictureInMs: 100 },
+  };
   expect(edits.save({ mediaId: 'source', revision: 0, recipe })).toMatchObject({
     edit: { state: 'preparing' },
   });
@@ -356,6 +364,25 @@ it('takes a video as Edit Video made it; while that copy is not ready the origin
   const lost = await started(ask(['source', 'second']));
   expect(lost.unedited).toEqual(['Placeholder source.mp4']);
   combines.stop(lost.id);
+}, 60_000);
+
+it('takes a row’s part from the original where the copy, made with a fade, holds another part', async () => {
+  const { hooks } = await setUp();
+  hooks.points = (id) => (id === 'source' ? { startMs: 1000, endMs: 2000 } : null);
+  const edits = new VideoEditsRepo(fixture.db);
+  const recipe = {
+    ...PLAIN_VIDEO_EDIT,
+    trim: { startMs: 0, endMs: 400 },
+    fades: { ...PLAIN_VIDEO_EDIT.fades, pictureInMs: 100 },
+  };
+  edits.save({ mediaId: 'source', revision: 0, recipe });
+  // Its copy: any other file in Media stands for it, as it must not be taken.
+  expect(edits.complete('source', 1, 'second')).toBe(true);
+  const job = await started(ask(['source', 'second']));
+  expect(job.unedited).toEqual(['Placeholder source.mp4']);
+  const { mediaId } = await settled(job.id);
+  const made = fixture.media.about(mediaId ?? '')?.durationMs ?? 0;
+  expect(Math.abs(made - 2000)).toBeLessThanOrEqual(40);
 }, 60_000);
 
 it('goes on after a show from what is made: no piece is made twice, and its bar never goes back', async () => {

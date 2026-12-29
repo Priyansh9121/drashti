@@ -2,7 +2,7 @@ import { shapeRatio, type PixelSize } from '../slides/picture-look';
 import type { VideoEditFrame, VideoEditRecipe } from './video-edit';
 
 /*
- * Edit Video…'s picture, reckoned in one place (alpha.31). FFmpeg makes the file the hall plays from these numbers
+ * Edit video…'s picture, reckoned in one place (alpha.31). FFmpeg makes the file the hall plays from these numbers
  * (src/main/convert/edit/edit-plan.ts), and the window draws the picture beside its controls with the same ones
  * (src/renderer/src/library/videos/EditedPicture.tsx), so what a hand moves there is what the hall shows. The turn, the
  * flips and the crop are a picture's (shared/slides/picture-look.ts).

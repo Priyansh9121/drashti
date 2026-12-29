@@ -407,12 +407,11 @@ test('Edit Video…, a video’s Media information… and Sound and picture…, 
       editor,
       async () => {
         await fileTool('Edit video…')();
-        await expect(editor.getByTestId('timeline-waveform')).toBeVisible();
-        await editor.getByRole('button', { name: 'Trim', exact: true }).click();
+        await expect(editor.getByTestId('timeline')).toBeVisible();
       },
       () => Promise.resolve(),
     );
-    for (const section of ['Picture', 'Export'])
+    for (const section of ['Picture', 'Sound', 'Speed and fades', 'More', 'Export'])
       await dialog(
         `Edit Video…, ${section}`,
         editor,

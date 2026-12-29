@@ -219,7 +219,8 @@ export function FileMenu({ platform }: { platform: string }) {
       ? () => void openPlaylistTrim(itemId, trim?.kind ?? (target?.kind === 'sound' ? 'audio' : 'video'))
       : undefined;
   const withTrim: MenuEntry[] = [];
-  if (trim?.canReset && trim.mediaId === target?.mediaId)
+  // A video's trim comes off in Edit video…
+  if (trim?.canReset && trim.kind === 'audio' && trim.mediaId === target?.mediaId)
     withTrim.push({
       label: 'Reset to original',
       icon: RotateCcw,

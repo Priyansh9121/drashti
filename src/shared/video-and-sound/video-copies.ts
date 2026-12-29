@@ -108,6 +108,8 @@ export interface CombineRequest {
   saveCopy: boolean;
   /** Combined from the open playlist (combine27): the new video goes there too. An empty row list appends a combine started from Media. */
   into?: CombineInto;
+  /** The playlist rows the videos were chosen in: each goes in as its row plays it, with that row's own trim. */
+  rows?: string[];
 }
 export const combineRequestSchema: z.ZodType<CombineRequest> = z
   .object({
@@ -119,6 +121,7 @@ export const combineRequestSchema: z.ZodType<CombineRequest> = z
       .object({ playlistId: idSchema, itemIds: z.array(idSchema).max(COMBINE_INTO_MOST) })
       .strict()
       .optional(),
+    rows: z.array(idSchema).max(COMBINE_INTO_MOST).optional(),
   })
   .strict()
   .refine((r) => new Set(r.mediaIds).size === r.mediaIds.length);

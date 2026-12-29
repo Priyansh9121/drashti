@@ -5,7 +5,7 @@ import {
   type VideoEditRecipe,
 } from '../../../shared/video-and-sound/video-edit';
 import { playingNow } from '../../../shared/engine/playing';
-import { videoEditTimes } from '../../../shared/video-and-sound/video-edit-time';
+import { insideTrim, videoEditTimes } from '../../../shared/video-and-sound/video-edit-time';
 
 export type VideoEditPreparation =
   { state: EngineState; message?: never } | { state?: never; message: string };
@@ -61,23 +61,23 @@ export function prepareVideoEdits(
       }
       const edit = read(p.mediaId);
       if (!edit) continue;
-      if (edit.state !== 'ready' || !edit.readyMediaId)
-        return {
-          message:
-            edit.message ??
-            'This video’s edited copy is still preparing. Wait until it is ready in Edit Video… before showing it.',
-        };
+      // Its edited file is not made (yet, or it could not be): the original plays meanwhile, between its start and end
+      // points. A press is never refused for it (alpha.33).
+      if (edit.state !== 'ready' || !edit.readyMediaId) continue;
       if (edit.readyMediaId === p.mediaId) continue;
       if (!resolution)
         return {
           message:
-            'The edited video’s playing file is not available yet. Open Edit Video… and try Save again.',
+            'The edited video’s playing file is not available yet. Open Edit video… and try Save again.',
         };
       if (resolution.available && !resolution.available(edit.readyMediaId))
-        return { message: 'The edited video’s file is missing. Open Edit Video… and try Save again.' };
+        return { message: 'The edited video’s file is missing. Open Edit video… and try Save again.' };
+      // A row's own trim reaches past the one this file was made with (its fades', or an earlier Drashti's): the
+      // original has all of it.
+      if (!insideTrim(p.clock.clip, edit.recipe.trim)) continue;
       const length = resolution.lengthOf(edit.mediaId);
       if (length === null)
-        return { message: 'The source video’s length is unavailable. Open Edit Video… and save it again.' };
+        return { message: 'The source video’s length is unavailable. Open Edit video… and save it again.' };
       edits.set(mapKey(p.ref.layer, p.mediaId), {
         id: edit.readyMediaId,
         times: videoEditTimes(edit.recipe, length),
@@ -170,7 +170,7 @@ export function prepareVideoEdits(
       message:
         error instanceof Error && error.message.includes('row’s trim')
           ? error.message
-          : 'The saved video edits could not be read. Open Edit Video… and save them again.',
+          : 'The saved video edits could not be read. Open Edit video… and save them again.',
     };
   }
 }

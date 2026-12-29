@@ -152,7 +152,11 @@ for (const display of ['srgb', 'display-p3-d65'])
       await press(dialog, 'Picture');
       const back = dialog.getByRole('group', { name: 'Private preview file' }).getByRole('button').first();
       const measure = async (move: (dialog: Locator) => Promise<unknown>) => {
-        await press(dialog, 'Reset edits');
+        const asItWas = dialog.getByRole('button', { name: 'Put it back as it was', exact: true });
+        if (await asItWas.isVisible()) {
+          await asItWas.click();
+          await expect(asItWas).toHaveCount(0);
+        }
         await move(dialog);
         const here = await colours(win, box);
         // The film is still, so the picture while it plays is held against the same one.
@@ -169,12 +173,14 @@ for (const display of ['srgb', 'display-p3-d65'])
         await expect(dialog.getByTestId('edit-video-status')).toHaveText('Ready for next showing', {
           timeout: 30_000,
         });
+        await press(dialog, 'More');
         await press(dialog, 'Preview saved edits');
         const made = dialog.getByTestId('edit-video-prepared-preview');
         await made.evaluate((v: HTMLVideoElement) => (v.controls = false));
         await ready(made);
         const hall = await colours(win, box);
         await back.click();
+        await press(dialog, 'Picture');
         await ready(preview);
         return { here, playing, original, hall };
       };

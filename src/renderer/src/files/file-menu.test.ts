@@ -34,8 +34,6 @@ describe('the one right-click menu', () => {
       addFileMenuItems(entry('Cue'), { at: 'more' }),
       addFileMenuItems(entry('When it ends')),
       addFileMenuItems(entry('Media information…'), { at: 'more', simple: true }),
-      // Added last, it still stands first.
-      addFileMenuItems(entry('Edit video…'), { at: 'edit' }),
     ];
     const row = { ...video, first: [], more: [{ label: 'Timers when it goes up…', onSelect: noop }] };
     const entries = fileMenuEntries(row, 'darwin', {
@@ -50,15 +48,14 @@ describe('the one right-click menu', () => {
       '— Remove from playlist',
     ]);
     expect(entries.find((e) => e.label === 'More')?.entries?.map((e) => e.label)).toEqual([
-      'Trim (start, end and markers)…',
       'Captions…',
       'Timers when it goes up…',
       'Cue',
       'Media information…',
     ]);
-    // Simple Mode's: shorter still, with no Edit video…, so Trim is there itself; one thing alone needs no More.
+    // Simple Mode's: shorter still; one thing alone needs no More.
     expect(fileMenuEntries(row, 'darwin', { simple: true }).map((e) => e.label)).toEqual([
-      'Trim (start, end and markers)…',
+      'Edit video…',
       'Rename…',
       'Media information…',
       'Remove from playlist',
@@ -72,22 +69,16 @@ describe('the one right-click menu', () => {
     ['sound', 'music'],
   ] as const)('labels the %s action in %s as setting points for the whole file', (kind, place) => {
     expect(labels({ kind, place, name: 'Placeholder clip', trim: noop })).toEqual([
-      'Start, end and markers…',
-    ]);
-  });
-
-  it('offers a real row Trim for playlist audio, retaining global audio markers in Media and music', () => {
-    expect(labels({ kind: 'sound', place: 'playlist', name: 'Placeholder audio', trim: noop })).toEqual([
-      'Trim (start, end and markers)…',
+      kind === 'video' ? 'Edit video…' : 'Start, end and markers…',
     ]);
   });
 
   it('holds what fits, in one order: the place’s own, Trim, Rename, Show in Finder, and Delete last, apart', () => {
     expect(labels(video)).toEqual([
       'Timers when it goes up…',
+      '— Edit video…',
       '— Rename…',
       'Show in Finder',
-      'Trim (start, end and markers)…',
       '— Remove from playlist',
     ]);
   });
@@ -139,10 +130,10 @@ describe('the one right-click menu', () => {
     );
     expect(labels(video)).toEqual([
       'Timers when it goes up…',
-      '— When it ends',
+      '— Edit video…',
+      'When it ends',
       '— Rename…',
       'Show in Finder',
-      'Trim (start, end and markers)…',
       '— Remove from playlist',
     ]);
     const pictureRow: FileTarget = {
@@ -172,7 +163,7 @@ describe('the one right-click menu', () => {
     // A video's row: Trim and When it ends, Rename, Delete; never the place's own (Timers when it goes up…), Show in
     // Finder or Save picture….
     expect(simple(video)).toEqual([
-      'Trim (start, end and markers)…',
+      'Edit video…',
       'When it ends: Wallpaper',
       '— Rename…',
       '— Remove from playlist',
@@ -230,15 +221,15 @@ describe('the one right-click menu', () => {
     // Pro Mode's menu has them as before, the rest with them.
     expect(labels(video)).toEqual([
       'Timers when it goes up…',
-      '— Save picture…',
+      '— Edit video…',
+      'Save picture…',
       'When it ends: Wallpaper',
       '— Rename…',
       'Show in Finder',
-      'Trim (start, end and markers)…',
       '— Remove from playlist',
     ]);
     offBoth();
-    expect(simple(video)).toEqual(['Trim (start, end and markers)…', '— Rename…', '— Remove from playlist']);
+    expect(simple(video)).toEqual(['Edit video…', '— Rename…', '— Remove from playlist']);
     // A header names a part of the playlist, not a file: Simple Mode never renames it.
     expect(
       simple({

@@ -37,7 +37,7 @@ export function editedClipSource(request: ClipExportRequest, deps: Deps): Export
     return {
       ok: false,
       message:
-        'The saved edits changed or are still preparing. Reopen Edit Video… and wait until ready before exporting.',
+        'The saved edits changed or are still preparing. Reopen Edit video… and wait until ready before exporting.',
     };
   if (
     row?.kind !== 'video' ||
@@ -87,7 +87,7 @@ export function editedClipSource(request: ClipExportRequest, deps: Deps): Export
           const label = args[map];
           if (graph === 0 || map === 0 || !label || !/^\[[A-Za-z0-9_]+\]$/u.test(label))
             throw new Error(
-              'The edited export could not prepare its picture. Open Edit Video… and try again.',
+              'The edited export could not prepare its picture. Open Edit video… and try again.',
             );
           const existingGraph = args[graph];
           if (!existingGraph)

@@ -1,4 +1,4 @@
-/** Edit Video…: desired recipes and immutable prepared revisions. Originals and existing trim/tone records stay put. */
+/** Edit video…: desired recipes and immutable prepared revisions. Originals and existing trim/tone records stay put. */
 export const up = `
 ALTER TABLE media ADD COLUMN video_edit TEXT CHECK (video_edit IS NULL OR json_valid(video_edit));
 ALTER TABLE media ADD COLUMN video_edit_revision INTEGER NOT NULL DEFAULT 0 CHECK (video_edit_revision >= 0);

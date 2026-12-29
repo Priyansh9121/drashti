@@ -377,7 +377,7 @@ export function copySize(picture: PixelSize, box: PixelSize | null): PixelSize {
  * screen, node, phone and thumbnail. The file is never changed.
  */
 
-/** What of a look says which part of its picture shows, and which way round: a picture's, or a video's in Edit Video…. */
+/** What of a look says which part of its picture shows, and which way round: a picture's, or a video's in Edit video…. */
 type Part = Pick<PictureLook, 'turn' | 'flipX' | 'flipY' | 'crop'>;
 
 /** A picture's size turned: a quarter turn swaps its width and height. */

@@ -10,6 +10,7 @@ import {
   AUDIO_TRIM_ROW_UP,
   type RowTrimRequest,
   type RowTrimResult,
+  type RowTrimView,
   type TrimRowStatus,
   type TrimStatuses,
   type TrimMediaKind,
@@ -76,7 +77,6 @@ interface PlaylistTrimsDeps {
   repo: TrimmedVideos;
   mediaDir: string;
   readInfo(path: string): Promise<MediaInfo>;
-  frameAt(path: string, atMs: number): Promise<number | null>;
   spaceProblem(
     path: string,
     durationMs: number | null,
@@ -154,21 +154,20 @@ const UNDO_CHANGED = {
 
 const CHANGED = {
   ok: false as const,
-  message: 'That playlist row changed. Open Trim again to see the current video.',
+  message: 'That playlist row changed. Open Edit video… again to see its video.',
 };
 const AUDIO_CHANGED = {
   ok: false as const,
   message: 'That playlist row changed. Open Trim again to see the current audio.',
 };
 const changed = (kind?: TrimMediaKind) => (kind === 'audio' ? AUDIO_CHANGED : CHANGED);
-const FAILED = 'Drashti couldn’t keep the trimmed video. Check the video file and try Trim again.';
-const RESET_LIVE = 'Take the video off before resetting this row.';
-const BEING_MADE = {
+const OLD_CUT_LIVE =
+  'This row’s video is up from a cut an earlier Drashti made. Take the video off, then save again.';
+const TOO_MANY_MARKERS = {
   ok: false as const,
-  message:
-    'This video is already being trimmed. Wait for Preparing to clear, or open Trim again and press Stop.',
+  message: 'The original can hold up to 50 markers. Remove a marker and save again.',
 };
-const AUDIO_BEING_MADE = {
+const BEING_MADE = {
   ok: false as const,
   message:
     'This audio is already being trimmed. Wait for Preparing to clear, or open Trim again and press Stop.',
@@ -237,6 +236,16 @@ function cutFailed(name: string, reason: string): string {
   return `${failed} Open Trim and save it again.`;
 }
 
+/** A start at the beginning and an end at the end are no trim: both empty is the whole video. */
+function wholeEnds(points: MediaMarkers, lengthMs: number | null): MediaMarkers {
+  const { startMs, endMs } = points;
+  return {
+    ...points,
+    startMs: startMs === 0 ? null : startMs,
+    endMs: endMs !== null && lengthMs !== null && endMs >= lengthMs - 10 ? null : endMs,
+  };
+}
+
 function resetMarkerEdits(before: MediaMarkers, after: MediaMarkers): TrimMarkerEdits | undefined {
   const previous = new Map(before.markers.map((marker) => [marker.id, marker]));
   const changed = after.markers.filter((marker) => {
@@ -248,7 +257,10 @@ function resetMarkerEdits(before: MediaMarkers, after: MediaMarkers): TrimMarker
   return changed.length || removed.length ? { changed, removed } : undefined;
 }
 
-/** A row keeps playing its current video until the queued cut has been checked and saved. */
+/**
+ * The trims of playlist rows. A video's is points on its row, played at once from the original (alpha.33). A sound's is a
+ * file of its own: its row keeps playing the current one until the queued cut has been checked and saved.
+ */
 export class PlaylistTrims {
   private readonly audioUndos = new Map<string, AudioUndo>();
   private readonly audioUndoLatest = new Map<string, string>();
@@ -267,6 +279,23 @@ export class PlaylistTrims {
   constructor(private readonly deps: PlaylistTrimsDeps) {
     this.interrupted = keptTrimsSchema.safeParse(deps.kept.load()).data ?? [];
     this.copies = new Set(trimCopiesSchema.safeParse(deps.copies.load()).data ?? []);
+    this.takeWaitingVideos();
+  }
+
+  /**
+   * The videos' trims an earlier Drashti left waiting for a new file (alpha.33): their rows play them at once, from the
+   * original. One that cannot be read stays for the start notice.
+   */
+  private takeWaitingVideos(): void {
+    const left = this.interrupted.filter((cut) => {
+      const waiting = this.resumable(cut);
+      if (typeof waiting === 'string' || waiting.row.kind !== 'video') return true;
+      const { row, request } = waiting;
+      return this.deps.repo.setPoints(row, wholeEnds(request.points, row.sourceLengthMs)) !== 'set';
+    });
+    if (left.length === this.interrupted.length) return;
+    this.interrupted = left;
+    this.keepWaiting();
   }
 
   /**
@@ -461,18 +490,18 @@ export class PlaylistTrims {
     if (kind !== undefined && kind !== row.kind) return changed(row.kind);
     const before = this.deps.repo.view(itemId);
     if (!before) return changed(row.kind);
-    const audioMarkersChanged =
-      row.kind === 'audio' && JSON.stringify(points.markers) !== JSON.stringify(before.markers.markers);
-    if (points.startMs === null && points.endMs === null && before.canReset && !audioMarkersChanged)
-      return this.resetRow(row, row.kind === 'audio' ? undefined : resetMarkerEdits(before.markers, points));
+    if (row.kind === 'video') return this.applyVideo(row, before, points);
+    const markersChanged = JSON.stringify(points.markers) !== JSON.stringify(before.markers.markers);
+    if (points.startMs === null && points.endMs === null && before.canReset && !markersChanged)
+      return this.resetRow(row);
     if (this.pending.has(itemId) || (byOperator && this.interrupted.some((cut) => cut.itemId === itemId)))
-      return row.kind === 'audio' ? AUDIO_BEING_MADE : BEING_MADE;
+      return BEING_MADE;
     if (
       (points.startMs ?? 0) === (before.markers.startMs ?? 0) &&
       points.endMs === before.markers.endMs &&
-      !audioMarkersChanged
+      !markersChanged
     )
-      return row.kind === 'audio' ? { ok: true } : this.saveMarkers(row, points);
+      return { ok: true };
 
     const pending: PendingTrim = { kind: row.kind, queueId: null, kept: null, wake: null };
     this.pending.set(itemId, pending);
@@ -485,23 +514,17 @@ export class PlaylistTrims {
       if (!isInside(mediaDir, path))
         return {
           ok: false,
-          message:
-            row.kind === 'audio'
-              ? 'Drashti couldn’t open the original audio file. Add it to the playlist again.'
-              : 'Drashti couldn’t open the original file. Add the original video to the playlist again.',
+          message: 'Drashti couldn’t open the original audio file. Add it to the playlist again.',
         };
       // Bind audio to the file accepted before probing, including same-path replacements during the probe.
-      const acceptedIdentity = row.kind === 'audio' ? sourceIdentity(path, row.kind) : null;
-      if (row.kind === 'audio' && !acceptedIdentity) return AUDIO_CHANGED;
+      const acceptedIdentity = sourceIdentity(path, row.kind);
+      if (!acceptedIdentity) return AUDIO_CHANGED;
       const info = await this.deps.readInfo(path);
-      if (this.pending.get(itemId) !== pending || !this.deps.repo.current(row)) return changed(row.kind);
+      if (this.pending.get(itemId) !== pending || !this.deps.repo.current(row)) return AUDIO_CHANGED;
       if (!hasTrimStream(info, row.kind))
         return {
           ok: false,
-          message:
-            row.kind === 'audio'
-              ? 'Drashti couldn’t read the original audio. Check the audio file and try Trim again.'
-              : 'Drashti couldn’t read the original video. Check the video file and try Trim again.',
+          message: 'Drashti couldn’t read the original audio. Check the audio file and try Trim again.',
         };
       const requestedStart = points.startMs ?? 0;
       const endMs = points.endMs ?? info.durationMs;
@@ -513,35 +536,16 @@ export class PlaylistTrims {
       )
         return {
           ok: false,
-          message:
-            row.kind === 'audio'
-              ? 'Choose a start and end within the original audio, with the end later.'
-              : 'Choose a start and end within the original video, with the end later.',
+          message: 'Choose a start and end within the original audio, with the end later.',
         };
+      if (requestedStart === 0 && info.durationMs !== null && endMs >= info.durationMs && !markersChanged)
+        return before.canReset ? this.resetRow(row) : { ok: true };
 
-      const frame =
-        row.kind === 'audio' || requestedStart === 0
-          ? requestedStart
-          : await this.deps.frameAt(path, requestedStart).catch(() => null);
-      if (this.pending.get(itemId) !== pending || !this.deps.repo.current(row)) return changed(row.kind);
-      const startMs = frame !== null && frame < endMs ? frame : requestedStart;
-      if (startMs === 0 && info.durationMs !== null && endMs >= info.durationMs && !audioMarkersChanged)
-        return before.canReset
-          ? this.resetRow(row, row.kind === 'audio' ? undefined : resetMarkerEdits(before.markers, points))
-          : row.kind === 'audio'
-            ? { ok: true }
-            : this.saveMarkers(row, { ...points, startMs: null, endMs: null });
-
-      const space =
-        row.kind === 'audio'
-          ? this.deps.spaceProblem(path, info.durationMs, endMs - startMs, row.kind)
-          : this.deps.spaceProblem(path, info.durationMs, endMs - startMs);
+      const space = this.deps.spaceProblem(path, info.durationMs, endMs - requestedStart, row.kind);
       if (space) return { ok: false, message: space };
 
       const identity = sourceIdentity(path, row.kind);
-      if (!identity || (row.kind === 'audio' && identity !== acceptedIdentity)) return changed(row.kind);
-      // Keep the first whole millisecond of the frame for adoption after a restart.
-      const cutStart = Math.ceil(startMs - 0.000_001);
+      if (!identity || identity !== acceptedIdentity) return AUDIO_CHANGED;
       pending.kept = {
         itemId,
         mediaId,
@@ -550,22 +554,21 @@ export class PlaylistTrims {
           sourceId: row.sourceId,
           sourcePath: row.sourcePath,
           sourceIdentity: identity,
-          ...(row.kind === 'audio' ? { kind: row.kind } : {}),
+          kind: row.kind,
           points,
-          startMs: cutStart,
+          startMs: requestedStart,
           endMs,
         },
       };
       this.keepWaiting();
-      const undo = byOperator && row.kind === 'audio' ? this.captureAudioUndo(row, pending) : null;
+      const undo = byOperator ? this.captureAudioUndo(row, pending) : null;
       const queued = this.deps.queue(
         {
-          ...(row.kind === 'audio' ? { kind: row.kind } : {}),
+          kind: row.kind,
           path,
           name: row.sourceName,
           info,
-          alpha: row.sourceFormat?.includes('video with transparency'),
-          startMs,
+          startMs: requestedStart,
           endMs,
           // How it stands, said on its row (alpha.22): why it waits, then how far it is.
           waiting: (note) => {
@@ -577,7 +580,7 @@ export class PlaylistTrims {
         },
         (temporary, destination) => this.rememberCopy(mediaDir, pending, temporary, destination),
       );
-      pending.status ??= { ...(row.kind === 'audio' ? { kind: row.kind } : {}), note: null, progress: null };
+      pending.status ??= { kind: row.kind, note: null, progress: null };
       this.statusChanged();
       pending.queueId = queued.id;
       if (undo) {
@@ -592,20 +595,42 @@ export class PlaylistTrims {
             this.audioUndoLatest.delete(oldest.before.itemId);
         }
       }
-      void this.finish(row, pending, queued.done, mediaDir, cutStart, endMs, points);
+      void this.finish(row, pending, queued.done, mediaDir, requestedStart, endMs, points);
       return undo ? { ok: true, undoId: undo.id } : { ok: true };
     } catch (error) {
       log.warn(`A trim could not be made: ${errorLine(error)}`);
       return {
         ok: false,
-        message:
-          row.kind === 'audio'
-            ? 'Drashti couldn’t keep the trimmed audio. Check the audio file and try Trim again.'
-            : FAILED,
+        message: 'Drashti couldn’t keep the trimmed audio. Check the audio file and try Trim again.',
       };
     } finally {
       if (pending.queueId === null) this.clear(row.itemId, pending);
     }
+  }
+
+  /** A video row's trim is its start and end points: its next press plays them, and what is up follows at once. */
+  private applyVideo(row: TrimSource, before: RowTrimView, points: MediaMarkers): RowTrimResult {
+    const length = row.sourceLengthMs;
+    // The preview can read the last few milliseconds a length kept in centiseconds leaves out.
+    if (length !== null && ((points.startMs ?? 0) >= length || (points.endMs ?? 0) > length + 50))
+      return {
+        ok: false,
+        message: 'Choose a start and end within the original video, with the end later.',
+      };
+    const ends = wholeEnds(points, length);
+    if (ends.startMs === before.markers.startMs && ends.endMs === before.markers.endMs)
+      return this.saveMarkers(row, ends);
+    const edits = resetMarkerEdits(before.markers, points);
+    if (ends.startMs === null && ends.endMs === null)
+      return before.canReset ? this.resetRow(row, edits) : this.saveMarkers(row, ends);
+    if (row.mediaId !== row.sourceId && this.deps.isLive(row.itemId, row.mediaId))
+      return { ok: false, message: OLD_CUT_LIVE };
+    const set = this.deps.repo.setPoints(row, ends, edits?.removed);
+    if (set === 'too-many-markers') return TOO_MANY_MARKERS;
+    if (set === 'changed') return CHANGED;
+    this.deps.rowChanged(null);
+    this.deps.markersChanged(row.sourceId);
+    return { ok: true };
   }
 
   private saveMarkers(row: TrimSource, points: MediaMarkers): RowTrimResult {
@@ -727,17 +752,14 @@ export class PlaylistTrims {
   }
 
   private resetRow(row: TrimSource, edits?: TrimMarkerEdits): RowTrimResult {
-    if (this.deps.isLive(row.itemId, row.mediaId))
+    // A video that plays its original follows its points while it is up; another file cannot take its place there.
+    if ((row.kind === 'audio' || row.mediaId !== row.sourceId) && this.deps.isLive(row.itemId, row.mediaId))
       return {
         ok: false,
-        message: row.kind === 'audio' ? 'Take the audio off before resetting this row.' : RESET_LIVE,
+        message: row.kind === 'audio' ? 'Take the audio off before resetting this row.' : OLD_CUT_LIVE,
       };
     const reset = this.deps.repo.reset(row, edits);
-    if (reset === 'too-many-markers')
-      return {
-        ok: false,
-        message: 'The original can hold up to 50 markers. Remove a marker and save again.',
-      };
+    if (reset === 'too-many-markers') return TOO_MANY_MARKERS;
     if (reset === 'changed') return changed(row.kind);
     if (row.kind === 'audio') {
       for (const [id, undo] of this.audioUndos)
@@ -748,7 +770,7 @@ export class PlaylistTrims {
     this.forgetInterrupted(row.itemId);
     this.cancelPending(row.itemId);
     this.deps.rowChanged(null);
-    if (edits) this.deps.markersChanged(row.sourceId);
+    if (edits || row.kind === 'video') this.deps.markersChanged(row.sourceId);
     return { ok: true };
   }
 
@@ -1013,12 +1035,13 @@ export class PlaylistTrims {
         return;
       }
       const unclaimed = result.copy && isInside(mediaDir, result.copy) ? result.copy : null;
+      // Known before anything lets go of it: a copy that comes after Stop goes to the Trash as this very file.
+      if (audioOwnership && unclaimed) audioOwnership.identity = sourceIdentity(unclaimed, 'audio') ?? '';
       if (!stillPending()) return;
       if (!unclaimed) {
         this.deps.notice(cutFailed(row.sourceName, ''));
         return;
       }
-      if (audioOwnership) audioOwnership.identity = sourceIdentity(unclaimed, 'audio') ?? '';
       // The recorded published inode and its post-rename metadata own the checked audio bytes through adoption.
       const outputCurrent = () => {
         if (!audioOwnership) return true;

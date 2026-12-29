@@ -60,6 +60,54 @@ describe('immutable edited files at new showings', () => {
       state: pinned,
     });
   });
+  it('plays the original between its points while a file is being made, and when it could not be (alpha.33)', () => {
+    for (const state of ['preparing', 'failed'] as const) {
+      const pending: VideoEditSnapshot = {
+        ...ready,
+        revision: 2,
+        state,
+        readyMediaId: null,
+        message: 'Words',
+      };
+      const next = showing();
+      expect(prepareVideoEdits(initialEngineState(), next, () => pending, false, resolution)).toEqual({
+        state: next,
+      });
+    }
+  });
+  it('plays the original for a row’s part an older trim’s file does not hold, and that file for one inside it', () => {
+    const cut = { ...PLAIN_VIDEO_EDIT, trim: { startMs: 5000, endMs: 8000 } };
+    const old = { ...ready, recipe: cut };
+    const next = showing();
+    expect(prepareVideoEdits(initialEngineState(), next, () => old, false, resolution)).toEqual({
+      state: next,
+    });
+    const inside = { ...ready, recipe: { ...cut, trim: { startMs: 1000, endMs: 8000 } } };
+    expect(
+      prepareVideoEdits(initialEngineState(), next, () => inside, false, resolution).state?.layers.background,
+    ).toMatchObject({ mediaId: 'copy-1', clip: { startMs: 3000, endMs: 6000 } });
+  });
+  it('plays all of a row’s part that a file with a fade does not hold, or holds a piece of, from the original', () => {
+    const faded = {
+      ...PLAIN_VIDEO_EDIT,
+      trim: { startMs: 2000, endMs: 3000 },
+      fades: { ...PLAIN_VIDEO_EDIT.fades, pictureInMs: 500 },
+    };
+    for (const clip of [
+      { startMs: 4000, endMs: 5000 },
+      { startMs: 1000, endMs: 5000 },
+      { startMs: 2500, endMs: null },
+    ]) {
+      const next = showing();
+      const bg = next.layers.background;
+      if (bg?.kind !== 'media') throw new Error('No video is up.');
+      next.layers.background = { ...bg, clip };
+      const edit = { ...ready, recipe: faded };
+      expect(prepareVideoEdits(initialEngineState(), next, () => edit, false, resolution)).toEqual({
+        state: next,
+      });
+    }
+  });
   it('refuses a missing rendition instead of playing the source', () => {
     const result = prepareVideoEdits(initialEngineState(), showing(), () => ready, false, {
       ...resolution,

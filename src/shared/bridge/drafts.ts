@@ -5,6 +5,7 @@ export const DRAFT_WINDOWS = {
   pipLayout: 'Picture in Picture layouts window',
   markers: 'Markers window',
   trim: 'Trim window',
+  editVideo: 'Edit video window',
 } as const;
 
 export type DraftWindow = keyof typeof DRAFT_WINDOWS;

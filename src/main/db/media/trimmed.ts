@@ -16,6 +16,10 @@ interface TrimSource {
   sourcePath: string;
   sourceName: string;
   sourceFormat: string | null;
+  sourceLengthMs: number | null;
+  /** The row's own points (a video's trim since alpha.33), in the original's time. */
+  ownStartMs: number | null;
+  ownEndMs: number | null;
   cutStartMs: number | null;
   cutEndMs: number | null;
   sourceMarkers: string | null;
@@ -86,6 +90,7 @@ export class TrimmedVideos {
         .prepare<[string], TrimSource>(
           `SELECT m.kind AS kind, i.id AS itemId, i.media_id AS mediaId, original.id AS sourceId,
                   original.path AS sourcePath, original.name AS sourceName, original.format AS sourceFormat,
+                  original.duration_ms AS sourceLengthMs, i.trim_start_ms AS ownStartMs, i.trim_end_ms AS ownEndMs,
                   t.start_ms AS cutStartMs, t.end_ms AS cutEndMs, t.source_markers AS sourceMarkers
              FROM playlist_items i
              JOIN playlists p ON p.id = i.playlist_id AND p.deleted_at IS NULL
@@ -117,15 +122,12 @@ export class TrimmedVideos {
     const row = this.row(itemId);
     if (!row) return null;
     const original = this.media.markersOf(row.sourceId) ?? NO_MARKERS;
-    const full = this.playsFull(itemId, row.mediaId, original);
     const start = row.cutStartMs;
     const end = row.cutEndMs;
     const markers =
       start !== null && end !== null
         ? this.sourceMarkers(row, original, start, end)
-        : full
-          ? { ...original, startMs: null, endMs: null }
-          : original;
+        : this.rowMarkers(itemId, row.mediaId, original);
     return {
       kind: row.kind,
       itemId,
@@ -246,7 +248,19 @@ export class TrimmedVideos {
       .immediate();
   }
 
-  playsFull(itemId: string, mediaId: string, marks: MediaMarkers): boolean {
+  /** What a row plays of its original: between its own points, or the original's, or all of it after a Reset. */
+  rowMarkers(itemId: string, mediaId: string, marks: MediaMarkers): MediaMarkers {
+    const own = this.db
+      .prepare<[string, string], Pick<MediaMarkers, 'startMs' | 'endMs'>>(
+        `SELECT trim_start_ms AS startMs, trim_end_ms AS endMs FROM playlist_items
+          WHERE id = ? AND media_id = ? AND (trim_start_ms IS NOT NULL OR trim_end_ms IS NOT NULL)`,
+      )
+      .get(itemId, mediaId);
+    if (own) return { ...marks, ...own };
+    return this.playsFull(itemId, mediaId, marks) ? { ...marks, startMs: null, endMs: null } : marks;
+  }
+
+  private playsFull(itemId: string, mediaId: string, marks: MediaMarkers): boolean {
     if (marks.startMs === null && marks.endMs === null) return false;
     return (
       this.db
@@ -286,7 +300,7 @@ export class TrimmedVideos {
       const previous = this.media.markersOf(row.mediaId) ?? NO_MARKERS;
       return this.media.setMarkers(
         row.mediaId,
-        this.playsFull(row.itemId, row.mediaId, previous)
+        ownPoints(row) || this.playsFull(row.itemId, row.mediaId, previous)
           ? { ...previous, markers: markers.markers }
           : markers,
       );
@@ -305,6 +319,47 @@ export class TrimmedVideos {
         return true;
       })
       .immediate();
+  }
+
+  /**
+   * A video row's own start and end: it plays its original between them from now on, a cut an earlier Drashti made left
+   * behind. Named markers are the original's, for every place.
+   */
+  setPoints(
+    row: TrimSource,
+    { startMs, endMs, markers }: MediaMarkers,
+    removed: readonly string[] = [],
+  ): 'set' | 'changed' | 'too-many-markers' {
+    return this.db
+      .transaction(() => {
+        if (row.kind !== 'video' || !this.current(row)) return 'changed' as const;
+        const original = this.media.markersOf(row.sourceId) ?? NO_MARKERS;
+        // What only an earlier Drashti's cut had, its captions, comes over to the original.
+        if (row.mediaId !== row.sourceId)
+          new VideoCaptionsRepo(this.db).copy(row.mediaId, row.sourceId, {
+            startMs: -(row.cutStartMs ?? 0),
+            endMs: null,
+          });
+        const kept = editMarkers(original.markers, { changed: markers, removed: [...removed] });
+        if (kept.length > 50) return 'too-many-markers' as const;
+        if (
+          row.mediaId !== row.sourceId &&
+          !this.playlists.retarget(row.itemId, { kind: 'media', mediaId: row.sourceId })
+        )
+          return 'changed' as const;
+        if (!sameMarkers(kept, original.markers))
+          this.media.setMarkers(row.sourceId, { ...original, markers: kept });
+        this.db.prepare('DELETE FROM playlist_trim_resets WHERE item_id = ?').run(row.itemId);
+        this.keepPoints(row.itemId, startMs, endMs);
+        return 'set' as const;
+      })
+      .immediate();
+  }
+
+  private keepPoints(itemId: string, startMs: number | null, endMs: number | null): void {
+    this.db
+      .prepare('UPDATE playlist_items SET trim_start_ms = ?, trim_end_ms = ? WHERE id = ?')
+      .run(startMs, endMs, itemId);
   }
 
   adopt(
@@ -370,12 +425,16 @@ export class TrimmedVideos {
         const markers = edits ? editMarkers(original.markers, edits) : null;
         if (markers && markers.length > 50) return 'too-many-markers' as const;
         if (row.mediaId === row.sourceId) {
-          if ((startMs === null && endMs === null) || this.playsFull(row.itemId, row.mediaId, original))
+          if (
+            !ownPoints(row) &&
+            ((startMs === null && endMs === null) || this.playsFull(row.itemId, row.mediaId, original))
+          )
             return 'changed' as const;
         } else if (!this.playlists.retarget(row.itemId, { kind: 'media', mediaId: row.sourceId }))
           return 'changed' as const;
         if (markers && !this.media.setMarkers(row.sourceId, { ...original, markers }))
           throw new Error('The original video is missing.');
+        this.keepPoints(row.itemId, null, null);
         this.db.prepare('DELETE FROM playlist_trim_resets WHERE item_id = ?').run(row.itemId);
         if (startMs !== null || endMs !== null)
           this.db
@@ -388,6 +447,11 @@ export class TrimmedVideos {
       .immediate();
   }
 }
+
+const ownPoints = (row: TrimSource) => row.ownStartMs !== null || row.ownEndMs !== null;
+
+const sameMarkers = (a: readonly PlaybackMarker[], b: readonly PlaybackMarker[]) =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 function editMarkers(markers: PlaybackMarker[], { removed, changed }: TrimMarkerEdits): PlaybackMarker[] {
   const edited = new Map(markers.map((marker) => [marker.id, marker]));

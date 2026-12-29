@@ -35,7 +35,6 @@ import {
 import { openGeneratedPdf, usePdfTools } from '../../pdf/pdf-tools-fixtures';
 import { KIRTAN, PLAYLIST } from '../../helpers/shows/placeholder-show';
 import { makeTestVideo } from '../../helpers/shows/test-media';
-import { openMore } from '../../helpers/menu-more';
 
 /*
  * The questions no other test asked (alpha.31, the hard tests: every person): each answer to its end, and what each side
@@ -513,9 +512,9 @@ test('a cut film’s right-click menu is whole in the window when its last choic
       .filter({ hasText: 'clip.webm' });
     await film.last().click({ button: 'right' });
     const menu = win.getByRole('menu', { name: /clip\.webm/u });
-    // It comes in after the menu is there: the film's cut is read first. Behind More since alpha.33.
-    await openMore(menu);
-    await expect(menu.getByRole('menuitem', { name: 'Reset to original' })).toBeVisible();
+    // Its trim is read after the menu is there, and adds nothing of its own (alpha.33): all of it is in Edit video….
+    await expect(menu.getByRole('menuitem', { name: 'Edit video…' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Reset to original' })).toHaveCount(0);
     await expect
       .poll(
         () => menu.evaluate((el) => innerHeight - el.getBoundingClientRect().bottom),

@@ -70,7 +70,7 @@ function colourSteps(picture: Picture): string[] {
 }
 
 /**
- * Edit Video…'s picture as the hall will show it, at once: `children` (the video playing) turned, flipped, cropped,
+ * Edit video…'s picture as the hall will show it, at once: `children` (the video playing) turned, flipped, cropped,
  * zoomed, moved, coloured and set in its frame by the numbers its file will be made with (shared/video-and-sound/video-edit-picture.ts).
  * While it is cropped by hand it is whole, turned and flipped, with the crop's box over it.
  * It fills its box, which must be placed. On a plain display a filter on the page makes its colours, and spares an old

@@ -16,7 +16,7 @@ import {
   slideEditorWindow,
   leaveSlideEditor,
 } from '../helpers/helpers';
-import { makeTestVideo } from '../helpers/shows/test-media';
+import { makeTestTone } from '../helpers/shows/test-media';
 
 /*
  * Ask before throwing away typed work (Session 25): closing a dialog or an editor with typed changes
@@ -102,12 +102,10 @@ test('Playback markers ask before typed points are lost', async () => {
   test.setTimeout(120_000);
   const { app, win } = await start();
   const dir = mkdtempSync(join(tmpdir(), 'drashti-keep-markers-'));
-  const video = await makeTestVideo(win, join(dir, 'Placeholder keep clip.webm'), {
-    seconds: 3,
-    hue: 120,
-    tone: 300,
-  });
-  const [mediaId = ''] = await importAndGetIds(win, [video]);
+  // A sound: a video's are in Edit video…, which asks in its own words (hard-everyone-asks.strict.ts).
+  const [mediaId = ''] = await importAndGetIds(win, [
+    makeTestTone(join(dir, 'Placeholder keep tone.wav'), { seconds: 3 }),
+  ]);
   const markers = () =>
     win.evaluate(async (mid) => (globalThis as PageGlobals).drashti.media.markers(mid), mediaId);
   await openLibrary(win);

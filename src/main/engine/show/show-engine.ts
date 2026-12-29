@@ -13,7 +13,6 @@ import {
   videoCueReady,
   videoFadeProgress,
 } from '../../../shared/video-and-sound/video-cue';
-import { playbackSpanMs } from '../../../shared/video-and-sound/media';
 
 import type { VideoEditPreparation } from '../videos/video-edit-ready';
 import type { Tone } from '../../../shared/playlists/playback-settings';
@@ -111,6 +110,7 @@ import {
   type PlaybackClip,
   type PlaybackSeek,
   playbackAtMs,
+  playbackSpanMs,
   playbackLeftMs,
 } from '../../../shared/video-and-sound/media';
 import { type Place, placeBeside, placeNow, withGone } from './live-place';
@@ -177,6 +177,7 @@ type Resolved =
   /** `aside`: no change to the slides, so Back and Put it back still do what they would. */
   { ok: true; actions: EngineAction[]; aside?: true } | Extract<CommandResult, { ok: false }>;
 type MediaItem = Extract<PlayItem, { kind: 'media' }>;
+type VideoUp = Extract<BackgroundLayer, { kind: 'media' }>;
 type InputItem = Extract<PlayItem, { kind: 'input' }>;
 
 const NO_CHANGE: Resolved = { ok: true, actions: [] };
@@ -1105,7 +1106,7 @@ export class ShowEngine {
         return {
           ok: false,
           error: 'preparing',
-          message: 'The edited video is not ready: open Edit Video… and try Save again.',
+          message: 'The edited video is not ready: open Edit video… and try Save again.',
         };
       background = {
         ...file,
@@ -2932,7 +2933,10 @@ export class ShowEngine {
     // The same video played to its end starts again from its start point (Session 55): one still playing carries on,
     // and a paused one stays paused, as before.
     const up = this.state.layers.background;
-    const again = up?.kind === 'media' && this.sameMedia(up.mediaId, item.mediaId) && playedToEnd(up, now);
+    const again =
+      up?.kind === 'media' &&
+      this.sameMedia(up.mediaId, item.mediaId) &&
+      (playedToEnd(up, now) || this.otherPart(up, item));
     const background = this.backgroundLayer(
       {
         kind: 'media',
@@ -2954,6 +2958,14 @@ export class ShowEngine {
         { type: 'background/set', background },
       ],
     };
+  }
+
+  /** Another row's trim of the video up (alpha.33): that row plays its own part, from its start. */
+  private otherPart(up: VideoUp, item: MediaItem): boolean {
+    const row = backgroundItemId(up);
+    // In the times of the video itself: a made file that is up may hold only a part of the other row's.
+    const clip = (itemId?: string) => this.clipOf(item.mediaId, itemId).clip;
+    return row !== item.id && !sameData(clip(row), clip(item.id));
   }
 
   /**
@@ -3300,11 +3312,19 @@ export class ShowEngine {
     if (bg?.kind === 'media' && bg.mediaId === mediaId)
       actions.push({
         type: 'background/set',
-        background: withPoints(
+        background: this.inPlace(
           bg,
-          this.clipOf(mediaId, backgroundItemId(bg, this.state.live.playlist?.itemId)),
+          withPoints(bg, this.clipOf(mediaId, backgroundItemId(bg, this.state.live.playlist?.itemId))),
         ),
       });
+    // A cued video waits on its old first frame. One cued by itself for a crossfade is cued again at the next look.
+    const cue = this.state.videoCue;
+    if (
+      cue &&
+      this.sameMedia(cue.background.mediaId, mediaId) &&
+      !sameData(this.clipOf(cue.background.mediaId, cue.playlist?.itemId).clip, cue.background.clip)
+    )
+      actions.push({ type: 'videoCue/set', cue: null });
     const audio = this.state.layers.audio;
     if (audio && (audio.mediaId === mediaId || audio.over?.mediaId === mediaId)) {
       const next =
@@ -3329,6 +3349,31 @@ export class ShowEngine {
     } finally {
       this.bookkeeping = false;
     }
+  }
+
+  /**
+   * New start and end points on the video up (alpha.33): it stays where it is. Its place was counted from its start
+   * point, so a start moved while it played threw it forward by as much. Where it is left out of the new part, this
+   * showing plays on as it began: the hall never jumps, nor goes on to the next, for a trim saved beside it. One that
+   * had played to its end stays on that picture.
+   */
+  private inPlace(was: VideoUp, is: VideoUp): VideoUp {
+    if (is === was || was.media !== 'video' || was.ab || sameData(was.clip, is.clip)) return is;
+    const length = was.durationMs ?? this.lengthOf(was.mediaId).durationMs;
+    if (length === undefined) return is;
+    const now = this.now();
+    const toMs = playbackAtMs(was, length, now);
+    const part = playbackSpanMs(is.clip, length);
+    if (toMs < part.start || toMs >= part.end) {
+      const points = {
+        ...(was.clip ? { clip: was.clip } : {}),
+        ...(is.marks ? { marks: is.marks } : {}),
+      };
+      this.heldPoints.background.set(was.mediaId, { startedAt: was.startedAt, points });
+      return withPoints(was, points);
+    }
+    const ended = !was.loop && toMs >= playbackSpanMs(was.clip, length).end;
+    return { ...is, seek: { ...was.seek, at: now, toMs, ...(ended ? { paused: true } : {}) } };
   }
 
   /**

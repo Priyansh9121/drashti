@@ -210,24 +210,16 @@ test('idle lighter copies and vertical clip exports keep the originals and stop 
     await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
     const editor = win.getByTestId('edit-video');
     await expect(editor).toBeVisible();
-    const end = editor.getByLabel('End (seconds)', { exact: true });
+    // Typed before the delayed header has said how long the video is: nothing it says takes the words away.
+    const end = editor.getByTestId('markers-end');
     const preview = editor.getByTestId('edit-video-preview');
-    await expect(end, 'the delayed header has not supplied the default end yet').toHaveValue('0');
-    // The header owns the initial End value. Let it arrive before selecting either input, so it cannot replace
-    // Playwright's selection between that selection and its separate text insertion (CI x67-1121-132910-14446).
+    await editor.getByTestId('markers-start').fill('0.350');
+    await end.fill('0:01.750');
     await expect
       .poll(() => preview.evaluate((video: HTMLVideoElement) => video.readyState))
       .toBeGreaterThanOrEqual(1);
-    await expect(end).toHaveValue('2');
-    await editor.getByLabel('Start (seconds)', { exact: true }).fill('0.350');
-    // Playwright fill selects a number input, then inserts text in a separate call. Force its real race:
-    // metadata supplies the default end after selection and before that text arrives.
-    await end.selectText();
-    await expect
-      .poll(() => preview.evaluate((video: HTMLVideoElement) => video.readyState))
-      .toBeGreaterThanOrEqual(1);
-    await expect(end).toHaveValue('2');
-    await win.keyboard.insertText('1.750');
+    await expect(editor.getByTestId('markers-length')).toHaveText('Keeps 0:01 of 0:02');
+    await expect(end).toHaveValue('0:01.750');
     await editor.getByRole('button', { name: 'Export', exact: true }).click();
     await editor.getByLabel('Picture and sound').selectOption('original');
     await editor.getByLabel('Clip shape').selectOption('vertical');

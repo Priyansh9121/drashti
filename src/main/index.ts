@@ -20,6 +20,8 @@ import { registerEditVideoIpc } from './convert/edit/edit-video-ipc';
 
 import { copiesTestComputer, registerVideoCopies } from './convert/edit/video-copies-ipc';
 import { VideoAnalysisService } from './convert/edit/video-analysis';
+import { playingNow } from '../shared/engine/playing';
+import { EditPoints, NO_TRIM } from './convert/edit/edit-points';
 import { EditService } from './convert/edit/edit-service';
 import { registerEditedFile } from './convert/edit/edit-files';
 import { videoEditTimes } from '../shared/video-and-sound/video-edit-time';
@@ -393,7 +395,6 @@ import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim/trim-records';
 import { PIECES_FOLDER } from './convert/making/pieced-video';
 import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim/trim-copy';
 import { exportMediaFile } from './convert/edit/export-file';
-import { frameAtOrBefore } from './convert/edit/frame-at';
 import { isRepeatId, repeatPresentationId } from '../shared/playlists/repeat';
 import {
   applyPendingRestore,
@@ -3102,9 +3103,18 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     log.info(line);
   });
   const media = new MediaRepo(db);
+  const editPoints = new EditPoints(libraryDb, media);
+  try {
+    const waited = videoEdits.trimsWaiting((id, trim) => editPoints.put(id, editPoints.shown(id, trim)));
+    if (waited > 0)
+      log.info(`Edit video: ${String(waited)} trim(s) left waiting for a file play at once now`);
+  } catch (error) {
+    log.warn('Edit video: the trims left waiting for a file could not be read', error);
+  }
   registerEditVideoIpc({
     appendScenes: (id, times, save) => withSceneMarkers(libraryDb, media, id, times, save),
     markersChanged: () => libraryChanged(true),
+    points: editPoints,
     repo: videoEdits,
     fromOperator: (event) => fromOperator(event) && !simpleNow(),
     available: (id) => {
@@ -3117,6 +3127,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       const cue = engine.current.videoCue;
       if (cue && videoEdits.sourceId(cue.background.mediaId) === edit.mediaId)
         engine.dispatch({ type: 'cancelVideoCue' });
+      refreshPoints(edit.mediaId);
+      playlistsChanged();
       sendToOperator(IPC.media.videoEditChanged, edit);
     },
     write: sourceWrite(
@@ -3376,15 +3388,22 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   mediaMarkers = (mediaId, itemId) => {
     const sourceId = editedPlaying.sourceId(mediaId);
     const original = media.markersOf(sourceId);
-    const marks =
-      original && itemId && trimmedVideos.playsFull(itemId, sourceId, original)
-        ? { ...original, startMs: null, endMs: null }
-        : original;
+    const marks = itemId ? trimmedVideos.rowMarkers(itemId, sourceId, original ?? NO_MARKERS) : original;
     const rendition = editedPlaying.renditionOf(mediaId);
     const length = media.lengthOf(sourceId);
     return marks && rendition && length !== null
       ? videoEditTimes(rendition.recipe, length).markers(marks)
       : marks;
+  };
+  /** What plays of a video follows its new points at once, whichever of its files is up. */
+  const refreshPoints = (sourceId: string) => {
+    const up = playingNow(engine.current)
+      .map((playing) => playing.mediaId)
+      .filter((id) => editedPlaying.sourceId(id) === sourceId);
+    // Fades end where the trim ends: the file they are in is made again for a new one.
+    const refit = videoEdits.refit(sourceId, editPoints.shown(sourceId, NO_TRIM));
+    if (refit) sendToOperator(IPC.media.videoEditChanged, refit);
+    for (const id of new Set([sourceId, ...up])) engine.refreshMarkers(id);
   };
   const captionFileReader = new CaptionFileReader(spawnImportWorker);
   stops.add('video-captions', () => {
@@ -3440,7 +3459,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (!parsed.success) return { ok: false as const, message: parsed.message };
     if (!media.setMarkers(mediaId, parsed.data))
       return { ok: false as const, message: 'Markers are for a video or a sound in the library.' };
-    engine.refreshMarkers(mediaId);
+    refreshPoints(mediaId);
     log.info(`Markers: set on a media item (${String(parsed.data.markers.length)} marker(s))`);
     return { ok: true as const, markers: media.markersOf(mediaId) ?? NO_MARKERS };
   });
@@ -6337,6 +6356,15 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       }),
     sourceId: (id) => videoEdits.sourceId(id),
     videoEdit: (id) => videoEdits.read(id),
+    points: (id, fileId, rows) => {
+      const marks = mediaMarkers(
+        fileId,
+        rows.find((row) => trimmedVideos.row(row)?.mediaId === id),
+      );
+      return marks && (marks.startMs !== null || marks.endMs !== null)
+        ? { startMs: marks.startMs ?? 0, endMs: marks.endMs }
+        : null;
+    },
     db: libraryDb,
     media,
     mediaDir,
@@ -6420,6 +6448,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     changed: (edit) => {
       sendToOperator(IPC.media.videoEditChanged, edit);
       libraryChanged(true);
+      const name = media.kindAndName(edit.mediaId)?.name;
+      if (edit.state === 'failed' && name !== undefined)
+        sendToOperator(IPC.app.notice, {
+          text: `“${name}” plays without its edits: they could not be made. Open Edit video… and press Save again.`,
+        });
     },
     write: sourceWrite(libraryDb, () => imports.giveWay()),
   });
@@ -6595,7 +6628,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const before = trimmedVideos.setSoundEdges(mediaId, found.points);
     if (!before)
       return { ok: false as const, message: 'Only a video in the library has black and silence to trim.' };
-    engine.refreshMarkers(mediaId);
+    refreshPoints(mediaId);
     log.info('Sound: a video’s start and end points were set past its black and silence');
     return { ok: true as const, points: found.points, before };
   });
@@ -6753,10 +6786,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       const ffmpeg = saveFfmpeg();
       return ffmpeg ? readTrimInfo(ffmpeg, file) : { durationMs: null, video: null, audio: null };
     },
-    frameAt: (file, atMs) => {
-      const ffmpeg = saveFfmpeg();
-      return ffmpeg ? frameAtOrBefore(ffmpeg, file, atMs) : Promise.resolve(null);
-    },
     // Trusted session repoints add holds only for legacy sounds without a known source row.
     isLive: (itemId, mediaId) =>
       rowVideoLive(engine.current, itemId, mediaId) ||
@@ -6806,7 +6835,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       }
       playlistsChanged();
     },
-    markersChanged: (id) => engine.refreshMarkers(id),
+    markersChanged: refreshPoints,
     notice: (text) => sendToOperator(IPC.app.notice, { text }),
   });
   // The cuts accepted before Drashti last closed carry on from the moment kept conversions do (resumeWhenQuiet,

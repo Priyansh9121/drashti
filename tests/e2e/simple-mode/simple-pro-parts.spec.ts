@@ -310,7 +310,7 @@ test('a row’s Trim in Simple Mode saves and resets a cut; Trim black and silen
   await row.click({ button: 'right' });
   const menu = win.getByRole('menu');
   await expect(menu.getByRole('menuitem')).toHaveText([
-    'Trim (start, end and markers)…',
+    'Edit video…',
     'When it endsWallpaper',
     'Rename…',
     'More',
@@ -332,15 +332,20 @@ test('a row’s Trim in Simple Mode saves and resets a cut; Trim black and silen
   await expectNoSeriousA11yIssues(win, 'a video row’s More in Simple Mode', '[role="menu"]');
   await menu.getByTestId('menu-back').click();
 
-  // Trim saves a cut for this row and keeps the named marker in it.
-  await menu.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
-  const dialog = win.getByTestId('markers-dialog');
+  // This row's own start and end, at once, and the video's markers: the trim and the markers alone in Simple Mode.
+  await menu.getByRole('menuitem', { name: 'Edit video…' }).click();
+  const dialog = win.getByTestId('edit-video');
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByTestId('markers-save-mp4')).toHaveCount(0);
+  await expect(dialog).toContainText('This trim is for this row only.');
+  await expect(dialog.getByRole('group', { name: 'Video edit sections' }).getByRole('button')).toHaveText([
+    'Trim',
+    'Markers',
+  ]);
   await expect(dialog).not.toContainText('Save as MP4');
   await dialog.getByTestId('markers-start').fill('0:00.5');
   await dialog.getByTestId('markers-end').fill('0:04.0');
-  const preview = dialog.locator('video');
+  await dialog.getByRole('button', { name: 'Markers', exact: true }).click();
+  const preview = dialog.locator('video').first();
   await expect.poll(() => preview.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
   await preview.evaluate((v: HTMLVideoElement) => {
     v.currentTime = 2;
@@ -351,49 +356,28 @@ test('a row’s Trim in Simple Mode saves and resets a cut; Trim black and silen
   await expect(dialog.getByTestId('markers-list')).toContainText('Placeholder chorus');
   await dialog.getByTestId('markers-save').click();
   await expect(dialog).toHaveCount(0);
-  await expect(row.locator('[data-label]')).toHaveText('Placeholder edges trimmed.mp4', { timeout: 30_000 });
-  const trimmedId = await rowMedia();
-  if (trimmedId === null) throw new Error('The trimmed video is missing from its playlist.');
-  expect(trimmedId).not.toBe(videoId);
-  expect(await markersOf(win, trimmedId)).toMatchObject({
-    startMs: null,
-    endMs: null,
-    markers: [{ name: 'Placeholder chorus', atMs: 1520 }],
+  expect(await rowMedia(), 'no new file: the row plays its original').toBe(videoId);
+  expect(await markersOf(win, videoId)).toMatchObject({
+    startMs: originalMarkers.startMs,
+    endMs: originalMarkers.endMs,
+    markers: [{ name: 'Placeholder chorus', atMs: 2000 }],
   });
-  expect(await markersOf(win, videoId)).toEqual(originalMarkers);
 
-  // Freeze keeps this video up even if it ends while Trim is open.
+  // Up, it plays its part; taken off while it is up, all of it.
   await row.click({ button: 'right' });
   await openWhenEnds(menu);
   await menu.getByRole('menuitemradio', { name: 'Freeze' }).click();
   await row.click();
   await expect
     .poll(async () => (await layers(win)).background)
-    .toMatchObject({
-      kind: 'media',
-      mediaId: trimmedId,
-    });
-  const reopenTrim = async () => {
-    await row.click({ button: 'right' });
-    await menu.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
-  };
-  const reset = dialog.getByRole('button', { name: 'Reset to original', exact: true });
-  await reopenTrim();
-  await reset.click();
-  await expect(dialog.getByTestId('markers-problem')).toHaveText(
-    'Take the video off before resetting this row.',
-  );
-  expect(await rowMedia()).toBe(trimmedId);
-  expect((await layers(win)).background).toMatchObject({ kind: 'media', mediaId: trimmedId });
-  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-
+    .toMatchObject({ kind: 'media', mediaId: videoId, clip: { startMs: 500, endMs: 4000 } });
+  await row.click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Edit video…' }).click();
+  await dialog.getByRole('button', { name: 'Put it back as it was', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(async () => (await layers(win)).background).not.toHaveProperty('clip');
   await simple.getByTestId('simple-clear-background').click();
   await expect.poll(async () => (await layers(win)).background).toBeNull();
-  await reopenTrim();
-  await reset.click();
-  await expect(dialog).toHaveCount(0);
-  await expect.poll(rowMedia).toBe(videoId);
-  await expect(row.locator('[data-label]')).toHaveText('Placeholder edges.mp4');
   await row.click({ button: 'right' });
   await openWhenEnds(menu);
   const freeze = menu.getByRole('menuitemradio', { name: 'Freeze' });
@@ -402,6 +386,9 @@ test('a row’s Trim in Simple Mode saves and resets a cut; Trim black and silen
 
   // Trim black and silence moves the original’s playback points and offers Undo.
   const before = { media: (await listMedia(win)).length, files: mediaFiles(userData) };
+  // The marker of before is the video's own, and stays.
+  const pointsBefore = await markersOf(win, videoId);
+  expect(pointsBefore).toMatchObject({ startMs: originalMarkers.startMs, endMs: originalMarkers.endMs });
   await row.click({ button: 'right' });
   await openMore(win);
   await win.getByRole('menuitem', { name: 'Cut the silent start and end' }).click();
@@ -417,7 +404,7 @@ test('a row’s Trim in Simple Mode saves and resets a cut; Trim black and silen
   const undo = win.getByTestId('undo-removal');
   await expect(undo).toContainText('Trimmed “Placeholder edges.mp4” past its black and silence');
   await undo.getByRole('button', { name: /Undo/u }).click();
-  await expect.poll(() => markersOf(win, videoId)).toEqual(originalMarkers);
+  await expect.poll(() => markersOf(win, videoId)).toEqual(pointsBefore);
 
   // When it ends (Session 55, Part 6), ticked as the row has it: Wallpaper to begin with; Next item, then Wallpaper.
   const whenEnds = () =>

@@ -28,7 +28,7 @@ export function prepareVideoProxies(
     if (!selected.mediaId)
       throw new ProxyRefused(
         selected.message ??
-          'The lighter playing copy is preparing. Wait for it in Edit Video… before showing the video.',
+          'The lighter playing copy is preparing. Wait for it in Edit video… before showing the video.',
       );
     return selected.mediaId;
   };
@@ -111,7 +111,7 @@ export function prepareVideoProxies(
       message:
         error instanceof ProxyRefused
           ? error.message
-          : 'The lighter playing copy could not be checked. Open Edit Video… and try again.',
+          : 'The lighter playing copy could not be checked. Open Edit video… and try again.',
     };
   }
 }

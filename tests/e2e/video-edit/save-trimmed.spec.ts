@@ -1,12 +1,10 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { VideoEditResult } from '../../../src/shared/video-and-sound/video-edit';
 import {
-  closeLibrary,
   holdStill,
   importAndGetIds,
   launchApp,
@@ -17,15 +15,12 @@ import {
 } from '../helpers/helpers';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
-import { openMore } from '../helpers/menu-more';
 
 /*
- * Save trimmed video (alpha.22). The owner, 24 Nov 2026: "i am unable to save trimmed video, give proper option of
- * save trimmed video", and where: "Trim on a row". His Wallpaper is up on LIVE all the time. A row's Trim (start, end
- * and markers)… → Save waited while ANYTHING was up (a still slide, a picture, music, a message: shared nothingUp), and
- * the Wallpaper covers what is up without taking it off; the row said only Preparing, never why. Now only a video or
- * a sound playing, the stream on air or a recording holds a save, and the row says which; a notice says when the
- * trimmed video is in Media, with Show in Media. Edit Video's Save shared the same rule.
+ * A trim on a row plays at once, whatever is up (the owner, 24 Nov 2026: "i am unable to save trimmed video"; 30 Dec:
+ * "it just says up next but doesnt play"). Until alpha.33 the row waited for a new video of its part, and until alpha.22
+ * for good under his Wallpaper. Edit video's Save of a picture, a sound or a speed still makes a file, while nothing
+ * plays: the original plays meanwhile, and the window says what it waits for.
  *
  * Placeholder media only: FFmpeg's test pattern and a tone, a flat picture, a placeholder slide's words.
  */
@@ -109,9 +104,8 @@ const videoRow = (win: Page, rowId: string) =>
 /** The operator's Trim on a row: its start and end typed, then its Save pressed (the dialog closes). */
 async function trimOnRow(win: Page, rowId: string, start: string, end: string): Promise<void> {
   await videoRow(win, rowId).click({ button: 'right' });
-  await openMore(win);
-  await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
-  const dialog = win.getByTestId('markers-dialog');
+  await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
+  const dialog = win.getByTestId('edit-video');
   await expect(dialog).toBeVisible();
   await dialog.getByTestId('markers-start').fill(start);
   await dialog.getByTestId('markers-end').fill(end);
@@ -137,27 +131,18 @@ async function stillSlideUp(win: Page, dir: string): Promise<void> {
   await expect.poll(async () => (await live(win)).layers.slide?.presentationId).toBe(presentationId);
 }
 
-const CUT_MS = 30_000;
+/** The row pressed after its trim plays that part of its original at once, and Media has nothing new. */
+async function playsTrimmed(win: Page, rowId: string, mediaId: string, startMs: number, endMs: number) {
+  const names = await mediaNames(win);
+  await expect(videoRow(win, rowId).getByTestId('trim-preparing')).toHaveCount(0);
+  await videoRow(win, rowId).click();
+  await expect
+    .poll(async () => (await live(win)).layers.background, { timeout: 1000 })
+    .toMatchObject({ kind: 'media', mediaId, clip: { startMs, endMs } });
+  expect(await mediaNames(win)).toEqual(names);
+}
 
-/** Export…'s save dialog answered with `path` (never a real dialog in a test). */
-const exportTo = (app: ElectronApplication, path: string) =>
-  app.evaluate(({ dialog }, to) => {
-    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: to });
-  }, path);
-
-/** The sha256 of a video in Media, read through Drashti's own media address. */
-const mediaSha = (app: ElectronApplication, mediaId: string) =>
-  app
-    .evaluate(async ({ net }, id) => {
-      const response = await net.fetch(`drashti-media://media/${id}`);
-      if (!response.ok) throw new Error('The video cannot be read.');
-      return [...new Uint8Array(await response.arrayBuffer())];
-    }, mediaId)
-    .then((bytes) => createHash('sha256').update(Buffer.from(bytes)).digest('hex'));
-
-const sha = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
-
-test('Trim on a row with only the Wallpaper up saves the trimmed video into Media', async () => {
+test('Trim on a row with only the Wallpaper up plays its part at once', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-save-trimmed-a-'));
   const { app, win } = await start();
   try {
@@ -166,20 +151,14 @@ test('Trim on a row with only the Wallpaper up saves the trimmed video into Medi
     expect((await dispatch(win, { type: 'setWallpaper', on: true })).ok).toBe(true);
     await expect.poll(async () => (await live(win)).wallpaper).toBe(true);
     await trimOnRow(win, row, '0:01', '0:03');
-    await expect
-      .poll(() => mediaNames(win), {
-        timeout: CUT_MS,
-        message: 'the trimmed video is in Media with the Wallpaper up and nothing under it',
-      })
-      .toContain('Placeholder one trimmed.mp4');
-    expect((await live(win)).wallpaper).toBe(true);
+    await playsTrimmed(win, row, video, 1000, 3000);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('Trim on a row with the Wallpaper up over a still slide saves the trimmed video into Media', async () => {
+test('Trim on a row with the Wallpaper up over a still slide plays its part at once', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-save-trimmed-b-'));
   const { app, win } = await start();
   try {
@@ -191,19 +170,14 @@ test('Trim on a row with the Wallpaper up over a still slide saves the trimmed v
     await expect.poll(async () => (await live(win)).wallpaper).toBe(true);
     expect((await live(win)).layers.slide).not.toBeNull();
     await trimOnRow(win, row, '0:01', '0:03');
-    await expect
-      .poll(() => mediaNames(win), {
-        timeout: CUT_MS,
-        message: 'the trimmed video is in Media with the Wallpaper up over a still slide',
-      })
-      .toContain('Placeholder two trimmed.mp4');
+    await playsTrimmed(win, row, video, 1000, 3000);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('Trim on a row with a picture up saves the trimmed video into Media', async () => {
+test('Trim on a row with a picture up plays its part at once', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-save-trimmed-c-'));
   const { app, win } = await start();
   try {
@@ -218,99 +192,30 @@ test('Trim on a row with a picture up saves the trimmed video into Media', async
     });
     expect(shown.ok).toBe(true);
     await trimOnRow(win, row, '0:00.5', '0:02.5');
-    await expect
-      .poll(() => mediaNames(win), {
-        timeout: CUT_MS,
-        message: 'the trimmed video is in Media with a picture up',
-      })
-      .toContain('Placeholder three trimmed.mp4');
-    expect((await live(win)).layers.background).toMatchObject({ kind: 'media', mediaId: picture });
+    await playsTrimmed(win, row, video, 500, 2500);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('Save trimmed video waits while a video plays or the stream is on air, says why, and tells when it is in Media', async () => {
-  test.setTimeout(150_000);
+test('Trim on a row while a video plays and the stream is on air plays its part at once', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-save-trimmed-d-'));
   const { app, win } = await start({ DRASHTI_TEST_ON_AIR_HOOK: '1' });
   try {
-    const [playing = '', four = '', five = ''] = await importAndGetIds(win, [
+    const [playing = '', four = ''] = await importAndGetIds(win, [
       placeholderVideo(join(dir, 'Placeholder playing.mp4'), 30),
       placeholderVideo(join(dir, 'Placeholder four.mp4'), 120),
-      placeholderVideo(join(dir, 'Placeholder five.mp4'), 240),
     ]);
-    const [rowFour = '', rowFive = ''] = await videoPlaylist(win, 'Placeholder waiting trims', [four, five]);
-    // A video playing as the background holds a save: the encoding would compete with its playing.
+    const [row = ''] = await videoPlaylist(win, 'Placeholder busy trims', [four]);
     const up = await dispatch(win, {
       type: 'setBackground',
       background: { kind: 'media', mediaId: playing, media: 'video', fit: 'fit', loop: true },
     });
     expect(up.ok).toBe(true);
-
-    // The row's Trim names what its Save does: a trimmed video, once its points cut the video.
-    await videoRow(win, rowFour).click({ button: 'right' });
-    await openMore(win);
-    await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
-    const dialog = win.getByTestId('markers-dialog');
-    await dialog.getByTestId('markers-start').fill('0:01');
-    await dialog.getByTestId('markers-end').fill('0:03');
-    await expect(dialog.getByTestId('markers-save')).toHaveText('Save trimmed video');
-    await dialog.getByTestId('markers-save').click();
-    await expect(dialog).toHaveCount(0);
-    const status = videoRow(win, rowFour).getByTestId('trim-status');
-    await expect(status).toHaveText('Waiting: a video is playing');
-    expect(await mediaNames(win)).not.toContain('Placeholder four trimmed.mp4');
-
-    // Paused, it no longer plays: the save goes on, and the notice says where the new video is.
-    expect((await dispatch(win, { type: 'pausePlaying', playing: { layer: 'background' } })).ok).toBe(true);
-    const notice = win.getByTestId('operator-notice').filter({ hasText: 'Placeholder four trimmed.mp4' });
-    await expect(notice).toContainText('“Placeholder four trimmed.mp4” is in Media.', { timeout: CUT_MS });
-    await expect(status).toHaveCount(0);
-    expect(await mediaNames(win)).toContain('Placeholder four trimmed.mp4');
-    const cutId = await win.evaluate(
-      async (name) =>
-        (await (globalThis as PageGlobals).drashti.library.listMedia()).find((m) => m.name === name)?.id ??
-        '',
-      'Placeholder four trimmed.mp4',
-    );
-    // Show in Media: Media's list open with the new video marked.
-    await notice.getByRole('button', { name: 'Show in Media', exact: true }).click();
-    await expect(win.getByTestId('library-tab-media')).toHaveAttribute('aria-selected', 'true');
-    await expect(
-      win.getByTestId('media-item').filter({ hasText: 'Placeholder four trimmed.mp4' }),
-    ).toHaveAttribute('data-marked', 'true');
-    await closeLibrary(win);
-    // Export… on the notice: the finished file copied byte for byte where chosen (Downloads), never made again.
-    const downloads = join(dir, 'Downloads');
-    mkdirSync(downloads);
-    await exportTo(app, join(downloads, 'Placeholder four trimmed.mp4'));
-    await notice.getByRole('button', { name: 'Export…', exact: true }).click();
-    await expect(win.getByTestId('operator-notice')).toContainText(
-      'Exported “Placeholder four trimmed.mp4” to Downloads.',
-    );
-    expect(sha(join(downloads, 'Placeholder four trimmed.mp4'))).toBe(await mediaSha(app, cutId));
-    // And from the row's Trim, once its trimmed video is made: never over the file there.
-    await videoRow(win, rowFour).click({ button: 'right' });
-    await openMore(win);
-    await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
-    await dialog.getByRole('button', { name: 'Export…', exact: true }).click();
-    await expect(win.getByTestId('operator-notice')).toContainText(
-      'Exported “Placeholder four trimmed (2).mp4” to Downloads.',
-    );
-    expect(sha(join(downloads, 'Placeholder four trimmed (2).mp4'))).toBe(await mediaSha(app, cutId));
-    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-
-    // On air, the save waits, and says so; off air it goes on.
     await onAir(app, true);
-    await trimOnRow(win, rowFive, '0:00.5', '0:02');
-    await expect(videoRow(win, rowFive).getByTestId('trim-status')).toHaveText(
-      'Waiting: the stream is on air',
-    );
-    await onAir(app, false);
-    await expect.poll(() => mediaNames(win), { timeout: CUT_MS }).toContain('Placeholder five trimmed.mp4');
+    await trimOnRow(win, row, '0:01', '0:03');
+    await playsTrimmed(win, row, four, 1000, 3000);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
@@ -434,42 +339,6 @@ async function expectStillUp(win: Page, mediaId: string): Promise<void> {
   expect(bg).toMatchObject({ kind: 'media', mediaId, media: 'video', loop: false });
   expect(bg?.kind === 'media' ? bg.seek?.paused : undefined).toBeUndefined();
 }
-
-test('Save trimmed video goes on by itself once the video up has played to its end and stays up (Freeze)', async () => {
-  test.setTimeout(120_000);
-  const dir = mkdtempSync(join(tmpdir(), 'drashti-save-trimmed-f-'));
-  const { app, win } = await start();
-  try {
-    const [frozen = '', six = ''] = await importAndGetIds(win, [
-      placeholderVideo(join(dir, 'Placeholder frozen.mp4'), 200, 60),
-      placeholderVideo(join(dir, 'Placeholder six.mp4'), 330),
-    ]);
-    expect(six).not.toBe('');
-    const [rowFrozen = '', rowSix = ''] = await videoPlaylist(win, 'Placeholder frozen trims', [frozen, six]);
-    const lengthMs = await freezeRowPlaying(win, rowFrozen, frozen);
-
-    // While it plays, the save waits, and says so.
-    await trimOnRow(win, rowSix, '0:01', '0:03');
-    const status = videoRow(win, rowSix).getByTestId('trim-status');
-    await expect(status).toHaveText('Waiting: a video is playing');
-    expect(await mediaNames(win)).not.toContain('Placeholder six trimmed.mp4');
-
-    // Played to its end point, its last picture stays up: it no longer plays, so the save goes on.
-    await playToItsEnd(win, lengthMs);
-    await expect
-      .poll(() => mediaNames(win), {
-        timeout: CUT_MS,
-        message:
-          'the trimmed video is in Media once the video up has played to its end and stays up (Freeze)',
-      })
-      .toContain('Placeholder six trimmed.mp4');
-    await expect(status).toHaveCount(0);
-    await expectStillUp(win, frozen);
-  } finally {
-    await app.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
 
 test('Edit Video’s Save goes on by itself once the video up has played to its end and stays up (Freeze)', async () => {
   test.setTimeout(150_000);

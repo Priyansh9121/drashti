@@ -87,6 +87,9 @@ interface ItemRow {
   presentation_device: string | null;
   /** A video row's When it ends (Session 55, Part 6, migration 50): null, the default (the chosen wallpaper). */
   when_ends: string | null;
+  /** A video row's own start and end (alpha.33, migration 96), or null. */
+  trim_start_ms: number | null;
+  trim_end_ms: number | null;
 }
 
 /** A stored When it ends (Part 6): left out for the default and for anything that does not read. */
@@ -211,7 +214,10 @@ function itemInfo(
         label: r.label,
         mediaId: r.media_id ?? '',
         ...sourceName(r.media_source),
-        playingMs: mediaLengthBetweenPoints(r.media_duration, r.media_markers),
+        playingMs: mediaLengthBetweenPoints(r.media_duration, r.media_markers, {
+          startMs: r.trim_start_ms,
+          endMs: r.trim_end_ms,
+        }),
         ...(r.media_name === null ? {} : { mediaName: r.media_name }),
         media: r.media_kind ?? 'video',
         missing: r.media_missing === 1,
@@ -273,7 +279,14 @@ type CopyItem = (
       /** Its own order of slides, as stored (Session 55, Part 4b); null for none. */
       ownOrder: string | null;
     }
-  | { kind: 'media'; mediaId: string; label: string; whenEnds?: string | null }
+  | {
+      kind: 'media';
+      mediaId: string;
+      label: string;
+      whenEnds?: string | null;
+      trimStartMs?: number | null;
+      trimEndMs?: number | null;
+    }
   | { kind: 'placeholder'; label: string; hint: string | null; category: string | null }
   | { kind: 'shastra'; passage: string; label: string }
   | { kind: 'input'; name: string; label: string }
@@ -674,7 +687,7 @@ export class PlaylistRepo {
     const rows = this.db
       .prepare(
         `SELECT i.id, i.kind, i.label, i.color, i.hint, i.category, i.presentation_id, i.media_id, i.order_mode, i.arrangement_id,
-                  i.own_order, i.passage, i.timers, i.input_name, i.when_ends,
+                  i.own_order, i.passage, i.timers, i.input_name, i.when_ends, i.trim_start_ms, i.trim_end_ms,
                   p.name AS presentation_name, p.deleted_at AS presentation_deleted, a.name AS arrangement_name,
                   m.name AS media_name, m.kind AS media_kind, m.missing AS media_missing, m.playable AS media_playable, m.format AS media_format,
                   p.slide_count AS presentation_slides, p.source_kind AS presentation_source, m.duration_ms AS media_duration, m.markers AS media_markers, m.source_path AS media_source, p.source_path AS presentation_path,
@@ -1255,14 +1268,17 @@ export class PlaylistRepo {
 
   /**
    * Point an item at what its file became, in place (Session 26c: a smart playlist's changed file). A media
-   * item takes the new media's name (or its own, NewItem); nothing changes for a different kind of item.
+   * item takes the new media's name (or its own, NewItem), and leaves the trim of the old one behind; nothing changes
+   * for a different kind of item.
    */
   retarget(itemId: string, to: NewItem): boolean {
     if (to.kind === 'media')
       return (
         this.db
           .prepare(
-            `UPDATE playlist_items SET media_id = @to, label = COALESCE(@name, (SELECT name FROM media WHERE id = @to))
+            `UPDATE playlist_items SET media_id = @to, label = COALESCE(@name, (SELECT name FROM media WHERE id = @to)),
+                    trim_start_ms = CASE WHEN media_id = @to THEN trim_start_ms END,
+                    trim_end_ms = CASE WHEN media_id = @to THEN trim_end_ms END
               WHERE id = @item AND kind = 'media' AND EXISTS (SELECT 1 FROM media WHERE id = @to)`,
           )
           .run({ to: to.mediaId, name: to.name ?? null, item: itemId }).changes === 1
@@ -1283,8 +1299,8 @@ export class PlaylistRepo {
   /** Copy items into a playlist at its end (headers, presentations, media and slots), in one go. */
   private copyItems(to: string, items: readonly CopyItem[]): void {
     const insert = this.db.prepare(
-      `INSERT INTO playlist_items (id, playlist_id, position, kind, presentation_id, media_id, label, color, hint, category, order_mode, arrangement_id, own_order, passage, timers, input_name, when_ends)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO playlist_items (id, playlist_id, position, kind, presentation_id, media_id, label, color, hint, category, order_mode, arrangement_id, own_order, passage, timers, input_name, when_ends, trim_start_ms, trim_end_ms)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     // An item on a converted original (added before Session 51) is copied onto its copy.
     const copy = copyFinder(this.db);
@@ -1308,6 +1324,8 @@ export class PlaylistRepo {
         item.kind === 'header' || item.kind === 'placeholder' ? null : (item.timers ?? null),
         item.kind === 'input' ? item.name : null,
         item.kind === 'media' ? (item.whenEnds ?? null) : null,
+        item.kind === 'media' ? (item.trimStartMs ?? null) : null,
+        item.kind === 'media' ? (item.trimEndMs ?? null) : null,
       );
     });
   }
@@ -1317,7 +1335,7 @@ export class PlaylistRepo {
     return this.db
       .prepare(
         `SELECT i.id, i.kind, i.label, i.color, i.hint, i.category, i.presentation_id, i.media_id, i.order_mode, i.arrangement_id,
-                i.own_order, i.passage, i.timers, i.input_name, i.when_ends, k.category AS kirtan_category, p.deleted_at AS presentation_deleted
+                i.own_order, i.passage, i.timers, i.input_name, i.when_ends, i.trim_start_ms, i.trim_end_ms, k.category AS kirtan_category, p.deleted_at AS presentation_deleted
            FROM playlist_items i
            LEFT JOIN presentations p ON p.id = i.presentation_id
            LEFT JOIN kirtans k ON k.presentation_id = i.presentation_id
@@ -1339,6 +1357,8 @@ export class PlaylistRepo {
       timers: string | null;
       input_name: string | null;
       when_ends: string | null;
+      trim_start_ms: number | null;
+      trim_end_ms: number | null;
       kirtan_category: string | null;
       presentation_deleted: string | null;
     }[];
@@ -1362,7 +1382,15 @@ export class PlaylistRepo {
           if (r.kind === 'header') return [{ kind: 'header', label: r.label, color: r.color }];
           if (r.kind === 'media' && r.media_id)
             return [
-              { kind: 'media', mediaId: r.media_id, label: r.label, timers: r.timers, whenEnds: r.when_ends },
+              {
+                kind: 'media',
+                mediaId: r.media_id,
+                label: r.label,
+                timers: r.timers,
+                whenEnds: r.when_ends,
+                trimStartMs: r.trim_start_ms,
+                trimEndMs: r.trim_end_ms,
+              },
             ];
           // A video input (Session 51) stays as it is, named as it was.
           if (r.kind === 'input' && r.input_name !== null)
@@ -1416,7 +1444,15 @@ export class PlaylistRepo {
           if (r.kind === 'header') return [{ kind: 'header', label: r.label, color: r.color }];
           if (r.kind === 'media' && r.media_id)
             return [
-              { kind: 'media', mediaId: r.media_id, label: r.label, timers: r.timers, whenEnds: r.when_ends },
+              {
+                kind: 'media',
+                mediaId: r.media_id,
+                label: r.label,
+                timers: r.timers,
+                whenEnds: r.when_ends,
+                trimStartMs: r.trim_start_ms,
+                trimEndMs: r.trim_end_ms,
+              },
             ];
           if (r.kind === 'placeholder')
             return [{ kind: 'placeholder', label: r.label, hint: null, category: r.category }];
@@ -1493,7 +1529,15 @@ export class PlaylistRepo {
           if (r.kind === 'header') return [{ kind: 'header', label: r.label, color: r.color }];
           if (r.kind === 'media' && r.media_id)
             return [
-              { kind: 'media', mediaId: r.media_id, label: r.label, timers: r.timers, whenEnds: r.when_ends },
+              {
+                kind: 'media',
+                mediaId: r.media_id,
+                label: r.label,
+                timers: r.timers,
+                whenEnds: r.when_ends,
+                trimStartMs: r.trim_start_ms,
+                trimEndMs: r.trim_end_ms,
+              },
             ];
           if (r.kind === 'placeholder')
             return [{ kind: 'placeholder', label: r.label, hint: r.hint, category: r.category }];

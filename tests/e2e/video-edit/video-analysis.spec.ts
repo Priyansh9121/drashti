@@ -195,13 +195,16 @@ test('waveform and scene choices stay in the editor draft until Save, preserving
         .click({ button: 'right' });
       await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
       const dialog = win.getByTestId('edit-video');
+      await dialog.getByRole('button', { name: 'Sound', exact: true }).click();
       await expect(dialog.getByTestId('timeline-waveform')).toBeVisible();
-      await expect(dialog.getByRole('button', { name: /Keep scene at 0:04/u })).toBeVisible();
+      await dialog.getByRole('button', { name: 'More', exact: true }).click();
+      await expect(dialog.getByTestId('scene-suggestions')).toBeVisible();
       return dialog;
     };
     let dialog = await open();
-    await dialog.getByRole('button', { name: /Keep scene at 0:04/u }).click();
-    await expect(dialog.getByText('1 scene marker will be added on Save.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Add a marker at each scene change', exact: true }).click();
+    await expect(dialog.getByText('Each scene change has its marker.')).toBeVisible();
+    await expect(dialog.getByTestId('markers-list').getByRole('listitem')).toHaveCount(2);
     expect(await win.evaluate((id) => (globalThis as PageGlobals).drashti.media.markers(id), id)).toEqual(
       points,
     );
@@ -212,9 +215,9 @@ test('waveform and scene choices stay in the editor draft until Save, preserving
       points,
     );
     dialog = await open();
-    await dialog.getByRole('button', { name: /Keep scene at 0:04/u }).click();
+    await dialog.getByRole('button', { name: 'Add a marker at each scene change', exact: true }).click();
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await expect(dialog).toHaveCount(0);
     const saved = await win.evaluate((id) => (globalThis as PageGlobals).drashti.media.markers(id), id);
     expect(saved).toMatchObject({ startMs: 500, endMs: 7000 });
     expect(saved.markers).toHaveLength(2);
@@ -223,6 +226,7 @@ test('waveform and scene choices stay in the editor draft until Save, preserving
       saved.markers.some((marker) => Math.abs(marker.atMs - 4000) <= 80 && marker.id !== 'own-marker'),
     ).toBe(true);
     expect(digest(file)).toBe(original);
+    dialog = await open();
     await expectNoSeriousA11yIssues(win, 'video waveform and saved scene suggestions');
   } finally {
     await app.close();

@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { playbackMarkersInputSchema, type PlaybackMarker } from '../markers';
 
 export const VIDEO_EDIT_FRAMES = ['source', '16:9', '4:3', '1:1', '9:16'] as const;
 export type VideoEditFrame = (typeof VIDEO_EDIT_FRAMES)[number];
 
-/** Edit Video… recipes are source-time values; every prepared showing has its own immutable media ID. */
+/** Edit video… recipes are source-time values; every prepared showing has its own immutable media ID. */
 export interface VideoEditRecipe {
   version: 1;
   trim: { startMs: number | null; endMs: number | null };
@@ -106,13 +107,24 @@ export function parseVideoEditTime(text: string): number | null {
   return ms <= 24 * 3600 * 1000 ? ms : null;
 }
 
-/** A thumbnail does not affect the playing file. Every requested picture/sound/timing change is prepared once. */
+/**
+ * A fade begins and ends at the trim's own ends, so a prepared file with one holds the trim too. Nothing else needs it
+ * there: a trim is start and end points, which the original and every prepared file play between (alpha.33).
+ */
+const videoTrimIsMade = (r: VideoEditRecipe): boolean => Object.values(r.fades).some((v) => v !== 0);
+
+/** The recipe a file is prepared from. */
+export const preparedVideoRecipe = (r: VideoEditRecipe): VideoEditRecipe =>
+  videoTrimIsMade(r) ? r : { ...r, trim: { startMs: null, endMs: null } };
+
+/**
+ * A thumbnail and a trim do not need a new playing file. Every requested picture, sound or speed change, and a fade, is
+ * prepared once.
+ */
 export function videoEditNeedsCopy(r: VideoEditRecipe): boolean {
   const p = r.picture;
   return (
     (p.frame !== undefined && p.frame !== 'source') ||
-    (r.trim.startMs ?? 0) !== 0 ||
-    r.trim.endMs !== null ||
     r.speed !== 1 ||
     r.audioTrack !== null ||
     r.noiseReduction ||
@@ -130,7 +142,7 @@ export function videoEditNeedsCopy(r: VideoEditRecipe): boolean {
     p.crop.y !== 0 ||
     p.crop.w !== 1 ||
     p.crop.h !== 1 ||
-    Object.values(r.fades).some((v) => v !== 0)
+    videoTrimIsMade(r)
   );
 }
 
@@ -156,6 +168,10 @@ export interface SaveVideoEdit {
   revision: number;
   recipe: VideoEditRecipe;
   thumbnailJpeg?: Uint8Array;
+  /** The video's named markers, all of them; left out: as they are. Its start and end are the recipe's trim. */
+  markers?: PlaybackMarker[];
+  /** Make the edited file again though nothing changed. */
+  again?: true;
   /** Reserved for x63: source-time scene suggestions appended atomically after S1 lands. */
   sceneMarkers?: number[];
 }
@@ -164,6 +180,8 @@ export const saveVideoEditSchema: z.ZodType<SaveVideoEdit> = z
     mediaId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u),
     revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
     recipe: videoEditRecipeSchema,
+    markers: playbackMarkersInputSchema.optional(),
+    again: z.literal(true).optional(),
     sceneMarkers: z.array(z.number().int().min(0).max(86_400_000)).max(50).optional(),
     thumbnailJpeg: z
       .instanceof(Uint8Array)

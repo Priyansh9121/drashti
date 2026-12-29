@@ -124,32 +124,22 @@ test('a film’s start and end, by its timeline and typed', async () => {
   const [id = ''] = await media('Placeholder A');
   await choose('Edit video…');
   const dialog = win.getByTestId('edit-video');
-  const line = dialog.getByRole('slider').first();
-  await expect(line).toBeEnabled();
-  await tabTo('the timeline', line);
-  await win.keyboard.press('PageUp');
-  await expect.poll(() => line.inputValue().then(Number)).toBeGreaterThan(0);
-  await tabTo('Start here', dialog.getByRole('button', { name: 'Start here', exact: true }));
-  await win.keyboard.press('Enter');
-  const end = dialog.getByLabel('End (seconds)', { exact: true });
-  await tabTo('the end', end);
+  const start = dialog.getByRole('slider', { name: 'Start', exact: true });
+  await expect(start).toBeVisible();
+  await tabTo('the start’s handle', start);
+  for (let i = 0; i < 5; i++) await win.keyboard.press('ArrowRight');
+  await expect(dialog.getByTestId('markers-start')).toHaveValue('0.5');
+  await tabTo('the end', dialog.getByTestId('markers-end'));
   await win.keyboard.press(`${MOD}+a`);
   await win.keyboard.type('2.5');
-  await tabTo('Save', dialog.getByRole('button', { name: 'Save', exact: true }));
+  await tabTo('Trim', dialog.getByTestId('markers-save'));
   await win.keyboard.press('Enter');
   const trim = () =>
     win.evaluate(async (id) => {
       const read: VideoEditResult = await (globalThis as PageGlobals).drashti.media.videoEdit(id);
       return read.ok ? read.edit.recipe.trim : null;
     }, id);
-  await expect.poll(async () => (await trim())?.endMs).toBe(2500);
-  expect((await trim())?.startMs).toBeGreaterThan(0);
-  await expect(dialog.getByText('Nothing changed yet.', { exact: true })).toBeVisible();
-  await expect(
-    dialog.locator(':focus').or(dialog.and(win.locator(':focus'))),
-    'the keyboard stays',
-  ).toHaveCount(1);
-  await win.keyboard.press('Escape');
+  await expect.poll(trim).toEqual({ startMs: 500, endMs: 2500 });
   await expect(dialog).toHaveCount(0);
   await expect(film('Placeholder A'), 'back where it came from').toBeFocused();
 });

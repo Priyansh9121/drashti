@@ -346,7 +346,7 @@ export function detailSections(d: MediaDetails, extras: DetailExtras = {}, local
         ['Bit rate', s.bitRateKbps ? bitRateWords(s.bitRateKbps) : null],
         ['Language', s.language],
         ['Title', s.title],
-        // Drashti plays a file's first sound track (choosing another is Edit Video…'s, in alpha.21).
+        // Drashti plays a file's first sound track (choosing another is Edit video…'s, in alpha.21).
         ['Played', sounds.length > 1 ? (i === 0 ? 'Yes' : 'No: Drashti plays the first') : null],
       ]),
     });

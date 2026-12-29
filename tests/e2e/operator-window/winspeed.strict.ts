@@ -690,7 +690,7 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
           .filter({ hasText: /video 001/u })
           .getByTestId('media-markers')
           .click(),
-      root: id('markers-dialog'),
+      root: id('edit-video'),
       after: toSongs,
     },
     {

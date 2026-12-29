@@ -98,7 +98,7 @@ A file that does not come in has a notice saying why, and what to do. When a fil
 
 1. Open the **Library**, then **Media**.
 2. Click a picture, video or video input to put it up at once.
-3. Right-click a row for its menu: **Rename…**, **Start, end and markers…**, **Picture editor…** and more.
+3. Right-click a row for its menu: **Edit video…**, **Picture editor…**, **Rename…** and more.
 4. Press **Delete** to remove the chosen rows; **Undo** brings them back.
 5. To join videos into one, in Pro Mode, Cmd-click (Ctrl-click on Windows) two or more, right-click one and choose **Combine videos…**
 
@@ -115,7 +115,7 @@ Good to know about it:
 - Videos from the same phone or camera are joined as they are, in seconds. Others are made to match the first one, which takes longer. Parts cut from a film in another program can be joined too.
 - The new video has the first one's picture size. A video of another shape gets black bars and is never stretched. A video with no sound is silent for its length.
 - A transition overlaps the two videos, so the new video is that much shorter. A video too short for it is joined with a plain cut.
-- A video changed in **Edit Video…** goes in with its changes once they are ready. Until then its original goes in, and the window says so.
+- A video changed in **Edit video…** goes in with its changes once they are ready, and only the part its trim keeps. Until then its original goes in, and the window says so.
 - It waits while a video or a sound plays, the stream is on air or a recording goes on.
 
 ![Combine videos: three videos in the order they will play](../screenshots/combine-videos.png)
@@ -162,27 +162,32 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 
 ## Edit Video
 
-**What it is.** A ready local video's own editing window, in Pro Mode, with a private preview and **Trim**, **Picture**, **Sound**, **Speed and fades** and **Export** sections. Saved changes apply to its next showing. A video already on the screens keeps playing as it was.
+**What it is.** A video's one window for every change: **Trim** first, then **Picture**, **Sound**, **Speed and fades**, **Export** and **More**, a page each. The original is never changed.
 
-**When you would use it.** Before the sabha, to prepare a video's picture, sound or timing, or choose its library thumbnail.
+**When you would use it.** To play only a part of a video, or before the sabha to prepare its picture, sound or speed.
 
 **How:**
 
 1. In **Media** or a playlist, right-click the video and choose **Edit video…**
-2. Press **Play**, drag **Move along the video**, or type a time, such as **0:03.500**, in **Go to time** and press **Jump**. In **Trim**, **Start here** and **End here** take the time shown.
-3. In **Trim**, set **Start (seconds)** and **End (seconds)**, as seconds such as **600** or as a time such as **10:00**. **Use this frame as library thumbnail** keeps the chosen frame when you Save.
+2. On **Trim**, drag the two handles on the film, or type **Start** and **End** in minutes and seconds. The picture follows, and **Keeps** says how long the part is. **Play what is kept** plays it here only.
+3. Press **Trim**. It plays so at once, on every screen, from the original: no new file is made.
 4. In **Picture**, press **Crop** and drag the box's sides or corners, turn, flip, zoom or move the picture, adjust **Brightness**, **Contrast** or **Colour**, and choose **Frame shape** and **Blurred fill behind the video**.
-5. In **Sound**, choose **Audio track** or **Reduce steady background noise in a talk**. In **Speed and fades**, choose **Speed** and the picture and sound fades.
-6. Press **Save**. **Preparing** waits only while a video or a sound plays, or the stream is on air or recording, and says which. A still slide, a picture, the Wallpaper or a video that has ended never holds it. Wait for **Ready for next showing**.
-7. Choose **Preview saved edits** to check the saved copy privately. **Preview these changes** goes back. If the saved copy cannot play, **Prepare again** rebuilds it.
+5. In **Sound**, choose **Audio track** or **Reduce steady background noise in a talk**. In **Speed and fades**, choose **Speed** and the picture and sound fades. Press **Save**.
+6. **More** has the video's markers, **Use this frame as library thumbnail** (with **Go to time**) and **Captions…**
 
-**Original shape** follows the crop and rotation; **16:9**, **4:3**, **Square (1:1)** and **Vertical (9:16)** make a fixed frame. The picture beside the controls shows your changes at once, as the screens will, but for the fades, speed and sound; only you see it. **Hold to see the original** shows the video as it was filmed, while held. For a file marked with the wrong shape, see **Audio and the levels › Sound and picture…**; its **Shape** changes the drawing at once.
+**While it is up.** A trim made while the video plays follows at once. Where the new part leaves out the place it is at, that showing plays on as it was, and the next one has the trim.
 
-If the end is before the start, Drashti says so and saves nothing until you put it right. **Reset edits** changes only the draft until Save. **Cancel**, or closing the window, asks **Keep these video edits?** when something is not saved. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**
+**Whose change it is.** Opened on a playlist's row, the trim is for that row only; two rows of one video can have two trims. Opened from **Media**, it is for every place that plays the video and has no trim of its own. Every other change is for every place.
 
-For the waveform and scene suggestions, see **Waveforms and suggested scene markers** below. For lighter copies and clips, choose **Export** and follow the features below.
+**What needs a file.** A picture, sound or speed change, and a fade, is made into a file of its own, for the next showing. **Preparing** waits only while a video or a sound plays, or the stream is on air or recording, and says which. Until it is ready the original plays: a press is never refused for it. With **Ready for next showing**, **Preview saved edits** in **More** shows the made file privately; if it cannot play, **Prepare again** makes it anew.
 
-![Edit Video: the private source preview, waveform and Trim section](../screenshots/manual-edit-video.png)
+**Put it back as it was** takes the row's trim off at once, or from **Media** every change but the markers; **Undo** brings them back (a thumbnail is chosen again). Each page can also be put back by itself before you save. **Cancel**, or closing the window, asks **Keep these video edits?** when something is not saved. If another editor saved first, reopen the video before saving again. Tone and delays stay in **Sound and picture…**
+
+**Original shape** follows the crop and rotation; **16:9**, **4:3**, **Square (1:1)** and **Vertical (9:16)** make a fixed frame. The picture beside the controls shows your changes at once, as the screens will, but for the fades, speed and sound; only you see it. **Hold to see the original**, in **Picture**, shows the video as it was filmed, while held. For a file marked with the wrong shape, see **Audio and the levels › Sound and picture…**; its **Shape** changes the drawing at once.
+
+For the waveform and scene changes, see **Waveforms and suggested scene markers** below. For lighter copies and clips, choose **Export** and follow the features below.
+
+![Edit video: the film with its two handles, the start and the end](../screenshots/manual-edit-video.png)
 
 ![Edit Video's Picture section with Frame shape and crop choices](../screenshots/manual-edit-video-picture.png)
 
@@ -203,16 +208,16 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 ## Start, end and markers
 
-**What it is.** A video's or sound's timeline: where it starts and ends wherever it is used, and markers to jump to during the sabha.
+**What it is.** Where a video or a sound starts and ends wherever it is used, and markers to jump to during the sabha.
 
 **When you would use it.** For a video with a long silent start, or a talk you will jump through.
 
 **How:**
 
-1. In **Media**, right-click the sound and choose **Start, end and markers…**; for a video it is behind **More**.
-2. Set its start and end on the timeline, or while it plays.
-3. To add a marker, play to the moment, type a name, then press **Add at the time shown**.
-4. Press **Save**.
+1. In **Media**, right-click a video and choose **Edit video…**, or a sound and choose **Start, end and markers…**
+2. Set its start and end.
+3. For a marker (a video's are in **More**), go to the moment, type a name, then press **Add at the time shown**.
+4. Press **Save**, or **Trim** when only the start or end changed.
 
 ![The timeline: start, end and markers on a placeholder video](../screenshots/video-timeline.png)
 
@@ -233,19 +238,19 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 ## Waveforms and suggested scene markers
 
-**What it is.** **Edit Video…** shows the chosen sound track's waveform along the trim timeline, and offers scene changes as suggested markers. The waveform and suggestions use the original video's time. They prepare while the show, stream and recording are idle; starting any of these stops preparation and removes its partial copy. It starts again from the beginning once idle.
+**What it is.** **Edit video…** shows the chosen sound track's waveform in **Sound** and **Speed and fades**, and can put a marker at each scene change, in **More**. Both use the original video's time. They prepare while the show, stream and recording are idle; starting any of these stops preparation and removes its partial copy. It starts again from the beginning once idle.
 
-**When you would use it.** To find a quiet gap for a trim, or mark a change of scene without replacing your own named points.
+**When you would use it.** To see where a talk is quiet, or mark the changes of scene beside your own markers.
 
 **How:**
 
-1. Open **Edit Video…** and wait for its waveform and scene suggestions. The time fields still work while they prepare.
+1. Open **Edit video…** and choose **Sound** for the waveform. Everything else works while it prepares.
 2. A video without sound says **No audio track**. Choosing another track prepares its own waveform.
-3. Press **Keep** beside a scene to add it to the current draft, or **Drop** to dismiss that suggestion from this view.
-4. Press **Save** to keep the draft. Cancel leaves saved markers and each playlist row's trim points as they were. A new analysis never replaces those points.
+3. In **More**, press **Add a marker at each scene change**. The new markers stand in the list, and the cross beside one takes it away.
+4. Press **Save** to keep them. Cancel leaves the saved markers and every trim as they were.
 5. If preparation fails, check the original video and free space, then press **Retry analysis**.
 
-![Edit Video: the waveform and suggested scene markers beside the trim controls](../screenshots/manual-edit-video.png)
+![Edit video, where the scene changes and the waveform are found](../screenshots/manual-edit-video.png)
 
 ## Lighter playing copies
 
@@ -257,7 +262,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 1. Open the video's **Media information…** to read its lighter copy's status.
 2. Finish the show and stop streaming and recording so waiting preparation can run.
-3. In **Edit Video…**, choose **Export**. **Stop lighter copy** stops preparation. If it failed or was stopped, check the original video and free space, then use **Retry lighter copy**.
+3. In **Edit video…**, choose **Export**. **Stop lighter copy** stops preparation. If it failed or was stopped, check the original video and free space, then use **Retry lighter copy**.
 4. Wait for the status to say the next showing uses the lighter copy. It retains the picture's proportions and transparency.
 
 ![Media information with the lighter playing copy status](../screenshots/manual-media-information.png)
@@ -270,12 +275,13 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 **How:**
 
-1. Open **Edit Video…** in Pro Mode and choose the start and end in **Trim**.
-2. For more parts, press **Add a part** and type its start and end, such as **20:00** and **30:00**; **Remove** takes one out. The parts join in time order, with a cut at each join. An overlap or an empty part is refused.
-3. Choose **Export**. Under **Picture and sound**, choose **Saved edits** or **Original**; joined parts use **Original**. Under **Clip shape**, choose **As the video** or **Vertical 9:16**. Save edits and wait for them to be ready before exporting Saved edits.
+1. Open **Edit video…** in Pro Mode and choose the start and end in **Trim**.
+2. Choose **Export**. For more parts, press **Add a part** and type its start and end, such as **20:00** and **30:00**; **Remove** takes one out. The parts join in time order, with a cut at each join. An overlap or an empty part is refused.
+3. Under **Picture and sound**, choose **Saved edits** or **Original**; joined parts use **Original**. Under **Clip shape**, choose **As the video** or **Vertical 9:16**. Save edits and wait for them to be ready before exporting Saved edits.
 4. Choose MP4, or WebM to keep transparency. Tick **Also add the clip to Media** if wanted.
 5. Press **Export clip…** and choose a new file with Save as… The original is never replaced, even when you choose its name.
 6. The export waits only while a video or a sound plays, or the stream is on air or recording. You may close the editor; the export goes on, after a restart of Drashti too.
-7. Open the editor again for progress, **Stop export**, or **Show the file** when done. If it failed, check that the video still plays, that the folder is there and that the drive has room, then export again.
+7. **Save as MP4…**, lower on the same page, copies the part as it is, very quickly, from the clean frame at or just before the start.
+8. Open the editor again for progress, **Stop export**, or **Show the file** when done. If it failed, check that the video still plays, that the folder is there and that the drive has room, then export again.
 
 ![Export: Original, Vertical 9:16 and a new clip file](../screenshots/manual-edit-video-export.png)

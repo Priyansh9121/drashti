@@ -29,11 +29,12 @@ test('Edit Video: an end before the start, with other parts under it', async () 
     await win.getByTestId('media-item').filter({ hasText: 'Placeholder refused' }).click({ button: 'right' });
     await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
     const dialog = win.getByTestId('edit-video');
+    await dialog.getByTestId('markers-start').fill('0:01.5');
+    await dialog.getByTestId('markers-end').fill('0:00.5');
+    await dialog.getByRole('button', { name: 'Export', exact: true }).click();
     for (let i = 0; i < 4; i++) await dialog.getByRole('button', { name: 'Add a part', exact: true }).click();
-    await dialog.getByLabel('Start (seconds)', { exact: true }).fill('1.5');
-    await dialog.getByLabel('End (seconds)', { exact: true }).fill('0.5');
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await inSight(dialog.getByRole('alert').filter({ hasText: 'the end after the start' }), 'Edit Video');
+    await dialog.getByTestId('markers-save').click();
+    await inSight(dialog.getByRole('alert').filter({ hasText: 'an end after the start' }), 'Edit Video');
   } finally {
     await app.close();
   }

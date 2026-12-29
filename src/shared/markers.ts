@@ -37,13 +37,19 @@ const ms = z
   .min(0)
   .max(24 * 3600 * 1000);
 
+const markerList = (name: z.ZodType<string, string>) =>
+  z.array(z.object({ id: z.string().min(1).max(64), name, atMs: ms })).max(50);
+
+/** Named markers as the operator gives them. */
+export const playbackMarkersInputSchema: z.ZodType<PlaybackMarker[]> = markerList(cleanNameSchema(60));
+
 /** A file's points, with each marker's name as `name` takes it. */
 const markersWith = (name: z.ZodType<string, string>): z.ZodType<MediaMarkers> =>
   z
     .object({
       startMs: ms.nullable(),
       endMs: ms.nullable(),
-      markers: z.array(z.object({ id: z.string().min(1).max(64), name, atMs: ms })).max(50),
+      markers: markerList(name),
     })
     .refine((m) => m.startMs === null || m.endMs === null || m.endMs > m.startMs, {
       message: 'The end point must come after the start point.',

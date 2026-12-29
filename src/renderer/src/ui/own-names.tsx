@@ -5,7 +5,7 @@ const NAME = new RegExp(
   [
     '(?<=“)[^”]+(?=”)',
     // The titles of a file's own dialogs.
-    '(?<=^(?:Adjust the picture|Edit Video|Media information|Picture|Sound and picture|Start, end and markers|Trim): ).+$',
+    '(?<=^(?:Adjust the picture|Edit video|Media information|Picture|Sound and picture|Start, end and markers|Trim): ).+$',
     '(?<=^Chat from ).+(?=:$)',
     // A calendar's month and tithi.
     '(?<=^(?:Samvat|સંવત) [\\d૦-૯]+, ).+$',

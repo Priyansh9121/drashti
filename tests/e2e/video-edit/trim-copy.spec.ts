@@ -14,10 +14,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import {
-  closeLibrary,
-  holdStill,
   importAndGetIds,
   launchApp,
   openLibrary,
@@ -26,9 +24,9 @@ import {
   relaunchApp,
   type PageGlobals,
 } from '../helpers/helpers';
+import { oldCut } from '../helpers/shows/old-cut';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
-import { openMore } from '../helpers/menu-more';
 
 function ffmpeg(args: string[], input?: Buffer) {
   const path = testFfmpeg();
@@ -94,36 +92,6 @@ function numberedVideo(file: string): void {
   );
 }
 
-function framesOf(file: string): number[] {
-  const { stdout, stderr } = ffmpeg([
-    '-loglevel',
-    'info',
-    '-i',
-    file,
-    '-map',
-    '0:v:0',
-    '-fps_mode',
-    'passthrough',
-    '-vf',
-    'scale=8:2:flags=area,format=gray',
-    '-threads',
-    '1',
-    '-f',
-    'rawvideo',
-    '-',
-  ]);
-  expect(stderr.toString()).toMatch(/Video: h264/u);
-  expect(stderr.toString()).toMatch(/Audio: aac/u);
-  const frameSize = bits * 2;
-  expect(stdout.length % frameSize).toBe(0);
-  return Array.from({ length: stdout.length / frameSize }, (_, frame) => {
-    const row = stdout.subarray(frame * frameSize, frame * frameSize + bits);
-    let value = 0;
-    for (const [bit, intensity] of row.entries()) if (intensity >= 128) value |= 1 << bit;
-    return value;
-  });
-}
-
 function stamp(file: string) {
   return {
     sha256: createHash('sha256').update(readFileSync(file)).digest('hex'),
@@ -185,22 +153,6 @@ const background = (win: Page) =>
     async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.background,
   );
 
-/** A video black and silent for 1.5 s, then 3 s of picture and a tone, then black and silent for 1 s (5.5 s). */
-function edgesVideo(file: string): void {
-  ffmpeg([
-    ...['-f', 'lavfi', '-i', 'color=c=black:s=320x180:r=25:d=1.5'],
-    ...['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25:d=3'],
-    ...['-f', 'lavfi', '-i', 'color=c=black:s=320x180:r=25:d=1'],
-    ...['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo:d=1.5'],
-    ...['-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=3'],
-    ...['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo:d=1'],
-    '-filter_complex',
-    '[0:v][1:v][2:v]concat=n=3:v=1:a=0[v];[4:a]aformat=channel_layouts=stereo[s];[3:a][s][5:a]concat=n=3:v=0:a=1[a]',
-    ...['-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p'],
-    ...['-c:a', 'aac', file],
-  ]);
-}
-
 const dispatch = (win: Page, command: unknown) =>
   win.evaluate(
     (c) =>
@@ -224,32 +176,16 @@ const trimRow = (win: Page, rowId: string, mediaId: string, startMs: number, end
 const rowTrimOf = (win: Page, rowId: string) =>
   win.evaluate((id) => (globalThis as PageGlobals).drashti.media.rowTrim(id), rowId);
 
-/** The row's video once a cut has taken the place of `was` in it. */
-async function nextVideo(win: Page, playlistId: string, rowId: string, was: string): Promise<string> {
-  let now = '';
-  await expect
-    .poll(
-      async () => {
-        const [row] = await items(win, playlistId);
-        now = row?.kind === 'media' && row.id === rowId ? row.mediaId : '';
-        return now !== '' && now !== was;
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(true);
-  return now;
+/** The row's Edit video… window, its trim first. */
+async function openTrim(win: Page, rowId: string) {
+  await videoRow(win, rowId).click({ button: 'right' });
+  await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
+  const dialog = win.getByTestId('edit-video');
+  await expect(dialog.getByTestId('timeline')).toBeVisible();
+  return dialog;
 }
 
-/** A point as Trim's dialog writes it: minutes, seconds and milliseconds, its last zeros left off. */
-function trimTime(ms: number): string {
-  const seconds = ((ms % 60_000) / 1000)
-    .toFixed(3)
-    .padStart(6, '0')
-    .replace(/0{1,2}$/u, '');
-  return `${String(Math.floor(ms / 60_000))}:${seconds}`;
-}
-
-test('Trim waits while on air, cuts exact frames in the same row, and widens or resets from the original', async () => {
+test('a row’s trim is its own, at once and on air, from the original; widened, taken off, the other playlist never touched', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-trim-copy-'));
   const { app, userData } = await launchApp({ DRASHTI_TEST_ON_AIR_HOOK: '1' });
   try {
@@ -260,156 +196,56 @@ test('Trim waits while on air, cuts exact frames in the same row, and widens or 
     numberedVideo(source);
     const sourceBefore = stamp(source);
     const [mediaId = ''] = await importAndGetIds(win, [source]);
-    expect(mediaId).not.toBe('');
     expect((await markLegacy(win, mediaId)).ok).toBe(true);
     const sha = sourceBefore.sha256;
     const original = join(userData, 'Media', sha.slice(0, 2), `${sha}.mp4`);
     const originalBefore = stamp(original);
-    const cut = join(dirname(original), 'Placeholder numbered trimmed.mp4');
     const playlistName = 'Placeholder trim playlist';
     const edited = await makeVideoPlaylist(win, mediaId, playlistName);
     const other = await makeVideoPlaylist(win, mediaId, 'Placeholder other playlist');
-    const set = await win.evaluate(
-      (id) => (globalThis as PageGlobals).drashti.playlists.setWhenEnds(id, 'freeze'),
-      edited.rowId,
-    );
-    expect(set.ok).toBe(true);
     await win.getByTestId('playlist-node').filter({ hasText: playlistName }).click();
     const row = videoRow(win, edited.rowId);
-    const name = row.locator('[data-label]');
-    await expect(name).toHaveText('Placeholder numbered.mp4');
-    const dialog = win.getByTestId('markers-dialog');
-    const openTrim = async () => {
-      await row.click({ button: 'right' });
-      await openMore(win);
-      await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
-      await expect(dialog).toBeVisible();
-    };
-    const saveCut = async (start: string, end: string) => {
+    const saveTrim = async (start: string, end: string) => {
+      const dialog = await openTrim(win, edited.rowId);
       await dialog.getByTestId('markers-start').fill(start);
       await dialog.getByTestId('markers-end').fill(end);
       await dialog.getByTestId('markers-save').click();
       await expect(dialog).toHaveCount(0);
     };
-    const preparing = row.getByTestId('trim-preparing');
-
     await onAir(app, true);
-    await openTrim();
-    await saveCut('0:01', '0:03');
-    await expect(preparing).toBeVisible();
-    await openTrim();
-    await expect(dialog.getByTestId('markers-save')).toBeDisabled();
-    await dialog.getByRole('button', { name: 'Stop', exact: true }).click();
-    await expect(preparing).toHaveCount(0);
-    await expect(dialog.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
-    await expect(dialog.getByTestId('markers-save')).toBeEnabled();
-    expect(await items(win, edited.playlistId)).toMatchObject([{ id: edited.rowId, mediaId }]);
-    expect(existsSync(cut)).toBe(false);
 
-    const preview = dialog.locator('video');
-    await preview.evaluate(async (video) => {
-      if (!(video instanceof HTMLVideoElement)) throw new Error('Trim’s preview is missing.');
-      if (video.readyState < HTMLMediaElement.HAVE_METADATA)
-        await new Promise<void>((resolve) =>
-          video.addEventListener('loadedmetadata', () => resolve(), { once: true }),
-        );
-      await new Promise<void>((resolve) => {
-        const atFirstSeek: VideoFrameRequestCallback = (_now, { mediaTime }) => {
-          if (Math.abs(mediaTime - 0.8) < 0.001) resolve();
-          else video.requestVideoFrameCallback(atFirstSeek);
-        };
-        video.requestVideoFrameCallback(atFirstSeek);
-        video.currentTime = 0.8;
-      });
-    });
-    const here = dialog.getByRole('button', { name: 'Start here', exact: true });
-    await here.evaluate((button) => {
-      const video = button.closest('form')?.querySelector('video');
-      if (!(button instanceof HTMLButtonElement) || !video) throw new Error('Trim’s preview is missing.');
-      // Use Start here in the same turn as a seek, before the new frame can be presented.
-      video.currentTime = 1.2;
-      button.click();
-    });
-    await expect(dialog.getByTestId('markers-start')).toHaveValue('0:01.2');
-    await here.evaluate((button) => {
-      const video = button.closest('form')?.querySelector('video');
-      if (!video) throw new Error('Trim’s preview is missing.');
+    // I takes the play head's time, in the same turn as a seek.
+    const dialog = await openTrim(win, edited.rowId);
+    await expect(dialog.getByTestId('markers-start')).toHaveValue('0.4');
+    await expect(dialog.getByTestId('markers-end')).toHaveValue('5.5');
+    await dialog.getByTestId('edit-video-picture').evaluate((box) => {
+      const video = box.querySelector('video');
+      if (!video) throw new Error('The preview is missing.');
       video.currentTime = 1.6;
-      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', bubbles: true }));
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', bubbles: true }));
     });
-    await expect(dialog.getByTestId('markers-start')).toHaveValue('0:01.6');
+    await expect(dialog.getByTestId('markers-start')).toHaveValue('1.6');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await win.getByRole('button', { name: 'Discard changes', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
 
-    await saveCut('0:01.415', '0:04.6');
-    await expect(preparing).toHaveText('Preparing');
-    await holdStill(() => !existsSync(cut), 2200, 'the stream is on air');
+    await saveTrim('0:01.415', '0:04.6');
+    await row.click();
+    await expect
+      .poll(() => background(win))
+      .toMatchObject({ kind: 'media', mediaId, clip: { startMs: 1415, endMs: 4600 } });
+    // Widened while it is up: it follows.
+    await saveTrim('0:00.8', '0:05.6');
+    await expect.poll(() => background(win)).toMatchObject({ mediaId, clip: { startMs: 800, endMs: 5600 } });
     expect(await items(win, edited.playlistId)).toMatchObject([{ id: edited.rowId, mediaId }]);
-
-    // The pending row can go live using the original. Taking the stream off air alone does not release the cut.
-    await row.click();
-    await expect.poll(() => background(win)).toMatchObject({ kind: 'media', mediaId });
     await onAir(app, false);
-    await holdStill(() => !existsSync(cut), 2200, 'the original is still live');
-    await expect(preparing).toHaveText('Preparing');
     await win.getByRole('button', { name: 'Clear all' }).click();
-
-    await expect(name).toHaveText('Placeholder numbered trimmed.mp4', { timeout: 30_000 });
-    await expect(preparing).toHaveCount(0);
-    const [first] = await items(win, edited.playlistId);
-    if (first?.kind !== 'media') throw new Error('The trimmed video is missing from its playlist.');
-    expect(first).toMatchObject({ id: edited.rowId, whenEnds: 'freeze' });
-    expect(first.mediaId).not.toBe(mediaId);
-    expect(framesOf(cut)).toEqual(Array.from({ length: 80 }, (_, i) => 35 + i));
-
-    await row.click();
-    await expect.poll(() => background(win)).toMatchObject({ kind: 'media', mediaId: first.mediaId });
-    await win.getByRole('button', { name: 'Clear all' }).click();
-
-    await openTrim();
-    await expect(dialog.getByTestId('markers-start')).toHaveValue('0:01.4');
-    await expect(dialog.getByTestId('markers-end')).toHaveValue('0:04.6');
-    await expect
-      .poll(() => dialog.locator('video').evaluate((v: HTMLVideoElement) => v.duration))
-      .toBeCloseTo(seconds, 1);
-    await saveCut('0:00.8', '0:05.6');
-
-    const currentMedia = async () => {
-      const [item] = await items(win, edited.playlistId);
-      return item?.kind === 'media' && item.id === edited.rowId ? item.mediaId : null;
-    };
-    await expect
-      .poll(
-        async () => {
-          const current = await currentMedia();
-          return current !== null && current !== first.mediaId && current !== mediaId;
-        },
-        { timeout: 30_000 },
-      )
-      .toBe(true);
-    const wider = await app.evaluate(
-      async ({ net }, id) => {
-        const response = await net.fetch(`drashti-media://media/${id ?? ''}`);
-        if (!response.ok) throw new Error('The widened cut cannot be read.');
-        return [...new Uint8Array(await response.arrayBuffer())];
-      },
-      await currentMedia(),
-    );
-    const widenedFile = join(dir, 'Widened placeholder cut.mp4');
-    writeFileSync(widenedFile, Buffer.from(wider));
-    expect(framesOf(widenedFile)).toEqual(Array.from({ length: 120 }, (_, i) => 20 + i));
-
-    await row.click({ button: 'right' });
-    await openMore(win);
-    await win.getByRole('menuitem', { name: 'Reset to original', exact: true }).click();
-    await expect.poll(currentMedia).toBe(mediaId);
-    await expect(name).toHaveText('Placeholder numbered.mp4');
-    expect(await items(win, other.playlistId)).toMatchObject([{ id: other.rowId, mediaId }]);
-    await row.click();
-    await expect.poll(() => background(win)).toMatchObject({ kind: 'media', mediaId });
-    expect(await background(win)).not.toHaveProperty('clip');
-    await win.getByRole('button', { name: 'Clear all' }).click();
+    // The other playlist plays it as Media has it.
     await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder other playlist' }).click();
     await videoRow(win, other.rowId).click();
     await expect.poll(() => background(win)).toMatchObject({ kind: 'media', mediaId, clip: legacyPoints });
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.media.preparingTrims())).toEqual([]);
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.library.listMedia())).toHaveLength(1);
     expect(stamp(source)).toEqual(sourceBefore);
     expect(stamp(original)).toEqual(originalBefore);
   } finally {
@@ -418,7 +254,7 @@ test('Trim waits while on air, cuts exact frames in the same row, and widens or 
   }
 });
 
-test('Reset to original clears legacy playback points for just that playlist row', async () => {
+test('Put it back as it was clears a video’s playback points for just that playlist row', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-trim-legacy-'));
   const { app } = await launchApp();
   try {
@@ -440,9 +276,11 @@ test('Reset to original clears legacy playback points for just that playlist row
     await row.click();
     await expect.poll(() => background(win)).toMatchObject({ kind: 'media', mediaId, clip: legacyPoints });
     await clear();
-    await row.click({ button: 'right' });
-    await openMore(win);
-    await win.getByRole('menuitem', { name: 'Reset to original', exact: true }).click();
+    await (
+      await openTrim(win, first.rowId)
+    )
+      .getByRole('button', { name: 'Put it back as it was', exact: true })
+      .click();
     await expect
       .poll(() => win.evaluate((id) => (globalThis as PageGlobals).drashti.media.rowTrim(id), first.rowId))
       .toMatchObject({ canReset: false, markers: { startMs: null, endMs: null } });
@@ -459,10 +297,7 @@ test('Reset to original clears legacy playback points for just that playlist row
     await clear();
 
     // Clearing both fields in Trim also puts the original video back in this row.
-    await otherRow.click({ button: 'right' });
-    await openMore(win);
-    await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
-    const dialog = win.getByTestId('markers-dialog');
+    const dialog = await openTrim(win, other.rowId);
     await dialog.getByTestId('markers-start').fill('');
     await dialog.getByTestId('markers-end').fill('');
     await dialog.getByTestId('markers-save').click();
@@ -475,66 +310,6 @@ test('Reset to original clears legacy playback points for just that playlist row
     expect(stored).toMatchObject(legacyPoints);
   } finally {
     await app.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('a Trim accepted while the show is busy continues after a clean restart', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'drashti-resume-trim-'));
-  const first = await launchApp({ DRASHTI_TEST_ON_AIR_HOOK: '1' });
-  let app = first.app;
-  try {
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    const file = join(dir, 'Placeholder restart clip.mp4');
-    numberedVideo(file);
-    const before = stamp(file);
-    const [mediaId = ''] = await importAndGetIds(win, [file]);
-    const { playlistId, rowId } = await makeVideoPlaylist(win, mediaId, 'Placeholder restart trim');
-    await onAir(app, true);
-    const points = { startMs: 800, endMs: 2400, markers: [] };
-    const accepted = await win.evaluate(
-      ({ rowId, mediaId, points }) =>
-        (globalThis as PageGlobals).drashti.media.applyRowTrim(rowId, { mediaId, points }),
-      { rowId, mediaId, points },
-    );
-    expect(accepted).toEqual({ ok: true });
-    expect(await items(win, playlistId)).toMatchObject([{ id: rowId, mediaId }]);
-    await app.close();
-
-    // The next start, the stream "on air" from its first moment, so the cut waits to carry on while the window is seen.
-    app = (await relaunchApp(first.userData, { DRASHTI_TEST_ON_AIR_HOOK: '1' })).app;
-    await onAirFromStart(app);
-    const reopened = await operatorPage(app);
-    await operatorReady(reopened);
-    // The row says Preparing from the start (TM-1), while the cut waits to carry on, until it is taken in.
-    const preparingRows = () =>
-      reopened.evaluate(() => (globalThis as PageGlobals).drashti.media.preparingTrims());
-    expect(await preparingRows()).toEqual([rowId]);
-    await sizeOperatorWindow(app, reopened, CI_WINDOW);
-    await reopened.getByTestId('playlist-node').filter({ hasText: 'Placeholder restart trim' }).click();
-    const preparing = videoRow(reopened, rowId).getByTestId('trim-preparing');
-    await expect(preparing).toHaveText('Preparing');
-    expect(await items(reopened, playlistId)).toMatchObject([{ id: rowId, mediaId }]);
-    // Off air: it carries on (AFTER_START_MS after the window loaded, once nothing is up) and is taken in.
-    await onAir(app, false);
-    await expect
-      .poll(
-        async () => {
-          const [row] = await items(reopened, playlistId);
-          return row?.kind === 'media' && row.id === rowId && row.mediaId !== mediaId;
-        },
-        { timeout: 30_000 },
-      )
-      .toBe(true);
-    await expect(preparing).toHaveCount(0);
-    expect(await preparingRows()).toEqual([]);
-    expect(
-      await reopened.evaluate((id) => (globalThis as PageGlobals).drashti.media.rowTrim(id), rowId),
-    ).toMatchObject({ sourceId: mediaId, markers: points });
-    expect(stamp(file)).toEqual(before);
-  } finally {
-    await app.close().catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -561,14 +336,21 @@ test('an earlier cut that nothing uses any more goes to the Trash after a restar
     expect(await dispatch(win, { type: 'setBackground', background: up })).toMatchObject({ ok: true });
     expect(await dispatch(win, { type: 'clearAll' })).toMatchObject({ ok: true });
 
-    expect(await trimRow(win, rowId, mediaId, 1000, 3000)).toEqual({ ok: true });
-    const earlier = await nextVideo(win, playlistId, rowId, mediaId);
-    // A wider cut takes its place: the earlier one stays in Media, and nothing uses it any more.
-    expect(await trimRow(win, rowId, earlier, 500, 4000)).toEqual({ ok: true });
-    const wider = await nextVideo(win, playlistId, rowId, earlier);
-    const media = await win.evaluate(() => (globalThis as PageGlobals).drashti.library.listMedia());
-    const nameOf = (id: string) => media.find((m) => m.id === id)?.name ?? '';
-    expect(nameOf(earlier)).toBe('Placeholder sweep clip trimmed.mp4');
+    await app.close();
+    // As an earlier Drashti left them: the first cut out of use, a wider one in the row's place.
+    const one = oldCut(first.userData, {
+      ...{ sourceId: mediaId, name: 'Placeholder sweep clip trimmed.mp4', startMs: 1000, endMs: 3000 },
+    });
+    const two = oldCut(first.userData, {
+      ...{ sourceId: mediaId, name: 'Placeholder sweep clip trimmed (2).mp4', startMs: 500, endMs: 4000 },
+      itemId: rowId,
+    });
+    const [earlier, wider] = [one.id, two.id];
+    const names = new Map([
+      [one.id, basename(one.file)],
+      [two.id, basename(two.file)],
+    ]);
+    const nameOf = (id: string) => names.get(id) ?? '';
     const sha = stamp(file).sha256;
     const original = join(first.userData, 'Media', sha.slice(0, 2), `${sha}.mp4`);
     const earlierFile = join(dirname(original), nameOf(earlier));
@@ -576,7 +358,6 @@ test('an earlier cut that nothing uses any more goes to the Trash after a restar
     expect(existsSync(earlierFile)).toBe(true);
     expect(existsSync(widerFile)).toBe(true);
     expect(readdirSync(trash)).toEqual([]);
-    await app.close();
 
     // The next start, the stream "on air" from its first moment: the sweep waits, so Media is seen first.
     app = (await relaunchApp(first.userData, env)).app;
@@ -633,12 +414,21 @@ test('a cut’s file that a quit left in Media while it moved to the Trash goes 
     expect(await dispatch(win, { type: 'setBackground', background: up })).toMatchObject({ ok: true });
     expect(await dispatch(win, { type: 'clearAll' })).toMatchObject({ ok: true });
 
-    expect(await trimRow(win, rowId, mediaId, 1000, 3000)).toEqual({ ok: true });
-    const earlier = await nextVideo(win, playlistId, rowId, mediaId);
-    expect(await trimRow(win, rowId, earlier, 500, 4000)).toEqual({ ok: true });
-    const wider = await nextVideo(win, playlistId, rowId, earlier);
-    const media = await win.evaluate(() => (globalThis as PageGlobals).drashti.library.listMedia());
-    const nameOf = (id: string) => media.find((m) => m.id === id)?.name ?? '';
+    await app.close();
+    // As an earlier Drashti left them: the first cut out of use, a wider one in the row's place.
+    const one = oldCut(first.userData, {
+      ...{ sourceId: mediaId, name: 'Placeholder left clip trimmed.mp4', startMs: 1000, endMs: 3000 },
+    });
+    const two = oldCut(first.userData, {
+      ...{ sourceId: mediaId, name: 'Placeholder left clip trimmed (2).mp4', startMs: 500, endMs: 4000 },
+      itemId: rowId,
+    });
+    const [earlier, wider] = [one.id, two.id];
+    const names = new Map([
+      [one.id, basename(one.file)],
+      [two.id, basename(two.file)],
+    ]);
+    const nameOf = (id: string) => names.get(id) ?? '';
     const sha = stamp(file).sha256;
     const original = join(first.userData, 'Media', sha.slice(0, 2), `${sha}.mp4`);
     const earlierFile = join(dirname(original), nameOf(earlier));
@@ -648,7 +438,6 @@ test('a cut’s file that a quit left in Media while it moved to the Trash goes 
     const derivatives = join(mediaDir, 'stills', `${stamp(earlierFile).sha256}.jpg`);
     mkdirSync(dirname(derivatives), { recursive: true });
     writeFileSync(derivatives, 'Placeholder still');
-    await app.close();
 
     // Drashti quit after the earlier cut's row was marked gone, before its file moved.
     const db = new Database(join(first.userData, 'drashti.sqlite'));
@@ -691,66 +480,59 @@ test('a cut’s file that a quit left in Media while it moved to the Trash goes 
   }
 });
 
-test('Trim shows a cut’s black-and-silence points as its start and end, and a wider cut keeps the one whose handle is left', async () => {
-  // TM-11 (review LOW-5 of 2cb6fec1): TR-7 in the running app.
+test('a cut an earlier Drashti made plays on, its window shows it in the original’s time, and trimmed again it is the original', async () => {
+  // TM-11 (review LOW-5 of 2cb6fec1): the black-and-silence points of a cut are shown as its start and end.
   test.setTimeout(150_000);
-  const dir = mkdtempSync(join(tmpdir(), 'drashti-trim-edges-'));
-  const { app } = await launchApp();
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-trim-old-'));
+  const first = await launchApp();
+  let app = first.app;
   try {
-    const win = await operatorPage(app);
+    let win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(dir, 'Placeholder old.mp4');
+    numberedVideo(file);
+    const [mediaId = ''] = await importAndGetIds(win, [file]);
+    const playlistName = 'Placeholder old trim';
+    const { playlistId, rowId } = await makeVideoPlaylist(win, mediaId, playlistName);
+    await app.close();
+    const name = 'Placeholder old trimmed.mp4';
+    const cut = oldCut(first.userData, {
+      sourceId: mediaId,
+      name,
+      startMs: 1000,
+      endMs: 5000,
+      itemId: rowId,
+    });
+
+    app = (await relaunchApp(first.userData)).app;
+    win = await operatorPage(app);
     await operatorReady(win);
     await sizeOperatorWindow(app, win, CI_WINDOW);
-    const file = join(dir, 'Placeholder edges.mp4');
-    edgesVideo(file);
-    const [mediaId = ''] = await importAndGetIds(win, [file]);
-    const playlistName = 'Placeholder edges trim';
-    const { playlistId, rowId } = await makeVideoPlaylist(win, mediaId, playlistName);
-    // A cut with black and silence at both its ends.
-    expect(await trimRow(win, rowId, mediaId, 500, 5000)).toEqual({ ok: true });
-    const cut = await nextVideo(win, playlistId, rowId, mediaId);
-    const own = await rowTrimOf(win, rowId);
-    expect(own?.markers).toMatchObject({ endMs: 5000 });
-    expect(own?.markers.startMs).toBeLessThanOrEqual(500);
-
-    // Trim black and silence on the cut, from its menu in Media.
-    await openLibrary(win);
-    await win.getByTestId('library-tab-media').click();
-    await win
-      .getByTestId('media-item')
-      .filter({ hasText: 'Placeholder edges trimmed' })
-      .click({ button: 'right' });
-    await openMore(win);
-    await win.getByRole('menuitem', { name: 'Cut the silent start and end' }).click();
-    const cutPoints = () => win.evaluate((id) => (globalThis as PageGlobals).drashti.media.markers(id), cut);
-    await expect.poll(async () => (await cutPoints()).startMs, { timeout: 30_000 }).not.toBeNull();
-    await closeLibrary(win);
-
-    // Trim on the row shows them in the original's time (past its black and silence), not the cut's own ends.
-    const shown = (await rowTrimOf(win, rowId))?.markers;
-    const startMs = shown?.startMs ?? null;
-    const endMs = shown?.endMs ?? null;
-    if (startMs === null || endMs === null) throw new Error('Trim shows no start or end.');
-    expect(startMs).toBeGreaterThanOrEqual(1400);
-    expect(startMs).toBeLessThanOrEqual(1600);
-    expect(endMs).toBeGreaterThanOrEqual(4400);
-    expect(endMs).toBeLessThanOrEqual(4600);
     await win.getByTestId('playlist-node').filter({ hasText: playlistName }).click();
     const row = videoRow(win, rowId);
-    await row.click({ button: 'right' });
-    await openMore(win);
-    await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
-    const dialog = win.getByTestId('markers-dialog');
-    await expect(dialog.getByTestId('markers-start')).toHaveValue(trimTime(startMs));
-    await expect(dialog.getByTestId('markers-end')).toHaveValue(trimTime(endMs));
-
-    // A wider cut, End moved out and Start left as Trim shows it: the start keeps its point, the end stands as saved.
+    await row.click();
+    await expect.poll(() => background(win)).toMatchObject({ kind: 'media', mediaId: cut.id });
+    // Its file cannot give way to the original while it is up: that is said, and nothing changes.
+    const taken = await trimRow(win, rowId, cut.id, 2000, 4000);
+    expect(taken).toMatchObject({ ok: false, message: expect.stringContaining('Take the video off') });
+    await win.getByRole('button', { name: 'Clear all' }).click();
+    await win.evaluate(
+      (id) =>
+        (globalThis as PageGlobals).drashti.media.setMarkers(id, { startMs: 500, endMs: 3500, markers: [] }),
+      cut.id,
+    );
+    const dialog = await openTrim(win, rowId);
+    await expect(dialog.getByTestId('markers-start')).toHaveValue('1.5');
+    await expect(dialog.getByTestId('markers-end')).toHaveValue('4.5');
     await dialog.getByTestId('markers-end').fill('0:05.4');
     await dialog.getByTestId('markers-save').click();
     await expect(dialog).toHaveCount(0);
-    await nextVideo(win, playlistId, rowId, cut);
-    expect((await rowTrimOf(win, rowId))?.markers).toMatchObject({ startMs, endMs: 5400 });
+    expect(await items(win, playlistId)).toMatchObject([{ id: rowId, mediaId }]);
+    expect((await rowTrimOf(win, rowId))?.markers).toMatchObject({ startMs: 1500, endMs: 5400 });
+    await row.click();
+    await expect.poll(() => background(win)).toMatchObject({ mediaId, clip: { startMs: 1500, endMs: 5400 } });
   } finally {
-    await app.close();
+    await app.close().catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from '../base/database';
+import { EditPoints } from '../../convert/edit/edit-points';
 import { MediaRepo } from './media';
 import { VideoEditsRepo } from './video-edits';
 import { PLAIN_VIDEO_EDIT } from '../../../shared/video-and-sound/video-edit';
@@ -96,19 +97,76 @@ it('reads the immutable edit recipe through the same proxy identity callback', (
   db.close();
 });
 
-it('Media tells an edited video’s length as its ready copy has it, for Combine videos…', () => {
+it('Media tells a video’s length as it plays, an edited one’s as its ready copy has it, for Combine videos…', () => {
   const { db, repo } = fixture();
   const length = () => new MediaRepo(db).list().map((m) => m.durationMs);
   db.prepare("UPDATE media SET duration_ms=60000 WHERE id='video'").run();
   db.prepare(
     "INSERT INTO media (id,kind,name,path,listed,duration_ms) VALUES ('copy','video','Placeholder copy.mp4','bb/copy.mp4',0,30000)",
   ).run();
-  expect(length()).toEqual([60_000]);
+  // Between its points, 0:00.1 to 0:05.
+  expect(length()).toEqual([4900]);
   expect(repo.save({ mediaId: 'video', revision: 0, recipe: { ...PLAIN_VIDEO_EDIT, speed: 2 } }).ok).toBe(
     true,
   );
-  expect(length()).toEqual([60_000]);
+  expect(length()).toEqual([4900]);
   expect(repo.complete('video', 1, 'copy')).toBe(true);
-  expect(length()).toEqual([30_000]);
+  expect(length()).toEqual([2450]);
+  db.close();
+});
+
+it('makes a file with fades again for a trim changed by the markers, and no other file (alpha.33)', () => {
+  const { db, repo } = fixture();
+  db.prepare(
+    "INSERT INTO media (id,kind,name,path,listed,duration_ms) VALUES ('copy','video','Placeholder copy.mp4','bb/copy.mp4',0,30000)",
+  ).run();
+  const trim = { startMs: 1000, endMs: 3000 };
+  const next = { startMs: 1000, endMs: 4000 };
+  expect(repo.save({ mediaId: 'video', revision: 0, recipe: { ...PLAIN_VIDEO_EDIT, speed: 2 } }).ok).toBe(
+    true,
+  );
+  repo.complete('video', 1, 'copy');
+  expect(repo.refit('video', next)).toBeNull();
+  const fades = { ...PLAIN_VIDEO_EDIT.fades, soundOutMs: 500 };
+  expect(repo.save({ mediaId: 'video', revision: 1, recipe: { ...PLAIN_VIDEO_EDIT, trim, fades } }).ok).toBe(
+    true,
+  );
+  expect(repo.refit('video', { ...trim })).toBeNull();
+  expect(repo.refit('video', next)).toMatchObject({
+    revision: 3,
+    state: 'preparing',
+    recipe: { trim: next, fades },
+  });
+  db.close();
+});
+
+it('an earlier Drashti’s ready edit with a trim: its part becomes the video’s own points, its file stays, until more is asked of it (alpha.33)', () => {
+  const { db, repo } = fixture();
+  db.prepare(
+    "INSERT INTO media (id,kind,name,path,listed,duration_ms) VALUES ('copy','video','Placeholder copy.mp4','bb/copy.mp4',0,30000)",
+  ).run();
+  const media = new MediaRepo(db);
+  const points = new EditPoints(db, media);
+  media.setMarkers('video', { startMs: 500, endMs: 59_000, markers: [] });
+  const trim = { startMs: 20_000, endMs: 30_000 };
+  const recipe = { ...PLAIN_VIDEO_EDIT, trim, speed: 2 };
+  expect(repo.save({ mediaId: 'video', revision: 0, recipe }).ok).toBe(true);
+  expect(repo.complete('video', 1, 'copy')).toBe(true);
+  const start = () => repo.trimsWaiting((id, made) => points.put(id, points.shown(id, made)));
+  for (let starts = 0; starts < 2; starts++) {
+    expect(start()).toBe(0);
+    expect(media.markersOf('video')).toMatchObject(trim);
+    expect(repo.read('video')).toMatchObject({ state: 'ready', readyMediaId: 'copy', recipe });
+    expect(repo.refit('video', trim)).toBeNull();
+  }
+  // Set wider later: its file is made anew, whole this once, so that no edit is lost and no start narrows it again.
+  const wide = { startMs: 10_000, endMs: 40_000 };
+  points.put('video', wide);
+  expect(repo.refit('video', wide)).toMatchObject({
+    state: 'preparing',
+    recipe: { speed: 2, trim: { startMs: null, endMs: null } },
+  });
+  start();
+  expect(media.markersOf('video')).toMatchObject(wide);
   db.close();
 });

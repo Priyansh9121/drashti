@@ -52,8 +52,7 @@ vi.mock('react', async (original) => ({
 }));
 vi.mock('./edit-video', () => ({
   useEditVideo: (select: (state: object) => unknown) =>
-    select({ file: { id: 'placeholder', name: 'Placeholder.mp4' } }),
-  addEditVideoToMenu: () => () => undefined,
+    select({ file: { id: 'placeholder', name: 'Placeholder.mp4' }, row: null }),
   closeEditVideo: () => undefined,
 }));
 vi.mock('../../ui/dialogs/Dialog', () => ({ Dialog: 'dialog' }));
@@ -66,6 +65,11 @@ vi.mock('../../ui/panels/Field', () => ({
   Slider: 'input',
 }));
 vi.mock('../../render/video/stills', () => ({ refreshStill: () => undefined }));
+vi.mock('../../ui/dialogs/quit-asks', () => ({ useQuitAsks: () => undefined }));
+vi.mock('../../operator/top-bar/mode-store', () => ({ useMode: () => false }));
+vi.mock('../../operator/start/operator-work', () => ({ useWorkProps30: () => ({}) }));
+vi.mock('../../video-captions/VideoCaptionControl', () => ({ VideoCaptionMenu: () => null }));
+vi.mock('../../markers/SavePart', () => ({ SavePart: () => null, useKeyframe: () => null }));
 vi.mock('../../engine/engine-store', () => ({ useEngine: () => null }));
 vi.mock('../../stream/stream-store', () => ({ useStream: () => null }));
 vi.mock('../../video-analysis/use-analysis', () => ({ useAnalysis: () => ({ result: null }) }));
@@ -120,6 +124,7 @@ beforeEach(async () => {
     message: null,
   };
   vi.stubGlobal('window', {
+    addEventListener: () => undefined,
     drashti: {
       media: {
         videoEdit: () => Promise.resolve({ ok: true, edit }),
@@ -171,6 +176,11 @@ beforeEach(async () => {
   draw();
   hooks.flush('passive');
   await Promise.resolve();
+  draw();
+  hooks.flush('passive');
+  // The parts are the export's (alpha.33): on its page.
+  const page = tree.find((node) => node.type === 'button' && node.props['children'] === 'Export');
+  (page?.props['onClick'] as () => void)();
   draw();
   hooks.flush('passive');
 });

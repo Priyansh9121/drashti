@@ -66,7 +66,6 @@ describe('a real audio playlist Trim', () => {
       video: null,
       audio: { codec: 'pcm_s16le' },
     };
-    const frameAt = vi.fn(() => Promise.resolve(0));
     const queue = vi.fn((_input: TrimCopyInput) => ({
       id: 'audio-copy',
       done: new Promise<FitResult>(() => undefined),
@@ -75,7 +74,6 @@ describe('a real audio playlist Trim', () => {
       repo: x.repo,
       mediaDir: directory,
       readInfo: () => Promise.resolve(info),
-      frameAt,
       queue,
       spaceProblem: () => null,
       cancel: () => true,
@@ -97,7 +95,6 @@ describe('a real audio playlist Trim', () => {
     const accepted = await service.apply(x.itemId, { mediaId: 'audio-original', points });
     expect(accepted.ok).toBe(true);
     expect(accepted.ok ? accepted.undoId : undefined).toBeTypeOf('string');
-    expect(frameAt).not.toHaveBeenCalled();
     expect(queue).toHaveBeenCalledOnce();
     expect(queue.mock.calls[0]?.[0]).toMatchObject({
       kind: 'audio',

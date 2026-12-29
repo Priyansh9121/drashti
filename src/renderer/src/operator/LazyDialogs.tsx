@@ -4,7 +4,7 @@ import { connectBackups, useBackups } from '../backups/backups-store';
 import { connectEventsOut, useEventsOut } from '../events/events-store';
 import { reportDialog } from '../help/LazyReportDialog';
 import { addCombineToMenu, followCombines, useCombineVideos } from '../library/videos/combine-videos';
-import { addEditVideoToMenu, useEditVideo } from '../library/videos/edit-video';
+import { useEditVideo } from '../library/videos/edit-video';
 import { addSoundPictureToMenu, useSoundPicture } from '../library/videos/sound-picture';
 import { useMarkersDialog } from '../markers/markers-dialog';
 import { networkPanel } from '../network/LazyNetworkPanel';
@@ -156,10 +156,10 @@ export function StreamPanel() {
 
 export function EditVideoDialog() {
   const file = useEditVideo((s) => s.file);
-  useEffect(() => addEditVideoToMenu(), []);
+  const row = useEditVideo((s) => s.row);
   useEffect(() => window.drashti.media.onVideoEdit((edit) => refreshStill(edit.mediaId)), []);
   if (!file) return null;
-  return <LoadEditor key={file.id} mediaId={file.id} name={file.name} />;
+  return <LoadEditor key={row?.itemId ?? file.id} mediaId={file.id} name={file.name} row={row} />;
 }
 
 export function VideoInputDialog({ platform }: { platform: string }) {

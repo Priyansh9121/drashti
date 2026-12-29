@@ -114,7 +114,6 @@ async function fixture() {
           ? info
           : { ...info, container: 'mov,mp4,m4a,3gp,3g2,mj2', audio: { codec: 'aac' }, durationMs: 1136 },
       ),
-    frameAt: vi.fn(() => Promise.resolve(0)),
     queue,
     spaceProblem: vi.fn<() => string | null>(() => null),
     cancel,

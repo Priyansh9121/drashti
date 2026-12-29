@@ -58,7 +58,7 @@ describe('When it ends in a video row’s menu', () => {
     expect(whenEndsEntries(target({ itemId: 'no-such' }))).toEqual([]);
   });
 
-  it('is in the one menu, before Rename', () => {
+  it('is in the one menu, after Edit video… and before Rename', () => {
     usePlaylists.setState({ items: [video()] });
     addWhenEndsToMenu();
     const labels = fileMenuEntries(
@@ -69,12 +69,7 @@ describe('When it ends in a video row’s menu', () => {
       }),
       'darwin',
     ).map((e) => e.label);
-    expect(labels).toEqual([
-      'When it ends',
-      'Rename…',
-      'Trim (start, end and markers)…',
-      'Remove from playlist',
-    ]);
+    expect(labels).toEqual(['Edit video…', 'When it ends', 'Rename…', 'Remove from playlist']);
   });
 });
 

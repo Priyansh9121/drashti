@@ -1587,10 +1587,11 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
   await openLibrary(win);
   await win.getByRole('tab', { name: 'Media' }).click();
   await win.getByTestId('media-markers').first().click();
-  const markers = win.getByTestId('markers-dialog');
+  const markers = win.getByTestId('edit-video');
   await markers.getByTestId('markers-start').fill('0:01.0');
   await markers.getByTestId('markers-end').fill('0:05.0');
-  const preview = markers.locator('video');
+  await markers.getByRole('button', { name: 'More', exact: true }).click();
+  const preview = markers.getByTestId('edit-video-preview');
   await expect.poll(() => preview.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
   for (const [at, name] of [
     [2, 'Placeholder verse'],
@@ -2076,13 +2077,15 @@ test('this session’s videos and pictures: the timeline with Save as MP4, the P
     .filter({ hasText: 'Placeholder Katha video' })
     .getByTestId('media-markers')
     .click();
-  const markers = win.getByTestId('markers-dialog');
+  const markers = win.getByTestId('edit-video');
   await expect(markers.getByTestId('timeline').locator('img[data-still]')).toHaveCount(10, {
     timeout: 60_000,
   });
   await markers.getByTestId('markers-start').fill('0:07.4');
   await markers.getByTestId('markers-end').fill('0:22.0');
+  await shot(win, 'video-trim');
   await win.setViewportSize({ width: 1280, height: 1150 });
+  await markers.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(markers.getByTestId('markers-keyframe')).toContainText('the nearest clean frame', {
     timeout: 20_000,
   });
@@ -2091,7 +2094,7 @@ test('this session’s videos and pictures: the timeline with Save as MP4, the P
   await win.setViewportSize({ width: 1280, height: 720 });
   // Closing asks about the changed start and end first: they are thrown away.
   await win.keyboard.press('Escape');
-  await win.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
+  await win.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await expect(markers).toHaveCount(0);
   await win
     .getByTestId('media-row')
@@ -3904,8 +3907,11 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
 
     await openFileTool('Edit video…');
     const editor = win.getByTestId('edit-video');
-    await expect(editor.getByTestId('timeline-waveform')).toBeVisible();
-    await expect(editor.getByRole('button', { name: /Keep scene at 0:04/u })).toBeVisible();
+    await expect(editor.getByTestId('timeline').locator('img[data-still]')).toHaveCount(10);
+    await editor.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(
+      editor.getByRole('button', { name: 'Add a marker at each scene change', exact: true }),
+    ).toBeVisible();
     await editor.getByLabel('Go to time').fill('0:02');
     await editor.getByRole('button', { name: 'Jump', exact: true }).click();
     await expect

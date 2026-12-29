@@ -24,8 +24,8 @@ export const KEY_WINDOWS = [
   'The slide editor',
   'Typing a slide’s words',
   'The words window: New…',
-  'Start, end and markers, and Trim',
-  'Edit Video…',
+  'Edit video… and a sound’s Trim',
+  'Edit video…',
   'The picture editor and cropping',
   'Stage layouts',
   'Adjust the picture',
@@ -295,24 +295,24 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
   { window: 'The words window: New…', what: 'Close it (it asks first)', keys: ['Escape'] },
 
   {
-    window: 'Start, end and markers, and Trim',
-    what: 'The start, or the end, here (at the play head)',
+    window: 'Edit video… and a sound’s Trim',
+    what: 'The start, or the end, where the picture stands',
     keys: ['I', 'O'],
   },
   {
-    window: 'Start, end and markers, and Trim',
+    window: 'Edit video… and a sound’s Trim',
     what: 'The chosen handle a tenth of a second back or on; with Shift, a second',
     keys: [...ARROWS, 'Shift'],
   },
   {
-    window: 'Start, end and markers, and Trim',
+    window: 'Edit video… and a sound’s Trim',
     what: 'The chosen handle to the start or the end',
     keys: ['Home', 'End'],
   },
 
-  { window: 'Edit Video…', what: 'Go to the time typed', keys: ['Enter'] },
-  { window: 'Edit Video…', what: 'Hold to see the original', keys: ['Space', 'Enter'] },
-  { window: 'Edit Video…', what: 'Close it', keys: ['Escape'] },
+  { window: 'Edit video…', what: 'Go to the time typed', keys: ['Enter'] },
+  { window: 'Edit video…', what: 'Hold to see the original', keys: ['Space', 'Enter'] },
+  { window: 'Edit video…', what: 'Close it', keys: ['Escape'] },
 
   {
     window: 'The picture editor and cropping',

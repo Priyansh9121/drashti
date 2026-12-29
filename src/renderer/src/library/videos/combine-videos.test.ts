@@ -231,7 +231,7 @@ describe('a combine’s words in its window', () => {
   it('says which video goes in without its Edit Video changes', () => {
     expect(combineJobWords(job({ unedited: ['Placeholder b.mp4'] }))).toEqual([
       'Waiting to combine “Placeholder a + Placeholder b.mp4”.',
-      '“Placeholder b.mp4” goes in as its original: its edited copy is not ready. To have the edits in, wait until it is ready in Edit Video…, then Combine again.',
+      '“Placeholder b.mp4” goes in as its original: its edited copy is not ready. To have the edits in, wait until it is ready in Edit video…, then Combine again.',
     ]);
   });
   it('says how long the new video will be, once every length is known', () => {

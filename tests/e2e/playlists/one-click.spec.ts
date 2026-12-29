@@ -20,7 +20,6 @@ import { mouseDrag } from '../helpers/mouse-drag';
 import { pEvidenceWanted, pHostLine } from '../helpers/p-evidence';
 import { makeTestImage, makeTestTone, makeTestVideo } from '../helpers/shows/test-media';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
-import { openMore } from '../helpers/menu-more';
 
 /*
  * One click puts it live (Session 54, F2; the owner: "1 click means its live. only the pdf/pptx open into the
@@ -210,12 +209,11 @@ test('one click on a playlist’s video, picture or sound puts it up at once; a 
   await expect(card(win, VIDEO)).toHaveAttribute('data-marked', 'true');
   await holdStill(unchanged, 1000, 'a Cmd/Ctrl-click and a Shift-click put nothing up');
 
-  // Right-click opens the card's menu (Session 55: the one right-click menu, its Trim), putting nothing up.
+  // Right-click opens the card's menu (Session 55: the one right-click menu, its Edit video…), putting nothing up.
   await card(win, VIDEO).click({ button: 'right' });
-  await openMore(win);
-  await expect(win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' })).toBeVisible();
+  await expect(win.getByRole('menuitem', { name: 'Edit video…' })).toBeVisible();
   await win.keyboard.press('Escape');
-  await expect(win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' })).toHaveCount(0);
+  await expect(win.getByRole('menuitem', { name: 'Edit video…' })).toHaveCount(0);
   await holdStill(unchanged, 1000, 'a right-click puts nothing up');
 
   // A PDF's and a deck's slides are rows under their names (Session 55); a click on the name folds them, Enter on it

@@ -117,13 +117,13 @@ test('what was just saved is there when the same file is opened again: a videoâ€
   await openLibrary(win);
   await win.getByRole('tab', { name: 'Media' }).click();
 
-  const markers = win.getByTestId('markers-dialog');
+  const markers = win.getByTestId('edit-video');
   await win.getByTestId('media-markers').first().click();
   await markers.getByRole('textbox').first().fill('0:01');
-  await markers.getByRole('button', { name: 'Save', exact: true }).click();
+  await markers.getByRole('button', { name: 'Trim', exact: true }).last().click();
   await expect(markers).toHaveCount(0);
   await win.getByTestId('media-markers').first().click();
-  await expect(markers.getByRole('textbox').first()).toHaveValue(/^0:01(?:\.0)?$/u);
+  await expect(markers.getByRole('textbox').first()).toHaveValue('1');
   // Nothing was changed: it closes without a question.
   await win.keyboard.press('Escape');
   await expect(markers).toHaveCount(0);

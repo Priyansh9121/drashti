@@ -23,10 +23,18 @@ function showing(at: number): EngineState {
 }
 
 describe('video edit preparation at a show change', () => {
-  it('refuses a new showing until the desired revision is ready; never substitutes the original', () => {
-    const result = prepareVideoEdits(initialEngineState(), showing(1000), () => pending);
-    expect(result.message).toContain('preparing');
-    expect(result.state).toBeUndefined();
+  it('plays the original, with its trim, until the desired revision is ready (alpha.33: no press is refused)', () => {
+    const next = showing(1000);
+    const bg = next.layers.background;
+    if (bg?.kind !== 'media') throw new Error('No video is up.');
+    next.layers.background = { ...bg, clip: { startMs: 2000, endMs: 7000 } };
+    const { state, message } = prepareVideoEdits(initialEngineState(), next, () => pending);
+    expect(message).toBeUndefined();
+    expect(state?.layers.background).toMatchObject({
+      mediaId: 'video',
+      startedAt: 1000,
+      clip: { startMs: 2000, endMs: 7000 },
+    });
   });
   it('keeps an existing showing through Save and ordinary state changes', () => {
     const before = showing(1000);

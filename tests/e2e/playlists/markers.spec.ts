@@ -122,11 +122,12 @@ test('a background loops between its points; a jump to a marker lands in step on
   await openLibrary(win);
   await win.getByRole('tab', { name: 'Media' }).click();
   await win.getByTestId('media-markers').first().click();
-  const dialog = win.getByTestId('markers-dialog');
+  const dialog = win.getByTestId('edit-video');
   await expect(dialog).toBeVisible();
   await dialog.getByTestId('markers-start').fill('0:02.0');
   await dialog.getByTestId('markers-end').fill('0:06.0');
-  const preview = dialog.locator('video');
+  await dialog.getByRole('button', { name: 'More', exact: true }).click();
+  const preview = dialog.getByTestId('edit-video-preview');
   await expect.poll(() => preview.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
   await preview.evaluate((v: HTMLVideoElement) => {
     v.currentTime = 4;

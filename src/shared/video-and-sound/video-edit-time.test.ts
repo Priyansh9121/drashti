@@ -40,6 +40,14 @@ describe('source times at an immutable prepared showing', () => {
       { startMs: 2000, endMs: 3000, text: 'Placeholder B' },
     ]);
   });
+  it('has no points of its own for a part saved outside it while it is up, and never throws for one', () => {
+    const outside = { startMs: 8500, endMs: 9500, markers: [{ id: 'in', name: 'Placeholder', atMs: 5000 }] };
+    expect(videoEditTimes(recipe, 10000).markers(outside)).toEqual({
+      startMs: null,
+      endMs: null,
+      markers: [{ id: 'in', name: 'Placeholder', atMs: 1500 }],
+    });
+  });
   it('refuses a row cut wholly outside the edited interval', () => {
     expect(() => videoEditTimes(recipe, 10000).clip({ startMs: 9000, endMs: 9500 })).toThrow('outside');
   });

@@ -110,7 +110,7 @@ test('Edit Video…: one private draft window, source-time jump, chosen library 
     await dialog.getByRole('button', { name: 'Export', exact: true }).click();
     const out = dialog.getByRole('button', { name: 'Export clip…' });
     await expect(out).toBeDisabled();
-    await expect(out).toHaveAccessibleDescription(/^Press Save first/u);
+    await expect(out).toHaveAccessibleDescription(/^Press Trim or Save first/u);
     // Bass, Treble and Voice boost: a window of their own, over this one and back to it.
     await dialog.getByRole('button', { name: 'Sound', exact: true }).click();
     await dialog.getByRole('button', { name: 'Sound and picture…' }).click();
@@ -119,7 +119,7 @@ test('Edit Video…: one private draft window, source-time jump, chosen library 
     await tones.getByRole('button', { name: 'Done' }).click();
     await expect(tones).toHaveCount(0);
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Trim', exact: true }).click();
+    await dialog.getByRole('button', { name: 'More', exact: true }).click();
     await test
       .info()
       .attach('Edit Video window', { body: await dialog.screenshot(), contentType: 'image/png' });
@@ -138,6 +138,7 @@ test('Edit Video…: one private draft window, source-time jump, chosen library 
     await expect(dialog).not.toBeVisible();
     expect(await edit(win, id)).toMatchObject({ ok: true, edit: { revision: 0 } });
     dialog = await open(win, 'Placeholder editor');
+    await dialog.getByRole('button', { name: 'More', exact: true }).click();
     await dialog.getByLabel('Go to time').fill('0:03');
     await dialog.getByRole('button', { name: 'Jump', exact: true }).click();
     await expect
@@ -165,8 +166,10 @@ test('Edit Video…: one private draft window, source-time jump, chosen library 
     }, id);
     expect(pixel[2]).toBeGreaterThan(200);
     expect(pixel[0]).toBeLessThan(50);
-    await dialog.getByRole('button', { name: 'Reset edits', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    // At once, without Save.
+    const back = dialog.getByRole('button', { name: 'Put it back as it was', exact: true });
+    await back.click();
+    await expect(back).toHaveCount(0);
     expect(await edit(win, id)).toMatchObject({
       ok: true,
       edit: { revision: 2, recipe: { thumbnailMs: null } },
@@ -178,7 +181,7 @@ test('Edit Video…: one private draft window, source-time jump, chosen library 
   }
 });
 
-test('Save pins the current showing and a later attempt waits for its edited copy, with stale saves refused', async () => {
+test('Save pins the current showing, a later one plays the original until the edited copy is made, and stale saves are refused', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp();
   try {
@@ -230,11 +233,12 @@ test('Save pins the current showing and a later attempt waits for its edited cop
         background: { kind: 'color', color: '#202020' },
       }),
     );
-    expect(await show()).toMatchObject({
-      ok: false,
-      error: 'preparing',
-      message: expect.stringContaining('preparing'),
-    });
+    expect(await show()).toMatchObject({ ok: true });
+    expect(
+      await win.evaluate(
+        async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.background,
+      ),
+    ).toMatchObject({ mediaId: id });
   } finally {
     await app.close();
   }

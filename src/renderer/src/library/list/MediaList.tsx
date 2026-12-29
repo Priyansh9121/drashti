@@ -292,8 +292,8 @@ const MediaRow = memo(function MediaRow({
         {!coming && <ConvertControl m={m} job={job} />}
         {(m.kind === 'video' || m.kind === 'audio') && !m.missing && m.unplayable === null && (
           <IconButton
-            icon={Bookmark}
-            label={`Start, end and markers of ${m.name}`}
+            icon={m.kind === 'video' ? Film : Bookmark}
+            label={m.kind === 'video' ? `Edit video: ${m.name}` : `Start, end and markers of ${m.name}`}
             size="sm"
             data-testid="media-markers"
             onClick={() => {

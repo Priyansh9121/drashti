@@ -92,7 +92,7 @@ export function Combine({
     setMessage(null);
     try {
       const result = await window.drashti.media.combineVideos(
-        combineRequest(ids, transition, transitionMs, saveCopy, destination),
+        combineRequest(ids, transition, transitionMs, saveCopy, destination, into?.itemIds),
       );
       if (!result.ok) setMessage(result.message);
       else await followCombines();

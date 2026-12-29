@@ -93,11 +93,21 @@ test('a saved edit prepares privately at idle, then a new showing pins its immut
       });
     }, id);
     expect(saved).toMatchObject({ ok: true, edit: { state: 'preparing', readyMediaId: null } });
-    expect((await state()).layers.background).toEqual(originalShowing);
+    // The film up goes on as it is: the same showing, of the original. Its new part has it once it stands in it, or the
+    // next showing (engine/videos/trim-live.test.ts).
+    expect((await state()).layers.background).toMatchObject({
+      mediaId: id,
+      startedAt: originalShowing?.kind === 'media' ? originalShowing.startedAt : 0,
+    });
     await dispatch({ kind: 'color', color: '#202020' });
     expect(
       await dispatch({ kind: 'media', mediaId: id, media: 'video', fit: 'fit', loop: true }),
-    ).toMatchObject({ ok: false, error: 'preparing' });
+      'until its edited file is made, the original plays with the trim',
+    ).toMatchObject({ ok: true });
+    expect((await state()).layers.background).toMatchObject({
+      mediaId: id,
+      clip: { startMs: 1000, endMs: 3000 },
+    });
     expect(
       (await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' })))
         .ok,
@@ -140,6 +150,7 @@ test('a saved edit prepares privately at idle, then a new showing pins its immut
       .click({ button: 'right' });
     await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
     const dialog = win.getByTestId('edit-video');
+    await dialog.getByRole('button', { name: 'More', exact: true }).click();
     await dialog.getByRole('button', { name: 'Preview saved edits', exact: true }).click();
     await expectFits(dialog, 'Saved edit preview at the CI operator size');
     await expectNoSeriousA11yIssues(win, 'Saved edit preview');
@@ -163,7 +174,8 @@ test('a saved edit prepares privately at idle, then a new showing pins its immut
     );
     expect((await state()).layers.background).toMatchObject({
       mediaId: ready.edit.readyMediaId,
-      durationMs: 1000,
+      durationMs: 2000,
+      clip: { startMs: 500, endMs: 1500 },
     });
     const pinned = (await state()).layers.background;
     await win.evaluate(async (id) => {

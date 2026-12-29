@@ -34,7 +34,7 @@ import { playItem, runSimpleAction, useNotice } from '../operator/actions';
 import { EngineUnread } from '../operator/start/EngineUnread';
 import { JumpBox } from '../operator/keys/JumpBox';
 import { LayerBar } from '../operator/live/LayerBar';
-import { KeysSheet, MarkersDialog, ScreensDashboard } from '../operator/LazyDialogs';
+import { EditVideoDialog, KeysSheet, MarkersDialog, ScreensDashboard } from '../operator/LazyDialogs';
 import { Columns, LeftColumn } from '../operator/layout/Layout';
 import { SpaceButtons } from '../operator/layout/LibrarySheet';
 import { LiveColumn } from '../operator/live/LiveColumn';
@@ -528,7 +528,8 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <AppInfoMark info={info} />
       {/* A row's right-click menu, its Delete's question when it is up, and From a Link…. */}
       <FileMenu platform={platform} />
-      {/* A playlist video's Trim prepares a new cut for its row (Session 57). */}
+      {/* A playlist row's own trim: a video's in Edit video… (its trim and markers alone here), a sound's in its own. */}
+      <EditVideoDialog />
       <MarkersDialog copies={false} />
       {/* Media information… (alpha.20; the owner's "Yes, all A" to Q60-39: Simple Mode has it too). */}
       <MediaInfoDialog platform={platform} simple />

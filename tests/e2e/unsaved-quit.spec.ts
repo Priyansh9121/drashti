@@ -22,7 +22,7 @@ import {
   type PageGlobals,
 } from './helpers/helpers';
 import { alive } from './helpers/processes';
-import { makeTestVideo } from './helpers/shows/test-media';
+import { makeTestTone } from './helpers/shows/test-media';
 
 /*
  * alpha.31, sudden death: "Quit Drashti?" is only asked while a screen shows or the stream is on, so with nothing on the
@@ -407,12 +407,7 @@ test('a stage layout, a Picture in Picture layout and a file’s markers not sav
     {
       name: 'markers',
       change: async (win) => {
-        const video = await makeTestVideo(win, join(dir, 'Placeholder unsaved clip.webm'), {
-          seconds: 3,
-          hue: 120,
-          tone: 300,
-        });
-        await importAndGetIds(win, [video]);
+        await importAndGetIds(win, [makeTestTone(join(dir, 'Placeholder unsaved tone.wav'), { seconds: 3 })]);
         await openLibrary(win);
         await win.getByRole('tab', { name: 'Media' }).click();
         await win.getByTestId('media-markers').first().click();

@@ -22,8 +22,7 @@ import { choosePreviewSize, chooseView } from '../helpers/seeing/playlist-view';
 import { dispatch } from '../helpers/seeing/time-bar-helpers';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 import { goLive, makeSlides } from '../helpers/shows/placeholder-slides';
-import { makeTestImage, makeTestVideo } from '../helpers/shows/test-media';
-import { openMore } from '../helpers/menu-more';
+import { makeTestImage, makeTestTone, makeTestVideo } from '../helpers/shows/test-media';
 
 /*
  * Nothing in the operator window stands crooked (alpha.33; the owner on alpha.32: "why is there misalignment in video
@@ -175,14 +174,16 @@ test('the playlist’s cards: those of a row on one top line, their pictures too
       }),
       await video('Placeholder short', 200, 4),
       await video('Placeholder playing', 90, 60),
+      makeTestTone(join(dir, 'Placeholder tone.wav'), { seconds: 4 }),
     ]);
+    const tone = media.pop() ?? '';
     const playing = media.pop() ?? '';
     const open = win.getByTestId('open-playlist');
-    const [first = '', second = ''] = await openRows(win, 'Placeholder cards', media, 4);
+    const [first = '', second = ''] = await openRows(win, 'Placeholder cards', [tone, ...media], 4);
     await chooseView(open, 'grid');
     // Small: two and more beside each other in the owner's window, as they had them.
     await choosePreviewSize(open, 160);
-    // A video playing holds the trim of a row, which says Preparing meanwhile.
+    // A video playing holds the trimmed file of a sound's row, which says Preparing meanwhile (a video's needs none).
     expect(
       (
         await dispatch(win, {
@@ -193,7 +194,6 @@ test('the playlist’s cards: those of a row on one top line, their pictures too
     ).toBe(true);
     const card = (id: string) => win.locator(`[data-testid="playlist-item"][data-item-id="${id}"]`);
     await card(first).click({ button: 'right' });
-    await openMore(win);
     await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
     const trim = win.getByTestId('markers-dialog');
     await trim.getByTestId('markers-start').fill('0:01');
@@ -276,6 +276,7 @@ test('Edit Video’s parts: a time that is not one says so once, and no field or
       await makeTestVideo(win, join(dir, 'Placeholder part.mp4'), { seconds: 6, h264: true }),
     ]);
     const dialog = await openEdit(win, 'Placeholder part');
+    await dialog.getByRole('button', { name: 'Export', exact: true }).click();
     await dialog.getByRole('button', { name: 'Add a part', exact: true }).click();
     const part = dialog.getByTestId('clip-part');
     const tops = () =>
