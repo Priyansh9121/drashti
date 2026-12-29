@@ -38,6 +38,11 @@ const HOLES = 'video, [data-day-switch], [data-day-key]';
 /** What a copy never has: a tooltip, and all that leaves, is on its way out with the press. */
 const NOT_COPIED =
   "[data-showpiece], [data-day-was], [role='tooltip'], [data-leaving-host], script, style, iframe";
+/**
+ * The light that moves by itself behind some colours (appearance/MovingLight.tsx), some twelve steps a second: no change of
+ * the window. Taken for one, it kept every copy from being made before the press, which then had to make it.
+ */
+const LIGHT = '.light31';
 /** Longer than the top bar takes to open for the switch (day-bar.ts), in ms. */
 const BAR_MOVES = 400;
 /** So far out of sight a part's shade may still be seen, in px. */
@@ -133,8 +138,11 @@ function windowAsItWas(): Was {
     for (const [part, copy] of scrolled) copy.scrollTo(part.scrollLeft, part.scrollTop);
   });
   const canvases = pairs.filter(([part]) => part.localName === 'canvas');
-  // As late as may be: they are drawn on.
+  const lights = pairs.filter(([part]) => part.parentElement?.matches(LIGHT));
+  // As late as may be: they are drawn on, and the light has moved.
   const drawn = () => {
+    for (const [part, copy] of lights)
+      (copy as HTMLElement).style.cssText = (part as HTMLElement).style.cssText;
     copyCanvases(
       canvases.map(([part]) => part),
       canvases.map(([, copy]) => copy),
@@ -179,8 +187,9 @@ export function near(hand: Element, quiet = 60): void {
   };
   const watch = new MutationObserver((all) => {
     const here = ({ target, addedNodes, removedNodes }: MutationRecord) =>
-      (target instanceof Element ? target : target.parentElement)?.closest(`${HOLES}, ${NOT_COPIED}`) ==
-        null &&
+      (target instanceof Element ? target : target.parentElement)?.closest(
+        `${HOLES}, ${NOT_COPIED}, ${LIGHT}`,
+      ) == null &&
       ![...addedNodes, ...removedNodes].some((node) => node instanceof Element && node.matches(NOT_COPIED));
     if (all.some(here)) soon();
   });

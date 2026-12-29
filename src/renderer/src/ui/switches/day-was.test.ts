@@ -65,6 +65,9 @@ class Part {
   contains = (part: unknown): boolean => part === this || this.children.some((child) => child.contains(part));
   querySelector = (what: string): Part | null =>
     this.children.find((child) => child.matches(what) || child.querySelector(what)) ?? null;
+  get parentElement(): Part | null {
+    return this.parent;
+  }
   get isConnected(): boolean {
     return this.parent !== null;
   }
@@ -112,6 +115,7 @@ class Part {
       : (what.includes('[data-day-was]') && ('dayWas' in this.dataset || 'showpiece' in this.dataset)) ||
         (what.includes('[data-day-switch]') && 'daySwitch' in this.dataset) ||
         (what.includes('[data-header]') && 'header' in this.dataset) ||
+        (what.includes('.light31') && this.attributes['class'] === 'light31') ||
         (what.includes('[data-day-moving]') && 'dayMoving' in this.dataset) ||
         what.includes(`[data-testid='${this.dataset['testid'] ?? '-'}']`);
   closest = (what: string): Part | null => (this.matches(what) ? this : (this.parent?.closest(what) ?? null));
@@ -486,6 +490,25 @@ describe('while the hand rests on the switch', () => {
       changes(clock);
     }
     expect(made).toBeLessThan(6);
+  });
+
+  it('waits for the press also under a light that moves all the time, which is in it where it is by then (alpha.33)', () => {
+    const [pool, light] = [new Part('canvas'), new Part()];
+    light.attributes['class'] = 'light31';
+    light.append(pool);
+    body.append(light);
+    rests();
+    for (let step = 1; step <= 20; step++) {
+      vi.advanceTimersByTime(84);
+      pool.style['cssText'] = `transform: translate(${String(step)}vw, 0)`;
+      changes(pool);
+    }
+    const [ready] = copies();
+    expect(ready, 'made while the hand rests').toBeDefined();
+    const { was, gone } = lay();
+    expect(was).toBe(ready);
+    expect(inside(was)[1]?.children[0]?.style['cssText']).toBe('transform: translate(20vw, 0)');
+    gone();
   });
 
   it('is gone as the hand leaves, or something goes live; then none is made', () => {
