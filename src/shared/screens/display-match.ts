@@ -47,11 +47,12 @@ const otherHardware = (k: DisplayKey, d: DisplayInfo) =>
  *   0. the same display by its own identity, its maker, model and serial number (Session 55), wherever it is
  *      plugged in and whatever its id is now;
  *   1. same display id and pixel size;
- *   2. same label and pixel size (id changed, e.g. after a reboot on Windows);
+ *   2. same label and pixel size (id changed, e.g. after a reboot on Windows), at its own place first: two of one
+ *      model can come back one at a time, and the first back is not the first screen's for being there alone;
  *   3. same position and pixel size (a display with no name, or another one there now: a converter, a new projector);
  *   4. same display id and label, at any size (x53: a display with no name, or two of one model with one name, whose
  *      resolution changed);
- *   5. same label (the monitor is back but its resolution changed).
+ *   5. same label (the monitor is back but its resolution changed), at its own place first, as above.
  * Passes 1 to 5 are for a display whose identity is not known on one side (it gives no serial number, it has not
  * been read yet, or the key was saved before Session 55): two whose identities are both known and differ are
  * never matched. A screen with no match maps to null: its display is missing.
@@ -65,9 +66,11 @@ export function matchDisplays(
   const passes: ((k: DisplayKey, d: DisplayInfo) => boolean)[] = [
     sameHardware,
     (k, d) => k.id === d.id && sameSize(k, d),
+    (k, d) => sameLabel(k, d) && sameSize(k, d) && samePlace(k, d),
     (k, d) => sameLabel(k, d) && sameSize(k, d),
     (k, d) => samePlace(k, d) && sameSize(k, d),
     sameIdAndName,
+    (k, d) => sameLabel(k, d) && samePlace(k, d),
     (k, d) => sameLabel(k, d),
   ];
   for (const pass of passes) {

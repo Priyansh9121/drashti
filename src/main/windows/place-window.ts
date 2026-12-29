@@ -19,3 +19,20 @@ export function placeWindow(win: Placed, at: Rectangle, platform = process.platf
   win.setBounds(at);
   standAt(win, at, platform);
 }
+
+/**
+ * Moves the controls to a free display. Full screen, a Mac's window takes no new place, and they stayed under the hall's
+ * picture: out of full screen first, then `again` moves them, once it is left.
+ */
+export function moveControls(
+  win: Placed & Pick<BrowserWindow, 'isFullScreen' | 'setFullScreen' | 'once'>,
+  at: Rectangle,
+  again: () => void,
+): void {
+  if (!win.isFullScreen()) {
+    placeWindow(win, at);
+    return;
+  }
+  win.once('leave-full-screen', again);
+  win.setFullScreen(false);
+}

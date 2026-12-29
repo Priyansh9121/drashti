@@ -512,7 +512,7 @@ import { openGalleryWindow } from './windows/gallery-window';
 import { createConsoleAppearanceService, NATIVE_AFTER_MS } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
-import { placeWindow } from './windows/place-window';
+import { moveControls, placeWindow } from './windows/place-window';
 import { gpuInfoUpdated, renderingGpuNow } from './windows/rendering-gpu';
 import { performanceMode, profileHere } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
@@ -4528,7 +4528,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const target = placeOperator(operatorWindow.getBounds(), listDisplays(), showing);
     if (target) {
       log.info('The operator window was under an output; moving it to a free display.');
-      placeWindow(operatorWindow, target);
+      moveControls(operatorWindow, target, guardOperator);
     }
     const here = operatorDisplayId();
     setUncoverShortcut(here !== null && showing.has(here));
@@ -12623,11 +12623,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // screen to open reads once the operator window has drawn (alpha.31).
   manager.reconcile();
   displaysRead(readAtOnce(saved !== null, screenRepo.screens()) ? undefined : afterFirstWindow.wait());
-  watchDisplays(() => {
+  watchDisplays((sameDisplays) => {
     // A display change noticed as Drashti quits (QA24-QUITRACE-1), or after the library has closed: nothing to do.
     if (db === null || quitStarted) return;
     manager.reconcile();
-    displaysRead();
+    if (!sameDisplays) displaysRead();
   });
 }
 

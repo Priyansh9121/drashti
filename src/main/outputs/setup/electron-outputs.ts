@@ -101,15 +101,23 @@ export function electronDisplays(): DisplayInfo[] {
   return [...real, ...extra];
 }
 
-/** Call `onChange` (debounced) when displays are added, removed or change mode. */
-export function watchDisplays(onChange: () => void, delayMs = 300): void {
+/**
+ * Call `onChange` (debounced) when displays are added, removed or change mode. `sameDisplays`: only the room beside the
+ * taskbar or the Dock changed, as it does while people work, so no display need be read again (a program started each
+ * time, PowerShell on Windows).
+ */
+export function watchDisplays(onChange: (sameDisplays: boolean) => void, delayMs = 300): void {
   let timer: NodeJS.Timeout | null = null;
-  const schedule = (why: string) => {
+  let same = true;
+  const schedule = (why: string, onlyRoom = false) => {
     log.info(`Displays changed (${why})`);
+    same &&= onlyRoom;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
+      const wereSame = same;
       timer = null;
-      onChange();
+      same = true;
+      onChange(wereSame);
     }, delayMs);
   };
   pretendChanged = schedule;
@@ -119,8 +127,8 @@ export function watchDisplays(onChange: () => void, delayMs = 300): void {
   screen.on('display-removed', () => {
     schedule('removed');
   });
-  screen.on('display-metrics-changed', () => {
-    schedule('metrics');
+  screen.on('display-metrics-changed', (_event, _display, changed) => {
+    schedule('metrics', changed.length === 1 && changed[0] === 'workArea');
   });
 }
 

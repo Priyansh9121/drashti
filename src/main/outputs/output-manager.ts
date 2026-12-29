@@ -181,6 +181,17 @@ export class OutputManager {
     for (const [screenId, entry] of this.open) {
       const displayId = matches.get(screenId);
       if (!entry.window.isDestroyed() && displayId === entry.displayId && wanted.has(screenId)) continue;
+      // Its display went and is there under another id in one turn (another graphics chip, a dock): the same window,
+      // put on it below, as one back from a drop is. Loaded again, it had the hall black meanwhile.
+      if (
+        !entry.window.isDestroyed() &&
+        wanted.has(screenId) &&
+        typeof displayId === 'number' &&
+        !displays.some((d) => d.id === entry.displayId)
+      ) {
+        entry.displayId = displayId;
+        continue;
+      }
       this.open.delete(screenId);
       if (entry.window.isDestroyed()) {
         this.restarting.delete(screenId);

@@ -298,6 +298,43 @@ describe('OutputManager', () => {
     expect(live()).toEqual(['a@3']);
   });
 
+  it('a display known by another id from one moment to the next (another graphics chip): the same window stays on it', () => {
+    screens = [screen('audience', hall), screen('stage', stage)];
+    manager.reconcile();
+    const renamed = (d: DisplayInfo, id: number): DisplayInfo => ({ ...d, id, key: { ...d.key, id } });
+    const moved = { ...renamed(hall, 12), bounds: { ...hall.bounds, y: 10 } };
+    displays = [renamed(laptop, 11), moved, renamed(stage, 13)];
+    manager.reconcile();
+    // Never closed and loaded again, which had the hall black for as long as its page took.
+    expect(opened).toHaveLength(2);
+    expect(opened.map((w) => w.closed || w.hidden)).toEqual([false, false]);
+    expect(opened[0]?.bounds).toEqual(moved.bounds);
+    expect(manager.status()).toEqual([
+      { screenId: 'audience', state: 'showing', displayId: 12 },
+      { screenId: 'stage', state: 'showing', displayId: 13 },
+    ]);
+    manager.reconcile();
+    expect(opened).toHaveLength(2);
+  });
+
+  it('two projectors of one model, back one at a time under new ids: each shows its own picture, in whatever order', () => {
+    const one = display(2, 'Placeholder projector', 1440);
+    const two = display(3, 'Placeholder projector', 3360);
+    for (const first of [display(12, one.label, 1440), display(13, two.label, 3360)]) {
+      const mine = first.id === 12 ? 'audience' : 'stage';
+      screens = [screen('audience', one), screen('stage', two)];
+      displays = [laptop, one, two];
+      manager.reconcile();
+      displays = [laptop];
+      manager.reconcile();
+      displays = [laptop, first];
+      manager.reconcile();
+      expect(manager.status().filter((s) => s.state === 'showing')).toEqual([
+        { screenId: mine, state: 'showing', displayId: first.id },
+      ]);
+    }
+  });
+
   it('reopens a window that was destroyed from outside', () => {
     screens = [screen('a', hall)];
     manager.reconcile();

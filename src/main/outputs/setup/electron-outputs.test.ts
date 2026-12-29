@@ -33,14 +33,15 @@ vi.mock('electron', async () => {
       stand.asSeen = null;
     };
   }
-  return { BrowserWindow: Window, app: { isHidden: () => false }, screen: {} };
+  return { BrowserWindow: Window, app: { isHidden: () => false }, screen: new EventEmitter() };
 });
-vi.mock('../../logs/log', () => ({ log: {} }));
+vi.mock('../../logs/log', () => ({ log: { info: () => undefined } }));
 vi.mock('../../windows/app-icon', () => ({ windowIcon: () => ({}) }));
 vi.mock('../../windows/renderer', () => ({ loadPage: () => Promise.resolve() }));
 vi.mock('../../windows/web-preferences', () => ({ secureWebPreferences: () => ({}) }));
 vi.mock('./stage-preview', () => ({}));
-import { createOutputWindow } from './electron-outputs';
+import { screen } from 'electron';
+import { createOutputWindow, watchDisplays } from './electron-outputs';
 
 const platform = Object.getOwnPropertyDescriptor(process, 'platform');
 const PROJECTOR: Rectangle = { x: 1280, y: 0, width: 1920, height: 1080 };
@@ -86,5 +87,29 @@ describe('the hall’s window going to a display', () => {
     window.setBounds(PROJECTOR);
     window.show();
     expect(stand.put).toEqual([PROJECTOR]);
+  });
+});
+
+describe('the displays watched', () => {
+  it('only the taskbar’s or the Dock’s room changed: said so, as no display need be read again; anything else beside it is not', async () => {
+    const told: boolean[] = [];
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+    watchDisplays((same) => told.push(same), 5);
+    const metrics = (...changed: string[]) => screen.emit('display-metrics-changed', {}, {}, changed);
+    metrics('workArea');
+    metrics('workArea');
+    await settle();
+    metrics('bounds', 'workArea');
+    metrics('workArea');
+    await settle();
+    // A new name comes with nothing said to have changed.
+    metrics();
+    await settle();
+    screen.emit('display-added', {}, {});
+    metrics('workArea');
+    await settle();
+    metrics('workArea');
+    await settle();
+    expect(told).toEqual([true, false, false, false, true]);
   });
 });

@@ -72,6 +72,24 @@ describe('matchDisplays', () => {
     expect(m.get('a')).toBe(6);
   });
 
+  it('two of one name, one of them there with a new id: the screen whose place it has, not the first asked', () => {
+    const one = display(2, 'Projector', 1920, 1080, 1440, 0);
+    const two = display(3, 'Projector', 1920, 1080, 3360, 0);
+    for (const [w, h] of [
+      [1920, 1080],
+      [1280, 720],
+    ] as const) {
+      const back = display(9, 'Projector', w, h, 3360, 0);
+      for (const asked of [
+        [saved('one', one), saved('two', two)],
+        [saved('two', two), saved('one', one)],
+      ]) {
+        const m = matchDisplays(asked, [laptop, back]);
+        expect([m.get('one'), m.get('two')]).toEqual([null, 9]);
+      }
+    }
+  });
+
   it('reports a missing display as null', () => {
     const m = matchDisplays([saved('a', hall), saved('b', stage)], [laptop, hall]);
     expect(m.get('a')).toBe(2);
