@@ -23,11 +23,16 @@ export interface PhoneDeck {
   pages: number;
 }
 
-/** The generated PDF imported, and added at the end of the playlist. */
-export async function addPhoneDeck(win: Page, playlistId: string, name = DECK): Promise<PhoneDeck> {
+/** The generated PDF imported, and added at the end of the playlist: other `pages` for a second one, or it is the first again. */
+export async function addPhoneDeck(
+  win: Page,
+  playlistId: string,
+  name = DECK,
+  pages = PDF_PAGES,
+): Promise<PhoneDeck> {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-phone-deck-'));
   const file = join(dir, `${name}.pdf`);
-  writeFileSync(file, generatedPdf(PDF_PAGES));
+  writeFileSync(file, generatedPdf(pages));
   const [deckId = ''] = await importAndGetIds(win, [file]);
   expect(deckId, 'the generated PDF imports').not.toBe('');
   const itemId = await win.evaluate(
@@ -42,7 +47,7 @@ export async function addPhoneDeck(win: Page, playlistId: string, name = DECK): 
     { playlistId, deckId },
   );
   expect(itemId, 'the PDF is a row of the playlist').not.toBe('');
-  return { deckId, itemId, pages: PDF_PAGES.length };
+  return { deckId, itemId, pages: pages.length };
 }
 
 /** Put a playlist row up from the operator window, as one click on its row does. */

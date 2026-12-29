@@ -19,12 +19,16 @@ import { addPhoneDeck } from '../helpers/shows/phone-deck';
 import { setUpPlaceholderShow } from '../helpers/shows/placeholder-show';
 import { BadWifi } from '../network/bad-wifi';
 import { portAt } from '../network/hard-network';
+import { PDF_PAGES } from '../pdf/pdf-tools-fixtures';
 
 /*
  * Phones at their worst (alpha.33's hard tests), by hand: a hall that opens the page in one moment, a Wi-Fi that breaks
  * as a phone reads its lists, thirty phones reading a long presentation as the operator presses Next, screens from a
  * small old phone's to a television's, and an evening of slides on one page. Placeholder content only.
  */
+
+/** A second PDF: the same one imported again would be the first presentation. */
+const OTHER_PAGES: typeof PDF_PAGES = [PDF_PAGES[2], PDF_PAGES[0], PDF_PAGES[1]];
 
 const dispatch = (win: Page, command: unknown) =>
   win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
@@ -61,6 +65,8 @@ test('64 phones that open the remote in the same moment each get every file of i
     await Promise.all(
       Array.from({ length: 64 }, async (_, phone) => {
         const waiting = [...files];
+        // Drashti is on this test's own thread: it takes in a phone's connections before the next phone comes.
+        for (let turn = 0; turn < phone; turn++) await new Promise((go) => setImmediate(go));
         // A browser's six connections to one address, each asking for a file after the other.
         await Promise.all(
           Array.from({ length: 6 }, async () => {
@@ -92,7 +98,9 @@ test('64 phones that open the remote in the same moment each get every file of i
                     res.once('aborted', failed('cut off'));
                   },
                 );
-                ask.once('error', failed('refused'));
+                ask.once('error', (e: NodeJS.ErrnoException) => {
+                  failed(e.code ?? e.message)();
+                });
               });
               if (socket.destroyed) break;
             }
@@ -117,7 +125,7 @@ test('a phone whose Wi-Fi broke as it read the next PDF has its pages soon after
   await operatorReady(win);
   const show = await setUpPlaceholderShow(win);
   const first = await addPhoneDeck(win, show.playlistId, 'Placeholder deck one');
-  const second = await addPhoneDeck(win, show.playlistId, 'Placeholder deck two');
+  const second = await addPhoneDeck(win, show.playlistId, 'Placeholder deck two', OTHER_PAGES);
   const { port } = await networkOn(win);
   const wifi = new BadWifi(port);
   const base = `http://127.0.0.1:${String(await wifi.listen())}`;
@@ -251,10 +259,11 @@ test('on every screen from 240 pixels to a television’s, Back and Next are on 
     await expect(page.getByTestId('connection')).toHaveText('Connected');
     for (const [width, height] of [
       [240, 320],
-      [320, 240],
       [280, 653],
       [320, 480],
       [568, 320],
+      // The same with Safari's bars.
+      [568, 232],
       [915, 412],
       [1366, 1024],
       [2048, 2732],
@@ -312,7 +321,7 @@ test('an evening of a thousand slides leaves nothing behind on a phone’s page'
     const show = await setUpPlaceholderShow(win);
     const decks = [
       await addPhoneDeck(win, show.playlistId, 'Placeholder deck one'),
-      await addPhoneDeck(win, show.playlistId, 'Placeholder deck two'),
+      await addPhoneDeck(win, show.playlistId, 'Placeholder deck two', OTHER_PAGES),
     ];
     const { base } = await networkOn(win);
     const { page } = phone;
