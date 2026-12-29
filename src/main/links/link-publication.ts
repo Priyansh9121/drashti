@@ -1,8 +1,9 @@
 import type { BigIntStats } from 'node:fs';
-import { link, lstat, open, realpath, statfs, unlink, type FileHandle } from 'node:fs/promises';
+import { link, lstat, open, realpath, statfs, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { LINK_KEEP_FREE_BYTES } from '../../shared/library/links';
+import { removeWhenLetGo } from '../files/state-file';
 
 const NO_LINKS = new Set(['ENOTSUP', 'EOPNOTSUPP', 'EPERM', 'EXDEV', 'EINVAL', 'EISDIR', 'ENOSYS']);
 const sameInode = (a: BigIntStats, b: BigIntStats) => a.dev === b.dev && a.ino === b.ino;
@@ -135,7 +136,8 @@ export async function publishDownload(
         !sameFile(linked, await lstat(to, { bigint: true }))
       )
         throw changed();
-      if (await sourceCurrent(linked).catch(() => false)) await unlink(source);
+      // Windows: a scanner may still be reading it. Waited for: a whole download was said not to be saved (alpha.33).
+      if (await sourceCurrent(linked).catch(() => false)) await removeWhenLetGo(source);
       else if (active()) throw changed();
       // Source removal is our last metadata write on this inode. Bind the final target afterwards.
       owned = await reader.stat({ bigint: true });
@@ -202,7 +204,7 @@ export async function publishDownload(
         const unchanged =
           sameFile(before, await input.stat({ bigint: true })) &&
           (await sourceCurrent(before).catch(() => false));
-        if (unchanged) await unlink(source);
+        if (unchanged) await removeWhenLetGo(source);
         else if (active()) throw changed();
       }
     }

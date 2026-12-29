@@ -1,7 +1,16 @@
 import type * as ChildProcesses from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import type * as Fs from 'node:fs';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import type * as FsPromises from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -14,6 +23,7 @@ import { makeTestPdf } from '../import/testing/make-pdf';
 import type { MediaWant } from '../../shared/nodes/nodes';
 import { writePdfCopy } from '../library/pdf/pdf-copy-file';
 import { PdfCopyHistory } from '../library/pdf/pdf-copy-history';
+import { publishDownload } from '../links/link-publication';
 import { PreviewMaker } from '../network/pictures/previews';
 import { RenditionMaker } from '../network/pictures/renditions';
 import { MediaCache } from '../node-mode/media-cache';
@@ -72,6 +82,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       const error = trouble.kept(args[0]);
       if (error) throw error;
       await real.rm(...args);
+    },
+    unlink: async (path: string) => {
+      const error = trouble.kept(path);
+      if (error) throw error;
+      await real.unlink(path);
     },
   };
 });
@@ -248,6 +263,15 @@ describe('on Windows, a file held as it is taken away', () => {
     trouble.removals.set(join(dir, 'm1-320.jpg.part.jpg'), ['EPERM']);
     expect(await maker.get('m1', { path: join(dir, 'Placeholder.png'), kind: 'image' })).toBeNull();
     expect(await maker.get('m2', { path: join(dir, 'Placeholder.png'), kind: 'image' })).not.toBeNull();
+  });
+
+  it('a download just finished is saved, its working copy gone once a scanner lets it go', async () => {
+    const work = join(realpathSync(dir), 'download.mp4');
+    writeFileSync(work, 'placeholder film');
+    trouble.removals.set(work, [...HELD, ...HELD]);
+    const saved = await publishDownload(work, join(dir, 'Placeholder.mp4'));
+    expect(await saved.current()).toBe(true);
+    expect(existsSync(work)).toBe(false);
   });
 
   it('an old copy on a node stays, and the files Main wants now are copied all the same', async () => {
