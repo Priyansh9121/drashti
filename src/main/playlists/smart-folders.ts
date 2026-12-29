@@ -180,19 +180,25 @@ async function packageAt(dir: string): Promise<Found> {
 
 /**
  * The files in a folder and its subfolders that a smart playlist takes, by "/"-separated path inside it;
- * null when the folder is not there. `tooMany` when there are more than `max`. A Keynote deck saved as a
+ * null when the folder is not there, or will not open. `tooMany` when there are more than `max`; `unread`, the files
+ * and folders in it that would not open (macOS keeping Drashti out, a stick pulled out just now): not gone. A Keynote deck saved as a
  * package is one of them, never the pictures inside it, as for the import (scan.ts).
  */
 export async function filesIn(
   folder: string,
   max: number,
-): Promise<{ files: Map<string, Found>; tooMany: boolean } | null> {
+): Promise<{ files: Map<string, Found>; tooMany: boolean; unread: string[] } | null> {
   const top = await stat(folder).catch(() => null);
   if (!top?.isDirectory()) return null;
   const files = new Map<string, Found>();
+  const unread: string[] = [];
   let tooMany = false;
   const walk = async (dir: string, prefix: string): Promise<void> => {
-    const entries = await folderEntries(dir).catch(() => []);
+    const entries = await folderEntries(dir).catch(() => null);
+    if (!entries) {
+      unread.push(prefix);
+      return;
+    }
     for (const e of entries) {
       if (tooMany) return;
       if (e.name.startsWith('.')) continue;
@@ -206,7 +212,10 @@ export async function filesIn(
       const format = deck || e.isFile() ? formatOf(e.name) : 'unknown';
       if (format !== 'media' && format !== 'pictures') continue;
       const s = await (deck ? packageAt(full) : stat(full).catch(() => null));
-      if (!s) continue;
+      if (!s) {
+        unread.push(relative);
+        continue;
+      }
       if (files.size >= max) {
         tooMany = true;
         return;
@@ -215,7 +224,7 @@ export async function filesIn(
     }
   };
   await walk(folder, '');
-  return { files, tooMany };
+  return unread[0] === '' ? null : { files, tooMany, unread };
 }
 
 /**
@@ -642,9 +651,11 @@ export class SmartFolders {
     const rows = this.rows(playlistId);
     const now = this.deps.now();
     let marked = false;
+    const unread = (relative: string) =>
+      found.unread.some((at) => relative === at || relative.startsWith(`${at}/`));
     // Gone: marked missing; the item stays until the button takes it out.
     for (const r of rows.values())
-      if (r.state === 'ok' && !found.files.has(r.relative)) {
+      if (r.state === 'ok' && !found.files.has(r.relative) && !unread(r.relative)) {
         this.setState(playlistId, r.relative, 'missing');
         marked = true;
       }

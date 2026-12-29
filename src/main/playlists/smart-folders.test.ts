@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -486,6 +486,36 @@ describe('a smart playlist following a folder', () => {
     expect(view(id)).toMatchObject({ state: 'following', missing: 0 });
     expect(shown(id)).toEqual(['A.jpg', 'B.jpg']);
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'a folder that will not open is not a folder of missing files: nothing for Remove missing to take out (alpha.33)',
+    async () => {
+      const { service, settle, shown, view } = setup();
+      await put('Opening.mp4', 'video one');
+      await put('Week 1/Clip.mp4', 'video two');
+      await put('Week 1/Katha.pdf', 'deck two');
+      const made = await service.create(folder());
+      if (!made.ok) throw new Error(made.message);
+      await settle(made.id);
+      const all = ['Opening.mp4', '# Week 1', 'Clip.mp4', 'Katha'];
+      expect(shown(made.id)).toEqual(all);
+      const inside = join(folder(), 'Week 1');
+      await chmod(inside, 0);
+      await settle(made.id);
+      expect(view(made.id)).toMatchObject({ state: 'following', missing: 0 });
+      await chmod(inside, 0o755);
+      // The followed folder itself, as macOS answers once it no longer lets Drashti in: there, but not to be read.
+      await chmod(folder(), 0o111);
+      await settle(made.id);
+      expect(view(made.id)).toMatchObject({ state: 'folder-gone', missing: 0 });
+      expect(service.removeMissing(made.id)).toEqual([]);
+      await chmod(folder(), 0o755);
+      await gone('Opening.mp4');
+      await settle(made.id);
+      expect(view(made.id)).toMatchObject({ state: 'following', missing: 1 });
+      expect(shown(made.id)).toEqual(['Opening.mp4 (gone)', ...all.slice(1)]);
+    },
+  );
 
   it('a look asked for while one is going waits for it, then looks again (a file can arrive meanwhile)', async () => {
     await put('A.jpg', 'picture a');
