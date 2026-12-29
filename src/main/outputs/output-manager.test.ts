@@ -335,6 +335,75 @@ describe('OutputManager', () => {
     }
   });
 
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+    'a rough evening of four projectors, one with no name and two of one model (seed %i): no picture on another’s, one window each, all back in the end',
+    (seed) => {
+      let r = seed * 7919;
+      // Of the higher digits: the last ones of such a row go round and round.
+      const chance = (n: number) => Math.floor(((r = (r * 48271) % 2147483647) / 2147483647) * n);
+      // What each is; its name, and its own identity where it gives one.
+      const projectors = [
+        { of: 'hall', label: 'Placeholder hall', serial: null },
+        { of: 'nameless', label: '', serial: null },
+        { of: 'left', label: 'Placeholder model', serial: 'n1' },
+        { of: 'right', label: 'Placeholder model', serial: 'n2' },
+      ].map((p, i) => ({ ...p, id: i + 2, there: true, read: true, size: 1920, x: 1440 + 1920 * i }));
+      let ids = 10;
+      const now = () =>
+        projectors
+          .filter((p) => p.there)
+          .map((p): DisplayInfo => {
+            const d = display(p.id, p.label, p.x);
+            const height = (p.size * 9) / 16;
+            return {
+              ...d,
+              bounds: { x: p.x, y: 0, width: p.size, height },
+              pixelWidth: p.size,
+              pixelHeight: height,
+              key: {
+                ...d.key,
+                pixelWidth: p.size,
+                pixelHeight: height,
+                hardwareId: p.read ? p.serial : null,
+              },
+            };
+          });
+      displays = [laptop, ...now()];
+      screens = projectors.map((p) => screen(p.of, displays.find((d) => d.id === p.id) ?? null));
+      const own = manager;
+      const follow = () => {
+        displays = [laptop, ...now()];
+        own.reconcile();
+        // Where each display is now is kept, as Main keeps it.
+        for (const [id, key] of saved.splice(0))
+          screens = screens.map((s) => (s.id === id ? { ...s, displayKey: key } : s));
+        const shown = own.status().filter((s) => s.state === 'showing');
+        for (const s of shown) expect(projectors.find((p) => p.id === s.displayId)?.of).toBe(s.screenId);
+        expect(new Set(live().map((w) => w.split('@')[0])).size, 'one window each').toBe(live().length);
+      };
+      follow();
+      for (let i = 0; i < 300; i++) {
+        const p = projectors[chance(4)];
+        if (!p) continue;
+        if (!p.there) {
+          p.there = true;
+          // Another socket, or the computer numbering them afresh; the nameless one stays in its own.
+          if (p.label !== '' && chance(2) === 0) p.id = ids++;
+          // Its own identity is read a moment later: by its place until then.
+          p.read = p.serial === null;
+        } else if (chance(3) === 0) p.size = p.size === 1920 ? 1280 : 1920;
+        else p.there = false;
+        follow();
+        for (const o of projectors) o.read = true;
+        follow();
+        advance(chance(3) === 0 ? DISPLAY_DROP_MS : 500);
+      }
+      for (const p of projectors) p.there = true;
+      follow();
+      expect(own.status().map((s) => s.state)).toEqual(['showing', 'showing', 'showing', 'showing']);
+    },
+  );
+
   it('reopens a window that was destroyed from outside', () => {
     screens = [screen('a', hall)];
     manager.reconcile();
