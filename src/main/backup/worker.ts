@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { RateGate } from '../app/rate-gate';
 import { diskFreeBytes } from '../logs/disk-free';
 import { indexesAnew } from '../db/library/background-rebuild';
-import { restoreInTurn, sameDisk } from '../library/backup/backup';
+import { checkBackup, copyLibrary, restoreInTurn, sameDisk } from '../library/backup/backup';
 import { mendLibrary, readPages } from '../library/pdf/pages';
 import { driveFull, errorCode, isFull } from '../plain-errors';
 import { BackupStopped, pooledBackup } from './pooled';
@@ -57,6 +57,12 @@ port.on('message', (event: { data: ToBackupWorker }) => {
     resumeAll();
   } else if (message.type === 'read') {
     once(() => ({ type: 'read', pages: readPages(message.file, { readonly: message.readonly }) }));
+  } else if (message.type === 'copy') {
+    copyLibrary(message.file, message.to).then(() => {
+      post({ type: 'copied' });
+    }, failed);
+  } else if (message.type === 'check') {
+    once(() => ({ type: 'checked', check: checkBackup(message.folder, message.schema) }));
   } else if (message.type === 'mend') {
     once(() => {
       // An earlier start's own, still going on after Drashti alone died, ends first: then there is nothing left to do.

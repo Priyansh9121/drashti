@@ -1,4 +1,4 @@
-import type { RestoreOutcome } from '../library/backup/backup';
+import type { BackupCheck, RestoreOutcome } from '../library/backup/backup';
 import type { Pages } from '../library/pdf/pages';
 import { BackupStopped } from './pooled';
 import type { FromBackupWorker, ToBackupWorker } from './protocol';
@@ -48,6 +48,20 @@ export async function readInWorker(
   ms = DEADLINE_MS,
 ): Promise<Pages> {
   return (await answerOf(worker, { type: 'read', file, readonly }, 'read', ms)).pages;
+}
+
+/** The library copied to a backup's drive, in a backup worker of its own (alpha.33): the show never waits for a stick. */
+export async function copyInWorker(worker: BackupWorker, file: string, to: string): Promise<void> {
+  await answerOf(worker, { type: 'copy', file, to }, 'copied', DEADLINE_MS);
+}
+
+/** A backup looked at (library/backup/backup.ts checkBackup) in a backup worker of its own: it may list thousands of files. */
+export async function checkInWorker(
+  worker: BackupWorker,
+  folder: string,
+  schema: number,
+): Promise<BackupCheck> {
+  return (await answerOf(worker, { type: 'check', folder, schema }, 'checked', DEADLINE_MS)).check;
 }
 
 /** The library put in order (library/backup/in-order.ts) in a backup worker of its own. */

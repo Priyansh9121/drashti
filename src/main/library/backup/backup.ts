@@ -392,12 +392,32 @@ async function copyFolder(
   return copied;
 }
 
+/** Every page, whatever the size of the library. */
+const ALL_PAGES = 0x7fffffff;
+
+/**
+ * The library copied whole, off Main (a backup worker's: the last of it waits for the drive). In one go, holding nobody
+ * up (WAL): a hundred pages at a turn, as is usual, begins again at every write of Drashti's between two turns, and on a
+ * slow disk in a busy sabha never ended (alpha.33).
+ */
+export async function copyLibrary(file: string, to: string): Promise<void> {
+  const db = new Database(file, { fileMustExist: true });
+  try {
+    db.pragma('busy_timeout = 5000');
+    await db.backup(to, { progress: () => ALL_PAGES });
+  } finally {
+    db.close();
+  }
+}
+
 export interface BackupOptions {
   /** The media folder to copy too, or null for the library only. */
   mediaDir: string | null;
   app: string;
   schema: number;
   now: Date;
+  /** Copies the library's file to `to` (copyLibrary, in a backup worker); by the connection given when left out. */
+  copy?: (to: string) => Promise<void>;
   /** Reads the copy of the library back before anything else is copied: it throws where the copy is not whole. */
   check?: (copy: string) => Promise<unknown>;
   /** Media bytes copied so far, of the total. */
@@ -443,7 +463,8 @@ export async function backupLibrary(
   const folder = freshFolder(into, `${name} (not finished)`);
   await mkdir(folder, { recursive: true });
   try {
-    await db.backup(join(folder, LIBRARY_FILE));
+    if (options.copy) await options.copy(join(folder, LIBRARY_FILE));
+    else await db.backup(join(folder, LIBRARY_FILE));
     await options.check?.(join(folder, LIBRARY_FILE));
     const originals = freshOriginalSet(join(folder, LIBRARY_FILE));
     const originalMedia = originalRoot(db.name, options.mediaDir);

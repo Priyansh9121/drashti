@@ -193,7 +193,7 @@ interface Played {
 function hall(s: EngineState, now: number): Record<string, unknown> {
   const { background: b, slide, audio, messages, pip, lowerThird, timer } = s.layers;
   const at = (x: Played | null | undefined) =>
-    x ? Math.round(playbackPosition(x as never, x.durationMs ?? null, now)) : null;
+    x ? Math.round(playbackPosition(x as never, (x.durationMs ?? 0) / 1000, now)) : null;
   return {
     background:
       b?.kind === 'media'

@@ -219,6 +219,46 @@ describe('scheduled backups into a shared media folder', () => {
     expect(readdirSync(scheduled).filter((n) => n !== 'Media')).toEqual([ok.folder]);
   });
 
+  it('are made while Drashti writes to the library all the time (alpha.33)', async () => {
+    const w = world();
+    const fill = w.db.prepare('INSERT INTO things VALUES (hex(randomblob(4000)))');
+    w.db.transaction(() => {
+      for (let i = 0; i < 400; i++) fill.run();
+    })();
+    let writes = 0;
+    let busy = true;
+    const write = () => {
+      if (!busy) return;
+      w.add(`Placeholder ${String(++writes)}`);
+      setImmediate(write);
+    };
+    write();
+    try {
+      const made = await Promise.race([
+        pooledBackup(
+          {
+            dbFile: w.dbFile,
+            mediaDir: null,
+            root: w.drive,
+            keep: 2,
+            app: '1.0.0',
+            schema: 5,
+            now: at(6),
+            reserveBytes: 0,
+          },
+          hooks(),
+        ),
+        new Promise<string>((resolve) => setTimeout(resolve, 5000, 'never made')),
+      ]);
+      expect(made).toMatchObject({ files: 0 });
+      expect(writes).toBeGreaterThan(0);
+    } finally {
+      busy = false;
+      w.db.close();
+      rmSync(w.base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  });
+
   it('wait at the gate while told to, and keep to the speed it is given', async () => {
     const w = world();
     w.media('a1.png', 3000);

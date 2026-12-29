@@ -423,7 +423,7 @@ import type { BackupUi } from './library/backup/backup-ui';
 import { backUp, handBackupRunning, restore } from './library/backup/backup-ui';
 import { ScheduledBackups } from './backup/scheduled-backups';
 import type { ScheduledBackupsView } from '../shared/library/backups';
-import { readInWorker } from './backup/read-in-worker';
+import { checkInWorker, copyInWorker, readInWorker } from './backup/read-in-worker';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
 import { Revisions } from './library/slides/revisions';
 import { styleNewText, themeLook } from './library/slides/themes';
@@ -11739,6 +11739,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         operatorWindow.setProgressBar(progress?.fraction ?? -1);
     },
     read: (file, readonly) => readInWorker(spawnBackupWorker(), file, readonly),
+    copy: (to) => copyInWorker(spawnBackupWorker(), libraryFile(), to),
+    check: (folder) => checkInWorker(spawnBackupWorker(), folder, LATEST_VERSION),
     showing: () => shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse()),
     restart: () => {
       // The operator has already agreed to the screens going black.

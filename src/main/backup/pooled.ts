@@ -22,6 +22,7 @@ import { type LeftOut, SCHEDULED_FOLDER } from '../../shared/library/backups';
 import { fileStamp } from '../../shared/words/format';
 import {
   bytesIn,
+  copyLibrary,
   cutShort,
   filesIn,
   FileUnread,
@@ -178,13 +179,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     // The library, whole, while the show goes on.
     await hooks.gate();
     stop();
-    const db = new Database(options.dbFile, { fileMustExist: true });
-    try {
-      db.pragma('busy_timeout = 5000');
-      await db.backup(join(folder, LIBRARY_FILE));
-    } finally {
-      db.close();
-    }
+    await copyLibrary(options.dbFile, join(folder, LIBRARY_FILE));
 
     // Page for page, the copy holds whatever harm a failing disk did to the library: made and pruned as ever, such copies
     // pushed out every good one before anybody saw a word (alpha.31).

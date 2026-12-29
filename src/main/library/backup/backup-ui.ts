@@ -13,8 +13,8 @@ import { diskFreeBytes } from '../../import/media/media-store';
 import { ORIGINALS_DIR, retainedOriginals } from '../../import/media/originals-store';
 import {
   BACKUP_UNREAD,
+  type BackupCheck,
   backupLibrary,
-  checkBackup,
   copyDamagedLibrary,
   filesIn,
   LIBRARY_FILE,
@@ -43,6 +43,9 @@ export interface BackupUi {
   progress: (progress: TaskProgress | null) => void;
   /** A library file read whole, off Main (backup/read-in-worker.ts). */
   read: (file: string, readonly: boolean) => Promise<Pages>;
+  /** The library copied to `to`, and a backup looked at before a restore, off Main too. */
+  copy: (to: string) => Promise<void>;
+  check: (folder: string) => Promise<BackupCheck>;
   /** Whether a restart would take something off the screens or the stream now. */
   showing: () => boolean;
   /** Quit on purpose, with nothing live and without the usual question, and start again. */
@@ -210,6 +213,7 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
       app: ui.version,
       schema: ui.schema,
       now: new Date(),
+      copy: ui.copy,
       check: async (copy) => {
         const pages = await ui.read(copy, false);
         if (pages === 'damaged') throw copyDamaged(await ui.read(join(ui.userData, LIBRARY_FILE), false));
@@ -265,6 +269,18 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
   }
 }
 
+/** Something of a backup is read, on a stick perhaps: no other backup or restore meanwhile. */
+async function reading<T>(ui: BackupUi, read: () => Promise<T>): Promise<T> {
+  busy = true;
+  ui.progress({ label: 'Reading the backup…', fraction: 0 });
+  try {
+    return await read();
+  } finally {
+    busy = false;
+    ui.progress(null);
+  }
+}
+
 async function restoreFlow(ui: BackupUi): Promise<void> {
   if (busy) {
     ui.notice('Wait for the backup to finish first.');
@@ -287,7 +303,7 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
       buttons: ['OK'],
     });
   };
-  const check = checkBackup(from, ui.schema);
+  const check = await reading(ui, () => ui.check(from));
   if (!check.ok) return refused(check);
   const made = new Date(check.note.createdAt);
   const when = Number.isNaN(made.getTime())
@@ -313,16 +329,11 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
   // Read whole only now that the operator has said yes: a slow stick takes a while (alpha.31).
   let pages: Pages;
   const agreed = Date.now();
-  busy = true;
-  ui.progress({ label: 'Reading the backup…', fraction: 0 });
   try {
-    pages = await ui.read(join(from, LIBRARY_FILE), true);
+    pages = await reading(ui, () => ui.read(join(from, LIBRARY_FILE), true));
   } catch (error) {
     await refused({ code: errorCode(error) ?? 'error', message: BACKUP_UNREAD });
     return;
-  } finally {
-    busy = false;
-    ui.progress(null);
   }
   if (pages === 'damaged') {
     ui.log.warn('The backup chosen for restoring is damaged');

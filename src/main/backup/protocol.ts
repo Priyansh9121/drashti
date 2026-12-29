@@ -1,4 +1,4 @@
-import type { RestoreOutcome } from '../library/backup/backup';
+import type { BackupCheck, RestoreOutcome } from '../library/backup/backup';
 import type { Pages } from '../library/pdf/pages';
 import type { PooledOptions, PooledResult } from './pooled';
 
@@ -15,6 +15,9 @@ export type ToBackupWorker =
   | { type: 'resume' }
   | { type: 'cancel' }
   | { type: 'read'; file: string; readonly: boolean }
+  /** The library copied for a backup by hand, and a backup looked at before a restore: both wait for the drive. */
+  | { type: 'copy'; file: string; to: string }
+  | { type: 'check'; folder: string; schema: number }
   /** The library put in order at a start (library/backup/in-order.ts), as a check asked. */
   | { type: 'mend'; file: string }
   /** The restore a start has to do before the library opens (library/backup/backup.ts applyPendingRestore). */
@@ -24,6 +27,8 @@ export type FromBackupWorker =
   | { type: 'progress'; done: number; total: number }
   | ({ type: 'done' } & PooledResult)
   | { type: 'read'; pages: Pages }
+  | { type: 'copied' }
+  | { type: 'checked'; check: BackupCheck }
   | { type: 'mended' }
   | { type: 'restore-done'; outcome: RestoreOutcome }
   | { type: 'failed'; code: string; message: string };
