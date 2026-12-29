@@ -201,6 +201,16 @@ export async function throughLockLater(
   await step();
 }
 
+/**
+ * renameSync, waiting through a moment's lock off Main's thread, so a show's Next is never behind it (alpha.33). Each try
+ * is one turn with `wanted`: what was saved at once meanwhile is never written over by what waited.
+ */
+export const renameWhileWanted = (from: string, to: string, wanted: () => boolean): Promise<void> =>
+  throughLockLater(() => {
+    if (wanted()) renameSync(from, to);
+    return Promise.resolve();
+  });
+
 /** 5.7 s in all. */
 export const LET_GO_MS = [25, 50, 100, 500, 1000, 2000, 2000];
 

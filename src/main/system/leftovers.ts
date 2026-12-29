@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'n
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { renameThroughLock } from '../files/state-file';
+import { renameThroughLock, renameWhileWanted } from '../files/state-file';
 import { SYSTEM_HELPERS, windowsRoot } from './helper-paths';
 import { powershellEnv, powershellPath, runPowerShell } from './powershell';
 
@@ -361,7 +361,7 @@ export class Leftovers {
       try {
         await writeFile(tmp, this.text(), { mode: 0o600, flush: true });
         // Quitting meanwhile: the record saved since is the newer. Moved on this thread, so never under way as that is saved.
-        if (goesOn()) renameThroughLock(tmp, this.deps.file);
+        await renameWhileWanted(tmp, this.deps.file, goesOn);
       } catch (error) {
         this.notKept(error);
       }

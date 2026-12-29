@@ -14,7 +14,7 @@ import {
 import { syncFolderOfLater } from '../files/folder-sync';
 import {
   readStateTwice,
-  renameThroughLock,
+  renameWhileWanted,
   type StateRead,
   throughLock,
   writePrivateBeside,
@@ -215,9 +215,9 @@ export class AccessStore {
         await mkdir(dirname(this.file), { recursive: true });
         await writePrivateBeside(beside, JSON.stringify(value, null, 2));
         if (this.waiting === value) {
-          // On Main's thread, at once after the look: a save at once is before it (and this one is dropped) or after it.
-          renameThroughLock(beside, this.file);
-          this.waiting = null;
+          // The look and the move in one turn: a save at once is before it (and this one is dropped) or after it.
+          await renameWhileWanted(beside, this.file, () => this.waiting === value);
+          if (this.waiting === value) this.waiting = null;
           await syncFolderOfLater(this.file);
         }
       } catch (error) {

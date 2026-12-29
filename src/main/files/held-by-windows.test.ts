@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccessStore, type StoredAccess } from '../access/store';
 import { copyRequests } from '../convert/edit/video-copy-files';
 import { bakedPresentation } from '../import/deck/deck-import';
 import { OfficeCopies } from '../import/deck/leftovers';
@@ -41,6 +42,10 @@ const HELD = ['EBUSY', 'EPERM', 'EACCES'];
 const trouble = vi.hoisted(() => ({
   /** What the next moves are answered, one a try, before one works. */
   next: [] as string[],
+  /** Those of them Main's own thread stood still for. */
+  still: 0,
+  /** What is done as a wait off Main's thread begins. */
+  meanwhile: null as (() => void) | null,
   /** What removing a file of this name is answered: once for each code. */
   removals: new Map<string, string[]>(),
   waits: [] as number[],
@@ -106,6 +111,8 @@ vi.mock('node:timers/promises', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   setTimeout: (ms: number) => {
     trouble.waits.push(ms);
+    trouble.meanwhile?.();
+    trouble.meanwhile = null;
     return Promise.resolve();
   },
 }));
@@ -117,8 +124,11 @@ beforeEach(() => {
   trouble.next = [];
   trouble.removals.clear();
   trouble.waits = [];
+  trouble.still = 0;
+  trouble.meanwhile = null;
   vi.spyOn(Atomics, 'wait').mockImplementation((...args: Parameters<typeof Atomics.wait>) => {
     trouble.waits.push(args[3] ?? Infinity);
+    trouble.still++;
     return 'timed-out';
   });
   Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
@@ -128,6 +138,18 @@ afterEach(() => {
   if (platform) Object.defineProperty(process, 'platform', platform);
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
+
+const ACCESS: StoredAccess = {
+  v: 1,
+  gmail: 'placeholder@example.org',
+  grantId: 'a'.repeat(32),
+  secret: 'b'.repeat(64),
+  computerId: 'c'.repeat(64),
+  owner: false,
+  since: 1,
+  lastAt: 0,
+  activity: { minutes: 0, shows: 0, streams: 0, recordings: 0, imports: 0 },
+};
 
 const pdf = (text: string) => makeTestPdf([{ width: 240, height: 160, color: [20, 40, 80], text }]);
 
@@ -269,6 +291,42 @@ describe('on Windows, a file held for a moment as it is moved into its place', (
     await leftovers.started(7, 'conversion');
     expect(leftovers.entries().map((e) => e.pid)).toEqual([7]);
     expect(said).toEqual([]);
+  });
+
+  it('what is kept every few seconds of a show never has Main stand still for it, so Next answers', async () => {
+    const said: string[] = [];
+    const store = new AccessStore(dir, (error) => said.push(error.message));
+    store.save(ACCESS);
+    trouble.next = [...HELD];
+    store.nextAt(5000);
+    await store.settled();
+    expect(new AccessStore(dir).read()).toMatchObject({ status: 'ok', value: { lastAt: 5000 } });
+
+    const leftovers = new Leftovers({
+      file: join(dir, 'started-programs.json'),
+      facts: () => Promise.resolve(new Map([[7, { startedAt: 1, path: 'C:\\ffmpeg.exe' }]])),
+      log: (_level, message) => said.push(message),
+    });
+    trouble.next = [...HELD];
+    await leftovers.started(7, 'conversion');
+    await leftovers.settled();
+    expect(readFileSync(join(dir, 'started-programs.json'), 'utf8')).toContain('"pid":7');
+    expect(said).toEqual([]);
+    expect(trouble.waits).toEqual([25, 50, 100, 25, 50, 100]);
+    expect(trouble.still).toBe(0);
+  });
+
+  it('what is saved at once while an earlier save waits for the file is never written over by it', async () => {
+    const store = new AccessStore(dir, () => undefined);
+    store.save(ACCESS);
+    store.nextAt(5000);
+    // Refused, and the new way in is saved in that very moment.
+    trouble.meanwhile = () => {
+      store.save({ ...ACCESS, lastAt: 9000 });
+    };
+    trouble.next = ['EBUSY'];
+    await store.settled();
+    expect(new AccessStore(dir).read()).toMatchObject({ status: 'ok', value: { lastAt: 9000 } });
   });
 
   it('a thumbnail is made for a phone', async () => {
