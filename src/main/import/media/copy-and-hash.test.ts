@@ -1,10 +1,19 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import type * as FsModule from 'node:fs';
-import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  createReadStream,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { copyAndHash } from './copy-and-hash';
+import { cloneFile, copyAndHash } from './copy-and-hash';
 
 vi.mock('node:fs', async (importOriginal) => {
   const fs = await importOriginal<typeof FsModule>();
@@ -92,4 +101,31 @@ describe('copying and hashing an unpublished import file', () => {
     expect(existsSync(f.partial)).toBe(false);
     expect(readFileSync(f.source).equals(f.content)).toBe(true);
   });
+});
+
+describe('a file cloned into the media folder (alpha.33)', () => {
+  it('is whole and its own, or nothing is there', async () => {
+    const f = fixture();
+    const cloned = await cloneFile(f.source, f.partial);
+    expect(existsSync(f.partial)).toBe(cloned);
+    if (!cloned) return;
+    writeFileSync(f.source, 'Placeholder changed');
+    expect(readFileSync(f.partial)).toEqual(f.content);
+  });
+
+  it.runIf(process.platform === 'darwin')(
+    'is made on a Mac, where Node makes none, and one locked in Finder can be moved and taken away',
+    async () => {
+      const f = fixture();
+      const lock = (how: string) => spawnSync('/usr/bin/chflags', [how, f.source]);
+      lock('uchg');
+      try {
+        expect(await cloneFile(f.source, f.partial)).toBe(true);
+        renameSync(f.partial, `${f.partial} moved`);
+        rmSync(`${f.partial} moved`);
+      } finally {
+        lock('nouchg');
+      }
+    },
+  );
 });

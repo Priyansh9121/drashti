@@ -959,3 +959,67 @@ describe('committed worker recovery delivery', () => {
     service.stop();
   });
 });
+
+describe('an import’s process started as files are chosen (alpha.33)', () => {
+  it('is the next run’s, and is started once however often it is asked for', async () => {
+    const { service, workers } = setup();
+    service.ready();
+    service.ready();
+    expect(workers).toHaveLength(1);
+    expect(workers[0]?.sent).toEqual([]);
+    const run = service.start(['/x']);
+    expect(workers).toHaveLength(1);
+    const [worker] = workers;
+    if (!worker) throw new Error('no worker');
+    worker.emit({ type: 'finished', run: summary(worker.runId) });
+    expect((await run).ok).toBe(true);
+    void service.start(['/y']);
+    expect(workers).toHaveLength(2);
+  });
+
+  it('is not kept for ever, nor past quitting, and one that ended meanwhile is not used', () => {
+    vi.useFakeTimers();
+    try {
+      const { service, workers } = setup();
+      service.ready();
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(workers[0]?.killed).toBe(true);
+      service.ready();
+      workers[1]?.exit(1);
+      void service.start(['/x']);
+      expect(workers).toHaveLength(3);
+      const other = setup();
+      other.service.ready();
+      other.service.stop();
+      expect(other.workers[0]?.killed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is not started while the screens change', () => {
+    const { service, workers } = setup({ transitionsEndAt: () => Date.now() + 1000 });
+    service.ready();
+    expect(workers).toEqual([]);
+  });
+
+  it('tells who follows the run where it is, and each time files are in', () => {
+    const { service, workers } = setup({ wide: () => true });
+    const heard: string[] = [];
+    void service.start(['/x'], { automatic: true }, undefined, {
+      at: (file) => heard.push(file),
+      came: () => heard.push('came'),
+    });
+    const [worker] = workers;
+    if (!worker) throw new Error('no worker');
+    const { runId } = worker;
+    worker.emit({
+      type: 'progress',
+      progress: { runId, phase: 'importing', done: 0, total: 2, current: 'Placeholder.mp4' },
+    });
+    worker.emit({ type: 'came', runId });
+    expect(heard).toEqual(['Placeholder.mp4', 'came']);
+    worker.emit({ type: 'ask-wide', requestId: 'a' });
+    expect(worker.sent.at(-1)).toEqual({ type: 'wide', requestId: 'a', wide: true });
+  });
+});

@@ -110,6 +110,9 @@ interface Main {
   by: Record<string, [times: number, ms: number]>;
   asked: Record<string, [times: number, bytes: number, ms: number]>;
   told: Record<string, [times: number, bytes: number]>;
+  began: number;
+  /** What was asked and told, in its order (ms from the press on), the first 60. */
+  flow: string[];
 }
 type MainGlobals = typeof globalThis & { a33: Main };
 
@@ -117,7 +120,11 @@ type MainGlobals = typeof globalThis & { a33: Main };
 const listen = (app: ElectronApplication) =>
   app.evaluate(({ ipcMain, webContents }) => {
     const watch = (globalThis as MainGlobals).a33;
-    Object.assign(watch, { asked: {}, told: {} });
+    Object.assign(watch, { asked: {}, told: {}, flow: [], began: 0 });
+    const note = (what: string) => {
+      if (watch.flow.length < 60)
+        watch.flow.push(`${String(Math.round(performance.now() - watch.began))} ${what}`);
+    };
     const { serialize } = process.getBuiltinModule('node:v8');
     const size = (what: unknown) => {
       try {
@@ -132,6 +139,7 @@ const listen = (app: ElectronApplication) =>
       handlers.set(channel, (...args) => {
         if (!watch.on) return real(...args);
         const from = performance.now();
+        note(channel);
         const made = real(...args);
         const one = (watch.asked[channel] ??= [0, 0, 0]);
         one[0] += 1;
@@ -148,6 +156,8 @@ const listen = (app: ElectronApplication) =>
     const { send } = frames;
     frames.send = function (this: unknown, ...args: unknown[]) {
       if (watch.on) {
+        const { phase } = (args[1] ?? {}) as { phase?: string };
+        note(`> ${String(args[0])}${phase === undefined ? '' : ` ${phase}`}`);
         const one = (watch.told[String(args[0])] ??= [0, 0]);
         one[0] += 1;
         one[1] += size(args.slice(1));
@@ -169,6 +179,8 @@ const mainBegins = (app: ElectronApplication) =>
       by: {},
       asked: {},
       told: {},
+      began: performance.now(),
+      flow: [],
     });
   });
 const mainEnds = (app: ElectronApplication) =>
@@ -406,6 +418,7 @@ test('a hand deletes, puts back, adds, moves and imports on an older iMac', asyn
             `${String(n)}x ${String(round(bytes / 1000))}KB`,
           ]),
         ),
+        flow: main.flow,
         by: Object.entries(main.by)
           .sort((a, b) => b[1][1] - a[1][1])
           .slice(0, 5)
@@ -474,8 +487,8 @@ test('a hand deletes, puts back, adds, moves and imports on an older iMac', asyn
       }
       await closeLibrary(win);
       const short = nodes.filter({ hasText: 'Placeholder short' });
-      await short.hover();
-      await win.getByRole('button', { name: 'Delete playlist “Placeholder short”' }).click();
+      await short.click({ button: 'right' });
+      await win.getByRole('menuitem', { name: /^Delete/u }).click();
       const asks = win.getByTestId('remove-confirm');
       const left = await nodes.count();
       await act(

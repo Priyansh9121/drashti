@@ -1,5 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +20,8 @@ import { openDatabase, type Db } from '../db/base/database';
 import { PlaylistRepo } from '../db/playlists/playlists';
 import { PresentationRepo } from '../db/library/presentations';
 import { MediaRemoval } from '../library/media/media-removal';
-import { SmartFolders } from './smart-folders';
+import type { RunFollower } from '../import/work/import-service';
+import { type SmartFolderDeps, SmartFolders } from './smart-folders';
 
 /*
  * A smart playlist following a folder (Session 26c): a temporary folder of made-up files, a stand-in for
@@ -68,6 +80,8 @@ function setup(
   maxFiles?: number,
   air = { on: false },
   turn?: () => Promise<void> | null,
+  write?: SmartFolderDeps['write'],
+  more: (db: Db) => Partial<SmartFolderDeps> = () => ({}),
 ) {
   const playlists = new PlaylistRepo(db);
   const presentations = new PresentationRepo(db);
@@ -87,15 +101,22 @@ function setup(
    * free on the library's drive.
    */
   const how = { first: () => Promise.resolve(), cancel: false, queued: false, free: 1024 ** 4 };
-  const importFiles = async (paths: string[], options: ImportOptions) => {
+  /** While set, an import tells as each of its files is in, and waits for it before the next. */
+  const each: { gate: (() => Promise<void>) | null; items: ImportItemReport[] } = { gate: null, items: [] };
+  const importFiles = async (paths: string[], options: ImportOptions, follow?: RunFollower) => {
     imports.push({ paths, options });
     if (held.gate) await held.gate;
     await how.first();
-    const items: ImportItemReport[] = [];
+    const items: ImportItemReport[] = (each.items = []);
     if (how.queued)
       return { ok: false as const, message: 'Placeholder: cancelled.', ended: 'cancelled' as const };
     if (how.cancel) paths = [];
     for (const path of paths) {
+      if (each.gate) {
+        follow?.came?.('going');
+        follow?.at?.(basename(path));
+        await each.gate();
+      }
       // A Keynote deck saved as a package is a folder: its own file inside.
       const bytes = await readFile(path)
         .catch(() => readFile(join(path, 'Index.zip')))
@@ -171,6 +192,7 @@ function setup(
     db,
     playlists,
     importFiles,
+    cameSoFar: (_runId, from) => each.items.slice(from),
     report: (runId) => ({
       status: how.cancel ? 'cancelled' : 'done',
       items: reports.get(runId) ?? [],
@@ -190,6 +212,8 @@ function setup(
     ...(maxFiles === undefined ? {} : { maxFiles }),
     onAir: () => air.on,
     ...(turn ? { turn } : {}),
+    ...(write ? { write } : {}),
+    ...more(db),
   });
   services.push(service);
   /** One look at the folder now, and one once what it found has settled. */
@@ -216,6 +240,7 @@ function setup(
     views,
     clock,
     held,
+    each,
     stopsAt,
     how,
     settle,
@@ -970,5 +995,212 @@ describe('a video combined from a smart playlist (combine27)', () => {
     ).toEqual({ n: 0 });
     await rm(folder(), { recursive: true });
     expect(await t.service.combineFolder(t.id, null)).toBeNull();
+  });
+});
+
+describe('a smart playlist whose files have their rows before they are copied (alpha.33)', () => {
+  /** Stands for import/instant: a row for each video, picture and sound; those of a cancelled import go again. */
+  const early = (cancelled: { on: boolean }) => (db: Db) => {
+    const given: string[] = [];
+    return {
+      rowsAtOnce: (paths: readonly string[]) =>
+        Promise.resolve(
+          paths
+            .filter((p) => /\.(mp4|png)$/u.test(p))
+            .map((path) => {
+              const [id, name] = [randomUUID(), basename(path)];
+              const kind = path.endsWith('.mp4') ? ('video' as const) : ('image' as const);
+              db.prepare("INSERT INTO media (id, kind, name, path) VALUES (?, ?, ?, '')").run(id, kind, name);
+              given.push(id);
+              return { id, path, name, kind, unplayable: null, format: null, note: null };
+            }),
+        ),
+      rowsSettled: () => {
+        if (cancelled.on) for (const id of given) db.prepare('DELETE FROM media WHERE id = ?').run(id);
+        return Promise.resolve();
+      },
+    };
+  };
+
+  it('has them all to use while the import has not begun its first, in the folder’s order', async () => {
+    const t = setup(undefined, undefined, undefined, undefined, undefined, early({ on: false }));
+    await put('b.mp4', 'b');
+    await put('a.mp4', 'a');
+    await put('deck.pdf', 'deck');
+    const made = await t.service.create(join(root, 'Sabha'));
+    const id = made.ok ? made.id : '';
+    let seen: string[] = [];
+    t.how.first = () => {
+      seen = t.shown(id);
+      return Promise.resolve();
+    };
+    await t.settle(id);
+    expect(seen).toEqual(['a.mp4', 'b.mp4']);
+    expect(t.shown(id)).toEqual(['a.mp4', 'b.mp4', 'deck']);
+    // Looked at again, each is remembered: nothing comes twice.
+    await t.settle(id);
+    expect(t.imports).toHaveLength(1);
+    expect(t.shown(id)).toHaveLength(3);
+  });
+
+  it('after a Cancel, a file whose row went again is not one taken out by hand: changed, it comes in', async () => {
+    const cancelled = { on: true };
+    const t = setup(undefined, undefined, undefined, undefined, undefined, early(cancelled));
+    await put('a.mp4', 'a');
+    const made = await t.service.create(join(root, 'Sabha'));
+    const id = made.ok ? made.id : '';
+    t.how.cancel = true;
+    await t.settle(id);
+    expect(t.shown(id)).toEqual([]);
+    [t.how.cancel, cancelled.on] = [false, false];
+    await t.settle(id);
+    expect(t.shown(id), 'it does not begin again by itself').toEqual([]);
+    await put('a.mp4', 'a changed');
+    await t.settle(id);
+    expect(t.shown(id)).toEqual(['a.mp4']);
+  });
+});
+
+describe('a smart playlist as its files come in (alpha.33)', () => {
+  /** Steps an import file by file: each `next` lets the one it is at come in. */
+  const stepped = (t: ReturnType<typeof setup>) => {
+    let go: (() => void) | null = null;
+    t.each.gate = () => new Promise((resolve) => (go = resolve));
+    return async () => {
+      await vi.waitFor(() => expect(go).not.toBeNull());
+      const let1 = go;
+      go = null;
+      let1?.();
+    };
+  };
+
+  it('shows each file at once, in the folder’s order, and has it as a row as soon as it is in', async () => {
+    await put('Beta.mp4', 'video two');
+    await put('Alpha.mp4', 'video one');
+    await put('Notes.pdf', 'pdf one');
+    await put('Week 1/Clip.mp4', 'video three');
+    const t = setup();
+    const made = await t.service.create(folder());
+    if (!made.ok) throw new Error(made.message);
+    const { id } = made;
+    const all = ['Alpha.mp4', 'Beta.mp4', 'Notes.pdf', 'Week 1/Clip.mp4'];
+    expect(t.view(id)).toMatchObject({ adding: 4, coming: all, now: null });
+    const next = stepped(t);
+    t.clock.now += 3000;
+    const over = t.service.scan(id);
+    await vi.waitFor(() => expect(t.view(id)).toMatchObject({ coming: all, now: 'Alpha.mp4' }));
+    await next();
+    await vi.waitFor(() => expect(t.shown(id)).toEqual(['Alpha.mp4']));
+    await vi.waitFor(() =>
+      expect(t.view(id)).toMatchObject({ adding: 3, coming: all.slice(1), now: 'Beta.mp4' }),
+    );
+    for (let i = 0; i < 3; i++) await next();
+    await over;
+    expect(t.shown(id)).toEqual(['Alpha.mp4', 'Beta.mp4', 'Notes', '# Week 1', 'Clip.mp4']);
+    expect(t.view(id)).toMatchObject({ adding: 0, coming: [], now: null });
+    expect(t.imports).toHaveLength(1);
+    // Each is remembered with its row: nothing is taken again.
+    await t.settle(id);
+    expect(t.imports).toHaveLength(1);
+  });
+
+  it('never has a file twice that was in before the import stopped at another', async () => {
+    for (const name of ['A.mp4', 'B.mp4', 'C.mp4', 'D.mp4']) await put(name, `video ${name}`);
+    const t = setup();
+    t.stopsAt.add('C.mp4');
+    t.each.gate = () => Promise.resolve();
+    const made = await t.service.create(folder());
+    if (!made.ok) throw new Error(made.message);
+    await t.settle(made.id);
+    warnings.splice(0);
+    expect(t.shown(made.id)).toEqual(['A.mp4', 'B.mp4', 'D.mp4']);
+  });
+
+  it('takes a file that has lain there a while after half a second, not the whole wait for its size to hold still', async () => {
+    await put('Old.mp4', 'video one');
+    await put('New.mp4', 'video two');
+    const t = setup();
+    t.clock.now = Date.now();
+    const then = new Date(t.clock.now - 3_600_000);
+    await utimes(join(folder(), 'Old.mp4'), then, then);
+    const made = await t.service.create(folder());
+    if (!made.ok) throw new Error(made.message);
+    expect(t.imports).toEqual([]);
+    t.clock.now += 500;
+    await t.service.scan(made.id);
+    expect(t.shown(made.id)).toEqual(['Old.mp4']);
+    expect(t.view(made.id)).toMatchObject({ coming: ['New.mp4'] });
+  });
+
+  it('writes what came in only in its turn, never while the import holds the library; none is lost', async () => {
+    for (const name of ['A.mp4', 'B.mp4', 'C.mp4']) await put(name, `video ${name}`);
+    const turns: (() => void)[] = [];
+    let direct = 0;
+    const t = setup(undefined, undefined, undefined, undefined, (allowed, write) =>
+      new Promise<void>((resolve) => turns.push(resolve)).then(() => {
+        expect(allowed()).toBe(true);
+        direct++;
+        write();
+      }),
+    );
+    const made = await t.service.create(folder());
+    if (!made.ok) throw new Error(made.message);
+    const next = stepped(t);
+    t.clock.now += 3000;
+    const over = t.service.scan(made.id);
+    await next();
+    await vi.waitFor(() => expect(turns.length).toBeGreaterThan(0));
+    // The library is not free yet: nothing is written, and the import goes on.
+    await next();
+    await next();
+    expect(t.shown(made.id)).toEqual([]);
+    for (let i = 0; i < 6; i++) {
+      turns.splice(0).forEach((go) => go());
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await over;
+    expect(direct).toBeGreaterThan(0);
+    expect(t.shown(made.id)).toEqual(['A.mp4', 'B.mp4', 'C.mp4']);
+  });
+
+  it('a library held by another program as they come in: each joins at the import’s end', async () => {
+    for (const name of ['A.mp4', 'B.mp4']) await put(name, `video ${name}`);
+    let refused = 0;
+    const t = setup(undefined, undefined, undefined, undefined, (_allowed, write) => {
+      if (refused++ === 0) return Promise.reject(new Error('Placeholder: busy'));
+      write();
+      return Promise.resolve();
+    });
+    t.each.gate = () => new Promise((r) => setTimeout(r, 20));
+    const made = await t.service.create(folder());
+    if (!made.ok) throw new Error(made.message);
+    await t.settle(made.id);
+    expect(refused).toBeGreaterThan(1);
+    expect(t.shown(made.id)).toEqual(['A.mp4', 'B.mp4']);
+  });
+
+  it('never takes one still being copied from a server whose clock is behind', async () => {
+    await put('Copying.png', 'half');
+    const file = join(folder(), 'Copying.png');
+    const behind = async () => {
+      const then = new Date(t.clock.now - 120_000);
+      await utimes(file, then, then);
+    };
+    const t = setup();
+    t.clock.now = Date.now();
+    await behind();
+    const made = await t.service.create(folder());
+    if (!made.ok) throw new Error(made.message);
+    // Looked at again at once, a moment before more of it comes.
+    await t.service.scan(made.id);
+    expect(t.imports).toEqual([]);
+    t.clock.now += 200;
+    await put('Copying.png', 'half and the rest');
+    await behind();
+    await t.service.scan(made.id);
+    expect(t.imports).toEqual([]);
+    t.clock.now += 500;
+    await t.service.scan(made.id);
+    expect(t.shown(made.id)).toEqual(['Copying.png']);
   });
 });

@@ -301,6 +301,24 @@ describe('large direct media bytes', () => {
     expect(await sha256File(file)).toEqual(expected);
   });
 
+  it('one stopped as something goes up is read once when its turn comes, not twice', async () => {
+    const w = world();
+    const file = w.source('Placeholder stopped.mp4');
+    const stop = new AbortController();
+    vi.mocked(copyFile).mockImplementationOnce(() => {
+      stop.abort();
+      return Promise.reject(Object.assign(new Error('Clone unavailable'), { code: 'ENOTSUP' }));
+    });
+    expect(await w.store.stage(file, undefined, stop.signal, undefined, LARGE)).toMatchObject({ ok: false });
+    vi.mocked(createReadStream).mockClear();
+    vi.mocked(copyFile).mockRejectedValueOnce(
+      Object.assign(new Error('Clone unavailable'), { code: 'ENOTSUP' }),
+    );
+    expect(await stage(w.store, file)).toMatchObject({ ok: true });
+    expect(vi.mocked(createReadStream).mock.calls.filter(([path]) => path === file)).toHaveLength(1);
+    expect(w.files()).toHaveLength(1);
+  });
+
   it('cancelling the streamed fallback removes its file and private directory after closing the actual read', async () => {
     const w = world();
     const file = w.source(

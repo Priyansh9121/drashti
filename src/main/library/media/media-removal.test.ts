@@ -15,6 +15,7 @@ import { basename, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../db/base/database';
 import { openDatabase } from '../../db/base/database';
+import { ComingRepo } from '../../db/media/coming';
 import { MediaRepo } from '../../db/media/media';
 import { PlaylistRepo } from '../../db/playlists/playlists';
 import { WallpaperRepo } from '../../db/show/wallpapers';
@@ -997,5 +998,32 @@ it('startup purge leaves a file and its derived copy alone when its snapshotted 
   } finally {
     vi.restoreAllMocks();
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
+it('brings back a file deleted while it is still being copied, or while its drive is out, with its rows (alpha.33)', () => {
+  const db = openDatabase(':memory:');
+  try {
+    const coming = new ComingRepo(db);
+    const row = { kind: 'video' as const, bytes: 9, playable: true, format: 'Placeholder' };
+    coming.add([
+      { ...row, id: 'copying', name: 'Placeholder a.mp4', source: '/placeholder/a.mp4' },
+      { ...row, id: 'away', name: 'Placeholder b.mp4', source: '/placeholder/b.mp4' },
+    ]);
+    coming.away('away', true);
+    const playlists = new PlaylistRepo(db);
+    const list = playlists.create('Placeholder', null, false) ?? '';
+    playlists.addItems(list, null, [
+      { kind: 'media', mediaId: 'copying' },
+      { kind: 'media', mediaId: 'away' },
+    ]);
+    const removal = new MediaRemoval(db);
+    removal.remove(['copying', 'away']);
+    expect(playlists.itemsOf(list)).toEqual([]);
+    expect(removal.restore(['copying', 'away'])).toEqual(['copying', 'away']);
+    expect(playlists.itemsOf(list)).toHaveLength(2);
+    expect(coming.all().map((r) => [r.id, r.deleted])).toEqual([['copying', false]]);
+  } finally {
+    db.close();
   }
 });

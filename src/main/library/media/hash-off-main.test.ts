@@ -51,6 +51,21 @@ const allEnded = () =>
   });
 
 describe('a file’s SHA-256 off Main’s thread', () => {
+  it('tells how far it has read, and in how many ms of reading: its thread’s own start is none of the disk’s slowness', async () => {
+    const heard: [bytes: number, ms: number][] = [];
+    const from = performance.now();
+    let first = 0;
+    await hashOffMain(fileOf(Buffer.alloc(17 * MiB, 'placeholder bytes ')), undefined, (bytes, ms) => {
+      first ||= performance.now() - from;
+      heard.push([bytes, ms]);
+    });
+    expect(heard.map(([bytes]) => bytes)).toEqual([8 * MiB, 16 * MiB]);
+    expect(heard[0]?.[1]).toBeGreaterThan(0);
+    expect(heard[0]?.[1]).toBeLessThan(first);
+    expect(heard[1]?.[1]).toBeGreaterThan(heard[0]?.[1] ?? Infinity);
+    await allEnded();
+  });
+
   it('works it out in a worker thread with the file’s length; the worker ends by itself', async () => {
     const data = Buffer.alloc(3 * MiB + 17, 'placeholder bytes ');
     expect(await hashOffMain(fileOf(data))).toEqual({ sha256: sha(data), bytes: data.length });
