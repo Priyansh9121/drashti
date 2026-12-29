@@ -712,3 +712,41 @@ describe('a video cued while a background is still fading in over nothing (a33)'
     expect(onScreen(slotsReducer(armed, { type: 'activate', key, at: 1500 }))).toBe(key);
   });
 });
+
+it('a Go taken back before its moment (Clear, Oops or Black-out just after it), nothing up before: the video never comes (a33)', () => {
+  // Until Go's moment a page still draws the scene before it (cued-start.ts), so with no background before and none
+  // after, only the cue's going says that it was taken back.
+  const background = {
+    ...video('cued', 2, { loop: false }),
+    media: 'video' as const,
+    cueId: 'cue',
+    seek: { at: 100, toMs: 0, paused: true },
+  };
+  const go = { ...background, seek: { at: 500, toMs: 0 } };
+  const cue = { id: 'cue', label: 'Placeholder', background, playlist: null, required: [], ready: [] };
+  const key = slotKey(background);
+  const armed = run(
+    { type: 'layer', layer: null },
+    { type: 'cue', cue },
+    { type: 'ready', key },
+    { type: 'cue', cue: { ...cue, background: go } },
+  );
+  const takenBack = after(armed, { type: 'cue', cue: null }, { type: 'activate', key, at: 500 });
+  expect(takenBack).toEqual(NO_SLOTS);
+  // Another cued in the same moment takes its place, private as any.
+  const other = { ...background, mediaId: 'other', startedAt: 3 };
+  expect(after(armed, { type: 'cue', cue: { ...cue, id: 'two', background: other } }).incoming).toMatchObject(
+    {
+      key: slotKey(other),
+      cued: true,
+    },
+  );
+  // Not taken back, it comes at its moment, whichever the page hears first.
+  const gone = [{ type: 'layer', layer: go } as const, { type: 'cue', cue: null } as const];
+  const activate = { type: 'activate', key, at: 500 } as const;
+  for (const events of [
+    [...gone, activate],
+    [activate, ...gone],
+  ])
+    expect(onScreen(after(armed, ...events))).toBe(key);
+});

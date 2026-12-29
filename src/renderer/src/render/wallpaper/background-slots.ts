@@ -26,6 +26,11 @@ export interface Slot {
   state: 'loading' | 'loaded' | 'ready' | 'failed';
   /** Decoded privately; it stays hidden until this showing is the live background. */
   cued?: true;
+  /**
+   * Its Go is sent, its moment still to come, and the page draws the scene before it (cued-start.ts): it is not the
+   * background here yet, and taken back until then (Clear, Oops, Black-out) it goes with its cue (a33).
+   */
+  armed?: true;
   /** How many times it has been tried again (a node's copy that landed late); left out the first time. */
   attempt?: number;
   /**
@@ -182,11 +187,12 @@ export function slotsReducer(slots: Slots, event: SlotEvent): Slots {
         : slots;
     case 'cue': {
       const cue = event.cue?.error ? null : event.cue;
-      if (!cue) return slots.incoming?.cued ? { ...slots, incoming: null } : slots;
+      const held = slots.incoming?.cued ?? slots.incoming?.armed;
+      if (!cue) return held ? { ...slots, incoming: null } : slots;
       const key = slotKey(cue.background);
       if (slots.shown?.key === key || slots.leaving?.key === key) return slots;
       if (slots.incoming?.key === key) {
-        const { cued: _private, ...incoming } = slots.incoming;
+        const { cued: _private, armed: _before, ...incoming } = slots.incoming;
         // Go already armed this showing: errors must use the ordinary take-off path.
         // It stays hidden in incoming until activate reaches the shared future moment.
         return {
@@ -194,11 +200,11 @@ export function slotsReducer(slots: Slots, event: SlotEvent): Slots {
           incoming: {
             ...incoming,
             layer: cue.background,
-            ...(cue.background.seek?.paused ? { cued: true as const } : {}),
+            ...(cue.background.seek?.paused ? { cued: true as const } : { armed: true as const }),
           },
         };
       }
-      if (slots.incoming && !slots.incoming.cued) return slots;
+      if (slots.incoming && !held) return slots;
       // An active dissolve owns both decoders: a third one is never prepared over it.
       if (slots.leaving) return slots;
       return { ...slots, incoming: { key, layer: cue.background, state: 'loading', cued: true } };
@@ -228,7 +234,7 @@ export function slotsReducer(slots: Slots, event: SlotEvent): Slots {
           incoming: slots.incoming?.cued ? slots.incoming : null,
         };
       if (slots.incoming?.key === key) {
-        const { cued: _cued, ...incoming } = slots.incoming;
+        const { cued: _cued, armed: _armed, ...incoming } = slots.incoming;
         return {
           ...(event.hidden ? NO_SLOTS : slots),
           incoming: { ...incoming, layer: keepingGo(incoming.layer, layer) },
