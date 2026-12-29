@@ -245,6 +245,7 @@ import {
   setGiveWay,
   tellRequests,
 } from './ipc/handle';
+import { oneATurn } from './ipc/one-a-turn';
 import { readOrDefault } from './ipc/read-or-default';
 import { MainWatch, PerfProfile, watchedMedia } from './performance/perf-watch';
 import { LockWatch } from './performance/perf-lock';
@@ -9891,10 +9892,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       });
     },
   });
+  const inTurn = oneATurn();
   handle(IPC.library.getPresentation, (_event, id) => {
     const parsed = idSchema.safeParse(id);
     if (!parsed.success) return null;
-    return windowReads.read('presentation', () => playableDoc(parsed.data));
+    return inTurn(() => windowReads.read('presentation', () => playableDoc(parsed.data)));
   });
   // ---- Shastra texts (Session 12) ----------------------------------------------------
   const textIdSchema = idSchema;
