@@ -3295,8 +3295,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     mediaId: string,
     look: PictureLook | null,
     targets?: readonly PixelSize[],
+    sha = media.file(mediaId)?.sha256 ?? null,
   ): PictureLook | null => {
-    const sha = media.file(mediaId)?.sha256 ?? null;
     const file = sha ? displayCopies.ready(sha, look, targets) : null;
     const shown = file
       ? { ...(look ?? PLAIN), display: { key: file.key, width: file.width, height: file.height } }
@@ -3320,13 +3320,16 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     // One fresh physical target snapshot for this synchronous publication.
     const targets = displayTargets();
     const looks = media.looks();
+    /** Asked of the library together: one by one they held every change of a library of some thousand pictures. */
+    const files = new Map<string, string>();
     for (const candidate of media.displayCandidates()) {
+      files.set(candidate.mediaId, candidate.sha256);
       if (!(candidate.mediaId in looks) && displayCopies.ready(candidate.sha256, candidate.look, targets))
         looks[candidate.mediaId] = candidate.look ?? PLAIN;
     }
     return Object.fromEntries(
       Object.entries(looks).flatMap(([id, look]) => {
-        const shown = shownLook(id, look, targets);
+        const shown = shownLook(id, look, targets, files.get(id));
         return shown ? [[id, shown]] : [];
       }),
     );
@@ -3424,9 +3427,17 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return { ok: true as const, markers: media.markersOf(mediaId) ?? NO_MARKERS };
   });
   // ---- A picture's look (Session 26e): kept with the picture, the same wherever it shows ----
+  /**
+   * The windows hold every picture's look, and each telling draws all their thumbnails again: only a look that did change
+   * is told, not each rename and each file an import brings (alpha.33). A window that opens asks for them itself.
+   */
+  let looksTold = '';
   const looksChanged = () => {
     engine.refreshPictures();
     const looks = shownLooks();
+    const now = JSON.stringify(looks);
+    if (now === looksTold) return;
+    looksTold = now;
     sendToOperator(IPC.media.looksChanged, looks);
     slideEditor?.send(IPC.media.looksChanged, looks);
   };

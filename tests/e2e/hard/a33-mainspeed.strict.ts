@@ -30,6 +30,7 @@ import {
 const ONLY = process.env['A33_ONLY']?.split(',');
 const JUDGED = process.env['A33_JUDGE'] !== '0';
 const MOST_BYTES = 150_000;
+const PHOTOS = 60;
 
 interface Waited {
   what: string;
@@ -270,6 +271,29 @@ test('Main never stands still while a show runs', async () => {
       },
       { ids, look: DEFAULT_LOWER_THIRD_LOOK },
     );
+    // A camera's photos, larger than any screen: each has a copy of the screens' size, and a look that names it.
+    const photo = Buffer.from(
+      await win.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [4000, 3000];
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('no 2d context');
+        for (let i = 0; i < 300; i++) {
+          ctx.fillStyle = `hsl(${String((i * 47) % 360)} 50% 50%)`;
+          ctx.fillRect((i * 397) % 4000, (i * 211) % 3000, 500, 400);
+        }
+        return canvas.toDataURL('image/jpeg', 0.8).split(',')[1] ?? '';
+      }),
+      'base64',
+    );
+    await importAndGetIds(
+      win,
+      Array.from({ length: PHOTOS }, (_, i) => {
+        const file = join(dir, `Placeholder photo ${String(i)}.jpg`);
+        writeFileSync(file, Buffer.concat([photo, Buffer.from(`photo ${String(i)}`)]));
+        return file;
+      }),
+    );
     await letTimePass(win, 15_000, 'what the start and the imports left to do is done');
     await watchMain(app);
     const must = async (command: Record<string, unknown>) => {
@@ -379,6 +403,9 @@ test('Main never stands still while a show runs', async () => {
         for (const what of by.keys())
           if (/fsync|fdatasync| flushed|child_process/iu.test(what))
             wrong.push(`${name}: Main waits, ${what}`);
+        // Every picture's look, for a name: each thumbnail in the window was drawn again.
+        if (name === 'rename' && all.some(([line]) => line.includes('looks-changed')))
+          wrong.push('rename: every picture’s look is told again');
         for (const [line, s] of all)
           if (s.bytes > MOST_BYTES) wrong.push(`${name}: ${line} is ${String(s.bytes)} bytes`);
       }
