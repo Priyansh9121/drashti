@@ -32,7 +32,7 @@ import {
 } from '../../../../shared/playlists/repeat';
 import { keepList, keepSame } from '../../library/undo/keep-same';
 import { libraryTold, mediaAfterChange } from '../../library/list/library-store';
-import { atOnce } from '../../library/undo/at-once';
+import { type AtOnce, atOnce } from '../../library/undo/at-once';
 import { changesMade, describeSome, inParts, pushRemoval, type UndoAnswer } from '../../library/undo/undo';
 import { dustAway31, gatherBack31 } from '../../motion/showpieces/dust';
 import { flyToPlaylist31, flyToRows31, type TakeOff31, takeOff31 } from '../../motion/cards/fly';
@@ -227,24 +227,44 @@ const inPlaylist =
   (now: Rows): Rows =>
     now.of === playlistId ? { ...now, items: edit(now.items) } : now;
 
-/** `rows.change`, for this playlist's rows, with why it was put back said where the playlists say it. */
-function changeRows(
-  playlistId: string,
-  edit: (items: PlaylistItemInfo[]) => PlaylistItemInfo[],
+/** The playlists and templates as Main has them, likewise. */
+type Nodes = Pick<PlaylistView, 'tree' | 'templates'>;
+const nodes = atOnce<Nodes>(
+  () => {
+    const { tree, templates } = usePlaylists.getState();
+    return { tree, templates };
+  },
+  ({ tree, templates }) => {
+    // As they were, they stay the very same (as the items do): what shows them draws nothing again.
+    usePlaylists.setState((s) => ({
+      tree: keepSame(s.tree, tree),
+      templates: keepSame(s.templates, templates),
+    }));
+  },
+);
+const inNodes =
+  (edit: (nodes: PlaylistNode[]) => PlaylistNode[]) =>
+  ({ tree, templates }: Nodes): Nodes => ({ tree: edit(tree), templates: edit(templates) });
+
+type Then = Omit<Parameters<typeof rows.change>[2] & object, 'refused'> & { refused?: () => void };
+/** `list.change`, with why it was put back said where the playlists say it. */
+function change<T>(
+  list: AtOnce<T>,
+  edit: (now: T) => T,
   ask: () => Promise<PlaylistResult>,
-  then: Omit<Parameters<typeof rows.change>[2] & object, 'refused'> & { refused?: () => void },
+  { refused, ...then }: Then,
 ) {
-  const change = rows.change(inPlaylist(playlistId, edit), ask, {
+  const made = list.change(edit, ask, {
     ...then,
     refused: (problem) => {
       usePlaylists.setState({ problem });
-      then.refused?.();
+      refused?.();
     },
   });
-  void change.answer.then((said) => {
+  void made.answer.then((said) => {
     if (said.ok) usePlaylists.setState({ problem: null });
   });
-  return change;
+  return made;
 }
 
 /** An Undo asked of main: put back, the window follows (`then`); the answer goes on to Undo, which says a refusal. */
@@ -254,8 +274,12 @@ async function undone(asked: Promise<PlaylistResult>, then: () => Promise<unknow
   return back;
 }
 
+let readingTree = 0;
+let lastTree = 0;
+
 export async function loadTree(): Promise<void> {
   let read: [PlaylistNode[], PlaylistNode[]];
+  const asked = ++readingTree;
   try {
     read = await Promise.all([api().tree(), api().templates()]);
   } catch {
@@ -263,16 +287,16 @@ export async function loadTree(): Promise<void> {
     usePlaylists.setState((s) => ({ unread: { ...s.unread, playlists: true } }));
     return;
   }
-  const [tree, templates] = read;
+  // One that a later reading has overtaken says nothing any more.
+  if (asked < lastTree) return;
+  lastTree = asked;
+  nodes.told({ tree: read[0], templates: read[1] });
+  const { openId, selectedNodeId, tree, templates } = usePlaylists.getState();
   const ids = new Set([...tree, ...templates].map((n) => n.id));
-  const { openId, selectedNodeId } = usePlaylists.getState();
   // The open playlist deleted (here, from a phone, or with its folder): the middle closes it (Session 56, the owner's
   // item 3), never going on showing it or what of it was chosen.
   const gone = openId !== null && !ids.has(openId);
-  // As they were, they stay the very same (as the items do, loadItems): what shows them draws nothing again.
   usePlaylists.setState((s) => ({
-    tree: keepSame(s.tree, tree),
-    templates: keepSame(s.templates, templates),
     ...(gone ? { openId: null, items: [], folder: '', marked: [], anchorId: null } : {}),
     selectedNodeId: selectedNodeId && ids.has(selectedNodeId) ? selectedNodeId : null,
     unread: { ...s.unread, playlists: false },
@@ -619,7 +643,7 @@ function changeOrder(item: PresentationItem, order: ItemOrder, text?: string) {
   const openId = usePlaylists.getState().openId ?? '';
   const to = (order: ItemOrder) => (items: PlaylistItemInfo[]) =>
     items.map((i) => (i.id === item.id && i.kind === 'presentation' ? { ...i, order } : i));
-  const change = changeRows(openId, to(order), () => api().setItemOrder(item.id, order), {
+  const made = change(rows, inPlaylist(openId, to(order)), () => api().setItemOrder(item.id, order), {
     read: loadItems,
     ...(text === undefined
       ? {}
@@ -630,13 +654,13 @@ function changeOrder(item: PresentationItem, order: ItemOrder, text?: string) {
               rows.change(
                 inPlaylist(openId, to(item.order)),
                 async (): Promise<PlaylistResult> =>
-                  (await change.answer).ok ? api().setItemOrder(item.id, item.order) : { ok: true, ids: [] },
+                  (await made.answer).ok ? api().setItemOrder(item.id, item.order) : { ok: true, ids: [] },
                 { read: loadItems },
               ).over,
           },
         }),
   });
-  return change;
+  return made;
 }
 
 /** The order a presentation item plays in (its own arrangement, or the presentation's). */
@@ -757,8 +781,13 @@ export async function renameNode(id: string, name: string): Promise<void> {
   stopRenaming();
   const node = nodeOf(id);
   if (!node || name.trim() === '' || name.trim() === node.name) return;
-  const readAgain = readAfterChange();
-  if (settled(await api().rename(id, name))) await readAgain();
+  const to = name.trim();
+  await change(
+    nodes,
+    inNodes((all) => all.map((n) => (n.id === id ? { ...n, name: to } : n))),
+    () => api().rename(id, name),
+    { read: readAfterChange() },
+  ).over;
 }
 
 /** Everything inside a folder, at any depth. */
@@ -1245,7 +1274,7 @@ function moveRows(openId: string, ids: string[], to: number, text: string) {
     .items.flatMap((i, at) => (ids.includes(i.id) ? [{ id: i.id, at }] : []));
   const from = places.map((p) => p.at);
   const moved = places.map((p) => p.id);
-  const move = changeRows(openId, placed(ids, to), () => api().moveItems(openId, ids, to), {
+  const move = change(rows, inPlaylist(openId, placed(ids, to)), () => api().moveItems(openId, ids, to), {
     read: readAfterChange(),
     undo: {
       text,
@@ -1287,9 +1316,16 @@ export async function addHeader(): Promise<void> {
 
 export async function renameHeader(id: string, label: string): Promise<void> {
   stopRenaming();
-  const item = usePlaylists.getState().items.find((i) => i.id === id);
-  if (!item || label.trim() === '' || label.trim() === item.label) return;
-  if (settled(await api().renameHeader(id, label))) await loadItems();
+  const { items, openId } = usePlaylists.getState();
+  const item = items.find((i) => i.id === id);
+  const to = label.trim();
+  if (!openId || !item || to === '' || to === item.label) return;
+  await change(
+    rows,
+    inPlaylist(openId, (now) => now.map((i) => (i.id === id ? { ...i, label: to } : i))),
+    () => api().renameHeader(id, label),
+    { read: loadItems },
+  ).over;
 }
 
 /** Move items (dragged) so they land before the item now at `at` (the end when it is past the last): one Undo step. */
@@ -1771,9 +1807,9 @@ export async function removeMarkedItems(): Promise<void> {
   const ids = items.map((i) => i.id);
   const gone = new Set(ids);
   dustAway31(ids);
-  const out = changeRows(
-    openId,
-    (now) => now.filter((i) => !gone.has(i.id)),
+  const out = change(
+    rows,
+    inPlaylist(openId, (now) => now.filter((i) => !gone.has(i.id))),
     () => api().removeItems(ids),
     {
       read: readAfterChange(),

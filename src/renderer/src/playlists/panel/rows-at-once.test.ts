@@ -1,13 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ItemOrder, PlaylistItemInfo, PlaylistResult } from '../../../../shared/playlists/playlists';
+import type {
+  ItemOrder,
+  PlaylistItemInfo,
+  PlaylistNode,
+  PlaylistResult,
+} from '../../../../shared/playlists/playlists';
 import { undoRemoval, useUndo } from '../../library/undo/undo';
 import { useMode } from '../../operator/top-bar/mode-store';
 import {
   chooseItemOrder,
   loadItems,
+  loadTree,
   moveItemBy,
   moveItems,
   removeMarkedItems,
+  renameHeader,
+  renameNode,
   usePlaylists,
   watchPlaylists,
 } from './playlist-store';
@@ -20,6 +28,11 @@ import {
 
 let main: string[] = [];
 let orders: Record<string, ItemOrder> = {};
+let labels: Record<string, string> = {};
+const node = (id: string, parentId: string | null = null, isFolder = false) =>
+  ({ id, name: `Placeholder ${id}`, parentId, isFolder, template: false, itemCount: 6 }) as PlaylistNode;
+let tree: PlaylistNode[] = [];
+let treeWas: PlaylistNode[] = [];
 let away: { id: string; after: string | undefined }[] = [];
 let waiting: ((refusal?: string) => void)[] = [];
 let hear: () => void = () => undefined;
@@ -28,7 +41,7 @@ const row = (id: string): PlaylistItemInfo =>
   ({
     id,
     kind: 'presentation',
-    label: id,
+    label: labels[id] ?? id,
     presentationId: `p-${id}`,
     presentationName: id,
     order: orders[id] ?? { mode: 'presentation' },
@@ -46,7 +59,24 @@ const asked = (ids: string[], then: () => void) =>
   });
 const drashti = {
   playlists: {
-    tree: () => Promise.resolve([{ id: 'P', name: 'Placeholder', parentId: null, isFolder: false }]),
+    tree: () => Promise.resolve(tree.map((node) => ({ ...node }))),
+    rename: (id: string, name: string) =>
+      asked([id], () => {
+        tree = tree.map((node) => (node.id === id ? { ...node, name } : node));
+      }),
+    renameHeader: (id: string, label: string) =>
+      asked([id], () => {
+        labels = { ...labels, [id]: label };
+      }),
+    remove: (ids: string[]) =>
+      asked(ids, () => {
+        treeWas = tree;
+        tree = tree.filter((node) => !ids.includes(node.id));
+      }),
+    restore: (ids: string[]) =>
+      asked(ids, () => {
+        tree = treeWas;
+      }),
     templates: () => Promise.resolve([]),
     items: () => Promise.resolve(main.map(row)),
     opened: () => Promise.resolve(null),
@@ -102,9 +132,12 @@ beforeEach(async () => {
   useMode.setState({ mode: 'pro' });
   main = ['A', 'B', 'C', 'D', 'E', 'F'];
   orders = {};
+  labels = {};
+  tree = [node('O'), node('P'), node('W', null, true), node('Q', 'W'), node('R')];
   waiting = [];
   useUndo.setState({ stack: [], line: false });
   usePlaylists.setState({ openId: 'P', items: [], marked: [], anchorId: null, problem: null });
+  await loadTree();
   await loadItems();
 });
 
@@ -208,5 +241,27 @@ describe('rows of the open playlist', () => {
     void chooseItemOrder(item, { mode: 'all' });
     await answer();
     expect(now()).toMatchObject({ order: { mode: 'all' } });
+  });
+});
+
+describe('playlists and folders', () => {
+  const nameOf = (id: string) => usePlaylists.getState().tree.find((n) => n.id === id)?.name;
+  it('and headers have their new name at once; refused, the one they had', async () => {
+    void renameNode('Q', ' Placeholder new ');
+    void renameHeader('B', 'Placeholder part');
+    expect(nameOf('Q')).toBe('Placeholder new');
+    expect(usePlaylists.getState().items[1]?.label).toBe('Placeholder part');
+    await answer('Placeholder reason');
+    await answer('Placeholder reason');
+    expect(nameOf('Q')).toBe('Placeholder Q');
+    expect(usePlaylists.getState().items[1]?.label).toBe('B');
+    expect(usePlaylists.getState().problem).toBe('Placeholder reason');
+    void renameNode('Q', 'Placeholder new');
+    void renameHeader('B', 'Placeholder part');
+    await answer();
+    await answer();
+    expect(nameOf('Q')).toBe('Placeholder new');
+    expect(usePlaylists.getState().items[1]?.label).toBe('Placeholder part');
+    expect(usePlaylists.getState().problem).toBeNull();
   });
 });
