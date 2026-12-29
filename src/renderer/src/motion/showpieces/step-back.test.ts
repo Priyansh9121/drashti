@@ -8,7 +8,7 @@ import { layerOver, originIn, standAllForward, STEP_BACK, stepBack } from './ste
 
 /** A part of the window that is drawn at once as large as it was asked to be, and whose movements end when told. */
 class Part {
-  style = { scale: '', transformOrigin: '' };
+  style = { scale: '', transformOrigin: '', willChange: '' };
   moves: { to: unknown; end: () => void }[] = [];
   constructor(
     public box = { left: 0, top: 0, width: 0, height: 0 },
@@ -65,7 +65,7 @@ describe('what lies behind a dialog steps back, and comes forward as the last on
     second();
     expect(middle.moves.at(-1)?.to).toBe('1');
     for (const part of [left, middle]) part.finish();
-    expect(middle.style).toEqual({ scale: '', transformOrigin: '' });
+    expect(middle.style).toEqual({ scale: '', transformOrigin: '', willChange: '' });
   });
 
   it('opened again on its way forward it goes back from there, and stays', () => {
@@ -90,7 +90,7 @@ describe('what lies behind a dialog steps back, and comes forward as the last on
     const close = stepBack(covered as never);
     expect(covered.style.scale).toBe(String(STEP_BACK));
     noteShowChange();
-    expect(covered.style).toEqual({ scale: '', transformOrigin: '' });
+    expect(covered.style).toEqual({ scale: '', transformOrigin: '', willChange: '' });
     close();
     expect(covered.moves).toHaveLength(1);
 
@@ -99,7 +99,7 @@ describe('what lies behind a dialog steps back, and comes forward as the last on
     stepBack(line as never)();
     expect(line.moves).toHaveLength(2);
     standAllForward();
-    expect(line.style).toEqual({ scale: '', transformOrigin: '' });
+    expect(line.style).toEqual({ scale: '', transformOrigin: '', willChange: '' });
   });
 
   it('a key in it is known by the place it has once all stands forward again, wherever it is drawn now', () => {
@@ -127,5 +127,19 @@ describe('what lies behind a dialog steps back, and comes forward as the last on
     expect(boxForward(button as unknown as Element), 'and as it is drawn once nothing stands back').toEqual(
       small(key),
     );
+  });
+
+  it('as one picture from the first step back to the last one forward: not drawn anew at each end of the way (alpha.33)', () => {
+    const over = layerOver();
+    left.finish();
+    expect(left.style).toMatchObject({ scale: String(STEP_BACK), willChange: 'transform' });
+    over();
+    expect(left.style.willChange).toBe('transform');
+    left.finish();
+    expect(left.style).toEqual({ scale: '', transformOrigin: '', willChange: '' });
+    const again = layerOver();
+    noteShowChange();
+    expect(left.style.willChange, 'something went live').toBe('');
+    again();
   });
 });

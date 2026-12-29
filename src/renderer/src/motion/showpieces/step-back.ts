@@ -42,13 +42,15 @@ function go(node: HTMLElement, size: number, ms: number, there: () => void): voi
 }
 function sendBack(node: HTMLElement, origin: string): void {
   node.style.transformOrigin = origin;
+  // Its picture is drawn once and only moved: it was drawn anew, all its rows, as it had gone back and as it set out again.
+  node.style.willChange = 'transform';
   go(node, STEP_BACK, CONSOLE_MOTION30.move, () => undefined);
 }
 function bringForward(node: HTMLElement): void {
   if (!back.has(node)) return;
   const there = () => {
     if (node.style.scale !== '') return;
-    node.style.transformOrigin = '';
+    node.style.transformOrigin = node.style.willChange = '';
     back.delete(node);
   };
   if (showpiece31()) go(node, 1, CONSOLE_MOTION30.page, there);
@@ -58,7 +60,7 @@ function bringForward(node: HTMLElement): void {
 function standForward(node: HTMLElement): void {
   const move = back.get(node);
   node.style.scale = '';
-  node.style.transformOrigin = '';
+  node.style.transformOrigin = node.style.willChange = '';
   back.delete(node);
   if (move) end31(move);
 }
