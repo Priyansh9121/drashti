@@ -1,7 +1,7 @@
 import { ConsoleBrandTile, ConsoleModeGroup } from '../ui/buttons/ConsoleHeaderParts';
 import { LivePreviewSlot } from '../operator/live/PersistentLive';
 import { ChatPopup } from '../chat/ChatPop';
-import { FilePlus, Link2 } from '../icons';
+import { FilePlus, Link2 } from '../ui/drawing/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppInfo } from '../../../shared/help/app-info';
 import type { OperatorAction } from '../../../shared/controls/keymap';
