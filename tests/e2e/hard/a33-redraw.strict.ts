@@ -53,7 +53,7 @@ interface TraceEvent {
   tid: number;
   ts: number;
   dur?: number;
-  args?: { elementCount?: number };
+  args?: { elementCount?: number; data?: Record<string, unknown> };
 }
 interface CpuProfile {
   nodes: {
@@ -143,6 +143,24 @@ function whereItWent(profile: CpuProfile): string {
       .map(([key, ms]) => `${ms.toFixed(1)} ${key}`)
       .join('\n');
   return `OWN\n${top(own, 30)}\nWHOLE\n${top(whole, 90)}`;
+}
+
+/** What had the styles worked out again, by the browser's own account: how often each reason. */
+function whyStyled(events: TraceEvent[]): string {
+  const why = new Map<string, number>();
+  for (const e of events) {
+    if (!e.name.includes('nvalidat')) continue;
+    const said = Object.entries(e.args?.data ?? {})
+      .filter(([key]) => !/^(?:frame|nodeId|stackTrace|styleSheet)/u.test(key))
+      .map(([, value]) => (typeof value === 'string' ? value : JSON.stringify(value)).slice(0, 200));
+    const key = `${e.name.replace('InvalidationTracking', '')} | ${said.join(' | ')}`.slice(0, 420);
+    why.set(key, (why.get(key) ?? 0) + 1);
+  }
+  return [...why]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 60)
+    .map(([key, n]) => `${String(n)}x ${key}`)
+    .join('\n');
 }
 
 test('a small change in a list of 2,000 rows draws that change and nothing else', async () => {
@@ -300,7 +318,13 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
       console.log(JSON.stringify(line));
       if (OUT) appendFileSync(join(OUT, 'redraw.jsonl'), `${JSON.stringify(line)}\n`);
       if (OUT && profile)
-        appendFileSync(join(OUT, 'profile.txt'), `\n==== ${what}\n${whereItWent(profile.profile)}\n`);
+        appendFileSync(
+          join(OUT, 'profile.txt'),
+          `\n==== ${what}\n${whereItWent(profile.profile)}\nSTYLED\n${styles
+            .filter((e) => (e.args?.elementCount ?? 0) > 200)
+            .map((e) => `${String(e.args?.elementCount)} in ${String(ms([e]))} ms`)
+            .join(', ')}\n${whyStyled(mine)}\n`,
+        );
       if (seen.drawn > limits.drawn) wrong.push(`${what}: ${String(seen.drawn)} elements drawn again`);
       if (styled > limits.styled) wrong.push(`${what}: ${String(styled)} elements styled`);
       if (!old && !PROFILE && task > (limits.task ?? TASK_MS))
@@ -353,7 +377,7 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
       () => tab.click(),
       () => expect(win.getByTestId('presentation-row').first()).toBeVisible(),
     );
-    const deck = win.getByTestId('presentation-row').filter({ hasText: 'Placeholder deck 002' });
+    const deck = win.getByTestId('presentation-row').first();
     await act(
       'a presentation opened',
       { drawn: 1500, styled: 6000 },
@@ -391,6 +415,9 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
 const tracing = (app: ElectronApplication) =>
   app.evaluate(({ contentTracing }) =>
     contentTracing.startRecording({
-      included_categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'],
+      included_categories: [
+        ...['devtools.timeline', 'disabled-by-default-devtools.timeline'],
+        ...(PROFILE ? ['disabled-by-default-devtools.timeline.invalidationTracking'] : []),
+      ],
     }),
   );
