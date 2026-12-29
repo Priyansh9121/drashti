@@ -1221,7 +1221,8 @@ export class StreamPipeline {
       new Connection('', url, key, several ? placeName(url) : 'YouTube'),
       ...more.map((m) => new Connection(m.id, m.url, m.key, placeName(m.url))),
     ];
-    this.keys = this.connections.map((c) => c.key);
+    // Those before too: a connection let go may still speak, naming the key it was given.
+    this.keys = [...new Set([...this.keys, ...this.connections.map((c) => c.key)])];
     for (const c of this.connections) {
       c.live = {
         ...offLive(),
