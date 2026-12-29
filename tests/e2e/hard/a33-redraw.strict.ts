@@ -284,9 +284,9 @@ test('a small change in a list of 2,000 rows draws that change and nothing else'
       const file = join(dir, `trace-${String(Date.now())}.json`);
       await app.evaluate(({ contentTracing }, file) => contentTracing.stopRecording(file), file);
       const seen = await pageEnds(win);
-      const all = (
-        JSON.parse(readFileSync(file, 'utf8')) as { traceEvents: TraceEvent[] }
-      ).traceEvents.filter((e) => e.pid === pid && e.ph === 'X');
+      const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as { traceEvents: TraceEvent[] };
+      const mine = traceEvents.filter((e) => e.pid === pid);
+      const all = mine.filter((e) => e.ph === 'X');
       const main = all.find((e) => e.name === 'UpdateLayoutTree')?.tid;
       const tasks = all.filter((e) => e.name === 'RunTask' && e.tid === main && (e.dur ?? 0) > 10_000);
       const styles = all.filter((e) => e.name === 'UpdateLayoutTree' && e.tid === main);
