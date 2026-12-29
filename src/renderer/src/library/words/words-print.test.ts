@@ -82,13 +82,21 @@ describe('Print words… and Save words as PDF… in the right-click menu', () =
       rename: () => undefined,
     };
     try {
-      const pro = fileMenuEntries(target, 'darwin').map((e) => e.label);
+      const pro = fileMenuEntries(target, 'darwin').flatMap((e) => [
+        e.label,
+        ...(e.entries ?? []).map((m) => m.label),
+      ]);
       expect(pro).toContain('Print words…');
       expect(pro).toContain('Save words as PDF…');
-      // After Edit slides…, before Rename… (a later Part's items' place).
+      // Behind More, after Rename… (alpha.33).
       expect(pro.indexOf('Edit slides…')).toBeGreaterThanOrEqual(0);
       expect(pro.indexOf('Edit slides…')).toBeLessThan(pro.indexOf('Print words…'));
-      expect(pro.indexOf('Save words as PDF…')).toBeLessThan(pro.indexOf('Rename…'));
+      expect(pro.slice(pro.indexOf('Rename…'))).toEqual([
+        'Rename…',
+        'More',
+        'Print words…',
+        'Save words as PDF…',
+      ]);
       const simple = fileMenuEntries(target, 'darwin', { simple: true }).map((e) => e.label);
       expect(simple).toContain('Edit slides…');
       expect(simple).not.toContain('Print words…');

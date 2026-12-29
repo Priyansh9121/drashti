@@ -178,7 +178,7 @@ test('Combine videos…: two videos chosen in Media, put in order, joined with a
     // One video alone: no Combine videos… in its menu.
     await red.click();
     await red.click({ button: 'right' });
-    await expect(win.getByRole('menuitem', { name: 'Edit Video…', exact: true })).toBeVisible();
+    await expect(win.getByRole('menuitem', { name: 'Edit video…', exact: true })).toBeVisible();
     await expect(win.getByRole('menuitem', { name: 'Combine videos…', exact: true })).toHaveCount(0);
     await win.keyboard.press('Escape');
     // Both chosen (Cmd-click on a Mac, Ctrl-click on Windows): the menu of either has it.

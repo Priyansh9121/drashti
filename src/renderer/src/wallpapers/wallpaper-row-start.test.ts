@@ -42,12 +42,7 @@ const whenEnds = (name: string, simple = false) =>
     .map((entry) => entry.label)
     .filter((label) => label.startsWith('When it ends'));
 
-const FOUR = [
-  'When it ends: Wallpaper',
-  'When it ends: Next item',
-  'When it ends: Loop',
-  'When it ends: Freeze',
-];
+const ONCE = ['When it ends'];
 
 describe('the Wallpaper row does what the always-mounted panel did once for the window', () => {
   it('puts When it ends in a video’s menu, in Pro and Simple Mode, without the picker ever being opened', () => {
@@ -60,8 +55,8 @@ describe('the Wallpaper row does what the always-mounted panel did once for the 
     expect(watchWallpapers).toHaveBeenCalledOnce();
     for (const name of ['Placeholder clip', 'પ્લેસહોલ્ડર ક્લિપ']) {
       usePlaylists.setState({ items: [video(name)] });
-      expect(whenEnds(name)).toEqual(FOUR);
-      expect(whenEnds(name, true)).toEqual(FOUR);
+      expect(whenEnds(name)).toEqual(ONCE);
+      expect(whenEnds(name, true)).toEqual(ONCE);
     }
   });
 
@@ -69,6 +64,6 @@ describe('the Wallpaper row does what the always-mounted panel did once for the 
     startWallpaperRow();
     startWallpaperRow();
     usePlaylists.setState({ items: [video('Placeholder clip')] });
-    expect(whenEnds('Placeholder clip')).toEqual(FOUR);
+    expect(whenEnds('Placeholder clip')).toEqual(ONCE);
   });
 });

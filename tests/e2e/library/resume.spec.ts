@@ -17,6 +17,7 @@ import {
 } from '../helpers/helpers';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Resume where it stopped, last played and play counts (alpha.20: the owner's Q60-34 item 3 and "last played", his
@@ -184,6 +185,7 @@ test('a long sound: its plays counted and when it last played, in Media and Medi
     const row = win.getByTestId('media-item').filter({ hasText: 'Placeholder pravachan' });
     await expect(row.getByTestId('media-note')).toContainText('played');
     await row.click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Media information…' }).click();
     const info = win.getByTestId('media-info');
     await expect(

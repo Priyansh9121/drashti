@@ -158,7 +158,7 @@ export function Menu({
     shown.current = inside;
     // Into an entry's choices and back, it stays where it stands.
     setPlace((now) => {
-      const from = was === inside ? at : now;
+      const from = was === null && inside === null ? at : now;
       return {
         x: Math.max(4, Math.min(from.x, window.innerWidth - box.width - 4)),
         y: Math.max(4, Math.min(from.y, window.innerHeight - box.height - 4)),

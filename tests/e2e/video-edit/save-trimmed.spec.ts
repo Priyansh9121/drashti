@@ -17,6 +17,7 @@ import {
 } from '../helpers/helpers';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Save trimmed video (alpha.22). The owner, 24 Nov 2026: "i am unable to save trimmed video, give proper option of
@@ -108,6 +109,7 @@ const videoRow = (win: Page, rowId: string) =>
 /** The operator's Trim on a row: its start and end typed, then its Save pressed (the dialog closes). */
 async function trimOnRow(win: Page, rowId: string, start: string, end: string): Promise<void> {
   await videoRow(win, rowId).click({ button: 'right' });
+  await openMore(win);
   await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
   const dialog = win.getByTestId('markers-dialog');
   await expect(dialog).toBeVisible();
@@ -249,6 +251,7 @@ test('Save trimmed video waits while a video plays or the stream is on air, says
 
     // The row's Trim names what its Save does: a trimmed video, once its points cut the video.
     await videoRow(win, rowFour).click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
     const dialog = win.getByTestId('markers-dialog');
     await dialog.getByTestId('markers-start').fill('0:01');
@@ -290,6 +293,7 @@ test('Save trimmed video waits while a video plays or the stream is on air, says
     expect(sha(join(downloads, 'Placeholder four trimmed.mp4'))).toBe(await mediaSha(app, cutId));
     // And from the row's Trim, once its trimmed video is made: never over the file there.
     await videoRow(win, rowFour).click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
     await dialog.getByRole('button', { name: 'Export…', exact: true }).click();
     await expect(win.getByTestId('operator-notice')).toContainText(
@@ -338,7 +342,7 @@ test('Edit Video’s Save goes on with the Wallpaper up over a still slide, and 
       .getByTestId('media-item')
       .filter({ hasText: 'Placeholder edited.mp4' })
       .click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
     const dialog = win.getByTestId('edit-video');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Speed and fades', exact: true }).click();
@@ -486,7 +490,7 @@ test('Edit Video’s Save goes on by itself once the video up has played to its 
       .getByTestId('media-item')
       .filter({ hasText: 'Placeholder edit seven.mp4' })
       .click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
     const dialog = win.getByTestId('edit-video');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Speed and fades', exact: true }).click();

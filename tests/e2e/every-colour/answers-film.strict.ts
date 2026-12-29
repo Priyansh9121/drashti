@@ -13,6 +13,7 @@ import {
 import { makeTestVideo } from '../helpers/shows/test-media';
 import { launchMotionApp } from '../helpers/operator-motion-native';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * alpha.31's small answers (src/renderer/src/motion/answers/answers.ts), frame by frame, to judge by eye (it judges nothing):
@@ -276,6 +277,7 @@ test('films of the small answers', async () => {
       const library = await openLibrary(win);
       await library.getByRole('tab', { name: 'Media', exact: true }).click();
       await win.getByTestId('media-row').first().click({ button: 'right' });
+      await openMore(win);
       await win.getByRole('menuitem', { name: 'Media information…' }).click();
       const info = win.getByTestId('media-info');
       const copy = info.getByRole('button', { name: 'Copy', exact: true });

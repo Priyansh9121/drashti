@@ -16,6 +16,7 @@ import {
 } from '../helpers/helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow, VIDEO } from '../helpers/shows/placeholder-show';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * alpha.31's glass: every small thing it is on, in the real windows, as it is seen (100 %) and drawn 4 times as large,
@@ -125,6 +126,7 @@ test('the levels, the switches, Pro and Simple, a menu and a tip', async () => {
         await openLibrary(win);
         await win.getByTestId('library-tab-media').click();
         await win.getByTestId('media-item').filter({ hasText: VIDEO }).click({ button: 'right' });
+        await openMore(win);
         await win.getByRole('menuitem', { name: /^Sound and picture/u }).hover();
         return win;
       },
@@ -138,6 +140,7 @@ test('the levels, the switches, Pro and Simple, a menu and a tip', async () => {
           await openLibrary(win);
           await win.getByTestId('library-tab-media').click();
           await win.getByTestId('media-item').filter({ hasText: VIDEO }).click({ button: 'right' });
+          await openMore(win);
         }
         await win.getByRole('menuitem', { name: /^Sound and picture/u }).click();
         await win.getByTestId('sound-picture').waitFor();

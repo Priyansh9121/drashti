@@ -32,6 +32,7 @@ import { releaseServer } from '../helpers/shows/release-server';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { makeTestImage } from '../helpers/shows/test-media';
 import { CI_WINDOW } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * The whole-app fit pass, part 2 (alpha.21, the owner's "dont like the design here. frontend issue." then "all good fit
@@ -708,6 +709,7 @@ test('the rarer windows and dialogs (Ready?, stage layouts and a template, Updat
       cues,
       async () => {
         await win.getByTestId('playlist-item').filter({ hasText: LONG_WORDS }).click({ button: 'right' });
+        await openMore(win);
         await win.getByRole('menuitem', { name: 'Timers when it goes up…' }).click();
         await cues.getByTestId('add-timer-cue').click();
       },

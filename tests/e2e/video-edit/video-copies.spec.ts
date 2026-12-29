@@ -207,7 +207,7 @@ test('idle lighter copies and vertical clip exports keep the originals and stop 
     await openLibrary(win);
     await win.getByTestId('library-tab-media').click();
     await win.getByTestId('media-item').filter({ hasText: 'Placeholder clip' }).click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
     const editor = win.getByTestId('edit-video');
     await expect(editor).toBeVisible();
     const end = editor.getByLabel('End (seconds)', { exact: true });
@@ -625,7 +625,7 @@ test('a ready codec copy can be stopped for the original, and Retry uses that sa
     await openLibrary(win);
     await win.getByTestId('library-tab-media').click();
     await win.getByTestId('media-item').filter({ hasText: 'Placeholder 4K60' }).click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
     const editor = win.getByTestId('edit-video');
     await expect(editor).toBeVisible();
     await editor.getByRole('button', { name: 'Export', exact: true }).click();

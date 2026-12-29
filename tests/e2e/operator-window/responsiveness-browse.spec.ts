@@ -970,7 +970,7 @@ test('the operator window browsing a library of several hundred kirtans, its win
         'Edit Video opened, until its preview has the video',
         async () => {
           await clipRow.click({ button: 'right' });
-          await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+          await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
           await expect(dialog).toBeVisible();
           await expect(dialog.getByRole('slider').first()).toBeEnabled();
         },

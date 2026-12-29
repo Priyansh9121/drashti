@@ -22,6 +22,7 @@ import {
 import { generatedPdf } from '../pdf/pdf-tools-fixtures';
 import { changeOver, engineState, goLive, holdClock, makeSlides } from '../helpers/shows/placeholder-slides';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Slide changes is found at once (the owner, 25 Dec 2026: "cant fiind slide changes", with a PDF open): a key beside
@@ -431,6 +432,7 @@ test('a New Timer Slide from the main window leaves the open editor’s work: Sa
     await expect(editor.getByTestId('save-slides')).toBeEnabled();
 
     await slides.getByTestId('slide-thumb').first().click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'New Timer Slide…' }).click();
     await win
       .getByTestId('new-timer-slide-timer')

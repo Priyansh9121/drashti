@@ -18,6 +18,7 @@ import {
 } from '../helpers/helpers';
 import { makeTestImage, makeTestVideo } from '../helpers/shows/test-media';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * The quick bar (Session 55, Part 8, the owner's idea F): up to 8 pinned items (a row, a picture, a video, a message),
@@ -47,6 +48,9 @@ const pins = (win: Page) => bar(win).getByTestId('quick-pin');
 /** Right-click on something, then choose a menu entry by its words. */
 async function menuChoose(win: Page, on: Locator, entry: string): Promise<void> {
   await on.click({ button: 'right' });
+  await expect(win.getByRole('menu')).toBeVisible();
+  // A row's stands behind More; a pin's own menu has none.
+  if ((await win.getByRole('menuitem', { name: 'More', exact: true }).count()) > 0) await openMore(win);
   const item = win.getByRole('menuitem', { name: entry });
   await expect(item).toBeVisible();
   await item.click();
@@ -142,6 +146,7 @@ test('the quick bar: hidden when empty; a picture, a slide row, a video row and 
   await expect(pins(win).first().getByTestId('quick-key')).toHaveText(/^(⌥1|Alt\+1)$/u);
   // Pinned once: its menu now offers to take it off instead.
   await picture.click({ button: 'right' });
+  await openMore(win);
   await expect(win.getByRole('menuitem', { name: 'Unpin from the quick bar' })).toBeVisible();
   await expect(win.getByRole('menuitem', { name: 'Pin to the quick bar' })).toHaveCount(0);
   await win.keyboard.press('Escape');

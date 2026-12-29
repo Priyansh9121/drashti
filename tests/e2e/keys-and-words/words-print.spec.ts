@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { SIMPLE_MODE_REFUSAL } from '../../../src/shared/controls/mode';
 import { WORDS_PRINT_REFUSED } from '../../../src/shared/words/words-print';
 import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals } from '../helpers/helpers';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * A singers' sheet (alpha.22; the owner's "Yes, build them", 24 Nov 2026): a presentation's right-click menu in the
@@ -70,6 +71,7 @@ test('a library presentation’s right-click menu prints its words and saves the
   const row = sheet.getByTestId('presentation-row').filter({ hasText: KIRTAN });
   const choose = async (name: string) => {
     await row.click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name, exact: true }).click();
   };
   // The notice's own words (its card also holds Report this… and Dismiss).

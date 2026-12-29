@@ -18,6 +18,7 @@ import {
   setUpScreen,
 } from '../helpers/helpers';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Pictures (Session 55, Part 5): every picture type, every way in (a JPEG named .jfif, an animated PNG's .apng, an
@@ -367,6 +368,7 @@ test('Save picture… in the one right-click menu saves a picture full size wher
   const save = async (name: string) => {
     const row = await mediaRow(win, name);
     await row.getByTestId('media-item').click({ button: 'right' });
+    await openMore(win);
     await expect(win.getByRole('menuitem', { name: 'Save picture…' })).toBeVisible();
     await win.getByRole('menuitem', { name: 'Save picture…' }).click();
   };

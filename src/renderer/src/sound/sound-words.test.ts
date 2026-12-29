@@ -18,17 +18,17 @@ const target = (kind: FileTarget['kind'], more: Partial<FileTarget> = {}): FileT
 });
 
 describe('Drashti’s own sound in words', () => {
-  it('says what a file’s Even loudness does: the level, what it measured, and how much louder or quieter', () => {
+  it('says what a file’s Same volume as the others does: the level, what it measured, and how much louder or quieter', () => {
     const name = 'Placeholder talk.mp4';
     expect(evenWords(name, { even: true, measured: true, lufs: -26.04, gainDb: 10 })).toBe(
-      '“Placeholder talk.mp4” plays at the even loudness (−16.0 LUFS): it measured −26.0 LUFS, so it is played 10.0 dB louder.',
+      '“Placeholder talk.mp4” plays at the same volume as the others (−16.0 LUFS): it measured −26.0 LUFS, so it is played 10.0 dB louder.',
     );
     expect(evenWords(name, { even: true, measured: true, lufs: -9, gainDb: -7 })).toContain('7.0 dB quieter');
     expect(evenWords(name, { even: true, measured: true, lufs: -16, gainDb: 0 })).toContain(
-      'already at the even level',
+      'already as loud as the others',
     );
     expect(evenWords(name, { even: true, measured: true, lufs: null, gainDb: 0 })).toBe(
-      '“Placeholder talk.mp4” has no sound to even out.',
+      '“Placeholder talk.mp4” has no sound to make louder or quieter.',
     );
     expect(evenWords(name, { even: true, measured: false, lufs: null, gainDb: 0 })).toContain(
       'once Drashti has measured it',
@@ -54,7 +54,7 @@ describe('Drashti’s own sound in words', () => {
     );
   });
 
-  it('adds Trim black and silence to a video’s menu, and Even loudness (ticked while on) to a video’s and a sound’s', () => {
+  it('adds Cut the silent start and end to a video’s menu, and Same volume as the others (ticked while on) to a video’s and a sound’s', () => {
     const asked: string[] = [];
     const act = {
       trim: (id: string) => asked.push(`trim ${id}`),
@@ -62,14 +62,14 @@ describe('Drashti’s own sound in words', () => {
     };
     const video = soundMenuEntries(target('video'), [], act);
     expect(video.map((e) => [e.label, e.checked])).toEqual([
-      ['Trim black and silence', undefined],
-      ['Even loudness', true],
+      ['Cut the silent start and end', undefined],
+      ['Same volume as the others', true],
     ]);
     for (const e of video) e.onSelect();
     expect(asked).toEqual(['trim m1', 'even m1 false']);
-    // A sound: Even loudness only; off, it turns it on.
+    // A sound: Same volume as the others only; off, it turns it on.
     const sound = soundMenuEntries(target('sound'), ['m1'], act);
-    expect(sound.map((e) => [e.label, e.checked])).toEqual([['Even loudness', false]]);
+    expect(sound.map((e) => [e.label, e.checked])).toEqual([['Same volume as the others', false]]);
     sound[0]?.onSelect();
     expect(asked.at(-1)).toBe('even m1 true');
     // Nothing for a picture, a slide, or a file that cannot play (no Trim offered).

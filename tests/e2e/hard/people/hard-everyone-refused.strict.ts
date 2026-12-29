@@ -27,7 +27,7 @@ test('Edit Video: an end before the start, with other parts under it', async () 
     await openLibrary(win);
     await win.getByTestId('library-tab-media').click();
     await win.getByTestId('media-item').filter({ hasText: 'Placeholder refused' }).click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
     const dialog = win.getByTestId('edit-video');
     for (let i = 0; i < 4; i++) await dialog.getByRole('button', { name: 'Add a part', exact: true }).click();
     await dialog.getByLabel('Start (seconds)', { exact: true }).fill('1.5');

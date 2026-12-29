@@ -23,6 +23,7 @@ import { goLive, makeSlides } from '../helpers/shows/placeholder-slides';
 import { decodePng } from '../helpers/seeing/png-decode';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { dispatch } from '../helpers/seeing/time-bar-helpers';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Sound and picture…'s Shape (alpha.20, x55, slice 6b; the owner's Q60-34 and his "Yes, all A" to Q60-39 P6 (c) A): a
@@ -282,6 +283,7 @@ async function chooseShape(win: Page, id: string, shape: VideoShape): Promise<vo
     .getByTestId('media-item')
     .filter({ hasText: 'Placeholder shape clip' })
     .click({ button: 'right' });
+  await openMore(win);
   await win.getByRole('menuitem', { name: 'Sound and picture…' }).click();
   const dialog = win.getByTestId('sound-picture');
   await dialog.getByLabel('Shape').selectOption(shape);

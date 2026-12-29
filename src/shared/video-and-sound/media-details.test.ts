@@ -157,7 +157,7 @@ describe('Media information’s window', () => {
         rows: [
           { label: 'Plays', value: 'As it is' },
           { label: 'Start and end', value: 'The whole file' },
-          { label: 'Even loudness', value: 'Measured at -23.1 LUFS, played 5.1 dB louder' },
+          { label: 'Same volume as the others', value: 'Measured at -23.1 LUFS, played 5.1 dB louder' },
         ],
       },
     ]);

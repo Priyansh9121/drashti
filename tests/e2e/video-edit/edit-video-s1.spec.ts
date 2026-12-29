@@ -63,7 +63,7 @@ async function open(win: Page, name: string) {
   await openLibrary(win);
   await win.getByTestId('library-tab-media').click();
   await win.getByTestId('media-item').filter({ hasText: name }).click({ button: 'right' });
-  await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+  await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
   const dialog = win.getByTestId('edit-video');
   await expect(dialog).toBeVisible();
   await expect

@@ -16,6 +16,7 @@ import {
   slideEditorWindow,
 } from '../helpers/helpers';
 import { makeSlides } from '../helpers/shows/placeholder-slides';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * A timer alone on the screens (Session 50). Show on the screens (since Session 55 the engine's showTimer command,
@@ -153,6 +154,7 @@ test('New Timer Slide… adds a slide whose Timer shows the time live; at zero i
   const thumbs = win.getByTestId('slide-grid').getByTestId('slide-thumb');
   await expect(thumbs).toHaveCount(2);
   await thumbs.first().click({ button: 'right' });
+  await openMore(win);
   await win.getByRole('menuitem', { name: 'New Timer Slide…' }).click();
   const dialog = win.getByTestId('new-timer-slide');
   await expect(dialog.getByTestId('new-timer-slide-timer')).toBeVisible();

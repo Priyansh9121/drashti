@@ -13,7 +13,7 @@ describe('Edit Video in the shared file menu', () => {
         opened = file;
       },
     );
-    expect(items.map((i) => i.label)).toEqual(['Edit Video…']);
+    expect(items.map((i) => i.label)).toEqual(['Edit video…']);
     items[0]?.onSelect();
     expect(opened).toEqual({ id: 'video', name: 'Placeholder.mp4' });
     expect(editVideoItems(target, () => false)).toEqual([]);

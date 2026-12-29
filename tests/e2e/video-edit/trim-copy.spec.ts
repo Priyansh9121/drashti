@@ -28,6 +28,7 @@ import {
 } from '../helpers/helpers';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 function ffmpeg(args: string[], input?: Buffer) {
   const path = testFfmpeg();
@@ -280,6 +281,7 @@ test('Trim waits while on air, cuts exact frames in the same row, and widens or 
     const dialog = win.getByTestId('markers-dialog');
     const openTrim = async () => {
       await row.click({ button: 'right' });
+      await openMore(win);
       await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
       await expect(dialog).toBeVisible();
     };
@@ -396,6 +398,7 @@ test('Trim waits while on air, cuts exact frames in the same row, and widens or 
     expect(framesOf(widenedFile)).toEqual(Array.from({ length: 120 }, (_, i) => 20 + i));
 
     await row.click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Reset to original', exact: true }).click();
     await expect.poll(currentMedia).toBe(mediaId);
     await expect(name).toHaveText('Placeholder numbered.mp4');
@@ -438,6 +441,7 @@ test('Reset to original clears legacy playback points for just that playlist row
     await expect.poll(() => background(win)).toMatchObject({ kind: 'media', mediaId, clip: legacyPoints });
     await clear();
     await row.click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Reset to original', exact: true }).click();
     await expect
       .poll(() => win.evaluate((id) => (globalThis as PageGlobals).drashti.media.rowTrim(id), first.rowId))
@@ -456,6 +460,7 @@ test('Reset to original clears legacy playback points for just that playlist row
 
     // Clearing both fields in Trim also puts the original video back in this row.
     await otherRow.click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
     const dialog = win.getByTestId('markers-dialog');
     await dialog.getByTestId('markers-start').fill('');
@@ -714,7 +719,8 @@ test('Trim shows a cut’s black-and-silence points as its start and end, and a 
       .getByTestId('media-item')
       .filter({ hasText: 'Placeholder edges trimmed' })
       .click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Trim black and silence' }).click();
+    await openMore(win);
+    await win.getByRole('menuitem', { name: 'Cut the silent start and end' }).click();
     const cutPoints = () => win.evaluate((id) => (globalThis as PageGlobals).drashti.media.markers(id), cut);
     await expect.poll(async () => (await cutPoints()).startMs, { timeout: 30_000 }).not.toBeNull();
     await closeLibrary(win);
@@ -731,6 +737,7 @@ test('Trim shows a cut’s black-and-silence points as its start and end, and a 
     await win.getByTestId('playlist-node').filter({ hasText: playlistName }).click();
     const row = videoRow(win, rowId);
     await row.click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
     const dialog = win.getByTestId('markers-dialog');
     await expect(dialog.getByTestId('markers-start')).toHaveValue(trimTime(startMs));

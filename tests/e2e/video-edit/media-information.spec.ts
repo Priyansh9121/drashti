@@ -17,6 +17,7 @@ import {
 } from '../helpers/helpers';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Media information… (alpha.20: the owner's Q60-34 item 1, and his "Yes, all A" to Q60-39): right-click a video or a
@@ -103,6 +104,7 @@ async function start(): Promise<{ app: ElectronApplication; win: Page; dir: stri
 /** The window, opened from a row's right-click menu. */
 async function openFrom(win: Page, row: Locator): Promise<Locator> {
   await row.click({ button: 'right' });
+  await openMore(win);
   await win.getByRole('menuitem', { name: 'Media information…' }).click();
   const dialog = win.getByTestId('media-info');
   await expect(dialog).toBeVisible();

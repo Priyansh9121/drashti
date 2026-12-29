@@ -24,6 +24,7 @@ import { linkFinished, pasteLink } from '../helpers/shows/paste-link';
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { makeTestImage } from '../helpers/shows/test-media';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Session 55, Part 7: sound with everything else. A sound keeps playing whatever goes up (a picture, a video with its
@@ -370,7 +371,8 @@ test('even loudness: a loud and a quiet sound play at the same level; a file’s
   await openLibrary(win);
   await win.getByTestId('library-tab-media').click();
   await win.getByTestId('media-item').filter({ hasText: 'Placeholder quiet' }).click({ button: 'right' });
-  const tick = win.getByRole('menuitemcheckbox', { name: 'Even loudness' });
+  await openMore(win);
+  const tick = win.getByRole('menuitemcheckbox', { name: 'Same volume as the others' });
   await expect(tick).toHaveAttribute('aria-checked', 'true');
   await tick.click();
   await expect(win.getByTestId('operator-notice')).toContainText('plays as it is in its file');
@@ -382,6 +384,7 @@ test('even loudness: a loud and a quiet sound play at the same level; a file’s
   expect(await levelOf(audio)).toBeLessThan(quietLevel - 6);
   // On again, from the same menu.
   await win.getByTestId('media-item').filter({ hasText: 'Placeholder quiet' }).click({ button: 'right' });
+  await openMore(win);
   await expect(tick).toHaveAttribute('aria-checked', 'false');
   await tick.click();
   await expect(win.getByTestId('operator-notice')).toContainText('plays at the even loudness');
@@ -416,7 +419,8 @@ test('Trim black and silence: from a video’s menu with Undo, and by itself for
   await openLibrary(win);
   await win.getByTestId('library-tab-media').click();
   await win.getByTestId('media-item').filter({ hasText: 'Placeholder edges' }).click({ button: 'right' });
-  await win.getByRole('menuitem', { name: 'Trim black and silence' }).click();
+  await openMore(win);
+  await win.getByRole('menuitem', { name: 'Cut the silent start and end' }).click();
   await expect(win.getByTestId('operator-notice')).toContainText('now plays from 0:01.5 to 0:04.5', {
     timeout: 30_000,
   });
@@ -455,7 +459,8 @@ test('Trim black and silence: from a video’s menu with Undo, and by itself for
   expect((await rowTrim())?.markers).toEqual({ startMs: null, endMs: null, markers: [] });
 
   await win.getByTestId('media-item').filter({ hasText: 'Placeholder edges' }).click({ button: 'right' });
-  await win.getByRole('menuitem', { name: 'Trim black and silence' }).click();
+  await openMore(win);
+  await win.getByRole('menuitem', { name: 'Cut the silent start and end' }).click();
   await expect(win.getByTestId('operator-notice')).toContainText('now plays from 0:01.5 to 0:04.5', {
     timeout: 30_000,
   });

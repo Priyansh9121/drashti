@@ -849,7 +849,7 @@ test('the operator window over an operator’s steps, with a library of several 
         'Edit Video open and closed',
         async () => {
           await clipRow.click({ button: 'right' });
-          await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+          await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
           const dialog = win.getByTestId('edit-video');
           await expect(dialog).toBeVisible();
           await expect(dialog.locator('video').first()).toBeVisible();

@@ -111,6 +111,7 @@ import { cutOff, liveColumnToTop, sizeOperatorWindow } from '../helpers/seeing/w
 import { choosePreviewSize, chooseView } from '../helpers/seeing/playlist-view';
 import { openChatSection } from '../chat/chat-people';
 import { chooseInPanel, ENGLISH, openPanel, rowAction, writeFlows } from '../sabha-flow/sabha-flow';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * The screenshots in docs/screenshots/, with placeholder content only. Taken
@@ -1423,6 +1424,7 @@ test('Books, timers in the running order, Samvat and tithi (Session 12; the idle
   await closeLibrary(win);
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   await win.getByTestId('playlist-item').filter({ hasText: KIRTAN }).click({ button: 'right' });
+  await openMore(win);
   await win.getByRole('menuitem', { name: 'Timers when it goes up…' }).click();
   await win.getByTestId('timer-cues').getByTestId('add-timer-cue').click();
   await shot(win, 'timer-cues');

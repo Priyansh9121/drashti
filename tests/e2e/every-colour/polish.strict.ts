@@ -16,6 +16,7 @@ import {
 } from '../helpers/helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow, VIDEO } from '../helpers/shows/placeholder-show';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * alpha.31's last polish: the same moments of the real windows before and after, for the owner. It judges nothing.
@@ -109,6 +110,7 @@ async function takeControls(win: Page): Promise<void> {
   await openLibrary(win);
   await win.getByTestId('library-tab-media').click();
   await win.getByTestId('media-item').filter({ hasText: VIDEO }).click({ button: 'right' });
+  await openMore(win);
   await win.getByRole('menuitem', { name: /^Sound and picture/u }).click();
   const dialog = win.getByTestId('sound-picture');
   await dialog.waitFor();
@@ -235,6 +237,7 @@ test('the window, three tools, a dialog, a drawer and the slide editor', async (
       await openLibrary(win);
       await win.getByTestId('library-tab-media').click();
       await win.getByTestId('media-item').filter({ hasText: VIDEO }).click({ button: 'right' });
+      await openMore(win);
       await win.getByRole('menuitem', { name: /^Sound and picture/u }).click();
       await win.getByTestId('sound-picture').waitFor();
       await shoot(win, '3-dialog', operator);

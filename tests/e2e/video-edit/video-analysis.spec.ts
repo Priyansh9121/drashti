@@ -193,7 +193,7 @@ test('waveform and scene choices stay in the editor draft until Save, preserving
         .getByTestId('media-item')
         .filter({ hasText: 'Placeholder scenes' })
         .click({ button: 'right' });
-      await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+      await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
       const dialog = win.getByTestId('edit-video');
       await expect(dialog.getByTestId('timeline-waveform')).toBeVisible();
       await expect(dialog.getByRole('button', { name: /Keep scene at 0:04/u })).toBeVisible();

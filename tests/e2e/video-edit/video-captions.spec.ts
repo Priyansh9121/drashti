@@ -22,6 +22,7 @@ import {
 import { streamPage } from '../helpers/shows/stream-helpers';
 import { makeTestVideo } from '../helpers/shows/test-media';
 import { WARMING_STALE_MS } from '../../../src/main/outputs/watch/heartbeat';
+import { openMore } from '../helpers/menu-more';
 
 const ENV = { ...NO_PLACEHOLDERS, DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' };
 const run = async (win: Page, command: EngineCommand) => {
@@ -255,6 +256,7 @@ test('a damaged caption file leaves its video available; Captions › Add a Capt
     const row = win.getByTestId('media-item').filter({ hasText: 'Placeholder add captions' });
     await row.focus();
     await win.keyboard.press('Shift+F10');
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Captions…', exact: true }).click();
     await win.getByRole('menuitem', { name: 'Add a Caption File…', exact: true }).click();
     await expect
@@ -266,6 +268,7 @@ test('a damaged caption file leaves its video available; Captions › Add a Capt
       .toBe(1);
     rmSync(later);
     await row.click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Captions…', exact: true }).click();
     await win.getByRole('menuitemradio', { name: 'Hindi', exact: true }).click();
     expect(

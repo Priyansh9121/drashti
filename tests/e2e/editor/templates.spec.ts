@@ -4,6 +4,7 @@ import type { PageGlobals } from '../helpers/helpers';
 import { launchApp, operatorPage, operatorReady, showExtras, slidesOf } from '../helpers/helpers';
 import { expectNoSeriousA11yIssues } from '../helpers/a11y';
 import { expectFits } from '../helpers/seeing/fit';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Sabha templates (Session 8): the example templates, saving a playlist as
@@ -230,6 +231,7 @@ test('timers in templates: an item starts a countdown as it goes up, kept by the
   await win.getByTestId('playlist-node').first().click();
   const slidesItem = win.getByTestId('playlist-item').filter({ hasText: 'Language test slides' });
   await slidesItem.click({ button: 'right' });
+  await openMore(win);
   await win.getByRole('menuitem', { name: 'Timers when it goes up…' }).click();
   const cues = win.getByTestId('timer-cues');
   await cues.getByTestId('add-timer-cue').click();

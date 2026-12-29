@@ -140,7 +140,7 @@ for (const display of ['srgb', 'display-p3-d65'])
         .getByTestId('media-item')
         .filter({ hasText: 'Placeholder colours' })
         .click({ button: 'right' });
-      await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+      await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
       const dialog = win.getByTestId('edit-video');
       const preview = dialog.getByTestId('edit-video-preview');
       const ready = (video: Locator) =>

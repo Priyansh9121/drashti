@@ -138,7 +138,7 @@ test('a saved edit prepares privately at idle, then a new showing pins its immut
       .getByTestId('media-item')
       .filter({ hasText: 'Placeholder prepared' })
       .click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
     const dialog = win.getByTestId('edit-video');
     await dialog.getByRole('button', { name: 'Preview saved edits', exact: true }).click();
     await expectFits(dialog, 'Saved edit preview at the CI operator size');

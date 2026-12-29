@@ -124,7 +124,7 @@ export interface MediaDetails {
 
 export type MediaDetailsResult = { ok: true; details: MediaDetails } | { ok: false; message: string };
 
-/** What the window adds from the library's other answers: its start and end points and markers, its Even loudness. */
+/** What the window adds from the library's other answers: its start and end points and markers, its Same volume as the others. */
 export interface DetailExtras {
   points?: { startMs: number | null; endMs: number | null; markers: number } | null;
   loudness?: { even: boolean; measured: boolean; lufs: number | null; gainDb: number } | null;
@@ -266,7 +266,7 @@ export function pointsWords(startMs: number | null, endMs: number | null): strin
   return `${formatDuration(startMs)} to ${formatDuration(endMs)}`;
 }
 
-/** Its Even loudness: "Measured at -23.1 LUFS, played 5.1 dB louder", "Off: played as it is in its file". */
+/** Its Same volume as the others: "Measured at -23.1 LUFS, played 5.1 dB louder", "Off: played as it is in its file". */
 export function loudnessWords(l: NonNullable<DetailExtras['loudness']>): string {
   if (!l.even) return 'Off: played as it is in its file';
   if (!l.measured) return 'Not measured yet';
@@ -382,7 +382,7 @@ export function detailSections(d: MediaDetails, extras: DetailExtras = {}, local
           ? `${String(points.markers)} marker${points.markers === 1 ? '' : 's'}`
           : null,
       ],
-      ['Even loudness', extras.loudness ? loudnessWords(extras.loudness) : null],
+      ['Same volume as the others', extras.loudness ? loudnessWords(extras.loudness) : null],
       ['Played', d.plays ? playedWords(d.plays.count, d.plays.lastAt, locale) : null],
     ]),
   });

@@ -18,15 +18,17 @@ const picture: FileTarget = {
 const slide: FileTarget = { kind: 'slide', name: 'Placeholder deck_3', place: 'playlist', mediaId: 'p3' };
 
 describe('Save picture… in the one right-click menu (Session 55, Part 5)', () => {
-  it('is on a picture and on a slide with a picture, after Edit and before Rename; saving it by its name', () => {
+  it('is on a picture and on a slide with a picture, after Show in Finder; saving it by its name', () => {
     const saved: [string, string][] = [];
-    const off = addFileMenuItems((t) => savePictureItems(t, (id, name) => saved.push([id, name])));
+    const off = addFileMenuItems((t) => savePictureItems(t, (id, name) => saved.push([id, name])), {
+      at: 'more',
+    });
     const labels = (t: FileTarget) => fileMenuEntries(t, 'darwin').map((e) => e.label);
     expect(labels(picture)).toEqual([
       'Picture editor…',
-      'Save picture…',
       'Rename…',
       'Show in Finder',
+      'Save picture…',
       'Delete…',
     ]);
     expect(labels(slide)).toEqual(['Save picture…']);

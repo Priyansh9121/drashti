@@ -27,6 +27,7 @@ import {
 import { generatedPdf } from '../../pdf/pdf-tools-fixtures';
 import { setTransition } from '../../helpers/shows/placeholder-slides';
 import { makeTestImage, makeTestTone, makeTestVideo } from '../../helpers/shows/test-media';
+import { openMore } from '../../helpers/menu-more';
 
 /*
  * Three helpers and one show (alpha.31's hard testing, the field "crowd"), in the real window: the keyboard, a clicker,
@@ -1822,6 +1823,7 @@ test('a slide’s menu open, or a slide being dragged, as another helper deletes
     // The menu of the fifth, the third deleted by another helper meanwhile.
     const before = await items();
     await rowOf(ids[4]).click({ button: 'right' });
+    await openMore(win);
     const own = win.getByRole('menu').getByRole('menuitem', { name: 'Make it an item of its own' });
     await expect(own).toBeVisible();
     await deletedAbove(ids[2]);

@@ -224,7 +224,7 @@ test('pictures of every kind of button in every state', async () => {
         await openLibrary(win);
         await win.getByTestId('library-tab-media').click();
         await win.getByTestId('media-item').filter({ hasText: VIDEO }).click({ button: 'right' });
-        await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+        await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
       }, 'edit-video'),
       async () => {
         await escape();

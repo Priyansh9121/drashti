@@ -20,6 +20,7 @@ import { mouseDrag } from '../helpers/mouse-drag';
 import { pEvidenceWanted, pHostLine } from '../helpers/p-evidence';
 import { makeTestImage, makeTestTone, makeTestVideo } from '../helpers/shows/test-media';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * One click puts it live (Session 54, F2; the owner: "1 click means its live. only the pdf/pptx open into the
@@ -211,6 +212,7 @@ test('one click on a playlist’s video, picture or sound puts it up at once; a 
 
   // Right-click opens the card's menu (Session 55: the one right-click menu, its Trim), putting nothing up.
   await card(win, VIDEO).click({ button: 'right' });
+  await openMore(win);
   await expect(win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' })).toBeVisible();
   await win.keyboard.press('Escape');
   await expect(win.getByRole('menuitem', { name: 'Trim (start, end and markers)…' })).toHaveCount(0);

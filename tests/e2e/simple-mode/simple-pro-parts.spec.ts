@@ -23,6 +23,7 @@ import {
 import { testFfmpeg } from '../helpers/shows/stream-helpers';
 import { makeTestImage, makeTestTone } from '../helpers/shows/test-media';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore, openWhenEnds } from '../helpers/menu-more';
 
 /*
  * Session 56 (alpha.16), the owner: Simple Mode's right column and bottom bar from Pro Mode's own parts, let through
@@ -310,17 +311,26 @@ test('a row’s Trim in Simple Mode saves and resets a cut; Trim black and silen
   const menu = win.getByRole('menu');
   await expect(menu.getByRole('menuitem')).toHaveText([
     'Trim (start, end and markers)…',
-    'Captions…',
-    'Trim black and silence',
-    'Media information…',
+    'When it endsWallpaper',
     'Rename…',
+    'More',
     'Remove from playlist',
   ]);
-  await expect(menu.getByRole('menuitemcheckbox')).toHaveText(['Even loudness']);
-  await expect(menu.getByRole('menuitemradio')).toHaveText(
-    ['Wallpaper', 'Next item', 'Loop', 'Freeze'].map((c) => `When it ends: ${c}`),
-  );
+  await expect(menu.getByRole('menuitemcheckbox')).toHaveCount(0);
   await expectNoSeriousA11yIssues(win, 'a video row’s menu in Simple Mode', '[role="menu"]');
+  await openWhenEnds(menu);
+  await expect(menu.getByRole('menuitemradio')).toHaveText(['Wallpaper', 'Next item', 'Loop', 'Freeze']);
+  await menu.getByTestId('menu-back').click();
+  await openMore(menu);
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'More',
+    'Captions…',
+    /^Cut the silent start and end/u,
+    'Media information…',
+  ]);
+  await expect(menu.getByRole('menuitemcheckbox')).toHaveText([/^Same volume as the others/u]);
+  await expectNoSeriousA11yIssues(win, 'a video row’s More in Simple Mode', '[role="menu"]');
+  await menu.getByTestId('menu-back').click();
 
   // Trim saves a cut for this row and keeps the named marker in it.
   await menu.getByRole('menuitem', { name: 'Trim (start, end and markers)…' }).click();
@@ -354,7 +364,8 @@ test('a row’s Trim in Simple Mode saves and resets a cut; Trim black and silen
 
   // Freeze keeps this video up even if it ends while Trim is open.
   await row.click({ button: 'right' });
-  await menu.getByRole('menuitemradio', { name: 'When it ends: Freeze' }).click();
+  await openWhenEnds(menu);
+  await menu.getByRole('menuitemradio', { name: 'Freeze' }).click();
   await row.click();
   await expect
     .poll(async () => (await layers(win)).background)
@@ -384,14 +395,16 @@ test('a row’s Trim in Simple Mode saves and resets a cut; Trim black and silen
   await expect.poll(rowMedia).toBe(videoId);
   await expect(row.locator('[data-label]')).toHaveText('Placeholder edges.mp4');
   await row.click({ button: 'right' });
-  const freeze = menu.getByRole('menuitemradio', { name: 'When it ends: Freeze' });
+  await openWhenEnds(menu);
+  const freeze = menu.getByRole('menuitemradio', { name: 'Freeze' });
   await expect(freeze).toHaveAttribute('aria-checked', 'true');
-  await menu.getByRole('menuitemradio', { name: 'When it ends: Wallpaper' }).click();
+  await menu.getByRole('menuitemradio', { name: 'Wallpaper' }).click();
 
   // Trim black and silence moves the original’s playback points and offers Undo.
   const before = { media: (await listMedia(win)).length, files: mediaFiles(userData) };
   await row.click({ button: 'right' });
-  await win.getByRole('menuitem', { name: 'Trim black and silence' }).click();
+  await openMore(win);
+  await win.getByRole('menuitem', { name: 'Cut the silent start and end' }).click();
   await expect(win.getByTestId('operator-notice')).toContainText('now plays from 0:01.5 to 0:04.5', {
     timeout: 30_000,
   });
@@ -414,26 +427,27 @@ test('a row’s Trim in Simple Mode saves and resets a cut; Trim black and silen
       return video?.kind === 'media' ? (video.whenEnds ?? 'wallpaper') : null;
     }, playlistId);
   await row.click({ button: 'right' });
-  await expect(win.getByRole('menuitemradio', { name: 'When it ends: Wallpaper' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
-  await win.getByRole('menuitemradio', { name: 'When it ends: Next item' }).click();
+  await openWhenEnds(win);
+  await expect(win.getByRole('menuitemradio', { name: 'Wallpaper' })).toHaveAttribute('aria-checked', 'true');
+  await win.getByRole('menuitemradio', { name: 'Next item' }).click();
   await expect.poll(whenEnds).toBe('next');
   await row.click({ button: 'right' });
-  await win.getByRole('menuitemradio', { name: 'When it ends: Wallpaper' }).click();
+  await openWhenEnds(win);
+  await win.getByRole('menuitemradio', { name: 'Wallpaper' }).click();
   await expect.poll(whenEnds).toBe('wallpaper');
 
   // Even loudness: unticked, it plays as it is in its file; ticked again, at the even level.
   await row.click({ button: 'right' });
-  await expect(win.getByRole('menuitemcheckbox', { name: 'Even loudness' })).toHaveAttribute(
+  await openMore(win);
+  await expect(win.getByRole('menuitemcheckbox', { name: 'Same volume as the others' })).toHaveAttribute(
     'aria-checked',
     'true',
   );
-  await win.getByRole('menuitemcheckbox', { name: 'Even loudness' }).click();
+  await win.getByRole('menuitemcheckbox', { name: 'Same volume as the others' }).click();
   await expect.poll(async () => (await fileSound(win, videoId))?.even).toBe(false);
   await row.click({ button: 'right' });
-  await win.getByRole('menuitemcheckbox', { name: 'Even loudness' }).click();
+  await openMore(win);
+  await win.getByRole('menuitemcheckbox', { name: 'Same volume as the others' }).click();
   await expect.poll(async () => (await fileSound(win, videoId))?.even).toBe(true);
 
   // Trim black and silence works by moving playback points only.

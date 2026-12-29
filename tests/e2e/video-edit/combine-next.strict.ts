@@ -232,7 +232,7 @@ test('The video windows open: from the press to the window, and to the video’s
       win.getByTestId('media-markers').first(),
       '[data-testid="markers-dialog"]',
     );
-    const entry = win.getByRole('menuitem', { name: 'Edit Video…', exact: true });
+    const entry = win.getByRole('menuitem', { name: 'Edit video…', exact: true });
     await opens('Edit Video', entry, '[data-testid="edit-video"]', () => row.click({ button: 'right' }));
   } finally {
     await app.close();

@@ -6547,7 +6547,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       return { ok: false as const, message: 'Only the operator window can change a file’s loudness.' };
     const changed = loudnessSettings.set(mediaId, on);
     if (!changed.ok)
-      return { ok: false as const, message: 'Even loudness is for a video or a sound in the library.' };
+      return {
+        ok: false as const,
+        message: 'Same volume as the others is for a video or a sound in the library.',
+      };
     soundKnown.delete(changed.sourceId);
     engine.refreshSound();
     sendToOperator(IPC.sound.changed, soundView());

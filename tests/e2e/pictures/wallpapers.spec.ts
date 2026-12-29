@@ -22,6 +22,7 @@ import {
 } from '../helpers/helpers';
 import { makeTestImage, makeTestTone, makeTestVideo } from '../helpers/shows/test-media';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openWhenEnds } from '../helpers/menu-more';
 
 /*
  * Wallpapers and the end of a video (Session 55, Part 6). The wallpapers are in the Playlists panel itself, under
@@ -590,16 +591,18 @@ test('When it ends, in each video’s menu: Wallpaper (the default), Next item, 
       },
       { playlistId, itemId: videoItem },
     );
-  const choices = ['Wallpaper', 'Next item', 'Loop', 'Freeze'].map((c) => `When it ends: ${c}`);
+  const choices = ['Wallpaper', 'Next item', 'Loop', 'Freeze'];
   /** Choose in the video row's menu. */
   const set = async (choice: string) => {
     await row(win, videoItem).click({ button: 'right' });
-    await win.getByRole('menuitemradio', { name: `When it ends: ${choice}` }).click();
+    await openWhenEnds(win);
+    await win.getByRole('menuitemradio', { name: choice }).click();
     await expect(win.getByRole('menu')).toHaveCount(0);
   };
 
   // The menu: four choices, Wallpaper ticked to begin with.
   await row(win, videoItem).click({ button: 'right' });
+  await openWhenEnds(win);
   const radios = win.getByRole('menu').getByRole('menuitemradio');
   await expect(radios).toHaveText(choices);
   await expect(radios.first()).toHaveAttribute('aria-checked', 'true');
@@ -668,10 +671,8 @@ test('When it ends, in each video’s menu: Wallpaper (the default), Next item, 
   await operatorReady(next);
   await next.getByTestId('playlist-node').filter({ hasText: 'Placeholder ends' }).click();
   await row(next, videoItem).click({ button: 'right' });
-  await expect(next.getByRole('menuitemradio', { name: 'When it ends: Freeze' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  await openWhenEnds(next);
+  await expect(next.getByRole('menuitemradio', { name: 'Freeze' })).toHaveAttribute('aria-checked', 'true');
   await again.app.close();
 });
 

@@ -37,15 +37,18 @@ const target = (over: Partial<FileTarget> = {}): FileTarget => ({
 describe('When it ends in a video row’s menu', () => {
   it('offers the four, the row’s own ticked (Wallpaper when it has none)', () => {
     usePlaylists.setState({ items: [video()] });
-    const entries = whenEndsEntries(target());
-    expect(entries.map((e) => [e.label, e.checked])).toEqual([
-      ['When it ends: Wallpaper', true],
-      ['When it ends: Next item', false],
-      ['When it ends: Loop', false],
-      ['When it ends: Freeze', false],
+    const [door, ...more] = whenEndsEntries(target());
+    expect(more).toEqual([]);
+    expect([door?.label, door?.now]).toEqual(['When it ends', 'Wallpaper']);
+    expect(door?.entries?.map((e) => [e.label, e.checked])).toEqual([
+      ['Wallpaper', true],
+      ['Next item', false],
+      ['Loop', false],
+      ['Freeze', false],
     ]);
     usePlaylists.setState({ items: [video('loop')] });
-    expect(whenEndsEntries(target()).find((e) => e.checked)?.label).toBe('When it ends: Loop');
+    const [loop] = whenEndsEntries(target());
+    expect([loop?.now, loop?.entries?.find((e) => e.checked)?.label]).toEqual(['Loop', 'Loop']);
   });
 
   it('offers nothing for a picture, a video in the library or Media, or a row not in the open playlist', () => {
@@ -55,7 +58,7 @@ describe('When it ends in a video row’s menu', () => {
     expect(whenEndsEntries(target({ itemId: 'no-such' }))).toEqual([]);
   });
 
-  it('is in the one menu, after Trim and before Rename', () => {
+  it('is in the one menu, before Rename', () => {
     usePlaylists.setState({ items: [video()] });
     addWhenEndsToMenu();
     const labels = fileMenuEntries(
@@ -67,12 +70,9 @@ describe('When it ends in a video row’s menu', () => {
       'darwin',
     ).map((e) => e.label);
     expect(labels).toEqual([
-      'Trim (start, end and markers)…',
-      'When it ends: Wallpaper',
-      'When it ends: Next item',
-      'When it ends: Loop',
-      'When it ends: Freeze',
+      'When it ends',
       'Rename…',
+      'Trim (start, end and markers)…',
       'Remove from playlist',
     ]);
   });

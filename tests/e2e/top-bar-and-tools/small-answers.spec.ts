@@ -15,6 +15,7 @@ import { chooseInPanel, ENGLISH, openPanel, writeFlows } from '../sabha-flow/sab
 import { makeTestVideo } from '../helpers/shows/test-media';
 import { launchMotionApp, owner } from '../helpers/operator-motion-native';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * alpha.31's small answers (the owner's twenty small movements; src/renderer/src/motion/answers/answers.ts): each plays on the
@@ -408,6 +409,7 @@ test('Copy becomes Copied: its words, its icon and its tick, in a button that is
     const open = async () => {
       await library.getByRole('tab', { name: 'Media', exact: true }).click();
       await win.getByTestId('media-row').first().click({ button: 'right' });
+      await openMore(win);
       await win.getByRole('menuitem', { name: 'Media information…' }).click();
       const info = win.getByTestId('media-info');
       await expect(info.getByRole('button', { name: 'Copy', exact: true })).toBeEnabled();
@@ -479,7 +481,7 @@ test('Save in Edit Video, pressed by the mouse, has its own ground, edge and sha
     await motion(win);
     await library.getByRole('tab', { name: 'Media', exact: true }).click();
     await win.getByTestId('media-row').first().click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
+    await win.getByRole('menuitem', { name: 'Edit video…', exact: true }).click();
     const dialog = win.getByTestId('edit-video');
     await dialog.getByRole('button', { name: 'Speed and fades', exact: true }).click();
     const save = dialog.locator('footer [data-variant="primary"]');

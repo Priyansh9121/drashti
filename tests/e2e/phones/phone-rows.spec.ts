@@ -27,6 +27,7 @@ import {
   VIDEO,
   WELCOME,
 } from '../helpers/shows/placeholder-show';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * The phone's rows (Session 55, Part 9: what Parts 4–8 gave the operator window, on a phone and a tablet, in Safari's
@@ -244,6 +245,7 @@ test('what a long press on a row offered is refused to a phone in words: Pin to 
       quickBar,
     );
     await card(win, PICTURE).click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Pin to the quick bar' }).click();
     await expect.poll(async () => (await quickBar()).length).toBe(1);
     // Nothing went up as it was pinned.

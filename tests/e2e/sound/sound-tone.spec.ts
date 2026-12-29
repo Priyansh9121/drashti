@@ -17,6 +17,7 @@ import {
 } from '../helpers/helpers';
 import { streamPage, testFfmpeg } from '../helpers/shows/stream-helpers';
 import { audioPage, dispatch } from '../helpers/seeing/time-bar-helpers';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Sound and picture…'s tone (alpha.20: the owner's "Yes, all A" to Q60-39 P2 A): a sound's own Bass and Treble, set in
@@ -138,6 +139,7 @@ test('Bass and Treble from Sound and picture…: the hall’s and the stream’s
       .getByTestId('media-item')
       .filter({ hasText: 'Placeholder two tones' })
       .click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Sound and picture…' }).click();
     const dialog = win.getByTestId('sound-picture');
     await expect(dialog).toBeVisible();

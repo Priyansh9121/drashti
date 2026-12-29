@@ -561,6 +561,7 @@ for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
     const menuBox = await menu.boundingBox();
     expect(menuBox ? menuBox.x >= 0 && menuBox.x + menuBox.width <= size.width : false).toBe(true);
     expect(menuBox ? menuBox.y + menuBox.height <= size.height : false).toBe(true);
+    await menu.getByRole('menuitem', { name: 'More', exact: true }).press('ArrowRight');
     await menu.getByRole('menuitem', { name: 'Make it an item of its own' }).press('Enter');
     const all = win.getByTestId('open-playlist').getByTestId('playlist-item');
     await expect(all).toHaveCount(5);

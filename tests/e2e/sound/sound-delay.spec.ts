@@ -18,6 +18,7 @@ import {
 } from '../helpers/helpers';
 import { streamPage, streamSoundPage, testFfmpeg } from '../helpers/shows/stream-helpers';
 import { audioPage, dispatch } from '../helpers/seeing/time-bar-helpers';
+import { openMore } from '../helpers/menu-more';
 
 /*
  * Sound and picture…'s delays (alpha.20: the owner's "Yes, all A" to Q60-39 P6 (a) A): a video's sound set +200 ms in
@@ -148,6 +149,7 @@ test('a video’s sound +200 ms trails its picture by 0.2 s in the hall and on t
       .getByTestId('media-item')
       .filter({ hasText: 'Placeholder delayed clip' })
       .click({ button: 'right' });
+    await openMore(win);
     await win.getByRole('menuitem', { name: 'Sound and picture…' }).click();
     const dialog = win.getByTestId('sound-picture');
     await dialog.getByLabel('Sound delay').fill('200');
