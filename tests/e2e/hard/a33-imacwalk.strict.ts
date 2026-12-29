@@ -38,7 +38,7 @@ import { makeTestImage } from '../helpers/shows/test-media';
  * for each build, side by side when two are asked for.
  *   A33_BUILDS  this copy ("this") and others beside it on the disk, with commas between: base,this
  *               (one named twice is walked twice)
- *   A33_PARTS   only these parts, with commas between (their names stand at "part(" below); all when not said
+ *   A33_PARTS   only these parts, commas between, - for a space (their names stand at "part(" below); all when not said
  *   A33_CPU     how many times slower the processor is (3), A33_CHIP how many times the graphics process (3)
  *
  * How the slowness is made: the window has that iMac's own pixels; the page's thread is slowed by the debugging protocol
@@ -586,7 +586,7 @@ async function walk(build: string, table: Table): Promise<void> {
 
     /** A part of the walk: one that cannot be walked is said and red, and the walk goes on. */
     const part = async (what: string, go: () => Promise<void>) => {
-      if (PARTS && !PARTS.includes(what)) return;
+      if (PARTS && !PARTS.includes(what.replaceAll(' ', '-'))) return;
       try {
         await go();
       } catch (error) {
