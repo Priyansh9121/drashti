@@ -3,7 +3,7 @@ import type { EngineCommand } from '../../../../shared/engine/commands';
 import { initialEngineState, type PlaylistCursor } from '../../../../shared/engine/state';
 import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists/playlists';
 import { useEngine } from '../../engine/engine-store';
-import { showItem, useLibrary } from '../../library/list/library-store';
+import { selectPresentation, showItem, useLibrary } from '../../library/list/library-store';
 import { runAction } from '../../operator/actions';
 import { chooseLive, usePlaylists, watchPlaylists } from '../panel/playlist-store';
 
@@ -184,5 +184,38 @@ describe('as Simple Mode goes, what is live is what is chosen', () => {
     chooseLive();
     await settled();
     expect(shown()).toBe('d');
+  });
+});
+
+// Drashti started again after a stop, or the window opened again, in the middle of the show (a33): the library's first
+// presentation was the one open, though another was live from the library, and Next put its first slide up in the hall.
+describe('as the window opens on a show that is going, what is live is what is chosen', () => {
+  const opensOn = async (playlist: PlaylistCursor | null, presentationId: string | null) => {
+    useEngine.setState({ state: null });
+    useLibrary.setState({ item: null });
+    await selectPresentation('p-first');
+    const heard = live(playlist, presentationId);
+    expect(await next(), 'pressed at once').toEqual({ type: 'next' });
+    await heard;
+    await settled();
+    expect(await next(), 'once its slides are read').toEqual({ type: 'next' });
+  };
+
+  it('a presentation up from the library', async () => {
+    await opensOn(null, 'p-library');
+    expect([shown(), useLibrary.getState().selectedId]).toEqual([null, 'p-library']);
+  });
+
+  it('a row of a playlist', async () => {
+    await opensOn(at('b'), null);
+    expect(shown()).toBe('b');
+  });
+
+  it('nothing up: what the library opened stays open', async () => {
+    useEngine.setState({ state: null });
+    useLibrary.setState({ item: null });
+    await selectPresentation('p-first');
+    await live(null, null);
+    expect(useLibrary.getState().selectedId).toBe('p-first');
   });
 });

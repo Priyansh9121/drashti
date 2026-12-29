@@ -315,10 +315,15 @@ export function watchPlaylists(): void {
     if (s.presentations !== before.presentations) void reload();
   });
   // Follow the show: when Next moves on to another item, the grid shows it, if it was showing the
-  // item that was live. After a restart the playlist being played opens by itself.
+  // item that was live. As the window opens on a show that is going (a restart, the window's own stop), what is live is
+  // what is chosen: the library's first, chosen by itself, was what Next then started in the hall (a33).
   useEngine.subscribe((s, before) => {
+    if (before.state === null) {
+      if (useLibrary.getState().item === null) chooseLive();
+      return;
+    }
     const now = s.state?.live.playlist ?? null;
-    const was = before.state?.live.playlist ?? null;
+    const was = before.state.live.playlist;
     if (was?.playlistId === now?.playlistId && was?.itemId === now?.itemId) return;
     const shown = useLibrary.getState().item;
     const following =
@@ -328,8 +333,7 @@ export function watchPlaylists(): void {
       if (following) void loadItems();
       return;
     }
-    const firstLook = before.state === null && shown === null;
-    if (following || firstLook) void followItem(now);
+    if (following) void followItem(now);
     else if (was) followFolder(was, now);
   });
 }
@@ -394,8 +398,8 @@ async function followItem(cursor: PlaylistCursor): Promise<void> {
 
 /**
  * As Simple Mode goes, what is live is what is chosen (alpha.31): its Next goes on with the show whatever is open, and
- * Pro Mode's starts what is open, from its first slide, in the hall. Nothing is chosen until the live one is read, so
- * Next pressed at once goes on too.
+ * Pro Mode's starts what is open, from its first slide, in the hall. So too as the window opens on a show that is going
+ * (a33). Nothing is chosen until the live one is read, so Next pressed at once goes on too.
  */
 export function chooseLive(): void {
   const live = getCurrentEngineState()?.live;
