@@ -1,4 +1,4 @@
-import { BrowserWindow, screen } from 'electron';
+import { BrowserWindow, type Rectangle, screen } from 'electron';
 import { windowIcon } from './app-icon';
 import { diagnosticsMarked, keepTitleMarked } from './diagnostics-mark';
 import { loadPage } from './renderer';
@@ -30,9 +30,9 @@ export function createOperatorWindow(
   // it, and the covers and clears at the window's foot lay under Windows' taskbar, with no way to make it shorter.
   const area = screen.getPrimaryDisplay().workArea;
   const least = leastSize(area);
-  const own = { width: within(1440, area.width), height: within(900, area.height) };
+  const own = (room: Rectangle) => ({ width: within(1440, room.width), height: within(900, room.height) });
   const win = new BrowserWindow({
-    ...(fills ? area : own),
+    ...(fills ? area : own(area)),
     minWidth: least.width,
     minHeight: least.height,
     show: false,
@@ -71,11 +71,15 @@ export function createOperatorWindow(
     firstShow(() => {
       if (win.isDestroyed()) return;
       if (fills) {
-        // Its own size first, unseen: the system goes back to that one from filling the display.
+        // Its own size first, unseen: the system goes back to that one from filling the display. On the display it is on
+        // by now: it may have been moved out from under the hall's picture while its page loaded.
+        const room = screen.getDisplayMatching(win.getBounds()).workArea;
+        const { width, height } = own(room);
         win.setBounds({
-          ...own,
-          x: area.x + Math.round((area.width - own.width) / 2),
-          y: area.y + Math.round((area.height - own.height) / 2),
+          x: room.x + Math.round((room.width - width) / 2),
+          y: room.y + Math.round((room.height - height) / 2),
+          width,
+          height,
         });
         win.maximize();
       }

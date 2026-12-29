@@ -16,6 +16,7 @@ const fakes = vi.hoisted(() => {
     show = vi.fn();
     maximize = vi.fn();
     setBounds = vi.fn();
+    getBounds = vi.fn(() => ({ x: 0, y: 0, width: 0, height: 0 }));
     gone = false;
     isDestroyed = () => this.gone;
     constructor(options: Record<string, unknown>) {
@@ -23,11 +24,15 @@ const fakes = vi.hoisted(() => {
       made.push(this);
     }
   }
-  return { windows, made, FakeWindow, area: { x: 0, y: 0, width: 1920, height: 1040 } };
+  const area = { x: 0, y: 0, width: 1920, height: 1040 };
+  return { windows, made, FakeWindow, area, free: { ...area, x: 1920 } };
 });
 vi.mock('electron', () => ({
   BrowserWindow: fakes.FakeWindow,
-  screen: { getPrimaryDisplay: () => ({ workArea: fakes.area }) },
+  screen: {
+    getPrimaryDisplay: () => ({ workArea: fakes.area }),
+    getDisplayMatching: ({ x }: { x: number }) => ({ workArea: x < fakes.free.x ? fakes.area : fakes.free }),
+  },
 }));
 vi.mock('./renderer', () => ({ loadPage: vi.fn() }));
 vi.mock('./app-icon', () => ({ windowIcon: () => ({}) }));
@@ -118,5 +123,17 @@ describe('its first show', () => {
     );
     expect(put).toBeLessThan(filled ?? 0);
     expect(filled).toBeLessThan(shown ?? 0);
+  });
+
+  // The hall's picture opens while its page still loads: the controls were moved off its display, then put back under it.
+  it('fills the display it was moved to meanwhile, never the one it was moved from', () => {
+    fakes.area = { x: 0, y: 0, width: 1920, height: 1040 };
+    fakes.free = { x: 1920, y: 25, width: 1470, height: 864 };
+    createOperatorWindow('#000000', undefined, null, undefined, true);
+    const { win, ready } = made();
+    win.getBounds.mockReturnValue(fakes.free);
+    ready();
+    expect(win.setBounds).toHaveBeenCalledExactlyOnceWith({ x: 1935, y: 25, width: 1440, height: 864 });
+    expect(win.maximize).toHaveBeenCalledOnce();
   });
 });
