@@ -1017,7 +1017,7 @@ it('brings back a file deleted while it is still being copied, or while its driv
       { kind: 'media', mediaId: 'copying' },
       { kind: 'media', mediaId: 'away' },
     ]);
-    const removal = new MediaRemoval(db);
+    const removal = new MediaRemoval(db, { onScreens: () => new Set() });
     removal.remove(['copying', 'away']);
     expect(playlists.itemsOf(list)).toEqual([]);
     expect(removal.restore(['copying', 'away'])).toEqual(['copying', 'away']);
