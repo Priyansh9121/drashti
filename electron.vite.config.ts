@@ -132,6 +132,24 @@ function groupHasSubject(): Plugin {
   };
 }
 
+/**
+ * The fonts as woff2 alone: every browser the pages are built for reads it, and @fontsource's styles name a second,
+ * older file for each face, which only made the installers and the phones' styles larger.
+ */
+function woff2Only(): Plugin {
+  return {
+    name: 'drashti-woff2-only',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const [name, file] of Object.entries(bundle))
+        if (name.endsWith('.woff')) Reflect.deleteProperty(bundle, name);
+        else if (file.type === 'asset' && name.endsWith('.css') && typeof file.source === 'string')
+          file.source = file.source.replace(/,\s*url\([^()]*\.woff["']?\)\s*format\(["']?woff["']?\)/gu, '');
+    },
+  };
+}
+
 export default defineConfig({
   main: {
     build: {
@@ -192,7 +210,15 @@ export default defineConfig({
   },
   renderer: {
     root: resolve('src/renderer'),
-    plugins: [react(), tailwindcss(), devInlineScripts(), pdfjsData(), phoneRecover(), groupHasSubject()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      devInlineScripts(),
+      pdfjsData(),
+      phoneRecover(),
+      groupHasSubject(),
+      woff2Only(),
+    ],
     // Functions and classes keep their names when minified, so an error's stack still names where it happened.
     esbuild: { keepNames: true },
     build: {

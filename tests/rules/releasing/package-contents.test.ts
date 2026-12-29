@@ -81,4 +81,20 @@ describe('what an installer carries of the packages Drashti uses', () => {
     expect(sent).toContain('pdfjs/standard_fonts/LiberationSans-Regular.ttf');
     expect(sent.filter((f) => f.startsWith('pdfjs/cmaps/')).length).toBeGreaterThan(100);
   });
+
+  it('each font once, as woff2', async () => {
+    const face = (after: string) => `@font-face{font-family:A;src:url(./a.woff2)format("woff2")${after}}`;
+    const css = {
+      type: 'asset',
+      source: `${face(',url(./a.woff)format("woff")')}.b{background:url(./b.webp)}`,
+    };
+    const bundle: Record<string, unknown> = {
+      'assets/a.css': css,
+      'assets/a.woff': { type: 'asset', source: '' },
+      'assets/a.woff2': { type: 'asset', source: '' },
+    };
+    (await plugin('drashti-woff2-only')).call({ emitFile: () => undefined }, {}, bundle);
+    expect(Object.keys(bundle)).toEqual(['assets/a.css', 'assets/a.woff2']);
+    expect(css.source).toBe(`${face('')}.b{background:url(./b.webp)}`);
+  });
 });
