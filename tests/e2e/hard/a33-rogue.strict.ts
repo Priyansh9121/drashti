@@ -37,11 +37,12 @@ test.afterEach(() => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
-/** Every playlist and folder the main process has: its id, the folder it is in and its rows. */
+/** Every playlist and folder the main process has: its id, the folder it is in and its rows (a followed folder's come by themselves). */
 const held = (win: Page) =>
   win.evaluate(async () =>
     (await (globalThis as PageGlobals).drashti.playlists.tree()).map(
-      (n) => `${n.id} in ${n.parentId ?? 'none'} rows ${String(n.itemCount)}`,
+      (n) =>
+        `${n.id} in ${n.parentId ?? 'none'} ${n.kind === 'smart' ? 'follows a folder' : `rows ${String(n.itemCount)}`}`,
     ),
   );
 const lists = (win: Page) =>
@@ -283,16 +284,13 @@ test(`${String(ROUNDS)} rounds of makes, deletes, Undos, mode switches, quits an
     ({ app, userData } = await relaunchApp(userData, QUICK));
     win = await operatorPage(app);
     await operatorReady(win);
-    // What a followed folder still had to bring in may come now: who is there, never how many rows.
-    const ids = (all: string[]) =>
-      all.map((l) => l.split(' rows ')[0] ?? '').filter((l) => gone === null || !l.includes(gone));
     const now = await held(win);
     const say = `round ${String(round)} (seed ${String(SEED)}): ${did.join(', ')}`;
     expect(
       now.some((l) => gone !== null && l.includes(gone)),
       say,
     ).toBe(false);
-    expect(ids(now), say).toEqual(ids(left));
+    expect(now, say).toEqual(left.filter((l) => gone === null || !l.includes(gone)));
     // The window's own list says the same as the library, and nothing deleted is open or offered.
     const shown = await win
       .getByTestId('playlist-node')
