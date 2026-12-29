@@ -5,7 +5,7 @@ import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { NetworkServer } from '../../../src/main/network/server/server';
-import { type PageGlobals, launchApp, operatorPage, operatorReady } from '../helpers/helpers';
+import { type PageGlobals, launchApp, letTimePass, operatorPage, operatorReady } from '../helpers/helpers';
 import {
   apiCall,
   device,
@@ -142,7 +142,7 @@ test('a phone whose Wi-Fi broke as it read the next PDF has its pages soon after
     await reads;
     wifi.goAway();
     // The network tries again by itself after 51 s, and then only after 102.
-    await page.waitForTimeout(60_000);
+    await letTimePass(win, 60_000, 'the Wi-Fi is broken for a minute');
     wifi.faults = {};
     wifi.comeBack();
     const back = Date.now();
@@ -207,7 +207,7 @@ test('thirty phones reading a presentation of 400 slides never hold up the opera
               const from = performance.now();
               await engine.dispatch({ type: 'next' });
               each.push(performance.now() - from);
-              await new Promise((go) => setTimeout(go, 15));
+              await new Promise((go) => requestAnimationFrame(go));
             }
             return each;
           })),
@@ -336,9 +336,9 @@ test('an evening of a thousand slides leaves nothing behind on a phone’s page'
           });
           await dispatch(win, { type: 'hideMessage', messageId: 'm' });
         }
-        await page.waitForTimeout(60);
+        await letTimePass(win, 60, 'the phone draws each slide');
       }
-      await page.waitForTimeout(12_000);
+      await letTimePass(win, 12_000, 'the pictures it no longer draws are let go after 10 s');
       await cdp.send('HeapProfiler.collectGarbage');
       const { metrics } = await cdp.send('Performance.getMetrics');
       const of = (name: string) => metrics.find((m) => m.name === name)?.value ?? 0;

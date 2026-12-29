@@ -57,7 +57,9 @@ function attach(): void {
   const inputs = [...access.inputs.values()];
   for (const input of inputs) {
     const hear = input.name === settings.deviceName ? onMessage : seen;
-    input.onmidimessage = (e) => void hear(input.id, e);
+    input.onmidimessage = (e) => {
+      hear(input.id, e);
+    };
     // Pulled out while held down, it is never heard let go.
     if (input.state !== 'connected') controllers.delete(input.id);
   }
