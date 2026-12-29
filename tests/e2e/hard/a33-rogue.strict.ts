@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  chooseMenuItem,
   dropFiles,
   importAndGetIds,
   killApp,
@@ -235,10 +236,7 @@ test(`${String(ROUNDS)} rounds of makes, deletes, Undos, mode switches, quits an
         count.made++;
       } else if (what === 5 && before.length > 0) {
         did.push('undo the deletion');
-        await win.evaluate(() => {
-          (document.activeElement as HTMLElement | null)?.blur();
-        });
-        await win.keyboard.press('ControlOrMeta+z');
+        await chooseMenuItem(app, 'undo');
         const was = before.pop() ?? [];
         const ids = (all: string[]) => all.map((l) => l.split(' ')[0]).sort();
         await expect.poll(async () => ids(await held(win)), { message: did.join(', ') }).toEqual(ids(was));

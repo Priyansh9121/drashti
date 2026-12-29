@@ -336,7 +336,7 @@ test('none open: nothing made until something is added; Add files… and files d
   await app.close();
 });
 
-test('From a Link…: pasting a Dropbox link imports it into the open playlist; a local stand-in, never the internet', async () => {
+test('From a Link…: with none open, a pasted Dropbox link makes the day’s playlist; a local stand-in, never the internet', async () => {
   test.setTimeout(150_000);
   const work = mkdtempSync(join(tmpdir(), 'drashti-simple-link-'));
   const tone = makeTestTone(join(work, 'Placeholder link tone.wav'), { seconds: 2, hz: 523 });
@@ -354,10 +354,11 @@ test('From a Link…: pasting a Dropbox link imports it into the open playlist; 
     await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
     const simple = await intoSimple(win);
     const middle = simple.getByTestId('column-middle');
-    await middle.getByTestId('playlist-from-link').click();
+    await middle.getByTestId('empty-from-link').click();
     await pasteLink(win, fileLink('toneSSSSSSSSSSS', 'Placeholder link tone.wav'));
     await expect(win.getByTestId('import-report')).toHaveCount(0);
     await expect(rowNames(middle)).toHaveText([/^Placeholder link tone/u], { timeout: 60_000 });
+    await expect(middle.getByTestId('playlist-title')).toHaveText(/^Sabha, /u);
     expect(standIn.requests.every((r) => r.host.includes('dropbox'))).toBe(true);
     await app.close();
   } finally {
