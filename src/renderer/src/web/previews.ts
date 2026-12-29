@@ -169,7 +169,8 @@ export function networkPreviews(): PreviewLoader {
         });
       try {
         let r = await ask();
-        if (r.status === 429) {
+        // As often as it takes: one of three that waited may use up all that Drashti lets through before the other two ask.
+        while (r.status === 429) {
           await new Promise((resolve) => setTimeout(resolve, TOO_FAST_MS));
           r = await ask();
         }
