@@ -20,6 +20,16 @@ export function placeWindow(win: Placed, at: Rectangle, platform = process.platf
   standAt(win, at, platform);
 }
 
+const full = new WeakSet<object>();
+/**
+ * Hears a window go into full screen and out of it, from its making. On a Mac it says it is out of it (isFullScreen) as
+ * its way out begins, while the system still makes it smaller: sized by us then, it was pulled two ways and shook.
+ */
+export function followFullScreen(win: Pick<BrowserWindow, 'on'>): void {
+  win.on('enter-full-screen', () => full.add(win));
+  win.on('leave-full-screen', () => full.delete(win));
+}
+
 /** What is wanted, or all the room there is; never under 400, whatever a remote session with no screen says it has. */
 export const within = (wanted: number, room: number): number => Math.max(400, Math.min(wanted, room));
 
@@ -35,9 +45,16 @@ export const leastSize = (room: Rectangle): { width: number; height: number } =>
  * the taskbar, and no hand could make the window shorter.
  */
 export function fitControls(
-  win: Placed & Pick<BrowserWindow, 'isFullScreen' | 'isMaximized' | 'isMinimized' | 'setMinimumSize'>,
+  win: Placed &
+    Pick<BrowserWindow, 'isFullScreen' | 'isMaximized' | 'isMinimized' | 'setMinimumSize' | 'once'>,
   room: Rectangle,
 ): void {
+  if (full.has(win) && !win.isFullScreen()) {
+    win.once('leave-full-screen', () => {
+      fitControls(win, room);
+    });
+    return;
+  }
   const least = leastSize(room);
   win.setMinimumSize(least.width, least.height);
   // The system sizes those itself.
@@ -61,7 +78,7 @@ export function moveControls(
   at: Rectangle,
   again: () => void,
 ): void {
-  if (!win.isFullScreen()) {
+  if (!win.isFullScreen() && !full.has(win)) {
     // `at` is no larger than the room there: a least size from a larger display never holds the window past it.
     const least = leastSize(at);
     win.setMinimumSize(least.width, least.height);
@@ -69,5 +86,5 @@ export function moveControls(
     return;
   }
   win.once('leave-full-screen', again);
-  win.setFullScreen(false);
+  if (win.isFullScreen()) win.setFullScreen(false);
 }

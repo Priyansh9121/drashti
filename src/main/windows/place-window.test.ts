@@ -1,7 +1,7 @@
 import type { BrowserWindow, Rectangle } from 'electron';
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { fitControls, moveControls } from './place-window';
+import { fitControls, followFullScreen, moveControls } from './place-window';
 
 const HALL: Rectangle = { x: 1440, y: 0, width: 1920, height: 1080 };
 const FREE: Rectangle = { x: 0, y: 25, width: 1440, height: 875 };
@@ -107,5 +107,50 @@ describe('the controls whole on their display', () => {
     const win = new WindowsWindow({ x: 2000, y: 0, width: 1440, height: 900 });
     moveControls(as(win), SMALL, () => undefined);
     expect(win.bounds).toEqual(SMALL);
+  });
+});
+
+// alpha.33: a Mac's room changes as a window leaves full screen (its menu bar is back), and the system is still sizing it.
+describe('the controls on their way out of full screen', () => {
+  const ROOM: Rectangle = { x: 0, y: 25, width: 2048, height: 1127 };
+  const WAS: Rectangle = { x: 60, y: 60, width: 1440, height: 900 };
+  const leaving = () => {
+    const win = Object.assign(new WindowsWindow({ x: 0, y: 0, width: 2048, height: 1152 }), {
+      isFullScreen: () => false,
+    });
+    const placed: Rectangle[] = [];
+    const set = win.setBounds;
+    win.setBounds = (at: Rectangle) => {
+      placed.push(at);
+      set(at);
+    };
+    followFullScreen(as(win));
+    win.emit('enter-full-screen');
+    return { win, placed };
+  };
+
+  it('are the system’s to size until they are out of it, and fitted then if they need it', () => {
+    const { win, placed } = leaving();
+    fitControls(as(win), ROOM);
+    expect(placed).toEqual([]);
+    win.bounds = WAS;
+    win.emit('leave-full-screen');
+    expect(placed).toEqual([]);
+    expect(win.bounds).toEqual(WAS);
+    // Out of it, they are fitted as ever.
+    win.bounds = { x: 0, y: 0, width: 2048, height: 1152 };
+    fitControls(as(win), ROOM);
+    expect(win.bounds).toEqual(ROOM);
+  });
+
+  it('come out from under an output once they are out of it, not on the way', () => {
+    const { win, placed } = leaving();
+    const move = () => {
+      moveControls(as(win), FREE, move);
+    };
+    move();
+    expect(placed).toEqual([]);
+    win.emit('leave-full-screen');
+    expect(win.bounds).toEqual(FREE);
   });
 });

@@ -3,7 +3,7 @@ import { windowIcon } from './app-icon';
 import { diagnosticsMarked, keepTitleMarked } from './diagnostics-mark';
 import { loadPage } from './renderer';
 import { secureWebPreferences } from './web-preferences';
-import { leastSize, within } from './place-window';
+import { followFullScreen, leastSize, within } from './place-window';
 import { quietTests } from './quiet';
 import { sw } from '../app/switches';
 import { operatorShownByTest } from '../opening/opening-start';
@@ -58,6 +58,7 @@ export function createOperatorWindow(
           }),
     },
   });
+  followFullScreen(win);
   // A packaged Drashti with diagnostics on says so in its title (ELEC-1 C, alpha.27).
   keepTitleMarked(win, diagnosticsMarked(), 'operator window');
   // A test that orders the start itself shows this window (DRASHTI_TEST_SHOW_OPERATOR=test: the opening's covered
