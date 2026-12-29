@@ -58,10 +58,11 @@ export const musicNameSchema = cleanNameSchema(120);
 export const musicOptionsSchema = z.object({ loop: z.boolean(), shuffle: z.boolean() }).strict();
 /**
  * Play: an audio playlist from one of its tracks; with no track asked (alpha.20), from the track it was stopped on
- * part-way, or its first.
+ * part-way, or its first. A playlist holds as many as were put in it: past its 1,000th, Play said that only the operator
+ * window can change music (alpha.33).
  */
 export const musicPlaySchema = z
-  .object({ playlistId: idSchema.nullable(), index: z.number().int().min(0).max(999).optional() })
+  .object({ playlistId: idSchema.nullable(), index: z.number().int().min(0).optional() })
   .strict();
 
 /** Fades on the one audio player: in as a track starts, out as it stops (pause, next, Clear audio). */
