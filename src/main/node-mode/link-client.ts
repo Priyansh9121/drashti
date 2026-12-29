@@ -192,6 +192,8 @@ function postJson(
             reject(new Error('Main’s answer was not understood.'));
           }
         });
+        // Broken off half-way: only the answer says so, never the request (alpha.33).
+        res.on('error', reject);
       },
     );
     req.on('timeout', () => req.destroy(Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' })));
