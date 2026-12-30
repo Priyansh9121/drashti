@@ -78,7 +78,11 @@ describe('the Stream panel’s pieces, warmed unseen', () => {
 
   it('has every layer of its own black, the pouring panel’s cut with them: one tile whole, between pixels', () => {
     const own = [...markup().matchAll(/<\w+[^>]*will-change[^>]*>/gu)].map(([tag]) => tag);
-    for (const tag of own) expect(tag).toContain('[filter:brightness(0)]');
+    // A count's figure at rest but for a hair is black by its own colour: another filter would be another kind.
+    const figure = own.filter((tag) => tag.includes('blur(0.01px)'));
+    expect(figure).toHaveLength(1);
+    expect(figure[0]).toMatch(/\btext-black\b.*scale\(0\.998\);opacity:0\.998;filter:blur\(0\.01px\)/u);
+    for (const tag of own) if (tag !== figure[0]) expect(tag).toContain('[filter:brightness(0)]');
     // Two pixels more on each side make 64, a tile: a pixel more or less and the compositor draws a part of one.
     const cut = own.filter((tag) => tag.includes('mask-image'));
     expect(cut).toHaveLength(1);

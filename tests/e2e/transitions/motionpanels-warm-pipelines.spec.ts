@@ -21,6 +21,7 @@ import {
 } from './motionpanels-rendering';
 import { mouseDrag } from '../helpers/mouse-drag';
 import { makeTestImage } from '../helpers/shows/test-media';
+import { PLAIN_COLOURS } from '../helpers/seeing/pixels';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
 
 type NativeFocus = HTMLInputElement['focus'];
@@ -139,6 +140,8 @@ const structuralPaint = async (app: ElectronApplication, win: Page) => {
   });
 };
 
+// One colour space for the whole run (PLAIN_COLOURS): a Mac's screen may change its own between two pictures, and every
+// gradient and picture is then drawn by a kind of its own again, which no warm-up made (30 Dec 2026).
 for (const scene of [
   { name: 'Lively Depth', motion: 'lively', appearance: 'follow' },
   { name: 'Calm Depth', motion: 'calm', appearance: 'follow' },
@@ -148,10 +151,15 @@ for (const scene of [
 ]) {
   test(`Library focus and drag reuse warmed pipelines in ${scene.name} with a separately observed first focus`, async () => {
     test.setTimeout(240_000);
-    const { app } = await launchApp({
-      DRASHTI_TEST_MOTION_AT_START: scene.motion,
-      DRASHTI_TEST_APPEARANCE: scene.appearance,
-    });
+    const { app } = await launchApp(
+      {
+        DRASHTI_TEST_MOTION_AT_START: scene.motion,
+        DRASHTI_TEST_APPEARANCE: scene.appearance,
+      },
+      undefined,
+      {},
+      PLAIN_COLOURS,
+    );
     let tracing = false;
     try {
       const firstKindsHeld = await withoutFirstKinds(app);
@@ -417,7 +425,7 @@ for (const scene of [
 // A sheet moving underneath can expose its inverse fill on an RGBA surface for the first time.
 test('the native empty-playlist border and column corners reuse warmed drawings', async () => {
   test.setTimeout(240_000);
-  const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' }, undefined, {}, PLAIN_COLOURS);
   let tracing = false;
   try {
     const firstKindsHeld = await withoutFirstKinds(app);
@@ -510,7 +518,7 @@ for (const cold of [false, true]) {
       { DRASHTI_TEST_MOTION_AT_START: 'lively', ...(cold ? { DRASHTI_TEST_SKIP_WARM_UP: '1' } : {}) },
       undefined,
       {},
-      ['--force-device-scale-factor=1'],
+      ['--force-device-scale-factor=1', ...PLAIN_COLOURS],
     );
     let tracing = false;
     try {

@@ -22,6 +22,7 @@ import {
   structuralFrameMatches,
   waitForStructuralPaint,
 } from './motionpanels-rendering';
+import { PLAIN_COLOURS } from '../helpers/seeing/pixels';
 import { makeTestImage } from '../helpers/shows/test-media';
 
 interface MotionRecord {
@@ -827,7 +828,8 @@ const structuralPaint = async (app: ElectronApplication, win: Page) => {
 
 test('the first structural transitions reuse the pipelines made at warm-up', async () => {
   test.setTimeout(240_000);
-  const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  // One colour space for the whole run, as motionpanels-warm-pipelines.spec.ts has.
+  const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' }, undefined, {}, PLAIN_COLOURS);
   let tracing = false;
   try {
     const firstKindsHeld = await withoutFirstKinds(app);
