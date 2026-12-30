@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   launchApp,
   letTimePass,
+  liveWarmUpOver,
   operatorPage,
   operatorReady,
   slidesOf,
@@ -102,8 +103,11 @@ function changed(
 // Each colour in a window of its own: in one that has shown something its lights rest for five minutes.
 for (const id of ['s51', 's63', 's75', 's31'])
   test(`${id}: with a slide live not one pixel of the window changes in three seconds, outside LIVE’s own picture`, async () => {
-    test.setTimeout(60_000);
+    test.setTimeout(240_000);
     await shown(async (win) => {
+      // LIVE's own unseen warm-up over first: it goes on beside the show since alpha.33, and as its layers go, the edges
+      // of the frame's round corners are drawn 1 or 2 of 255 lighter or darker, which nobody sees.
+      await liveWarmUpOver(win);
       await choose(win, id);
       await movingAgain(win);
       // The light over the bar is on its way as the slide goes up, so it too has to come to rest.
@@ -127,6 +131,10 @@ for (const id of ['s51', 's63', 's75', 's31'])
           { message: `${id}: the breaths have ended`, timeout: 20_000 },
         )
         .toBe(0);
+      // The pools are moved by hand, not by an animation: they rest a step before or after the light over the bar does.
+      const light = win.getByTestId('moving-light');
+      if ((await light.count()) > 0)
+        await expect(light, `${id}: its pools rest`).toHaveAttribute('data-rests');
       const pictures = [await win.screenshot()];
       for (let second = 1; second <= 3; second++) {
         await letTimePass(win, 1000, `${id}: a slide is live`);
