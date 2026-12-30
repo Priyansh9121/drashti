@@ -39,7 +39,7 @@ export function VideoHover({ mediaId, name, active }: { mediaId: string; name: s
         aria-valuenow={time / 1000}
         aria-valuetext={words}
         title={words}
-        className="relative grid h-9 w-16 place-items-center overflow-hidden rounded border [&_[data-still=none]]:hidden [&_[data-still=coming]]:hidden border-line bg-panel-3 outline-offset-2 forced-colors:outline-offset-0 @max-[17rem]/arrangement-list:h-6 @max-[17rem]/arrangement-list:w-10"
+        className="relative grid h-9 w-16 place-items-center overflow-hidden rounded border [&_[data-still=none]]:hidden border-line bg-panel-3 outline-offset-2 forced-colors:outline-offset-0 @max-[17rem]/arrangement-list:h-6 @max-[17rem]/arrangement-list:w-10"
         style={
           analysis?.storyboard
             ? {

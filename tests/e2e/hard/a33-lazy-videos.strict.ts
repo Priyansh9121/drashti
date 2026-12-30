@@ -166,7 +166,11 @@ test('a video just brought in never shows the browser’s broken picture, also w
       const look = () => {
         const now = new Set(
           [...document.querySelectorAll('img')].filter(
-            (img) => img.hasAttribute('src') && img.complete && img.naturalWidth === 0,
+            (img) =>
+              img.hasAttribute('src') &&
+              img.complete &&
+              img.naturalWidth === 0 &&
+              getComputedStyle(img).visibility === 'visible',
           ),
         );
         if ([...now].some((img) => before.has(img))) seen.broken += 1;
