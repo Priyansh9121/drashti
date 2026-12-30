@@ -156,9 +156,11 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
   expect(source.split(moreFirst)).toHaveLength(2);
   expect(source.split(resumedBox)).toHaveLength(2);
   const before = source.replace(resumedBox, '');
+  // Re-pinned 31 Dec 2026 (was da4f4996…, 895e3d26… and 40ca6b0c…): alpha.33's four commits to the spec wait for the end of LIVE's warm-up beside the
+  // show, keep to one colour space, and say in which step a new kind was made. No action, limit or warm list changed.
   expect(pinned(before.replace(moreFirst, ''))).toBe(
-    'da4f49963f3107b5337aff359b09915e4c084d6cd68d1d8f68a6fd3cdb451e76',
+    'ef7f95cdec2177d9661fe76a9fab01884e9f82c68e0d78fa79d5f3dc8a7d5e88',
   );
-  expect(pinned(before)).toBe('895e3d26daa07b49ee63ef908e9e51a171e4ff78c685148a9a9c5fb82260813d');
-  expect(pinned(source)).toBe('40ca6b0c6e326c10cd43f02e1c1d2bbd5fb9a2ab30220ee707c69b89575d900e');
+  expect(pinned(before)).toBe('67b4467710fa187cbf0a18539ef4bca8349ea08201d1f7b72a615743826f608b');
+  expect(pinned(source)).toBe('8fc40e387b80afebdde6616ca70e28df7a9261b55dd5765c5acfe596f435339e');
 });
