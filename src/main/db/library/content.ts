@@ -3,6 +3,7 @@ import type { Lang, TextRun, Transition } from '../../../shared/slides/model';
 import { transitionSchema } from '../../../shared/slides/model-schema';
 import { type BoxWords, langsOfBoxes } from '../../../shared/words/tracks';
 import { copyFinder } from '../../convert/plan/relink';
+import { nowInLibrary } from '../../library/media/media-repoints';
 import type { Db } from '../base/database';
 import { editorMediaWithCopies } from './editor-design-media';
 
@@ -231,8 +232,11 @@ function propsWithCopy(element: ElementRow, copy: (mediaId: string) => string): 
 export function writeContent(db: Db, rows: ContentRows): void {
   const id = rows.presentationId;
   // A converted original put on a slide lands on its copy (Session 51): a picture or video dragged in from Media
-  // and saved, a cue, a kirtan's recording, or Undo putting back what was saved before the conversion.
-  const copy = copyFinder(db);
+  // and saved, a cue, a kirtan's recording, or Undo putting back what was saved before the conversion. The same for one
+  // merged since into the file the library had already (alpha.33).
+  const now = nowInLibrary(db);
+  const copyOf = copyFinder(db);
+  const copy = (mediaId: string) => copyOf(now(mediaId));
   // Groups cascade to slides, elements, cues, arrangement entries and kirtan lines.
   db.prepare('DELETE FROM slide_groups WHERE presentation_id = ?').run(id);
   db.prepare('DELETE FROM arrangements WHERE presentation_id = ?').run(id);

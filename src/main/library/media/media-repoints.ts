@@ -74,6 +74,15 @@ export function mergedMedia(db: Db, ids: readonly string[]): Map<string, string>
 }
 
 /**
+ * An id as the library has it now: one merged since it was taken (into an open editor, into a copy kept for Undo) as
+ * what it was merged into; any other as it is.
+ */
+export function nowInLibrary(db: Db): (mediaId: string) => string {
+  const there = db.prepare('SELECT 1 FROM media WHERE id = ?');
+  return (id) => (there.get(id) ? id : resolveMediaRepoint(db, id));
+}
+
+/**
  * Called inside the verified merge transaction, before deleting its source. Both rows must still exist. Retain
  * targets for outstanding Undo, and flatten aliases atomically so an earlier Undo never stops on a deleted middle id.
  */

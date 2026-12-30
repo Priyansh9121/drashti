@@ -5,7 +5,9 @@ import { openDatabase } from '../../db/base/database';
 import { PresentationRepo } from '../../db/library/presentations';
 import { SettingsRepo } from '../../db/base/settings';
 import { textSlide } from '../../engine/show/testing';
+import { moveMedia } from '../../convert/plan/relink';
 import { FileActions } from '../media/file-actions';
+import { beginMediaRepointSession, recordMediaRepoint } from '../media/media-repoints';
 import { Revisions } from './revisions';
 import { registerSlidesIpc } from './slides-ipc';
 import { themeLook } from './themes';
@@ -181,5 +183,58 @@ describe('the slide editor’s guard', () => {
     expect(t.save(opened, 'Placeholder from the editor')).toMatchObject({ ok: true });
     expect(t.stored()).toBe('Placeholder from the editor');
     expect(t.changed).toHaveBeenCalledExactlyOnceWith([t.id]);
+  });
+
+  /** A video given while it was copied, and found then to be one the library had: its row goes (MediaStore.addStaged). */
+  const twins = (db: ReturnType<typeof setup>['db']) => {
+    const row = db.prepare("INSERT INTO media (id, name, kind, path) VALUES (?, 'Placeholder', 'video', ?)");
+    row.run('had', 'ha/had.mp4');
+    row.run('coming', '');
+    return () => {
+      recordMediaRepoint(db, 'coming', 'had');
+      moveMedia(db, 'coming', 'had');
+      db.prepare("DELETE FROM media WHERE id = 'coming'").run();
+    };
+  };
+
+  it('words typed beside a video that turned out to be in the library already are saved, and the video with them (alpha.33)', () => {
+    const t = setup();
+    const merge = twins(t.db);
+    const opened = t.open();
+    const doc = structuredClone(opened.doc);
+    const slide = doc.groups[0]?.slides[0];
+    const box = slide?.elements.find((e) => e.kind === 'text');
+    if (!slide || box?.kind !== 'text') throw new Error('no words');
+    box.text = 'Placeholder typed';
+    delete box.runs;
+    slide.elements.push({ id: 'video', kind: 'video', frame: box.frame, mediaId: 'coming', fit: 'fit' });
+    slide.cues.push({ id: 'cue', kind: 'background', label: '', mediaId: 'coming', props: '{}' });
+    merge();
+    expect(t.saveDoc(opened, doc)).toMatchObject({ ok: true });
+    expect(t.stored()).toBe('Placeholder typed');
+    const rows = t.presentations.content(t.id);
+    expect(rows?.cues.map((c) => c.media_id)).toEqual(['had']);
+    expect(rows?.elements.find((e) => e.kind === 'video')?.props).toContain('"mediaId":"had"');
+  });
+
+  it('Undo puts back slides whose video has become the library’s own since, and it is there after a restart', () => {
+    const t = setup();
+    const merge = twins(t.db);
+    const opened = t.open();
+    const doc = structuredClone(opened.doc);
+    const slide = doc.groups[0]?.slides[0];
+    const box = slide?.elements[0];
+    if (!slide || !box) throw new Error('no slide');
+    slide.elements.push({ id: 'video', kind: 'video', frame: box.frame, mediaId: 'coming', fit: 'fit' });
+    slide.cues.push({ id: 'cue', kind: 'background', label: '', mediaId: 'coming', props: '{}' });
+    expect(t.saveDoc(opened, doc)).toMatchObject({ ok: true });
+    const kept = t.presentations.content(t.id);
+    if (!kept) throw new Error('gone');
+    merge();
+    t.presentations.setContent(kept);
+    beginMediaRepointSession(t.db);
+    const rows = t.presentations.content(t.id);
+    expect(rows?.cues.map((c) => c.media_id)).toEqual(['had']);
+    expect(rows?.elements.find((e) => e.kind === 'video')?.props).toContain('"mediaId":"had"');
   });
 });

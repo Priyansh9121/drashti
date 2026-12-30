@@ -28,6 +28,7 @@ import type { ContentRows } from '../../db/library/content';
 import type { PresentationRepo } from '../../db/library/presentations';
 import type { SettingsRepo } from '../../db/base/settings';
 import { handle } from '../../ipc/handle';
+import { nowInLibrary } from '../media/media-repoints';
 import type { Revisions } from './revisions';
 import { applySlideEdit, editDocOf, mediaIdsOf, rowsOf } from './slides';
 import { tooManyWords } from '../words/words';
@@ -532,11 +533,12 @@ export function registerSlidesIpc({
       return { ok: false, sendAll: true, message: 'Those slides cannot be saved. Reopen the editor.' };
     const prepared = imported.forSave(before, whole, stamp);
     if (!prepared.ok) return prepared;
-    // Every picture, video and sound must be in the library.
+    // Every picture, video and sound must be in the library: one merged since the editor took it is, as what it is now.
     const media = mediaIdsOf(prepared.doc);
     if (media.length > 0) {
       const found = db.prepare('SELECT 1 FROM media WHERE id = ?');
-      if (media.some((m) => !found.get(m)))
+      const inLibrary = nowInLibrary(db);
+      if (media.some((m) => !found.get(inLibrary(m))))
         return {
           ok: false,
           message: 'A picture, video or sound on these slides is no longer in the library.',
