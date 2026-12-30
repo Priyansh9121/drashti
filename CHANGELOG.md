@@ -32,6 +32,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Phones: dozens can open the page in the same moment. After bad Wi-Fi, lists, pictures and the chat come back whole.
 - On Windows, a virus scanner that holds a file for a moment no longer makes an import or a download fail (tried by tests, not yet on a Windows computer).
 - Update all the computers of one hall together, before a sabha, never during one.
+- Once alpha.33 has opened a library, alpha.32 cannot open it any more. A copy from before the update is kept beside it.
 - On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it.
 
 ## 1.0.0-alpha.32 (29 Dec 2026)
