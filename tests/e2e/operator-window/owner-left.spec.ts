@@ -216,7 +216,7 @@ test('no picture in “Drashti” itself in the top bar nor in the empty places,
       'જય સ્વામિનારાયણ',
       'Import…',
     ]);
-    // Simple Mode's top bar and its empty open playlist.
+    // Simple Mode's top bar and its empty middle, with no playlist open (alpha.33).
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     const simple = win.getByTestId('simple-mode');
     await expect(simple).toBeVisible();
@@ -226,7 +226,7 @@ test('no picture in “Drashti” itself in the top bar nor in the empty places,
     await expect(simple.locator('header [data-art]')).toHaveCount(0);
     // Simple Mode's top bar is the same approved one, so it has none either.
     await expect(simple.locator('header [data-wordmark]')).toBeHidden();
-    const empty = simple.locator('.lamp-empty:not([data-warm-empty-surface])');
+    const empty = simple.getByTestId('no-playlist-open').locator('[data-empty]');
     await expect(empty.first()).toBeVisible();
     await expect(empty.locator(PICTURES)).toHaveCount(0);
   } finally {
