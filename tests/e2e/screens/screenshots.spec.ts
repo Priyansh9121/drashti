@@ -603,7 +603,8 @@ test('the stream: the panel on air and recording, its settings, and the Program 
   try {
     const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' }, undefined, {}, stageCamera(dir));
     const win = await operatorPage(app);
-    await namedDevices(app);
+    // A window of Drashti's own may close in this very moment: said again then, which changes no name twice.
+    await expect(() => namedDevices(app)).toPass();
     await win.setViewportSize({ width: 1600, height: 900 });
     // Slides of words alone: the camera shows behind them.
     await running(win, true);
@@ -3589,13 +3590,19 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
     await expect(dialog).toBeHidden();
   };
 
-  // Help › Drashti Manual…, at its start, every picture in; then Help › Guides….
+  // Help › Drashti Manual…, at its start, every picture in sight in (the rest wait until they are near); then Help › Guides….
   await chooseMenuItem(app, 'manual');
   const manual = win.getByTestId('manual');
   await expect(manual.getByRole('heading', { level: 1 })).toHaveText('Start here');
   await expect
     .poll(() =>
-      manual.locator('img').evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete)),
+      manual
+        .locator('img')
+        .evaluateAll((imgs) =>
+          imgs.every(
+            (i) => (i as HTMLImageElement).complete || i.getBoundingClientRect().top >= window.innerHeight,
+          ),
+        ),
     )
     .toBe(true);
   await dialogShot('manual', 'manual-window');
@@ -3944,7 +3951,7 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
     await expect(info.getByRole('button', { name: 'Copy', exact: true })).toBeEnabled();
     await info.getByTestId('video-proxy-info').scrollIntoViewIfNeeded();
     await expect(info.getByTestId('video-proxy-info')).toContainText('Next showing uses the original video');
-    await says(info.getByText(/drashti-shots-video-/u), 'Movies/Placeholder video editing.mp4');
+    await says(info.locator('[data-label="From"] dd'), 'Movies/Placeholder video editing.mp4');
     await dialogShot('media-info', 'manual-media-information');
 
     await openFileTool('Sound and picture…');
@@ -4197,8 +4204,16 @@ test('alpha.27’s layout: the playlist’s View menu and grid, Add a video…, 
     for (const [kind, name] of [
       ['messages', 'messages-panel'],
       ['timers', 'timers-panel'],
-    ] as const)
-      await part(win, name, [await openToolPanel(win, kind)], 8);
+    ] as const) {
+      const panel = await openToolPanel(win, kind);
+      if (kind === 'timers') {
+        const keys = await panel
+          .locator('[data-tool-keys] > button')
+          .evaluateAll((all) => all.map((key) => Math.round(key.getBoundingClientRect().top)));
+        expect(new Set(keys).size, 'a timer’s keys stand on one line').toBe(1);
+      }
+      await part(win, name, [panel], 8);
+    }
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
