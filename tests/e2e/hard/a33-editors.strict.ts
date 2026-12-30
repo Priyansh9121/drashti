@@ -87,6 +87,11 @@ async function typeOn(ed: Page, n: number, words: string) {
   await ed.getByTestId('editor-slide').locator('[data-element]').first().dblclick();
   await expect(ed.getByTestId('text-editing')).toBeVisible();
   await ed.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
+  // The editor hears a moment later that the word of the double click is no longer chosen: no hand pastes before that.
+  await expect.poll(() => ed.evaluate(() => getSelection()?.isCollapsed)).toBe(true);
+  await ed.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
   await ed.keyboard.type(words);
 }
 
