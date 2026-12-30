@@ -256,6 +256,8 @@ for (const size of [
       await audio.click();
       await expect(audio).toHaveAttribute('aria-expanded', 'false');
       expect(await audio.getAttribute('aria-controls')).toBeNull();
+      // Its ring fades as it lets go: on a busy computer a last bit of it was still there at the first look.
+      await expect.poll(() => ring('tool-rail-audio'), { timeout: 1000 }).toBeNull();
       for (const id of ids) {
         expect(await bars(win, id), `${id}: closed again, no bar`).toEqual([]);
         expect(await ring(id), `${id}: closed again, no ring`).toBeNull();
