@@ -24,6 +24,8 @@ const leaving = watching31(null, { screenfuls: 3 });
 let jumps = false;
 const comingWhole = watching31(null, {
   screenfuls: 1,
+  // An open playlist's, each with its deck's slides.
+  rows: '[data-item-row]',
   jumped: (say) => {
     jumps = true;
     try {

@@ -101,6 +101,76 @@ describe('the tiles of a grid', () => {
     expect(told).toHaveLength(3);
   });
 
+  it('of a long list’s rows are watched once their row is near, and drawn at once where the list has jumped to', () => {
+    const at = (top: number) => ({ top, bottom: top + 100, height: 100 });
+    let scrolled = () => undefined as unknown;
+    const scrolls = {
+      overflowY: 'auto',
+      parentElement: null,
+      scrollTop: 0,
+      clientHeight: 600,
+      getBoundingClientRect: () => ({ top: 0, bottom: 600 }),
+      addEventListener: (_: string, then: () => void) => (scrolled = then),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal('getComputedStyle', (of: { overflowY?: string }) => ({ overflowY: of.overflowY ?? '' }));
+    const looked = vi.fn();
+    const slides = Array.from({ length: 300 }, (_, n) => {
+      const row = {
+        parentElement: scrolls,
+        getBoundingClientRect: () => at(n * 200 - scrolls.scrollTop),
+      };
+      return Array.from({ length: 20 }, () => ({
+        parentElement: row,
+        closest: () => row,
+        getBoundingClientRect: () => {
+          looked();
+          return row.getBoundingClientRect();
+        },
+      })) as unknown as Element[];
+    });
+    const jumped = vi.fn((say: () => void) => {
+      say();
+    });
+    const watching = watching31(null, { screenfuls: 1, rows: 'li', jumped });
+    const told: number[] = [];
+    const leave = slides.map((its, n) => its.map((slide) => watching(slide, (is) => is && told.push(n))));
+    const [ofSlides, ofRows] = watchers;
+    expect(watchers.map((one) => one.how)).toEqual([
+      { root: scrolls, rootMargin: '100% 0px' },
+      { root: scrolls, rootMargin: '200% 0px' },
+    ]);
+    expect([ofRows?.watched.size, ofSlides?.watched.size]).toEqual([300, 0]);
+    const row = (n: number) => slides[n]?.[0]?.closest('li') ?? {};
+    ofRows?.say([
+      { target: row(0), isIntersecting: true },
+      { target: row(1), isIntersecting: true },
+      { target: row(2), isIntersecting: false },
+    ]);
+    expect(ofSlides?.watched).toEqual(new Set([...(slides[0] ?? []), ...(slides[1] ?? [])]));
+    // Those of them that are near already are told so at once.
+    expect(told).toEqual([...Array<number>(20).fill(0), ...Array<number>(20).fill(1)]);
+    told.length = 0;
+    looked.mockClear();
+    ofRows?.say([{ target: row(0), isIntersecting: false }]);
+    expect(ofSlides?.watched).toEqual(new Set(slides[1]));
+    // Gone on at once to the rows 100 to 102: they and those half a screenful round them, of 6,000 slides.
+    scrolls.scrollTop = 20_000;
+    scrolled();
+    expect([...new Set(told)]).toEqual([99, 100, 101, 102, 103, 104]);
+    expect(looked).toHaveBeenCalledTimes(6 * 20);
+    // One watched, and one far off, go: and with the last, all of it.
+    leave[1]?.forEach((go) => {
+      go();
+    });
+    expect([ofRows?.watched.size, ofSlides?.watched.size]).toEqual([299, 0]);
+    leave.flat().forEach((go) => {
+      go();
+    });
+    expect([ofRows?.on, ofSlides?.on]).toEqual([false, false]);
+    expect(scrolls.removeEventListener).toHaveBeenCalledOnce();
+  });
+
   it('are left alone once they are gone, and the watcher goes with the last', () => {
     const nearing = nearing31('ul', 400);
     const [one, other] = tiles(2) as [Element, Element];

@@ -18,6 +18,91 @@ function scrollerOf(part: Element): Element | null {
   return null;
 }
 
+/** Whether a box is in what `list` shows (null, the window), or within so many `screenfuls` of it, as all stands now. */
+function within(list: Element | null, screenfuls: number): (box: Element) => boolean {
+  const { top, bottom } = list?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+  const ahead = (bottom - top) * screenfuls;
+  return (box) => {
+    const at = box.getBoundingClientRect();
+    return at.height > 0 && at.bottom > top - ahead && at.top < bottom + ahead;
+  };
+}
+
+/** The parts to be looked at closer: of those that stand in rows, the ones whose row `isNear`. */
+type Among = (isNear: (box: Element) => boolean) => Iterable<Element>;
+
+/**
+ * The parts of `watcher` that stand in the rows of a long list, `root`: the rows are watched, a screenful further than
+ * the parts, and only those parts whose row is near are watched themselves. The browser goes through all that is watched
+ * several times a frame: with the 4,800 slides of a playlist of 300 rows, a fifth of what a turn of the wheel cost the
+ * page. A row that is near all at once (the list opens, the row is moved) has its near parts told of then, not a frame
+ * later.
+ */
+function inRows(
+  rows: string,
+  root: Element | null,
+  screenfuls: number,
+  watcher: IntersectionObserver,
+  tell: (part: Element) => void,
+) {
+  const parts = new Map<Element, Set<Element>>();
+  const near = new Set<Element>();
+  const sight = new IntersectionObserver(
+    (said) => {
+      const come: Element[] = [];
+      for (const { target, isIntersecting } of said) {
+        if (isIntersecting === near.has(target)) continue;
+        if (isIntersecting) near.add(target);
+        else near.delete(target);
+        for (const part of parts.get(target) ?? [])
+          if (isIntersecting) {
+            watcher.observe(part);
+            come.push(part);
+          } else watcher.unobserve(part);
+      }
+      if (come.length > 0) come.filter(within(root, screenfuls)).forEach(tell);
+    },
+    { root, rootMargin: `${String((screenfuls + 1) * 100)}% 0px` },
+  );
+  const alone = new Set<Element>();
+  const among: Among = function* (isNear) {
+    yield* alone;
+    for (const [row, its] of parts) if (isNear(row)) yield* its;
+  };
+  return {
+    among,
+    observe: (part: Element): (() => void) => {
+      const row = part.closest(rows);
+      if (row === null) {
+        alone.add(part);
+        watcher.observe(part);
+        return () => {
+          alone.delete(part);
+          watcher.unobserve(part);
+        };
+      }
+      const its = parts.get(row) ?? new Set();
+      if (its.size === 0) {
+        parts.set(row, its);
+        sight.observe(row);
+      }
+      its.add(part);
+      if (near.has(row)) watcher.observe(part);
+      return () => {
+        its.delete(part);
+        if (near.has(row)) watcher.unobserve(part);
+        if (its.size > 0) return;
+        parts.delete(row);
+        near.delete(row);
+        sight.unobserve(row);
+      };
+    },
+    end: () => {
+      sight.disconnect();
+    },
+  };
+}
+
 /**
  * Each time `list` has gone on by half a screenful, says through `jumped` which of the `watched` are in sight or half a
  * screenful from it. The watcher's word waits for a moment in which the page has nothing else to do, and a busy or an
@@ -26,21 +111,18 @@ function scrollerOf(part: Element): Element | null {
 function followJumps(
   list: Element,
   watched: ReadonlyMap<Element, (inSight: boolean) => void>,
+  among: Among,
   jumped: (say: () => void) => void,
 ): () => void {
   let was = list.scrollTop;
   const scrolled = () => {
-    const half = list.clientHeight / 2;
-    if (Math.abs(list.scrollTop - was) < half) return;
+    if (Math.abs(list.scrollTop - was) < list.clientHeight / 2) return;
     was = list.scrollTop;
-    const { top, bottom } = list.getBoundingClientRect();
-    const near = [...watched].filter(([part]) => {
-      const at = part.getBoundingClientRect();
-      return at.height > 0 && at.bottom > top - half && at.top < bottom + half;
-    });
+    const isNear = within(list, 0.5);
+    const near = [...among(isNear)].filter(isNear);
     if (near.length > 0)
       jumped(() => {
-        for (const [, tell] of near) tell(true);
+        for (const part of near) watched.get(part)?.(true);
       });
   };
   list.addEventListener('scroll', scrolled, { passive: true });
@@ -55,14 +137,19 @@ function followJumps(
  * all that has been since it said last in one go, the oldest first: only the last word of each part is so now.
  * `ahead` as `screenfuls`: of whatever scrolls round the part, found by itself. With `jumped`, a list that has gone on by
  * half a screenful says what is near in that very frame, through `jumped`: the watcher itself is a frame late, or more.
+ * `rows`: the selector of the list's rows, where each holds many of the parts.
  */
 export function watching31(
   grid: string | null,
-  ahead: number | { screenfuls: number; jumped?: (say: () => void) => void } = 0,
+  ahead: number | { screenfuls: number; rows?: string; jumped?: (say: () => void) => void } = 0,
 ): Watching31 {
   const lists = new Map<
     Element | null,
-    { watched: Map<Element, (inSight: boolean) => void>; watcher: IntersectionObserver; end?: () => void }
+    {
+      watched: Map<Element, (inSight: boolean) => void>;
+      observe: (part: Element) => () => void;
+      end: () => void;
+    }
   >();
   const watch = (root: Element | null) => {
     const watched = new Map<Element, (inSight: boolean) => void>();
@@ -72,27 +159,47 @@ export function watching31(
     };
     const margin = typeof ahead === 'number' ? `${String(ahead)}px` : `${String(ahead.screenfuls * 100)}%`;
     const watcher = new IntersectionObserver(say, { root, rootMargin: `${margin} 0px` });
-    const end =
-      root !== null && typeof ahead === 'object' && ahead.jumped
-        ? followJumps(root, watched, ahead.jumped)
+    const { rows, screenfuls = 0, jumped } = typeof ahead === 'object' ? ahead : {};
+    const held =
+      rows === undefined
+        ? null
+        : inRows(rows, root, screenfuls, watcher, (part) => watched.get(part)?.(true));
+    const unfollow =
+      root !== null && jumped
+        ? followJumps(root, watched, held?.among ?? (() => watched.keys()), jumped)
         : undefined;
-    lists.set(root, { watched, watcher, ...(end && { end }) });
-    return { watched, watcher };
+    const one = {
+      watched,
+      observe:
+        held?.observe ??
+        ((part: Element) => {
+          watcher.observe(part);
+          return () => {
+            watcher.unobserve(part);
+          };
+        }),
+      end: () => {
+        watcher.disconnect();
+        held?.end();
+        unfollow?.();
+      },
+    };
+    lists.set(root, one);
+    return one;
   };
   return (part, tell) => {
     const root = typeof ahead === 'object' ? scrollerOf(part) : grid === null ? null : part.closest(grid);
-    const { watched, watcher } = lists.get(root) ?? watch(root);
+    const { watched, observe, end } = lists.get(root) ?? watch(root);
     watched.set(part, tell);
-    watcher.observe(part);
+    const leave = observe(part);
     return () => {
       if (!watched.delete(part)) return;
       if (watched.size > 0) {
         // Of a list that is gone whole, the last one ends the watcher for all.
-        if (root?.isConnected !== false) watcher.unobserve(part);
+        if (root?.isConnected !== false) leave();
         return;
       }
-      watcher.disconnect();
-      lists.get(root)?.end?.();
+      end();
       lists.delete(root);
     };
   };
