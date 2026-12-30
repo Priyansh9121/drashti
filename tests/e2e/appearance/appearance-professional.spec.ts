@@ -650,6 +650,8 @@ test('every colour, and both Follow bases: the ground, header, layer bar, column
     await win.setViewportSize({ width: 1024, height: 645 });
     await win.emulateMedia({ reducedMotion: 'reduce' });
     await operatorReady(win);
+    // The dividers are read at rest: the Mac's own pointer lay on one as the window opened (30 Dec 2026).
+    await win.mouse.move(0, 0);
     // A slide live throughout, so LIVE's frame is read as it is drawn.
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
