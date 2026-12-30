@@ -301,8 +301,8 @@ export function PanelWarmUp() {
       data-chip-warm-up=""
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
-      <RolledFigure />
       <PreviewPicture />
+      <RolledFigure />
       <WithIcons />
       <Plain />
       <PouringCut />
