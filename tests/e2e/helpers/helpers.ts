@@ -509,6 +509,26 @@ export function lockPage(app: ElectronApplication): Promise<Page> {
 }
 
 /**
+ * LIVE's own warm-up over, whole: beside the show since alpha.33, it begins only once a hall screen's is over and nobody
+ * has pressed for a while, so its picture not being there says nothing before it began.
+ */
+export async function liveWarmUpOver(win: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        win.evaluate(
+          () =>
+            performance.getEntriesByName('drashti-warm-up:live-end').length > 0 ||
+            // Without a graphics chip there is none.
+            document.documentElement.dataset['chip'] === 'no',
+        ),
+      { message: 'LIVE’s own warm-up is over', timeout: 120_000 },
+    )
+    .toBe(true);
+  await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0);
+}
+
+/**
  * Wait until the operator window's page is up and listening to the main process: the status bar
  * shows the version once it is. A notice sent before then (a backup asked for from the menu the
  * moment the window appears) would not be seen.

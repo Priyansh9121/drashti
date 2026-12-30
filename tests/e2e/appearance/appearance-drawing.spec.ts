@@ -4,7 +4,7 @@ import type { Appearance } from '../../../src/shared/appearance/colours/appearan
 import { familyOf } from '../../../src/shared/appearance/colours/appearances';
 import { ACTIVE_APPEARANCES, activePaint, DEFAULT_DARK } from '../helpers/seeing/approved-appearance-axis';
 import type { PageGlobals } from '../helpers/helpers';
-import { chooseMenuItem, launchApp, operatorPage, operatorReady } from '../helpers/helpers';
+import { chooseMenuItem, launchApp, liveWarmUpOver, operatorPage, operatorReady } from '../helpers/helpers';
 import { settled } from '../helpers/a11y';
 import { unmeasuredWays } from '../helpers/seeing/measured-ways';
 import { barDrawn, barGround } from '../helpers/seeing/panel-paints';
@@ -100,10 +100,8 @@ for (const { family, list } of FAMILY_IDS) {
     const { app } = await launchApp({ DRASHTI_DIAGNOSTICS: '1' });
     const win = await operatorPage(app);
     await operatorReady(win);
-    // LIVE's own warm-up draws beside the show since alpha.33, no part of how the window looks: over first, and gone whole.
-    await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0, {
-      timeout: 90_000,
-    });
+    // LIVE's own warm-up draws beside the show since alpha.33, no part of how the window looks: over first.
+    await liveWarmUpOver(win);
     // The window's own light or dark, as each appearance sets it (Playwright otherwise holds a page in light): Drashti's
     // Blender pictures follow it (alpha.28, ui29 P13).
     await win.emulateMedia({ colorScheme: null });
@@ -416,7 +414,7 @@ for (const { family, list } of FAMILY_IDS)
     // 100–600 ms each, in the Performance check's slide changes), and each layer costs it every frame,
     // so every appearance keeps to the few ways it needs and adds no layer.
     // Said softly: a way not allowed fails the test, and every later colour and window is looked at all the same.
-    test.setTimeout(90_000 * list.length);
+    test.setTimeout(120_000 + 90_000 * list.length);
     const { app } = await launchApp({ DRASHTI_DIAGNOSTICS: '1' });
     const win = await operatorPage(app);
     await operatorReady(win);

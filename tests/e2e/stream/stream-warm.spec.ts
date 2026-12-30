@@ -2,7 +2,14 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { launchApp, operatorPage, operatorReady, setUpScreen, windowShowing } from '../helpers/helpers';
+import {
+  launchApp,
+  liveWarmUpOver,
+  operatorPage,
+  operatorReady,
+  setUpScreen,
+  windowShowing,
+} from '../helpers/helpers';
 import { logLines } from '../helpers/log-lines';
 
 /*
@@ -54,7 +61,7 @@ const streamPage = (app: ElectronApplication) =>
   windowShowing(app, (p) => p.url().includes('stream.html'), 'stream');
 
 test('with a graphics chip, the stream’s page opened after a hall screen drew its warm-up whole draws the show at once, with no warm-up of its own, and the log says so once', async () => {
-  test.setTimeout(150_000);
+  test.setTimeout(360_000);
   const { app, userData } = await launchApp({
     ...WITH_A_CHIP,
     DRASHTI_WINDOWED_OUTPUTS: '1',
@@ -64,12 +71,12 @@ test('with a graphics chip, the stream’s page opened after a hall screen drew 
     const win = await operatorPage(app);
     await operatorReady(win);
     await setUpScreen(win, 'Main Hall', 0);
-    await expect.poll(() => hallEnds(userData).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => hallEnds(userData).length, { timeout: 120_000 }).toBeGreaterThanOrEqual(1);
     // A second hall screen once the first one's warm-up has ended. At a new CI Mac's first start the first one makes
     // every drawing pipeline as it warms up and can end at its longest (17.2 s: x21-1119-144119-60099); the second
     // draws with what the first made: everything, or at once where the first came to its longest with every scene drawn.
     await setUpScreen(win, 'Side Hall', 1);
-    await expect.poll(() => hallEnds(userData).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => hallEnds(userData).length, { timeout: 120_000 }).toBeGreaterThanOrEqual(2);
     // CI's Mac has a graphics chip of its own: a hall screen there draws everything, so the rule's main way is tested
     // there. A computer pretending to have one (CI's Windows draws in software) may end its warm-ups otherwise.
     const drewWhole = hallEnds(userData).some((line) => DREW_WHOLE.test(line));
@@ -97,15 +104,13 @@ test('with a graphics chip, the stream’s page opened after a hall screen drew 
 });
 
 test('with no hall screen warmed up at this start, the stream’s page warms itself up as before', async () => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const { app, userData } = await launchApp(WITH_A_CHIP);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     // The LIVE picture's warm-up over (the operator window's: not a hall screen).
-    await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0, {
-      timeout: 60_000,
-    });
+    await liveWarmUpOver(win);
     await win.getByTestId('open-stream').click();
     const program = await streamPage(app);
     const root = program.getByTestId('program-root');
