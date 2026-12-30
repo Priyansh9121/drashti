@@ -121,7 +121,8 @@ test.beforeEach(() => {
 test.afterEach(async () => {
   // Let go first: a Drashti held still cannot quit.
   await pc.end();
-  await app.close();
+  // One that skipped itself started none: the one before it is closed already.
+  if (test.info().status !== 'skipped') await app.close();
 });
 
 /** Drashti with these screens, the hall 1920 x 1080 whatever this Mac's display is. */

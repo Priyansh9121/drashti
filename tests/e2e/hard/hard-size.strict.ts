@@ -186,9 +186,11 @@ const shows = (count: number, whole: boolean, name = '') =>
       const rows = list.querySelectorAll('[data-item-row]');
       if (!whole) return rows.length > 0;
       // Read through only once nothing more came since the look before: 300 rows of slides are work for the page too.
+      // The slides are counted, not all that is in them: a slide's small picture is drawn near sight alone (alpha.33),
+      // so while the live slide moves on under Next, those come and go without an end.
       const kept = globalThis as unknown as { held31?: number };
       const before = kept.held31;
-      kept.held31 = list.getElementsByTagName('*').length;
+      kept.held31 = list.querySelectorAll('[data-testid="slide-thumb"]').length;
       if (kept.held31 !== before) return false;
       return (
         rows.length === count &&
@@ -683,8 +685,18 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
       }
       const there = await elements();
       told.push(`${String(length)} rows: ${String(there)} elements`);
-      // Every slide is there, or these figures are of a list half drawn.
-      expect(there).toBeGreaterThan(length * 200);
+      // Every slide is there, or these figures are of a list half drawn. (Counted among all elements until alpha.33 drew
+      // a slide's small picture near sight alone.)
+      const slides = await win.evaluate(
+        async (id) =>
+          (await (globalThis as PageGlobals).drashti.playlists.items(id)).reduce(
+            (sum, item) => sum + (item.kind === 'presentation' ? (item.slideCount ?? 0) : 0),
+            0,
+          ),
+        id,
+      );
+      expect(slides).toBeGreaterThan(length * 5);
+      expect(await items.getByTestId('slide-thumb').count()).toBeGreaterThanOrEqual(slides);
       let last = length - 1;
       const move = async () => {
         const moved = rows[last--] ?? '';
