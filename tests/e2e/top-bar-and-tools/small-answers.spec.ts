@@ -118,12 +118,15 @@ async function nothingLeft(page: Page): Promise<void> {
           .map((node) => node.dataset['answerLayer'] ?? Object.keys(node.dataset).join(' '))
           .filter((name) => name !== 'stage' || !document.querySelector('[data-console-choice-menu]')),
         // The window's own warm-up, unseen for a while after the start (alpha.33), is no answer's.
-        held: [...document.querySelectorAll<HTMLElement>('[style*="will-change"]')].filter(
-          (part) => !part.closest('[data-warm-up], [data-chip-warm-up]'),
-        ).length,
+        held: [...document.querySelectorAll<HTMLElement>('[style*="will-change"]')]
+          .filter((part) => !part.closest('[data-warm-up], [data-chip-warm-up]'))
+          .map((part) => {
+            const round = part.parentElement?.closest('[data-testid], [data-motion], [role]');
+            return `${part.outerHTML.slice(0, 200)} in ${round?.outerHTML.slice(0, 120) ?? 'the page'}`;
+          }),
       })),
     )
-    .toEqual({ playing: 0, paint: [], held: 0 });
+    .toEqual({ playing: 0, paint: [], held: [] });
 }
 const boxOf = async (part: Locator) => {
   const box = await part.boundingBox();
