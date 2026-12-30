@@ -361,6 +361,11 @@ const layerOf = (s: RenderSlide, shownAt: number, transition?: Transition): Slid
   ...(transition ? { transition } : {}),
 });
 
+/** Whether the box of the warm-up alone is painted; laid out it is all the same. */
+function paintedBox(box: HTMLElement | null | undefined, painted: boolean): void {
+  if (box) box.style.contentVisibility = painted ? '' : 'hidden';
+}
+
 /** The pages that warm up (WarmUp's `page`). */
 export type WarmPage = 'output' | 'stream' | 'live';
 
@@ -1840,11 +1845,13 @@ export function WarmUp({
   });
   /**
    * Whether what lies under the show is drawn: the compositor draws nothing under what is opaque. Every colour of the
-   * show comes out as it was: a 0.999 of it over black rounds to itself.
+   * show comes out as it was: a 0.999 of it over black rounds to itself. Not drawn, its box is not painted at all: it
+   * waits for as long as a film plays, and its layers were put together again for every frame of that film (alpha.33).
    */
   const beside = useCallback((drawn: boolean) => {
     const over = scene.current?.();
     if (over) over.style.opacity = drawn ? '0.999' : '';
+    paintedBox(canvasHost.current?.parentElement, drawn);
   }, []);
   // The show changes, or somebody presses: nothing more of it is drawn from this moment.
   useEffect(() => {
@@ -1853,6 +1860,7 @@ export function WarmUp({
       cuts.current += 1;
       beside(false);
     };
+    beside(false);
     const offs = [onShowChanged(cut), onHands(cut)];
     return () => {
       for (const off of offs) off();
