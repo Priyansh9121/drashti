@@ -103,6 +103,7 @@ export class ComingFiles {
   private readonly repo: ComingRepo;
   private readonly dir: string;
   private timer: NodeJS.Timeout | null = null;
+  private looking: Promise<void> | null = null;
   private stopped = false;
   private cloneQueue: Promise<void> = Promise.resolve();
   /** Resolves once every run told of has been gone through. */
@@ -469,8 +470,17 @@ export class ComingFiles {
     this.timer.unref();
   }
 
-  /** Also asked by hand in tests. */
-  async lookAgain(): Promise<void> {
+  /**
+   * Also asked by hand in tests. One look at a time: a drive that does not answer, or an import that writes, may hold one
+   * for longer than until the next, and each then brought the same files in once more.
+   */
+  lookAgain(): Promise<void> {
+    return (this.looking ??= this.lookForThem().finally(() => {
+      this.looking = null;
+    }));
+  }
+
+  private async lookForThem(): Promise<void> {
     const back: Entry[] = [];
     let free = this.deps.freeBytes() - 2 * 1024 ** 3;
     for (const e of this.entries.values()) {

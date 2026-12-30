@@ -695,6 +695,7 @@ export class SmartFolders {
         this.setState(playlistId, r.relative, 'missing');
         marked = true;
       }
+    const seenBefore = new Set(f.pending.keys());
     const ready: string[] = [];
     const stalled: string[] = [];
     let lain = false;
@@ -783,7 +784,10 @@ export class SmartFolders {
       missing: this.missingCount(playlistId),
     });
     if (marked) this.deps.changed(playlistId);
-    if (f.pending.size > 0 && !waiting) this.deps.importSoon?.();
+    // For a file first seen now: one that grows for hours (a recording in the folder) had a process made ready every two
+    // minutes, all evening.
+    if (!waiting && [...f.pending.keys()].some((relative) => !seenBefore.has(relative)))
+      this.deps.importSoon?.();
     // Noted in this look, and brought in by the next: whoever made the playlist waits for no import.
     if (lain) this.soon(playlistId, f, lainStill);
     if (whole.length === 0 || waiting) return;

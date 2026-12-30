@@ -36,14 +36,16 @@ let gone: string[];
 let back: string[];
 let notes: ComingNote[];
 let coming: ComingFiles;
+/** While set, a write waits for it (an import that writes). */
+let turn: Promise<void> | null;
 
 const make = () =>
   new ComingFiles({
     db,
     mediaDir: join(dir, 'Media'),
-    write: (write) => {
+    write: async (write) => {
+      await turn;
       db.transaction(write).immediate();
-      return Promise.resolve();
     },
     importFiles: (paths, options) => void asked.push({ paths, options }),
     freeBytes: () => free,
@@ -61,6 +63,7 @@ beforeEach(() => {
   mkdirSync(join(dir, 'Stick'));
   db = openDatabase(':memory:');
   [up, free, asked, gone, back, notes] = [new Set(), 1024 ** 4, [], [], [], []];
+  turn = null;
   coming = make();
 });
 afterEach(() => {
@@ -197,6 +200,26 @@ describe('a file that goes before it is copied', () => {
     await expect.poll(() => asked.length).toBe(1);
     await bring(asked[0]?.paths ?? []);
     expect(media().list()).toMatchObject([{ id: row.id, missing: false }]);
+  });
+
+  it('is looked for once at a time, however long the library or its drive keeps one look waiting: one import, not one a look', async () => {
+    const path = picture('Placeholder.png');
+    const row = await one(path);
+    renameSync(join(dir, 'Stick'), join(dir, 'Out'));
+    expect((await read(row.id)).status).toBe(404);
+    renameSync(join(dir, 'Out'), join(dir, 'Stick'));
+    let free: () => void = () => undefined;
+    turn = new Promise<void>((resolve) => {
+      free = resolve;
+    });
+    const looks = [coming.lookAgain(), coming.lookAgain(), coming.lookAgain()];
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    free();
+    await Promise.all(looks);
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asked).toHaveLength(1);
+    expect(back).toEqual([row.id]);
   });
 
   it('is not served once it is another file', async () => {

@@ -324,6 +324,29 @@ describe('a smart playlist following a folder', () => {
     expect(view(id)).toMatchObject({ copying: [] });
   });
 
+  it('a file that grows all evening (a recording in the folder) has the next import’s process made ready once, not at every look (alpha.33)', async () => {
+    await put('Talk.mkv', 'x');
+    let asked = 0;
+    const { service, clock, imports } = setup(undefined, undefined, undefined, undefined, undefined, () => ({
+      importSoon: () => {
+        asked++;
+      },
+    }));
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    for (let look = 2; look <= 20; look++) {
+      await put('Talk.mkv', 'x'.repeat(look));
+      clock.now += 3000;
+      await service.scan(id);
+    }
+    expect(imports).toEqual([]);
+    expect(asked).toBe(1);
+    // Another file: ready for that one too.
+    await put('Clip.mp4', 'video one');
+    await service.scan(id);
+    expect(asked).toBe(2);
+  });
+
   it('one that stays not whole, unchanged for 2 minutes (its copy stopped, or it is damaged): never taken by itself, named so on the line; whole later, it joins (Q60-31)', async () => {
     await putBytes('Talk.mp4', exportedMp4(3000));
     const { service, settle, imports, view, clock } = setup();
