@@ -11,6 +11,7 @@ import { useNotice } from '../../operator/actions';
 import { useWhatIsThis } from '../../help/WhatIsThis';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, MouseEvent, ReactNode, RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { formatDuration } from '../../../../shared/words/format';
 import { actionFor, LIBRARY_KEYMAP } from '../../../../shared/controls/keymap';
 import { moveTitle } from '../rows/move-title';
@@ -1230,7 +1231,11 @@ const PlaylistRow = memo(function PlaylistRow({
       data-select-id={item.id}
       data-drop={line}
       className={cx('group relative rounded-md', chosen ? '[anchor-scope:--item-row]' : SCOPED_WITH_TRASH)}
-      onPointerEnter={() => handRef.current?.(true)}
+      // In this very event: in a busy window the press that comes with the mouse is heard before anything else is drawn,
+      // and it fell on the row under the trash still to come, which put it up in the hall instead of taking it out.
+      onPointerEnter={() => {
+        flushSync(() => handRef.current?.(true));
+      }}
       onPointerLeave={() => handRef.current?.(false)}
       onKeyDown={(e) => {
         // A key a slide's row has used itself (Part 4b: Alt+↑ ↓ moves the row within its deck) moves no item.

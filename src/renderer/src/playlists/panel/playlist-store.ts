@@ -1752,11 +1752,15 @@ async function videoUses(mediaIds: readonly string[]): Promise<Map<string, Media
  * the main process, then it goes at once (row-removal.ts planRowRemoval), or asks first when a row is on the screens or
  * a video leaving the Library is up anywhere (it stays up until it is changed), saying which leave the Library.
  */
-async function requestRemoveWithVideos(openId: string, items: PlaylistItemInfo[]): Promise<void> {
-  const ids = [...new Set(items.filter(isVideoRow).map((i) => i.mediaId))];
+async function requestRemoveWithVideos(openId: string, asked: PlaylistItemInfo[]): Promise<void> {
+  const ids = [...new Set(asked.filter(isVideoRow).map((i) => i.mediaId))];
   const uses = await videoUses(ids);
   // Another playlist opened meanwhile: nothing is taken out (Delete is pressed again there).
   if (usePlaylists.getState().openId !== openId) return;
+  // Pressed twice before the answer: those the first press took out are gone, and its Undo line stays.
+  const there = new Set(usePlaylists.getState().items.map((i) => i.id));
+  const items = asked.filter((i) => there.has(i.id));
+  if (items.length === 0) return;
   const playlist = nodeOf(openId)?.name ?? 'the playlist';
   const plan = planRowRemoval(items, usePlaylists.getState().items, uses, playlist);
   const liveRow = items.find((i) => i.id === liveItemOf(openId)) ?? null;
