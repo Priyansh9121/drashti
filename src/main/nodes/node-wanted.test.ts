@@ -77,7 +77,7 @@ describe('what a node copies, after a change of the show', () => {
 
   it('is told again when the link stopped by itself and starts again', async () => {
     const lists: MediaWant[][] = [];
-    let stops: () => void = () => undefined;
+    let stops: (code: number) => void = () => undefined;
     const h = controllerTest(
       {},
       {
@@ -97,7 +97,7 @@ describe('what a node copies, after a change of the show', () => {
       },
     );
     expect(lists).toEqual([[file('same')]]);
-    stops();
+    stops(1);
     // It starts a second later.
     await vi.waitFor(() => expect(lists).toEqual([[file('same')], [file('same')]]), { timeout: 5000 });
     void h.service.close();
