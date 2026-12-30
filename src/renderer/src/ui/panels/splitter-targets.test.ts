@@ -78,6 +78,15 @@ function handle(
   return { handlers: element.props, changed, target, pointer, key };
 }
 
+/** A double-click as Chromium gives it: two presses, then the word that it was one. */
+function twice({ handlers, pointer }: Pick<ReturnType<typeof handle>, 'handlers' | 'pointer'>) {
+  for (let press = 0; press < 2; press++) {
+    handlers.onPointerDown(pointer(0, 0));
+    handlers.onPointerUp(pointer(0, 0));
+  }
+  handlers.onDoubleClick();
+}
+
 describe('splitters: target geometry keeps the original resize behavior', () => {
   it.each([
     ['vertical', 1],
@@ -144,7 +153,7 @@ describe('splitters: target geometry keeps the original resize behavior', () => 
   ] as const)(
     '%s, grow %s: retains axis arrows, Shift, Home/End, reset and normal Tab',
     (orientation, grow) => {
-      const { handlers, changed, key } = handle(orientation, grow);
+      const { handlers, changed, key, pointer } = handle(orientation, grow);
       const more = orientation === 'vertical' ? 'ArrowRight' : 'ArrowDown';
       const less = orientation === 'vertical' ? 'ArrowLeft' : 'ArrowUp';
       for (const [name, shift, value] of [
@@ -162,7 +171,7 @@ describe('splitters: target geometry keeps the original resize behavior', () => 
         expect(event.preventDefault).toHaveBeenCalledOnce();
         expect(event.stopPropagation).toHaveBeenCalledOnce();
       }
-      handlers.onDoubleClick();
+      twice({ handlers, pointer });
       expect(changed).toHaveBeenLastCalledWith(380);
       changed.mockClear();
       const tab = key('Tab');
@@ -202,7 +211,7 @@ describe('splitters: target geometry keeps the original resize behavior', () => 
         handlers.onKeyDown(enter);
         expect(enter.preventDefault).toHaveBeenCalledOnce();
         expect(enter.stopPropagation).toHaveBeenCalledOnce();
-      } else handlers.onDoubleClick();
+      } else twice({ handlers, pointer });
       expect(changed).toHaveBeenLastCalledWith(380);
       handlers.onKeyDown(key('End'));
       expect(changed).toHaveBeenLastCalledWith(364);
@@ -213,6 +222,33 @@ describe('splitters: target geometry keeps the original resize behavior', () => 
       expect(changed).toHaveBeenLastCalledWith(364);
     },
   );
+});
+
+/*
+ * alpha.33 (the 2,500 random acts, seed 1): Cancel pressed twice in a dialog that lay over LIVE's divider. The first press
+ * shut the dialog, the second landed on the divider, and Chromium says "double-click" to what the second is on: LIVE's
+ * width was put back, and Back and Next moved with it.
+ */
+describe('splitters: a double-click is its own only when both presses were on it', () => {
+  it('begun on what lay over it, or with a press of before the focus went elsewhere, it puts nothing back', () => {
+    const { handlers, changed, pointer } = handle('vertical', -1, { value: 500 });
+    const press = () => {
+      handlers.onPointerDown(pointer(0, 0));
+      handlers.onPointerUp(pointer(0, 0));
+    };
+    press();
+    handlers.onDoubleClick();
+    expect(changed).not.toHaveBeenCalled();
+    // A drag of before, then a dialog, and its Cancel twice.
+    (handlers as unknown as { onBlur: () => void }).onBlur();
+    press();
+    handlers.onDoubleClick();
+    expect(changed).not.toHaveBeenCalled();
+    // Both on it.
+    (handlers as unknown as { onBlur: () => void }).onBlur();
+    twice({ handlers, pointer });
+    expect(changed).toHaveBeenCalledExactlyOnceWith(380);
+  });
 });
 
 /*

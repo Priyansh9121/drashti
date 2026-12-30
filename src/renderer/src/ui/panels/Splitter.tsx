@@ -83,6 +83,10 @@ export function Splitter({
   const drag = useRef<{ from: number; start: number } | null>(null);
   // Focused by a drag, until the focus leaves it (splitterTakes).
   const dragged = useRef(false);
+  // The presses on it since the focus came: a double-click is its own only when both were. Cancel pressed twice, in a
+  // dialog over LIVE's divider, shut the dialog with the first and put LIVE's width back with the second: Back and Next
+  // moved from under the hand (alpha.33).
+  const presses = useRef(0);
   const clamp = (n: number) => Math.round(Math.min(max, Math.max(min, n)));
   const at = (e: PointerEvent) => (orientation === 'vertical' ? e.clientX : e.clientY);
 
@@ -90,6 +94,7 @@ export function Splitter({
     if (e.button !== 0) return;
     e.preventDefault();
     dragged.current = true;
+    presses.current += 1;
     e.currentTarget.setPointerCapture(e.pointerId);
     // Focused, with no ring: only a keyboard focus shows one (ui29 R4). Its arrows stay the window's (splitterTakes).
     e.currentTarget.focus({ focusVisible: false });
@@ -148,9 +153,12 @@ export function Splitter({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onLostPointerCapture={onPointerUp}
-      onDoubleClick={reset}
+      onDoubleClick={() => {
+        if (presses.current > 1) reset();
+      }}
       onKeyDown={onKeyDown}
       onBlur={() => {
+        presses.current = 0;
         // Not as the window loses the focus (K26): Cmd+Tab to the stream or the chat, or another Drashti window, blurs
         // it too, and on the way back the same splitter has the keyboard again, still dragged. A move inside the
         // window (Tab, a click elsewhere) clears it.

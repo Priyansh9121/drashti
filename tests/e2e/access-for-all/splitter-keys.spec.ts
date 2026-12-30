@@ -157,3 +157,51 @@ test('⌘↩ (Ctrl+Enter), Go cued video, on a focused column splitter never put
     await app.close();
   }
 });
+
+/*
+ * alpha.33 (hard/random.strict.ts): Cancel pressed twice, in a dialog over LIVE's divider, shut the dialog with the first
+ * press; the second was on the divider, which took it for its own double-click and put LIVE's width back: Back and Next
+ * moved. Here a button lies over the divider and goes at its first press, as such a dialog does.
+ */
+test('a double-click begun on what lay over a column splitter leaves its width; one of its own puts it back', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await setUp();
+  try {
+    for (const { name } of SPLITTERS) {
+      const sep = win.getByRole('separator', { name });
+      const width = async () => Number(await sep.getAttribute('aria-valuenow'));
+      const { before, dragged } = await drag(win, name);
+      const next = await win.getByTestId('show-next').boundingBox();
+      const box = await sep.boundingBox();
+      const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+      const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+      await win.evaluate(
+        ({ x, y }) => {
+          const over = document.createElement('button');
+          over.id = 'lies-over';
+          over.style.cssText = `position:fixed;z-index:2147483647;width:80px;height:32px;left:${String(x - 40)}px;top:${String(y - 16)}px`;
+          over.addEventListener('click', () => {
+            over.remove();
+          });
+          document.body.append(over);
+        },
+        { x, y },
+      );
+      await win.mouse.dblclick(x, y);
+      await expect(win.locator('#lies-over')).toHaveCount(0);
+      await expect(sep, 'the second press was on the splitter').toBeFocused();
+      await settled(win);
+      expect(await width(), `${name}: its width after a double-click begun over it`).toBe(dragged);
+      expect(await win.getByTestId('show-next').boundingBox(), 'Next stands').toEqual(next);
+      // Its own double-click still puts the default back.
+      await win.keyboard.press('Tab');
+      await win.mouse.dblclick(x, y);
+      await expect.poll(width, { message: `${name}: its own double-click` }).not.toBe(dragged);
+      console.log(
+        `SPLITTER_TWICE ${name}: ${String(before)} dragged ${String(dragged)}, back ${String(await width())}`,
+      );
+    }
+  } finally {
+    await app.close();
+  }
+});
