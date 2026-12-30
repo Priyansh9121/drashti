@@ -8,6 +8,7 @@ import { mediaInState } from '../../shared/nodes/node-media';
 import { deckPictures } from '../../shared/decks/deck-show';
 import type { DeckSlide } from '../../shared/decks/deck';
 import type { Db } from '../db/base/database';
+import { mergedMedia, resolveMediaRepoint } from '../library/media/media-repoints';
 
 /*
  * What each node should have copies of, in order (Session 13):
@@ -87,6 +88,21 @@ export class WantedMedia {
 
   /** Files by id, kept: read together, as a library's thousands are asked for in one list (alpha.33). */
   private readFiles(ids: readonly string[]): void {
+    this.readRows(ids);
+    // Merged as it played into the row that had its bytes already (alpha.33): what is up names it by its old id still.
+    const merged = mergedMedia(
+      this.db,
+      ids.filter((id) => !this.files.get(id)),
+    );
+    if (merged.size === 0) return;
+    this.readRows([...merged.values()]);
+    for (const [id, now] of merged) {
+      const file = this.files.get(now);
+      if (file) this.files.set(id, { ...file, id });
+    }
+  }
+
+  private readRows(ids: readonly string[]): void {
     const rows = this.db
       .prepare(
         `SELECT id, path, sha256, bytes FROM media
@@ -116,7 +132,8 @@ export class WantedMedia {
     }
     const want = this.file(mediaId);
     const row = want
-      ? (this.db.prepare('SELECT path FROM media WHERE id = ?').get(mediaId) as { path: string } | undefined)
+      ? (this.db.prepare('SELECT path FROM media WHERE id = ?').get(resolveMediaRepoint(this.db, mediaId)) as
+          { path: string } | undefined)
       : undefined;
     if (!want || !row || row.path === '' || isAbsolute(row.path)) return null;
     const place = realPlace(mediaDir, join(mediaDir, row.path));

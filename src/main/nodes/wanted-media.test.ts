@@ -8,6 +8,7 @@ import type { SlideElement } from '../../shared/slides/model';
 import { openDatabase } from '../db/base/database';
 import { PlaylistRepo } from '../db/playlists/playlists';
 import { PresentationRepo } from '../db/library/presentations';
+import { repointMedia } from '../import/media/relink';
 import { RateGate } from './link-server';
 import { WantedMedia } from './wanted-media';
 
@@ -132,6 +133,31 @@ describe('what a node copies', () => {
       ext: 'png',
     });
     expect(wanted.source('song', dir)).toBeNull();
+  });
+
+  it('a file merged as it played into the one that had its bytes already goes on by the id it is up with (alpha.33)', () => {
+    const { db } = library();
+    const wanted = new WantedMedia(db, () => []);
+    const state = initialEngineState();
+    state.layers.background = {
+      kind: 'media',
+      mediaId: 'just-dropped',
+      media: 'image',
+      fit: 'fill',
+      loop: false,
+      startedAt: 0,
+    };
+    // On its way: no path and no sha256 yet (db/media/coming.ts), so no node can have it.
+    db.prepare("INSERT INTO media (id, kind, name, path) VALUES ('just-dropped', 'image', 'x', '')").run();
+    const up = () => wanted.list(state, false).filter((w) => w.id === 'just-dropped');
+    expect(up()).toEqual([]);
+    repointMedia(db, 'just-dropped', 'slide-pic');
+    db.prepare("DELETE FROM media WHERE id = 'just-dropped'").run();
+    wanted.invalidate();
+    expect(up()).toEqual([{ id: 'just-dropped', sha256: sha(1), bytes: 100, ext: 'png' }]);
+    const dir = mediaFolder();
+    expect(wanted.source('just-dropped', dir)).toEqual(wanted.source('slide-pic', dir));
+    expect(wanted.source('just-dropped', dir)).not.toBeNull();
   });
 
   it('never a file through a link in the media folder that leads out of it (Sessions 31–36, SEC-10)', () => {

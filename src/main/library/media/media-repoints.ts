@@ -59,6 +59,20 @@ export function resolveMediaRepoint(db: Db, previouslyOwnedId: string): string {
   return previouslyOwnedId;
 }
 
+/** Of these ids, those merged this run, each with what it was merged into: asked together, for a library's thousands. */
+export function mergedMedia(db: Db, ids: readonly string[]): Map<string, string> {
+  const rows = db
+    .prepare('SELECT key, value FROM app_meta WHERE key IN (SELECT ? || value FROM json_each(?))')
+    .all(MEDIA_REPOINT_PREFIX, JSON.stringify(ids)) as { key: string; value: string }[];
+  return new Map(
+    rows.flatMap(({ key, value }) => {
+      const id = key.slice(MEDIA_REPOINT_PREFIX.length);
+      const now = readId(value);
+      return now === null || now === id ? [] : [[id, now] as const];
+    }),
+  );
+}
+
 /**
  * Called inside the verified merge transaction, before deleting its source. Both rows must still exist. Retain
  * targets for outstanding Undo, and flatten aliases atomically so an earlier Undo never stops on a deleted middle id.

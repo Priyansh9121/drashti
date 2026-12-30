@@ -8619,7 +8619,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       mediaSource: (mediaId) =>
         previewSource(mediaId, {
           mediaDir,
-          kindAndFile: (id) => media.kindAndFile(id),
+          // Merged as it played, as serveMedia's lookup: what is up still names it by its old id.
+          kindAndFile: (id) => media.kindAndFile(id) ?? media.kindAndFile(resolveMediaRepoint(libraryDb, id)),
           display: (id, key) => {
             const found = media.file(id);
             return found?.sha256 && !found.missing ? displayCopies.relativePath(found.sha256, key) : null;
