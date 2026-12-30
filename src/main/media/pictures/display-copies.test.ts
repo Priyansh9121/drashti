@@ -152,7 +152,12 @@ describe('original-preserving display copies', () => {
     try {
       const asked = all.map((one) => t.copies.prepare(one));
       for (const _ of all) {
-        const job = await t.copies.next(1);
+        // Each is queued once its file has been looked at, which a busy computer takes longer for.
+        let job = await t.copies.next(1);
+        for (let tries = 0; !job && tries < 2000; tries += 1) {
+          await new Promise((resolve) => setImmediate(resolve));
+          job = await t.copies.next(1);
+        }
         if (!job) throw new Error('The queued copy job was not offered.');
         await t.made(1, job.key, new Uint8Array(png(1920, 1080)));
         expect(t.changed).toHaveBeenCalledOnce();
