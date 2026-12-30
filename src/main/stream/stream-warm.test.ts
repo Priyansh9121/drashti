@@ -51,6 +51,36 @@ describe('the stream’s page’s own warm-up as it opens (X21, the owner’s A)
     ]);
   });
 
+  it('none either once the hall’s turn ran out with its warm-up still to come, as under a film that plays all evening', () => {
+    let runOut = (): void => undefined;
+    const outputs = new OutputsWarmedHere(
+      () => undefined,
+      (_ms, fn) => {
+        runOut = fn;
+        return () => undefined;
+      },
+    );
+    const warm = new StreamPageWarmUp(
+      () => undefined,
+      () => outputs.busy(),
+    );
+    warm.openingOver();
+    outputs.decide(11, 'output "Placeholder Hall"', 'audience');
+    runOut();
+    expect(warm.skips(1, PICTURE), 'gone live after ten minutes of the film').toBe(true);
+    // Given a stage screen's job, it draws no warm-up any more.
+    outputs.decide(11, 'output "Placeholder Hall"', 'stage');
+    expect(warm.skips(2, PICTURE), 'none left to draw one').toBe(false);
+    for (const gone of ['forget', 'crashed', 'loading'] as const) {
+      outputs.decide(12, 'output "Placeholder Hall"', 'audience');
+      runOut();
+      expect(outputs.busy(), gone).toBe(true);
+      outputs[gone](12);
+      expect(outputs.busy(), gone).toBe(false);
+      outputs.forget(12);
+    }
+  });
+
   it('as before with no hall screen here, or none whose warm-up drew everything', () => {
     const { warm, lines } = made();
     warm.openingOver();

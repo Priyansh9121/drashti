@@ -170,6 +170,20 @@ describe('one warm-up at a time across this app’s output pages (O47)', () => {
     expect(warm.decide(3, NAME, 'audience')).toBe('skips');
   });
 
+  it('a turn that ran out holds LIVE’s warm-up no longer, though its page’s own is still to come', async () => {
+    const { warm, runOut } = made();
+    warm.decide(1, NAME, 'audience');
+    let live = false;
+    void warm.settled().then(() => (live = true));
+    await Promise.resolve();
+    expect(live).toBe(false);
+    runOut();
+    await Promise.resolve();
+    expect([live, warm.busy()]).toEqual([true, true]);
+    warm.ended({ how: 'drawn' }, 1);
+    expect(warm.busy()).toBe(false);
+  });
+
   it('a warm-up that ended stops its time limit; a waiter whose window closed is never let go', () => {
     const { warm, released, timers } = made();
     warm.decide(1, NAME, 'audience');

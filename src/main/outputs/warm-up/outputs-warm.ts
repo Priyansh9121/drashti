@@ -87,6 +87,8 @@ export class OutputsWarmedHere {
    * fill is black, the keyer cutting black shapes in); and its time limit's stop. Never two turns at once.
    */
   private warming: { pages: Set<number>; group?: string; stop: () => void } | null = null;
+  /** The pages whose turn ran out, their warm-up still to come: under a film that plays all evening, say. */
+  private readonly late = new Set<number>();
   /** The pages waiting for it, in the order they were first decided (O47): their names, for the log. */
   private readonly waiting = new Map<number, string>();
   /** Stage screens' pages Main has given a context (F2): on screen, so never black for a turn of their own. */
@@ -129,13 +131,16 @@ export class OutputsWarmedHere {
     });
   }
 
-  /** Whether an output page here warms up beside its show, or waits to: the stream's page needs none then (stream-warm.ts). */
+  /**
+   * Whether an output page here warms up beside its show, or waits to, its turn run out or not: the stream's page needs
+   * none then (stream-warm.ts).
+   */
   busy(): boolean {
-    return this.warming !== null || this.waiting.size > 0;
+    return this.warming !== null || this.waiting.size > 0 || this.late.size > 0;
   }
 
   private tellQuiet(): void {
-    if (this.busy()) return;
+    if (this.warming || this.waiting.size > 0) return;
     for (const tell of this.quiet.splice(0)) tell();
   }
 
@@ -182,6 +187,7 @@ export class OutputsWarmedHere {
   gpuGone(): void {
     this.drew = null;
     this.gpu += 1;
+    this.late.clear();
     this.over();
   }
 
@@ -202,7 +208,7 @@ export class OutputsWarmedHere {
     // A page given a stage screen's job holds no turn (O47): it draws no warm-up, so it would never say an end. One
     // decided as another job's as its window opened, before its page loaded, and turned to Stage then, leaves its turn
     // now: the pages waiting go on, never black for its 30 s (GA29i, stage-hall-picture.spec.ts:518).
-    if (role === 'stage' && this.warming?.pages.has(pageId)) this.leaves(pageId);
+    if (role === 'stage') this.leaves(pageId);
     const kept = this.kept.get(pageId);
     if (kept !== undefined) return kept ? 'skips' : 'warms';
     if (role === 'stage' || !this.pagesWarmUp()) {
@@ -252,6 +258,7 @@ export class OutputsWarmedHere {
         this.log(
           `Warm-up of ${name}: not over after ${String(WARM_UP_WAIT_MS / 1000)} s, the screens waiting on it go on`,
         );
+        for (const page of turn.pages) this.late.add(page);
         this.over();
       }),
     };
@@ -307,6 +314,7 @@ export class OutputsWarmedHere {
 
   /** Page `pageId` is done with the turn warming now (ended, closed, loaded again, gone): over once none is left (F3). */
   private leaves(pageId: number): void {
+    this.late.delete(pageId);
     const turn = this.warming;
     if (!turn?.pages.delete(pageId)) return;
     if (turn.pages.size === 0) this.over();
