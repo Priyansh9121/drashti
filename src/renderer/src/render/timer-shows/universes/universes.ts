@@ -2,7 +2,7 @@ import { art } from '../art';
 import { type Box, CORNER_NUMBERS, type DrawShow, type ShowFrame } from '../frame';
 import { type Cell, cells, picture, smooth, unit } from '../kit';
 import { drawQuiet, drawTime } from '../others/carved';
-import { oneChip } from '../one-chip';
+import { layOn, oneChip } from '../one-chip';
 import dawn from '../rendered-pictures/universes/dawn.webp';
 import dew from '../rendered-pictures/universes/dew.webp';
 import globe from '../rendered-pictures/universes/globe.webp';
@@ -79,7 +79,7 @@ function still(ctx: CanvasRenderingContext2D, f: ShowFrame): void {
 
 export const universes: DrawShow = (ctx, f) => {
   const own = chip.here();
-  if (own?.draw(f.w, f.h, seeWorlds(f, seen, timeBox(f)))) ctx.drawImage(own.canvas, 0, 0);
+  if (own?.draw(f.w, f.h, seeWorlds(f, seen, timeBox(f)))) layOn(ctx, own.canvas, f.w, f.h);
   else still(ctx, f);
   if (inCorner(f)) {
     ctx.globalCompositeOperation = 'destination-in';
