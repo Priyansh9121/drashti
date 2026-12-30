@@ -2,7 +2,7 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
-## Unreleased
+## 1.0.0-alpha.33 (31 Dec 2026)
 
 - Faster on older Macs and small Windows laptops, and many faults mended. No key has changed. The speed was tried on a quick Mac made slow, not yet on an older iMac.
 - After a start, the hall’s screens and LIVE show what is live at once. What Drashti draws ahead comes afterwards, while nobody presses.
