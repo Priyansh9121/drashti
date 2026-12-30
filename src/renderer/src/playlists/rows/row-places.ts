@@ -12,6 +12,29 @@ export interface RowPlace {
   index: number;
   /** Null where the row never goes up, and for a presentation's name. */
   number: number | null;
+  /** How many numbered rows stand before a presentation's own: its slides' count on from there. */
+  before?: number;
+}
+
+/** What each open deck's slides count on from, as last written, and who shows it (SlideRow.tsx, DeckNumbers). */
+const befores = new Map<string, number>();
+const shownBy = new Map<string, Set<() => void>>();
+export const beforeOf = (id: string): number | undefined => befores.get(id);
+export function followBefore(id: string, changed: () => void): () => void {
+  const all = shownBy.get(id) ?? new Set();
+  shownBy.set(id, all.add(changed));
+  return () => {
+    all.delete(changed);
+    if (all.size > 0) return;
+    shownBy.delete(id);
+    befores.delete(id);
+  };
+}
+function writeBefore(id: string, before: number): void {
+  const all = shownBy.get(id);
+  if (!all || befores.get(id) === before) return;
+  befores.set(id, before);
+  for (const changed of all) changed();
 }
 
 /** So many rows a turn: a few milliseconds on an older Mac. */
@@ -19,9 +42,10 @@ const A_TURN = 250;
 /** Beyond what is in sight on either side, for the first movement of a scroll. */
 const AROUND = 10;
 
-function put(row: Element, { index, number }: RowPlace): void {
+function put(row: Element, { id, index, number, before }: RowPlace): void {
   const at = String(index);
   if (row.getAttribute('data-item-index') !== at) row.setAttribute('data-item-index', at);
+  if (before !== undefined) writeBefore(id, before);
   if (number === null) return;
   const button = row.querySelector('[data-testid="playlist-item"]');
   const says = String(number);

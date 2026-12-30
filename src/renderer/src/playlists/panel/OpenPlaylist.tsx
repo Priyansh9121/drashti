@@ -100,7 +100,7 @@ import {
 import type { Adding } from '../rows/adding';
 import { ComingRows, useComing } from '../rows/ComingRows';
 import { useComingNote } from '../../library/import/coming-store';
-import { NumbersBefore, SlideRow } from '../rows/SlideRow';
+import { DeckNumbers, SlideRow } from '../rows/SlideRow';
 import { PresentationPreparing, TrimPreparing } from '../rows/PreparingMark';
 import { slideRowAt, type SlideRowAt } from '../rows/slide-order';
 import { Notice } from '../../ui/dialogs/Notice';
@@ -901,11 +901,7 @@ function sameRow(was: PlaylistRowProps, now: PlaylistRowProps): boolean {
   return (Object.keys(now) as (keyof PlaylistRowProps)[]).every((k) => {
     if (was[k] === now[k] || k === 'index') return true;
     if (k === 'own') return was.own !== null && now.own !== null && sameRowAnywhere(was.own, now.own);
-    return (
-      k === 'slides' &&
-      was.slides[0]?.number === now.slides[0]?.number &&
-      sameSlidesAnywhere(was.slides, now.slides)
-    );
+    return k === 'slides' && sameSlidesAnywhere(was.slides, now.slides);
   });
 }
 
@@ -938,7 +934,7 @@ const sameDeck = (was: DeckSlidesProps, now: DeckSlidesProps): boolean =>
 
 /**
  * A presentation's slides under its name, a row each. A part of its own, so a row moved, put in or taken out draws no
- * slide of the decks below it again: their numbers alone, which count on from `NumbersBefore` (alpha.31).
+ * slide of the decks below it again: their numbers alone, which count on from `DeckNumbers` (alpha.31).
  */
 const DeckSlides = memo(function DeckSlides({
   slideFocusRef,
@@ -1372,7 +1368,7 @@ const PlaylistRow = memo(function PlaylistRow({
       {/* Its slides, a row each, under its name (Session 55); folded, none shows (each keeps its number). */}
       {group && <GroupNote row={group} waiting={waiting} />}
       {group && !group.folded && slides.length > 0 && (
-        <NumbersBefore value={(slides[0]?.number ?? 1) - 1}>
+        <DeckNumbers id={item.id} before={(slides[0]?.number ?? 1) - 1}>
           <DeckSlides
             slideFocusRef={slideFocusRef}
             slideMovesRef={slideMovesRef}
@@ -1391,7 +1387,7 @@ const PlaylistRow = memo(function PlaylistRow({
             isSlideLive={isSlideLive}
             isSlideNext={isSlideNext}
           />
-        </NumbersBefore>
+        </DeckNumbers>
       )}
     </li>
   );
@@ -1690,8 +1686,12 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const places = useMemo(
     () =>
       rows.map(({ item, index }) => {
-        const own = byItem.get(item.id)?.row;
-        return { id: item.id, index, number: own?.kind === 'item' ? own.number : null };
+        const own = byItem.get(item.id);
+        const first = own?.slides[0]?.number;
+        return {
+          ...{ id: item.id, index, number: own?.row?.kind === 'item' ? own.row.number : null },
+          ...(first === undefined ? {} : { before: first - 1 }),
+        };
       }),
     [rows, byItem],
   );

@@ -1,9 +1,20 @@
 import { OperatorSkeleton30 } from '../../operator/start/OperatorSkeleton';
-import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type {
   DragEvent as ReactDragEvent,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
+  ReactNode,
 } from 'react';
 import type { MediaBackground } from '../../../../shared/engine/state';
 import {
@@ -22,6 +33,7 @@ import { OversetMark, OversetWatch } from '../../render/letters/measure';
 import { Badge, LiveDot, MissingBadge } from '../../ui/drawing/Badge';
 import { liveInView, watchHand } from './live-in-view';
 import { rowPointer } from './point-ahead';
+import { beforeOf, followBefore } from './row-places';
 import { PreparingMark, preparingWords } from './PreparingMark';
 import { givenHandlers, rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
 import { cx } from '../../ui/drawing/cx';
@@ -180,6 +192,26 @@ export interface SlideRowProps {
 
 /** How many numbered rows stand before a deck in its playlist: its slides' numbers go on from there. */
 export const NumbersBefore = createContext(0);
+
+/**
+ * The same for an open playlist's deck `id`, as the list writes it (row-places.ts): at once where the deck is seen, and in
+ * a turn of its own elsewhere. A row taken out of a long playlist had the slides of every deck under it numbered anew in
+ * that press (alpha.33). `before`: as it was drawn, until the list has written.
+ */
+export function DeckNumbers({ id, before, children }: { id: string; before: number; children: ReactNode }) {
+  const follow = useCallback((changed: () => void) => followBefore(id, changed), [id]);
+  return (
+    <NumbersBefore
+      value={useSyncExternalStore(
+        follow,
+        () => beforeOf(id) ?? before,
+        () => before,
+      )}
+    >
+      {children}
+    </NumbersBefore>
+  );
+}
 
 /**
  * A slide's number, alone drawn again as its deck moves in the playlist: a row moved in a long one gives thousands of

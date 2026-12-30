@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
-import { type RowPlace, writePlaces } from './row-places';
+import { beforeOf, followBefore, type RowPlace, writePlaces } from './row-places';
 import { playlistRows, sameRowAnywhere } from './rows';
 
 /*
@@ -92,6 +92,37 @@ describe('the places of a long playlist’s rows', () => {
     ]);
     expect(rows[0]?.children[0]?.getAttribute('data-row-number')).toBeNull();
     expect(rows.map((r) => r.getAttribute('data-item-index'))).toEqual(['0', '1']);
+  });
+});
+
+describe('what a deck’s slides count on from', () => {
+  it('is told where the deck is seen before the picture, elsewhere soon after, and only as it changes', () => {
+    const rows = ids.map((id) => row(id, null));
+    const told: string[] = [];
+    const stops = ['r2', 'r1500'].map((id) => followBefore(id, () => told.push(id)));
+    const list = listOf(rows, 0);
+    const from = (more: number): RowPlace[] =>
+      ids.map((id, index) => ({
+        ...{ id, index, number: null },
+        ...(id === 'r2' || id === 'r1500' ? { before: index + more } : {}),
+      }));
+    writePlaces(list, from(0));
+    expect(told).toEqual(['r2']);
+    vi.runAllTimers();
+    expect([told, beforeOf('r2'), beforeOf('r1500')]).toEqual([['r2', 'r1500'], 2, 1500]);
+    writePlaces(list, from(0));
+    vi.runAllTimers();
+    expect(told).toHaveLength(2);
+    writePlaces(list, from(19));
+    expect([beforeOf('r2'), beforeOf('r1500')]).toEqual([21, 1500]);
+    vi.runAllTimers();
+    expect(beforeOf('r1500')).toBe(1519);
+    // Nothing is kept of a deck nobody shows.
+    for (const stop of stops) stop();
+    expect([beforeOf('r2'), beforeOf('r1500')]).toEqual([undefined, undefined]);
+    writePlaces(list, from(0));
+    vi.runAllTimers();
+    expect(beforeOf('r2')).toBeUndefined();
   });
 });
 
