@@ -482,7 +482,7 @@ export class PlaylistTrims {
 
   private async applyRequest(
     itemId: string,
-    { mediaId, kind, points }: RowTrimRequest,
+    { mediaId, kind, points, onOriginal }: RowTrimRequest,
     byOperator = false,
   ): Promise<RowTrimResult> {
     const row = this.deps.repo.row(itemId);
@@ -490,7 +490,7 @@ export class PlaylistTrims {
     if (kind !== undefined && kind !== row.kind) return changed(row.kind);
     const before = this.deps.repo.view(itemId);
     if (!before) return changed(row.kind);
-    if (row.kind === 'video') return this.applyVideo(row, before, points);
+    if (row.kind === 'video') return this.applyVideo(row, before, points, onOriginal);
     const markersChanged = JSON.stringify(points.markers) !== JSON.stringify(before.markers.markers);
     if (points.startMs === null && points.endMs === null && before.canReset && !markersChanged)
       return this.resetRow(row);
@@ -609,16 +609,26 @@ export class PlaylistTrims {
   }
 
   /** A video row's trim is its start and end points: its next press plays them, and what is up follows at once. */
-  private applyVideo(row: TrimSource, before: RowTrimView, points: MediaMarkers): RowTrimResult {
+  private applyVideo(
+    row: TrimSource,
+    before: RowTrimView,
+    points: MediaMarkers,
+    onOriginal = false,
+  ): RowTrimResult {
     const length = row.sourceLengthMs;
+    const start = points.startMs ?? 0;
     // The preview can read the last few milliseconds a length kept in centiseconds leaves out.
-    if (length !== null && ((points.startMs ?? 0) >= length || (points.endMs ?? 0) > length + 50))
+    if (
+      (points.endMs !== null && points.endMs <= start) ||
+      (length !== null && (start >= length || (points.endMs ?? 0) > length + 50))
+    )
       return {
         ok: false,
         message: 'Choose a start and end within the original video, with the end later.',
       };
     const ends = wholeEnds(points, length);
-    if (ends.startMs === before.markers.startMs && ends.endMs === before.markers.endMs)
+    const moves = onOriginal && row.mediaId !== row.sourceId;
+    if (!moves && ends.startMs === before.markers.startMs && ends.endMs === before.markers.endMs)
       return this.saveMarkers(row, ends);
     const edits = resetMarkerEdits(before.markers, points);
     if (ends.startMs === null && ends.endMs === null)

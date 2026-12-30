@@ -1032,6 +1032,26 @@ describe('trimming a playlist video: points on its row (alpha.33)', () => {
     expect(x.repo.view(x.itemId)).toMatchObject({ mediaId: 'original', markers: wider });
   });
 
+  it('puts a row on an earlier Drashti’s cut back on its original, its trim as it was, when its look is saved there', async () => {
+    const x = await setup('video');
+    const cut = oldCut(x);
+    const points = { ...NO_MARKERS, startMs: 500, endMs: 2500 };
+    expect(await x.service.apply(x.itemId, { mediaId: cut, points })).toEqual({ ok: true });
+    expect(x.repo.view(x.itemId)?.mediaId).toBe(cut);
+    expect(await x.service.apply(x.itemId, { mediaId: cut, points, onOriginal: true })).toEqual({ ok: true });
+    expect(x.repo.view(x.itemId)).toMatchObject({ mediaId: 'original', markers: points });
+  });
+
+  it('refuses a trim to nothing of a video that does not say its length', async () => {
+    const x = await setup('video');
+    db.prepare("UPDATE media SET duration_ms = NULL WHERE id = 'original'").run();
+    const nothing = { ...NO_MARKERS, endMs: 0 };
+    expect(await x.service.apply(x.itemId, { mediaId: 'original', points: nothing })).toMatchObject({
+      ok: false,
+    });
+    expect(x.repo.view(x.itemId)?.canReset).toBe(false);
+  });
+
   it('leaves the trim behind when the row’s file becomes another one (a followed folder’s changed file)', async () => {
     const x = await setup('video');
     expect(await x.service.apply(x.itemId, request)).toEqual({ ok: true });

@@ -30,6 +30,10 @@ export function partsTime({ h, m, s }: { h: string; m: string; s: string }, empt
   return Math.round((hours * 3600 + minutes * 60 + seconds) * 1000);
 }
 
+/** A time a step later or earlier, inside the file; one that does not say its length (0) has no end to stop at. */
+export const steppedTime = (ms: number, by: number, lengthMs: number) =>
+  Math.min(lengthMs > 0 ? lengthMs : Infinity, Math.max(0, ms + by));
+
 type Parts = ReturnType<typeof timeParts>;
 type TimeField = Parts & { ms: number; lengthMs: number };
 /**
@@ -70,7 +74,7 @@ export function TimeParts({
     setField(next);
     onChange(partsTime(next, emptyMs));
   };
-  const step = (by: number) => onChange(Math.min(lengthMs, Math.max(0, ms + by)));
+  const step = (by: number) => onChange(steppedTime(ms, by, lengthMs));
   const box = (key: 'h' | 'm' | 's', unit: string, name: string, one: number) => (
     <label className="flex items-center gap-1">
       <TextInput

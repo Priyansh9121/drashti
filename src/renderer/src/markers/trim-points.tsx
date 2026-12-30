@@ -28,6 +28,15 @@ export function trimTime(ms: number): string {
     .replace(/0{1,2}$/u, '')}`;
 }
 
+/** Why these times cannot be a trim, or null. A file may not say its length (null): it has no end to be past. */
+export function trimProblem({ startMs, endMs }: TrimEnds, durationMs: number | null): string | null {
+  const from = Math.max(0, startMs ?? 0);
+  const length = durationMs ?? Infinity;
+  return from >= length || (endMs ?? length) <= from || (endMs ?? 0) > length + 50
+    ? 'Choose an end after the start, both inside it.'
+    : null;
+}
+
 const goTo = (el: HTMLMediaElement, ms: number) => {
   el.currentTime = ms / 1000;
 };
@@ -64,7 +73,8 @@ export function useTrimPoints(
   };
   const setEnd = (ms: number | null) => {
     setBad((b) => ({ ...b, end: ms === null }));
-    if (ms !== null) setEnds((e) => ({ ...e, endMs: ms === durationMs ? null : ms }));
+    // Emptied, or taken back to 0, where the file does not say its length: its end.
+    if (ms !== null) setEnds((e) => ({ ...e, endMs: ms === (durationMs ?? 0) ? null : ms }));
   };
   const now = () => Math.round((player.current?.currentTime ?? 0) * 1000);
   // A paused seek updates the play head before the new frame is presented.
@@ -74,7 +84,6 @@ export function useTrimPoints(
   };
   const startHere = () => setStart(shownFrame());
   const endHere = () => setEnd(now());
-  const outside = (ms: number | null) => durationMs !== null && ms !== null && ms > durationMs + 50;
   return {
     ends,
     from,
@@ -82,13 +91,7 @@ export function useTrimPoints(
     setStart,
     setEnd,
     /** Why the times cannot be saved, or null. */
-    problem:
-      bad.start || bad.end
-        ? TRIM_TYPED
-        : durationMs !== null &&
-            (from >= durationMs || (ends.endMs ?? durationMs) <= from || outside(ends.endMs))
-          ? 'Choose an end after the start, both inside it.'
-          : null,
+    problem: bad.start || bad.end ? TRIM_TYPED : trimProblem(ends, durationMs),
     startMoved: bad.start || (ends.startMs ?? 0) !== (start.startMs ?? 0),
     endMoved: bad.end || ends.endMs !== start.endMs,
     put: (next: TrimEnds) => {

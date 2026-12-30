@@ -536,3 +536,56 @@ test('a cut an earlier Drashti made plays on, its window shows it in the origina
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the look of a row on a cut an earlier Drashti made is seen in that row: it plays its original, as long as before', async () => {
+  test.setTimeout(150_000);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-trim-look-'));
+  const first = await launchApp();
+  let app = first.app;
+  try {
+    let win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(dir, 'Placeholder look.mp4');
+    numberedVideo(file);
+    const [mediaId = ''] = await importAndGetIds(win, [file]);
+    const playlistName = 'Placeholder old look';
+    const { playlistId, rowId } = await makeVideoPlaylist(win, mediaId, playlistName);
+    await app.close();
+    const name = 'Placeholder look trimmed.mp4';
+    const cut = oldCut(first.userData, {
+      sourceId: mediaId,
+      name,
+      startMs: 1000,
+      endMs: 5000,
+      itemId: rowId,
+    });
+
+    app = (await relaunchApp(first.userData)).app;
+    win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await win.getByTestId('playlist-node').filter({ hasText: playlistName }).click();
+    expect(await items(win, playlistId)).toMatchObject([{ id: rowId, mediaId: cut.id }]);
+    const dialog = await openTrim(win, rowId);
+    await dialog.getByRole('button', { name: 'Picture', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Flip across' }).click();
+    await dialog.getByTestId('markers-save').click();
+    await expect.poll(() => items(win, playlistId)).toMatchObject([{ id: rowId, mediaId }]);
+    expect((await rowTrimOf(win, rowId))?.markers).toMatchObject({ startMs: 1000, endMs: 5000 });
+    // Its edited file is made, and the row shows it, between the same two times.
+    await expect(dialog.getByTestId('edit-video-status')).toHaveText('Ready for next showing', {
+      timeout: 60_000,
+    });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    await videoRow(win, rowId).click();
+    await expect
+      .poll(() => background(win))
+      .toMatchObject({ kind: 'media', clip: { startMs: 1000, endMs: 5000 } });
+    expect(await background(win)).not.toMatchObject({ mediaId });
+    expect(await background(win)).not.toMatchObject({ mediaId: cut.id });
+  } finally {
+    await app.close().catch(() => undefined);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

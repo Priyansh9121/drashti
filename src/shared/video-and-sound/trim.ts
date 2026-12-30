@@ -81,12 +81,15 @@ export interface RowTrimRequest {
   mediaId: string;
   kind?: TrimMediaKind;
   points: MediaMarkers;
+  /** A row on a cut an earlier Drashti made plays its original between these times from now on, though none changed. */
+  onOriginal?: true;
 }
 
 export const rowTrimRequestSchema: z.ZodType<RowTrimRequest> = z.object({
   mediaId: idSchema,
   kind: trimMediaKindSchema.optional(),
   points: mediaMarkersInputSchema,
+  onOriginal: z.literal(true).optional(),
 });
 
 export type RowTrimResult =

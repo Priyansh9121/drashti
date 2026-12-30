@@ -230,6 +230,8 @@ const SIMPLE_SECTIONS: readonly Section[] = ['Trim', 'More'];
 
 /** A recipe without its trim, which the window keeps by itself. */
 const lookOf = (recipe: VideoEditRecipe) => JSON.stringify({ ...recipe, trim: null });
+/** What of a recipe the hall sees and hears: all but the library's thumbnail. */
+const shownOf = (recipe: VideoEditRecipe) => lookOf({ ...recipe, thumbnailMs: null });
 const asKept = (markers: MediaMarkers | null) => JSON.stringify(markers?.markers ?? []);
 
 function Editor({
@@ -294,6 +296,8 @@ function Editor({
   const trimMoved = trim.startMoved || trim.endMoved;
   const lookChanged = lookOf(draft) !== lookOf(kept.recipe) || jpeg !== undefined;
   const markersChanged = asKept(sceneDraft) !== asKept(sceneBase);
+  /** These changes are the original's: a row on a cut an earlier Drashti made has them only once it plays the original. */
+  const leavesCut = row !== null && row.mediaId !== row.sourceId && shownOf(draft) !== shownOf(kept.recipe);
   const dirty = trimMoved || lookChanged || markersChanged || markerName.trim() !== '';
   const firstEnd = duration === null ? trim.ends.endMs : trim.to;
   // Part 1 is Start and End; the parts as Export clip… joins them, in time order, or why not.
@@ -389,6 +393,7 @@ function Editor({
       mediaId: at.mediaId,
       kind: 'video',
       points: { ...trim.ends, markers: sceneDraft?.markers ?? at.markers.markers },
+      ...(leavesCut ? { onOriginal: true as const } : {}),
     });
     if (!result.ok) return result.message;
     const now = await window.drashti.media.rowTrim(at.itemId);
@@ -449,11 +454,14 @@ function Editor({
     setSaving(true);
     setProblem(null);
     try {
-      const refused =
-        (row && (trimMoved || markersChanged) ? await saveRow(row) : null) ??
-        (!row || lookChanged || again || kept.state === 'failed'
-          ? await saveVideo(checked.data, again || kept.state === 'failed')
-          : null);
+      const part = () => (row && (trimMoved || markersChanged || leavesCut) ? saveRow(row) : null);
+      const look = () =>
+        !row || lookChanged || again || kept.state === 'failed'
+          ? saveVideo(checked.data, again || kept.state === 'failed')
+          : null;
+      // The look first: a row's new trim can have the edited file made anew, which is a newer edit than this window's. A
+      // row that must leave its cut does so first: refused while that cut is up, nothing is saved.
+      const refused = leavesCut ? ((await part()) ?? (await look())) : ((await look()) ?? (await part()));
       if (refused !== null) {
         setProblem(refused);
         return false;
