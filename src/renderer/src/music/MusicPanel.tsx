@@ -632,6 +632,7 @@ function Tracks({
             >
               <button
                 type="button"
+                data-puts-up
                 className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm disabled:opacity-50"
                 disabled={!t.playable}
                 aria-label={`Play from ${t.name}`}

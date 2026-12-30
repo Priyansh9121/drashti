@@ -144,6 +144,7 @@ export function WallpaperTileView({
       <button
         type="button"
         data-testid="wallpaper-tile"
+        data-puts-up=""
         data-tilt=""
         data-wallpaper-id={wallpaper.id}
         data-wallpaper-choice={picker ? '' : undefined}

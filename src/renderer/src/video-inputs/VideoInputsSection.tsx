@@ -59,6 +59,7 @@ function InputRow({
         type="button"
         draggable
         data-testid="video-input-show"
+        data-puts-up
         title={`Put “${input.name}” on the screens`}
         onFocus={onChoose}
         onClick={() => {

@@ -148,6 +148,27 @@ describe('a press on the button of an open menu', () => {
     note('click', button);
     expect(press(button, menuButtonNow()).click(button)).toBe(true);
   });
+  /** Rows that have a right-click menu, and change what the hall sees or hears by one click. */
+  const UP = import.meta.glob<string>(
+    [
+      '../../music/MusicPanel.tsx',
+      '../../video-inputs/VideoInputsSection.tsx',
+      '../../wallpapers/WallpapersPanel.tsx',
+    ],
+    { query: '?raw', import: 'default', eager: true },
+  );
+  it.each([
+    ['an audio playlist’s sound', 'music/MusicPanel.tsx', 'aria-label={`Play from ${t.name}`}'],
+    ['a video input', 'video-inputs/VideoInputsSection.tsx', 'data-testid="video-input-show"'],
+    ['a wallpaper', 'wallpapers/WallpapersPanel.tsx', 'data-testid="wallpaper-tile"'],
+  ])('%s is not put up by the press that shuts a menu', (_, file, mark) => {
+    const source = UP[`../../${file}`] ?? '';
+    const at = source.indexOf(mark);
+    expect(at).toBeGreaterThan(-1);
+    expect(source.slice(source.lastIndexOf('<button', at), source.indexOf('onClick', at))).toMatch(
+      /^\s+data-puts-up/mu,
+    );
+  });
   it('is another button’s own, another menu’s too: that one opens at the same press', () => {
     expect(press(new Part(false)).heard.size).toBe(0);
     vi.stubGlobal('Element', Part);

@@ -71,6 +71,18 @@ describe('the compact open playlist in the list column', () => {
     expect(html).toContain('data-queue-item="placeholder-audio"');
   });
 
+  it('says of a row whose one click puts it up that it does, so a press that shuts a menu never does (Menu.tsx)', () => {
+    data.state.items = [
+      media,
+      { id: 'placeholder-header', kind: 'header', label: 'Placeholder part' } as never,
+    ];
+    const html = renderToStaticMarkup(createElement(PlaylistQueue, { platform: 'darwin' }));
+    const tag = (id: string) => new RegExp(`<button[^>]*data-queue-item="${id}"[^>]*>`, 'u').exec(html)?.[0];
+    expect(tag('placeholder-audio')).toContain('data-puts-up');
+    expect(tag('placeholder-header')).toBeDefined();
+    expect(tag('placeholder-header')).not.toContain('data-puts-up');
+  });
+
   it('does not create a second slide surface or duplicate the middle’s item test IDs', () => {
     data.state.items = [media];
     const html = renderToStaticMarkup(createElement(PlaylistQueue, { platform: 'darwin' }));

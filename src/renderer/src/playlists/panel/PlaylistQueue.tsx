@@ -10,7 +10,7 @@ import { playlistIdentity } from '../../ui/drawing/identity-colours';
 import { plural } from '../../ui/drawing/text';
 import { useRowsDrawn } from '../../ui/lists/rows-drawn';
 import { afterDrag, dragKind, dragsOver, droppedIds, droppedPaths, hasFiles, startDrag } from '../rows/drag';
-import { clickCard } from '../rows/one-click';
+import { clickCard, goesUpOnClick } from '../rows/one-click';
 import { droppedItems, isRemoveKey } from './playlist-shared';
 import {
   addFromLibrary,
@@ -88,6 +88,8 @@ const QueueRow = memo(function QueueRow({
         type="button"
         draggable
         data-show-control
+        // As its card in the middle (OpenPlaylist.tsx): a press that shuts a menu never puts it up.
+        data-puts-up={goesUpOnClick(item) ? '' : undefined}
         data-queue-item={item.id}
         data-item-kind={item.kind}
         aria-current={shown ? 'true' : undefined}
