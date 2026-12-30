@@ -67,6 +67,7 @@ async function structuralMotionReady(win: Page): Promise<void> {
 interface PipelineEvent {
   name?: string;
   ph?: string;
+  ts?: number;
   args?: { desc?: string };
 }
 const startTrace = (app: ElectronApplication) =>
@@ -87,6 +88,23 @@ function pipelines(file: string): string[] {
   return trace.traceEvents
     .filter((event) => event.ph === 'X' && event.name === 'createGraphicsPipeline')
     .map((event) => event.args?.desc ?? 'unnamed pipeline');
+}
+
+/** Which operation each new kind came in, and whether the start had made it before (then the chip had let go of it). */
+function madeIn(first: string, warm: string): string[] {
+  const warmed = pipelines(warm);
+  const { traceEvents } = JSON.parse(readFileSync(first, 'utf8')) as { traceEvents: PipelineEvent[] };
+  const steps = traceEvents
+    .filter((event) => event.name?.startsWith('motionpanels:'))
+    .sort((a, b) => (a.ts ?? 0) - (b.ts ?? 0));
+  return traceEvents
+    .filter((event) => event.ph === 'X' && event.name === 'createGraphicsPipeline')
+    .map((event) => {
+      const step =
+        steps.filter((mark) => (mark.ts ?? 0) <= (event.ts ?? 0)).at(-1)?.name ?? 'before the first';
+      const desc = event.args?.desc ?? 'unnamed pipeline';
+      return `${step}: ${warmed.includes(desc) ? 'made at the start, let go since' : 'never made'} (${String(warmed.length)} at the start): ${desc}`;
+    });
 }
 
 function expectClearedEvenOddPipelines(file: string): void {
@@ -348,6 +366,8 @@ for (const scene of [
           );
         }
       }
+      if (pipelines(first).length > 0)
+        console.log(`MADE_IN ${scene.name}\n${madeIn(first, warm).join('\n')}`);
       expect(pipelines(first), 'first structural transitions made no new GPU pipeline').toEqual([]);
       // Prove coverage of the formerly missing kind even when this operation happens not to resume its pass.
       // This adds a warm-up assertion; the unfiltered zero-new-pipeline requirement above still covers every kind.
