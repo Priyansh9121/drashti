@@ -1131,10 +1131,8 @@ function WithHand({
 }) {
   const [on, setOn] = useState(false);
   useLayoutEffect(() => {
+    // Not taken back: it goes with its row, and 2,000 rows closed had each to say so.
     handRef.current = setOn;
-    return () => {
-      handRef.current = null;
-    };
   }, [handRef]);
   return always || on ? children() : null;
 }

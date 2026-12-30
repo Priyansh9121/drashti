@@ -86,8 +86,11 @@ export function watching31(
     watcher.observe(part);
     return () => {
       if (!watched.delete(part)) return;
-      watcher.unobserve(part);
-      if (watched.size > 0) return;
+      if (watched.size > 0) {
+        // Of a list that is gone whole, the last one ends the watcher for all.
+        if (root?.isConnected !== false) watcher.unobserve(part);
+        return;
+      }
       watcher.disconnect();
       lists.get(root)?.end?.();
       lists.delete(root);
