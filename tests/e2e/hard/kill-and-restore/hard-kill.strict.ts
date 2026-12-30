@@ -145,12 +145,22 @@ function wrongOnDisk(dir: string, backups: string): string[] {
   if (whole !== 'ok') wrong.push(`the library: ${String(whole)}`);
   if ((db.pragma('foreign_key_check') as unknown[]).length > 0)
     wrong.push('the library: a row points at nothing');
-  for (const m of db.prepare('SELECT name, path, sha256, bytes FROM media').all() as {
+  for (const m of db.prepare('SELECT name, path, sha256, bytes, missing, source_path FROM media').all() as {
     name: string;
     path: string;
-    sha256: string;
+    sha256: string | null;
     bytes: number;
+    missing: number;
+    source_path: string | null;
   }[]) {
+    // A file brought in has its row before its copy (alpha.33): killed meanwhile, the file it was given must be there,
+    // whole, for it plays from there and is copied at the next start.
+    if (m.path === '' && m.sha256 === null && m.missing === 0) {
+      const given = m.source_path;
+      if (given === null || !existsSync(given) || statSync(given).size !== m.bytes)
+        wrong.push(`media “${m.name}” is still to be copied, and what it was given is not there whole`);
+      continue;
+    }
     const file = join(dir, 'Media', m.path);
     if (!existsSync(file)) wrong.push(`media “${m.name}” has no file`);
     else {
@@ -475,10 +485,20 @@ test(`${String(ROUNDS)} kills at moments by chance (seed ${String(SEED)}): nothi
     await outputReady(await outputPage(app)).catch((error: unknown) => {
       say(`no picture on the screen: ${String(error).slice(0, 200)}`);
     });
-    const left = filesUnder(join(userData, 'Media')).filter((f) =>
-      /^\.(importing|converting|originals)/u.test(f),
-    );
-    if (left.length > 0) say(`left in the media folder: ${left.join(', ')}`);
+    // What the kill left still to be copied comes in by itself (alpha.33); once it has, nothing of it is left.
+    const coming = () =>
+      win.evaluate(() => (globalThis as PageGlobals).drashti.library.comingNotes().then((all) => all.length));
+    await expect.poll(coming, { message: 'files still to be copied', timeout: 60_000 }).toBe(0);
+    const leftovers = () =>
+      filesUnder(join(userData, 'Media')).filter((f) =>
+        /^\.(importing|converting|originals|coming)/u.test(f),
+      );
+    await expect
+      .poll(leftovers, { timeout: 10_000 })
+      .toEqual([])
+      .catch(() => {
+        say(`left in the media folder: ${leftovers().join(', ')}`);
+      });
     const lines = instanceLines(userData).filter((l) => l.includes('[error]'));
     if (lines.length > 0) say(`errors in the start's log: ${lines.map((l) => l.slice(0, 200)).join(' | ')}`);
     for (const text of await win.evaluate(() =>
