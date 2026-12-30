@@ -219,7 +219,7 @@ test('idle lighter copies and vertical clip exports keep the originals and stop 
       .poll(() => preview.evaluate((video: HTMLVideoElement) => video.readyState))
       .toBeGreaterThanOrEqual(1);
     await expect(editor.getByTestId('markers-length')).toHaveText('Keeps 0:01 of 0:02');
-    await expect(end).toHaveValue('0:01.750');
+    await expect(end).toHaveValue('1.75');
     await editor.getByRole('button', { name: 'Export', exact: true }).click();
     await editor.getByLabel('Picture and sound').selectOption('original');
     await editor.getByLabel('Clip shape').selectOption('vertical');

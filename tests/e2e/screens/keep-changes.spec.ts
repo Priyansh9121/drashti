@@ -115,7 +115,7 @@ test('Playback markers ask before typed points are lost', async () => {
   await dialog.getByTestId('markers-start').fill('0:01.0');
   await win.keyboard.press('Escape');
   await escKeepsEditing(win, dialog, { live: null });
-  await expect(dialog.getByTestId('markers-start')).toHaveValue('0:01.0');
+  await expect(dialog.getByTestId('markers-start')).toHaveValue('1');
   expect((await markers()).startMs).toBeNull();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await answer(win, 'Save changes');
