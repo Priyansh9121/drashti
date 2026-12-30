@@ -4,6 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  dropFiles,
   importAndGetIds,
   launchApp,
   letTimePass,
@@ -141,5 +142,54 @@ test('every video of the Media list has a real picture: black at its start, just
   } finally {
     await app.close().catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a video just brought in never shows the browser’s broken picture, also while somebody goes on working', async () => {
+  test.setTimeout(120_000);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-a33-lazy-new-'));
+  const { app } = await launchApp({ DRASHTI_TEST_NO_TEST_SLIDES: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(async () => {
+      await (globalThis as PageGlobals).drashti.playlists.create('Placeholder new videos', null, false);
+    });
+    await win.getByTestId('playlist-node').first().click();
+    const list = win.getByTestId('open-playlist');
+    await expect(list).toBeVisible();
+    // Every frame from here on: a picture that could not be loaded and is still drawn, two frames running.
+    await win.evaluate(() => {
+      const seen = { broken: 0 };
+      Object.assign(globalThis, { a33broken: seen });
+      let before = new Set<Element>();
+      const look = () => {
+        const now = new Set(
+          [...document.querySelectorAll('img')].filter(
+            (img) => img.hasAttribute('src') && img.complete && img.naturalWidth === 0,
+          ),
+        );
+        if ([...now].some((img) => before.has(img))) seen.broken += 1;
+        before = now;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await dropFiles(win, list, [film(join(dir, 'Placeholder new.mp4'), 0, 6)], { overlay: false });
+    await expect(list.getByTestId('playlist-item')).toHaveCount(1);
+    // Somebody goes on working: nothing is made ready meanwhile.
+    for (let n = 0; n < 12; n++) {
+      await win.mouse.move(300 + n * 20, 500);
+      await win.keyboard.press('Shift');
+      await letTimePass(win, 250, 'at work');
+    }
+    await expect(list.locator('img[data-media-id]').first()).toHaveAttribute('data-still', /^[1-9]\d*$/u, {
+      timeout: 30_000,
+    });
+    expect(
+      await win.evaluate(() => (globalThis as { a33broken?: { broken: number } }).a33broken?.broken),
+    ).toBe(0);
+  } finally {
+    await app.close().catch(() => undefined);
   }
 });
