@@ -436,8 +436,8 @@ export class StreamPipeline {
   private programSinceStart = false;
   /** A fresh source picture, rather than only sound or a repeated held picture. */
   private pictureSinceStart = false;
-  /** The drive has been asked for its room and has not answered yet. */
-  private askingRoom = false;
+  /** The recording whose drive has been asked for its room and has not answered yet: the next one's may be another. */
+  private askingRoom: string | null = null;
   private keepFree = 2 * 1024 ** 3;
   private recording: WorkerRecording = {
     state: 'off',
@@ -1244,10 +1244,10 @@ export class StreamPipeline {
       this.room(this.freeBytes(file));
       return;
     }
-    if (this.askingRoom) return;
-    this.askingRoom = true;
+    if (this.askingRoom === file) return;
+    this.askingRoom = file;
     void this.hooks.freeBytesLater(dirname(file)).then((free) => {
-      this.askingRoom = false;
+      if (this.askingRoom === file) this.askingRoom = null;
       if (this.recordFile && this.recording.file === file) this.room(free);
     });
   }

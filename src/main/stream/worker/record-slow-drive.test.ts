@@ -54,3 +54,31 @@ it('the worker never waits for a recording’s drive to say its room, and still 
   await vi.waitFor(() => expect(p.status().recording.state).toBe('off'));
   expect(p.status().recording.message).toContain('only 1.0 GB is free');
 });
+
+it('a drive that never answers does not hide the next one: the recording after it, on another drive, still stops as that fills', async () => {
+  dir = mkdtempSync(join(tmpdir(), 'drashti-slow-drive-'));
+  const answers: ((free: number) => void)[] = [];
+  const p = new StreamPipeline({
+    status: () => undefined,
+    log: () => undefined,
+    stallWatch: null,
+    freeBytesLater: () => new Promise((resolve) => answers.push(resolve)),
+  });
+  pipeline = p;
+  const everySecond = () => {
+    (p as unknown as { tick: () => void }).tick();
+  };
+  p.record(join(dir, 'Placeholder on a drive that hangs.mkv'), 2 * GB);
+  everySecond();
+  p.stopRecording();
+  p.record(join(dir, 'Placeholder on another.mkv'), 2 * GB);
+  everySecond();
+  expect(answers, 'each drive asked').toHaveLength(2);
+  // The first drive's word, come at last, says nothing of this one.
+  answers[0]?.(GB);
+  await Promise.resolve();
+  expect(p.status().recording.state).toBe('recording');
+  answers[1]?.(GB);
+  await vi.waitFor(() => expect(p.status().recording.state).toBe('off'));
+  expect(p.status().recording.message).toContain('only 1.0 GB is free');
+});
