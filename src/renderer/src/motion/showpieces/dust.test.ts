@@ -124,8 +124,12 @@ beforeEach(() => {
         readonly width: number,
         readonly height: number,
       ) {}
-      right = this.left + this.width;
-      bottom = this.top + this.height;
+      get right() {
+        return this.left + this.width;
+      }
+      get bottom() {
+        return this.top + this.height;
+      }
     },
   );
   vi.stubGlobal('CSS', { escape: (id: string) => id });
