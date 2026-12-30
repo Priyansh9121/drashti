@@ -28,7 +28,14 @@ const killer = new Worker(
 );
 if (from === 'start') killer.postMessage(Number(end));
 const say = (what: Record<string, unknown>) => {
-  writeSync(1, `${JSON.stringify({ ...what, at: Date.now() })}\n`);
+  const line = Buffer.from(`${JSON.stringify({ ...what, at: Date.now() })}\n`);
+  // A pipe takes 64 KB at most at once, and the order of a long list is more: the rest once there is room again.
+  for (let from = 0; from < line.length;)
+    try {
+      from += writeSync(1, line, from);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EAGAIN') throw error;
+    }
 };
 const random = chance(Number(seed) * 100_003 + Number(round));
 const until = (n: number) => Math.floor(random() * n);
