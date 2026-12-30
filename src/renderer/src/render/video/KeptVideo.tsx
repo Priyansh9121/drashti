@@ -49,6 +49,9 @@ export function KeptVideo({
     else v.addEventListener('loadeddata', first, { once: true });
     return () => {
       v.removeEventListener('loadeddata', first);
+      // Chromium keeps a video with a live stream for as long as that runs, gone from the page or not, and with it all
+      // of the window it was in: each change of Pro and Simple beside a camera's small picture left the old columns.
+      v.srcObject = null;
     };
   }, [stream]);
   useEffect(() => {
