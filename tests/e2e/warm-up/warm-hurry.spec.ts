@@ -255,7 +255,7 @@ test('a hall screen whose page is never idle still draws its warm-up whole, all 
   }
 });
 
-test('a hall screen whose warm-up’s pictures load only after its cap still paints every scene part-way before it draws the show, and Main’s log says so', async () => {
+test('a hall screen whose warm-up’s pictures load late still paints every scene part-way beside the show, and Main’s log says so', async () => {
   test.setTimeout(150_000);
   const { app, userData } = await launchApp({ ...WITH_A_CHIP, DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
@@ -266,12 +266,13 @@ test('a hall screen whose warm-up’s pictures load only after its cap still pai
     await setUpScreen(win);
     const out = await outputPage(app);
     await expect(out.locator(OUTPUT)).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
-    paintedEverything('a hall screen', await seenOf(out), { sliced: false, atOnce: true });
-    // Main's log: its end as ever (at its longest), then which path it took.
+    // Since alpha.33 it comes beside the show, in small lots, each waiting for its own pictures: no cap hurries it.
+    paintedEverything('a hall screen', await seenOf(out), { sliced: false, atOnce: false });
+    // Main's log: its end, whole.
     await expect
-      .poll(() => hallEnds(userData, /stopped at its longest, \d+\.\d s/u), { timeout: 15_000 })
+      .poll(() => hallEnds(userData, /drew everything in \d+\.\d s/u), { timeout: 15_000 })
       .toHaveLength(1);
-    expect(hurriedLines(userData), 'Main’s log: the rest of it drawn at once').toHaveLength(1);
+    expect(hurriedLines(userData), 'Main’s log: not hurried').toHaveLength(0);
     // Every scene drawn, so the stream's page opened now draws at once: its own would hold the hall's picture.
     await win.getByTestId('open-stream').click();
     const isStream = (p: Page) => p.url().includes('stream.html');
@@ -325,7 +326,7 @@ test('the stream page whose page is never idle still draws its warm-up whole, al
   }
 });
 
-test('the LIVE picture whose warm-up’s idle moments never come still paints every scene part-way before it draws the show', async () => {
+test('the LIVE picture whose warm-up’s idle moments never come still paints every scene part-way, beside the show', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp(WITH_A_CHIP);
   try {
@@ -337,7 +338,7 @@ test('the LIVE picture whose warm-up’s idle moments never come still paints ev
     // Its warm-up seen, then over (one that never drew anything has no last step: it lets go at once).
     await expect.poll(async () => (await seenOf(win)).steps.length, { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(win.locator(`${LIVE} [data-warm-up]`)).toHaveCount(0, { timeout: 60_000 });
-    paintedEverything('the LIVE picture', await seenOf(win), { sliced: true, atOnce: true });
+    paintedEverything('the LIVE picture', await seenOf(win), { sliced: false, atOnce: false });
   } finally {
     await app.close().catch(() => undefined);
   }

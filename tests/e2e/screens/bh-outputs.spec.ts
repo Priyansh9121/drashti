@@ -260,6 +260,8 @@ const warmUpBegun = (page: Page) =>
 
 /** A screen's page opened after a hall screen here warmed up draws the show this soon after its page began (ms). */
 const AT_ONCE_MS = 2500;
+/** A page with a warm-up of its own: over, or waiting while the film plays (alpha.33). */
+const WARMS = /^(?:warming|done)$/u;
 /** A Stage screen given the Audience job after a hall screen here warmed up: its scene undrawn this long at most (ms). */
 const STAGE_TO_AUDIENCE_UNSEEN_MS = 1000;
 
@@ -280,12 +282,12 @@ async function drawnAtOnce(page: Page, warmedBefore: boolean, what: string) {
       warmUpBegun: false,
       warmUp: 'not-needed',
     });
-    expect(values.showAfterMs, `${what}: ms from its page's start to the show`).not.toBeNull();
-    expect(
-      values.showAfterMs ?? Infinity,
-      `${what}: ms from its page's start to the show`,
-    ).toBeLessThanOrEqual(AT_ONCE_MS);
-  } else expect(values.warmUp, `${what}: its own warm-up, as before`).toBe('done');
+  } else expect(values.warmUp, `${what}: its own warm-up, beside the show`).toMatch(WARMS);
+  // Either way since alpha.33: a warm-up of its own comes beside the show, never before it.
+  expect(values.showAfterMs, `${what}: ms from its page's start to the show`).not.toBeNull();
+  expect(values.showAfterMs ?? Infinity, `${what}: ms from its page's start to the show`).toBeLessThanOrEqual(
+    AT_ONCE_MS,
+  );
   return values;
 }
 
@@ -324,7 +326,15 @@ async function oneAtATime(screens: { name: string; page: Page; warmUp: string }[
   const warmed = spans
     .filter((s) => s.warmUp === 'done')
     .sort((a, b) => (a.began ?? Infinity) - (b.began ?? Infinity));
-  expect(warmed.length, `${what}: one page warms up first`).toBeGreaterThanOrEqual(1);
+  // Beside the show since alpha.33, and not at all while a film plays: each page is there with the show, none waiting.
+  for (const s of spans) expect(s.shown, `${what}: ${s.name} drew the show`).not.toBeNull();
+  if (warmed.length === 0) {
+    expect(
+      spans.map((s) => s.warmUp),
+      `${what}: no page warms up over the film`,
+    ).toEqual(spans.map(() => 'warming'));
+    return spans;
+  }
   for (const s of warmed) {
     expect(s.began, `${what}: ${s.name}'s warm-up began`).not.toBeNull();
     expect(s.ended, `${what}: ${s.name}'s warm-up ended`).not.toBeNull();
@@ -339,7 +349,6 @@ async function oneAtATime(screens: { name: string; page: Page; warmUp: string }[
       ).toBeGreaterThanOrEqual(before.ended ?? Infinity);
   });
   const [firstWarmed] = warmed;
-  const firstEnd = firstWarmed?.ended ?? Infinity;
   if (firstWarmed?.how === 'drawn')
     expect(
       spans.map((s) => s.warmUp).sort(),
@@ -348,11 +357,6 @@ async function oneAtATime(screens: { name: string; page: Page; warmUp: string }[
   for (const s of spans.filter((x) => x.warmUp !== 'done')) {
     expect(s.warmUp, `${what}: ${s.name} drew at once`).toBe('not-needed');
     expect(s.began, `${what}: ${s.name}: no warm-up of its own`).toBeNull();
-    expect(s.shown, `${what}: ${s.name} drew the show`).not.toBeNull();
-    expect(
-      s.shown ?? -Infinity,
-      `${what}: ${s.name} drew the show only after the first warm-up ended`,
-    ).toBeGreaterThanOrEqual(firstEnd);
   }
   return spans;
 }
@@ -500,9 +504,11 @@ test('a second hall screen opened while the first still warms up, and the stream
     const from = Date.now();
     const firstId = await setUpScreen(win, 'Main Hall', 1);
     const first = await pageOf(app, firstId, 'Main Hall');
-    // Asked for while the first's page has not drawn the show yet: its fonts or its warm-up still to come.
+    // Asked for while the first's warm-up is still to come: beside its show since alpha.33.
     const firstWhenAsked = await said(first);
-    expect(firstWhenAsked?.fonts, 'Main Hall still warming as Side Hall is asked for').toBe('loading');
+    expect(firstWhenAsked?.warmUp, 'Main Hall still warming as Side Hall is asked for').not.toMatch(
+      /^(?:done|not-needed|skipped)$/u,
+    );
     const secondAt = Date.now();
     const secondId = await setUpScreen(win, 'Side Hall', 2);
     const second = await pageOf(app, secondId, 'Side Hall');
@@ -741,7 +747,9 @@ test('a hall screen moved to another display and back while a video plays, and a
         STAGE_TO_AUDIENCE_UNSEEN_MS,
       );
     } else
-      expect(values.warmUp, 'Side Stage turned to the audience: its own warm-up, as before').toBe('done');
+      expect(values.warmUp, 'Side Stage turned to the audience: its own warm-up, beside the show').toMatch(
+        WARMS,
+      );
     expect(openOutputs(app), 'two windows: Main Hall and Side Stage').toHaveLength(2);
   } finally {
     evidence('warm-ups', { log: warmUpLines(userData) });
