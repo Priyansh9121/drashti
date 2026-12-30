@@ -304,7 +304,7 @@ for (const mode of AGAIN ? [] : MODES)
     let otherJob = 0;
     let givenBack = 0;
     let slowest = 0;
-    const until = Date.now() + MINUTES * 60_000;
+    let until = Date.now() + MINUTES * 60_000;
     // Its Drashti lives as long as the walk does; one that cannot go on is taken away and another started.
     while (Date.now() < until) {
       const [width, height] = pick(SIZES);
@@ -322,7 +322,9 @@ for (const mode of AGAIN ? [] : MODES)
       rests.push(its);
       const rest = async () => {
         steps.push({ do: 'rest' });
+        const waited = child.waited;
         its.push(await child.rest());
+        until += child.waited - waited;
       };
       let modalFor = 0;
       let since = 0;

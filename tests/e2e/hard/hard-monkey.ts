@@ -296,6 +296,9 @@ function countTimers(): void {
   );
 }
 
+/** Whether LIVE's own unseen warm-up is being drawn now. */
+const warmsLive = () => document.querySelector('[data-testid="live-preview"] [data-warm-up]') !== null;
+
 /** What the window is like now. */
 const look = (page: Page) =>
   page.evaluate((controls) => {
@@ -1849,6 +1852,9 @@ export class Child {
 
   // ---- nothing left behind ----------------------------------------------------------------------------------------
 
+  /** How long the rests waited for LIVE's own warm-up: no part of the walk's time (ms). */
+  waited = 0;
+
   /** Everything put away and still: what is left in the window and the hall, counted. */
   async rest(): Promise<Record<string, number>> {
     const { start } = this;
@@ -1896,6 +1902,13 @@ export class Child {
       // press (render/warm-up/hands-off.ts), once for each time LIVE came.
       const waiting = () => page.evaluate(() => (globalThis as Watched).a31Hard?.timeouts.size ?? 0);
       await this.until(async () => (await waiting()) <= 4, 12_000);
+      // Nor is LIVE's own warm-up, beside the show since alpha.33: it goes on only once nobody has pressed for five seconds,
+      // so a walk's lasted from rest to rest, with some 550 listeners in its four places. Over, it leaves none of them.
+      if (page === this.win) {
+        const began = Date.now();
+        await this.until(async () => !(await page.evaluate(warmsLive)), 120_000);
+        this.waited += Date.now() - began;
+      }
       await cdp.send('HeapProfiler.collectGarbage');
       const dom = await cdp.send('Memory.getDOMCounters');
       const heap = await cdp.send('Runtime.getHeapUsage');
