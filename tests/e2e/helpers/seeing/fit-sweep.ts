@@ -63,6 +63,8 @@ export async function sizeWindow(
       const target = windows.find((window) => window.webContents.getURL() === href);
       if (!target?.webContents.getURL().includes(part))
         return { ok: false, urls: windows.map((window) => window.webContents.getURL()) };
+      // On a small display it opens filling it (alpha.33), and would stay so.
+      if (target.isMaximized()) target.unmaximize();
       target.setContentSize(want.width, want.height);
       return { ok: true, href: target.webContents.getURL() };
     },
