@@ -11,6 +11,7 @@ import {
   chooseMenuItem,
   importAndGetIds,
   launchApp,
+  letTimePass,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -60,6 +61,9 @@ test('with a tooltip open the window passes the accessibility checks, and the to
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
+  // The computer's own pointer, wherever it lies, is told to a window just opened, once: come after the hover below, it
+  // took the mouse off the key before its card was up (30 Dec 2026; sound-rails.spec.ts).
+  await letTimePass(win, 1500, 'the computer’s own pointer has been told to the new window');
   // The mouse has the bar's card, a picture of what the key's own words say (alpha.31); the keyboard the tip.
   await win.getByTestId('open-stream').hover();
   await expect(win.getByTestId('top-card')).toContainText('Off air');
