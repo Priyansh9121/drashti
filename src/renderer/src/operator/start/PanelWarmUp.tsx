@@ -444,11 +444,12 @@ export function PanelKindKeeper() {
         data-chip-warm-up=""
         className="pointer-events-none absolute top-1 left-16 block h-4 w-8 overflow-hidden will-change-transform"
       >
-        <span className="absolute inset-[2px]" style={move}>
+        {/* Cut at its own edges: the shade's faintest one stood out over the cover's, and moved there every 5 s. A lower
+            box's shade is of another kind, and the panel's was made anew as it opened. */}
+        <span className="absolute inset-[2px] overflow-hidden" style={move}>
           <span className="absolute inset-x-0 top-0 h-1" style={{ background: MANY_STOPS }} />
           <span
-            // One pixel high: of three, the shade's faintest edge stood out over the cover's, and moved there every 5 s.
-            className="absolute top-[-23px] left-1.5 h-px w-4"
+            className="absolute -top-6 left-1.5 h-[3px] w-4"
             style={{ boxShadow: '0 28px 4px #3c4a5a' }}
           />
         </span>
