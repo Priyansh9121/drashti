@@ -217,7 +217,7 @@ test('a menu grows out of its own button, its first row pressed at once, and fol
     // What is round it steps back, its button does not; and no place is kept clear for the menu, which stands above that:
     // it was seen as a bright box round the menu until it was as large.
     expect(
-      await win.locator('[data-answer-layer="stage"]').evaluate(
+      await win.locator('[data-answer-layer="stage"] > span').evaluate(
         (dim, { menu, button }) => {
           const [, cut = ''] = /"(.+)"/u.exec(getComputedStyle(dim).clipPath) ?? [];
           const pen = new OffscreenCanvas(1, 1).getContext('2d');
