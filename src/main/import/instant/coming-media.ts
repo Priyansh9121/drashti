@@ -82,6 +82,8 @@ export interface ComingFilesDeps {
   write(write: () => void): Promise<void>;
   /** An import of these files by itself, said to nobody. */
   importFiles(paths: string[], options: ImportOptions): void;
+  /** Whether an import that has not begun yet was asked for with this very file. */
+  waits?(path: string): boolean;
   freeBytes(): number;
   /** Whether a file is on the screens or heard now. */
   up(mediaId: string): boolean;
@@ -100,6 +102,10 @@ export interface ComingFilesDeps {
 
 const same = (s: Stats, e: Pick<Entry, 'bytes' | 'mtimeMs'>) =>
   s.isFile() && s.size === e.bytes && s.mtimeMs === e.mtimeMs;
+
+/** Whether an import of these files comes to it: by its own place, or by Drashti's clone of it. */
+const isGiven = (e: Entry, given: ReadonlySet<string>) =>
+  given.has(e.source) || (e.held !== null && given.has(e.held));
 
 export class ComingFiles {
   private readonly entries = new Map<string, Entry>();
@@ -236,14 +242,8 @@ export class ComingFiles {
   /** The row a file given again has; null where it is to have a new one. */
   private async again(e: Entry): Promise<Looked | null> {
     const row = this.view(e);
-    if (!row) {
-      // Its row was deleted meanwhile: given again, it is a new file. Up still, the one deleted plays on.
-      if (this.deps.up(e.id)) return null;
-      this.entries.delete(e.id);
-      await this.write(() => this.repo.drop([e.id]));
-      await this.over(e, null);
-      return null;
-    }
+    // Its row was deleted meanwhile: given again, it is a new file. The one deleted goes on, for its Undo.
+    if (!row) return null;
     // Its copy is in, though its import has others to bring in yet: the file there may be another by now.
     const now = this.repo.state(e.id);
     if (now.is === 'in') {
@@ -257,9 +257,15 @@ export class ComingFiles {
     if (e.held) {
       // Saved again since its clone was made: that row goes on from the clone, and the file there now is a new one.
       e.source = e.held;
+      // The imports that wait know the file by its own place: they bring in the new one.
+      if (e.run === null) this.bringIn([e]);
       return null;
     }
+    // An import that goes on may have read it as it was: that row is what it read.
+    if (e.run !== null) return null;
     if (!(await this.write(() => this.repo.renew(e.id, s.size)))) return { row };
+    // Its copy came in just before.
+    if (this.repo.state(e.id).is === 'in') return null;
     Object.assign(e, { bytes: s.size, mtimeMs: s.mtimeMs, state: 'coming', note: null, again: 0 });
     this.say();
     return { row: { ...row, note: null } };
@@ -313,9 +319,7 @@ export class ComingFiles {
   /** The files on their way an import of `paths` will come to, for its process. */
   async forRun(runId: string, paths: readonly string[]): Promise<ComingFile[]> {
     const given = new Set(paths.map((p) => resolve(p)));
-    const mine = [...this.entries.values()].filter(
-      (e) => given.has(e.source) || (e.held !== null && given.has(e.held)),
-    );
+    const mine = [...this.entries.values()].filter((e) => isGiven(e, given));
     // Its clone is a moment's work, and the import reads that rather than a file that may go.
     for (const e of mine) await e.cloning;
     for (const e of mine) e.run = runId;
@@ -431,13 +435,16 @@ export class ComingFiles {
         e.note = NOT_COPIED;
       }
     }
+    let dropped: Entry[] = [];
     if (bad.length + drop.length > 0)
       await this.write(() => {
         for (const [e, format] of bad) this.repo.unreadable(e.id, format);
-        this.repo.drop(drop.map((e) => e.id));
+        // One given again meanwhile keeps its row, for the import asked for then.
+        dropped = drop.filter((e) => !this.deps.waits?.(e.source));
+        this.repo.drop(dropped.map((e) => e.id));
       });
-    for (const e of drop) await this.over(e, null);
-    if (drop.length + bad.length > 0) this.deps.changed();
+    for (const e of dropped) await this.over(e, null);
+    if (dropped.length + bad.length > 0) this.deps.changed();
     this.say();
     // The import's process may have stopped at one of them: each by itself, so it takes no other with it again.
     if (items.length === 0) for (const e of retry) this.bringIn([e]);
@@ -448,7 +455,7 @@ export class ComingFiles {
   /** A run that ended with no report: cancelled, perhaps before it began, or its process stopped. */
   async unfinished(runId: string, paths: readonly string[], cancelled: boolean): Promise<void> {
     const given = new Set(paths.map((p) => resolve(p)));
-    for (const e of this.entries.values()) if (e.run === null && given.has(e.source)) e.run = runId;
+    for (const e of this.entries.values()) if (e.run === null && isGiven(e, given)) e.run = runId;
     await this.settle(runId, [], cancelled);
   }
 

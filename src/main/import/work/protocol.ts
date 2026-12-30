@@ -43,6 +43,8 @@ export interface StartMessage {
   mediaIds?: string[];
   /** Files of this import that have their rows already. */
   coming?: ComingFile[];
+  /** When it was asked for (an ISO time): a file deleted since stays deleted. */
+  askedAt?: string;
   /** The library database (already migrated by the main process). */
   dbFile: string;
   mediaDir: string;

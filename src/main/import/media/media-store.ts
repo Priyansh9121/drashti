@@ -780,6 +780,8 @@ export class MediaStore {
     source: MediaSource,
     /** The row it has had since it was given (instant/coming-media.ts). */
     coming?: string,
+    /** When its import was asked for: one deleted since then stays deleted. */
+    askedAt?: string,
   ): Extract<MediaImportResult, { mediaId: string }> {
     const own =
       coming !== undefined &&
@@ -797,7 +799,12 @@ export class MediaStore {
             { name: string; path: string | null } | undefined);
     // Its name since it was given: read from Drashti's own clone, the file is called by the row's id.
     if (row && !isHashName(staged.name)) staged.name = row.name;
-    const result = this.addStagedMedia(staged, row?.path ? { ...source, path: row.path } : source, own);
+    const result = this.addStagedMedia(
+      staged,
+      row?.path ? { ...source, path: row.path } : source,
+      own,
+      askedAt,
+    );
     // In the library already, under another row: everything given the new one uses that, what is up included (its
     // address goes on by the merge's own record).
     if (own !== null && result.mediaId !== own) {
@@ -810,7 +817,8 @@ export class MediaStore {
         this.db
           .prepare(
             `UPDATE media SET (look, playback, even_loudness, deleted_at) =
-               (SELECT look, playback, even_loudness, deleted_at FROM media WHERE id = ?) WHERE id = ?`,
+               (SELECT look, playback, even_loudness, CASE WHEN deleted_at IS NOT NULL
+                  THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') END FROM media WHERE id = ?) WHERE id = ?`,
           )
           .run(own, result.mediaId);
       recordMediaRepoint(this.db, own, result.mediaId);
@@ -836,6 +844,7 @@ export class MediaStore {
     staged: StagedMedia,
     source: MediaSource,
     own: string | null,
+    askedAt?: string,
   ): Extract<MediaImportResult, { mediaId: string }> {
     const existing = this.bySha(staged.sha256);
     const height = staged.maxHeight === undefined ? {} : { maxHeight: staged.maxHeight };
@@ -869,15 +878,18 @@ export class MediaStore {
           probe: copy.probe,
           ...height,
         };
+      // The same file given twice, and deleted before the second import came to it, is not brought back by that.
+      const notSince = own === null && source.kind === 'media' ? (askedAt ?? null) : null;
       // Deleted from the library (Session 26a), its file perhaps gone for good: brought back to life,
       // everywhere that still pointed at it, but as a new item (alpha.33): this file's name, and nothing of what was
       // set on the one deleted. One a deck brings back in itself keeps the name the operator knew it by.
       const revived =
         this.db
           .prepare(
-            'UPDATE media SET deleted_at = NULL, path = ?, missing = 0 WHERE id = ? AND deleted_at IS NOT NULL',
+            `UPDATE media SET deleted_at = NULL, path = ?, missing = 0
+              WHERE id = ? AND deleted_at IS NOT NULL AND (? IS NULL OR deleted_at <= ?)`,
           )
-          .run(staged.rel, existing.id).changes > 0;
+          .run(staged.rel, existing.id, notSince, notSince).changes > 0;
       if (revived)
         makeFresh(
           this.db,

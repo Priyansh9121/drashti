@@ -141,6 +141,7 @@ describe('ImportService', () => {
         runId: w?.runId,
         paths: ['/lyrics'],
         options: { onConflict: 'skip' },
+        askedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/u) as unknown,
         dbFile: '/data/drashti.sqlite',
         mediaDir: '/data/Media',
         userDataDir: '/data',

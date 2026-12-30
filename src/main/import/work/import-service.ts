@@ -45,7 +45,16 @@ export interface ImportServiceDeps {
   spawn(): WorkerProcess;
   worker: Omit<
     StartMessage,
-    'type' | 'job' | 'runId' | 'paths' | 'options' | 'mediaIds' | 'coming' | 'playsHevc' | 'hevcKinds'
+    | 'type'
+    | 'job'
+    | 'runId'
+    | 'paths'
+    | 'options'
+    | 'mediaIds'
+    | 'coming'
+    | 'askedAt'
+    | 'playsHevc'
+    | 'hevcKinds'
   >;
   /**
    * Whether this computer plays HEVC video (Session 51), as the operator window says once it has opened: each
@@ -131,6 +140,8 @@ interface Job {
   follow?: RunFollower;
   job: 'import' | 'relink';
   runId: string;
+  /** When it was asked for (an ISO time). */
+  askedAt: string;
   paths: string[];
   options: ImportOptions;
   mediaIds?: string[];
@@ -205,8 +216,10 @@ export class ImportService {
     options: ImportOptions = {},
     signal?: AbortSignal,
     follow?: RunFollower,
+    /** A file deleted since then stays deleted. */
+    askedAt = new Date().toISOString(),
   ): Promise<ImportResult> {
-    return this.enqueue({ job: 'import', paths, options, follow }, signal);
+    return this.enqueue({ job: 'import', paths, options, follow, askedAt }, signal);
   }
 
   /**
@@ -266,7 +279,7 @@ export class ImportService {
 
   /** Look for missing media in a folder (all missing items, or just these). */
   relink(folder: string, mediaIds?: string[]): Promise<ImportResult> {
-    return this.enqueue({ job: 'relink', paths: [folder], options: {}, mediaIds });
+    return this.enqueue({ job: 'relink', paths: [folder], options: {}, mediaIds, askedAt: '' });
   }
 
   private enqueue(work: Omit<Job, 'runId' | 'resolve'>, signal?: AbortSignal): Promise<ImportResult> {
@@ -286,6 +299,11 @@ export class ImportService {
   /** The page takes a run off its line that ends with no last word of its own: never started, or its worker gone. */
   private sayOver(runId: string): void {
     this.deps.onProgress({ runId, phase: 'finished', done: 0, total: 0, current: null });
+  }
+
+  /** Whether a run that waits its turn was asked for with this very file. */
+  waitsFor(path: string): boolean {
+    return this.queue.some((j) => j.job === 'import' && j.paths.includes(path));
   }
 
   /** Stop a run: a waiting one never starts; a running one stops after the file it is on. */
@@ -660,6 +678,7 @@ export class ImportService {
         options: job.options,
         ...(job.mediaIds ? { mediaIds: job.mediaIds } : {}),
         ...(coming.length > 0 ? { coming } : {}),
+        askedAt: job.askedAt,
         ...this.deps.worker,
         ...(this.deps.baker ? { baker: this.deps.baker() } : {}),
         ...(playsHevc === undefined ? {} : { playsHevc }),

@@ -238,6 +238,7 @@ async function start(message: StartMessage): Promise<void> {
             onAir,
             wide,
             ...(message.coming?.length ? { coming: message.coming } : {}),
+            ...(message.askedAt === undefined ? {} : { askedAt: message.askedAt }),
             ...(message.options.automatic
               ? {
                   onCame: () => {

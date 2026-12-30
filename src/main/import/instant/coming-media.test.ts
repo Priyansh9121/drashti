@@ -41,6 +41,8 @@ let back: string[];
 let notes: ComingNote[];
 let coming: ComingFiles;
 let cleared: Promise<void>;
+/** Files an import that has not begun was asked for with. */
+let waits: Set<string>;
 /** While set, a write waits for it (an import that writes). */
 let turn: Promise<void> | null;
 
@@ -54,6 +56,7 @@ const make = () =>
     },
     importFiles: (paths, options) => void asked.push({ paths, options }),
     freeBytes: () => free,
+    waits: (path) => waits.has(path),
     up: (id) => up.has(id),
     changed: () => undefined,
     said: (all) => void (notes = all),
@@ -70,6 +73,7 @@ beforeEach(() => {
   db = openDatabase(':memory:');
   [up, free, asked, gone, back, notes] = [new Set(), 1024 ** 4, [], [], [], []];
   cleared = Promise.resolve();
+  waits = new Set();
   turn = null;
   coming = make();
 });
@@ -85,7 +89,10 @@ const picture = (name: string, words = name, at = 'Stick') => {
   writeFileSync(path, Buffer.concat([PNG, Buffer.from(words)]));
   return path;
 };
-const bring = async (paths: string[], more: { freeBytes?: number; isCancelled?: () => boolean } = {}) => {
+const bring = async (
+  paths: string[],
+  more: { freeBytes?: number; isCancelled?: () => boolean; askedAt?: string } = {},
+) => {
   const runId = randomUUID();
   const media = new MediaStore(db, { dir: join(dir, 'Media'), freeBytes: () => more.freeBytes ?? 1024 ** 4 });
   const run = await runImport({
@@ -96,6 +103,7 @@ const bring = async (paths: string[], more: { freeBytes?: number; isCancelled?: 
     options: {},
     coming: await coming.forRun(runId, paths),
     ...(more.isCancelled ? { isCancelled: more.isCancelled } : {}),
+    ...(more.askedAt === undefined ? {} : { askedAt: more.askedAt }),
   });
   await coming.settle(runId, new ImportRepo(db).report(runId)?.items ?? [], run.status === 'cancelled');
   return run;
@@ -235,6 +243,77 @@ describe('a file given to Drashti', () => {
     const second = await one(path);
     expect(second.id).not.toBe(first.id);
     expect(await read(second.id)).toEqual({ status: 200, words: 'two' });
+  });
+
+  /** A clone of it, as a Mac makes one of a large file. */
+  const cloned = async (path: string) => {
+    const row = await one(path);
+    const held = join(dir, 'Media', '.coming', `${row.id}.png`);
+    mkdirSync(join(dir, 'Media', '.coming'), { recursive: true });
+    writeFileSync(held, readFileSync(path));
+    coming.stop();
+    coming = make();
+    await coming.start();
+    await expect.poll(() => asked.length).toBe(1);
+    asked = [];
+    return { row, held };
+  };
+
+  it('saved and given again before its import began has the first brought in from its clone by itself', async () => {
+    const path = picture('Placeholder.png', 'as it was');
+    const { held } = await cloned(path);
+    writeFileSync(path, Buffer.concat([PNG, Buffer.from('as it is now')]));
+    await one(path);
+    await expect.poll(() => asked.map((a) => a.paths)).toEqual([[held]]);
+  });
+
+  it('whose import from its clone is cancelled before it began goes', async () => {
+    const { held } = await cloned(picture('Placeholder.png'));
+    await coming.unfinished(randomUUID(), [held], true);
+    expect(media().list()).toEqual([]);
+    expect(coming.views()).toEqual([]);
+  });
+
+  it('given twice, the first import cancelled, keeps its row for the second', async () => {
+    const path = picture('Placeholder.png');
+    const row = await one(path);
+    await one(path);
+    waits.add(path);
+    await bring([path], { isCancelled: () => true });
+    expect(media().list()).toMatchObject([{ id: row.id }]);
+    waits.clear();
+    await bring([path]);
+    expect(media().file(row.id)?.sha256).toMatch(/^[0-9a-f]{64}$/u);
+  });
+
+  it('given twice and deleted before the second import came to it stays deleted', async () => {
+    const path = picture('Placeholder.png');
+    const row = await one(path);
+    await one(path);
+    const askedAt = new Date(Date.now() - 1000).toISOString();
+    await bring([path], { askedAt });
+    new MediaRemoval(db, { onScreens: () => new Set() }).remove([row.id]);
+    await bring([path], { askedAt });
+    expect(media().list()).toEqual([]);
+    // Asked for since, it is back.
+    await bring([path], { askedAt: new Date(Date.now() + 1000).toISOString() });
+    expect(media().list()).toHaveLength(1);
+  });
+
+  it('deleted on its way and given again: Undo has the place it had in a playlist back', async () => {
+    const path = picture('Placeholder.png');
+    const row = await one(path);
+    const playlists = new PlaylistRepo(db);
+    const list = playlists.create('Placeholder', null, false) ?? '';
+    playlists.addItems(list, null, [{ kind: 'media', mediaId: row.id }]);
+    const removals = new MediaRemoval(db, { onScreens: () => new Set() });
+    removals.remove([row.id]);
+    await one(path);
+    await bring([path]);
+    await bring([path]);
+    expect(removals.restore([row.id])).toEqual([row.id]);
+    expect(playlists.itemsOf(list)).toMatchObject([{ missing: false }]);
+    expect(media().list()).toHaveLength(1);
   });
 
   it('that is up and deleted, given again, plays on', async () => {

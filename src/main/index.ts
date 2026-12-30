@@ -7035,6 +7035,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
 
   let rowsGiven: Promise<void> = Promise.resolve();
+  /** The files whose rows are given now, their import not asked for yet. */
+  const beingGiven = new Set<readonly string[]>();
   /** From a file's row given to it there in a playlist, on a busy older computer. */
   const ROWS_DRAWN_MS = 150;
   const importPaths = async (rawPaths: unknown, rawOptions: unknown): Promise<ImportResult> => {
@@ -7048,6 +7050,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const simpleOptions = { ...SIMPLE_IMPORT, maxVideoHeight: options.data.maxVideoHeight };
     // Their rows first, a moment's work; each import begins in the order it was asked for. The start of its process
     // holds Main for a moment too, and so comes once the window has them in its lists.
+    beingGiven.add(asked.paths);
     const rows = rowsGiven.then(async () => {
       const given = await coming?.take(asked.paths, (rows) => {
         sendToOperator(IPC.library.coming, { rows, notes: coming?.views() ?? [] });
@@ -7059,7 +7062,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       () => undefined,
     );
     await rowsGiven;
-    const result = await imports.start(asked.paths, mode === 'simple' ? simpleOptions : options.data);
+    const run = imports.start(asked.paths, mode === 'simple' ? simpleOptions : options.data);
+    beingGiven.delete(asked.paths);
+    const result = await run;
     // What became of the rows given ahead is written before the window hears that it is over.
     await coming?.settled;
     return result;
@@ -9832,10 +9837,12 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     mediaDir,
     write: (write) => smartWrite({ signal: new AbortController().signal, allowed: () => !quitting }, write),
     importFiles: (paths, options) => {
-      void imports.start(paths, options).then((result) => {
+      // By itself it finishes its own rows, and never brings back one deleted.
+      void imports.start(paths, options, undefined, undefined, '').then((result) => {
         if (result.ok) importNotice({ runId: result.run.id });
       });
     },
+    waits: (path) => imports.waitsFor(path) || [...beingGiven].some((paths) => paths.includes(path)),
     freeBytes: () => diskFreeBytes(mediaDir),
     up: (mediaId) => mediaUpNow(engine.drawn).has(mediaId),
     changed: () => {

@@ -230,6 +230,8 @@ export interface PipelineContext {
   wide?: () => Promise<boolean>;
   /** Files that have their rows already, and play from where they lie (instant/coming-media.ts). */
   coming?: readonly ComingFile[];
+  /** When this import was asked for (an ISO time): it may have waited behind others. */
+  askedAt?: string;
   /** Told as files are in the library, with what the report says of each: a followed folder's join one by one. */
   onCame?: () => void;
   /** Free space on a folder's disk, as a deck's bake sees it (tests only; default: the disk's own). */
@@ -2252,6 +2254,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           stage.staged,
           { kind: 'media', path: file.path },
           comingOf(file)?.id,
+          ctx.askedAt,
         );
         const item: NewImportItem = {
           sourcePath: where.sourcePath,
