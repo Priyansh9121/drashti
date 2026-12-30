@@ -117,9 +117,9 @@ async function nothingLeft(page: Page): Promise<void> {
         ]
           .map((node) => node.dataset['answerLayer'] ?? Object.keys(node.dataset).join(' '))
           .filter((name) => name !== 'stage' || !document.querySelector('[data-console-choice-menu]')),
-        // LIVE's own warm-up, unseen under its show for a while after the start (alpha.33), is no answer's.
+        // The window's own warm-up, unseen for a while after the start (alpha.33), is no answer's.
         held: [...document.querySelectorAll<HTMLElement>('[style*="will-change"]')].filter(
-          (part) => !part.closest('[data-testid="live-preview"] [data-warm-up]'),
+          (part) => !part.closest('[data-warm-up], [data-chip-warm-up]'),
         ).length,
       })),
     )
