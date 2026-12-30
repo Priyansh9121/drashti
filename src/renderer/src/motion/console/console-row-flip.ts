@@ -12,11 +12,9 @@ const currentY = (row: HTMLElement): number => {
 /** Keep natural row positions in snapshots; the current visual offset is sampled when retargeting. */
 export function consoleRowTops30(list: HTMLElement, attribute: string): Map<string, number> {
   const tops = new Map<string, number>();
+  const { scrollTop } = list;
   for (const row of list.querySelectorAll<HTMLElement>(`[${attribute}]`))
-    tops.set(
-      row.getAttribute(attribute) ?? '',
-      row.getBoundingClientRect().top - currentY(row) + list.scrollTop,
-    );
+    tops.set(row.getAttribute(attribute) ?? '', row.getBoundingClientRect().top - currentY(row) + scrollTop);
   return tops;
 }
 /** One replaceable translation per actual row; native order and Undo commit before this runs. */
@@ -28,18 +26,24 @@ export function consoleFlipRows30(
   if (!consolePointerStarts30(list.ownerDocument)) return false;
   const win = list.ownerDocument.defaultView;
   if (!win) return false;
+  const { scrollTop } = list;
   const known = [...list.querySelectorAll<HTMLElement>(`[${attribute}]`)].flatMap((row) => {
     const previous = before.get(row.getAttribute(attribute) ?? '');
     if (previous === undefined || row.hasAttribute('data-console-native-drag')) return [];
     const current = currentY(row),
       box = row.getBoundingClientRect();
-    const top = box.top - current + list.scrollTop;
+    const top = box.top - current + scrollTop;
     const start = top + flipOffset30(previous, top, current);
-    return [{ row, box, top, start, height: box.height, gap: gapOf31(row) }];
+    return [{ row, box, top, start, height: box.height }];
   });
-  for (const slide of slides31(known)) {
-    const { row, box, by, foot } = slide;
-    if ((Math.abs(by) < 1 && foot === 0) || box.bottom < 0 || box.top > win.innerHeight) continue;
+  // Only those in the window are seen to slide, each beside the one after it: of 2,000 rows the style of every one was
+  // read here (alpha.33).
+  known.sort((a, b) => a.top - b.top);
+  const outside = ({ box }: { box: DOMRect }) => box.bottom < 0 || box.top > win.innerHeight;
+  const near = known.filter((row, i) => !outside(row) || (i > 0 && !outside(known[i - 1] ?? row)));
+  for (const slide of slides31(near.map((row) => ({ ...row, gap: gapOf31(row.row) })))) {
+    const { row, by, foot } = slide;
+    if ((Math.abs(by) < 1 && foot === 0) || outside(slide)) continue;
     const original = row.style.translate;
     moves.get(row)?.cancel();
     const a = row.animate(slideFrames31(slide, original || 'none'), {
