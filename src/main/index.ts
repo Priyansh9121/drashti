@@ -709,6 +709,7 @@ import { RECENT_DAYS, WantedMedia } from './nodes/wanted-media';
 import { startPerfNodes } from './nodes/perf-nodes';
 import type { NodeOutputStatus, ScreenThumb } from '../shared/nodes/nodes';
 import { hostname } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
 import { cutText } from '../shared/words/text';
 import { mainClockStyle } from './engine/clock-style';
 import { STOPPED_REFUSAL } from '../shared/access/access';
@@ -7024,6 +7025,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
 
   let rowsGiven: Promise<void> = Promise.resolve();
+  /** From a file's row given to it there in a playlist, on a busy older computer. */
+  const ROWS_DRAWN_MS = 150;
   const importPaths = async (rawPaths: unknown, rawOptions: unknown): Promise<ImportResult> => {
     const asked = importPathsOf(rawPaths);
     const options = importOptionsSchema.safeParse(rawOptions ?? {});
@@ -7033,13 +7036,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       return { ok: false, message: 'Import needs full file paths.' };
     // Simple Mode keeps its own formats and conflict policy. A retried link can carry the 1080p cap.
     const simpleOptions = { ...SIMPLE_IMPORT, maxVideoHeight: options.data.maxVideoHeight };
-    // Their rows first, a moment's work; each import begins in the order it was asked for.
-    imports.ready();
-    const rows = rowsGiven.then(() =>
-      coming?.take(asked.paths, (rows) => {
+    // Their rows first, a moment's work; each import begins in the order it was asked for. The start of its process
+    // holds Main for a moment too, and so comes once the window has them in its lists.
+    const rows = rowsGiven.then(async () => {
+      const given = await coming?.take(asked.paths, (rows) => {
         sendToOperator(IPC.library.coming, { rows, notes: coming?.views() ?? [] });
-      }),
-    );
+      });
+      if (given?.length && !imports.hasProcess) await delay(ROWS_DRAWN_MS);
+    });
     rowsGiven = rows.then(
       () => undefined,
       () => undefined,

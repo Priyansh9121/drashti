@@ -190,6 +190,11 @@ export class ImportService {
     return this.active !== null || this.queue.length > 0;
   }
 
+  /** The next run has its process, or one is going: starting it takes nothing of Main's time. */
+  get hasProcess(): boolean {
+    return this.spare !== null || this.active !== null;
+  }
+
   get activeRunId(): string | null {
     return this.active?.job.runId ?? null;
   }
