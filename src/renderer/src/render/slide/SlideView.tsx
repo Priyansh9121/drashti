@@ -1087,21 +1087,11 @@ function WindowVideoStill({
   const still = useStill(mediaId);
   const given = useListPicture();
   const inList = useInList();
-  // The still asked for that is not there yet: a plain box until it is made, never the browser's sign of a broken
-  // picture. In a list it waits until nobody presses, and a video just brought in stood there with that sign.
-  const [missing, setMissing] = useState<string | null>(null);
   useEffect(() => {
     stillWantedAgain(mediaId);
   }, [mediaId]);
-  const asked = `${mediaId}/${String(still.version)}`;
-  if (still.failed || missing === asked) {
-    return (
-      <div
-        data-media-id={mediaId}
-        data-still={still.failed ? 'none' : 'coming'}
-        style={{ ...style, background: '#1f2937' }}
-      />
-    );
+  if (still.failed) {
+    return <div data-media-id={mediaId} data-still="none" style={{ ...style, background: '#1f2937' }} />;
   }
   return (
     <img
@@ -1110,11 +1100,13 @@ function WindowVideoStill({
       data-still={still.version}
       alt=""
       draggable={false}
-      onLoad={() => {
+      onLoad={(e) => {
+        e.currentTarget.style.visibility = '';
         stillShown(mediaId);
       }}
-      onError={() => {
-        setMissing(asked);
+      onError={(e) => {
+        // None yet: its plain box until it is made, which in a list waits for a quiet moment, not a broken picture's sign.
+        e.currentTarget.style.visibility = 'hidden';
         requestStill(mediaId, still.version, inList);
       }}
       style={style}
