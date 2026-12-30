@@ -38,7 +38,8 @@ import type { ComingFile } from '../work/protocol';
 const MOST = 2000;
 /** So many are looked at before their rows are written, and the next looked at. */
 const PART = 40;
-const LOOKS_AT_ONCE = 4;
+/** Node has four threads for every file Main reads, the hall’s film too: a file that OneDrive or iCloud must fetch holds one. */
+const LOOKS_AT_ONCE = 2;
 /** A picture says what it is in its first few bytes. */
 const PICTURE_HEAD = 4096;
 const LOOK_AGAIN_MS = 5000;
