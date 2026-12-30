@@ -391,7 +391,8 @@ export function PanelKindKeeper() {
   const root = useRef<HTMLSpanElement>(null);
   const flat = useRef<HTMLSpanElement>(null);
   const shift = useRef({ dx: 0, dy: 0 });
-  const [odd, setOdd] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const odd = turn % 2 === 1;
   // On whole device pixels, looked at again before each drawing (the heading moves as notices come and go).
   useLayoutEffect(() => {
     const el = root.current;
@@ -405,7 +406,7 @@ export function PanelKindKeeper() {
   }, [odd]);
   useEffect(() => {
     const timer = setInterval(() => {
-      setOdd((was) => !was);
+      setTurn((was) => was + 1);
     }, KIND_KEEP_MS);
     return () => {
       clearInterval(timer);
@@ -451,6 +452,11 @@ export function PanelKindKeeper() {
           <span
             className="absolute -top-6 left-1.5 h-[3px] w-4"
             style={{ boxShadow: '0 28px 4px #3c4a5a' }}
+          />
+          {/* And SoftInset's kind: at each step a hair larger, for the chip keeps the shade it drew and would draw none. */}
+          <span
+            className="absolute top-1 left-1 block h-1 w-4 rounded-xs"
+            style={{ boxShadow: `inset 0 1px 1px ${String((turn % 512) / 1024)}px #3c4a5a` }}
           />
         </span>
         <span className="absolute inset-px bg-panel" />
