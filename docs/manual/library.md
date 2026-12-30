@@ -250,8 +250,6 @@ For the waveform and scene changes, see **Waveforms and suggested scene markers*
 4. Press **Save** to keep them. Cancel leaves the saved markers and every trim as they were.
 5. If preparation fails, check the original video and free space, then press **Retry analysis**.
 
-![Edit video, where the scene changes and the waveform are found](../screenshots/manual-edit-video.png)
-
 ## Lighter playing copies
 
 **What it is.** On a slow computer, a large video gets a smaller playing copy while Drashti is idle. The original is kept for editing and export. A current showing keeps its file; the next showing uses its prepared copy.
