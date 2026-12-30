@@ -74,4 +74,32 @@ describe('what a node copies, after a change of the show', () => {
     await new Promise(setImmediate);
     expect(told()).toEqual(['at-once']);
   });
+
+  it('is told again when the link stopped by itself and starts again', async () => {
+    const lists: MediaWant[][] = [];
+    let stops: () => void = () => undefined;
+    const h = controllerTest(
+      {},
+      {
+        lists: {
+          wanted: () => [file('same')],
+          spawn: () => ({
+            send: (m) => {
+              if (m.type === 'media') lists.push(m.wanted);
+            },
+            onMessage: () => undefined,
+            onExit: (listener) => {
+              stops = listener;
+            },
+            kill: () => undefined,
+          }),
+        },
+      },
+    );
+    expect(lists).toEqual([[file('same')]]);
+    stops();
+    // It starts a second later.
+    await vi.waitFor(() => expect(lists).toEqual([[file('same')], [file('same')]]), { timeout: 5000 });
+    void h.service.close();
+  });
 });

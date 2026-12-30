@@ -290,6 +290,8 @@ export class NodeService implements EngineTransport {
     worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
     worker.send({ type: 'offer', offer: this.offer });
     for (const n of this.deps.nodes.list()) this.pushScreens(n.id);
+    // The one before may have stopped by itself: this one has been told of no list.
+    this.sentWanted.clear();
     this.pushWanted(true);
     const [port = this.port, ...orElse] = this.ports();
     const options: LinkOptions = {
