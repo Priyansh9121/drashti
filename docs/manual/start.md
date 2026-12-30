@@ -34,7 +34,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## Today
 
-**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. **Continue** shows a picture of that slide. A new library has the three first steps there instead: the first one's **Import…** brings in files, or lets you type the words yourself (**Type the Words…**). It never covers a show that is on the screens.
+**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. **Continue** shows a picture of that slide. A new library has only the greeting and **Import…** there, which brings in files, and **New playlist** on the left. It never covers a show that is on the screens.
 
 **When you would use it.** At the start of a sabha, to pick up where you left off.
 
@@ -45,7 +45,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 3. Press **Esc**, or choose anything on the left, to go to your work. The show keys work at once.
 4. Press **Drashti** (top left) to come back to Today.
 
-![Today in a new library: the greeting and the three first steps](../screenshots/start-here.png)
+![Today in a new library: the greeting and Import…, and New playlist on the left](../screenshots/start-here.png)
 
 ## Letting this computer in
 

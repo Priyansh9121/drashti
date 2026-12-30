@@ -423,6 +423,18 @@ test('the open playlist in the middle, its items as cards of every kind (Session
   await win.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur();
   });
+  // The video's own picture is made once nobody has pressed for a moment.
+  await expect
+    .poll(
+      () =>
+        win
+          .locator('img[data-still]')
+          .evaluateAll(
+            (all) => all.length > 0 && all.every((img) => (img as HTMLImageElement).naturalWidth > 0),
+          ),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
   await centre(win, 'playlist-cards');
   await shot(win, 'operator-playlist-1600x900');
   await app.close();

@@ -46,7 +46,7 @@ The library holds everything on this computer that can go on the screens: presen
 3. Choose what to bring in. It comes into the library only, never on the screens by itself. One presentation brought in with nothing live and no playlist open is opened in the middle.
 4. Or drop files and folders anywhere on the open library.
 
-![Today in a new library: Import… is the first step](../screenshots/start-here.png)
+![A new library: Import… in the middle, New playlist on the left](../screenshots/start-here.png)
 
 A link in a folder to a file somewhere else is left out, and a notice says so. To bring that file in, choose the file itself.
 

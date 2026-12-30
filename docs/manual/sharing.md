@@ -15,7 +15,7 @@ Files come into Drashti by **Import…**, **Add files…**, a drop, **From a Lin
 3. Anything that did not come in has a notice in the bottom-right corner saying why.
 4. **Undo** takes what came in out of the playlist again.
 
-![Today in a new library: Import… is the first step](../screenshots/start-here.png)
+![A new library: Import… in the middle, New playlist on the left](../screenshots/start-here.png)
 
 ## From a Link…
 
