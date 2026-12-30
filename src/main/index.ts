@@ -3234,12 +3234,16 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       const win = createSharpenWindow(gone, true, displaySession);
       const id = win.webContents.id;
       displayWorkerId = id;
+      let said: number | null = null;
       return {
         id,
         saveBlob: (blob, destination, signal) =>
           displayBlobFiles.save(win.webContents, blob, destination, signal),
         beforeBytes: () => {
           const priority = pictureWorkerPriority(win.webContents.getOSProcessId());
+          // Said once for each window, not for each of 200 pictures: a line is written on Main's thread.
+          if (priority === said) return;
+          said = priority;
           log.info(`Display copy worker priority: ${String(priority)} (${process.platform})`);
         },
         destroy: () => {

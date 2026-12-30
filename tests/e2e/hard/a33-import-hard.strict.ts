@@ -17,6 +17,7 @@ import {
   writeSync,
 } from 'node:fs';
 import type { Session } from 'node:inspector';
+import type { Worker } from 'node:worker_threads';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ImportReport } from '../../../src/shared/library/import';
@@ -88,16 +89,35 @@ function photos(at: string, count: number, seed: number): string[] {
   );
 }
 
-type Long = [at: number, ms: number];
+/** One late turn: when, how late, what of it the thread's own work took, and how late a bare thread was meanwhile. */
+type Long = [at: number, ms: number, cpu: number, beside: number];
 type Held = typeof globalThis & {
   a33held?: { from: number; last: number; long: Long[]; over: boolean };
+  a33beside?: Worker;
   a33prof?: Session;
 };
-/** Main's turns, watched: each time it came 20 ms late or more, its own work or not. */
+/**
+ * Main's turns, watched: each time it came 20 ms late or more. Beside it a thread with nothing to do keeps the same
+ * time: where that one is late too, the computer was, and not Main.
+ */
 const watchMain = (app: ElectronApplication, profile: boolean) =>
   app.evaluate(async (_electron, profile) => {
     const g = globalThis as Held;
+    const { Worker } = process.getBuiltinModule('node:worker_threads');
+    g.a33beside = new Worker(
+      `const { parentPort } = require('node:worker_threads');
+       const now = () => performance.timeOrigin + performance.now();
+       const late = []; let last = now();
+       setInterval(() => { const at = now(); if (at - last > 10) late.push([last, at]); last = at; }, 5);
+       parentPort.once('message', () => parentPort.postMessage(late));`,
+      { eval: true },
+    );
+    const cpu = () => {
+      const { user, system } = process.threadCpuUsage();
+      return (user + system) / 1000;
+    };
     const begin = () => {
+      let used = cpu();
       const now = performance.now();
       const seen: NonNullable<Held['a33held']> = { from: now, last: now, long: [], over: false };
       g.a33held = seen;
@@ -105,8 +125,10 @@ const watchMain = (app: ElectronApplication, profile: boolean) =>
         const timer = setInterval(() => {
           const at = performance.now();
           const ms = at - seen.last - 5;
-          if (ms >= 20) seen.long.push([Math.round(seen.last - seen.from), Math.round(ms)]);
+          const usedNow = cpu();
+          if (ms >= 20) seen.long.push([seen.last, ms, Math.round(usedNow - used), 0]);
           seen.last = at;
+          used = usedNow;
           if (seen.over) clearInterval(timer);
         }, 5);
       });
@@ -138,7 +160,19 @@ const heldMain = (app: ElectronApplication) =>
       : null;
     session?.disconnect();
     delete g.a33prof;
-    return { long: g.a33held.long, profile };
+    const beside = g.a33beside;
+    const late = await new Promise<[number, number][]>((resolve) => {
+      beside?.once('message', resolve);
+      beside?.postMessage('over');
+    });
+    await beside?.terminate();
+    const { from } = g.a33held;
+    const long = g.a33held.long.map(([last, ms, cpu]): Long => {
+      const [begun, over] = [performance.timeOrigin + last, performance.timeOrigin + last + ms + 5];
+      const both = late.map(([a, b]) => Math.min(b, over) - Math.max(a, begun) - 5);
+      return [Math.round(last - from), Math.round(ms), cpu, Math.round(Math.max(0, ...both))];
+    });
+    return { long, profile };
   });
 
 /** An import left going in the page. */
