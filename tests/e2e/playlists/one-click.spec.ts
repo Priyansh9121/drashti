@@ -290,6 +290,39 @@ test('a double click on the card under the chosen one never lands on its Up or D
   await app.close();
 });
 
+test('a row’s trash pressed as soon as the mouse is on the row, in a window with its hands full: the row comes out, and nothing goes up', async () => {
+  test.setTimeout(180_000);
+  const { app, win, playlistId, items } = await start();
+  const trash = win
+    .getByTestId('open-playlist')
+    .locator(`[data-item-row="${items[PICTURE] ?? ''}"]`)
+    .getByTestId('row-delete');
+  await card(win, PICTURE).hover();
+  await expect(trash).toBeVisible();
+  const box = await trash.boundingBox();
+  if (!box) throw new Error('the picture’s trash is not in view');
+  await win.getByTestId('playlist-title').hover();
+  await expect(trash).toHaveCount(0);
+  // The window is busy for a moment; the mouse comes and presses meanwhile, and all of it is heard in one go after.
+  await win.evaluate(() => {
+    setTimeout(() => {
+      const till = performance.now() + 1200;
+      while (performance.now() < till);
+    }, 50);
+  });
+  await letTimePass(win, 200, 'the window is busy by then');
+  await Promise.all([
+    win.mouse.move(box.x + box.width / 2, box.y + box.height / 2),
+    win.mouse.down(),
+    win.mouse.up(),
+  ]);
+  await expect
+    .poll(() => order(win, playlistId))
+    .toEqual([VIDEO, SOUND, PDF, DECK].map((name) => items[name]));
+  expect(await up(win)).toMatchObject({ item: null, background: null });
+  await app.close();
+});
+
 test('a double click on a row’s trash takes out that row only, as one click does: the row that moves up under the pointer stays', async () => {
   test.setTimeout(180_000);
   const { app, win, playlistId, items } = await start();

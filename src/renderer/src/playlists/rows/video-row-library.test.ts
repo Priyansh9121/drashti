@@ -169,8 +169,9 @@ beforeEach(() => {
         removeItems: (ids: string[]) => {
           calls.push(`removeItems ${ids.join(',')}`);
           if (rowsRefusal !== null) return Promise.resolve({ ok: false, message: rowsRefusal });
-          taken.push(...ids);
-          return Promise.resolve({ ok: true, ids });
+          const now = ids.filter((id) => left().includes(id));
+          taken.push(...now);
+          return Promise.resolve({ ok: true, ids: now });
         },
         restoreItems: (ids: string[]) => {
           calls.push(`restoreItems ${ids.join(',')}`);
@@ -187,8 +188,9 @@ beforeEach(() => {
         remove: (ids: string[]) => {
           calls.push(`media.remove ${ids.join(',')}`);
           if (removeRefusal !== null) return Promise.resolve({ ok: false, message: removeRefusal });
-          gone.push(...ids);
-          return Promise.resolve({ ok: true, ids });
+          const now = ids.filter((id) => !gone.includes(id));
+          gone.push(...now);
+          return Promise.resolve({ ok: true, ids: now });
         },
         restore: (ids: string[]) => {
           calls.push(`media.restore ${ids.join(',')}`);
@@ -229,6 +231,17 @@ describe('Delete on a video row', () => {
     expect(left()).toEqual(['a', 'b', 'c']);
     expect(gone).toEqual([]);
     expect(calls).toContain('media.restore m-b');
+  });
+
+  it('pressed again before Main has said where it is used: taken out once, and its Undo line stays', async () => {
+    usePlaylists.setState({ marked: ['b'] });
+    requestRemoveMarkedItems();
+    requestRemoveMarkedItems();
+    await expect.poll(left).toEqual(['a', 'c']);
+    for (let i = 0; i < 5; i++) await flush();
+    expect(calls).toEqual(['media.remove m-b']);
+    expect(useUndo.getState().stack).toHaveLength(1);
+    expect(useUndo.getState().line).toBe(true);
   });
 
   it('keeps a video another playlist uses in the Library, taking only this row out and saying why', async () => {
