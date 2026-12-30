@@ -27,7 +27,7 @@ class Row {
   children: Row[] = [];
   attributes = new Map<string, string>();
   clientWidth = 600;
-  style = { contain: '', containIntrinsicHeight: '', width: '' };
+  style = { contain: '', containIntrinsicHeight: '', width: '', clipPath: '' };
   constructor(id?: string) {
     if (id !== undefined) this.attributes.set('data-item-row', id);
   }
@@ -131,10 +131,15 @@ describe('a long list’s rows far out of sight', () => {
     say([seen(a, true), seen(b, false, 812.5), seen(c, false, 44)]);
     // A row with its name alone holds next to nothing.
     expect(far()).toEqual([1]);
-    expect(b.style).toEqual({ contain: 'strict', containIntrinsicHeight: '812.5px', width: '600px' });
+    expect(b.style).toEqual({
+      contain: 'strict',
+      containIntrinsicHeight: '812.5px',
+      width: '600px',
+      clipPath: 'inset(0)',
+    });
     say([seen(b, true, 812.5)]);
     expect(far()).toEqual([]);
-    expect(b.style).toEqual({ contain: '', containIntrinsicHeight: '', width: '' });
+    expect(b.style).toEqual({ contain: '', containIntrinsicHeight: '', width: '', clipPath: '' });
   });
 
   it('one whose slides come, go or fold takes its own height again, and is looked at anew', () => {

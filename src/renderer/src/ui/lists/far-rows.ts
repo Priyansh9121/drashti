@@ -24,7 +24,12 @@ export function followFarRows(list: HTMLElement, attribute: string): () => void 
   const near = (row: Element): void => {
     if (!row.hasAttribute(FAR)) return;
     row.removeAttribute(FAR);
-    Object.assign((row as HTMLElement).style, { contain: '', containIntrinsicHeight: '', width: '' });
+    Object.assign((row as HTMLElement).style, {
+      contain: '',
+      containIntrinsicHeight: '',
+      width: '',
+      clipPath: '',
+    });
   };
   const far = (row: Element, { width, height }: { width: number; height: number }): void => {
     row.setAttribute(FAR, '');
@@ -33,6 +38,9 @@ export function followFarRows(list: HTMLElement, attribute: string): () => void 
       contain: 'strict',
       containIntrinsicHeight: `${String(height)}px`,
       width: `${String(width)}px`,
+      // Closed already, so nothing looks other for it: but what is under the mouse, asked anew at every turn of the wheel,
+      // is looked for inside all that has no path of its own to clip it (alpha.33).
+      clipPath: 'inset(0)',
     });
   };
   const sight = new IntersectionObserver(
