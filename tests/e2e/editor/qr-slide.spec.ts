@@ -293,7 +293,7 @@ test('QR code…: Logo in the middle: Choose a Picture… keeps a picture and re
   expect(readdirSync(downloads)).toEqual([]);
 
   // The slide with the logo code, and without its words: one picture, no words; its picture reads back too.
-  const words = dialog.getByRole('checkbox', { name: 'Words under the code' });
+  const words = dialog.getByRole('switch', { name: 'Words under the code' });
   await expect(words).toBeChecked();
   await words.click();
   await expect(words).not.toBeChecked();
@@ -332,7 +332,7 @@ test('QR code…: Logo in the middle: Choose a Picture… keeps a picture and re
     'aria-checked',
     'true',
   );
-  await expect(dialog.getByRole('checkbox', { name: 'Words under the code' })).not.toBeChecked();
+  await expect(dialog.getByRole('switch', { name: 'Words under the code' })).not.toBeChecked();
   // Off: the code alone, its preview without the logo; remembered too.
   await dialog.getByRole('switch', { name: 'Logo in the middle' }).click();
   await dialog.getByRole('textbox', { name: 'Link or words' }).fill(LINK);

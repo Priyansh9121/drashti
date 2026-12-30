@@ -3705,7 +3705,7 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await qr.getByRole('button', { name: 'Choose a Picture…' }).click();
   await expect(qr.getByTestId('qr-logo')).toContainText('Placeholder logo.png');
   await expect(qr.getByTestId('qr-code')).toHaveAttribute('data-logo', 'true');
-  await qr.getByRole('checkbox', { name: 'Words under the code' }).uncheck();
+  await qr.getByRole('switch', { name: 'Words under the code' }).uncheck();
   await expect(qr.getByRole('button', { name: 'Download…', exact: true })).toBeVisible();
   await dialogShot('qr-dialog', 'manual-qr');
   await chooseMenuItem(app, 'tools-osc');
