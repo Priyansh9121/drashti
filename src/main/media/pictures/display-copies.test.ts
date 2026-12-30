@@ -140,6 +140,36 @@ describe('original-preserving display copies', () => {
     expect(await t.copies.prepare(t.candidate)).toMatchObject({ ok: true, copy: { width: 320 } });
     expect(targets).toHaveBeenCalledTimes(3);
   });
+  it('tells of copies just made at once, then of the next ones together (alpha.33)', async () => {
+    const t = setup();
+    const more = ['bb', 'cc', 'dd'].map((two) => {
+      const sha256 = two.repeat(32);
+      writeFileSync(join(t.dir, `aa/${sha256}.png`), png(6144, 3456));
+      return { path: `aa/${sha256}.png`, sha256 };
+    });
+    const all = [t.candidate, ...more];
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const asked = all.map((one) => t.copies.prepare(one));
+      for (const _ of all) {
+        const job = await t.copies.next(1);
+        if (!job) throw new Error('The queued copy job was not offered.');
+        await t.made(1, job.key, new Uint8Array(png(1920, 1080)));
+        expect(t.changed).toHaveBeenCalledOnce();
+      }
+      // Each is ready for whoever asks for it, told or not.
+      for (const one of await Promise.all(asked))
+        expect(one).toMatchObject({ ok: true, copy: { width: 1920 } });
+      for (const one of all) expect(t.copies.ready(one.sha256)).toMatchObject({ width: 1920 });
+      vi.advanceTimersByTime(1000);
+      expect(t.changed).toHaveBeenCalledTimes(2);
+      vi.advanceTimersByTime(5000);
+      expect(t.changed).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      t.copies.close();
+    }
+  });
   it('reuses a checked cache after restart and a duplicate import', async () => {
     const t = setup();
     const first = t.copies.prepare(t.candidate);

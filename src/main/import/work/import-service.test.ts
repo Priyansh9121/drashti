@@ -170,8 +170,36 @@ describe('ImportService', () => {
     expect(mocks.onWrote).toHaveBeenCalledWith({ presentationId: 'p1', replaced: false });
     expect(mocks.onFinished).toHaveBeenCalledWith(summary(w?.runId ?? ''), undefined);
     expect(service.busy).toBe(false);
-    // The result is the worker's last message: it is stopped then (it never exits by itself first).
-    expect(w?.killed).toBe(true);
+    // The result is the worker's last message: it is told to end then (it never exits by itself first).
+    expect(w?.sent.at(-1)).toEqual({ type: 'end' });
+  });
+
+  it('a process whose import is over ends itself, and is ended only if it does not, or as Drashti quits (alpha.33)', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service, workers } = setup();
+      const over = async (path: string) => {
+        const run = service.start([path]);
+        const w = workers.at(-1);
+        if (!w) throw new Error('no worker');
+        w.emit({ type: 'finished', run: summary(w.runId) });
+        await run;
+        return w;
+      };
+      const good = await over('/a');
+      expect(good.killed).toBe(false);
+      good.exit(0);
+      const stuck = await over('/b');
+      await vi.advanceTimersByTimeAsync(4900);
+      expect(stuck.killed).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      expect([good.killed, stuck.killed]).toEqual([false, true]);
+      const last = await over('/c');
+      service.stop();
+      expect(last.killed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // Session 54 (Session 53's question 10): what is up playing a file the import gave points to moves at once.
@@ -927,7 +955,7 @@ describe('committed worker recovery delivery', () => {
     const w = workers[0];
     if (!w) throw new Error('No worker started.');
     onRecovered.mockImplementation(() => {
-      expect(w.killed).toBe(true);
+      expect(w.sent.at(-1)).toEqual({ type: 'end' });
     });
     const finished: FromWorker = {
       type: 'finished',
@@ -983,6 +1011,8 @@ describe('an import’s process started as files are chosen (alpha.33)', () => {
       const { service, workers } = setup();
       service.ready();
       vi.advanceTimersByTime(10 * 60_000);
+      expect(workers[0]?.sent).toEqual([{ type: 'end' }]);
+      vi.advanceTimersByTime(5000);
       expect(workers[0]?.killed).toBe(true);
       service.ready();
       workers[1]?.exit(1);

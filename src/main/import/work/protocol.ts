@@ -124,6 +124,11 @@ export interface GoOnMessage {
   id: string;
 }
 
+/** Nothing more is asked of the process: it ends itself. */
+export interface EndMessage {
+  type: 'end';
+}
+
 export type ToWorker =
   | { type: 'display-prepared'; requestId: string; result: DisplayResult }
   | { type: 'read-captions'; requestId: string; file: string }
@@ -134,7 +139,8 @@ export type ToWorker =
   | GiveWayMessage
   | GoOnMessage
   | OnAirMessage
-  | WideMessage;
+  | WideMessage
+  | EndMessage;
 
 export type FromWorker =
   | { type: 'prepare-display'; requestId: string; candidate: DisplayCandidate }

@@ -274,8 +274,8 @@ async function start(message: StartMessage): Promise<void> {
     stoppers.delete(message.runId);
     db?.close();
   }
-  // The result is the last message. The main process stops this process once it has it: exiting
-  // here could reach the main process before the message does.
+  // The result is the last message. The main process says 'end' once it has it: exiting here could reach the main
+  // process before the message does.
   post(result);
 }
 
@@ -334,6 +334,8 @@ port.on('message', (event) => {
     );
   } else if (message.type === 'export-kirtans') {
     void exportKirtans(message);
+  } else if (message.type === 'end') {
+    process.exit(0);
   } else if (message.type === 'cancel') {
     cancelled.add(message.runId);
     stoppers.get(message.runId)?.abort();

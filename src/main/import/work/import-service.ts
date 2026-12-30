@@ -142,6 +142,8 @@ const CANCELLED = 'Cancelled before it started.';
 export class ImportService {
   private readonly queue: Job[] = [];
   /** A worker process started ahead, for the next run. */
+  /** Processes told to end, and when each is ended if it has not. */
+  private readonly ending = new Map<WorkerProcess, NodeJS.Timeout>();
   private spare: { worker: WorkerProcess; timer: NodeJS.Timeout } | null = null;
   /** Drashti is quitting: nothing more starts, and what the stopped worker says after is not heard. */
   private stopped = false;
@@ -219,11 +221,12 @@ export class ImportService {
       worker,
       timer: setTimeout(() => {
         this.spare = null;
-        worker.kill();
+        this.letEnd(worker);
       }, READY_MS),
     };
     this.spare = spare;
     worker.onExit(() => {
+      this.hasEnded(worker);
       if (this.spare !== spare) return;
       clearTimeout(spare.timer);
       this.spare = null;
@@ -236,6 +239,24 @@ export class ImportService {
     clearTimeout(spare.timer);
     this.spare = null;
     return spare.worker;
+  }
+
+  /**
+   * A process with nothing more to do ends itself: ending it from here held Main up to 74 ms (alpha.33), at the end of
+   * every import. One that has not ended after a while is ended.
+   */
+  private letEnd(worker: WorkerProcess): void {
+    worker.postMessage({ type: 'end' });
+    const timer = setTimeout(() => {
+      this.ending.delete(worker);
+      worker.kill();
+    }, KILL_WAIT_MS);
+    this.ending.set(worker, timer);
+  }
+
+  private hasEnded(worker: WorkerProcess): void {
+    clearTimeout(this.ending.get(worker));
+    this.ending.delete(worker);
   }
 
   /** Look for missing media in a folder (all missing items, or just these). */
@@ -340,6 +361,10 @@ export class ImportService {
   stop(): void {
     this.stopped = true;
     this.takeSpare()?.kill();
+    for (const worker of [...this.ending.keys()]) {
+      this.hasEnded(worker);
+      worker.kill();
+    }
     for (const job of this.queue.splice(0)) job.resolve({ ok: false, message: 'Drashti is quitting.' });
     const active = this.active;
     if (!active) return;
@@ -448,6 +473,8 @@ export class ImportService {
       ways: new Map<string, (how?: 'waiting' | 'at once' | 'limit' | 'ended') => void>(),
       boosted: 0,
       ended: (code?: number) => {
+        this.hasEnded(worker);
+        gone = true;
         if (settled || this.stopped) return;
         // The last file told, or one soon after it (progress is told ten times a second at most).
         const near = this.said?.runId === job.runId ? this.said.current : null;
@@ -467,6 +494,7 @@ export class ImportService {
     this.active = active;
     this.deps.running?.(true);
     let settled = false;
+    let gone = false;
     const settle = (
       result: ImportResult,
       run: ImportRunSummary | null,
@@ -485,8 +513,8 @@ export class ImportService {
       this.said = null;
       this.displayWaits = 0;
       this.checkHold();
-      // The result is the worker's last message (it has closed the library by then): stop it.
-      worker.kill();
+      // The result is the worker's last message (it has closed the library by then).
+      if (!gone) this.letEnd(worker);
       job.resolve(result);
       if (!run) {
         this.sayOver(job.runId);

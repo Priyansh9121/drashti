@@ -81,6 +81,8 @@ interface Job {
 }
 /** How long a sweep gathers the copies it finds before it tells of them. */
 const FOUND_TOLD_MS = 2000;
+/** The least between two tellings of copies just made. */
+const MADE_TOLD_MS = 1000;
 const failure = (message: string): DisplayResult => ({ ok: false, message });
 const keyOf = (sha: string, size: PixelSize) =>
   `p1-${/^[a-f0-9]{32}/u.exec(sha)?.[0] ?? ''}-${String(size.width)}x${String(size.height)}`;
@@ -127,6 +129,8 @@ export class DisplayCopies {
   private wake: ReturnType<typeof setTimeout> | null = null;
   /** Copies found and not told of yet. */
   private found: ReturnType<typeof setTimeout> | null = null;
+  /** When copies just made were last told of. */
+  private toldAt = -Infinity;
   private idleWaiters: (() => void)[] = [];
   constructor(private readonly deps: DisplayDeps) {}
 
@@ -157,6 +161,23 @@ export class DisplayCopies {
       this.found = null;
       this.deps.changed();
     }, FOUND_TOLD_MS);
+  }
+
+  /**
+   * One made: told at once, but of the next ones together. As 200 pictures came in, each telling read every picture's
+   * look of the whole library on Main's thread, 200 times over, and left the garbage that held it longer still
+   * (alpha.33). What goes up asks for its copy itself, told or not.
+   */
+  private madeOne(): void {
+    if (this.found) return;
+    const wait = this.toldAt + MADE_TOLD_MS - performance.now();
+    const tell = () => {
+      this.found = null;
+      this.toldAt = performance.now();
+      this.deps.changed();
+    };
+    if (wait <= 0) tell();
+    else this.found = setTimeout(tell, wait);
   }
 
   private async cached(
@@ -556,7 +577,7 @@ export class DisplayCopies {
       if (!largest || file.width * file.height >= largest.width * largest.height)
         this.latest.set(job.candidate.sha256, file);
       this.complete(job, { ok: true, copy: file });
-      this.deps.changed();
+      this.madeOne();
     } catch {
       if (partial) await rm(partial, { force: true }).catch(() => undefined);
       this.complete(job, failure('The display copy could not be kept.'));
