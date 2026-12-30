@@ -665,6 +665,7 @@ function Editor({
           // The keyboard begins in here, so I and O work from the first moment.
           tabIndex={-1}
           data-autofocus=""
+          aria-label="The video’s edits"
           onKeyDown={(e) => {
             if (!showSaved) trim.key(e.nativeEvent);
           }}
