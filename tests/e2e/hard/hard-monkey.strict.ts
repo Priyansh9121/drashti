@@ -489,7 +489,7 @@ function leftBehind(rests: Record<string, number>[]): Fault[] {
 
 /** A walk that finds nothing proves nothing unless its rules can see: each fault here is made on purpose. */
 test('the rules see a fault made on purpose', async () => {
-  test.setTimeout(240_000);
+  test.setTimeout(400_000);
   const child = await Child.start({ mode: 'pro', width: 1280, height: 720, colour: 's76' });
   const { app, win } = child;
   const seen = async (what: RegExp, s: Step, make: () => Promise<unknown>, mend?: () => Promise<unknown>) => {
@@ -513,6 +513,13 @@ test('the rules see a fault made on purpose', async () => {
     expect(await child.step(wait), 'nothing wrong to begin with').toEqual([]);
     await child.step({ do: 'put', what: 'slide', then: 900 });
     expect(await child.step({ do: 'agree' }), 'LIVE, the hall and the engine agree').toEqual([]);
+    // The hall's unseen warm-up over first, which goes on beside the show since alpha.33: until then a big change is made
+    // on air, and stays a Fade.
+    await expect(child.hall()?.getByTestId('output-root') ?? win.locator('nothing')).toHaveAttribute(
+      'data-warm-up',
+      'done',
+      { timeout: 120_000 },
+    );
 
     await seen(
       /moved: next/u,

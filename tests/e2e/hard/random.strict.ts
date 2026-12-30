@@ -252,7 +252,12 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
       } else if (act < 0.9) {
         const key = pick(KEYS);
         acts.push(`key ${key}`);
+        // A column's divider under the keyboard is moved by the arrows, Home and End, and the show's keys with the column.
+        const divider = await win.evaluate(
+          () => document.activeElement?.getAttribute('role') === 'separator',
+        );
         await win.keyboard.press(key);
+        if (divider) await settle();
       } else {
         const [x, y] = [next() * size[0], next() * size[1]];
         acts.push(`scroll at ${x.toFixed(0)},${y.toFixed(0)}`);

@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../../src/shared/messages-and-timers/timer-look';
 import {
   launchApp,
@@ -43,7 +44,9 @@ const COMPUTERS: Readonly<Record<string, { pc: string; env?: Record<string, stri
   this: { pc: '', env: CHIP },
 };
 const wanted = (process.env['A31_COMPUTERS'] ?? Object.keys(COMPUTERS).join(',')).split(',');
-const OUT = process.env['A31_OUT'];
+const KEPT = process.env['A31_OUT'];
+/** A folder of the Mac's list of jobs, or a file by name. */
+const OUT = KEPT && existsSync(KEPT) && statSync(KEPT).isDirectory() ? join(KEPT, 'presses.jsonl') : KEPT;
 const JUDGED = process.env['A31_JUDGE'] === '1';
 
 interface Seen {
