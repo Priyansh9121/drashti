@@ -365,7 +365,13 @@ async function fileFor(
   const sha = found.sha256 && SHA256.test(found.sha256) ? found.sha256 : null;
   if (asked.what === 'media') row = found;
   else if (!sha) return null;
-  else if (asked.what === 'still') row = { path: stillPath(sha) };
+  else if (asked.what === 'still')
+    // Drawn before its copy was in, it is kept beside the others only once its import is over.
+    return (
+      (await inMediaFolder(deps, stillPath(sha), `Media ${mediaId}`)) ??
+      (await deps.coming?.stillOf(mediaId)) ??
+      null
+    );
   else if (asked.what === 'opening') row = { path: openingCopyPath(sha) };
   else if (asked.what === 'blur') {
     const copy = deps.blurred?.(sha) ?? null;

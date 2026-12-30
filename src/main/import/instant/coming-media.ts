@@ -94,6 +94,8 @@ export interface ComingFilesDeps {
   /** It can be read again after it could not; `failed`: a page that plays it had stopped at it. */
   readyAgain(mediaId: string, failed: boolean): void;
   log(line: string): void;
+  /** Once the files deleted before this start are gone: one of them given again must not count on the copy that goes. */
+  cleared?: Promise<unknown>;
 }
 
 const same = (s: Stats, e: Pick<Entry, 'bytes' | 'mtimeMs'>) =>
@@ -153,7 +155,9 @@ export class ComingFiles {
     );
     if (gone.length > 0) this.deps.changed();
     this.say();
-    this.bringIn([...this.entries.values()]);
+    const goOn = [...this.entries.values()];
+    await this.deps.cleared;
+    this.bringIn(goOn.filter((e) => e.run === null && this.entries.get(e.id) === e));
   }
 
   stop(): void {
@@ -233,14 +237,28 @@ export class ComingFiles {
   private async again(e: Entry): Promise<Looked | null> {
     const row = this.view(e);
     if (!row) {
-      // Its row was deleted meanwhile: given again, it is a new file.
+      // Its row was deleted meanwhile: given again, it is a new file. Up still, the one deleted plays on.
+      if (this.deps.up(e.id)) return null;
       this.entries.delete(e.id);
       await this.write(() => this.repo.drop([e.id]));
       await this.over(e, null);
       return null;
     }
-    const s = e.state === 'away' ? await stat(e.source).catch(() => null) : null;
-    if (!s?.isFile()) return { row };
+    // Its copy is in, though its import has others to bring in yet: the file there may be another by now.
+    const now = this.repo.state(e.id);
+    if (now.is === 'in') {
+      await this.over(e, now.sha256);
+      this.say();
+      return null;
+    }
+    const s = await stat(e.source).catch(() => null);
+    if (!s?.isFile() || (e.state !== 'away' && same(s, e))) return { row };
+    await e.cloning;
+    if (e.held) {
+      // Saved again since its clone was made: that row goes on from the clone, and the file there now is a new one.
+      e.source = e.held;
+      return null;
+    }
     if (!(await this.write(() => this.repo.renew(e.id, s.size)))) return { row };
     Object.assign(e, { bytes: s.size, mtimeMs: s.mtimeMs, state: 'coming', note: null, again: 0 });
     this.say();
@@ -255,7 +273,8 @@ export class ComingFiles {
     if (!kind || !s?.isFile() || s.size === 0 || extOf(path) === 'ts') return { row: null };
     const name = readableName(this.deps.db, basename(path), kind);
     const row = { path, name, kind, unplayable: null, format: null, note: null };
-    const known = this.repo.known(path, s.size, s.mtimeMs);
+    // Another put in its place may be older than it: the day it came there counts too.
+    const known = this.repo.known(path, s.size, Math.max(s.mtimeMs, s.ctimeMs));
     if (known) return { row: { ...row, id: known, in: true } };
     const {
       kind: found,

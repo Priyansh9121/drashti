@@ -15,6 +15,7 @@ import type { Db } from '../../db/base/database';
 import { MediaStore } from '../../import/media/media-store';
 import { type AsItWas, asItWas, putBack } from './fresh-media';
 import { hashOffMain } from './hash-off-main';
+import { resolveMediaRepoint } from './media-repoints';
 
 /*
  * Deleting media from the library (Session 26a; migration 36). Media could
@@ -270,15 +271,17 @@ export class MediaRemoval {
       );
       const done: string[] = [];
       for (const id of ids) {
-        const found = row.get(id) as { deleted_at: string | null } | undefined;
+        // Deleted while it was copied, and merged since into the row that had its bytes: that one stands for it.
+        const at = row.get(id) ? id : resolveMediaRepoint(this.db, id);
+        const found = row.get(at) as { deleted_at: string | null } | undefined;
         const was = this.before.get(id)?.at(-1);
         const stamp = was?.stamp ?? found?.deleted_at;
         if (!found || !stamp) continue;
         // Gone for good already (its file removed): it stays a missing file.
-        if (back.run(id).changes !== 1) continue;
-        if (was && found.deleted_at !== stamp) putBack(this.db, was);
-        items.run(id, stamp);
-        tracks.run(id, stamp);
+        if (back.run(at).changes !== 1) continue;
+        if (was && at === id && found.deleted_at !== stamp) putBack(this.db, was);
+        items.run(at, stamp);
+        tracks.run(at, stamp);
         done.push(id);
       }
       return done;

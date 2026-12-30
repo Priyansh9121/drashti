@@ -790,7 +790,14 @@ export class MediaStore {
         .get(coming) !== undefined
         ? coming
         : null;
-    const result = this.addStagedMedia(staged, source, own);
+    const row =
+      own === null
+        ? undefined
+        : (this.db.prepare('SELECT name, source_path AS path FROM media WHERE id = ?').get(own) as
+            { name: string; path: string | null } | undefined);
+    // Its name since it was given: read from Drashti's own clone, the file is called by the row's id.
+    if (row && !isHashName(staged.name)) staged.name = row.name;
+    const result = this.addStagedMedia(staged, row?.path ? { ...source, path: row.path } : source, own);
     // In the library already, under another row: everything given the new one uses that, what is up included (its
     // address goes on by the merge's own record).
     if (own !== null && result.mediaId !== own) {
@@ -798,6 +805,14 @@ export class MediaStore {
       const points = this.db.prepare('SELECT markers FROM media WHERE id = ?').pluck();
       const [set, had] = [points.get(own) as string | null, points.get(result.mediaId) as string | null];
       if (set && !had) this.takeMarkers(result.mediaId, JSON.parse(set) as MediaMarkers);
+      // One deleted before is back as this new one: with what was set on it meanwhile, and deleted if it was.
+      if (result.outcome === 'imported')
+        this.db
+          .prepare(
+            `UPDATE media SET (look, playback, even_loudness, deleted_at) =
+               (SELECT look, playback, even_loudness, deleted_at FROM media WHERE id = ?) WHERE id = ?`,
+          )
+          .run(own, result.mediaId);
       recordMediaRepoint(this.db, own, result.mediaId);
       moveMedia(this.db, own, result.mediaId);
       this.db.prepare('DELETE FROM media WHERE id = ?').run(own);

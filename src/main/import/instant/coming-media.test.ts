@@ -7,6 +7,8 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,6 +20,7 @@ import { ImportRepo } from '../../db/media/imports';
 import { ComingRepo } from '../../db/media/coming';
 import { MediaRepo } from '../../db/media/media';
 import { PlaylistRepo } from '../../db/playlists/playlists';
+import { MediaRemoval } from '../../library/media/media-removal';
 import { resolveMediaRepoint } from '../../library/media/media-repoints';
 import { handleMediaRequest } from '../../media/media-protocol';
 import { MediaStore } from '../media/media-store';
@@ -37,6 +40,7 @@ let gone: string[];
 let back: string[];
 let notes: ComingNote[];
 let coming: ComingFiles;
+let cleared: Promise<void>;
 /** While set, a write waits for it (an import that writes). */
 let turn: Promise<void> | null;
 
@@ -56,6 +60,7 @@ const make = () =>
     goneWhileUp: (id) => void gone.push(id),
     readyAgain: (id) => void back.push(id),
     log: () => undefined,
+    cleared,
   });
 
 beforeEach(() => {
@@ -64,6 +69,7 @@ beforeEach(() => {
   mkdirSync(join(dir, 'Stick'));
   db = openDatabase(':memory:');
   [up, free, asked, gone, back, notes] = [new Set(), 1024 ** 4, [], [], [], []];
+  cleared = Promise.resolve();
   turn = null;
   coming = make();
 });
@@ -174,12 +180,113 @@ describe('a file given to Drashti', () => {
     expect(media().list()).toMatchObject([{ id: again.id }]);
   });
 
+  it('saved again and given again while its import goes on is the new file, and the first stays the first', async () => {
+    const path = picture('Placeholder.png', 'as it was');
+    const first = await one(path);
+    const runId = randomUUID();
+    const files = await coming.forRun(runId, [path]);
+    await runImport({
+      db,
+      media: new MediaStore(db, { dir: join(dir, 'Media'), freeBytes: () => 1024 ** 4 }),
+      runId,
+      paths: [path],
+      options: {},
+      coming: files,
+    });
+    // That import has a long deck still to go: it has not said that it is over.
+    writeFileSync(path, Buffer.concat([PNG, Buffer.from('as it is now')]));
+    const second = await one(path);
+    expect(second.id).not.toBe(first.id);
+    await bring([path]);
+    expect(await read(second.id)).toEqual({ status: 200, words: 'as it is now' });
+    expect(await read(first.id)).toEqual({ status: 200, words: 'as it was' });
+  });
+
+  it('saved again after a clone of it was made is the new file too', async () => {
+    const path = picture('Placeholder.png', 'as it was');
+    const first = await one(path);
+    // As a Mac makes one of a large file.
+    const held = join(dir, 'Media', '.coming', `${first.id}.png`);
+    mkdirSync(join(dir, 'Media', '.coming'));
+    writeFileSync(held, readFileSync(path));
+    const { mtimeMs } = statSync(path);
+    coming.stop();
+    coming = make();
+    await coming.start();
+    writeFileSync(path, Buffer.concat([PNG, Buffer.from('as it is now')]));
+    utimesSync(path, new Date(), new Date(mtimeMs + 5000));
+    const second = await one(path);
+    expect(second.id).not.toBe(first.id);
+    await bring([path]);
+    expect(await read(second.id)).toEqual({ status: 200, words: 'as it is now' });
+    expect(await read(first.id)).toEqual({ status: 200, words: 'as it was' });
+    await bring([held]);
+    expect(await read(first.id)).toEqual({ status: 200, words: 'as it was' });
+    expect(media().list()).toHaveLength(2);
+  });
+
+  it('another of the same name, size and an older date is not taken for the one before it', async () => {
+    const path = picture('Placeholder.png', 'one');
+    const first = await one(path);
+    await bring([path]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    writeFileSync(path, Buffer.concat([PNG, Buffer.from('two')]));
+    utimesSync(path, new Date(2020, 1, 1), new Date(2020, 1, 1));
+    const second = await one(path);
+    expect(second.id).not.toBe(first.id);
+    expect(await read(second.id)).toEqual({ status: 200, words: 'two' });
+  });
+
+  it('that is up and deleted, given again, plays on', async () => {
+    const path = picture('Placeholder.png');
+    const row = await one(path);
+    up.add(row.id);
+    db.prepare("UPDATE media SET deleted_at = '2026-12-30' WHERE id = ?").run(row.id);
+    expect((await one(path)).id).not.toBe(row.id);
+    expect(await read(row.id)).toEqual({ status: 200, words: 'Placeholder.png' });
+  });
+
   it('that no first byte tells is left to the import', async () => {
     const path = join(dir, 'Stick', 'Placeholder.png');
     writeFileSync(path, 'no picture');
     writeFileSync(join(dir, 'Stick', 'Empty.mp4'), '');
     expect(await coming.take([path, join(dir, 'Stick', 'Empty.mp4'), join(dir, 'Stick')])).toEqual([]);
     expect(media().list()).toEqual([]);
+  });
+});
+
+describe('a file deleted from Media and given again', () => {
+  const removal = () => new MediaRemoval(db, { onScreens: () => new Set() });
+  /** In the library, deleted, and given again: the row it has while it comes in. */
+  const again = async () => {
+    const path = picture('Placeholder.png');
+    const old = await one(path);
+    await bring([path]);
+    const removals = removal();
+    removals.remove([old.id]);
+    return { path, old, removals, row: await one(path) };
+  };
+
+  it('keeps the name and settings it was given while it came in', async () => {
+    const { path, row } = await again();
+    const look = JSON.stringify({ placeholder: 1 });
+    db.prepare('UPDATE media SET name = ?, look = ? WHERE id = ?').run('Renamed', look, row.id);
+    await bring([path]);
+    expect(media().list()).toMatchObject([{ name: 'Renamed' }]);
+    expect(db.prepare('SELECT look FROM media WHERE deleted_at IS NULL').pluck().get()).toBe(look);
+  });
+
+  it('and deleted again before it was in stays deleted; Undo has it back with its place in the playlist', async () => {
+    const { path, removals, row } = await again();
+    const playlists = new PlaylistRepo(db);
+    const list = playlists.create('Placeholder', null, false) ?? '';
+    playlists.addItems(list, null, [{ kind: 'media', mediaId: row.id }]);
+    removals.remove([row.id]);
+    await bring([path]);
+    expect(media().list()).toEqual([]);
+    expect(removals.restore([row.id])).toEqual([row.id]);
+    expect(media().list()).toMatchObject([{ name: 'Placeholder.png' }]);
+    expect(playlists.itemsOf(list)).toHaveLength(1);
   });
 });
 
@@ -292,6 +399,45 @@ describe('an import that does not end well', () => {
     ]);
     await expect.poll(() => asked).toEqual([{ paths: [a], options: { automatic: true } }]);
     expect(await read(first.id)).toMatchObject({ status: 200 });
+  });
+
+  it('ended by a quit is copied again only once the files deleted before are gone', async () => {
+    const path = picture('Placeholder.png');
+    await one(path);
+    coming.stop();
+    let gone: () => void = () => undefined;
+    cleared = new Promise((resolve) => (gone = resolve));
+    coming = make();
+    const started = coming.start();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(asked).toEqual([]);
+    gone();
+    await started;
+    await expect.poll(() => asked.length).toBe(1);
+  });
+
+  it('shows the still drawn of it before its copy came in while the import has other files to bring in yet', async () => {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
+    const path = picture('Placeholder.png');
+    const row = await one(path);
+    expect(await coming.keepStill(row.id, jpeg)).toBe(true);
+    const runId = randomUUID();
+    await runImport({
+      db,
+      media: new MediaStore(db, { dir: join(dir, 'Media'), freeBytes: () => 1024 ** 4 }),
+      runId,
+      paths: [path],
+      options: {},
+      coming: await coming.forRun(runId, [path]),
+    });
+    expect(media().file(row.id)?.sha256).toMatch(/^[0-9a-f]{64}$/u);
+    const still = await handleMediaRequest(new Request(`drashti-media://still/${row.id}`), {
+      mediaDir: join(dir, 'Media'),
+      lookup: (at) => media().file(at),
+      coming,
+    });
+    expect(still.status).toBe(200);
+    expect(Buffer.from(await still.arrayBuffer())).toEqual(jpeg);
   });
 
   it('goes on at a start only with files Drashti gives rows: never another file a restored library names', async () => {

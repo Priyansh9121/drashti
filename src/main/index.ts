@@ -4802,19 +4802,19 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
   // Deleted before this start, so it can no longer be undone: its files go now, but never one that
   // recovery has just put back on the screens (that one goes at the next start).
-  void mediaRemoval
+  const cleared = mediaRemoval
     .purge(mediaDir, mediaUpNow(engine.current))
     .then((gone) => {
       if (gone > 0) log.info(`Media: removed the files of ${String(gone)} media item(s) deleted before`);
     })
     .catch((error: unknown) => {
       log.warn('Media: could not remove the files of deleted media', error);
-    })
-    // The pictures' sharpened copies (Session 26f): any missing made, any no picture wants removed.
-    .finally(() => {
-      void sharpened.refresh();
-      void refreshDisplayCopies();
     });
+  // The pictures' sharpened copies (Session 26f): any missing made, any no picture wants removed.
+  void cleared.finally(() => {
+    void sharpened.refresh();
+    void refreshDisplayCopies();
+  });
   /** After media is deleted or brought back: everything that shows media reads again. */
   const mediaRemovalChanged = () => {
     slides.invalidate();
@@ -9856,6 +9856,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     log: (line) => {
       log.info(line);
     },
+    cleared,
   });
   coming = comingFiles;
   void comingFiles.start();
