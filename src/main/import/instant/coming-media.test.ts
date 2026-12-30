@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ComingNote, ImportOptions } from '../../../shared/library/import';
 import { openDatabase, type Db } from '../../db/base/database';
 import { ImportRepo } from '../../db/media/imports';
+import { ComingRepo } from '../../db/media/coming';
 import { MediaRepo } from '../../db/media/media';
 import { PlaylistRepo } from '../../db/playlists/playlists';
 import { resolveMediaRepoint } from '../../library/media/media-repoints';
@@ -291,6 +292,23 @@ describe('an import that does not end well', () => {
     ]);
     await expect.poll(() => asked).toEqual([{ paths: [a], options: { automatic: true } }]);
     expect(await read(first.id)).toMatchObject({ status: 200 });
+  });
+
+  it('goes on at a start only with files Drashti gives rows: never another file a restored library names', async () => {
+    const words = join(dir, 'Placeholder.txt');
+    writeFileSync(words, 'Placeholder words');
+    const film = picture('Placeholder.png');
+    const row = { name: 'Placeholder', kind: 'image' as const, playable: true, format: 'PNG picture' };
+    const bytes = (path: string) => readFileSync(path).length;
+    new ComingRepo(db).add([
+      { ...row, id: 'words', source: words, bytes: bytes(words) },
+      { ...row, id: '../outside', source: film, bytes: bytes(film) },
+    ]);
+    await coming.start();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asked).toEqual([]);
+    expect((await read('words')).status).toBe(404);
+    expect(media().list()).toMatchObject([{ missing: true }, { missing: true }]);
   });
 
   it('leaves nothing of its own behind once its files are in', async () => {

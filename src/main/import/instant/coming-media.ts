@@ -13,7 +13,7 @@ import type { Db } from '../../db/base/database';
 import { readableName } from '../../library/media/readable-name';
 import { stillPath } from '../../media/media-protocol';
 import { isJpeg } from '../../media/pictures/stills';
-import { STILL_MAX_BYTES } from '../../../shared/video-and-sound/media';
+import { MEDIA_ID_PATTERN, STILL_MAX_BYTES } from '../../../shared/video-and-sound/media';
 import { extOf, mediaKindOf } from '../files/scan';
 import { cloneFile } from '../media/copy-and-hash';
 import { probeMedia } from '../media/probe';
@@ -128,6 +128,11 @@ export class ComingFiles {
     if (deleted.length > 0) await this.write(() => this.repo.drop(deleted));
     for (const r of rows) {
       if (r.deleted) continue;
+      // As take() gives rows, and nothing else: a restored library may name any file of this computer here.
+      if (!MEDIA_ID_PATTERN.test(r.id) || !isAbsolute(r.source) || mediaKindOf(r.source) === null) {
+        gone.push(r.id);
+        continue;
+      }
       const clone = names.find((n) => n.startsWith(`${r.id}.`) && !n.endsWith('.still'));
       const at = clone === undefined ? null : join(this.dir, clone);
       const held = at !== null && (await stat(at).catch(() => null))?.size === r.bytes ? at : null;
