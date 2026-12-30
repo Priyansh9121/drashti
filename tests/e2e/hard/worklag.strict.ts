@@ -1079,8 +1079,8 @@ async function editorPart(s: Stage): Promise<void> {
     async () => {
       const page = app.windows().find((p) => isSlideEditor(p) && !p.isClosed());
       const gone = page?.waitForEvent('close');
-      await page?.keyboard.press('Escape');
-      // Its window may be gone before it has answered; that it goes is asked next.
+      // Its window may be gone before the key is up again, or before it has answered; that it goes is asked next.
+      await page?.keyboard.press('Escape').catch(() => undefined);
       await page
         ?.evaluate(() => {
           window.close();
