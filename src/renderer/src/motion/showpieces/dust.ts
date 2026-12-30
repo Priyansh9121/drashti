@@ -29,6 +29,8 @@ const MOST_ROWS = 6;
 const MOST_GRAINS = 12_000;
 /** The most picture points all of it may take, so rows far apart on a large screen are drawn as quickly as one. */
 const MOST_POINTS = 1_600_000;
+/** A row with less of it in sight than this is not there to be seen. */
+const IN_SIGHT = 0.75;
 /** Reading the rows' pictures may keep the window this long, and no longer: the rest go without theirs. */
 const MOST_MS = 8;
 
@@ -331,7 +333,10 @@ function shownIn(row: HTMLElement): { top: number; bottom: number } {
   return shown;
 }
 
-/** The rows of these ids that can be seen now, a card by its own line, never the slides under it. */
+/**
+ * The rows of these ids that can be seen now, a card by its own line, never the slides under it. One its list hides a
+ * little of is there too, as far as it is seen: an audio playlist put back 2 px under its list's edge had no dust.
+ */
 function seen(ids: readonly string[]): { id: string; row: HTMLElement; line: HTMLElement; box: DOMRect }[] {
   const found = [];
   const all = rowsOf(document, new Set(ids));
@@ -340,10 +345,13 @@ function seen(ids: readonly string[]): { id: string; row: HTMLElement; line: HTM
     const line = row?.querySelector<HTMLElement>('[data-testid="playlist-item"]') ?? row;
     if (!row || !line) continue;
     const box = line.getBoundingClientRect();
-    if (box.width < 1 || box.height > 160 || box.bottom > innerHeight || box.top < 0) continue;
+    if (box.width < 1 || box.height > 160) continue;
     const shown = shownIn(row);
-    if (box.top < shown.top || box.bottom > shown.bottom) continue;
-    found.push({ id, row, line, box });
+    const top = Math.max(box.top, shown.top);
+    const high = Math.min(box.bottom, shown.bottom) - top;
+    if (high < box.height * IN_SIGHT) continue;
+    const cut = high < box.height ? new DOMRect(box.left, top, box.width, high) : box;
+    found.push({ id, row, line, box: cut });
     if (found.length === MOST_ROWS) break;
   }
   return found;

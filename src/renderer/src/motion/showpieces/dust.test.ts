@@ -115,6 +115,19 @@ beforeEach(() => {
     },
   );
   for (const kind of ['SVGSVGElement', 'HTMLImageElement', 'Element']) vi.stubGlobal(kind, vi.fn());
+  vi.stubGlobal(
+    'DOMRect',
+    class {
+      constructor(
+        readonly left: number,
+        readonly top: number,
+        readonly width: number,
+        readonly height: number,
+      ) {}
+      right = this.left + this.width;
+      bottom = this.top + this.height;
+    },
+  );
   vi.stubGlobal('CSS', { escape: (id: string) => id });
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
@@ -155,6 +168,23 @@ it('Undo of one row leaves the dust of another alone', () => {
   gatherBack31(['5']);
   change([...page.slice(0, 4), gone, ...page.slice(4)]);
   expect([...shown].sort()).toEqual(['dust', 'gather']);
+});
+
+it('a row its list hides a little of goes and comes back too, and one hidden by half does neither', () => {
+  const played = (hidden: number) => {
+    page = rowsOf(12);
+    scrolled = hidden / ROW;
+    const gone = rowOf('0');
+    shown = [];
+    dustAway31(['0']);
+    change(without('0'));
+    const went = [...shown];
+    gatherBack31(['0']);
+    change([gone, ...page]);
+    return [...went, ...shown];
+  };
+  expect(played(2)).toEqual(['dust', 'gather']);
+  expect(played(ROW / 2)).toEqual([]);
 });
 
 it('one of 2,000 moves and asks as many rows as one of 200: those in the window', () => {
