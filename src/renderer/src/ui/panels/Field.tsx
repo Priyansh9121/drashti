@@ -179,6 +179,8 @@ export function Select({
   const [open, setOpen] = useState<HTMLSelectElement | null>(null);
   const press = (event: MouseEvent<HTMLSelectElement>) => {
     onMouseDown?.(event);
+    // It opened a list of its own (a slide change's gallery): not this one over it.
+    if (event.defaultPrevented) return;
     const select = event.currentTarget;
     const ours =
       read &&

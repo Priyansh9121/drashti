@@ -193,6 +193,25 @@ test('a row trimmed and pressed plays its part within a second, on the hall’s 
   }
 });
 
+test('the start, the end and what is kept are in sight in a window of any height', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await ready(app);
+    const [id = ''] = await importAndGetIds(win, [colours('Placeholder tall.mp4')]);
+    const { rows } = await playlist(win, 'Placeholder heights', [id]);
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder heights' }).click();
+    const dialog = await open(win, rows[0] ?? '');
+    for (const height of [690, 900, 1000, 1152, 1400]) {
+      await win.setViewportSize({ width: 1600, height });
+      for (const field of ['markers-start', 'markers-end'])
+        await expect(dialog.getByTestId(field), `${field} at ${String(height)}`).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole('button', { name: 'Play what is kept' })).toBeInViewport({ ratio: 1 });
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test('trimmed while another video plays, two rows of one video with two trims, each plays its own part', async () => {
   test.setTimeout(150_000);
   const { app } = await launchApp();

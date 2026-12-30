@@ -6,6 +6,7 @@ import { nativeDeckFixture } from '../../../src/main/import/deck/powerpoint/nati
 import type { EditDoc } from '../../../src/shared/decks/slide-edit';
 import { ffmpeg, makeDeckFiles, standInDecks, writeDeck } from '../decks/deck-stand-in';
 import {
+  letTimePass,
   closeLibrary,
   importAndGetIds,
   launchApp,
@@ -281,6 +282,14 @@ test('a PowerPoint whose slides are clips: its slides come in Drashti’s way in
       await expect(editor.getByRole('group', { name: 'Slide change', exact: true })).toBeVisible();
       await expect(box).toBeEnabled();
       await expect(box).toHaveValue('dissolve');
+      // The mouse rests on it before the press: its own long list never opens over the gallery (alpha.33).
+      await box.hover();
+      await letTimePass(ed, 1000, 'the list in the window’s own look is read');
+      await box.click();
+      await expect(gallery(ed)).toBeVisible();
+      await expect(ed.getByTestId('choices-list')).toHaveCount(0);
+      await ed.keyboard.press('Escape');
+      await expect(gallery(ed)).toHaveCount(0);
       await box.selectOption({ label: 'The PowerPoint’s own' });
       await expect(box).toHaveValue('none');
       await expect(editor.getByTestId('save-slides')).toBeEnabled();

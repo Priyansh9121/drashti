@@ -59,7 +59,8 @@ function TimerRow({ t, shown, onLook }: { t: TimerState; shown: boolean; onLook:
           <TimerText timer={t} />
         </span>
       </div>
-      <div data-tool-keys="" className="flex flex-wrap gap-1">
+      {/* All five on one line in the narrowest column: Edit fell under the others by a pixel or two. */}
+      <div data-tool-keys="" className="flex flex-wrap gap-1 [&>button]:px-1.5">
         <TimerKeys timer={t} />
         <Button
           size="sm"

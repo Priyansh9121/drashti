@@ -694,7 +694,9 @@ function Editor({
               }}
               className={cx(
                 'relative w-full overflow-hidden rounded-md bg-black',
-                section === 'Trim' ? 'h-[clamp(8rem,calc(100vh-27rem),34rem)]' : 'aspect-video max-h-[40vh]',
+                section === 'Trim' // The dialog is 56rem tall at most: past 31, the start and the end went under its foot.
+                  ? 'h-[clamp(8rem,calc(100vh-27rem),31rem)]'
+                  : 'aspect-video max-h-[40vh]',
               )}
             >
               {showSaved ? (
