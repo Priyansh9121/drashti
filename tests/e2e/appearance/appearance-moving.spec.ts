@@ -11,6 +11,7 @@ import {
   chooseMenuItem,
   holdStill,
   launchApp,
+  liveWarmUpOver,
   operatorPage,
   operatorReady,
   OWN_APPEARANCE,
@@ -289,7 +290,7 @@ const running = (win: Page) =>
   win.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
 
 test('the black and white of Signature stand completely still while a slide is live, the light over their bar too: not one pixel of the window changes', async () => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_TEST_MOTION_AT_START: 'calm' });
   try {
     const win = await operatorPage(app);
@@ -318,9 +319,7 @@ test('the black and white of Signature stand completely still while a slide is l
       await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex: 0 });
     });
     // LIVE's warm-up draws under its show in small lots (alpha.33): a colour may be one step off for the frame it is in.
-    await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0, {
-      timeout: 60_000,
-    });
+    await liveWarmUpOver(win);
     for (const { id, name } of five) {
       await choose(win, id);
       await expect(html(win)).toHaveAttribute('data-moving', 'on');

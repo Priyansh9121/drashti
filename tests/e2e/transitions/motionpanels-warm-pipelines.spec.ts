@@ -7,6 +7,7 @@ import {
   closeLibrary,
   importAndGetIds,
   launchApp,
+  liveWarmUpOver,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -128,7 +129,7 @@ for (const scene of [
   { name: 'Lively Depth compact', motion: 'lively', appearance: 'follow', size: CI_WINDOW },
 ]) {
   test(`Library focus and drag reuse warmed pipelines in ${scene.name} with a separately observed first focus`, async () => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const { app } = await launchApp({
       DRASHTI_TEST_MOTION_AT_START: scene.motion,
       DRASHTI_TEST_APPEARANCE: scene.appearance,
@@ -143,26 +144,8 @@ for (const scene of [
       if (scene.size) await sizeOperatorWindow(app, win, scene.size, true);
       await operatorReady(win);
       await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
-      if ((await win.locator('html').getAttribute('data-chip')) === 'yes') {
-        await expect
-          .poll(
-            () =>
-              win.evaluate(() =>
-                performance
-                  .getEntriesByType('mark')
-                  .some(
-                    (entry) =>
-                      entry.name === 'drashti-warm-up:live-end' || entry.name === 'drashti-warm-up:live-cut',
-                  ),
-              ),
-            { timeout: 60_000 },
-          )
-          .toBe(true);
-      }
+      await liveWarmUpOver(win);
       await expect.poll(() => win.getByTestId('panel-warm-up').count(), { timeout: 60_000 }).toBe(0);
-      await expect
-        .poll(() => win.locator('[data-testid="live-preview"] [data-warm-up]').count(), { timeout: 60_000 })
-        .toBe(0);
       const dir = mkdtempSync(join(tmpdir(), 'drashti-structure-pipelines-'));
       await importAndGetIds(win, [
         await makeTestImage(win, join(dir, 'Placeholder warm picture.png'), { color: '#1e3a8a' }),
@@ -413,6 +396,7 @@ for (const scene of [
 // The column's rounded corner mask is a no-blur shadow drawn outside a rounded rectangle, clipped square.
 // A sheet moving underneath can expose its inverse fill on an RGBA surface for the first time.
 test('the native empty-playlist border and column corners reuse warmed drawings', async () => {
+  test.setTimeout(240_000);
   const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   let tracing = false;
   try {
@@ -423,26 +407,8 @@ test('the native empty-playlist border and column corners reuse warmed drawings'
     const win = await operatorPage(app);
     await operatorReady(win);
     await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
-    if ((await win.locator('html').getAttribute('data-chip')) === 'yes') {
-      await expect
-        .poll(
-          () =>
-            win.evaluate(() =>
-              performance
-                .getEntriesByType('mark')
-                .some(
-                  (entry) =>
-                    entry.name === 'drashti-warm-up:live-end' || entry.name === 'drashti-warm-up:live-cut',
-                ),
-            ),
-          { timeout: 60_000 },
-        )
-        .toBe(true);
-    }
+    await liveWarmUpOver(win);
     await expect.poll(() => win.getByTestId('panel-warm-up').count(), { timeout: 60_000 }).toBe(0);
-    await expect
-      .poll(() => win.locator('[data-testid="live-preview"] [data-warm-up]').count(), { timeout: 60_000 })
-      .toBe(0);
     await structuralMotionReady(win);
     await structuralPaint(app, win);
     await stopTrace(app, warm);
@@ -518,6 +484,7 @@ async function emptyPlaylist(win: Page) {
 
 for (const cold of [false, true]) {
   test(`native structural paint ${cold ? 'finds no nested empty-state opacity pipeline without startup warming, the lamp gone (the owner, 11 Dec 2026: “Both of those”)' : 'reuses warmed pipelines at ordinary display density'}`, async () => {
+    test.setTimeout(240_000);
     // CI's ordinary-density native raster differs from this Mac's Retina raster.
     const { app } = await launchApp(
       { DRASHTI_TEST_MOTION_AT_START: 'lively', ...(cold ? { DRASHTI_TEST_SKIP_WARM_UP: '1' } : {}) },
@@ -534,9 +501,8 @@ for (const cold of [false, true]) {
       const win = await operatorPage(app);
       await operatorReady(win);
       await expect.poll(() => win.getByTestId('panel-warm-up').count(), { timeout: 60_000 }).toBe(0);
-      await expect
-        .poll(() => win.locator('[data-testid="live-preview"] [data-warm-up]').count(), { timeout: 60_000 })
-        .toBe(0);
+      if (cold) await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0);
+      else await liveWarmUpOver(win);
       await win.evaluate(async () => {
         const made = await (globalThis as PageGlobals).drashti.playlists.create(
           'Placeholder native border',

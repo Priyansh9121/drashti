@@ -199,7 +199,7 @@ for (const hall of [false, true])
   test(`the opening never holds for the window’s own GPU warm-up, which begins only once it has gone${hall ? ', with a hall screen here' : ''}`, async () => {
     // Until alpha.31 the opening stood over the finished controls for all of that warm-up, some 1.5 s on a quick Mac and
     // 10 s on a slow one.
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const screens: Record<string, string> = hall
       ? { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' }
       : {};
@@ -225,7 +225,7 @@ for (const hall of [false, true])
       console.log(line());
       // Let go before its limit: held for a warm-up that itself waits for its end, it would come to that.
       expect(line()).toMatch(/; the window was ready$/u);
-      await expect(win.locator(LIVE_WARM_UP)).toHaveCount(0, { timeout: 60_000 });
+      await expect(win.locator(LIVE_WARM_UP)).toHaveCount(0, { timeout: 120_000 });
       const record: ProbeRead | undefined = await win.evaluate(() =>
         window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
       );
@@ -253,7 +253,7 @@ for (const hall of [false, true])
 test('the window’s own GPU warm-up gives way: nothing of it is drawn while somebody types, and then it goes on to its end', async () => {
   // It is drawn once the opening has gone, so whoever starts Drashti may be at work by then (alpha.31).
   test.skip(process.platform !== 'darwin', 'CI’s Windows draws without a graphics chip: nothing to warm');
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const first = await launchApp();
   await operatorReady(await operatorPage(first.app));
   await first.app.close();
@@ -272,7 +272,7 @@ test('the window’s own GPU warm-up gives way: nothing of it is drawn while som
       await letTimePass(win, 250, 'somebody types, four keys a second');
     }
     expect(await lots(), 'drawn while somebody typed').toBe(before);
-    await expect(win.locator(LIVE_WARM_UP)).toHaveCount(0, { timeout: 60_000 });
+    await expect(win.locator(LIVE_WARM_UP)).toHaveCount(0, { timeout: 120_000 });
     expect(await lots(), 'drawn once nobody did').toBeGreaterThan(before);
   } finally {
     await app.close();

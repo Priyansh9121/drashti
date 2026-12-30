@@ -50,6 +50,7 @@ async function programPage(app: ElectronApplication, win: Page): Promise<Page> {
   await expect(program.getByTestId('program-root')).toHaveAttribute(
     'data-warm-up',
     /^(done|skipped|not-needed)$/u,
+    { timeout: 60_000 },
   );
   return program;
 }
@@ -143,6 +144,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
   test(`T10–T18 seek the same engine frame on audience and program in ${appearance}`, async ({
     browserName: _browserName,
   }, info) => {
+    test.setTimeout(240_000);
     const userData = info.outputPath('transition-user-data');
     mkdirSync(userData, { recursive: true });
     const { app } = await launchApp(
@@ -162,6 +164,8 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
       await expect(audience.getByTestId('output-root')).toHaveAttribute(
         'data-warm-up',
         /^(done|skipped|none)$/u,
+        // Beside the show since alpha.33: 28 to 42 s of it on this Mac.
+        { timeout: 90_000 },
       );
       const program = await programPage(app, win);
       const screens = [audience, program];
@@ -230,6 +234,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
   test(`group motion, local preference, kirtan and immediate show controls stay separate in ${appearance}`, async ({
     browserName: _browserName,
   }, info) => {
+    test.setTimeout(240_000);
     const userData = info.outputPath('policy-user-data');
     mkdirSync(userData, { recursive: true });
     const { app } = await launchApp(
@@ -255,6 +260,8 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
       await expect(audience.getByTestId('output-root')).toHaveAttribute(
         'data-warm-up',
         /^(done|skipped|none)$/u,
+        // Beside the show since alpha.33: 28 to 42 s of it on this Mac.
+        { timeout: 90_000 },
       );
       await setUpScreen(win, 'Placeholder stage', 1);
       await win.evaluate(async () => {

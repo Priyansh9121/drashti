@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { chooseMenuItem, letTimePass } from '../helpers/helpers';
+import { chooseMenuItem, letTimePass, liveWarmUpOver } from '../helpers/helpers';
 import { applyRun, launchMotionApp, MOTION_RUNS } from '../helpers/operator-motion-native';
 
 /*
@@ -51,16 +51,14 @@ async function stopTrace(app: ElectronApplication, file: string) {
 }
 
 test('an approved Console colour change restyles the operator page once, not twice', async () => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const bold = MOTION_RUNS.find((run) => run.label === 'Bold');
   if (!bold) throw new Error('no Bold run');
   const { app, win } = await launchMotionApp();
   try {
     await applyRun(win, bold);
     // LIVE's warm-up over first: its 12,000 elements are not the page's, and a slow computer was still drawing them.
-    await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0, {
-      timeout: 60_000,
-    });
+    await liveWarmUpOver(win);
     await chooseMenuItem(app, 'appearance-window');
     await expect(dialog(win)).toBeVisible();
     // E9: the owner removed the alternative layout picker. The actual full-page

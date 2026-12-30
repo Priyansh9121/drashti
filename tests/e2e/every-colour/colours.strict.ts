@@ -2,7 +2,14 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { join } from 'node:path';
 import { APPROVED_COLOURS_30, VEIL31 } from '../../../src/shared/appearance/colours/approved-look';
 import { contrastRatio, over } from '../../../src/shared/words/contrast';
-import { launchApp, operatorPage, operatorReady, setUpScreen, type PageGlobals } from '../helpers/helpers';
+import {
+  launchApp,
+  liveWarmUpOver,
+  operatorPage,
+  operatorReady,
+  setUpScreen,
+  type PageGlobals,
+} from '../helpers/helpers';
 import { PLAIN_COLOURS } from '../helpers/seeing/pixels';
 import { decodePng } from '../helpers/seeing/png-decode';
 
@@ -259,13 +266,13 @@ const SIMPLE = '[data-testid="simple-leave"]';
 let app: ElectronApplication;
 let win: Page;
 test.beforeAll(async () => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' }, undefined, {}, PLAIN_COLOURS));
   win = await operatorPage(app);
   await operatorReady(win);
   await setUpScreen(win, 'Main Hall', 0);
   // The samples that LIVE draws under its cover as Drashti opens are no one's words: they go by themselves.
-  await expect(win.getByTestId('live-preview').locator('[data-warm-up]')).toHaveCount(0, { timeout: 60_000 });
+  await liveWarmUpOver(win);
   // Colours glide from one to the next: read once they have arrived.
   await win.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
 });

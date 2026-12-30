@@ -68,7 +68,7 @@ const drawnOf = (page: Page, what: 'output' | 'live') =>
   }, what);
 
 test('a hall screen whose warm-up’s pictures come late draws the show meanwhile, and still warms every scene up', async () => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   /** How many scenes a hall screen's has: said by one whose pictures come at once. */
   const all: number[] = [];
   for (const late of [false, true]) {
@@ -81,7 +81,7 @@ test('a hall screen whose warm-up’s pictures come late draws the show meanwhil
       const out = await outputPage(app);
       const root = out.getByTestId('output-root');
       await expect(root, 'the show is drawn, whatever is late').toHaveAttribute('data-fonts', 'ready');
-      await expect(root).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
+      await expect(root).toHaveAttribute('data-warm-up', 'done', { timeout: 90_000 });
       const drawn = await drawnOf(out, 'output');
       console.log(`WARM-LATE ${JSON.stringify({ what: 'hall', late, ...drawn })}`);
       expect(drawn.ends, 'drawn to its end').toEqual(['drashti-warm-up:output-end']);
@@ -109,7 +109,7 @@ test('a hall screen whose warm-up’s pictures come late draws the show meanwhil
 });
 
 test('LIVE’s warm-up in a window that is never idle still draws every scene, and ends', async () => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   const all: number[] = [];
   for (const busy of [false, true]) {
     const { app } = await launchApp(WITH_A_CHIP);

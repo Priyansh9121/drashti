@@ -10,6 +10,7 @@ import {
   closeLibrary,
   importAndGetIds,
   launchApp,
+  liveWarmUpOver,
   openLibrary,
   openSection,
   operatorPage,
@@ -201,6 +202,7 @@ async function changedByTheme(picture: Locator): Promise<string[]> {
 }
 
 test('a contrast theme leaves the show its own colours: on the hall’s screen, on the Stage and in LIVE', async () => {
+  test.setTimeout(240_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
   try {
     const win = await operatorPage(app);
@@ -223,9 +225,7 @@ test('a contrast theme leaves the show its own colours: on the hall’s screen, 
     });
     await goLive(win, slides, 0);
     // LIVE's warm-up goes on beside the show (alpha.33), in small lots while nobody presses: longer, and unseen.
-    await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0, {
-      timeout: 90_000,
-    });
+    await liveWarmUpOver(win);
     const shown = [
       ...outputPages(app).map((page) => ({ page, root: 'output-root' })),
       { page: win, root: 'live-preview' },

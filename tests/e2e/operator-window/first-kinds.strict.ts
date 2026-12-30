@@ -11,6 +11,7 @@ import {
 import {
   launchApp,
   letTimePass,
+  liveWarmUpOver,
   operatorPage,
   operatorReady,
   outputPage,
@@ -236,7 +237,8 @@ test('none of it is drawn while something is live, nor while somebody is at work
     kind: 'dissolve',
     durationMs: 900,
   });
-  await expect(win.locator('[data-warm-up]')).toHaveCount(0, { timeout: 60_000 });
+  await liveWarmUpOver(win);
+  await expect(win.locator('[data-warm-up]')).toHaveCount(0);
   // Each one ends as a picture of its canvas: here it comes slowly, as on a computer that has made none of them yet.
   await win.evaluate(() => {
     const g = globalThis as { drawn?: number; again?: () => void };

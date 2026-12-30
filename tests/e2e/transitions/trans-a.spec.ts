@@ -61,7 +61,10 @@ async function outputs(app: ElectronApplication) {
   if (!audience || !stage) throw new Error('The placeholder audience and stage outputs are absent.');
   for (const page of [audience, stage]) {
     await outputReady(page);
-    await expect(page.getByTestId('output-root')).toHaveAttribute('data-warm-up', /^(done|skipped|none)$/u);
+    // Beside the show since alpha.33: 28 to 42 s of it on this Mac.
+    await expect(page.getByTestId('output-root')).toHaveAttribute('data-warm-up', /^(done|skipped|none)$/u, {
+      timeout: 90_000,
+    });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
   }
   return { audience, stage };
@@ -110,6 +113,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
     test(`T1–T9 and independent group motion in ${appearance} at ${String(size.width)}×${String(size.height)}`, async ({
       browserName: _browserName,
     }, info) => {
+      test.setTimeout(240_000);
       const userData = info.outputPath('retained-user-data');
       mkdirSync(userData, { recursive: true });
       const { app } = await launchApp(

@@ -35,7 +35,7 @@ async function controls(win: Page) {
   // finite animations settling does not mean the GPU warm-up has finished. Keep every word, box and font in the check.
   await expect(
     win.getByTestId('live-preview').locator('[data-warm-up], [data-testid="panel-warm-up"]'),
-  ).toHaveCount(0);
+  ).toHaveCount(0, { timeout: 120_000 });
   await settled(win);
   return win.locator('[data-show-control]:visible').evaluateAll((els) =>
     els.map((el) => {
@@ -546,7 +546,7 @@ const lightsNow = (win: Page) =>
 
 for (const { family, sets } of FAMILIES) {
   test(`${family} (${sets.map((a) => a.name).join(', ')}): each its own preview, selected by keyboard, flat controls in place, system colours and restart`, async () => {
-    test.setTimeout(60_000 * sets.length);
+    test.setTimeout(120_000 + 60_000 * sets.length);
     const last = sets.at(-1);
     if (!last) throw new Error(`${family} has no colour set`);
     const { app, userData } = await launchApp(OWN_APPEARANCE);

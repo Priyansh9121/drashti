@@ -9,6 +9,7 @@ import {
   importAndGetIds,
   launchApp,
   letTimePass,
+  liveWarmUpOver,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -825,7 +826,7 @@ const structuralPaint = async (app: ElectronApplication, win: Page) => {
 };
 
 test('the first structural transitions reuse the pipelines made at warm-up', async () => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   let tracing = false;
   try {
@@ -836,26 +837,8 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
     const win = await operatorPage(app);
     await operatorReady(win);
     await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
-    if ((await win.locator('html').getAttribute('data-chip')) === 'yes') {
-      await expect
-        .poll(
-          () =>
-            win.evaluate(() =>
-              performance
-                .getEntriesByType('mark')
-                .some(
-                  (entry) =>
-                    entry.name === 'drashti-warm-up:live-end' || entry.name === 'drashti-warm-up:live-cut',
-                ),
-            ),
-          { timeout: 60_000 },
-        )
-        .toBe(true);
-    }
+    await liveWarmUpOver(win);
     await expect.poll(() => win.getByTestId('panel-warm-up').count(), { timeout: 60_000 }).toBe(0);
-    await expect
-      .poll(() => win.locator('[data-testid="live-preview"] [data-warm-up]').count(), { timeout: 60_000 })
-      .toBe(0);
     const dir = mkdtempSync(join(tmpdir(), 'drashti-structure-pipelines-'));
     await importAndGetIds(win, [
       await makeTestImage(win, join(dir, 'Placeholder warm picture.png'), { color: '#1e3a8a' }),

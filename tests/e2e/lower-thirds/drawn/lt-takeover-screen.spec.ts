@@ -14,6 +14,7 @@ import { ltMotion29, ltMotionIds29 } from '../../../../src/shared/lower-thirds/m
 import type { PageGlobals } from '../../helpers/helpers';
 import {
   launchApp,
+  liveWarmUpOver,
   operatorPage,
   operatorReady,
   outputPage,
@@ -1272,7 +1273,7 @@ test('a key and fill pair (the stream’s) draw the same handover on one clock',
 test('the operator’s audience thumbnail (ScreenCards) draws the same handover: Bold and Calm, and a hide part-way', async () => {
   // B019 of the alpha.29 sweep: the Screens card's picture of the first audience group (ProjectorPreview, a Scene of
   // the engine's state), never run on its own before. And the first use of its looks (firstUse).
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   const a = 'slide-left-steady';
   const b = 'slide-left-quick';
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
@@ -1302,25 +1303,10 @@ test('the operator’s audience thumbnail (ScreenCards) draws the same handover:
     // waited for, it ran into the first one: a Take stops it and the window then waits for its last step, and its
     // drawing held this window's frames on CI's Mac (focus-review), so the card's first handover came 1.9 s late with
     // one frame drawn in 1.5 s (GitHub j2m, 16 Dec 2026) while the hall's came on time. As motionpanels-warm-pipelines
-    // waits: its end (or cut) mark where there is a graphics chip, then nothing of it left.
+    // waits: its end mark where there is a graphics chip, then nothing of it left.
     await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
-    if ((await win.locator('html').getAttribute('data-chip')) === 'yes')
-      await expect
-        .poll(
-          () =>
-            win.evaluate(() =>
-              performance
-                .getEntriesByType('mark')
-                .some(
-                  (entry) =>
-                    entry.name === 'drashti-warm-up:live-end' || entry.name === 'drashti-warm-up:live-cut',
-                ),
-            ),
-          { message: 'the LIVE picture warmed up', timeout: 60_000 },
-        )
-        .toBe(true);
+    await liveWarmUpOver(win);
     await expect.poll(() => win.getByTestId('panel-warm-up').count(), { timeout: 60_000 }).toBe(0);
-    await expect.poll(liveWarming, { timeout: 60_000 }).toBe(0);
     // The untimed first use of the looks it measures, in their order and Movements, drawn in the card (see firstUse).
     await firstUse(
       app,

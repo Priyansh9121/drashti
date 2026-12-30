@@ -70,7 +70,7 @@ for (const { idle, how } of [
 ])
   test(`the first start’s welcome is whole in every frame, and Chromium never lacks room for the window while LIVE ${how}`, async () => {
     // Every frame of some seconds is read, and a busy computer opens its window late.
-    test.setTimeout(150_000);
+    test.setTimeout(240_000);
     const { app } = await launchApp(
       { DRASHTI_TEST_NO_WIZARD: '0', DRASHTI_TEST_SEED_PLACEHOLDERS: '' },
       undefined,
@@ -114,7 +114,7 @@ for (const { idle, how } of [
         () => win.evaluate((mark) => performance.getEntriesByName(mark).length, `${WARM_UP_MARK}:live-end`),
         {
           message: 'LIVE’s warm-up has ended',
-          timeout: 40_000,
+          timeout: 120_000,
         },
       )
       .toBeGreaterThan(0);

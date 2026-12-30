@@ -163,6 +163,7 @@ async function programPage(app: ElectronApplication, win: Page): Promise<Page> {
   await expect(page.getByTestId('program-root')).toHaveAttribute(
     'data-warm-up',
     /^(done|skipped|not-needed)$/u,
+    { timeout: 60_000 },
   );
   return page;
 }

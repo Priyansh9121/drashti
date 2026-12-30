@@ -10,6 +10,7 @@ import { HALL_MOVES, isHallMove } from '../../../src/shared/slides/hall-moves';
 import { isAddedTransition, WORD_MOVES31 } from '../../../src/shared/slides/transition-registry';
 import {
   launchApp,
+  liveWarmUpOver,
   operatorPage,
   operatorReady,
   outputPage,
@@ -858,7 +859,7 @@ test('where Chromium draws with a graphics chip the LIVE picture’s warm-up is 
 });
 
 test('with a graphics chip the warm-up passes by itself and the show is drawn after it; the screen is black until then', async () => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const { app, userData } = await launchApp({ ...WITH_A_CHIP, DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -871,9 +872,7 @@ test('with a graphics chip the warm-up passes by itself and the show is drawn af
       durationMs: 400,
     },
   );
-  await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0, {
-    timeout: 60_000,
-  });
+  await liveWarmUpOver(win);
   // Every frame each new window draws, from its first: the brightest pixel (every 7th looked at).
   await app.evaluate(({ app }) => {
     const seen = new Map<number, { url: string; frames: number; max: number; stop: () => void }>();
@@ -901,7 +900,7 @@ test('with a graphics chip the warm-up passes by itself and the show is drawn af
   await expect.poll(() => outputPages(app).length).toBe(1);
   const out = await outputPage(app);
   const root = out.getByTestId('output-root');
-  await expect(root).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
+  await expect(root).toHaveAttribute('data-warm-up', 'done', { timeout: 90_000 });
   const frames = await app.evaluate(() => {
     const seen = (
       globalThis as {
@@ -1287,7 +1286,7 @@ test('a warm-up scene that fails as it draws ends the warm-up there and the show
   const root = out.getByTestId('output-root');
   // The hall's screen: its warm-up ended where the scene failed, through the same hand-over as one drawn to its end
   // (never cut, never at its cap), and only once.
-  await expect(root).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
+  await expect(root).toHaveAttribute('data-warm-up', 'done', { timeout: 90_000 });
   await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: WARMING_STALE_MS });
   await expect
     .poll(() => warmUpMarks(out), { message: 'the output’s warm-up marks' })

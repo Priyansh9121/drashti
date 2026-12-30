@@ -105,6 +105,7 @@ async function programPage(app: ElectronApplication, win: Page) {
   await expect(page.getByTestId('program-root')).toHaveAttribute(
     'data-warm-up',
     /^(done|skipped|not-needed)$/u,
+    { timeout: 60_000 },
   );
   return page;
 }
@@ -118,6 +119,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id])
       browserName: _browserName,
     }, info) => {
       skipOnCiEpyc7763(`ui29-transition-reworks, ${appearance} ${size.width}`);
+      test.setTimeout(180_000);
       const data = info.outputPath('retained-user-data');
       mkdirSync(data, { recursive: true });
       const { app } = await launchApp(

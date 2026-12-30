@@ -229,7 +229,7 @@ test('a hall screen whose page is never idle still draws its warm-up whole, all 
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.locator(OUTPUT)).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
+    await expect(out.locator(OUTPUT)).toHaveAttribute('data-warm-up', 'done', { timeout: 90_000 });
     paintedEverything('a hall screen', await seenOf(out), { sliced: false, atOnce: false });
     // Main's log: one end, not hurried. Drawn everything (the end the stream's page counts) where the computer has a
     // graphics chip of its own, as CI's Mac does; a computer pretending to have one (CI's Windows draws in software) may
@@ -256,7 +256,7 @@ test('a hall screen whose page is never idle still draws its warm-up whole, all 
 });
 
 test('a hall screen whose warm-up’s pictures load late still paints every scene part-way beside the show, and Main’s log says so', async () => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const { app, userData } = await launchApp({ ...WITH_A_CHIP, DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
     await idleMomentsNeverCome(app);
@@ -265,7 +265,7 @@ test('a hall screen whose warm-up’s pictures load late still paints every scen
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.locator(OUTPUT)).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
+    await expect(out.locator(OUTPUT)).toHaveAttribute('data-warm-up', 'done', { timeout: 90_000 });
     // Since alpha.33 it comes beside the show, in small lots, each waiting for its own pictures: no cap hurries it.
     paintedEverything('a hall screen', await seenOf(out), { sliced: false, atOnce: false });
     // Main's log: its end, whole.
@@ -327,7 +327,7 @@ test('the stream page whose page is never idle still draws its warm-up whole, al
 });
 
 test('the LIVE picture whose warm-up’s idle moments never come still paints every scene part-way, beside the show', async () => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const { app } = await launchApp(WITH_A_CHIP);
   try {
     await idleMomentsNeverCome(app);
@@ -337,7 +337,7 @@ test('the LIVE picture whose warm-up’s idle moments never come still paints ev
     await operatorReady(win);
     // Its warm-up seen, then over (one that never drew anything has no last step: it lets go at once).
     await expect.poll(async () => (await seenOf(win)).steps.length, { timeout: 30_000 }).toBeGreaterThan(0);
-    await expect(win.locator(`${LIVE} [data-warm-up]`)).toHaveCount(0, { timeout: 60_000 });
+    await expect(win.locator(`${LIVE} [data-warm-up]`)).toHaveCount(0, { timeout: 120_000 });
     paintedEverything('the LIVE picture', await seenOf(win), { sliced: false, atOnce: false });
   } finally {
     await app.close().catch(() => undefined);
