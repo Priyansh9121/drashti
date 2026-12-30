@@ -5084,10 +5084,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     keptBy(settings),
   );
   // The stream's page's own warm-up as it opens (Session 60, X21; the owner's answer A to Q60-1): none once a hall screen
-  // here has drawn its warm-up whole at this start and the opening is over (stream/stream-warm.ts).
-  const streamPageWarmUp = new StreamPageWarmUp((line) => {
-    log.info(line);
-  });
+  // here has drawn its warm-up whole at this start, or draws it beside its show, and the opening is over (stream/stream-warm.ts).
+  const streamPageWarmUp = new StreamPageWarmUp(
+    (line) => {
+      log.info(line);
+    },
+    () => outputsWarmed.busy(),
+  );
   // What the warm-ups made went with a GPU process that stopped (Sessions 31–36, ROB-5: Chromium starts another).
   app.on('child-process-gone', (_event, details) => {
     if (details.type === 'GPU') streamPageWarmUp.gpuGone();

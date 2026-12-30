@@ -100,6 +100,10 @@ for (const { family, list } of FAMILY_IDS) {
     const { app } = await launchApp({ DRASHTI_DIAGNOSTICS: '1' });
     const win = await operatorPage(app);
     await operatorReady(win);
+    // LIVE's own warm-up draws beside the show since alpha.33, no part of how the window looks: over first, and gone whole.
+    await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0, {
+      timeout: 90_000,
+    });
     // The window's own light or dark, as each appearance sets it (Playwright otherwise holds a page in light): Drashti's
     // Blender pictures follow it (alpha.28, ui29 P13).
     await win.emulateMedia({ colorScheme: null });

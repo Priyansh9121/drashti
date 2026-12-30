@@ -14,6 +14,11 @@ import { drewEveryScene } from '../outputs/warm-up/warm-up-choice';
  * process started again since) it warms itself up as before. Where Chromium draws without a graphics chip nothing warms
  * up anywhere, as before. A node never has the stream's page.
  *
+ * Nor while a hall screen's is still to be drawn (alpha.33). It goes on beside the hall's show since then, a few scenes
+ * at a time, minutes on a slow computer or for as long as a film plays: a stream begun meanwhile warmed itself up first,
+ * with no picture of its own for 4-6 s on a Mac, a Go waiting on it, beside the hall's show and with every scene held on
+ * the graphics chip a second time. It draws the show at once now, as the hall does.
+ *
  * A page's answer is decided once the page can act on it, and stays that page's: "none" as soon as it is given (the
  * page then never begins a warm-up), "as before" once the page draws a picture (its warm-up begins only then; a page
  * open for sound alone, live captions, draws nothing). So a page warming itself up is never told later that it needs
@@ -25,6 +30,10 @@ import { drewEveryScene } from '../outputs/warm-up/warm-up-choice';
 export const STREAM_PAGE_NO_WARM_UP =
   'Warm-up: none of its own, the hall’s screens drew theirs at this start, for the stream’s page';
 
+/** The same while a hall screen's warm-up goes on beside its show (alpha.33). */
+export const STREAM_PAGE_HALL_WARMS =
+  'Warm-up: none of its own, the hall’s screens draw theirs beside the show, for the stream’s page';
+
 export class StreamPageWarmUp {
   /** A hall screen here has drawn its warm-up whole since the GPU process last started. */
   private hallDrew = false;
@@ -33,7 +42,11 @@ export class StreamPageWarmUp {
   /** The answer kept for the stream's page (there is one at a time, stream-service.ts), by its page's id. */
   private kept: { pageId: number; skip: boolean } | null = null;
 
-  constructor(private readonly log: (line: string) => void) {}
+  constructor(
+    private readonly log: (line: string) => void,
+    /** Whether a hall screen here draws its warm-up beside its show now, or waits to. */
+    private readonly hallWarms: () => boolean = () => false,
+  ) {}
 
   /** A hall screen on this computer said how its warm-up ended (Session 58, WU-2): counted as for the outputs. */
   hallEnded(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce' | 'whole'>): void {
@@ -61,10 +74,10 @@ export class StreamPageWarmUp {
    */
   skips(pageId: number, picture: boolean): boolean {
     if (this.kept?.pageId === pageId) return this.kept.skip;
-    const skip = this.hallDrew && this.opening === 'over';
+    const skip = (this.hallDrew || this.hallWarms()) && this.opening === 'over';
     if (skip || picture) {
       this.kept = { pageId, skip };
-      if (skip) this.log(STREAM_PAGE_NO_WARM_UP);
+      if (skip) this.log(this.hallDrew ? STREAM_PAGE_NO_WARM_UP : STREAM_PAGE_HALL_WARMS);
     }
     return skip;
   }

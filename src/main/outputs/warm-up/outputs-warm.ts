@@ -129,8 +129,13 @@ export class OutputsWarmedHere {
     });
   }
 
+  /** Whether an output page here warms up beside its show, or waits to: the stream's page needs none then (stream-warm.ts). */
+  busy(): boolean {
+    return this.warming !== null || this.waiting.size > 0;
+  }
+
   private tellQuiet(): void {
-    if (this.warming || this.waiting.size > 0) return;
+    if (this.busy()) return;
     for (const tell of this.quiet.splice(0)) tell();
   }
 

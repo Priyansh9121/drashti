@@ -32,6 +32,25 @@ describe('the stream’s page’s own warm-up as it opens (X21, the owner’s A)
     expect(lines).toEqual([NONE, NONE]);
   });
 
+  it('none while a hall screen’s own warm-up goes on beside its show, or waits to: its picture is there at once', () => {
+    const lines: string[] = [];
+    const outputs = new OutputsWarmedHere(() => undefined);
+    const warm = new StreamPageWarmUp(
+      (line) => lines.push(line),
+      () => outputs.busy(),
+    );
+    warm.openingOver();
+    expect(warm.skips(1, PICTURE), 'no hall screen').toBe(false);
+    outputs.decide(11, 'output "Placeholder Hall"', 'audience');
+    expect(warm.skips(2, SOUND_ALONE), 'the hall warms up').toBe(true);
+    outputs.ended({ how: 'cut' }, 11);
+    expect(warm.skips(2, PICTURE), 'the same page keeps its answer').toBe(true);
+    expect(warm.skips(3, PICTURE), 'cut short, and none warms up').toBe(false);
+    expect(lines).toEqual([
+      'Warm-up: none of its own, the hall’s screens draw theirs beside the show, for the stream’s page',
+    ]);
+  });
+
   it('as before with no hall screen here, or none whose warm-up drew everything', () => {
     const { warm, lines } = made();
     warm.openingOver();
