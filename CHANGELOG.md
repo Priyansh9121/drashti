@@ -7,10 +7,10 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Faster on older Macs and small Windows laptops, and many faults mended. No key has changed. The speed was tried on a quick Mac made slow, not yet on an older iMac.
 - After a start, the hall’s screens and LIVE show what is live at once. What Drashti draws ahead comes afterwards, while nobody presses.
 - Drashti opens straight into its window, with no opening before it. The sign-in page keeps the Earth and the mandir’s doors: File, then Sign-In Page.
-- A video, picture or sound can be used the moment you add it, whatever its size: it plays from where it is while Drashti copies it.
+- A video, picture or sound Drashti can play is ready the moment you add it, whatever its size: it plays from where it is while Drashti copies it.
 - Edit video… is one window now, and its first page is the trim. A trimmed video plays at once, from the original.
 - What you delete, rename, move or add in a list shows at once, and only the rows that changed are drawn again.
-- Right-click menus are short, with the rare entries behind More. One click anywhere else closes the menu and does what you clicked.
+- Right-click menus are short, with the rare entries behind More. One click anywhere else closes the menu and does what you clicked, but never puts a row on the screens.
 - Menus and dialogs come and go with far less to draw. A computer that shows the big movements in jumps leaves them out and tries them again after a week at the latest.
 - On an older Mac the sun switch changes the colours with a short fade. An Intel Mac’s window takes a new size at once. A window that filled the display as you quit fills it again.
 - While a video plays on a slow computer, the cards in Screens hold a still picture of it. An animated timer costs less wherever it shows.
@@ -32,7 +32,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Phones: dozens can open the page in the same moment. After bad Wi-Fi, lists, pictures and the chat come back whole.
 - On Windows, a virus scanner that holds a file for a moment no longer makes an import or a download fail (tried by tests, not yet on a Windows computer).
 - Update all the computers of one hall together, before a sabha, never during one.
-- Once alpha.33 has opened a library, alpha.32 cannot open it any more. A copy from before the update is kept beside it.
+- Once alpha.33 has opened a library, alpha.32 cannot open it any more. A copy from before the update is kept beside it for at least two weeks.
 - On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it.
 
 ## 1.0.0-alpha.32 (29 Dec 2026)
