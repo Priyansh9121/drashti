@@ -219,7 +219,7 @@ For the waveform and scene changes, see **Waveforms and suggested scene markers*
 3. For a marker (a video's are in **More**), go to the moment, type a name, then press **Add at the time shown**.
 4. Press **Save**, or **Trim** when only the start or end changed.
 
-![The timeline: start, end and markers on a placeholder video](../screenshots/video-timeline.png)
+![Edit video…, More: a placeholder video’s markers](../screenshots/markers-dialog.png)
 
 ## Browsing a video's frames
 
