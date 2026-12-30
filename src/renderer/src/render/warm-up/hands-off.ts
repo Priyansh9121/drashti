@@ -98,19 +98,18 @@ export function hearHands(): Promise<void> {
 }
 
 /**
- * Once nobody has pressed for a moment (counted from the first call at the earliest), and the window is idle. In the
- * window's first minute that moment is `atStartMs`.
+ * Once nobody has pressed for `quietMs` (counted from the first call at the earliest), and the window is idle. In the
+ * window's first minute that moment is `atStartMs`. A pointer that only moves is waited for no longer than a moment.
  */
-export function handsOff(atStartMs = QUIET_MS): Promise<void> {
+export function handsOff(atStartMs = QUIET_MS, quietMs = QUIET_MS): Promise<void> {
   watch();
   const movesUntil = pageNow() + MOVES_MS;
   return new Promise((resolve) => {
     const look = () => {
       const now = pageNow();
+      const quiet = now < STARTED_MS ? atStartMs : quietMs;
       const left =
-        Math.max(pressedAt ?? 0, now < movesUntil ? movedAt : 0) +
-        (now < STARTED_MS ? atStartMs : QUIET_MS) -
-        now;
+        Math.max((pressedAt ?? 0) + quiet, now < movesUntil ? movedAt + Math.min(quiet, QUIET_MS) : 0) - now;
       // eslint-disable-next-line no-restricted-syntax -- paces the unseen warm-up's drawing: no frame waits on it
       if (left > 0) setTimeout(look, left);
       else

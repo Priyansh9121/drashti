@@ -398,6 +398,52 @@ test('a slide put up as the hall warms up goes up at once, and the warm-up goes 
   }
 });
 
+test('a hall screen opened while LIVE warms up warms up first, and neither does between two presses', async () => {
+  test.setTimeout(240_000);
+  // A window with no screen of its own yet: LIVE's begins alone.
+  const { app } = await launchApp(SCREENS);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const lots = async () => (await marksOf(win, 'live')).filter((m) => m.name === 'live-lot');
+    await expect.poll(async () => (await lots()).length, { timeout: 60_000 }).toBeGreaterThan(0);
+    await setUpScreen(win, 'Main Hall', 0);
+    const out = await outputPage(app);
+    const hallLots = async () => (await marksOf(out, 'output')).filter((m) => m.name === 'output-lot');
+    await expect.poll(async () => (await hallLots()).length, { timeout: 60_000 }).toBeGreaterThan(1);
+    // Pro and Simple, there and back, at a person's pace.
+    const from = Date.now();
+    for (const [to, after] of [
+      ['simple', 3000],
+      ['pro', 4000],
+      ['simple', 2000],
+      ['pro', 3000],
+    ] as const) {
+      const key = to === 'simple' ? 'simple-mode-switch' : 'simple-leave';
+      await win.getByTestId(key).dblclick();
+      await letTimePass(win, after, 'as a person looks');
+    }
+    const until = Date.now();
+    await warmOver(win, out, 150_000);
+    const hall = await marksOf(out, 'output');
+    const begins = hall.find((m) => m.name === 'output')?.at ?? Number.NaN;
+    const ends = hall.find((m) => m.name === 'output-end')?.at ?? Number.NaN;
+    const live = await lots();
+    console.log(
+      `WARMUP-TURNS ${JSON.stringify({ hall: costOf(hall), live: costOf(live), hallMs: Math.round(ends - begins) })}`,
+    );
+    // One that was in as the hall's began is drawn to its end.
+    const beside = live.filter((m) => m.at > begins && m.at < ends);
+    expect(beside.length, 'LIVE’s drawn beside the hall’s').toBeLessThanOrEqual(1);
+    expect(live.filter((m) => m.at > ends).length, 'LIVE’s goes on after it').toBeGreaterThan(0);
+    // The one in at the first press may still say so.
+    const between = [...hall, ...live].filter((m) => m.at > from + 1000 && m.at < until);
+    expect(between, 'drawn between two presses').toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 test('after the hall has warmed up, what LIVE’s makes for the first time', async () => {
   test.setTimeout(200_000);
   const userData = await furnished([]);

@@ -37,8 +37,8 @@ import { makeTestVideo } from '../helpers/shows/test-media';
  * frame (never-blank.ts): the operator window, its LIVE box, the hall (audience), the stage, a key and fill pair, the
  * stream and the Picture in Picture window, each also read back by Main as the GPU holds it. Nothing may go black or
  * blank that was not, the window and LIVE may not flicker, no screen may wait between its own frames, no process may
- * go, and the hall's video plays on. Each switch is drawn, and the window draws on, within SWITCH_BUDGET_MS. A strict
- * local run: in the suite with A30_NEVER_BLANK=1 (playwright.config.ts).
+ * go, and the hall's video plays on. Each switch is drawn, and the window draws on, within SWITCH_BUDGET_MS. In every
+ * whole run but GitHub's (playwright.config.ts), and by itself before each release (tests/README.md).
  */
 
 const SCENE = `${LIVE} [data-testid="scene"]`;

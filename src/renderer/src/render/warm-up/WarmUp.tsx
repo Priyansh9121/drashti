@@ -1664,6 +1664,7 @@ export function WarmUp({
   chipless = false,
   gives = false,
   show,
+  after,
   onNative,
   onDone,
   onEnded,
@@ -1685,6 +1686,8 @@ export function WarmUp({
    */
   gives?: boolean;
   show?: () => HTMLElement | null;
+  /** Resolves once no other page's goes before this one's: asked before each turn, for one may have begun meanwhile. */
+  after?: () => Promise<unknown>;
   /** The LIVE picture's scenes are drawn: the window's own parts come next. */
   onNative?: () => void;
   onDone: () => void;
@@ -1829,7 +1832,9 @@ export function WarmUp({
     : groups && inWarmGroup(groups, group);
   const nativeComes = useRef(onNative);
   const scene = useRef(show);
+  const goesAfter = useRef(after);
   useLayoutEffect(() => {
+    goesAfter.current = after;
     nativeComes.current = onNative;
     scene.current = show;
   });
@@ -2143,7 +2148,10 @@ export function WarmUp({
           drawBeforeFrames({ count, each: () => each(n++), live: warming, keep, ready });
         });
       let given = 0;
-      const turn = () => stillTurn(() => scene.current?.() ?? null);
+      const turn = async () => {
+        await goesAfter.current?.();
+        await stillTurn(() => scene.current?.() ?? null);
+      };
       /** The dearest frame of the lot that is in, and since when what the next frame draws is being made (ms). */
       let dearest = 0;
       let making: number | null = null;

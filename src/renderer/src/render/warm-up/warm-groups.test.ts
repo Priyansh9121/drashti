@@ -333,6 +333,44 @@ describe('LIVE’s, drawn while a person may be at work in the window (alpha.31)
     await vi.advanceTimersByTimeAsync(1100);
     expect(turns).toHaveBeenCalledTimes(2);
   });
+
+  it('beside the show, waits five seconds after each press at any time, and a moment after the pointer’s last move', async () => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    const window = new EventTarget();
+    vi.stubGlobal('window', window);
+    vi.stubGlobal('requestIdleCallback', (run: () => void) => {
+      run();
+    });
+    const { handsOff } = await import('./hands-off');
+    const { stillTurn } = await import('./still-turn');
+    const turns = vi.fn();
+    for (const startedFor of [0, 70_000]) {
+      await vi.advanceTimersByTimeAsync(startedFor);
+      turns.mockClear();
+      // Pro and Simple, there and back, as a person does: no turn between two of the presses.
+      for (const after of [3000, 4000, 2000, 4900]) {
+        window.dispatchEvent(new Event('pointerdown'));
+        void handsOff(5000, 5000).then(turns);
+        await vi.advanceTimersByTimeAsync(after);
+        expect(turns, `${String(after)} ms after a press`).not.toHaveBeenCalled();
+      }
+      await vi.advanceTimersByTimeAsync(200);
+      expect(turns).toHaveBeenCalledTimes(4);
+      window.dispatchEvent(Object.assign(new Event('pointermove'), { buttons: 0 }));
+      void handsOff(5000, 5000).then(turns);
+      await vi.advanceTimersByTimeAsync(1100);
+      expect(turns).toHaveBeenCalledTimes(5);
+    }
+    // The warm-up's own turns ask for that: nothing it is drawn beside is even looked at before.
+    window.dispatchEvent(new Event('pointerdown'));
+    const looked = vi.fn(() => null);
+    void stillTurn(looked);
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(looked).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(looked).toHaveBeenCalled();
+  });
 });
 
 describe('a lot’s pictures (alpha.33)', () => {

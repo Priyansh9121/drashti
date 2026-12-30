@@ -23,8 +23,8 @@ import {
  * The "never blank" oracle itself (never-blank.ts), proved on faults made on purpose, so a green recording means the
  * screens held and not that the recorder saw nothing (alpha.30, for A30-MODE-SWITCH-FLICKER and A30-ALL-COMBINATIONS):
  * a still second, nothing found; Black-out on the hall for a moment, black frames and black read back by Main; a white
- * flash over the operator window for two frames, a flicker; the hall's page held 300 ms, a gap. A strict local run: in
- * the suite with A30_NEVER_BLANK=1 (playwright.config.ts).
+ * flash over the operator window for two frames, a flicker; the hall's page held 300 ms, a gap. In every whole run but
+ * GitHub's (playwright.config.ts).
  */
 
 test('the never-blank oracle finds nothing on still screens, and finds Black-out, a two-frame flash and a held page', async () => {

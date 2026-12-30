@@ -14,13 +14,19 @@ import { hidden } from './when-still';
 
 /** How long nobody may have pressed before its first turn: the window has only just opened. */
 export const FIRST_TURN_MS = 3000;
+/**
+ * How long nobody may have pressed before each turn after it. Somebody who switches Pro and Simple, or looks for a song,
+ * presses every few seconds: a second after each press it drew between two of them, the next press waited for the
+ * graphics chip, and the hall's frames came 100 to 160 ms apart.
+ */
+const HANDS_MS = 5000;
 /** How soon a show that moves is looked at again. */
 const LOOK_MS = 500;
 
 /** Resolves at the next such moment on this page; `within`: where the show is drawn on it. */
-export async function stillTurn(within: () => ParentNode | null, atStartMs?: number): Promise<void> {
+export async function stillTurn(within: () => ParentNode | null, atStartMs = HANDS_MS): Promise<void> {
   for (;;) {
-    await handsOff(atStartMs);
+    await handsOff(atStartMs, HANDS_MS);
     const state = getCurrentEngineState();
     const now = engineNow();
     const page = within();

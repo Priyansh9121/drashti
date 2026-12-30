@@ -12010,6 +12010,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       warmedBefore.drewWhole('live');
       return true;
     }
+    // Before each of its turns (alpha.33): a hall screen opened meanwhile goes first, for one graphics chip draws both.
+    if (word === 'turn') await outputsWarmed.settled();
     if (word !== 'asks') return false;
     if (await warmedBefore.answer('live')) return true;
     await outputsWarmed.settled();

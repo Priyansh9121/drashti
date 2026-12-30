@@ -325,7 +325,8 @@ export const IPC = {
     noGpuChanged: 'app:no-gpu-changed',
     /**
      * The LIVE picture's warm-up from start to start (alpha.31, Main's outputs/warm-up/warmed-before.ts): 'asks', whether an
-     * earlier start's still counts, so it needs none; 'whole', it drew its own whole.
+     * earlier start's still counts, so it needs none; 'turn', answered once no hall screen's goes before it; 'whole', it
+     * drew its own whole.
      */
     liveWarmUp: 'app:live-warm-up',
     /**
@@ -1696,7 +1697,7 @@ export interface InvokeContract {
   [IPC.app.safeAreas]: { args: []; result: boolean };
   [IPC.app.help]: { args: [on: boolean]; result: null };
   [IPC.app.noGpu]: { args: []; result: boolean };
-  [IPC.app.liveWarmUp]: { args: [word: 'asks' | 'whole']; result: boolean };
+  [IPC.app.liveWarmUp]: { args: [word: 'asks' | 'turn' | 'whole']; result: boolean };
   [IPC.app.singleKeys]: { args: []; result: boolean };
   [IPC.app.setSingleKeys]: {
     args: [on: boolean];

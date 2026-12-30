@@ -6,6 +6,14 @@
   (`electron-vite build`), then `playwright test [file]`. Outside CI they are quiet. More in `CONTRIBUTING.md`.
 - **Checks started by hand** are too long, or need a Mac at rest. None of them runs by itself.
 
+## Before each release
+
+The whole window test runs on the version itself. Two of its files judge every frame of every screen and are left out at
+GitHub, whose computers draw too slowly, so a run there says nothing of them: `tests/e2e/simple-mode/mode-switch.spec.ts`
+(Pro and Simple switched with a wallpaper, a slide and a video up: no screen goes black, flickers or stutters) and
+`tests/e2e/live-column/never-blank-oracle.spec.ts`. Run both on a Mac with nothing beside them, and green, before the
+version goes out: `playwright test mode-switch.spec never-blank-oracle`.
+
 ## Checks started by hand
 
 Each needs the built app. Start one when you changed what is in its first column.

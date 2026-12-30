@@ -92,6 +92,9 @@ export const liveDotClass = (lit: boolean): string =>
     lit ? 'bg-live-edge' : 'bg-line-strong',
   );
 
+/** A hall screen's warm-up, one opened meanwhile too, goes before LIVE's. Main not answering holds nothing. */
+const hallsFirst = () => window.drashti.app.liveWarmUp('turn').catch(() => undefined);
+
 /**
  * LIVE's picture. The time bar for what plays is under Next and Back instead (operator/App.tsx), so they never move when
  * something starts playing (Session 54's review).
@@ -270,6 +273,7 @@ export function LivePreview({
                   chipless={chipless}
                   gives={!HOLD_WARM_UP}
                   show={scene}
+                  after={hallsFirst}
                   onNative={panelWarmUpComes}
                   onDone={warmedUp}
                   onEnded={panelWarmUpEnded}

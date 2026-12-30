@@ -299,9 +299,9 @@ export interface DrashtiBridge {
     onNoGpu(listener: () => void): () => void;
     /**
      * The LIVE picture's warm-up from start to start (alpha.31): 'asks', whether an earlier start's still counts, so it
-     * needs none; 'whole', it drew its own whole.
+     * needs none; 'turn', answered once no hall screen's goes before it; 'whole', it drew its own whole.
      */
-    liveWarmUp(word: 'asks' | 'whole'): Promise<boolean>;
+    liveWarmUp(word: 'asks' | 'turn' | 'whole'): Promise<boolean>;
     /** Single-letter keys (Session 37): whether B, . and ? act, and turning them on or off (Pro Mode). */
     singleKeys(): Promise<boolean>;
     setSingleKeys(on: boolean): Promise<{ ok: true; on: boolean } | { ok: false; message: string }>;

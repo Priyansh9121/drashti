@@ -113,9 +113,13 @@ const suite = defineConfig({
     // with its input, UI29_FLASH_SAVED=1, and kept out of the gate's parts (the lead, 16 Dec 2026). The default suite
     // keeps a saved template of each tier (flash-29-bright, -screens, -studio, -reduced).
     ...(process.env['UI29_FLASH_SAVED'] ? [] : ['**/flash-saved.spec.ts']),
-    // alpha.30's "never blank" frame checks (tests/e2e/helpers/seeing/never-blank.ts: every frame of every screen, 100 ms waits between
-    // a page's own frames a fault): strict local runs, with their input, A30_NEVER_BLANK=1 (CI's VMs draw slower).
-    ...(process.env['A30_NEVER_BLANK'] ? [] : ['**/mode-switch.spec.ts', '**/never-blank-oracle.spec.ts']),
+    // The "never blank" checks (tests/e2e/helpers/seeing/never-blank.ts: every frame of every screen, 100 ms between two
+    // of a page's own frames a fault), Pro and Simple switched among them: part of every whole run on a computer of
+    // ours, so of each release's (tests/README.md). Left out until alpha.33 unless asked for, they missed what it brought
+    // back. GitHub's virtual computers draw too slowly for them; A30_NEVER_BLANK=1 runs them there too.
+    ...(process.env['GITHUB_ACTIONS'] && !process.env['A30_NEVER_BLANK']
+      ? ['**/mode-switch.spec.ts', '**/never-blank-oracle.spec.ts']
+      : []),
   ],
   // One temporary folder for the run, removed at the end (tests/global-setup.ts).
   globalSetup: './tests/global-setup.ts',
