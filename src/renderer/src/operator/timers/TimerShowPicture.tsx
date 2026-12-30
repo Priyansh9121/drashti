@@ -46,6 +46,8 @@ const LAST_MS = 10_000;
 const AFTER_MS = 700;
 /** Its rendered pictures did not come (a file another program holds): it is drawn again after this long, until they do. */
 const AGAIN_MS = 6000;
+/** So long after it is gone its picture is let go of. */
+const GONE_MS = 2000;
 
 /**
  * The gallery's pictures rest one after another: one's files are loaded, and it is drawn before the next one's are asked
@@ -91,6 +93,16 @@ export function TimerShowPicture({
   onDrawn: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // Gone, it holds no picture: React keeps the last thing it took away, and the gallery's 51 were 21 MB (alpha.33). Once
+  // the gallery's exit, a copy of it, is over.
+  useEffect(() => {
+    const canvas = ref.current;
+    return () => {
+      window.setTimeout(() => {
+        if (canvas && !canvas.isConnected) canvas.width = canvas.height = 0;
+      }, GONE_MS);
+    };
+  }, []);
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
