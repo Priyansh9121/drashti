@@ -3355,7 +3355,8 @@ export class ShowEngine {
    * New start and end points on the video up (alpha.33): it stays where it is. Its place was counted from its start
    * point, so a start moved while it played threw it forward by as much. Where it is left out of the new part, this
    * showing plays on as it began: the hall never jumps, nor goes on to the next, for a trim saved beside it. One that
-   * had played to its end stays on that picture.
+   * had played to its end stays on that picture, ended: its row pressed again, or Play, plays the new part. Paused there
+   * for a later end, its row pressed did nothing.
    */
   private inPlace(was: VideoUp, is: VideoUp): VideoUp {
     if (is === was || was.media !== 'video' || was.ab || sameData(was.clip, is.clip)) return is;
@@ -3364,7 +3365,8 @@ export class ShowEngine {
     const now = this.now();
     const toMs = playbackAtMs(was, length, now);
     const part = playbackSpanMs(is.clip, length);
-    if (toMs < part.start || toMs >= part.end) {
+    const ended = !was.loop && toMs >= playbackSpanMs(was.clip, length).end;
+    if (ended || toMs < part.start || toMs >= part.end) {
       const points = {
         ...(was.clip ? { clip: was.clip } : {}),
         ...(is.marks ? { marks: is.marks } : {}),
@@ -3372,8 +3374,7 @@ export class ShowEngine {
       this.heldPoints.background.set(was.mediaId, { startedAt: was.startedAt, points });
       return withPoints(was, points);
     }
-    const ended = !was.loop && toMs >= playbackSpanMs(was.clip, length).end;
-    return { ...is, seek: { ...was.seek, at: now, toMs, ...(ended ? { paused: true } : {}) } };
+    return { ...is, seek: { ...was.seek, at: now, toMs } };
   }
 
   /**

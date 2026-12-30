@@ -338,6 +338,8 @@ async function performSimple(action: OperatorAction, start: () => Promise<void>)
   const somethingLive = live?.presentationId != null || live?.playlist != null || state?.cue != null;
   switch (action) {
     case 'next':
+      // As in Pro Mode: what is live not known yet, nothing is started over it (a33).
+      if (!live) return;
       return somethingLive ? dispatch({ type: 'next' }) : start();
     case 'previous':
       return dispatch({ type: 'back' });

@@ -76,6 +76,32 @@ it('lets a showing play on as it began when the trim leaves out where it is, and
   expect(x.at()).toBe(5000);
 });
 
+it('keeps one played to its end on that picture for a later end, and its row pressed again plays the new part', () => {
+  const x = fixture();
+  x.play('first');
+  x.pass(20_000);
+  expect(x.at()).toBe(9000);
+  x.trim('first', 2000, 9500);
+  x.pass(5000);
+  expect(x.at()).toBe(9000);
+  expect(x.play('first')).toMatchObject({ ok: true, changed: true });
+  expect(x.bg().clip).toEqual({ startMs: 2000, endMs: 9500 });
+  expect(x.at()).toBe(2000);
+  x.pass(1000);
+  expect(x.at()).toBe(3000);
+});
+
+it('Play on the time bar, too, plays the new part of one that had played to its end', () => {
+  const x = fixture();
+  x.play('first');
+  x.pass(20_000);
+  x.trim('first', 2000, 9500);
+  const playing = { layer: 'background', mediaId: 'video' } as const;
+  expect(x.engine.dispatch({ type: 'resumePlaying', playing })).toMatchObject({ ok: true, changed: true });
+  x.pass(1000);
+  expect(x.at()).toBe(3000);
+});
+
 it('starts another row’s part of the same video from that part’s start, and carries on one with the same part', () => {
   const x = fixture();
   x.play('first');

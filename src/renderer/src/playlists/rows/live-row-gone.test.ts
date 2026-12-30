@@ -4,7 +4,7 @@ import { initialEngineState, type PlaylistCursor } from '../../../../shared/engi
 import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists/playlists';
 import { useEngine } from '../../engine/engine-store';
 import { selectPresentation, showItem, useLibrary } from '../../library/list/library-store';
-import { runAction } from '../../operator/actions';
+import { runAction, runSimpleAction } from '../../operator/actions';
 import { chooseLive, usePlaylists, watchPlaylists } from '../panel/playlist-store';
 
 /*
@@ -240,5 +240,21 @@ describe('as the window opens on a show that is going, what is live is what is c
     useLibrary.setState({ item: null });
     await selectPresentation('p-first');
     expect(await next()).toBeUndefined();
+  });
+
+  it('nor does Simple Mode’s Next start its playlist over it; known, and nothing up, it starts it', async () => {
+    let starts = 0;
+    const press = () =>
+      runSimpleAction('next', () => {
+        starts++;
+        return Promise.resolve();
+      });
+    useEngine.setState({ state: null });
+    sent = [];
+    await press();
+    expect([starts, sent]).toEqual([0, []]);
+    await live(null, null);
+    await press();
+    expect([starts, sent]).toEqual([1, []]);
   });
 });
