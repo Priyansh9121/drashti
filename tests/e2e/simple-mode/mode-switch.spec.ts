@@ -341,6 +341,9 @@ for (const look of LOOKS)
       const results: CaseResult[] = [];
       for (const c of cases) {
         await c.up();
+        // Its size again: Drashti makes its window fit the display as the room there changes (alpha.33), and on a Mac's
+        // own screen LIVE then stood past the window's edge, where nothing can be read back.
+        if (look.size) await sizeWindow(app, win, 'index.html', look.size);
         await letTimePass(win, 1500, 'every screen settled on it before recording');
         // Every frame kept, to look at, when asked for (A30_KEEP_FRAMES=<folder>).
         const keep = process.env['A30_KEEP_FRAMES'];
