@@ -360,7 +360,10 @@ const CASES: ItemCase[] = [
       // judged, after the warm-up.
       const hall = await outputPage(app);
       await outputReady(hall);
-      await expect(hall.getByTestId('output-root')).not.toHaveAttribute('data-warm-up', 'warming');
+      // Beside the show since alpha.33: 28 to 42 s of it on this Mac.
+      await expect(hall.getByTestId('output-root')).not.toHaveAttribute('data-warm-up', 'warming', {
+        timeout: 90_000,
+      });
       await dispatch(win, {
         type: 'setBackground',
         background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },

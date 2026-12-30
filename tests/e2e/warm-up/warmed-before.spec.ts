@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import {
   killApp,
   launchApp,
+  letTimePass,
+  liveWarmUpOver,
   operatorPage,
   operatorReady,
   outputPage,
@@ -44,16 +46,19 @@ const kept = (userData: string): string[] => {
   return existsSync(file) ? Object.keys(JSON.parse(readFileSync(file, 'utf8')) as object).sort() : [];
 };
 
-/** A start with its hall screen up, its warm-ups over or none: how the hall's ended, and each page's marks. */
-async function started(app: ElectronApplication) {
+/**
+ * A start with its hall screen up, its warm-ups over or none: how the hall's ended, and each page's marks. `live`: LIVE
+ * warms up. It begins beside the show since alpha.33, once the hall's is over and nobody has pressed for five seconds:
+ * where it is to have none, it is given twice as long to begin one.
+ */
+async function started(app: ElectronApplication, live = true) {
   const win = await operatorPage(app);
   await operatorReady(win);
   const out = await outputPage(app);
   const root = out.getByTestId('output-root');
-  await expect(root).toHaveAttribute('data-warm-up', /^(?:done|not-needed)$/u, { timeout: 60_000 });
-  await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0, {
-    timeout: 60_000,
-  });
+  await expect(root).toHaveAttribute('data-warm-up', /^(?:done|not-needed)$/u, { timeout: 90_000 });
+  if (live) await liveWarmUpOver(win);
+  else await letTimePass(win, 10_000, 'a warm-up of LIVE would begin in it');
   return {
     hall: await root.getAttribute('data-warm-up'),
     marks: [...(await warmUpMarks(out)), ...(await warmUpMarks(win))],
@@ -63,7 +68,7 @@ async function started(app: ElectronApplication) {
 test('a start after one that drew its warm-ups whole draws the show at once, with none of its own; after a crash they are drawn again', async () => {
   // CI's Windows draws in software, where nothing warms up (warm-up-choice.ts): there is nothing to keep.
   test.skip(process.platform !== 'darwin', 'a graphics chip of its own is needed');
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   const first = await launchApp(SCREENS);
   const { userData } = first;
   // Each start warms up what none before it drew whole, until both were: at once, but a busy computer may stop one short
@@ -76,7 +81,7 @@ test('a start after one that drew its warm-ups whole draws the show at once, wit
       await operatorReady(win);
       const had = kept(userData);
       if (n === 1) await setUpScreen(win, 'Main Hall', 0);
-      const was = await started(app);
+      const was = await started(app, !had.includes('live'));
       expect(was.hall).toBe(had.includes('hall') ? 'not-needed' : 'done');
       expect(was.marks.includes('drashti-warm-up:output')).toBe(!had.includes('hall'));
       expect(was.marks.includes('drashti-warm-up:live')).toBe(!had.includes('live'));
@@ -100,7 +105,7 @@ test('a start after one that drew its warm-ups whole draws the show at once, wit
   }
   const next = await relaunchApp(userData, SCREENS);
   try {
-    expect(await started(next.app)).toEqual({ hall: 'not-needed', marks: [] });
+    expect(await started(next.app, false)).toEqual({ hall: 'not-needed', marks: [] });
     await expect.poll(() => logLines(userData).filter((line) => NONE.test(line)).length).toBe(1);
   } finally {
     await killApp(next.app);

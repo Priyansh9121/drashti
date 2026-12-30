@@ -225,7 +225,8 @@ async function fits(win: Page, where: string) {
           const r = sound.getBoundingClientRect();
           // In the Sound desk it is a key as tall as those beside it, 24 px wide still where the desk is narrow (alpha.31).
           const desk = sound.closest('.sound-desk')?.getBoundingClientRect();
-          const [wide, high] = !desk ? [24, 24] : [desk.width < 330 ? 24 : 28, 28];
+          // Under 780 px of window all the desk's keys are 26 px tall (alpha.33, sound-desk.css).
+          const [wide, high] = !desk ? [24, 24] : [desk.width < 330 ? 24 : 28, innerHeight < 780 ? 26 : 28];
           if (r.width !== wide || r.height !== high)
             faults.push(`Sound ${r.width.toFixed(2)} × ${r.height.toFixed(2)}`);
           if (outside(r, row.getBoundingClientRect())) faults.push('Sound: outside its row');

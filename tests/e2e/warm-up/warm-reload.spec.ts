@@ -27,7 +27,7 @@ const warmUpMarks = (page: Page) =>
   );
 
 test('a hall screen loaded again draws the show without warming up again', async () => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
     const win = await operatorPage(app);
@@ -35,8 +35,8 @@ test('a hall screen loaded again draws the show without warming up again', async
     await setUpScreen(win, 'Main Hall', 0);
     const out = await outputPage(app);
     await outputReady(out);
-    // Its first warm-up, as it opened: begun and ended.
-    await expect.poll(() => warmUpMarks(out), { timeout: 30_000 }).toContain('drashti-warm-up:output-end');
+    // Its first warm-up, begun and ended: beside the show since alpha.33, in small lots, 28 to 42 s of them on this Mac.
+    await expect.poll(() => warmUpMarks(out), { timeout: 90_000 }).toContain('drashti-warm-up:output-end');
     expect(await warmUpMarks(out)).toContain('drashti-warm-up:output');
     // Loaded again, as Main's watchdog loads a failing screen again: drawn with no warm-up begun.
     await out.reload();
