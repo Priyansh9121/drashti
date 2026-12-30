@@ -221,10 +221,13 @@ export function drawDust31(
 
 /** What lies between the lists and the window's foot: the grains stay above it. */
 const SHOW_BAR = ':is([data-testid="layer-bar"], [data-testid="simple-buttons"])';
+/** Kept while it stands: it is after every list, and each look for it went through all of a long one (alpha.33). */
+let showBar: Element | null = null;
 
 /** Where the grains may fly round these rows. */
 function roomRound(boxes: readonly DOMRect[]): { left: number; top: number; right: number; bottom: number } {
-  const floor = document.querySelector(SHOW_BAR)?.getBoundingClientRect().top ?? innerHeight;
+  if (!showBar?.isConnected) showBar = document.querySelector(SHOW_BAR);
+  const floor = showBar?.getBoundingClientRect().top ?? innerHeight;
   const left = Math.min(...boxes.map((b) => b.left));
   const top = Math.min(...boxes.map((b) => b.top));
   const right = Math.max(...boxes.map((b) => b.right));

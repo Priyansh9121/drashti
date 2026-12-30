@@ -1,4 +1,4 @@
-import { memo, type DragEvent } from 'react';
+import { memo, useDeferredValue, useMemo, type DragEvent } from 'react';
 import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
 import { formatDuration } from '../../../../shared/words/format';
 import { actionFor, LIBRARY_KEYMAP } from '../../../../shared/controls/keymap';
@@ -139,6 +139,40 @@ const QueueRow = memo(function QueueRow({
   );
 });
 
+/** Its rows, `openId`'s as they were together with it. */
+const QueueRows = memo(function QueueRows({
+  openId,
+  items,
+  platform,
+}: {
+  openId: string;
+  items: readonly PlaylistItemInfo[];
+  platform: string;
+}) {
+  const marked = usePlaylists((state) => state.marked);
+  const selected = useLibrary((state) => (state.item?.playlistId === openId ? state.item.id : null));
+  // A few at a time, as the middle's: a playlist of 2,000 rows had them all laid out here in the moment it opened
+  // (alpha.33).
+  const drawn = useRowsDrawn(
+    openId,
+    items.length,
+    items.findLastIndex((item) => item.id === selected),
+  );
+  const chosen = new Set(marked);
+  return items
+    .slice(0, drawn)
+    .map((item) => (
+      <QueueRow
+        key={item.id}
+        item={item}
+        openId={openId}
+        platform={platform}
+        marked={chosen.has(item.id)}
+        shown={selected === item.id}
+      />
+    ));
+});
+
 /** An added view of the same open playlist; the middle keeps its complete commands and slide surface. */
 export function PlaylistQueue({ platform }: { platform: string }) {
   const openId = usePlaylists((state) => state.openId);
@@ -146,17 +180,10 @@ export function PlaylistQueue({ platform }: { platform: string }) {
     [...state.tree, ...state.templates].find((item) => item.id === openId),
   );
   const items = usePlaylists((state) => state.items);
-  const marked = usePlaylists((state) => state.marked);
-  const selected = useLibrary((state) => (state.item?.playlistId === openId ? state.item.id : null));
-  // A few at a time, as the middle's: a playlist of 2,000 rows had them all laid out here in the moment it opened
-  // (alpha.33).
-  const drawn = useRowsDrawn(
-    openId ?? '',
-    items.length,
-    items.findLastIndex((item) => item.id === selected),
-  );
+  // A second view of what the middle shows at once: its rows follow a moment later, in a turn of their own, so that a
+  // press on a long playlist never waits for 2,000 rows twice (alpha.33).
+  const view = useDeferredValue(useMemo(() => ({ openId, items }), [openId, items]));
   if (openId === null) return null;
-  const chosen = new Set(marked);
 
   return (
     <section
@@ -185,16 +212,7 @@ export function PlaylistQueue({ platform }: { platform: string }) {
         <span>{plural(items.length, 'item')}</span>
       </div>
       <ul aria-label={`Items in ${node?.name ?? 'the playlist'}`}>
-        {items.slice(0, drawn).map((item) => (
-          <QueueRow
-            key={item.id}
-            item={item}
-            openId={openId}
-            platform={platform}
-            marked={chosen.has(item.id)}
-            shown={selected === item.id}
-          />
-        ))}
+        {view.openId !== null && <QueueRows openId={view.openId} items={view.items} platform={platform} />}
       </ul>
     </section>
   );
