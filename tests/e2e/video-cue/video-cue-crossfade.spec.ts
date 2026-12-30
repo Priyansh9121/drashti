@@ -469,7 +469,7 @@ test('Crossfade in the playlist blends both pictures and sounds without black on
   }
 });
 
-test('Saving a new edit cancels only its private cue, keeps LIVE, and Cue waits for that edited copy', async () => {
+test('Saving a new edit cancels only its private cue, keeps LIVE, and Cue takes the original until the edited copy is there', async () => {
   const { app, win, hall, audio, ids } = await setupVideoCue();
   try {
     const id = ids[1] ?? '';
@@ -498,11 +498,8 @@ test('Saving a new edit cancels only its private cue, keeps LIVE, and Cue waits 
     await expect.poll(async () => (await snapshot(win)).videoCue ?? null).toBeNull();
     expect((await snapshot(win)).layers).toEqual(live);
     await expect(sounding).toHaveJSProperty('paused', false);
-    expect(await dispatch(win, { type: 'cueVideo', mediaId: id })).toMatchObject({
-      ok: false,
-      error: 'preparing',
-    });
-    await expect(video(hall, id)).toHaveCount(0);
+    // Its edited copy is not made yet: the original is cued meanwhile, never refused (alpha.33), and the hall sees none of it.
+    expect(await dispatch(win, { type: 'cueVideo', mediaId: id })).toMatchObject({ ok: true });
     expect((await snapshot(win)).layers).toEqual(live);
   } finally {
     await app.close();

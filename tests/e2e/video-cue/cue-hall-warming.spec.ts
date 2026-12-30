@@ -27,11 +27,11 @@ import { cueReady } from '../helpers/shows/video-cue-helpers';
 
 const video = (page: Page, id: string) => page.locator(`video[data-media-id="${id}"]`).first();
 
-/** Whether the hall draws the show yet: its root says so as the Scene mounts (output/main.tsx, data-fonts). */
-const drawsShow = (hall: Page) =>
+/** Whether the hall's warm-up is over: beside the show since alpha.33, which is there from the first frame. */
+const warmedUp = (hall: Page) =>
   hall
     .evaluate(
-      () => document.querySelector('[data-testid="output-root"]')?.getAttribute('data-fonts') === 'ready',
+      () => document.querySelector('[data-testid="output-root"]')?.getAttribute('data-warm-up') === 'done',
     )
     .catch(() => false);
 
@@ -62,35 +62,35 @@ test('a hall screen opened while a cue waits says it ready as it warms up: Go is
     await setUpScreen(win, 'Main Hall', 0);
     const opened = Date.now();
     const hall = await outputPage(app);
-    // Each read takes whether the hall draws the show, the cue, then the hall again: the cue ready with the new hall
-    // among its pages, the hall drawing no show on either side of that read, is said while it warms up. Whichever comes
-    // first, that or the hall drawing the show, decides.
+    // Each read takes whether the hall's warm-up is over, the cue, then the hall again: the cue ready with the new hall
+    // among its pages, the warm-up not over on either side of that read, is said while it warms up. Whichever comes
+    // first, that or the warm-up's end, decides.
     const seen: { said: boolean | null; ms: number } = { said: null, ms: 0 };
     await expect
       .poll(
         async () => {
-          const drewBefore = await drawsShow(hall);
+          const overBefore = await warmedUp(hall);
           const cue = (await snapshot(win)).videoCue;
-          const drewAfter = await drawsShow(hall);
+          const overAfter = await warmedUp(hall);
           const hallIn = cue?.required.some((page) => !before.has(page)) ?? false;
           const ready = !!cue && !cue.error && cue.required.every((page) => cue.ready.includes(page));
-          if (hallIn && ready && !drewBefore && !drewAfter) seen.said = true;
-          else if (drewAfter) seen.said = false;
+          if (hallIn && ready && !overBefore && !overAfter) seen.said = true;
+          else if (overAfter) seen.said = false;
           seen.ms = Date.now() - opened;
           return seen.said !== null;
         },
-        { message: 'the new hall says the cue or draws the show', intervals: [25], timeout: 30_000 },
+        { message: 'the new hall says the cue or has warmed up', intervals: [25], timeout: 30_000 },
       )
       .toBe(true);
     test.info().annotations.push({
       type: 'bh-cue-main F2',
       description: seen.said
         ? `the cue ready with the new hall in it ${String(seen.ms)} ms after the hall opened, the hall still warming up`
-        : `the hall drew the show ${String(seen.ms)} ms after it opened, the cue not ready with it before then`,
+        : `the hall had warmed up ${String(seen.ms)} ms after it opened, the cue not ready with it before then`,
     });
     expect(
       seen.said,
-      `the cue waited for the new hall's warm-up (it drew the show ${String(seen.ms)} ms after it opened)`,
+      `the cue waited for the new hall's warm-up (it was over ${String(seen.ms)} ms after it opened)`,
     ).toBe(true);
 
     // Go is not held: it goes while the hall still warms up, and once warm the hall plays it where the engine is.

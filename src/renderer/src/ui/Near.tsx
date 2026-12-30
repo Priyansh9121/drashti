@@ -65,8 +65,9 @@ function useWanted(box: RefObject<Element | null>, whole = false, folded = false
         if (near) set(true);
       });
     return leaving(part, (near) => {
-      // In a list that is hidden and not scrolled away, its pictures stay, for when it is shown again.
-      if (!near && part.getClientRects().length > 0) set(false);
+      // In a list that is hidden and not scrolled away, its pictures stay, for when it is shown again; so too while a
+      // part of the window is held as it changes colour (ui/switches/day-was.ts, content-visibility).
+      if (!near && part.checkVisibility()) set(false);
     });
   }, [box, wanted, whole]);
   return wanted;

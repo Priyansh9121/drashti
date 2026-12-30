@@ -123,6 +123,10 @@ test('points an import gives a video move it at once wherever it is up: the back
       ],
     }),
   );
+  // The background is within the points as they come: one outside them plays on as it began (alpha.33: the hall never
+  // jumps for a trim), and has them the next time it goes up.
+  const upSince = before.layers.background?.kind === 'media' ? before.layers.background.startedAt : 0;
+  await expect.poll(() => Math.floor(((Date.now() - upSince) % 8000) / 500), { intervals: [50] }).toBe(5);
   await importAndGetIds(win, [marked]);
   expect(await markers()).toMatchObject(CLIP);
 

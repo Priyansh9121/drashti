@@ -567,7 +567,20 @@ test('the hall sound plays on while a second hall screen opens, warms up and clo
     // a hall screen here drew its warm-up whole, one opened after draws the show at once (K14, outputs-warm.ts), as on
     // a Mac with a graphics chip (the first hall's warm-up stopped at its cap, as on CI's Windows, it warms up still).
     await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: 60_000 });
-    await expect(root).toHaveAttribute('data-warm-up', /^(?:done|not-needed)$/u);
+    // Since alpha.33 it comes beside the show, which is there from the first frame, and waits while a film plays: here
+    // it waits, and its film is what is looked at.
+    await expect(root).toHaveAttribute('data-warm-up', /^(?:warming|done|not-needed)$/u);
+    await expect
+      .poll(
+        () =>
+          side.evaluate(
+            () =>
+              [...document.querySelectorAll('video')].find((v) => !v.paused && v.currentTime > 0)
+                ?.currentTime ?? -1,
+          ),
+        { message: 'the second hall draws the show, its video playing' },
+      )
+      .toBeGreaterThan(0);
     const warmUp = await root.getAttribute('data-warm-up');
     console.log(`BH_AUDIO second hall screen's warm-up: ${String(warmUp)}`);
     if (warmUp === 'not-needed') {
@@ -593,18 +606,7 @@ test('the hall sound plays on while a second hall screen opens, warms up and clo
           { message: 'not-needed: Main said this screen has no warm-up of its own' },
         )
         .toBe(true);
-      await expect
-        .poll(
-          () =>
-            side.evaluate(
-              () =>
-                [...document.querySelectorAll('video')].find((v) => !v.paused && v.currentTime > 0)
-                  ?.currentTime ?? -1,
-            ),
-          { message: 'not-needed: it draws the show, its video playing' },
-        )
-        .toBeGreaterThan(0);
-    } else expect(warmUp, 'its own warm-up, as before').toBe('done');
+    } else expect(warmUp, 'its own warm-up, waiting for the film or over').toMatch(/^(?:warming|done)$/u);
     marks['warmed'] = await now(audio);
     await letTimePass(audio, 1000, 'the second screen drawing the show');
     marks['close'] = await now(audio);

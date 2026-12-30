@@ -129,10 +129,10 @@ describe('Now and Next up in the operator window’s Sabha flow panel (QA23-FLOW
     expect(button(html, 'flow-next-button')).toContain('aria-label="Sabha flow: Next in list"');
     expect(
       words(/<button[^>]*data-testid="flow-back-button"[^>]*>(.*?)<\/button>/u.exec(html)?.[1] ?? ''),
-    ).toBe('Back');
+    ).toBe('Back in list');
     expect(
       words(/<button[^>]*data-testid="flow-next-button"[^>]*>(.*?)<\/button>/u.exec(html)?.[1] ?? ''),
-    ).toBe('Next');
+    ).toBe('Next in list');
     // The middle dots are hidden from a screen reader, which reads a comma between the parts instead.
     // Each dot holds to the word before it (a no-break space), so no wrapped line starts with it.
     expect(html).toContain('<span aria-hidden="true">\u00a0· </span>');

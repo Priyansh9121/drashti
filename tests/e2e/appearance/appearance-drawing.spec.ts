@@ -389,7 +389,8 @@ async function chipWarmUps(page: Page, what: string): Promise<void> {
       expect(m, unseen).toMatchObject(
         m.id === 'structure-warm-up'
           ? { where: 'the LIVE picture', covered: true }
-          : { onBody: true, covered: true },
+          : // Under LIVE's show since alpha.33: over the page they were black pieces on its wallpaper.
+            { onBody: false, where: 'the LIVE picture', covered: true },
       );
       continue;
     }

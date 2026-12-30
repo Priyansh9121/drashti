@@ -150,7 +150,8 @@ for (const kind of ['calm', 'lively'] as const) {
       const output = await outputPage(app);
       await outputReady(output);
       const root = output.getByTestId('output-root');
-      await expect(root).toHaveAttribute('data-warm-up', 'done');
+      // Beside the show, in small lots while nobody presses (alpha.33).
+      await expect(root).toHaveAttribute('data-warm-up', 'done', { timeout: 90_000 });
       await expect(root.locator('[data-warm-up]')).toHaveCount(0);
       const id = await makeSlides(
         win,

@@ -160,6 +160,9 @@ const PLACED: readonly RegExp[] = [
   // The moving light (light.css). Its layers are the graphics chip's to move, so only where the page says it has one:
   // the readers say "without a chip" otherwise, and there they fail.
   /^the moving light(?:, without a chip)?: span: linear-gradient\(90deg, C 0%, C 30%, C 50%, C 70%, C 100%\)$/u,
+  // At rest its pools are one ground of plain two-colour rounds, drawn once with the window, not seven layers (alpha.33:
+  // whole-window pictures at a change of colour 27 to 29 before, 7 to 8 with it; reports/a33/colours.md).
+  /^the moving light: span: radial-gradient\(\d+vmax at [\d.-]+vw [\d.-]+vh, C, C\)(?:, radial-gradient\(\d+vmax at [\d.-]+vw [\d.-]+vh, C, C\))*$/u,
   /^the moving light: canvas: a layer of its own \(transform, opacity\)$/u,
   /^the moving light: span: a layer of its own \(transform\)$/u,
 ];

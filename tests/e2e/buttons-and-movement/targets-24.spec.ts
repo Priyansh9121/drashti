@@ -214,6 +214,8 @@ const readGrown = (win: Page, id: string) =>
         room,
         desk,
         tall: matchMedia('(height >= 860px)').matches,
+        // 2 px less, for the 8 px over the bar's line (alpha.33, the owner's window of 690).
+        short: matchMedia('(height < 780px)').matches,
       };
     },
     { id, controls: CONTROLS },
@@ -433,7 +435,9 @@ test('the Music steps aside switch and the two sound sliders are targets of at l
         id === 'music-steps-aside-switch'
           ? "the words under it start 24.0 px below the block's padding"
           : mode === 'pro'
-            ? `its row 32.0 px tall, its Mute switch ${got.tall ? '32.0' : '28.0'} px`
+            ? got.short
+              ? 'its row 30.0 px tall, its Mute switch 26.0 px'
+              : `its row 32.0 px tall, its Mute switch ${got.tall ? '32.0' : '28.0'} px`
             : 'its row 28.0 px tall, its Mute switch 28.0 px',
       );
     }

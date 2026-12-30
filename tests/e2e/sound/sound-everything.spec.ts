@@ -387,7 +387,7 @@ test('even loudness: a loud and a quiet sound play at the same level; a file’s
   await openMore(win);
   await expect(tick).toHaveAttribute('aria-checked', 'false');
   await tick.click();
-  await expect(win.getByTestId('operator-notice')).toContainText('plays at the even loudness');
+  await expect(win.getByTestId('operator-notice')).toContainText('plays at the same volume as the others');
   await app.close();
 });
 
