@@ -1109,6 +1109,40 @@ const DeckSlides = memo(function DeckSlides({
  * changed: drawn in the list itself, every Next, every choice and every presentation read drew all of a sabha's rows
  * again (alpha.31: on an older Mac a playlist of 200 held the window for seconds as it opened).
  */
+/**
+ * Its card's name for the trash to centre on (and the scope that keeps it each row's own), only while the trash shows,
+ * as RowDelete's CARD_UNDER_MOUSE has it: the browser gathered 2,000 such names at every change of the window, which
+ * was over half of what laying it out cost (alpha.33).
+ */
+const NAMED_WITH_TRASH =
+  'group-has-[>[data-testid=playlist-item]:hover]:[anchor-name:--item-row] group-has-[>span:hover]:[anchor-name:--item-row]';
+const SCOPED_WITH_TRASH =
+  'has-[>[data-testid=playlist-item]:hover]:[anchor-scope:--item-row] has-[>span:hover]:[anchor-scope:--item-row]';
+
+/**
+ * What of a row shows only with the mouse on it is made as the mouse comes: eleven of a row's 29 parts were its trash,
+ * 22,000 in a playlist of 2,000 rows, made and taken away with it and never seen (alpha.33). `handRef`: the row tells it.
+ */
+function WithHand({
+  handRef,
+  always,
+  children,
+}: {
+  handRef: RefObject<((on: boolean) => void) | null>;
+  /** The chosen row's: a Tab stop. */
+  always: boolean;
+  children: () => ReactNode;
+}) {
+  const [on, setOn] = useState(false);
+  useLayoutEffect(() => {
+    handRef.current = setOn;
+    return () => {
+      handRef.current = null;
+    };
+  }, [handRef]);
+  return always || on ? children() : null;
+}
+
 const PlaylistRow = memo(function PlaylistRow({
   listRef,
   focusFromRef,
@@ -1150,6 +1184,7 @@ const PlaylistRow = memo(function PlaylistRow({
   const slideUp = isSlideLive !== null;
   // Made anew while it has the keyboard: the keyboard goes along to its new place, and the list is not scrolled.
   const self = useRef<HTMLLIElement>(null);
+  const handRef = useRef<((on: boolean) => void) | null>(null);
   useLayoutEffect(() => {
     const li = self.current;
     return () => {
@@ -1200,8 +1235,9 @@ const PlaylistRow = memo(function PlaylistRow({
       data-item-group={group ? 'true' : undefined}
       data-select-id={item.id}
       data-drop={line}
-      // Its own row's name for the trash to centre on (anchor-scope: each row's, never another's).
-      className="group relative rounded-md [anchor-scope:--item-row]"
+      className={cx('group relative rounded-md', chosen ? '[anchor-scope:--item-row]' : SCOPED_WITH_TRASH)}
+      onPointerEnter={() => handRef.current?.(true)}
+      onPointerLeave={() => handRef.current?.(false)}
       onKeyDown={(e) => {
         // A key a slide's row has used itself (Part 4b: Alt+↑ ↓ moves the row within its deck) moves no item.
         if (e.defaultPrevented) return;
@@ -1278,7 +1314,8 @@ const PlaylistRow = memo(function PlaylistRow({
         className={cx(
           rowClass({ selected: shown, marked, dropTarget: filling }),
           // Relative: a row that is up has its red edge at its start (ItemBody).
-          'relative pr-10 pl-2.5 [anchor-name:--item-row]',
+          'relative pr-10 pl-2.5',
+          chosen ? '[anchor-name:--item-row]' : NAMED_WITH_TRASH,
           item.kind === 'header' ? 'min-h-8 pt-2 pb-1' : 'min-h-11 py-1.5',
           look,
           // Kesar, never the focus ring's accent (audit middle M8), on the hover fill White's family can see (M2).
@@ -1307,26 +1344,30 @@ const PlaylistRow = memo(function PlaylistRow({
           item 5: row-removal.ts). Last in the Tab order, after Up and Down. */}
       {/* Simple Mode's Delete is the right-click menu's (Session 55, Part 18): no trash button. */}
       {!simple && (
-        <RowDelete
-          label={`Remove “${itemName(item)}” from the playlist${isVideoRow(item) && videoRowLeavesLibrary(openId) ? ' and the Library' : ''}`}
-          chosen={chosen}
-          // Shown with its own card under the mouse, never with its deck's slides (audit middle J2).
-          shownWith={CARD_UNDER_MOUSE}
-          // On the row's middle in the list (alpha.27, ui-centre11): at 8 px from its top it sat on the name's
-          // line, 7.5 px above the live dot, the number and the picture in a two- or three-line row. The grid's
-          // and the cards' keep it in their corner, in the grid on the number's line, clear of the picture under it.
-          className={cx(
-            'absolute right-1.5',
-            item.kind === 'header'
-              ? 'top-0.5'
-              : 'top-2 [[data-playlist-layout=grid]_&]:top-1 [[data-playlist-layout=list]_&]:top-[anchor(--item-row_center)] [[data-playlist-layout=list]_&]:-translate-y-1/2',
+        <WithHand handRef={handRef} always={chosen}>
+          {() => (
+            <RowDelete
+              label={`Remove “${itemName(item)}” from the playlist${isVideoRow(item) && videoRowLeavesLibrary(openId) ? ' and the Library' : ''}`}
+              chosen={chosen}
+              // Shown with its own card under the mouse, never with its deck's slides (audit middle J2).
+              shownWith={CARD_UNDER_MOUSE}
+              // On the row's middle in the list (alpha.27, ui-centre11): at 8 px from its top it sat on the name's
+              // line, 7.5 px above the live dot, the number and the picture in a two- or three-line row. The grid's
+              // and the cards' keep it in their corner, in the grid on the number's line, clear of the picture under it.
+              className={cx(
+                'absolute right-1.5',
+                item.kind === 'header'
+                  ? 'top-0.5'
+                  : 'top-2 [[data-playlist-layout=grid]_&]:top-1 [[data-playlist-layout=list]_&]:top-[anchor(--item-row_center)] [[data-playlist-layout=list]_&]:-translate-y-1/2',
+              )}
+              onDelete={() => {
+                if (!usePlaylists.getState().marked.includes(item.id))
+                  clickItem(item.id, { toggle: false, range: false });
+                requestRemoveMarkedItems();
+              }}
+            />
           )}
-          onDelete={() => {
-            if (!usePlaylists.getState().marked.includes(item.id))
-              clickItem(item.id, { toggle: false, range: false });
-            requestRemoveMarkedItems();
-          }}
-        />
+        </WithHand>
       )}
       {/* Its slides, a row each, under its name (Session 55); folded, none shows (each keeps its number). */}
       {group && <GroupNote row={group} waiting={waiting} />}
