@@ -72,6 +72,12 @@ export async function lightOf(page: Page, watch?: RedWatch): Promise<FrameLight>
  * colours (a Mac's P3) it comes back 73% red, short of the 80% that counts, and no red flash was ever seen there.
  */
 export const PLAIN_COLOURS = ['--force-color-profile=srgb'];
+/**
+ * What a check of the kinds of drawing starts Drashti with: a Mac's own wide colours, and the same from the first frame to
+ * the last. Its screen may change its colour space between two pictures (30 Dec 2026), and then every gradient and
+ * picture in sight is drawn by a kind of its own again, which no start made.
+ */
+export const WIDE_COLOURS = ['--force-color-profile=display-p3-d65'];
 
 /** A part of a page's frame (CSS pixels; the whole page left out) as a grid of light: what a ninth is judged on. `watch`: its run's. */
 export async function gridOf(

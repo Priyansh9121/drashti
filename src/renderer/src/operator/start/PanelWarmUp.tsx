@@ -230,7 +230,7 @@ function PouringCut() {
  */
 const RolledFigure = () => (
   <span
-    className="absolute top-2 left-20 text-xs text-black will-change-transform"
+    className="absolute bottom-1 left-1 text-xs text-black will-change-transform"
     style={{ transform: 'translate(0.3px, 0.3px) scale(0.998)', opacity: 0.998, filter: 'blur(0.01px)' }}
   >
     1
@@ -301,11 +301,11 @@ export function PanelWarmUp() {
       data-chip-warm-up=""
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
+      <RolledFigure />
       <PreviewPicture />
       <WithIcons />
       <Plain />
       <PouringCut />
-      <RolledFigure />
     </div>
   );
 }
