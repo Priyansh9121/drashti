@@ -1,6 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from '../helpers/helpers';
+import {
+  chooseMenuItem,
+  launchApp,
+  liveWarmUpOver,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from '../helpers/helpers';
 import { CI_WINDOW, sizeOperatorWindow } from '../helpers/seeing/window-size';
 
 /* Review regressions for the focus keeper: retained lists still need a regional fallback when their own handlers
@@ -134,6 +141,7 @@ for (const media of [
   { name: 'forced colours with reduced motion', reducedMotion: 'reduce', forcedColors: 'active' },
 ] as const)
   test(`the Manual’s Print keeps the keyboard and its ring while it prints, and its dialog has a full visible one under live-show restrictions: ${media.name}`, async () => {
+    test.setTimeout(240_000);
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -144,7 +152,7 @@ for (const media of [
       // step, WARM_UP_LONGEST_MS from its start). On CI's Mac its drawing held the compositor, and the Manual's entrance
       // was still waiting at its first frame when its opacity was read (gate3; run 20522, opacity 0 at 390 ms).
       await expect(win.getByTestId('live-preview')).toBeAttached();
-      await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0);
+      await liveWarmUpOver(win);
       // Hold only the native print callback: no real printer, timed delay, or application behavior changed.
       await app.evaluate(({ app: electronApp }) => {
         const g = globalThis as { drashtiFinishFocusPrint?: () => void };

@@ -226,7 +226,7 @@ test('no picture in “Drashti” itself in the top bar nor in the empty places,
     await expect(simple.locator('header [data-art]')).toHaveCount(0);
     // Simple Mode's top bar is the same approved one, so it has none either.
     await expect(simple.locator('header [data-wordmark]')).toBeHidden();
-    const empty = simple.locator('.lamp-empty');
+    const empty = simple.locator('.lamp-empty:not([data-warm-empty-surface])');
     await expect(empty.first()).toBeVisible();
     await expect(empty.locator(PICTURES)).toHaveCount(0);
   } finally {

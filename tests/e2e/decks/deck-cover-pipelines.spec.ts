@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   importAndGetIds,
   launchApp,
+  liveWarmUpOver,
   letTimePass,
   operatorPage,
   operatorReady,
@@ -142,7 +143,7 @@ async function placeholderDeck(win: Page, width: number, picture: string): Promi
 }
 
 test('the first wide and 4:3 native Covers make no new shaded GPU pipelines after warm-up', async () => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const { app } = await launchApp();
   const folder = mkdtempSync(join(tmpdir(), 'drashti-cover-pipelines-'));
   const warmTrace = join(test.info().outputDir, 'warm-up-pipelines.json');
@@ -152,7 +153,7 @@ test('the first wide and 4:3 native Covers make no new shaded GPU pipelines afte
     recording = true;
     const win = await operatorPage(app);
     await operatorReady(win);
-    await expect.poll(() => win.locator('[data-testid="live-preview"] [data-warm-up]').count()).toBe(0);
+    await liveWarmUpOver(win);
     await expect(win.getByTestId('opening')).toHaveCount(0, { timeout: 30_000 });
     const base64 = await win.evaluate(() => {
       const canvas = document.createElement('canvas');
