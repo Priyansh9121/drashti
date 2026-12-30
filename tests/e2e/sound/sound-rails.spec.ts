@@ -139,6 +139,9 @@ test('a press on the rail goes there and is pulled on, a held key stops as it is
     const more = row.getByTestId('sound-more-audio');
     const less = row.getByTestId('sound-less-audio');
 
+    // The computer's own pointer, wherever it lies, is told to a window just opened, once, with no button held: come
+    // within the press below, it let go of the rail (30 Dec 2026). The hand from here on is this test's alone.
+    await letTimePass(win, 1500, 'the computer’s own pointer has been told to the new window');
     // At the very top and foot of the row too, and on from there in the same press.
     await win.mouse.move(at(40), box.y + 1);
     await win.mouse.down();
