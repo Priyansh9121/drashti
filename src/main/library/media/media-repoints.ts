@@ -1,5 +1,6 @@
 import { MEDIA_ID_PATTERN } from '../../../shared/video-and-sound/media';
 import type { Db } from '../../db/base/database';
+import { editorMediaWithCopies } from '../../db/library/editor-design-media';
 
 /** Trusted merges only. These aliases belong to this process run, never to a renderer or a saved setting. */
 export const MEDIA_REPOINT_PREFIX = 'session.media-repoint.';
@@ -33,11 +34,25 @@ export function withRepoints<T>(value: T, now: (id: string) => string): T {
   if (typeof value === 'string') return now(value) as T;
   if (Array.isArray(value)) return value.map((v: unknown) => withRepoints(v, now)) as T;
   if (typeof value !== 'object' || value === null) return value;
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withRepoints(v as unknown, now)])) as T;
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [now(k), withRepoints(v as unknown, now)]),
+  ) as T;
 }
 
-/** Main calls once before stage/Undo owners and the first cleanup sweep. Other settings are untouched. */
+/**
+ * Main calls once before stage/Undo owners and the first cleanup sweep. A setting that names a merged item (a pin on
+ * the quick bar, where the music stopped) names what it was merged into from now on; the others are untouched.
+ */
 export function beginMediaRepointSession(db: Db): void {
+  const merged = lastRepoints(db);
+  const naming = db
+    .prepare(
+      `SELECT key, value FROM app_meta s WHERE key LIKE 'setting.%' AND json_valid(value) AND EXISTS (
+         SELECT 1 FROM app_meta a WHERE a.key LIKE ? AND instr(s.value, substr(a.key, ?)) > 0)`,
+    )
+    .all(`${MEDIA_REPOINT_PREFIX}%`, MEDIA_REPOINT_PREFIX.length + 1) as { key: string; value: string }[];
+  const keep = db.prepare('UPDATE app_meta SET value = ? WHERE key = ?');
+  for (const s of naming) keep.run(JSON.stringify(withRepoints(JSON.parse(s.value), merged)), s.key);
   db.prepare('DELETE FROM app_meta WHERE key LIKE ?').run(`${MEDIA_REPOINT_PREFIX}%`);
 }
 
@@ -109,5 +124,23 @@ export function recordMediaRepoint(db: Db, fromId: string, toId: string): void {
       `INSERT INTO app_meta (key, value) VALUES (?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE app_meta.value <> excluded.value`,
     ).run(MEDIA_REPOINT_PREFIX + fromId, JSON.stringify(target));
+    // A slide's own background picture and its presentation's master: moveMedia leaves them, as a conversion's Undo
+    // could not put them back, and here the id they name goes for good.
+    for (const [table, column] of [
+      ['slides', 'editor_design'],
+      ['presentations', 'editor_master'],
+    ] as const) {
+      const keep = db.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`);
+      const naming = db
+        .prepare(
+          `SELECT id, ${column} AS design FROM ${table} WHERE ${column} IS NOT NULL AND instr(${column}, ?) > 0`,
+        )
+        .all(fromId) as { id: string; design: string }[];
+      for (const s of naming)
+        keep.run(
+          editorMediaWithCopies(s.design, (id) => (id === fromId ? target : id)),
+          s.id,
+        );
+    }
   })();
 }

@@ -8,6 +8,7 @@ import {
   WALLPAPER_SECONDS_MIN,
 } from '../../../shared/wallpapers/wallpapers';
 import type { Db } from '../base/database';
+import { nowInLibrary } from '../../library/media/media-repoints';
 
 /*
  * Wallpapers in the library (migration 50, Session 55, Part 6): each its name, its pictures in their order and how
@@ -173,7 +174,8 @@ export class WallpaperRepo {
     const insert = this.db.prepare(
       'INSERT INTO wallpaper_pictures (wallpaper_id, position, media_id) VALUES (?, ?, ?)',
     );
-    mediaIds.forEach((mediaId, i) => insert.run(id, i, mediaId));
+    const now = nowInLibrary(this.db);
+    mediaIds.forEach((mediaId, i) => insert.run(id, i, now(mediaId)));
   }
 
   private picturesOf(ids: readonly string[]): Map<string, WallpaperPicture[]> {

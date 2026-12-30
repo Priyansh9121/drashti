@@ -1,4 +1,5 @@
 import type { MediaSummary } from '../../../shared/playlists/playlists';
+import { nowInLibrary } from '../../library/media/media-repoints';
 import type { Db } from '../base/database';
 
 /*
@@ -62,10 +63,11 @@ export class ComingRepo {
     return rows.map((r) => ({ ...r, deleted: r.deleted === 1 }));
   }
 
-  /** Where a row stands: in the library ('in', with its sha256), still coming, its file away, or gone. */
+  /** Where a row stands: in the library ('in', with its sha256; merged there too), still coming, its file away, or gone. */
   state(id: string): { is: 'in'; sha256: string } | { is: 'coming' | 'away' | 'gone' } {
-    const row = this.db.prepare('SELECT path, sha256, missing FROM media WHERE id = ?').get(id) as
-      { path: string; sha256: string | null; missing: number } | undefined;
+    const row = this.db
+      .prepare('SELECT path, sha256, missing FROM media WHERE id = ?')
+      .get(nowInLibrary(this.db)(id)) as { path: string; sha256: string | null; missing: number } | undefined;
     if (!row) return { is: 'gone' };
     if (row.path !== '' && row.sha256 !== null) return { is: 'in', sha256: row.sha256 };
     return { is: row.missing === 1 ? 'away' : 'coming' };

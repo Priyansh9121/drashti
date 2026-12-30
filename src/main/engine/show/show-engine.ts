@@ -1057,7 +1057,10 @@ export class ShowEngine {
         message: 'That video is not ready: find it in Media and try again once it is ready.',
       };
     const item = playlist ? this.checkItem(playlist)?.item : null;
-    if (playlist && (item?.kind !== 'media' || item.media !== 'video' || item.mediaId !== mediaId))
+    if (
+      playlist &&
+      (item?.kind !== 'media' || item.media !== 'video' || !this.sameVideoMedia(item.mediaId, mediaId))
+    )
       return {
         ok: false,
         error: 'not-playable',
@@ -2914,7 +2917,11 @@ export class ShowEngine {
       const { mediaId, label } = item;
       // The same sound played to its end starts again from its start point (Session 55); playing, it carries on.
       const up = this.state.layers.audio;
-      const again = up?.mediaId === mediaId && up.music === undefined && playedToEnd(up, now);
+      const again =
+        !!up?.mediaId &&
+        this.sameMedia(up.mediaId, mediaId) &&
+        up.music === undefined &&
+        playedToEnd(up, now);
       return {
         ok: true,
         actions: [
@@ -3525,13 +3532,19 @@ export class ShowEngine {
   private audioLayer(choice: AudioChoice, again = false, itemId?: string): AudioLayer {
     const current = this.state.layers.audio;
     // `again`: the same file starts again from its start point (Session 55: a finished sound's row clicked).
-    const same = !again && choice.mediaId !== null && current?.mediaId === choice.mediaId;
+    const same =
+      !again &&
+      choice.mediaId !== null &&
+      !!current?.mediaId &&
+      this.sameMedia(current.mediaId, choice.mediaId);
+    const mediaId = same ? current.mediaId : choice.mediaId;
     return {
       ...choice,
+      mediaId,
       sourceItemId: itemId ?? null,
       startedAt: same ? current.startedAt : this.now(),
-      ...this.lengthOf(choice.mediaId),
-      ...this.pointsFor(choice.mediaId, 'audio', same ? current.startedAt : undefined, itemId),
+      ...this.lengthOf(mediaId),
+      ...this.pointsFor(mediaId, 'audio', same ? current.startedAt : undefined, itemId),
       // The same file carrying on keeps a jump it made.
       ...(same && current.seek ? { seek: current.seek } : {}),
     };
@@ -5140,7 +5153,7 @@ export class ShowEngine {
       if (bg?.kind === 'media' && bg.media === 'video' && cursor && this.state.live.presentationId === null) {
         const item = this.playlists.items(cursor.playlistId)?.find((i) => i.id === cursor.itemId);
         const loop = item?.kind === 'media' && item.whenEnds === 'loop';
-        if (item?.kind === 'media' && item.mediaId === bg.mediaId && loop !== bg.loop) {
+        if (item?.kind === 'media' && this.sameVideoMedia(item.mediaId, bg.mediaId) && loop !== bg.loop) {
           const now = this.now();
           const seek =
             bg.durationMs !== undefined && bg.durationMs > 0

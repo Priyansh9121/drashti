@@ -43,8 +43,10 @@ export function prepareVideoEdits(
         const logicalId = sourceId(p.mediaId);
         const held = shownBySource.get(key(p, next, logicalId));
         if (held && held.mediaId !== p.mediaId) {
-          const recipe = resolution.renditionOf(held.mediaId)?.recipe ?? PLAIN_VIDEO_EDIT;
-          const length = resolution.lengthOf(logicalId);
+          const made = resolution.renditionOf(held.mediaId)?.recipe;
+          const recipe = made ?? PLAIN_VIDEO_EDIT;
+          // A file merged into the one the library had as it played (alpha.33) is the same file: its length is known.
+          const length = resolution.lengthOf(logicalId) ?? (made ? null : (held.durationMs ?? null));
           if (length === null)
             return {
               message:

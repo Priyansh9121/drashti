@@ -36,6 +36,7 @@ import { lastRead } from '../library/last-read';
 import { ShastraRepo } from '../library/shastra';
 import type { PlayItem } from '../../engine/show/playlist-source';
 import { copyFinder } from '../../convert/plan/relink';
+import { nowInLibrary } from '../../library/media/media-repoints';
 import type { Db } from '../base/database';
 import {
   filesFitFolders,
@@ -900,7 +901,7 @@ export class PlaylistRepo {
               AND media_id = ? AND kind = 'media' AND deleted_at IS NULL
             LIMIT 1`,
         )
-        .get(mediaId) !== undefined
+        .get(nowInLibrary(this.db)(mediaId)) !== undefined
     );
   }
 
@@ -925,7 +926,7 @@ export class PlaylistRepo {
 
   /** Whether a playlist (never a template; neither deleted) has a row of this picture, video or sound now (Session 56). */
   listsMedia(mediaId: string): boolean {
-    return this.lists("kind = 'media' AND media_id = ?", mediaId);
+    return this.lists("kind = 'media' AND media_id = ?", nowInLibrary(this.db)(mediaId));
   }
 
   /** Whether a playlist (never a template; neither deleted) has a row of this presentation now (Session 56). */
@@ -1037,7 +1038,7 @@ export class PlaylistRepo {
           .get(folderId, folder.playlistId ?? folder.name) as { id: string } | undefined;
         const playlistId = child?.id ?? this.create(folder.name, folderId, false);
         if (!playlistId) return null;
-        const copy = copyFinder(this.db);
+        const copy = this.landsOn();
         const key = (item: NewItem): string => {
           switch (item.kind) {
             case 'presentation':
@@ -1728,13 +1729,22 @@ export class PlaylistRepo {
   }
 
   /**
+   * The file one given lands on: its converted copy (copyFinder), and for one merged into another as it was copied
+   * (alpha.33), which a window's list may still name, that one.
+   */
+  private landsOn(): (mediaId: string) => string {
+    const [now, copy] = [nowInLibrary(this.db), copyFinder(this.db)];
+    return (mediaId) => copy(now(mediaId));
+  }
+
+  /**
    * Add presentations, media or headers to a playlist at a position (the end
    * when it is null). Returns the new items' ids; none if the playlist is
    * gone or something added does not exist.
    */
   addItems(playlistId: string, at: number | null, given: readonly NewItem[]): string[] {
     // A converted original lands on its copy (Session 51), as every item that had it was moved there.
-    const copy = copyFinder(this.db);
+    const copy = this.landsOn();
     const items = given.map((item): NewItem =>
       item.kind === 'media' ? { ...item, mediaId: copy(item.mediaId) } : item,
     );

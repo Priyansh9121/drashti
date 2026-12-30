@@ -3,6 +3,7 @@ import { posix, win32 } from 'node:path';
 import { mediaLengthBetweenPoints } from '../../../shared/playlists/playlist-playback';
 import type { MusicPlaylist, MusicTrackInfo } from '../../../shared/video-and-sound/music';
 import { copyFinder } from '../../convert/plan/relink';
+import { nowInLibrary } from '../../library/media/media-repoints';
 import type { Db } from '../base/database';
 
 /*
@@ -177,9 +178,10 @@ export class AudioPlaylistRepo {
       );
       // A converted original goes in as its copy (Session 51), as every track that had it was moved there.
       const copy = copyFinder(this.db);
+      const now = nowInLibrary(this.db);
       const added: string[] = [];
       for (const given of mediaIds) {
-        const mediaId = copy(given);
+        const mediaId = copy(now(given));
         if (!isSound.get(mediaId)) continue;
         const id = randomUUID();
         insert.run(id, playlistId, mediaId);

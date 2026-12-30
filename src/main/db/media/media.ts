@@ -13,6 +13,7 @@ import type { ResumePoint } from '../../../shared/playlists/play-history';
 import type { MediaSummary } from '../../../shared/playlists/playlists';
 import type { DetailsRow } from '../../media/playing/media-details';
 import type { MediaFileRow } from '../../media/media-protocol';
+import { nowInLibrary } from '../../library/media/media-repoints';
 import type { Db } from '../base/database';
 
 /** The media library, as the main process reads it (the import worker writes it). */
@@ -35,7 +36,11 @@ export class MediaRepo {
     { path: string; missing: number; sha256: string | null; deleted: number }
   >;
 
+  /** What is up, or an open window's list, names a file merged as it was copied by the id it had (alpha.33). */
+  private readonly now: (mediaId: string) => string;
+
   constructor(private readonly db: Db) {
+    this.now = nowInLibrary(db);
     this.fileStmt = db.prepare(
       'SELECT path, missing, sha256, deleted_at IS NOT NULL AS deleted FROM media WHERE id = ?',
     );
@@ -107,7 +112,8 @@ export class MediaRepo {
       .prepare(
         "SELECT kind, path, missing OR deleted_at IS NOT NULL OR path = '' AS missing FROM media WHERE id = ?",
       )
-      .get(mediaId) as { kind: 'image' | 'video' | 'audio'; path: string; missing: number } | undefined;
+      .get(this.now(mediaId)) as
+      { kind: 'image' | 'video' | 'audio'; path: string; missing: number } | undefined;
     return row ? { kind: row.kind, path: row.path, missing: row.missing === 1 } : null;
   }
 
@@ -118,7 +124,7 @@ export class MediaRepo {
   photoByDefault(mediaId: string): boolean {
     const row = this.db
       .prepare("SELECT source_kind FROM media WHERE id = ? AND kind = 'image'")
-      .get(mediaId) as { source_kind: string | null } | undefined;
+      .get(this.now(mediaId)) as { source_kind: string | null } | undefined;
     return row !== undefined && row.source_kind !== 'drashti';
   }
 
@@ -126,7 +132,8 @@ export class MediaRepo {
   kindAndName(mediaId: string): { kind: 'image' | 'video' | 'audio'; name: string } | null {
     const row = this.db
       .prepare('SELECT kind, name, missing OR deleted_at IS NOT NULL AS missing FROM media WHERE id = ?')
-      .get(mediaId) as { kind: 'image' | 'video' | 'audio'; name: string; missing: number } | undefined;
+      .get(this.now(mediaId)) as
+      { kind: 'image' | 'video' | 'audio'; name: string; missing: number } | undefined;
     return row?.missing === 0 ? { kind: row.kind, name: row.name } : null;
   }
 
@@ -140,7 +147,7 @@ export class MediaRepo {
       .prepare(
         'SELECT name, missing OR deleted_at IS NOT NULL AS missing, playable, format FROM media WHERE id = ?',
       )
-      .get(mediaId) as
+      .get(this.now(mediaId)) as
       { name: string; missing: number; playable: number | null; format: string | null } | undefined;
     if (!row) return null;
     return {
@@ -152,7 +159,7 @@ export class MediaRepo {
 
   /** How long a video or sound is, in ms, once Drashti has played it; null when not known. */
   lengthOf(mediaId: string): number | null {
-    const row = this.db.prepare('SELECT duration_ms FROM media WHERE id = ?').get(mediaId) as
+    const row = this.db.prepare('SELECT duration_ms FROM media WHERE id = ?').get(this.now(mediaId)) as
       { duration_ms: number | null } | undefined;
     return row?.duration_ms ?? null;
   }
@@ -164,13 +171,13 @@ export class MediaRepo {
         .prepare(
           "UPDATE media SET duration_ms = ? WHERE id = ? AND kind IN ('video', 'audio') AND (duration_ms IS NULL OR duration_ms <> ?)",
         )
-        .run(durationMs, mediaId, durationMs).changes > 0
+        .run(durationMs, this.now(mediaId), durationMs).changes > 0
     );
   }
 
   /** A video's or sound's start and end points and markers (Session 14), or null when it has none. */
   markersOf(mediaId: string): MediaMarkers | null {
-    const row = this.db.prepare('SELECT markers FROM media WHERE id = ?').get(mediaId) as
+    const row = this.db.prepare('SELECT markers FROM media WHERE id = ?').get(this.now(mediaId)) as
       { markers: string | null } | undefined;
     if (!row?.markers) return null;
     try {
@@ -187,14 +194,14 @@ export class MediaRepo {
     return (
       this.db
         .prepare("UPDATE media SET markers = ? WHERE id = ? AND kind IN ('video', 'audio')")
-        .run(markers && !empty ? JSON.stringify(markers) : null, mediaId).changes > 0
+        .run(markers && !empty ? JSON.stringify(markers) : null, this.now(mediaId)).changes > 0
     );
   }
 
   /** Where a media item's file is, relative to the media folder; null for an unknown id. */
   /** A picture's look (Session 26e), or null: shown as it is. */
   look(mediaId: string): PictureLook | null {
-    const row = this.db.prepare('SELECT look FROM media WHERE id = ?').get(mediaId) as
+    const row = this.db.prepare('SELECT look FROM media WHERE id = ?').get(this.now(mediaId)) as
       { look: string | null } | undefined;
     return lookOf(row?.look ?? null);
   }
@@ -203,8 +210,9 @@ export class MediaRepo {
   setLook(mediaId: string, look: PictureLook | null): boolean {
     const json = look && !isPlain(look) ? JSON.stringify(look) : null;
     return (
-      this.db.prepare("UPDATE media SET look = ? WHERE id = ? AND kind = 'image'").run(json, mediaId)
-        .changes === 1
+      this.db
+        .prepare("UPDATE media SET look = ? WHERE id = ? AND kind = 'image'")
+        .run(json, this.now(mediaId)).changes === 1
     );
   }
 
@@ -273,7 +281,7 @@ export class MediaRepo {
   }
 
   file(mediaId: string): MediaFileRow | null {
-    const row = this.fileStmt.get(mediaId);
+    const row = this.fileStmt.get(this.now(mediaId));
     return row
       ? { path: row.path, missing: row.missing === 1, sha256: row.sha256, deleted: row.deleted === 1 }
       : null;
@@ -341,27 +349,28 @@ export class MediaRepo {
   countPlay(mediaId: string, at: string): void {
     this.db
       .prepare('UPDATE media SET play_count = play_count + 1, last_played_at = ? WHERE id = ?')
-      .run(at, mediaId);
+      .run(at, this.now(mediaId));
   }
 
   /** Where a long file was taken off before its end, and when (alpha.20). */
   keepResume(mediaId: string, atMs: number, at: string): void {
     this.db
       .prepare('UPDATE media SET resume_ms = ?, resume_at = ? WHERE id = ?')
-      .run(Math.max(0, Math.round(atMs)), at, mediaId);
+      .run(Math.max(0, Math.round(atMs)), at, this.now(mediaId));
   }
 
   /** Played to its end (alpha.20): nothing to resume. */
   forgetResume(mediaId: string): void {
     this.db
       .prepare('UPDATE media SET resume_ms = NULL, resume_at = NULL WHERE id = ? AND resume_ms IS NOT NULL')
-      .run(mediaId);
+      .run(this.now(mediaId));
   }
 
   /** Where a file was taken off before its end, when it was; null when nothing is kept. */
   resumeOf(mediaId: string): ResumePoint | null {
-    const row = this.db.prepare('SELECT resume_ms, resume_at FROM media WHERE id = ?').get(mediaId) as
-      { resume_ms: number | null; resume_at: string | null } | undefined;
+    const row = this.db
+      .prepare('SELECT resume_ms, resume_at FROM media WHERE id = ?')
+      .get(this.now(mediaId)) as { resume_ms: number | null; resume_at: string | null } | undefined;
     return row?.resume_ms != null && row.resume_at !== null
       ? { atMs: row.resume_ms, at: row.resume_at }
       : null;
@@ -369,7 +378,7 @@ export class MediaRepo {
 
   /** Sound and picture… (alpha.20): a video's or a sound's own playback settings; none for an unknown id. */
   playbackOf(mediaId: string): PlaybackSettings {
-    const row = this.db.prepare('SELECT playback FROM media WHERE id = ?').get(mediaId) as
+    const row = this.db.prepare('SELECT playback FROM media WHERE id = ?').get(this.now(mediaId)) as
       { playback: string | null } | undefined;
     return readPlaybackSettings(row?.playback ?? null);
   }
@@ -380,7 +389,7 @@ export class MediaRepo {
     return (
       this.db
         .prepare("UPDATE media SET playback = ? WHERE id = ? AND kind IN ('video', 'audio')")
-        .run(json, mediaId).changes === 1
+        .run(json, this.now(mediaId)).changes === 1
     );
   }
 }

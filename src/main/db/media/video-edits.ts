@@ -1,4 +1,5 @@
 import type { Db } from '../base/database';
+import { nowInLibrary } from '../../library/media/media-repoints';
 import type {
   SaveVideoEdit,
   VideoEditResult,
@@ -30,10 +31,16 @@ const madeAlike = (a: VideoEditRecipe, b: VideoEditRecipe) =>
 
 /** The source's media row and bytes are never replaced by a prepared rendition. */
 export class VideoEditsRepo {
+  private readonly originalFileId: (id: string) => string;
+
   constructor(
     private readonly db: Db,
-    private readonly originalFileId: (id: string) => string = (id) => id,
-  ) {}
+    original: (id: string) => string = (id) => id,
+  ) {
+    // What is up names a file merged as it was copied by the id it had (alpha.33): the same video still.
+    const now = nowInLibrary(db);
+    this.originalFileId = (id) => original(now(id));
+  }
 
   /** Resolve a prepared immutable file back to its source when its editor is opened from a playlist. */
   sourceId(mediaId: string): string {

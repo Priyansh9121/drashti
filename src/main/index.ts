@@ -668,6 +668,7 @@ import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/library
 import {
   beginMediaRepointSession,
   lastRepoints,
+  nowInLibrary,
   resolveMediaRepoint,
   withRepoints,
 } from './library/media/media-repoints';
@@ -3401,7 +3402,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       : marks;
   };
   /** What plays of a video follows its new points at once, whichever of its files is up. */
-  const refreshPoints = (sourceId: string) => {
+  const refreshPoints = (fileId: string) => {
+    const sourceId = nowInLibrary(libraryDb)(fileId);
     const up = playingNow(engine.current)
       .map((playing) => playing.mediaId)
       .filter((id) => editedPlaying.sourceId(id) === sourceId);
@@ -6108,6 +6110,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       // so one whose background it is puts it up from now on (Session 52: while it is missing, the background stays
       // as it was), and the slide up names it as missing no more.
       slides.invalidate();
+      // One merged as it played into the file the library had plays on between the points it began with, not that one's.
+      engine.holdPoints(
+        [...mediaUpNow(engine.current)].filter((id) => resolveMediaRepoint(libraryDb, id) !== id),
+      );
       engine.refreshVideoCaptions();
       engine.refreshFiles();
       engine.refreshNext();
@@ -10228,7 +10234,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         state: () => engine.current,
         now: () => Date.now(),
         file: (id) => {
-          const row = media.about(id);
+          const row = media.about(nowInLibrary(libraryDb)(id));
           return row && !row.missing && !row.deleted && row.path !== ''
             ? { path: join(mediaDir, row.path), name: row.name }
             : null;
@@ -10326,7 +10332,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const file = media.kindAndName(mediaId);
     if (file?.kind !== 'video' || !engine.noPicture(mediaId, startedAt)) return null;
     log.warn(`A video's picture cannot be drawn here (sound only): ${mediaId}; taken off`);
-    const converting = conversions.convertUndrawable(mediaId);
+    const converting = conversions.convertUndrawable(nowInLibrary(libraryDb)(mediaId));
     sendToOperator(IPC.app.notice, { text: noPictureNotice(file.name, converting) });
     return null;
   });
