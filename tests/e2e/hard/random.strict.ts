@@ -131,6 +131,29 @@ const standing = (page: Page, rests = false) =>
     { ids: STILL, rests },
   );
 
+/**
+ * LIVE's divider with the keyboard on it (Tab or Shift+Tab reached it) and its width now, or null. There ←, →, Home, End
+ * and Enter are the divider's own (docs/design.md, Splitter; the same in alpha.32): whoever presses one asks for another
+ * width of LIVE, and Back, Next and Oops go with their column. Nothing else may move them.
+ */
+const LIVE_DIVIDER = 'Resize the live column';
+const DIVIDER_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter'];
+const onLiveDivider = (page: Page) =>
+  page.evaluate((label) => {
+    const el = document.activeElement;
+    return el?.getAttribute('role') === 'separator' && el.getAttribute('aria-label') === label
+      ? Number(el.getAttribute('aria-valuenow'))
+      : null;
+  }, LIVE_DIVIDER);
+/** The width its divider says LIVE has, wherever the keyboard is by now (a menu that shuts gives it back to its button). */
+const liveWidth = (page: Page) =>
+  page.evaluate((label) => {
+    const el = document.querySelector(`[role="separator"][aria-label="${label}"]`);
+    return el ? Number(el.getAttribute('aria-valuenow')) : null;
+  }, LIVE_DIVIDER);
+/** These stand along the window's foot: another width of LIVE is no reason for them to move. */
+const AT_THE_FOOT = ['blackout-button', 'clear-all-button'];
+
 test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after each one, and no show control moves`, async () => {
   test.setTimeout(45 * 60_000);
   const next = chance(SEED);
@@ -138,6 +161,8 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
   const said: string[] = [];
   const acts: string[] = [];
+  /** The acts that gave LIVE another width by its divider's own key, for whoever reads the run. */
+  const widened: string[] = [];
   const problem = (what: string) => {
     if (said.length < 200) said.push(`${String(acts.length)} ${what}   <- ${acts.slice(-3).join(' | ')}`);
   };
@@ -233,6 +258,8 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
         await resize();
       }
       const act = next();
+      // LIVE's width as a key of its divider's own was pressed on it, or null for every other act.
+      let dividerFrom: number | null = null;
       if (act < 0.72) {
         const all = (await pressable(win)).filter((b) => !NEVER.test(`${b.name} ${b.id}`));
         if (all.length === 0) {
@@ -251,13 +278,9 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
         }
       } else if (act < 0.9) {
         const key = pick(KEYS);
-        acts.push(`key ${key}`);
-        // A column's divider under the keyboard is moved by the arrows, Home and End, and the show's keys with the column.
-        const divider = await win.evaluate(
-          () => document.activeElement?.getAttribute('role') === 'separator',
-        );
+        if (DIVIDER_KEYS.includes(key)) dividerFrom = await onLiveDivider(win);
+        acts.push(`key ${key}${dividerFrom === null ? '' : ` on LIVE's divider, at ${String(dividerFrom)}`}`);
         await win.keyboard.press(key);
-        if (divider) await settle();
       } else {
         const [x, y] = [next() * size[0], next() * size[1]];
         acts.push(`scroll at ${x.toFixed(0)},${y.toFixed(0)}`);
@@ -275,6 +298,21 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
       if (now.mode !== mode) {
         mode = now.mode;
         await settle();
+      } else if (dividerFrom !== null && ![null, dividerFrom].includes(await liveWidth(win))) {
+        // LIVE was given another width by its divider's own key: its controls stand in new places from here on, and what
+        // is along the window's foot stands where it stood.
+        const were = places;
+        await settle();
+        widened.push(
+          `${String(acts.length)} ${acts.at(-1) ?? ''} (${mode} ${String(size[0])} × ${String(size[1])}): show-next ${were.get('show-next') ?? ''} -> ${places.get('show-next') ?? ''}`,
+        );
+        for (const id of AT_THE_FOOT) {
+          const [was, at] = [were.get(id), places.get(id)];
+          if (was !== undefined && at !== undefined && was !== at)
+            problem(
+              `${id} moved ${was} -> ${at} with LIVE's width (${mode} ${String(size[0])} × ${String(size[1])})`,
+            );
+        }
       } else {
         for (const [id, at] of Object.entries(now.out)) {
           const was = places.get(id);
@@ -312,5 +350,50 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
     );
     await app.close();
   }
+  console.log(
+    `LIVE_WIDTHS ${String(widened.length)} asked for by key${widened.map((w) => `\n  ${w}`).join('')}`,
+  );
   expect(said, 'what went wrong').toEqual([]);
+});
+
+test("LIVE's divider, reached by Tab: End widens LIVE and Back, Next and Oops go with it; Enter puts each back where it stood", async () => {
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win, 'Main Hall', 0);
+    await setUpPlaceholderShow(win, { video: true });
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    await slidesOf(win, KIRTAN).nth(1).click();
+    await sizeOperatorWindow(app, win, { width: 1920, height: 1080 });
+    const before = await standing(win, true);
+    expect(before.rested, 'the controls stand').toBe(true);
+    // Off it and back onto it, so that the keyboard has reached it, as Shift+Tab did among the random acts.
+    await win.getByRole('separator', { name: LIVE_DIVIDER }).focus();
+    await win.keyboard.press('Tab');
+    expect(await onLiveDivider(win), "Tab goes on from LIVE's divider").toBeNull();
+    const after = await win.evaluate(() => {
+      const el = document.activeElement;
+      return `${el?.tagName ?? ''} ${el?.getAttribute('data-testid') ?? el?.getAttribute('aria-label') ?? ''}`;
+    });
+    await win.keyboard.press('Shift+Tab');
+    const width = await onLiveDivider(win);
+    expect(width, "the keyboard is on LIVE's divider").not.toBeNull();
+    // Reached, it has moved nothing yet.
+    expect((await standing(win)).out).toEqual(before.out);
+    await win.keyboard.press('End');
+    await expect.poll(() => onLiveDivider(win)).toBeGreaterThan(width ?? Infinity);
+    const wide = await standing(win, true);
+    console.log(
+      `LIVE_DIVIDER by Shift+Tab from ${after}: ${String(width)} ${JSON.stringify(before.out)} -> End ${String(await onLiveDivider(win))} ${JSON.stringify(wide.out)}`,
+    );
+    for (const id of STILL)
+      if (AT_THE_FOOT.includes(id)) expect(wide.out[id], id).toBe(before.out[id]);
+      else expect(wide.out[id], id).not.toBe(before.out[id]);
+    await win.keyboard.press('Enter');
+    await expect.poll(() => onLiveDivider(win)).toBe(width);
+    expect((await standing(win, true)).out, 'Enter puts them back').toEqual(before.out);
+  } finally {
+    await app.close();
+  }
 });
