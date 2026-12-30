@@ -223,6 +223,20 @@ function PouringCut() {
   );
 }
 
+/**
+ * A figure of a number that has all but come to rest (ui/numbers/RollNumber.tsx): blurred by next to nothing, nearly
+ * solid and off whole pixels, the compositor draws it in a way of its own. The first count to change made it mid-show
+ * (motionpanels-warm-pipelines.spec.ts's trace, 30 Dec 2026).
+ */
+const RolledFigure = () => (
+  <span
+    className="absolute top-2 left-20 text-xs text-black will-change-transform"
+    style={{ transform: 'translate(0.3px, 0.3px) scale(0.998)', opacity: 0.998, filter: 'blur(0.01px)' }}
+  >
+    1
+  </span>
+);
+
 /** A fresh canvas no one sees, in `space`; its pen, or none where the page gives none. */
 function stripCanvas(width: number, height: number, space: PredefinedColorSpace) {
   const canvas = document.createElement('canvas');
@@ -291,6 +305,7 @@ export function PanelWarmUp() {
       <WithIcons />
       <Plain />
       <PouringCut />
+      <RolledFigure />
     </div>
   );
 }
