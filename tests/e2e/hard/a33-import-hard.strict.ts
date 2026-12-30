@@ -255,6 +255,10 @@ test('Main never stands still as 200 pictures come in, by hand or in a followed 
       const { long, profile: made } = await heldMain(app);
       const longest = Math.max(0, ...long.map(([, ms]) => ms));
       console.log(JSON.stringify({ what, took, longest, long }));
+      // Its own work in one turn, whatever else the computer does.
+      expect
+        .soft(Math.max(0, ...long.map(([, , cpu]) => cpu)), `${what}: Main's own work`)
+        .toBeLessThanOrEqual(HELD_MS);
       if (out && made) writeFileSync(join(out, `${what}.cpuprofile`), made);
       return longest;
     };
