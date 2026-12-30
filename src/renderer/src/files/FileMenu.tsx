@@ -216,7 +216,12 @@ export function FileMenu({ platform }: { platform: string }) {
   const trim = loaded?.target === target ? loaded?.trim : null;
   const openTrim =
     itemId && (target?.trim || trim?.canReset)
-      ? () => void openPlaylistTrim(itemId, trim?.kind ?? (target?.kind === 'sound' ? 'audio' : 'video'))
+      ? () =>
+          void openPlaylistTrim(
+            itemId,
+            trim?.kind ?? (target?.kind === 'sound' ? 'audio' : 'video'),
+            target?.mediaId,
+          )
       : undefined;
   const withTrim: MenuEntry[] = [];
   // A video's trim comes off in Edit video…

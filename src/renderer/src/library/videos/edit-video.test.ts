@@ -3,6 +3,9 @@ import type { MediaSummary } from '../../../../shared/playlists/playlists';
 import type { RowTrimView } from '../../../../shared/video-and-sound/trim';
 import { fileMenuEntries, type FileTarget } from '../../files/file-menu';
 import { openMarkers, openPlaylistTrim, useMarkersDialog } from '../../markers/markers-dialog';
+import type { ComingNote } from '../../../../shared/library/import';
+import { useNotice } from '../../operator/actions';
+import { watchComing } from '../import/coming-store';
 import { closeEditVideo, useEditVideo } from './edit-video';
 
 const media = (kind: 'video' | 'audio'): MediaSummary => ({
@@ -44,6 +47,31 @@ describe('Edit video… is a video’s one window (alpha.33)', () => {
     vi.stubGlobal('window', { drashti: { media: { rowTrim: () => Promise.resolve(trim) } } });
     await openPlaylistTrim('row');
     expect(useEditVideo.getState()).toEqual({ file: { id: 'video', name: 'Placeholder video' }, row: trim });
+  });
+
+  it('says of a video still being copied that it is, never that it is unavailable or to be added again', async () => {
+    let tell: (word: { rows: []; notes: ComingNote[] }) => void = () => undefined;
+    const library = {
+      comingNotes: () => Promise.resolve([]),
+      onComing: (hear: typeof tell) => {
+        tell = hear;
+      },
+    };
+    vi.stubGlobal('window', { drashti: { library, media: { rowTrim: () => Promise.resolve(null) } } });
+    watchComing();
+    await library.comingNotes();
+    tell({ rows: [], notes: [{ id: 'video', note: null }] });
+    openMarkers(media('video'));
+    expect(useEditVideo.getState().file).toBeNull();
+    expect(useNotice.getState().text).toContain('still being copied');
+    useNotice.setState({ text: null });
+    await openPlaylistTrim('row', 'video', 'video');
+    expect(useNotice.getState().text).toContain('still being copied');
+    tell({ rows: [], notes: [] });
+    await openPlaylistTrim('row', 'video', 'video');
+    expect(useNotice.getState().text).toContain('unavailable');
+    openMarkers(media('video'));
+    expect(useEditVideo.getState().file?.id).toBe('video');
   });
 
   it('leaves a sound its own window', async () => {

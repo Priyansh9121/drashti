@@ -192,6 +192,8 @@ export class CombineVideos {
     const row = this.deps.row(mediaId);
     if (!row || row.deleted) return 'One of the chosen videos is no longer in Media. Choose them again.';
     if (row.kind !== 'video') return `“${row.name}” is not a video. Choose videos only, then Combine.`;
+    if (!row.missing && !row.sha256 && !row.path)
+      return `“${row.name}” is still being copied into Drashti. Combine once it is in.`;
     if (row.missing || !row.sha256 || !row.path)
       return `“${row.name}”’s file is missing. Restore it, then Combine again.`;
     const path = join(this.deps.mediaDir, row.path);

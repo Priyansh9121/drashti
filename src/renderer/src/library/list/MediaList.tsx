@@ -253,7 +253,7 @@ const MediaRow = memo(function MediaRow({
           icon and the markers and Convert buttons are (alpha.27, ui-centre11 a-library: 8 px down, they were 1 px
           lower than the markers button beside them). The markers button ends where the Picture editor's does. */}
       <div className={`flex min-h-0 flex-1 items-center gap-1.5 ${pictureTool ? 'pr-[4.5rem]' : 'pr-9'}`}>
-        {frames && <VideoHover mediaId={m.id} name={m.name} active={hovered} />}
+        {frames && <VideoHover mediaId={m.id} name={m.name} active={hovered && !coming} />}
         <button
           type="button"
           draggable

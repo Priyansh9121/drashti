@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists/playlists';
 import type { RowTrimView, TrimMediaKind } from '../../../shared/video-and-sound/trim';
+import { isComing } from '../library/import/coming-store';
 import { openEditVideo } from '../library/videos/edit-video';
 import { useNotice } from '../operator/actions';
 
@@ -13,17 +14,38 @@ export const useMarkersDialog = create<{ media: MediaSummary | null; trim: RowTr
   trim: null,
 }));
 
+/** Its start, end and edits are written to Drashti's own copy, which is not there yet: said, never "unavailable". */
+const sayComing = (kind?: TrimMediaKind) =>
+  useNotice.setState({
+    text:
+      kind === 'audio'
+        ? 'This sound is still being copied into Drashti. It plays already: open Trim once it is in.'
+        : 'This video is still being copied into Drashti. It plays already: open Edit video… once it is in.',
+  });
+
 export function openMarkers(media: MediaSummary): void {
   if (media.kind === 'video') {
+    if (isComing(media.id)) {
+      sayComing();
+      return;
+    }
     openEditVideo(media);
     return;
   }
   useMarkersDialog.setState({ media, trim: null });
 }
 
-export async function openPlaylistTrim(itemId: string, kind?: TrimMediaKind): Promise<void> {
+export async function openPlaylistTrim(
+  itemId: string,
+  kind?: TrimMediaKind,
+  mediaId?: string,
+): Promise<void> {
   const trim = await window.drashti.media.rowTrim(itemId);
   if (!trim) {
+    if (mediaId !== undefined && isComing(mediaId)) {
+      sayComing(kind);
+      return;
+    }
     useNotice.setState({
       text:
         kind === 'audio'

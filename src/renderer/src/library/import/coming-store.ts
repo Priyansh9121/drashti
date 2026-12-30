@@ -12,6 +12,8 @@ const useComing = create<{ notes: ReadonlyMap<string, string | null> }>(() => ({
 /** What a row's file says while it is not copied yet: null with nothing in the way, undefined once it is in. */
 export const useComingNote = (mediaId: string): string | null | undefined =>
   useComing((s) => s.notes.get(mediaId));
+/** Whether its file is still being copied. */
+export const isComing = (mediaId: string): boolean => useComing.getState().notes.has(mediaId);
 export const useComingNotes = () => useComing((s) => s.notes);
 
 function heard(notes: readonly ComingNote[]): void {
