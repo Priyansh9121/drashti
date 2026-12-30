@@ -71,7 +71,7 @@ test('a film the library had, put up as it is copied, is carried on by its row a
     const list = await win.evaluate(
       async ([paths, name]) => {
         const { library, playlists } = (globalThis as PageGlobals).drashti;
-        const made = await library.importPaths(paths);
+        const made = await library.importPaths([...paths]);
         if (!made.ok) throw new Error(made.message);
         const list = await playlists.create(name, null, false);
         if (!list.ok) throw new Error(list.message);
