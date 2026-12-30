@@ -64,9 +64,8 @@ body[data-by-key] [data-hold-fill] {
 [data-hold] svg > path:nth-child(n + 4) {
   transform-origin: 4px 6px;
   transition:
-    rotate var(--hold-lid, 0s) var(--a30-out, ease),
-    translate var(--hold-lid, 0s) var(--a30-out, ease);
-  transition-delay: var(--hold-lid-waits, 0s);
+    rotate var(--hold-lid, 0s) var(--a30-out, ease) var(--hold-lid-waits, 0s),
+    translate var(--hold-lid, 0s) var(--a30-out, ease) var(--hold-lid-waits, 0s);
 }
 [data-hold]:is([data-hold='held'], [data-hold='done']) svg > path:nth-child(n + 4) {
   rotate: -24deg;

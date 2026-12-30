@@ -334,7 +334,15 @@ describe('no rule is for a tag that follows a tag', () => {
 const bareForHand = (selector: string): boolean => {
   const before = selector.replace(/[^\s>+~]*$/u, '');
   if (!before.includes('[data-by-key]')) return false;
-  const tag = bare(lastPart(selector).replace(/::?(?:before|after)$/u, ''));
+  // A tag whose :is() asks for what stands round it (`svg:is(.a .b)`) is looked up by its tag alone.
+  const last = lastPart(selector)
+    .replace(/::?(?:before|after)$/u, '')
+    .replace(
+      /^([a-z][\w-]*):(?:is|where)\((.*\S[\s>+~]+[^\s,].*)\)$/su,
+      (whole, tag: string, list: string) =>
+        selectorsOf(list).some((one) => /\S[\s>+~]+\S/u.test(one.trim())) ? tag : whole,
+    );
+  const tag = bare(last);
   return tag !== null && !FEW_FOR_HAND.includes(tag);
 };
 /** The last part of a selector, its brackets whole. */

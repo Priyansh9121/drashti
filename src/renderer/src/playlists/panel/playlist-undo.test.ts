@@ -117,7 +117,9 @@ describe('undoing a move in a playlist', () => {
   it('takes back Up and Down one at a time', async () => {
     await moveItemBy('E', -1);
     await moveItemBy('E', -1);
-    expect(order).toEqual(['A', 'B', 'E', 'C', 'D']);
+    // Each is there as it is pressed (alpha.33); main has both a moment later, one after the other.
+    expect(usePlaylists.getState().items.map((i) => i.id)).toEqual(['A', 'B', 'E', 'C', 'D']);
+    await expect.poll(() => order).toEqual(['A', 'B', 'E', 'C', 'D']);
     await undoRemoval();
     expect(order).toEqual(['A', 'B', 'C', 'E', 'D']);
     await undoRemoval();
