@@ -201,6 +201,9 @@
 }
 
 .arrangement-playlist-queue > ul {
+  /* As high as the column leaves it, never as its rows are: not said, the browser went through all 2,000 rows of a long
+     playlist at every change of the window, 60 to 110 ms each time (alpha.33). */
+  contain: size layout;
   min-height: 0;
   flex: 1;
   overflow-y: auto;

@@ -8,6 +8,7 @@ import { useLibrary } from '../../library/list/library-store';
 import { PlaylistIdentityDot } from '../../ui/drawing/Identity';
 import { playlistIdentity } from '../../ui/drawing/identity-colours';
 import { plural } from '../../ui/drawing/text';
+import { useRowsDrawn } from '../../ui/lists/rows-drawn';
 import { afterDrag, dragKind, dragsOver, droppedIds, droppedPaths, hasFiles, startDrag } from '../rows/drag';
 import { clickCard } from '../rows/one-click';
 import { droppedItems, isRemoveKey } from './playlist-shared';
@@ -147,6 +148,13 @@ export function PlaylistQueue({ platform }: { platform: string }) {
   const items = usePlaylists((state) => state.items);
   const marked = usePlaylists((state) => state.marked);
   const selected = useLibrary((state) => (state.item?.playlistId === openId ? state.item.id : null));
+  // A few at a time, as the middle's: a playlist of 2,000 rows had them all laid out here in the moment it opened
+  // (alpha.33).
+  const drawn = useRowsDrawn(
+    openId ?? '',
+    items.length,
+    items.findLastIndex((item) => item.id === selected),
+  );
   if (openId === null) return null;
   const chosen = new Set(marked);
 
@@ -177,7 +185,7 @@ export function PlaylistQueue({ platform }: { platform: string }) {
         <span>{plural(items.length, 'item')}</span>
       </div>
       <ul aria-label={`Items in ${node?.name ?? 'the playlist'}`}>
-        {items.map((item) => (
+        {items.slice(0, drawn).map((item) => (
           <QueueRow
             key={item.id}
             item={item}
