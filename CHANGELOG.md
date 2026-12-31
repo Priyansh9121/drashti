@@ -2,6 +2,15 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
+## 1.0.0-alpha.34 (31 Dec 2026)
+
+- Drashti is a smaller download again, on Macs and on Windows, and takes less room on the drive. The installers of alpha.33 carried about 140 MB nobody needs: Drashti’s own code, its tests and a second copy of its tools. None of it was private, and none of it was ever run.
+- Nothing else has changed since alpha.33. If you have alpha.33, it works just the same: there is no hurry.
+- If you come from alpha.32 or before, alpha.33’s changes are new to you too: faster on older Macs and small Windows laptops, no opening before the window, videos, pictures and sounds ready the moment you add them, one window for Edit video…, short right-click menus, and many faults mended. The release page of alpha.33 has the whole list.
+- Update all the computers of one hall together, before a sabha, never during one.
+- Once alpha.33 or alpha.34 has opened a library, alpha.32 cannot open it any more. A copy from before the update is kept beside it for at least two weeks.
+- On Windows, once Drashti has quit to update, leave the computer on and wait five minutes before you start Drashti: it is installing, and nothing shows it.
+
 ## 1.0.0-alpha.33 (31 Dec 2026)
 
 - Faster on older Macs and small Windows laptops, and many faults mended. No key has changed. The speed was tried on a quick Mac made slow, not yet on an older iMac.
