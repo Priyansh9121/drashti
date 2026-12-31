@@ -822,11 +822,14 @@ describe('Drashti’s installers', () => {
       '- out/**/*',
       '- package.json',
       "- '!node_modules/better-sqlite3/{deps,src,build}/**'",
-      "- '!node_modules/better-sqlite3/prebuilds/linux*'",
+      "- '!node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}).node'",
+      "- '!node_modules/node-addon-api/**'",
     ]);
     // The guides' pictures are named for the windows they show: screenshots/access-list.png is the Access List's.
     const withoutPictures = yml.replace(/^ *- screenshots\/[a-z0-9-]+\.png\n/gmu, '');
     expect(withoutPictures).toContain('from: docs');
     expect(withoutPictures).not.toMatch(/access-list|tests\//u);
+    // One list for every computer: a second under mac: or win: would let all of Drashti's folder in (alpha.33).
+    expect(yml.match(/^ *files:$/gmu)).toEqual(['files:']);
   });
 });

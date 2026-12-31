@@ -62,8 +62,9 @@ function packed(platform: 'mac' | 'win', arch: string, folder: string): string[]
   const only = matchers(platform, arch).flatMap((m) =>
     m.patterns.filter((p) => p.startsWith('!node_modules/')),
   );
-  const all = [new FileMatcher(ROOT, ROOT, (p) => p, ['**/*', ...only])];
-  return readdirSync(join(ROOT, folder)).filter((name) => goesIn(all, `${folder}/${name}`));
+  const filter = new FileMatcher(ROOT, ROOT, (p) => p, ['**/*', ...only]).createFilter();
+  const aFile = { isDirectory: () => false, isFile: () => true };
+  return readdirSync(join(ROOT, folder)).filter((name) => filter(join(ROOT, folder, name), aFile));
 }
 
 type Generate = (
