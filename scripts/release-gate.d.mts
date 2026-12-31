@@ -32,4 +32,6 @@ export function ciCheck(
   needed?: string[],
 ): GateResult;
 export function filesCheck(dir: string): Promise<GateResult[]>;
+export const INSTALLER_MAX: number;
+export function sizeCheck(sizes: Record<string, number>): GateResult;
 export function accessCheck(configText: string): GateResult;

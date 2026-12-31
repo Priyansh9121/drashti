@@ -9,6 +9,7 @@ import {
   REQUIRED_JOBS,
   filesCheck,
   mainCheck,
+  sizeCheck,
   tagCheck,
 } from '../../../scripts/release-gate.mjs';
 import { accessConfigReal } from '../../../src/shared/access/access-config';
@@ -32,6 +33,19 @@ describe('the release gate', () => {
       ok: false,
       line: 'The tag v1.0.0-alpha.4 exists already: bump the version before releasing.',
     });
+  });
+
+  it('no installer may have grown past the most it may weigh: alpha.32’s go through, alpha.33’s do not', () => {
+    expect(
+      sizeCheck({ 'Drashti-mac-intel.dmg': 322_040_618, 'Drashti-windows-setup.exe': 260_006_321 }),
+    ).toEqual({ ok: true, line: 'No installer is over 340 MB.' });
+    const grown = sizeCheck({
+      'Drashti-mac-intel.dmg': 464_577_683,
+      'Drashti-windows-setup.exe': 396_344_225,
+      'ffmpeg-9.0.2.tar.xz': 12_040_788,
+    });
+    expect(grown.ok).toBe(false);
+    expect(grown.line).toContain('Drashti-mac-intel.dmg (465 MB), Drashti-windows-setup.exe (396 MB). Look');
   });
 
   it('the commit must be main', () => {

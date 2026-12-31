@@ -1,7 +1,8 @@
 // The release gate (Session 30, Q6). Before a release is published: its tag must be new; its commit must be
 // origin/main; a CI run from a push of that very commit must have passed every job a push runs (REQUIRED_JOBS; a run
 // started by hand never counts); every file must match SHA256SUMS.txt and the update manifest's sha512 and size; and
-// (Session 54) the access list's address and public key built in must be real, never placeholders. A dry run reports
+// (Session 54) the access list's address and public key built in must be real, never placeholders; and (alpha.34) no
+// installer may have grown past INSTALLER_MAX. A dry run reports
 // what it finds and goes on; a publish stops at any failure. Since Session 58 a job GitHub never started (no runner: it
 // ran no step, and its annotation says so) is named as such, never as a test failure; it has not passed either
 // (.github/workflows/rerun-unstarted.yml re-runs one by itself).
@@ -238,6 +239,23 @@ const hashOf = (file, algorithm, encoding) =>
       .on('end', () => resolve(h.digest(encoding)));
   });
 
+/** The most an installer or an update's file may weigh. alpha.32's largest was 322 MB; alpha.33's carried Drashti's code and tools too, 396 to 465 MB, and nothing said so. Raised only on purpose. */
+export const INSTALLER_MAX = 340_000_000;
+
+/** No installer has grown past the most it may weigh: `sizes` is each file's name and bytes. */
+export function sizeCheck(sizes) {
+  const mb = (n) => `${String(Math.round(n / 1e6))} MB`;
+  const big = Object.entries(sizes).filter(
+    ([name, n]) => /\.(?:dmg|zip|exe)$/u.test(name) && n > INSTALLER_MAX,
+  );
+  return big.length === 0
+    ? { ok: true, line: `No installer is over ${mb(INSTALLER_MAX)}.` }
+    : {
+        ok: false,
+        line: `Over ${mb(INSTALLER_MAX)}: ${big.map(([name, n]) => `${name} (${mb(n)})`).join(', ')}. Look at what is packed (electron-builder.yml).`,
+      };
+}
+
 /** Every file against SHA256SUMS.txt, and the update's files against the manifest. */
 export async function filesCheck(dir) {
   const problems = [];
@@ -323,6 +341,7 @@ async function main() {
   }
   results.push(ciCheck(runs, jobsOf, sha, annotationsOf));
   results.push(...(await filesCheck(dir)));
+  results.push(sizeCheck(Object.fromEntries(readdirSync(dir).map((n) => [n, statSync(join(dir, n)).size]))));
   results.push(accessCheck(readFileSync('src/shared/access/access-config.ts', 'utf8')));
   const failed = results.filter((r) => !r.ok);
   process.stdout.write(`The release gate for Drashti ${version} (${short(sha)}):\n`);
