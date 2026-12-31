@@ -8,7 +8,11 @@ files:
   - package.json
   # better-sqlite3 needs only its JS and the prebuilt Node-API binaries.
   - '!node_modules/better-sqlite3/{deps,src,build}/**'
-  - '!node_modules/better-sqlite3/prebuilds/linux*'
+  # Of those binaries only this computer's own goes in, and not the headers they are built with. Never as a "files" under
+  # mac: or win: electron-builder reads a list of leave-outs there as "everything but these" (alpha.33 carried all of
+  # Drashti's code and tools so, 150 MB; package-contents.test.ts).
+  - '!node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}).node'
+  - '!node_modules/node-addon-api/**'
 extraResources:
   - from: LICENSES
     to: licenses
@@ -215,10 +219,6 @@ asarUnpack:
 # better-sqlite3's Node-API prebuilds load in Electron as they are.
 npmRebuild: false
 mac:
-  # Of better-sqlite3 only this computer's own prebuilt binary goes in, and not the headers it is built with.
-  files:
-    - '!node_modules/better-sqlite3/prebuilds/!(darwin-${arch}).node'
-    - '!node_modules/node-addon-api/**'
   # Drashti's own icon (Session 19), made with the .ico and the phone pages' icons from build/icon.svg by
   # scripts/make-icons.mjs (pnpm icons). Without it the app carried Electron's.
   icon: build/icon.icns
@@ -287,10 +287,6 @@ dmg:
       type: link
       path: /Applications
 win:
-  # As on the Mac: its own better-sqlite3 binary alone.
-  files:
-    - '!node_modules/better-sqlite3/prebuilds/!(win32-${arch}).node'
-    - '!node_modules/node-addon-api/**'
   # The app (and so its Start menu entry and its windows in the taskbar); the windows also name it
   # themselves (src/main/windows/app-icon.ts), from the copy beside the app's resources.
   icon: build/icon.ico
